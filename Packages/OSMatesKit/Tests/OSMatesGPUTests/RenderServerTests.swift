@@ -261,7 +261,7 @@ struct RenderServerTests {
         #expect(server.unavailability() == unconfined, "a server without one")
     }
 
-    // Only the socket and three variables cross, none of the worker's descriptors or environment. The stand-in reports
+    // Only the socket and the server's own variables cross, none of the worker's descriptors or environment. The stand-in reports
     // through the socket, read as it comes, not through files a throttled process writes late.
     @Test func startsWithNothingOfTheWorkers() async throws {
         let server = try StandIn.server(
@@ -300,6 +300,9 @@ struct RenderServerTests {
         #expect(environment["VK_DRIVER_FILES"] == server.driverManifest.path)
         #expect(environment["VK_LOADER_LAYERS_DISABLE"] == "~all~")
         #expect(environment["RENDER_SERVER_EXEC_PATH"] == server.contextExecutable.path)
+        let bundle = server.driverManifest.deletingLastPathComponent().path
+        #expect(environment["XDG_CONFIG_HOME"] == bundle && environment["XDG_DATA_HOME"] == bundle)
+        #expect(environment["DXMT_CONFIG_FILE"] == "\(bundle)/dxmt.conf" && environment["DXMT_LOG_PATH"] == "none")
         for name in ["OSMATES_RENDER_SERVER_CANARY", "HOME", "TMPDIR", "USER"] {
             #expect(environment[name] == nil, "\(name)")
         }

@@ -38,10 +38,15 @@ public struct RenderServer: Equatable, Sendable {
             direct3D: FileManager.default.fileExists(atPath: direct3D.path) ? direct3D : nil)
     }
 
-    // Nothing of the worker's: the one driver, no layers, and the program of the contexts' processes.
+    // Nothing of the worker's: the one driver, no layers, and the program of the contexts' processes. The loader and
+    // DXMT look for their settings in the bundle, as a context can write where they would look in the container, which
+    // every machine's contexts read; and DXMT keeps no log file there.
     var environment: [String: String] {
-        [
+        let bundle = driverManifest.deletingLastPathComponent()
+        return [
             "VK_DRIVER_FILES": driverManifest.path, "VK_LOADER_LAYERS_DISABLE": "~all~",
+            "XDG_CONFIG_HOME": bundle.path, "XDG_DATA_HOME": bundle.path,
+            "DXMT_CONFIG_FILE": bundle.appending(path: "dxmt.conf").path, "DXMT_LOG_PATH": "none",
             "RENDER_SERVER_EXEC_PATH": contextExecutable.path,
         ]
     }
