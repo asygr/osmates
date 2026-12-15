@@ -28,7 +28,7 @@ import Testing
     @Test func endsTheServerOnceItsWorkerExited() async throws {
         let (supervisor, machine, worker) = try await running(renderServers)
         let server = try await supervisor.startRenderServer(worker: worker, for: machine).identifier
-        #expect(renderServers.launched == 1 && renderServers.ended.isEmpty)
+        #expect(renderServers.sockets.count == 1 && renderServers.ended.isEmpty)
         launcher.exit(worker)
         #expect(await renderServers.untilEnded(1))
         #expect(renderServers.ended == [server])
@@ -43,7 +43,7 @@ import Testing
         await #expect(throws: ServiceError.unknownMachine(other)) {
             try await supervisor.startRenderServer(worker: worker, for: other)
         }
-        #expect(renderServers.launched == 0)
+        #expect(renderServers.sockets.isEmpty)
     }
 
     @Test func refusesWithoutALauncher() async throws {

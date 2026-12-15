@@ -35,7 +35,8 @@ extension RenderServerSandboxTests {
         let context = try #require(ProcessStart.group(server.process).keys.first { $0 != server.process })
         kill(server.process, SIGKILL)
         #expect(RenderServerTests.waitUntil { RenderServerTests.isGone(server.process) })
-        kill(context, SIGSTOP)
+        let stopped = try StoppedProcess(context)
+        defer { withExtendedLifetime(stopped) {} }
         close(contextSocket)
         #expect(!RenderServerTests.isGone(context))
         launcher.end(server)

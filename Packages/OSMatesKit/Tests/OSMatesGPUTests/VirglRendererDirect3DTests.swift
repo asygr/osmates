@@ -71,7 +71,7 @@ extension VirglRendererTests {
         #expect(counters.rendererErrors == 0 && counters.serverContexts == 0 && counters.peakServerContexts == 1)
         let pid = try #require(made.pid)
         gpu.stop()
-        #expect(kill(pid, 0) == -1 && errno == ESRCH, "the server is gone")
+        #expect(RenderServerTests.waitUntil { RenderServerTests.isGone(pid) }, "the server is gone")
     }
 
     // The capability word of the Direct3D set a Windows guest's device reads, from a renderer on `server`.

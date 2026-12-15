@@ -776,7 +776,7 @@ struct VirglRendererTests {
         #expect(counters.rendererErrors == 0 && counters.fencesCompleted == 1 && counters.serverContexts == 0)
 
         gpu.stop()
-        #expect(kill(pid, 0) == -1 && errno == ESRCH, "the server is gone")
+        #expect(RenderServerTests.waitUntil { RenderServerTests.isGone(pid) }, "the server is gone")
     }
 
     // A server that does not start fails virglrenderer's start with Venus, and OpenGL goes on alone.
@@ -856,7 +856,8 @@ struct VirglRendererTests {
         kill(process.pid, SIGKILL)
         #expect(RenderServerTests.waitUntil { RenderServerTests.isGone(process.pid) })
         // Only now: macOS ends the stopped processes of a group that loses its leader's parent.
-        kill(context, SIGSTOP)
+        let stopped = try StoppedProcess(context)
+        defer { withExtendedLifetime(stopped) {} }
         let answered = DispatchSemaphore(value: 0)
         let blob = R.createBlob(1, flags: 1, blob: 0, size: 16384, context: 1)
         gpu.execute(blob, on: .control) { _ in answered.signal() }

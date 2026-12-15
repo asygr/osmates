@@ -444,6 +444,29 @@ enum DXMTLibrary {
     }
 }
 
+// Holds a process still, as a context that doesn't answer, and ends it with this object or with a run that is cut off,
+// whose pipe closes.
+final class StoppedProcess {
+    private let holder = Process()
+    private let end = Pipe()
+
+    init(_ process: pid_t) throws {
+        let stopped = Pipe()
+        holder.executableURL = URL(filePath: "/bin/sh")
+        holder.arguments = ["-c", "kill -STOP $0; echo; read line; kill -KILL $0", String(process)]
+        holder.standardInput = end
+        holder.standardOutput = stopped
+        holder.standardError = FileHandle.nullDevice
+        try holder.run()
+        _ = try stopped.fileHandleForReading.read(upToCount: 1)
+    }
+
+    deinit {
+        try? end.fileHandleForWriting.close()
+        holder.waitUntilExit()
+    }
+}
+
 // Scripts in the render server's place, which take its arguments and environment and do what a test says.
 enum StandIn {
     static func server(script: String) throws -> RenderServer {
