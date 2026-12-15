@@ -32,6 +32,7 @@ extension VirglRendererTests {
             #expect(
                 R.type(of: try send(gpu, R.contextCreate(context, name: "range-\(context)", contextInit: 4), ram: ram))
                     == 0x1100)
+            defer { _ = try? send(gpu, R.request(R.header(0x0201, context: context)), ram: ram) }
             #expect(
                 R.type(
                     of: try send(
@@ -85,6 +86,12 @@ extension VirglRendererTests {
             return false
         }
 
+        let pass =
+            V.colorImage(80, device: 3, layers: 2048) + V.allocate(81, device: 3, size: 1 << 25, type: 0)
+            + V.bind(image: 80, memory: 81, device: 3) + V.colorView(82, of: 80, device: 3, layers: 2048)
+            + V.renderPass(83, device: 3, from: .max, to: 0)
+            + V.framebuffer(84, device: 3, pass: 83, view: 82, layers: 2048)
+            + V.begin(pass: 83, framebuffer: 84, of: 33)
         let inside: [(String, [UInt32])] = [
             ("the last query", V.resetQueries(of: 33, pool: 40, first: 7, count: 1)),
             ("no query at the end", V.resetQueries(of: 33, pool: 40, first: 8, count: 0)),
@@ -98,6 +105,14 @@ extension VirglRendererTests {
             ("the set", V.bindSets(of: 33, layout: 42, first: 0, sets: [45])),
             ("a timestamp", V.queryPool(70, device: 3, count: 1, type: 2) + V.timestamp(of: 33, pool: 70, query: 0)),
             ("the largest variable count", V.setLayout(70, device: 3, variable: (binding: 0, count: 1 << 26))),
+            ("a dependency on what comes before", V.renderPass(70, device: 3, from: .max, to: 0)),
+            ("a view-local dependency", V.renderPass(70, device: 3, from: 0, to: 0, viewLocal: true)),
+            ("a clear of every layer", pass + V.clear(of: 33, rects: [(0, 2048)])),
+            ("clears of the first and the last layer", pass + V.clear(of: 33, rects: [(0, 1), (2047, 1)])),
+            (
+                "more clears than go in one draw",
+                pass + V.clear(of: 33, rects: [(0, 2048), (0, 2048)] + (0..<3000).map { ($0 % 2048, 1) })
+            ),
         ]
         for (name, commands) in inside {
             #expect(try survives(commands), "\(name)")
@@ -128,6 +143,12 @@ extension VirglRendererTests {
                 "more descriptors than a set holds",
                 V.setLayout(70, device: 3, bindings: V.layoutBinding(0, type: 6, count: .max), count: 1)
             ),
+            ("a dependency on a subpass it has not", V.renderPass(70, device: 3, from: 1, to: 0)),
+            ("a view-local one on what comes before", V.renderPass(70, device: 3, from: .max, to: 0, viewLocal: true)),
+            ("a view-local one on what comes after", V.renderPass(70, device: 3, from: 0, to: .max, viewLocal: true)),
+            ("a clear past the last layer", pass + V.clear(of: 33, rects: [(2047, 2)])),
+            ("clears of more layers than there are", pass + V.clear(of: 33, rects: [(0, 1), (0, .max)])),
+            ("a clear of layers that wrap", pass + V.clear(of: 33, rects: [(0, 1), (.max, 2)])),
         ]
         for (name, commands) in outside {
             #expect(try !survives(commands), "\(name)")
@@ -218,6 +239,47 @@ extension VenusCommands {
     static func bindSets(of commandBuffer: UInt64, layout: UInt64, first: UInt32, sets: [UInt64]) -> [UInt32] {
         header(103, reply: false) + u64(commandBuffer) + [0] + u64(layout) + [first, UInt32(sets.count)]
             + u64(UInt64(sets.count)) + sets.flatMap(u64) + [0] + u64(0)
+    }
+
+    // 4 by 4, RGBA8.
+    static func colorImage(_ id: UInt64, device: UInt64, layers: UInt32) -> [UInt32] {
+        let fields: [UInt32] = [0, 1, 37, 4, 4, 1, 1, layers, 1, 0, 0x10, 0, 0] + u64(0) + [0]
+        return header(createImage) + u64(device) + u64(1) + [14] + u64(0) + fields + u64(0) + u64(1) + u64(id)
+    }
+
+    static func colorView(_ id: UInt64, of image: UInt64, device: UInt64, layers: UInt32) -> [UInt32] {
+        let fields: [UInt32] = [0] + u64(image) + [5, 37, 0, 0, 0, 0, 1, 0, 1, 0, layers]
+        return header(57) + u64(device) + u64(1) + [15] + u64(0) + fields + u64(0) + u64(1) + u64(id)
+    }
+
+    // One subpass that draws into an RGBA8 attachment, and one dependency. A view-local one has a single view.
+    static func renderPass(
+        _ id: UInt64, device: UInt64, from source: UInt32, to destination: UInt32, viewLocal: Bool = false
+    ) -> [UInt32] {
+        let views: [UInt32] =
+            u64(1) + [1_000_053_000] + u64(0) + [1] + u64(1) + [1, 1] + u64(1) + [0, 0] + u64(0)
+        let attachments: [UInt32] = [1] + u64(1) + [0, 37, 1, 2, 0, 2, 1, 0, 2]
+        let subpass: [UInt32] = [0, 0, 0] + u64(0) + [1] + u64(1) + [0, 2] + u64(0) + u64(0) + [0] + u64(0)
+        let dependency: [UInt32] = [source, destination, 0x400, 0x400, 0x100, 0x100, viewLocal ? 2 : 0]
+        return header(82) + u64(device) + u64(1) + [38] + (viewLocal ? views : u64(0)) + [0] + attachments + [1]
+            + u64(1) + subpass + [1] + u64(1) + dependency + u64(0) + u64(1) + u64(id)
+    }
+
+    static func framebuffer(_ id: UInt64, device: UInt64, pass: UInt64, view: UInt64, layers: UInt32) -> [UInt32] {
+        header(80) + u64(device) + u64(1) + [37] + u64(0) + [0] + u64(pass) + [1] + u64(1) + u64(view)
+            + [4, 4, layers] + u64(0) + u64(1) + u64(id)
+    }
+
+    static func begin(pass: UInt64, framebuffer: UInt64, of commandBuffer: UInt64) -> [UInt32] {
+        header(133, reply: false) + u64(commandBuffer) + u64(1) + [43] + u64(0) + u64(pass) + u64(framebuffer)
+            + [0, 0, 4, 4, 0] + u64(0) + [0]
+    }
+
+    // The color attachment, in these layers of the whole area.
+    static func clear(of commandBuffer: UInt64, rects: [(first: UInt32, count: UInt32)]) -> [UInt32] {
+        let attachment: [UInt32] = [1, 0, 0, 2] + u64(4) + [0, 0, 0, 0]
+        return header(121, reply: false) + u64(commandBuffer) + [1] + u64(1) + attachment + [UInt32(rects.count)]
+            + u64(UInt64(rects.count)) + rects.flatMap { [0, 0, 4, 4, $0.first, $0.count] }
     }
 
     static func nextSubpass(of commandBuffer: UInt64) -> [UInt32] {
