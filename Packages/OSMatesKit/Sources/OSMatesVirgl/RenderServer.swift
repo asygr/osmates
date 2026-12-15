@@ -1,19 +1,24 @@
 import Darwin
 import Foundation
 import Metal
+import Security
 import os
 
 // virglrenderer's render server, which runs each Venus context's Vulkan driver, and each Direct3D context's, in a
-// process outside the worker.
+// process outside the worker, under App Sandbox (ADR-0254).
 public struct RenderServer: Equatable, Sendable {
+    // Its bundle's main program, whose sandbox the contexts' processes inherit.
     public var executable: URL
+    // What the server starts for each context: the same program, signed to inherit a sandbox.
+    public var contextExecutable: URL
     // The Khronos loader's manifest of the one driver it may load.
     public var driverManifest: URL
     // DXMT, which a Direct3D context's process loads by its name from the server's rpath; nil runs no Direct3D.
     public var direct3D: URL?
 
-    public init(executable: URL, driverManifest: URL, direct3D: URL? = nil) {
+    public init(executable: URL, contextExecutable: URL, driverManifest: URL, direct3D: URL? = nil) {
         self.executable = executable
+        self.contextExecutable = contextExecutable
         self.driverManifest = driverManifest
         self.direct3D = direct3D
     }
@@ -21,33 +26,51 @@ public struct RenderServer: Equatable, Sendable {
     // The name a Direct3D context's process opens DXMT by.
     public static let direct3DLibrary = "libdxmt-native.dylib"
 
-    // The loader, the driver and DXMT are in the bundle's Frameworks, which the server's rpath names; a bundle without
-    // DXMT runs no Direct3D.
+    // The bundle scripts/build/embed-render-server.sh makes in the worker's Helpers. The server's rpath names its
+    // Frameworks, with the loader, the driver and DXMT; one without DXMT runs no Direct3D.
     public static func inBundle(_ bundle: URL) -> RenderServer {
-        let direct3D = bundle.appending(path: "Contents/Frameworks/\(direct3DLibrary)")
+        let contents = bundle.appending(path: "Contents/Helpers/RenderServer.app/Contents")
+        let direct3D = contents.appending(path: "Frameworks/\(direct3DLibrary)")
         return RenderServer(
-            executable: bundle.appending(path: "Contents/Helpers/virgl_render_server"),
-            driverManifest: bundle.appending(path: "Contents/Resources/vulkan/icd.d/kosmickrisp_icd.json"),
+            executable: contents.appending(path: "MacOS/virgl_render_server"),
+            contextExecutable: contents.appending(path: "MacOS/virgl_render_context"),
+            driverManifest: contents.appending(path: "Resources/kosmickrisp_icd.json"),
             direct3D: FileManager.default.fileExists(atPath: direct3D.path) ? direct3D : nil)
     }
 
-    // Nothing of the worker's: the one driver, no layers, and the server's own path for its contexts' processes.
+    // Nothing of the worker's: the one driver, no layers, and the program of the contexts' processes.
     var environment: [String: String] {
         [
             "VK_DRIVER_FILES": driverManifest.path, "VK_LOADER_LAYERS_DISABLE": "~all~",
-            "RENDER_SERVER_EXEC_PATH": executable.path,
+            "RENDER_SERVER_EXEC_PATH": contextExecutable.path,
         ]
     }
 
-    // Why Venus cannot run on this Mac from these files, or nil when it can.
+    // Why Venus and Direct3D cannot run on this Mac from these files, or nil when they can.
     public func unavailability(device: (any MTLDevice)? = MTLCreateSystemDefaultDevice()) -> String? {
-        guard FileManager.default.isExecutableFile(atPath: executable.path) else {
+        for program in [executable, contextExecutable]
+        where !FileManager.default.isExecutableFile(atPath: program.path) {
             return "the render server is missing"
         }
         guard FileManager.default.fileExists(atPath: driverManifest.path) else { return "the Vulkan driver is missing" }
+        // macOS confines each program by its own signature, and starts one without the entitlement unconfined.
+        guard Self.claims(executable, ["com.apple.security.app-sandbox"]),
+            Self.claims(contextExecutable, ["com.apple.security.app-sandbox", "com.apple.security.inherit"])
+        else { return "the render server is not signed for App Sandbox" }
         // KosmicKrisp draws with Metal 4.
         guard let device, device.supportsFamily(.metal4) else { return "the Mac's GPU has no Metal 4" }
         return nil
+    }
+
+    private static func claims(_ program: URL, _ entitlements: [String]) -> Bool {
+        var code: SecStaticCode?
+        var information: CFDictionary?
+        guard SecStaticCodeCreateWithPath(program as CFURL, [], &code) == errSecSuccess, let code,
+            SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &information)
+                == errSecSuccess,
+            let claimed = (information as? [CFString: Any])?[kSecCodeInfoEntitlementsDict] as? [String: Any]
+        else { return false }
+        return entitlements.allSatisfy { claimed[$0] as? Bool == true }
     }
 }
 
@@ -77,6 +100,8 @@ public final class RenderServerProcess: @unchecked Sendable {
     // `phase` guards itself; the exit source, or a reader that looks first, reaps the server when it ends on its own.
     private let phase = OSAllocatedUnfairLock(initialState: Phase.running)
     private let exits: any DispatchSourceProcess
+    // The contexts' processes and when each started.
+    private let contexts = OSAllocatedUnfairLock(initialState: [pid_t: Int64]())
     private static let logger = Logger(subsystem: "com.osmates.OSMates", category: "gpu")
 
     private init(pid: pid_t) {
@@ -185,7 +210,38 @@ public final class RenderServerProcess: @unchecked Sendable {
         exits.cancel()
     }
 
-    // One that ended by itself was reaped: its group's number may be another's, and its contexts end with sockets.
+    // After each context's creation, before its process reads a command: one a guest takes over could leave the group and
+    // end the server, and `stop` still ends it. False once the server ended, when its group's number may be another's.
+    func holdContexts() -> Bool {
+        let group = Self.processes(KERN_PROC_PGRP, pid)
+        guard !hasEnded else { return false }
+        contexts.withLock { held in
+            held = held.filter { Self.processes(KERN_PROC_PID, $0.key)[$0.key] == $0.value }
+            held.merge(group.filter { $0.key != pid }) { $1 }
+        }
+        return true
+    }
+
+    var contextProcesses: [pid_t] {
+        contexts.withLock { Array($0.keys) }
+    }
+
+    // When each process started, in microseconds, which tells one from a later one of its number.
+    private static func processes(_ filter: Int32, _ value: pid_t) -> [pid_t: Int64] {
+        var name = [CTL_KERN, KERN_PROC, filter, value]
+        var size = 0
+        guard sysctl(&name, 4, nil, &size, nil, 0) == 0, size > 0 else { return [:] }
+        let stride = MemoryLayout<kinfo_proc>.stride
+        var found = [kinfo_proc](repeating: kinfo_proc(), count: size / stride)
+        guard sysctl(&name, 4, &found, &size, nil, 0) == 0 else { return [:] }
+        return Dictionary(
+            found.prefix(size / stride).map { process in
+                let start = process.kp_proc.p_starttime
+                return (process.kp_proc.p_pid, Int64(start.tv_sec) * 1_000_000 + Int64(start.tv_usec))
+            }, uniquingKeysWith: { first, _ in first })
+    }
+
+    // One that ended by itself was reaped, and its group's number may be another's.
     public func stop() {
         let wasLive = phase.withLock { phase in
             let live =
@@ -197,10 +253,18 @@ public final class RenderServerProcess: @unchecked Sendable {
             return live
         }
         exits.cancel()
-        guard wasLive else { return }
-        killpg(pid, SIGKILL)
-        var status: Int32 = 0
-        while waitpid(pid, &status, 0) < 0, errno == EINTR {}
+        if wasLive {
+            killpg(pid, SIGKILL)
+            var status: Int32 = 0
+            while waitpid(pid, &status, 0) < 0, errno == EINTR {}
+        }
+        let held = contexts.withLock { contexts in
+            defer { contexts = [:] }
+            return contexts
+        }
+        for (context, start) in held where Self.processes(KERN_PROC_PID, context)[context] == start {
+            kill(context, SIGKILL)
+        }
     }
 
     static func describe(_ status: Int32) -> String {

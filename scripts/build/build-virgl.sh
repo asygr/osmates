@@ -340,7 +340,7 @@ egl_gles=$(otool -L "$stage/libEGL.dylib" | awk '$1 ~ /libGLESv2\.dylib$/ { prin
 [ -z "$egl_gles" ] || [ "$egl_gles" = @rpath/libGLESv2.dylib ] ||
     install_name_tool -change "$egl_gles" @rpath/libGLESv2.dylib "$stage/libEGL.dylib"
 install -m 0755 "$work/build/virglrenderer/server/virgl_render_server" "$stage/RenderServer/virgl_render_server"
-# It runs from a bundle's Helpers, beside its Frameworks, and looks in no folder of this build.
+# It runs from a bundle's MacOS, beside its Frameworks, and looks in no folder of this build.
 otool -l "$stage/RenderServer/virgl_render_server" | awk '$1 == "cmd" { rpath = $2 == "LC_RPATH" }
     rpath && $1 == "path" { print $2 }' | while read -r rpath; do
     install_name_tool -delete_rpath "$rpath" "$stage/RenderServer/virgl_render_server"

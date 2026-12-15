@@ -780,10 +780,17 @@ struct VirglRendererTests {
     }
 
     // A server that does not start fails virglrenderer's start with Venus, and OpenGL goes on alone.
-    @Test func goesOnWithoutVenusWhenTheServerCannotStart() throws {
+    @Test(.enabled(if: KosmicKrispFeatureTests.hasMetal4)) func goesOnWithoutVenusWhenTheServerCannotStart() throws {
         let folder = try #require(ANGLELibraries.folder)
-        let server = try StandIn.server(script: "exit 0")
-        try Data("not a program".utf8).write(to: server.executable)
+        let bundle = FileManager.default.temporaryDirectory.appending(path: "osmates-no-server-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: bundle) }
+        let server = try RenderServerBundle.make(in: bundle)
+        // The signed server with a library's Mach-O file type, MH_DYLIB for MH_EXECUTE, which starts no process.
+        let program = try FileHandle(forWritingTo: server.executable)
+        try program.seek(toOffset: 12)
+        try program.write(contentsOf: [6])
+        try program.close()
+        try #require(server.unavailability() == nil)
         let made = Made()
         let gpu = VirglGPU(width: 1280, height: 800, edid: nil, hostVisible: true)
         try gpu.start {
@@ -802,9 +809,9 @@ struct VirglRendererTests {
 
     // A server that ends after it started takes Venus with it: a Venus context is refused, OpenGL goes on. The renderer
     // starts no server on a GPU without Metal 4.
-    @Test(.enabled(if: KosmicKrispFeatureTests.hasMetal4)) func refusesVenusContextsOnceTheServerEnded() throws {
+    @Test(.enabled(if: VenusBundle.server != nil)) func refusesVenusContextsOnceTheServerEnded() throws {
         let folder = try #require(ANGLELibraries.folder)
-        let server = try StandIn.server(script: "exit 0")
+        let server = try #require(VenusBundle.server)
         let made = Made()
         let gpu = VirglGPU(width: 1280, height: 800, edid: nil, hostVisible: true)
         try gpu.start {
@@ -816,6 +823,7 @@ struct VirglRendererTests {
         gpu.driverReady(features: .offered)
         gpu.attach(sharedMemory: FakeGPUSharedMemory(size: 1 << 20))
         let process = try #require(made.process)
+        kill(process.pid, SIGKILL)
         #expect(RenderServerTests.waitUntil { process.hasEnded })
         let ram = TestRAM()
         #expect(gpu.capsets == [1, 2, 4], "the capability sets are the device's from its start")
@@ -877,37 +885,6 @@ final class Made: @unchecked Sendable {
     var pid: pid_t?
     var venus: Bool?
     var process: RenderServerProcess?
-}
-
-// The render server, the loader and the driver of `make virgl` as the worker's bundle lays them out.
-enum VenusBundle {
-    static let server: RenderServer? = {
-        let frameworks = ANGLELibraries.frameworks
-        let bundle = FileManager.default.temporaryDirectory.appending(path: "osmates-venus-\(getpid())")
-        let server = RenderServer.inBundle(bundle)
-        let files = [
-            (frameworks.appending(path: "RenderServer/virgl_render_server"), server.executable),
-            (frameworks.appending(path: "RenderServer/kosmickrisp_icd.json"), server.driverManifest),
-            (
-                frameworks.appending(path: "libvulkan.xcframework/macos-arm64/libvulkan.1.dylib"),
-                bundle.appending(path: "Contents/Frameworks/libvulkan.1.dylib")
-            ),
-            (
-                frameworks.appending(path: "libvulkan_kosmickrisp.xcframework/macos-arm64/libvulkan_kosmickrisp.dylib"),
-                bundle.appending(path: "Contents/Frameworks/libvulkan_kosmickrisp.dylib")
-            ),
-        ]
-        do {
-            for (source, copy) in files where !FileManager.default.fileExists(atPath: copy.path) {
-                try FileManager.default.createDirectory(
-                    at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try FileManager.default.copyItem(at: source, to: copy)
-            }
-            return server.unavailability() == nil ? server : nil
-        } catch {
-            return nil
-        }
-    }()
 }
 
 // ANGLE's libraries side by side, as a bundle has them: libEGL opens libGLESv2 from its own folder.

@@ -107,7 +107,7 @@ public final class VirglRenderer: GPURenderer {
         guard claimed else { throw VirglRendererError.alreadyRunning }
         holdsClaim = true
         if let renderServer, let reason = renderServer.unavailability() {
-            Self.logger.notice("Venus is off: \(reason, privacy: .public)")
+            Self.logger.error("Venus and Direct3D are off: \(reason, privacy: .public)")
         } else {
             self.renderServer = renderServer
         }
@@ -191,7 +191,7 @@ public final class VirglRenderer: GPURenderer {
             renderServerProcess = process
             return socket
         } catch {
-            Self.logger.error("Venus is off: \(String(describing: error), privacy: .public)")
+            Self.logger.error("Venus and Direct3D are off: \(String(describing: error), privacy: .public)")
             return -1
         }
     }
@@ -293,7 +293,7 @@ public final class VirglRenderer: GPURenderer {
 
     public func createContext(_ id: UInt32, name: Data, capset: UInt32) -> Bool {
         let terminated = [UInt8](name) + [0]
-        return attempt {
+        let created = attempt {
             terminated.withUnsafeBufferPointer { bytes in
                 bytes.withMemoryRebound(to: CChar.self) {
                     capset == 0
@@ -302,6 +302,10 @@ public final class VirglRenderer: GPURenderer {
                 }
             }
         }
+        let inServer = capset == GPUProtocol.Capset.venus || capset == GPUProtocol.Capset.direct3D
+        guard created, inServer, let renderServerProcess, !renderServerProcess.holdContexts() else { return created }
+        virgl_renderer_context_destroy(id)
+        return false
     }
 
     public func destroyContext(_ id: UInt32) {
