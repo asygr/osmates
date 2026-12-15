@@ -19,7 +19,13 @@ protocol MachineGPU: AnyObject, Sendable {
     var placements: [ScanoutPlacement] { get }
     func quiesce()
     func resume()
+    // Before the machine's end waits for anything the renderer may hold.
+    func endProcesses()
     func stop()
+}
+
+extension MachineGPU {
+    func endProcesses() {}
 }
 
 extension VirtioGPU: MachineGPU {
@@ -470,6 +476,10 @@ final class AcceleratedVirtioGPU: VirtioPCIFunction, StatefulDevice, MachineGPU,
     func resume() {
         resumeTransport()
         process(queue: 0)
+    }
+
+    func endProcesses() {
+        gpu.endProcesses()
     }
 
     // The renderer lets go without waiting for the host, as the guest runs no more; the GPU's handlers, which hold the

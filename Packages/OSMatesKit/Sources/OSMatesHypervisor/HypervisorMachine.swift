@@ -806,6 +806,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         timerWake?.stop()
         gate.stop()
         tpm?.stop()
+        gpu?.endProcesses()
         VirtualCPU.kick(cpus)
     }
 

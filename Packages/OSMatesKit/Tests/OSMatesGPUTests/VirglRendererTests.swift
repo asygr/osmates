@@ -1,10 +1,10 @@
 import Foundation
 import Metal
 import OSMatesTesting
-import OSMatesVirgl
 import Testing
 
 @testable import OSMatesGPU
+@testable import OSMatesVirgl
 
 // Needs `make virgl`'s libraries; one renderer lives in a process at a time.
 @Suite(.serialized, .timeLimit(.minutes(1)), .enabled(if: ANGLELibraries.folder != nil))
@@ -830,6 +830,36 @@ struct VirglRendererTests {
         #expect(R.type(of: try send(gpu, R.contextCreate(1, contextInit: 4), ram: ram)) == 0x1200)
         #expect(R.type(of: try send(gpu, R.contextCreate(2, contextInit: 2), ram: ram)) == 0x1100)
         #expect(gpu.counters.serverContexts == 0 && gpu.counters.contexts == 1)
+    }
+
+    // A context a guest took over stops answering once it ended its own server: the renderer's thread waits for it, and
+    // the machine's end doesn't.
+    @Test(.enabled(if: VenusBundle.server != nil)) func endsAContextThatDoesNotAnswer() throws {
+        let folder = try #require(ANGLELibraries.folder)
+        let server = try #require(VenusBundle.server)
+        let made = Made()
+        let gpu = VirglGPU(width: 1280, height: 800, edid: nil, hostVisible: true)
+        try gpu.start {
+            let renderer = try VirglRenderer(libraries: folder, renderServer: server)
+            made.process = renderer.renderServerProcess
+            return renderer
+        }
+        defer { gpu.stop() }
+        gpu.driverReady(features: .offered)
+        let process = try #require(made.process)
+        let ram = TestRAM()
+        #expect(R.type(of: try send(gpu, R.contextCreate(1, contextInit: 4), ram: ram)) == 0x1100)
+        let context = try #require(process.contextProcesses.first)
+        kill(context, SIGSTOP)
+        kill(process.pid, SIGKILL)
+        #expect(RenderServerTests.waitUntil { process.hasEnded })
+        let answered = DispatchSemaphore(value: 0)
+        let blob = R.createBlob(1, flags: 1, blob: 0, size: 16384, context: 1)
+        gpu.execute(blob, on: .control) { _ in answered.signal() }
+        #expect(answered.wait(timeout: .now() + 1) == .timedOut, "the renderer waits for the context")
+        VirglRenderer.endRenderServer()
+        #expect(answered.wait(timeout: .now() + 20) == .success, "its end is the answer")
+        #expect(RenderServerTests.waitUntil { RenderServerTests.isGone(context) })
     }
 
     @Test func refusesASecondRendererAndMissingLibraries() throws {

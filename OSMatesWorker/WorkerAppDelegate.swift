@@ -1037,13 +1037,17 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
     }
 
     // Force Quit sends SIGTERM, which would end the vCPUs with the process: the machine stops as by a forced stop, its
-    // disks written, and osmatesd hears why before the worker exits (ADR-0060).
+    // disks written, and osmatesd hears why before the worker exits (ADR-0060). The render server's contexts go first:
+    // one that doesn't answer would hold up the stop and outlive the worker (ADR-0254).
     private func watchForTermination(of runner: VirtualMachineRunner) {
         let logger = logger
-        terminationSignal = TerminationSignal(bound: VirtualMachineRunner.longestTermination) { @Sendable in
-            logger.notice("The worker was terminated; turning the machine off")
-            await runner.terminate()
-        }
+        terminationSignal = TerminationSignal(
+            bound: VirtualMachineRunner.longestTermination,
+            first: { VirglRenderer.endRenderServer() },
+            terminate: {
+                logger.notice("The worker was terminated; turning the machine off")
+                await runner.terminate()
+            })
     }
 }
 

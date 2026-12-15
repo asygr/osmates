@@ -89,6 +89,8 @@ public final class VirglRenderer: GPURenderer {
     private var holdsClaim = false
     // The process Venus runs in, which virglrenderer asks for as it starts.
     public private(set) var renderServerProcess: RenderServerProcess?
+    // The newest renderer's, as one lives in a process at a time.
+    private static let renderServerProcess = OSAllocatedUnfairLock<RenderServerProcess?>(initialState: nil)
 
     // ANGLE goes in before libepoxy looks for EGL by name, which ends the process when it finds none. `sharesImages`
     // keeps the textures a guest shares in shared memory that its Vulkan contexts import (ADR-0193 point 11). The
@@ -188,11 +190,21 @@ public final class VirglRenderer: GPURenderer {
         Self.isRunning.withLock { $0 = false }
     }
 
+    public var endProcesses: @Sendable () -> Void {
+        { [renderServerProcess] in renderServerProcess?.stop() }
+    }
+
+    // For a worker about to exit, whose contexts could outlive it: from any thread, without the renderer's.
+    public static func endRenderServer() {
+        renderServerProcess.withLock { $0 }?.stop()
+    }
+
     private func launchRenderServer() -> Int32 {
         guard let renderServer, renderServerProcess == nil else { return -1 }
         do {
             let (process, socket) = try RenderServerProcess.launch(renderServer, contextMemory: contextMemory)
             renderServerProcess = process
+            Self.renderServerProcess.withLock { $0 = process }
             return socket
         } catch {
             Self.logger.error("Venus and Direct3D are off: \(String(describing: error), privacy: .public)")
