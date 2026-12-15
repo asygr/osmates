@@ -16,9 +16,9 @@ DirectDraw included through Windows' D3D9On12 ([ADR-0193](../../docs/adr/0193-ac
 Windows amendment). OpenGL reaches it only where someone installed Microsoft's Compatibility Pack in the guest, which
 OSMates doesn't do ([ADR-0251](../../docs/adr/0251-windows-compatibility-pack-left-to-the-person.md)).
 
-- Upstream: <https://github.com/3Shain/dxmt>, `main` at `ca4f7fb1865e`, the v0.81 release (2026-12-08). Upstream builds
-  DXMT for Wine; its native build has no single library, no interface for an embedder such as the render server, and
-  no Direct3D 12. Upstream's Direct3D 12 is in `main` but not released: the v0.81 notes call it a super alpha with
+- Upstream: <https://github.com/3Shain/dxmt>, `main` at `f9bff574266e` (2026-12-14), after the v0.81 release. Upstream
+  builds DXMT for Wine; its native build has no single library, no interface for an embedder such as the render server,
+  and no Direct3D 12. Upstream's Direct3D 12 is in `main` but not released: the v0.81 notes call it a super alpha with
   no plan to ship it soon. As built here it reports feature level 11_1 at most, shader model 6.2 with wave operations
   of 32 lanes and without 16-bit shader operations, resource binding tier 2 and no tiled resources, and it takes DXBC
   and DXIL shaders, DXIL through airconv's DXIL converter.
@@ -140,31 +140,44 @@ OSMates doesn't do ([ADR-0251](../../docs/adr/0251-windows-compatibility-pack-le
     leaves out, but Mesa's compiler, which makes Godot's DXIL, writes undef, so Godot 4.8's ambient occlusion,
     reflection and upscaling programs made no pipeline. Gather's channel must be an immediate from 0 to 3, which
     `96409b7` asks of Gather alone, as GatherCmp reads none.
+  - `6b1af72` to `beacd87` check what a guest passes before DXMT uses it, make DXMT safe from a context's rings, which
+    call it at once, and fill in calls of Direct3D 12 it lacked. One commit a subject, each with its test in
+    `tests/native`; by area:
+    - Descriptors: a CPU descriptor handle is the slot of a live heap in the device's table, that heap's generation, an
+      index and the heap's type, looked up under a lock at each use. Slot 0 stays empty, so a 32-bit value a guest's
+      driver failed to translate names no heap. A refused handle changes nothing, is counted by reason and is logged,
+      the first 32 and every 4096th after.
+    - Views: a texture or buffer view Metal can't make is a null descriptor in Direct3D 12 and an error in Direct3D 11,
+      and a clear's rects are clipped to the view; a count of no rects clears it whole.
+    - Copies and updates: ranges, boxes, pitches and block edges are held to the resource in 64 bits, and a texture
+      copy goes between formats Direct3D lets it: of one family in Direct3D 11, of one texel size in Direct3D 12, and
+      of one sample count. R8G8_B8G8 and G8R8_G8B8 take Direct3D's two bytes a texel.
+    - Pipelines, states and signatures: enums, counts, formats, slots, strides, blob offsets and an argument's place in
+      a root signature are held to Direct3D's limits and DXMT's tables.
+    - Lists and allocators: a list holds its resources and heaps until its allocator is reset, records only while it is
+      open for that allocator, and a bundle replays on the list that executes it. An allocator takes more argument
+      buffers as it needs them and holds 256 MB between resets; past that `Close` gives `E_OUTOFMEMORY`.
+    - Draws: an indexed draw without an index buffer, a tessellation draw of less than a patch and a draw without a
+      root signature draw nothing. `ExecuteIndirect` puts a vertex buffer view in its slot's entry, reads indices in
+      their view's format, and takes 131,072 commands a call at most.
+    - Memory: an allocation Metal refuses is `E_OUTOFMEMORY`, and an address is found in any of the buffers placed over
+      each other. `4c3f8b6` takes the memory of shared textures from the embedder (`dxmt_set_shared_memory`), as App
+      Sandbox refuses `shm_open`.
+    - Threads: the queue, fences, private data, resource views and a shader's variants are locked or published whole, a
+      Direct3D 11 context's lock is always taken, `ID3D11Multithread::Enter` sleeps rather than spins, and a device
+      lasts while a child of it is referenced and ends after its work.
+    - Calls DXMT has nothing for are left out and counted in `dxmt_unsupported_calls`, where they ended the process,
+      and `CheckFeatureSupport` answers every feature `d3d12.h` names.
+    - The converter: DXBC is read inside its chunk, with its registers, operands, counts and control flow checked, and
+      held to Direct3D 11's limits and to 65,536 instructions; a refused program's log line says why. DXIL is read as
+      bitcode alone, for callers that ask for it, passes LLVM's verifier first, and is held to the types, metadata and
+      stage limits it has. Signature elements load and store the columns they declare, and 16-bit values, discards and
+      divisions by 0 follow Direct3D.
 
-  The series' own tests are in `tests/native`, offscreen suites that run on the Mac, here on an empty shader cache. The
-  Direct3D 11 suite's 240 checks pass on `96409b7`, from device creation and feature levels to draws, compute, queries,
-  fences with the embedder's events, BC uploads, the embedder's shared memory behind dynamic buffers, `staging_recycle`,
-  which reads each GPU copy whole over reused staging buffers, a freed texture's contents in the next of its size (its
-  one check that fails on `c93d9b7`), and initial data over them, and the code DXMT links in: a geometry shader, a hull
-  and domain shader pair, msad4 against its definition and a 4x texture's sample positions. The Direct3D 12 suite's 434
-  checks pass on `96409b7`: the wave lane counts against the runtime's rules, shader model 6.2 and no feature claimed
-  below its shader model, a list with the translation layers' resets, a shared committed texture opened by both APIs, a
-  pipeline from a container with the DXIL part alone, a 6.2 compute program's raw buffer operations, raw, structured,
-  atomic and four-word access through table views shorter than their buffers, raw and typed views with a first element,
-  views starting past their buffer, raw, typed and structured views longer than it, a UAV counter in and out of its
-  buffer and none, from DXC's DXIL and fxc's DXBC, a table CBV's rows past its size through both DXIL loads and fxc's
-  DXBC, programs written by hand whose declarations are not DXIL's, each refused for its logged reason, against the
-  unchanged one, 6.1's SV_ViewID drawn as 0 and its barycentrics refused against a drawing control, the three denormal
-  modes on the GPU's own handling, a pixel shader with an unread input with no interpolation mode drawing its colour,
-  gathers and GatherCmp with their offsets and GatherCmp's channel undef, against DXC's, and the wave and quad
-  operations in compute, pixel and vertex shaders against the test's own reckoning, with lanes apart in branches and
-  loops, helper lanes from an edge and from discard, and lane indices past the wave. The lane counts fail on `eec93ca`,
-  that pipeline on `e4bd0eb`, the shader model on `3cf9ffa`, the unread input on `6d998c9`, the view bounds on
-  `03c55f6`, the views past and longer than their buffer, the counters past it, the float index and the byte-wide
-  constant buffer load on `46b68fa`, the counter off the alignment and the CBV rows on `427fe00`, the counts of a
-  counter left out on `0042151`, and the wave operations and undef gathers on `71adb00`. All 159 compute and 148
-  graphics programs of Godot 4.8's Truck Town make a pipeline on `96409b7`; on `71adb00`, 13 of the compute ones crashed
-  Metal's compiler when compiled fresh.
+  The series' own tests are in `tests/native`, offscreen suites that run on the Mac, here on an empty shader cache: on
+  `beacd87` the Direct3D 11 suite's 21336 checks and the Direct3D 12 suite's 3566 pass. Their README in the fork says
+  what each covers. All 159 compute and 148 graphics programs of Godot 4.8's Truck Town make a pipeline on `96409b7`;
+  on `71adb00`, 13 of the compute ones crashed Metal's compiler when compiled fresh.
 - What the library does without a guest: `RenderServerTests` checks that the built library answers the interface
   version virglrenderer's Direct3D renderer checks and makes a Direct3D 11 device on the Mac's GPU, and that its
   Direct3D 12 makes a device whose wave lane counts Windows' runtime accepts, serializes a root signature through its

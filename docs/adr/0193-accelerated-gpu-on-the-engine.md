@@ -732,3 +732,22 @@ date: 2026-11-12
 - The Windows amendment's place of DXMT is amended by [ADR-0254](0254-app-sandbox-for-the-render-server.md) on
   2026-12-16: every build embeds it in the render server's own bundle, `Contents/Helpers/RenderServer.app`, whose
   programs run in App Sandbox, and DXMT's shared textures lie in memory the worker makes.
+- The Windows amendment's Direct3D is amended on 2026-12-16: the host checks what a guest passes before it uses it, and
+  a context's rings, which decode at once, no longer race in DXMT (the DXMT fork's `6b1af72` to `beacd87`, the
+  virglrenderer fork's `1b53dfee` to `04e60e56`). The decoder stays as its authors generated it; the checks sit around
+  it and in DXMT, as the decoder knows a call's shape and not its objects.
+  - A Direct3D 12 CPU descriptor handle is the slot of a live heap in the device's table, its generation, an index and
+    the heap's type, not an address. A handle that names no live heap, another type or an index past the heap is
+    refused, logged and counted by reason. A 32-bit guest driver that failed to translate a handle had crashed a
+    Spelunky start in `CopyDescriptors` about once in six.
+  - One lock for each command list, allocator and Direct3D 11 context, taken in address order, rather than one for the
+    device: the rings of a context wait for each other only on the same object. A Direct3D 11 draw costs 41 ns, 12 ns
+    more than without the checks, on an M4 Pro.
+  - A call past a limit is refused or left out, not clamped, and the context goes on, as Windows' runtime does with a
+    wrong call. An allocator holds 256 MB of commands and arguments between resets, where Windows has no fixed limit;
+    past it `Close` gives `E_OUTOFMEMORY`.
+  - `ExecuteIndirect` takes 131,072 commands at most in one call. Metal's driver sizes an indirect command buffer in 32
+    bits, which 3.7 million draws pass, and the limit leaves room below it.
+  - DXMT's Direct3D 12 also gets what games use and it lacked: bundles, resolves of regions, copies between formats of
+    one texel size, an answer for every feature query, and buffers placed over each other.
+  - DXMT's `tests/native` and the fork's neptune suites cover each case.

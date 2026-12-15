@@ -1,11 +1,11 @@
 {
   "name": "virglrenderer",
   "supplier": "Organization: TablePro",
-  "version": "07caed3a85c860c1c5b36ba08e20027c2623938d",
+  "version": "691c2a9428b1b0903b6f76fb5093965931ab811a",
   "homepage": "https://gitlab.freedesktop.org/virgl/virglrenderer",
   "source": {
-    "url": "https://github.com/osmates/virglrenderer/archive/07caed3a85c860c1c5b36ba08e20027c2623938d.tar.gz",
-    "sha256": "91196f4eda4ea025477cc689c31fa3430cc1f722f576d9c30ac54f4ab0d580e6"
+    "url": "https://github.com/osmates/virglrenderer/archive/691c2a9428b1b0903b6f76fb5093965931ab811a.tar.gz",
+    "sha256": "80b6cc0d61ce154d2f72365c2bdf9d8522bbe19e81722c63c67c4e86e0e43859"
   },
   "fork": {
     "repository": "https://github.com/osmates/virglrenderer",
@@ -14,7 +14,7 @@
       "supplier": "Organization: freedesktop.org",
       "repository": "https://gitlab.freedesktop.org/virgl/virglrenderer",
       "branch": "main",
-      "commit": "7b0f9d6ad3a8aca067f086fd9999a37a167d3a6e",
+      "commit": "00f0626ffb5f93f7b5afbb082f2cae5ac98f6c18",
       "purl": "pkg:generic/virglrenderer"
     }
   },
