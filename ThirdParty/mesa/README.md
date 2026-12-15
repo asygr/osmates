@@ -7,10 +7,9 @@ KosmicKrisp, Mesa's Vulkan driver on Metal, which Venus runs the Vulkan commands
 builds it with Meson in two stages, as Mesa builds for another system: first `mesa_clc`, `vtn_bindgen2` and `kk_clc`,
 which compile the driver's own OpenCL C shaders with LLVM, SPIRV-LLVM-Translator and SPIRV-Tools, then
 `libvulkan_kosmickrisp.dylib` with those three and without LLVM, SPIRV-Tools or the on-disk shader cache, so it links
-nothing but macOS. The driver is a release build with its asserts kept. The script signs it ad hoc into
-`libvulkan_kosmickrisp.xcframework` and writes its manifest, `RenderServer/kosmickrisp_icd.json`, which names the
-library by file name: the loader opens it as dyld looks a name up, in the render server's rpath, the Frameworks of the
-server's own bundle in the worker.
+nothing but macOS. The script signs it ad hoc into `libvulkan_kosmickrisp.xcframework` and writes its manifest,
+`RenderServer/kosmickrisp_icd.json`, which names the library by file name: the loader opens it as dyld looks a name
+up, in the render server's rpath, the Frameworks of the server's own bundle in the worker.
 
 - Upstream: <https://gitlab.freedesktop.org/mesa/mesa>, `main` at `aef7195d4f0e` (2026-12-05), after 26.3.0, for
   KosmicKrisp's geometry shaders, which 26.3.0 lacks and DXVK needs. Since the previous base, `5dc8f58febcb`, it
@@ -180,8 +179,8 @@ server's own bundle in the worker.
   KosmicKrisp. [Conformance](#conformance) compares the fork with 26.3.0, with `a08142c3`, the pin before polygon
   modes, with `db10c617`, the pin before texel buffer offsets, with `fa3c7b57`, the pin before sparse resources, with
   `81f3ba31`, the pin before tiled resources tier 2, with `50fedb44`, the pin before linear color attachments and
-  `fcanonicalize`, the 2026-12-06 rebase case by case against the pin before it, `d9238e6f` with `54c3431d`, the pin
-  before custom border colours and unused attachments, and `da81a9ad` with `d9238e6f`, and names what no run reached.
+  `fcanonicalize`, the 2026-12-06 rebase case by case against the pin before it, and `d9238e6f` with `54c3431d`, the
+  pin before custom border colours and unused attachments, and names what no run reached.
   `KosmicKrispFeatureTests` checks the bundled driver's features, and for the linear color attachments and
   `fcanonicalize` renders and blends into a linear image and runs a shader that asks to flush denormals. For the
   modifier it reads the format's modifier lists and the image query with a modifier in host memory, refuses a tiled
@@ -457,35 +456,6 @@ No case failed, and no case that passes on `54c3431d` or with the options off st
   - Apple11 GPUs, where Metal has the image view min LOD itself and the driver takes it.
   - M1 and M2, which have 1,024 unique samplers: a sampler with an emulated border takes two.
   - The cost of a variant's compile, made on the first draw of a pass that needs it.
-
-The commits on bounds and limits and the asserts: a sample of 33,119 cases of the groups they touch, `d9238e6f` against
-the driver with its asserts kept. Most cases ran on `a0bb59a7`, the last ones on `da81a9ad`. The results are the same on
-both, case by case:
-
-| Group | Cases | Pass | Not supported |
-| --- | --- | --- | --- |
-| `dEQP-VK.image.*` | 5,410 | 2,977 | 2,433 |
-| `dEQP-VK.api.*` | 4,593 | 4,041 | 552 |
-| `dEQP-VK.renderpasses.*`, `imageless_framebuffer.*` | 4,298 | 3,807 | 491 |
-| `dEQP-VK.binding_model.*` | 4,221 | 3,575 | 646 |
-| `dEQP-VK.ycbcr.*` | 4,218 | 1,197 | 3,021 |
-| `dEQP-VK.pipeline.*` | 1,706 | 1,508 | 198 |
-| `dEQP-VK.draw.*`, `conditional_rendering.*`, `rasterization.*`, `fragment_operations.*` | 2,295 | 1,573 | 722 |
-| `dEQP-VK.glsl.*`, `texture.*` | 1,749 | 1,330 | 419 |
-| `dEQP-VK.query_pool.*`, `transform_feedback.*` | 1,287 | 456 | 831 |
-| `dEQP-VK.sparse_resources.*` | 767 | 429 | 338 |
-| `dEQP-VK.multiview.*` | 638 | 636 | 2 |
-| `dEQP-VK.robustness.*` | 620 | 564 | 56 |
-| `dEQP-VK.synchronization.*`, `synchronization2.*` | 630 | 557 | 73 |
-| `dEQP-VK.geometry.*`, `tessellation.*`, `mesh_shader.*`, `shader_object.*` | 687 | 381 | 306 |
-
-- An assert ended one case on `a0bb59a7`,
-  `dEQP-VK.renderpasses.dynamic_rendering.primary_cmd_buff.unused_attachments.bad_formats.pipe_4_frag_4_layers_1_*`,
-  whose pipeline names `D24_UNORM_S8_UINT`. `da81a9ad` takes that assert out, and the case passes, as counted here.
-- 11,332 more cases ran on `da81a9ad` alone, of `spirv_assembly`, `subgroups`, `ssbo`, `ubo`, `compute`, `graphicsfuzz`,
-  `shader_object`, pipeline libraries and others: 4,506 pass, 2 quality warnings, 0 fail.
-- The asserts take about 1% more instructions at 5,000 draws a frame, and about 0.3 ms more for a pipeline, as Mesa also
-  validates its NIR.
 
 ## Updating
 

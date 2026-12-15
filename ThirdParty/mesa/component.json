@@ -5,7 +5,7 @@
   "homepage": "https://mesa3d.org",
   "source": {
     "url": "https://github.com/osmates/mesa/archive/da81a9ad6e4dc013dadefa8c2f25677f222ba4b4.tar.gz",
-    "sha256": "46c5c5f850f8b921ac692f1d4915b547647736417618b64e4c492981c028b5ce"
+    "sha256": "0979d85df3c5244f917fe5d57ca84cdc03345baf40fe3484610f9b8e2678713e"
   },
   "fork": {
     "repository": "https://github.com/osmates/mesa",
