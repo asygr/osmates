@@ -171,3 +171,9 @@ date: 2026-11-10
   The memory of a Direct3D 12 swapchain buffer was then a plain KosmicKrisp allocation, and the server refused its
   blob (`mem is not exportable`), which the guest got as `ERR_UNSPEC`. The render server comes from the fork at
   `b6e26840`, a fifth commit on the branch `venus-shm-import`.
+- Points 1, 2, 5 and 7, the consequence on what a fault gives the guest, and the alternative "App Sandbox for the
+  server" are amended by [ADR-0254](0254-app-sandbox-for-the-render-server.md) on 2026-12-16. The server and its
+  contexts' program run in App Sandbox from a bundle of their own, `RenderServer.app` in the worker's
+  `Contents/Helpers`, which also holds the loader, KosmicKrisp and DXMT. `RENDER_SERVER_EXEC_PATH` names the contexts'
+  program, a second copy signed to inherit the sandbox. The worker makes the contexts' shared memory, so nothing needs
+  an application group, and it takes a blob or a fence's memory from a context only as POSIX shared memory.

@@ -9,7 +9,7 @@ which compile the driver's own OpenCL C shaders with LLVM, SPIRV-LLVM-Translator
 `libvulkan_kosmickrisp.dylib` with those three and without LLVM, SPIRV-Tools or the on-disk shader cache, so it links
 nothing but macOS. The script signs it ad hoc into `libvulkan_kosmickrisp.xcframework` and writes its manifest,
 `RenderServer/kosmickrisp_icd.json`, which names the library by file name: the loader opens it as dyld looks a name
-up, in the render server's rpath, the bundle's Frameworks.
+up, in the render server's rpath, the Frameworks of the server's own bundle in the worker.
 
 - Upstream: <https://gitlab.freedesktop.org/mesa/mesa>, `main` at `aef7195d4f0e` (2026-12-05), after 26.3.0, for
   KosmicKrisp's geometry shaders, which 26.3.0 lacks and DXVK needs. Since the previous base, `5dc8f58febcb`, it

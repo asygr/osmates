@@ -156,9 +156,13 @@ The app gets a profile only in the official app's release
 - `RenderServer`: virglrenderer's render server, `virgl_render_server`, and `kosmickrisp_icd.json`, the loader's
   manifest of the driver.
 
-The libraries are dynamic and signed ad hoc. The worker's bundle embeds them in `Contents/Frameworks`, where libepoxy
-finds ANGLE's by name and the render server the loader through its rpath; the render server in `Contents/Helpers`, and
-the manifest in `Contents/Resources/vulkan/icd.d`. The revisions and checksums are in `ThirdParty/angle`,
+The libraries are dynamic and signed ad hoc. The worker's bundle embeds ANGLE's in `Contents/Frameworks`, where libepoxy
+finds them by name. The rest goes into the render server's own bundle, `Contents/Helpers/RenderServer.app`, which the
+worker target's "Embed Render Server" phase makes with `scripts/build/embed-render-server.sh` and signs for App Sandbox
+with the entitlements in `Configs/RenderServer` ([ADR-0254](../adr/0254-app-sandbox-for-the-render-server.md)): the
+server and a copy of it for its contexts' processes in `MacOS`, the loader, the driver and DXMT in `Frameworks`, and the
+manifest in `Resources`. A build signed ad hoc leaves the hardened runtime off both programs, as library
+validation takes no library without a team. The revisions and checksums are in `ThirdParty/angle`,
 `ThirdParty/libepoxy`, `ThirdParty/virglrenderer`, `ThirdParty/venus-protocol`, `ThirdParty/mesa` and
 `ThirdParty/vulkan-loader`. virglrenderer and Mesa come from OSMates' forks, with OSMates' changes as commits on their
 `osmates` branches; the script applies no patches ([Forks](../../ThirdParty/README.md#forks)). The script needs:
@@ -184,10 +188,10 @@ and replaces the outputs only once all of them are built.
 `make dxmt` runs `scripts/build/build-dxmt.sh`, which builds `libdxmt-native.xcframework` into
 `Packages/OSMatesKit/Frameworks`: DXMT, which a Direct3D context's process of the render server opens by name to replay
 a Windows guest's Direct3D on Metal, Direct3D 11 and 12, which every Windows machine with 3D reaches (ADR-0193). The
-library is dynamic and signed ad hoc. The worker's bundle embeds it in
-`Contents/Frameworks`, signed with the bundle's identity, where the render server's rpath finds it. The revisions and
-checksums are in `ThirdParty/dxmt`, `ThirdParty/directx-native` and `ThirdParty/llvm`. DXMT comes from OSMates' fork
-with its changes as commits on its `osmates` branch ([Forks](../../ThirdParty/README.md#forks)).
+library is dynamic and signed ad hoc. The render server's bundle carries it in `Contents/Frameworks`, signed with the
+worker's identity, where the server's rpath finds it. The revisions and checksums are in `ThirdParty/dxmt`,
+`ThirdParty/directx-native` and `ThirdParty/llvm`. DXMT comes from OSMates' fork with its changes as commits on its
+`osmates` branch ([Forks](../../ThirdParty/README.md#forks)).
 
 Its shader converter links LLVM 15 and no other version, so the script first builds the LLVM 15 libraries DXMT names
 from LLVM's source release, without targets, tools, zstd, zlib, libxml2 or terminfo, and keeps them in

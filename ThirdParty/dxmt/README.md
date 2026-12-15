@@ -8,8 +8,8 @@ archive of the commit `component.json` names and checks its SHA-256, puts the Di
 `include/native/directx` submodule and [directx-native](../directx-native/README.md) at the commit the fork's wrap file
 names where Meson expects them, builds [LLVM](../llvm/README.md)'s libraries the shader converter links, and builds
 `libdxmt-native.dylib` with Meson, Direct3D 12 included. The script signs it ad hoc into `libdxmt-native.xcframework`;
-the worker's bundle embeds it in `Contents/Frameworks`, signed as its other libraries are, where the render server's
-rpath finds it by name. It links nothing but macOS.
+the render server's bundle in the worker carries it in `Contents/Frameworks`, signed as the libraries beside it are,
+where the server's rpath finds it by name. It links nothing but macOS.
 
 Every build carries DXMT's Direct3D 12, and every Windows machine with 3D reaches it, Direct3D 9, 8 and 7 and
 DirectDraw included through Windows' D3D9On12 ([ADR-0193](../../docs/adr/0193-accelerated-gpu-on-the-engine.md)'s

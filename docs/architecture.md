@@ -217,11 +217,13 @@ reconnect to the daemon through XPC, while guest traffic stays on that machine's
 [ADR-0093](adr/0093-daemon-updates-restore-running-machines.md)).
 
 The worker of a machine with 3D acceleration, on either engine, runs vrend, virglrenderer's OpenGL renderer, on its
-GPU thread, and starts virglrenderer's render server, `virgl_render_server`, from its bundle. The server runs each
-Venus context's Vulkan driver, KosmicKrisp, in a process of its own, and for a Windows guest each Direct3D context's
-replay on DXMT, Direct3D 11 and 12 on Metal, in one too, all in a process group the worker ends with the machine
-([ADR-0157](adr/0157-accelerated-linux-graphics.md), [ADR-0166](adr/0166-vulkan-through-venus-on-kosmickrisp.md),
-[ADR-0193](adr/0193-accelerated-gpu-on-the-engine.md)).
+GPU thread, and starts virglrenderer's render server, `virgl_render_server`, from `Contents/Helpers/RenderServer.app`.
+The server runs each Venus context's Vulkan driver, KosmicKrisp, in a process of its own, and for a Windows guest each
+Direct3D context's replay on DXMT, Direct3D 11 and 12 on Metal, in one too. The server and those processes run in App
+Sandbox, with neither the person's files nor the network, on shared memory the worker makes and bounds, and the worker
+ends them with the machine ([ADR-0157](adr/0157-accelerated-linux-graphics.md),
+[ADR-0166](adr/0166-vulkan-through-venus-on-kosmickrisp.md), [ADR-0193](adr/0193-accelerated-gpu-on-the-engine.md),
+[ADR-0254](adr/0254-app-sandbox-for-the-render-server.md)).
 
 In the apps-only view a Windows machine's worker hides its window and shows each window of the guest's apps as a Mac
 window of its own. It keeps the machine, the guest's window list and the display's frames, which it hands as
@@ -499,11 +501,12 @@ view puts on the Mac's pointer, and `GuestCursor` says how a view shows it and w
 
 Virgl implements `GPURenderer` with `VirglRenderer`: virglrenderer's vrend on ANGLE's OpenGL ES on Metal, with limits
 on the objects, sub-contexts and shader text vrend holds for all contexts and for each. One renderer runs in a process,
-as virglrenderer keeps its state there. `RenderServer` finds `virgl_render_server` and KosmicKrisp's manifest in the
-bundle and says why Venus cannot run on a Mac, and `RenderServerProcess` runs the server and its contexts' processes in
-a process group of their own. It depends on GPU and VirglBridge. Only the worker links it, and it loads ANGLE's
+as virglrenderer keeps its state there. `RenderServer` finds the render server's bundle, checks that both its programs
+are signed for App Sandbox and says why Venus cannot run on a Mac, and `RenderServerProcess` runs the server and ends
+it with its contexts' processes. It depends on GPU and VirglBridge. Only the worker links it, and it loads ANGLE's
 libraries only for a machine with 3D acceleration ([ADR-0157](adr/0157-accelerated-linux-graphics.md),
-[ADR-0166](adr/0166-vulkan-through-venus-on-kosmickrisp.md), [ADR-0193](adr/0193-accelerated-gpu-on-the-engine.md)).
+[ADR-0166](adr/0166-vulkan-through-venus-on-kosmickrisp.md), [ADR-0193](adr/0193-accelerated-gpu-on-the-engine.md),
+[ADR-0254](adr/0254-app-sandbox-for-the-render-server.md)).
 
 ### `OSMatesVirglBridge`
 

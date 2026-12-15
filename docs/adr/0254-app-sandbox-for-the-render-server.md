@@ -1,0 +1,105 @@
+---
+status: accepted
+date: 2026-12-16
+---
+
+# ADR-0254: The render server and its contexts' processes run in App Sandbox, from a bundle of their own, on shared memory the worker makes
+
+- Amends [ADR-0166](0166-vulkan-through-venus-on-kosmickrisp.md) points 1, 2, 5 and 7,
+  [ADR-0181](0181-enhanced-security-for-mac-programs.md) point 5, and
+  [ADR-0193](0193-accelerated-gpu-on-the-engine.md)'s Windows amendment on where DXMT lies.
+
+## Context
+
+- `virgl_render_server` runs what a guest sends in C and C++: Venus' decoder and KosmicKrisp, and for a Windows guest
+  the Direct3D renderer's decoder, DXMT and its DXIL converter on LLVM 15. Each context has a process of its own
+  (ADR-0166), and Windows machines have 3D by default ([ADR-0193](0193-accelerated-gpu-on-the-engine.md)). ADR-0166
+  left App Sandbox out, so a guest that took such a process over had the person's account: files and network.
+- What macOS 27.0.1 does, measured on an M4 Pro on 2026-12-15 and 2026-12-16 with programs signed ad hoc:
+  - A program with `com.apple.security.app-sandbox` starts from the unsandboxed worker through `posix_spawn`, with the
+    socket it inherits. It needs a bundle identifier, or it aborts as it starts. The Metal device, compiler and queue,
+    the Khronos loader, KosmicKrisp and DXMT work in it.
+  - It reads its own bundle, so the libraries and the driver's manifest have to lie inside it, and starts only programs
+    of its own bundle and the system's. A server in the worker's `Contents/Helpers` can't open the worker's
+    `Contents/Frameworks` in a folder such as `/private/tmp`.
+  - A program it starts with exactly `app-sandbox` and `com.apple.security.inherit` runs in the same sandbox, the way
+    Apple documents ([Enabling App Sandbox Inheritance](https://developer.apple.com/library/archive/documentation/Miscellaneous/Reference/EntitlementKeyReference/Chapters/EnablingAppSandbox.html)).
+    Any `com.apple.security.hardened-process` key beside the two ends it as it starts.
+  - The sandbox refuses `shm_open`, which virglrenderer makes shared memory with. POSIX shared memory handed over a
+    socket maps on both sides and goes to the GPU. Once it has a size it can't shrink, where a file can, under the
+    process that mapped it.
+  - The sandbox lets a program signal the programs of its own sandbox and nothing else: not the worker, and not the
+    server of another machine, which has the same identifier.
+  - The sandbox starts system programs such as `/bin/sh` inside itself. `setrlimit(RLIMIT_NPROC, 0)` stops that, and
+    the process can't raise the limit again.
+
+## Decision
+
+1. **The bundle.** `Contents/Helpers/RenderServer.app` in the worker holds the server and its contexts' program,
+   `virgl_render_server` and `virgl_render_context`, two copies of virglrenderer's one program, in `MacOS`; the loader,
+   KosmicKrisp and DXMT in `Frameworks`; and the driver's manifest in `Resources`. Its identifier is
+   `com.osmates.OSMates.RenderServer`. `scripts/build/embed-render-server.sh` makes and signs it, for the worker's
+   "Embed Render Server" build phase and for the GPU tests, so that the tests run what ships.
+2. **The signatures.** The server claims `app-sandbox` alone and the contexts' program `app-sandbox` and `inherit`
+   alone, from `Configs/RenderServer`, with the hardened runtime and library validation under the worker's identity. No
+   other entitlement, and no exception to the sandbox. A build signed ad hoc goes without the hardened runtime, as
+   library validation takes no library without a team.
+3. **No way around it.** The worker reads both programs' entitlements before it starts the server, as macOS starts a
+   program without them unconfined. Without them, or when the server doesn't start, the machine gets no Vulkan or
+   Direct3D, and the worker's log says why. There is no unconfined server to fall back to. `check_render_server` in
+   `scripts/release/release.sh` holds a release to the exact entitlements.
+4. **Shared memory.** The worker makes it. On macOS virglrenderer's proxy gives each context's process a second
+   socket, and a thread of the proxy's answers it with shared memory of the size asked for. All contexts of a machine
+   together hold at most as much as the Mac has memory; the proxy refuses a request past that, and the guest's
+   allocation fails. DXMT, which made its shared textures' memory itself, takes it from there too
+   (`dxmt_set_shared_memory`). The proxy takes a blob or a context's fence memory from a context only as POSIX shared
+   memory of at least the size it asked for.
+5. **No programs.** A context's process sets `RLIMIT_NPROC` to 0 before it reads the guest's first command, so it
+   can't fork or spawn.
+6. **A context's process is the guest's.** The worker expects any bytes, descriptors and silence from it:
+   - A reply has exactly the length and the descriptors its request is due. Anything else ends that context's socket.
+   - A context that stops reading or answering has 60 seconds, in which the machine's 3D waits, then its socket ends.
+     A thread of its own serves its memory socket, so it holds up no other context's.
+   - A closed socket retires the context's fences, so no other context waits on them.
+   - The worker notes each context's process by its identifier and start time, and ends it with the machine also when
+     it has left the server's process group.
+7. **One container for all machines.** macOS keys a container on the bundle identifier, so every machine's server has
+   `~/Library/Containers/com.osmates.OSMates.RenderServer`, where DXMT's shader cache is. It stays shared. A folder for
+   each machine in it would separate nothing, as a process that was taken over writes to all of them.
+
+## Consequences
+
+- A guest that takes a context's process over reaches no file of the person's, no network, no other process of the
+  Mac's and no microphone or camera. It still has what App Sandbox leaves every app: the GPU's driver and Metal's
+  compiler service, files every account may read in the places the sandbox opens, the pasteboard, and opening a URL or
+  an app through LaunchServices. It has the worker's side of its sockets, which point 6 holds.
+- It can signal the server and the machine's other contexts, which ends that machine's Vulkan and Direct3D until it
+  starts again. The machine goes on, and other machines' servers are out of its reach.
+- It can leave entries in the shared shader cache that another machine's contexts read. Those run in the same sandbox,
+  so the file or network access it lacks doesn't come that way, but one machine's guest can reach another's 3D. Keys
+  that a context can't write, or a container for each machine, are open.
+- The bound of point 4 counts what a context says it gave back, and neither it nor the sandbox bounds the process's own
+  memory, its processor time or the GPU's.
+- If the worker itself crashes, a context's process that left the group and ignores its sockets outlives it, in the
+  sandbox.
+- A server and each context's process take about 170 ms longer to their first GPU work, nearly all of it in making the
+  Metal device: medians of 211 ms against 45 ms over 20 runs on a Mac with a load of 20. Submitting work costs the same.
+- The app carries the 3 MB program twice.
+- Both programs go without Enhanced Security's runtime protections (ADR-0181's amendment).
+- A container appears in `~/Library/Containers` on the first start of a machine with 3D. Homebrew's `zap` removes it.
+
+## Alternatives
+
+- **One program for the server and the contexts.** With `app-sandbox` alone it starts copies of itself in the same
+  sandbox, and could take Enhanced Security's keys. Apple documents only `inherit` for a program started so.
+- **Shared memory under an application group's name.** The sandbox allows `shm_open` for names with the group's
+  prefix. The group needs the team's identifier, so ad hoc builds and the tests would run another path than a release,
+  and the worker couldn't bound what a context takes.
+- **Unlinked files in the container.** The disk takes what the guest draws, 112 MB over 48 s for one buffer of 128 MB
+  rewritten all along, and a context could shrink a file the worker has mapped.
+- **The worker starting each context's process.** virglrenderer's server does it already, and `inherit` needs a parent
+  in the sandbox.
+- **The shader converter alone in a helper.** The decoders, DXMT and KosmicKrisp would stay with the person's account,
+  and the converter's interface of pointers would need a wire format.
+- **A custom sandbox profile.** Apple documents no public interface for one
+  ([ADR-0002](0002-public-apis-only.md)).

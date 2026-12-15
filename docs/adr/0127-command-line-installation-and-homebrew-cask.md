@@ -151,6 +151,7 @@ date: 2026-10-31
        "~/Library/Caches/com.osmates.OSMates.CLI",
        "~/Library/Caches/com.osmates.OSMates.Worker",
        "~/Library/Caches/OSMates",
+       "~/Library/Containers/com.osmates.OSMates.RenderServer",
        "~/Library/HTTPStorages/com.osmates.OSMates",
        "~/Library/HTTPStorages/com.osmates.OSMates.Daemon",
        "~/Library/Preferences/com.osmates.OSMates.Daemon.plist",
@@ -170,8 +171,9 @@ date: 2026-10-31
    - No `uninstall` stanza: `quit:` and `launchctl:` would also end `osmatesd` under running machines at an upgrade,
      and ADR-0093 finishes a replacement when the new app opens. The guide's uninstall steps, Unregister first, still apply.
    - `zap` removes preferences (the stored license among them), saved windows, the caches of the app, `osmates` and
-     the worker, Sparkle's, downloaded images and job output, and URL storage. Never the library, nor the link and lines
-     of points 1 and 2.
+     the worker, Sparkle's, downloaded images and job output, the render server's container
+     ([ADR-0254](0254-app-sandbox-for-the-render-server.md)), and URL storage. Never the library, nor the link and
+     lines of points 1 and 2.
 9. **The release step.** `scripts/release/cask.sh write <dmg> <folder>` fills the version and the disk image's SHA-256.
    `release.sh` runs it after `verify_dmg` for a release on the default channel, so a broken template stops the
    release, and keeps `osmates.rb` in the job's artifact; a beta writes none. For the tap, the cask is written again

@@ -729,3 +729,6 @@ date: 2026-11-12
   where DXC writes 0. In a Windows 11 guest every pipeline of Truck Town now builds; the game still draws nothing on
   Direct3D 12, from a cause not found yet. DXMT's `tests/native` cover both changes, and
   `RenderServerTests.dxmtMakesADirect3D12DeviceForTheRenderer` reads the wave claim and lane counts.
+- The Windows amendment's place of DXMT is amended by [ADR-0254](0254-app-sandbox-for-the-render-server.md) on
+  2026-12-16: every build embeds it in the render server's own bundle, `Contents/Helpers/RenderServer.app`, whose
+  programs run in App Sandbox, and DXMT's shared textures lie in memory the worker makes.

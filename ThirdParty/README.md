@@ -130,8 +130,9 @@ Two copyleft licenses pass only for what OSMates keeps apart from its own code:
   own, in Debug and official Release builds alike, with its license notice and its source: the pinned commit of its
   fork in the `osmates` organization, which its `component.json` and Help > Acknowledgments link. That library is
   DXMT, which the render server's Direct3D contexts open by name. It keeps its own install name and interface, so a
-  build of the same source can replace it in the worker's `Contents/Frameworks`; a replacement then needs the bundle
-  signed again, as the render server's library validation takes only libraries signed with the bundle's team.
+  build of the same source can replace it in the `Contents/Frameworks` of the render server's bundle,
+  `RenderServer.app` in the worker's `Contents/Helpers`; a replacement then needs that bundle and the worker signed
+  again, as the render server's library validation takes only libraries signed with the bundle's team.
   `ComponentManifestTests` checks that every LGPL component is loaded alone and built from its fork's commit.
 - `GPL-3.0-only` is allowed only for a component OSMates carries unlinked and unmodified, whose source each release
   puts beside its disk image: WinFsp's installer. `ComponentManifestTests` checks that every GPL component names its

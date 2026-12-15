@@ -7,12 +7,14 @@ commands on KosmicKrisp and a Windows 3D driver's Direct3D 11 commands on DXMT. 
 `scripts/build/build-virgl.sh` downloads GitHub's archive of the commit `component.json` names, checks its SHA-256 and
 builds it with Meson, with venus-protocol and [directx-native](../directx-native/README.md)'s headers as its
 subprojects: the library with libepoxy into `CVirgl.xcframework`, the vrend renderer on EGL and the render server's
-proxy, and the render server, `RenderServer/virgl_render_server`, which the worker's bundle carries in
-`Contents/Helpers` and starts itself. The DRM native-context renderers, video, tests and tracing are off. The library's
-prefix is `/var/empty`, so the render server path it would fork and exec when the worker handed it none names nothing.
-Each Direct3D context's process opens [DXMT](../dxmt/README.md), `libdxmt-native.dylib`, by name from the server's
-rpath; every build embeds it in the worker's `Contents/Frameworks`, and a bundle without it offers no Direct3D
-([ADR-0193](../../docs/adr/0193-accelerated-gpu-on-the-engine.md), amendment of 2026-11-14).
+proxy, and the render server, `RenderServer/virgl_render_server`, which the worker carries in a bundle of its own,
+`Contents/Helpers/RenderServer.app`, and starts itself, in App Sandbox
+([ADR-0254](../../docs/adr/0254-app-sandbox-for-the-render-server.md)). The DRM native-context renderers, video, tests
+and tracing are off. The library's prefix is `/var/empty`, so the render server path it would fork and exec when the
+worker handed it none names nothing. Each Direct3D context's process opens [DXMT](../dxmt/README.md),
+`libdxmt-native.dylib`, by name from the program's rpath, that bundle's `Contents/Frameworks`; every build embeds it
+there, and a bundle without it offers no Direct3D ([ADR-0193](../../docs/adr/0193-accelerated-gpu-on-the-engine.md),
+amendment of 2026-11-14).
 
 - Upstream: <https://gitlab.freedesktop.org/virgl/virglrenderer>, `main` at `7b0f9d6ad3a8` (2026-12-01), after
   1.3.0, for the bounds checks on guest commands, transfers and shaders that landed since, and Venus on macOS: the
