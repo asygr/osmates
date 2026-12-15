@@ -2,7 +2,9 @@ import CVirgl
 import Darwin
 import Foundation
 import Metal
+import OSMatesApplication
 import OSMatesGPU
+import OSMatesPlatform
 import OSMatesVirglBridge
 import os
 
@@ -84,6 +86,8 @@ public final class VirglRenderer: GPURenderer {
     // Blobs ANGLE could not take in place, which the device copies from then on.
     private var unshowable: Set<UInt32> = []
     private var renderServer: RenderServer?
+    // Let go once used, as it may hold a copy of the server's socket.
+    private var launch: RenderServerLaunch?
     private let contextMemory: UInt64
     // A renderer that failed before it claimed the process's one renderer leaves the running one alone as it goes.
     private var holdsClaim = false
@@ -94,12 +98,14 @@ public final class VirglRenderer: GPURenderer {
 
     // ANGLE goes in before libepoxy looks for EGL by name, which ends the process when it finds none. `sharesImages`
     // keeps the textures a guest shares in shared memory that its Vulkan contexts import (ADR-0193 point 11). The
-    // render server's contexts together hold `contextMemory` bytes at most.
+    // render server, which `launch` starts, has contexts that together hold `contextMemory` bytes at most.
     public init(
         libraries folder: URL, renderServer: RenderServer? = nil, sharesImages: Bool = false,
+        launch: @escaping RenderServerLaunch = { try $0.launch() },
         contextMemory: UInt64 = RenderServer.contextMemory(guest: 0), context: Limits = .context,
         total: Limits = .total, shader: ShaderLimits = .mesa
     ) throws {
+        self.launch = launch
         self.contextMemory = contextMemory
         for name in Self.libraries {
             guard dlopen(folder.appending(path: name).path, RTLD_NOW | RTLD_LOCAL) != nil else {
@@ -200,12 +206,15 @@ public final class VirglRenderer: GPURenderer {
     }
 
     private func launchRenderServer() -> Int32 {
-        guard let renderServer, renderServerProcess == nil else { return -1 }
+        guard let renderServer, let launch else { return -1 }
+        self.launch = nil
         do {
-            let (process, socket) = try RenderServerProcess.launch(renderServer, contextMemory: contextMemory)
+            let launched = try launch(renderServer)
+            let process = RenderServerProcess(launched.identifier, contextMemory: contextMemory)
             renderServerProcess = process
             Self.renderServerProcess.withLock { $0 = process }
-            return socket
+            // virglrenderer closes the one it takes.
+            return fcntl(launched.socket.fileDescriptor, F_DUPFD_CLOEXEC, 0)
         } catch {
             Self.logger.error("Venus and Direct3D are off: \(String(describing: error), privacy: .public)")
             return -1

@@ -1,4 +1,6 @@
+import Darwin
 import Foundation
+import OSMatesPlatform
 import OSMatesVirgl
 
 // The render server's bundle as scripts/build/embed-render-server.sh makes it for the app, signed ad hoc, with an
@@ -47,6 +49,14 @@ enum RenderServerBundle {
             throw Failure(
                 command: command.joined(separator: " "), output: String(decoding: said, as: UTF8.self))
         }
+    }
+}
+
+extension RenderServerProcess {
+    // Started by this process, as osmatesd does it; the socket is the caller's to close.
+    static func launch(_ server: RenderServer) throws -> (process: RenderServerProcess, socket: Int32) {
+        let launched = try server.launch()
+        return (RenderServerProcess(launched.identifier), dup(launched.socket.fileDescriptor))
     }
 }
 

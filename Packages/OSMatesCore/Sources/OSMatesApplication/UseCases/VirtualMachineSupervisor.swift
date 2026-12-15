@@ -269,6 +269,8 @@ public actor VirtualMachineSupervisor {
     // The library's networks with fixed addresses; nil leaves machines without them (ADR-0148 point 8, amended).
     let networkRecords: (any NetworkRecordStore)?
     let launcher: any WorkerLauncher
+    // Nil leaves machines without Vulkan and Direct3D (ADR-0254).
+    let renderServers: (any RenderServerLauncher)?
     let library: MachineLibrary
     // The person's credentials, which grants name; nil leaves machines without them (ADR-0160).
     let credentials: CredentialLibrary?
@@ -468,8 +470,10 @@ public actor VirtualMachineSupervisor {
         editions: Editions = .everything,
         policy: OrganizationPolicy = .unmanaged,
         networkRecords: (any NetworkRecordStore)? = nil,
-        releases: ReleaseCheck? = nil
+        releases: ReleaseCheck? = nil,
+        renderServers: (any RenderServerLauncher)? = nil
     ) {
+        self.renderServers = renderServers
         self.networkRecords = networkRecords
         self.releases = releases
         self.editions = editions

@@ -2,6 +2,7 @@ import Darwin
 import Foundation
 import Metal
 import OSLog
+import OSMatesPlatform
 import OSMatesTesting
 import Testing
 
@@ -333,7 +334,8 @@ struct RenderServerTests {
         #expect(getpgid(child) == process.pid, "its child is in its group")
         #expect(!process.hasEnded)
         process.stop()
-        #expect(process.hasEnded && Self.isGone(process.pid))
+        #expect(process.hasEnded)
+        #expect(Self.waitUntil { Self.isGone(process.pid) }, "ended and reaped")
         #expect(Self.waitUntil { Self.isGone(child) }, "the child went with it")
         var byte: UInt8 = 0
         #expect(recv(socket, &byte, 1, 0) == 0, "the server's end closed")
@@ -382,8 +384,8 @@ struct RenderServerTests {
         let (process, socket) = try RenderServerProcess.launch(try StandIn.server(script: "exit 3"))
         defer { close(socket) }
         #expect(Self.waitUntil { process.hasEnded })
-        #expect(Self.isGone(process.pid), "reaped")
-        #expect(process.endedByItself == 3 << 8, "waitpid's status of exit 3")
+        #expect(Self.waitUntil { Self.isGone(process.pid) }, "reaped")
+        #expect(process.endedByItself)
         process.stop()
     }
 
@@ -393,24 +395,15 @@ struct RenderServerTests {
             try StandIn.server(script: #"/bin/cat <&"$2" > /dev/null; exit 255"#))
         process.willStop()
         close(socket)
-        #expect(Self.waitUntil { Self.hasExited(process.pid) }, "the server exits once its socket closes")
-        usleep(200_000)
-        #expect(process.endedByItself == nil)
-        #expect(!Self.isGone(process.pid), "left for stop to reap")
+        #expect(Self.waitUntil { Self.isGone(process.pid) }, "the server exits once its socket closes")
+        #expect(!process.endedByItself)
         process.stop()
-        #expect(Self.isGone(process.pid))
-    }
-
-    // Exited and not reaped yet.
-    static func hasExited(_ pid: pid_t) -> Bool {
-        var info = siginfo_t()
-        return waitid(P_PID, id_t(pid), &info, WEXITED | WNOHANG | WNOWAIT) == 0 && info.si_pid == pid
     }
 
     @Test func refusesAMissingServer() throws {
         let server = try StandIn.server(script: "exit 0")
         try FileManager.default.removeItem(at: server.executable)
-        #expect(throws: RenderServerError.self) { _ = try RenderServerProcess.launch(server) }
+        #expect(throws: RenderServerError.self) { _ = try server.launch() }
     }
 }
 
