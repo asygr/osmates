@@ -216,12 +216,13 @@ reconnect to the daemon through XPC, while guest traffic stays on that machine's
 [ADR-0063](adr/0063-creation-workers-end-with-creation.md),
 [ADR-0093](adr/0093-daemon-updates-restore-running-machines.md)).
 
-The worker of a machine with 3D acceleration, on either engine, runs vrend, virglrenderer's OpenGL renderer, on its
-GPU thread, and starts virglrenderer's render server, `virgl_render_server`, from `Contents/Helpers/RenderServer.app`.
-The server runs each Venus context's Vulkan driver, KosmicKrisp, in a process of its own, and for a Windows guest each
-Direct3D context's replay on DXMT, Direct3D 11 and 12 on Metal, in one too. The server and those processes run in App
-Sandbox, with neither the person's files nor the network, on shared memory the worker makes and bounds, and the worker
-ends them with the machine ([ADR-0157](adr/0157-accelerated-linux-graphics.md),
+The worker of a machine with 3D acceleration, on either engine, runs vrend, virglrenderer's OpenGL renderer, on its GPU
+thread, and asks `osmatesd` to start virglrenderer's render server, `virgl_render_server`, from the worker's
+`Contents/Helpers/RenderServer.app`, as macOS would give one the worker started the worker's privacy grants. The server
+runs each Venus context's Vulkan driver, KosmicKrisp, in a process of its own, and for a Windows guest each Direct3D
+context's replay on DXMT, Direct3D 11 and 12 on Metal, in one too. The server and those processes run in App Sandbox,
+without the network or the person's documents, on shared memory the worker makes and bounds, and the worker ends them
+with the machine ([ADR-0157](adr/0157-accelerated-linux-graphics.md),
 [ADR-0166](adr/0166-vulkan-through-venus-on-kosmickrisp.md), [ADR-0193](adr/0193-accelerated-gpu-on-the-engine.md),
 [ADR-0254](adr/0254-app-sandbox-for-the-render-server.md)).
 
@@ -499,14 +500,13 @@ view puts on the Mac's pointer, and `GuestCursor` says how a view shows it and w
 
 ### `OSMatesVirgl`
 
-Virgl implements `GPURenderer` with `VirglRenderer`: virglrenderer's vrend on ANGLE's OpenGL ES on Metal, with limits
-on the objects, sub-contexts and shader text vrend holds for all contexts and for each. One renderer runs in a process,
-as virglrenderer keeps its state there. `RenderServer` finds the render server's bundle, checks that both its programs
-are signed for App Sandbox and says why Venus cannot run on a Mac, and `RenderServerProcess` runs the server and ends
-it with its contexts' processes. It depends on GPU and VirglBridge. Only the worker links it, and it loads ANGLE's
-libraries only for a machine with 3D acceleration ([ADR-0157](adr/0157-accelerated-linux-graphics.md),
-[ADR-0166](adr/0166-vulkan-through-venus-on-kosmickrisp.md), [ADR-0193](adr/0193-accelerated-gpu-on-the-engine.md),
-[ADR-0254](adr/0254-app-sandbox-for-the-render-server.md)).
+Virgl implements `GPURenderer` with `VirglRenderer`: virglrenderer's vrend on ANGLE's OpenGL ES on Metal, with limits on
+the objects, sub-contexts and shader text vrend holds for all contexts and for each. One renderer runs in a process, as
+virglrenderer keeps its state there. It says why Venus cannot run on a Mac, and `RenderServerProcess` watches the render
+server `osmatesd` started and ends it with its contexts' processes. It depends on Application, Platform, GPU and
+VirglBridge. Only the worker links it, and it loads ANGLE's libraries only for a machine with 3D acceleration
+([ADR-0157](adr/0157-accelerated-linux-graphics.md), [ADR-0166](adr/0166-vulkan-through-venus-on-kosmickrisp.md),
+[ADR-0193](adr/0193-accelerated-gpu-on-the-engine.md), [ADR-0254](adr/0254-app-sandbox-for-the-render-server.md)).
 
 ### `OSMatesVirglBridge`
 
@@ -526,16 +526,18 @@ Platform implements host services such as `WorkspaceWorkerLauncher`, `LaunchAgen
 launching, signing checks, Keychain access, host file operations and other OS-specific mechanisms meet application
 ports. It supplies mechanisms to the composition roots; the supervisor and access use cases decide when to use them
 ([ADR-0005](adr/0005-process-model.md), [ADR-0077](adr/0077-agent-permissions-approvals-and-leases.md),
-[ADR-0100](adr/0100-shared-diagnostics-archive-for-all-clients.md)). `KeychainCredentialStore` keeps each credential
-as one generic password in the login keychain, found by its attributes and read, changed or deleted by reference
+[ADR-0100](adr/0100-shared-diagnostics-archive-for-all-clients.md)). `KeychainCredentialStore` keeps each credential as
+one generic password in the login keychain, found by its attributes and read, changed or deleted by reference
 ([ADR-0160](adr/0160-proxy-credentials.md)). `SystemHostXcode` checks that the Mac's Xcode is Apple's before the
 template for Xcode work copies it into a machine ([ADR-0179](adr/0179-macos-template-for-xcode-work.md)).
 `HypervisorNestedVirtualization` asks Hypervisor.framework whether this Mac gives a VM EL2, for osmatesd's limits and
-the worker's engine ([ADR-0205](adr/0205-nested-virtualization-at-el2.md)), and `MetalLinearTextures` asks Metal how
-the GPU aligns a Windows guest's surfaces, which a Windows machine's 3D needs
-([ADR-0193](adr/0193-accelerated-gpu-on-the-engine.md)). `FileTeamMacReportStore` keeps a Mac's report to its team,
-its state and each team's key as the person's files, 0600 in a 0700 folder
-([ADR-0239](adr/0239-macs-report-to-their-team.md)).
+the worker's engine ([ADR-0205](adr/0205-nested-virtualization-at-el2.md)), and `MetalLinearTextures` asks Metal how the
+GPU aligns a Windows guest's surfaces, which a Windows machine's 3D needs
+([ADR-0193](adr/0193-accelerated-gpu-on-the-engine.md)). `RenderServer` finds the render server's bundle, checks that
+both its programs are signed for App Sandbox and starts the server, which osmatesd does through
+`BundledRenderServerLauncher` for a machine's worker ([ADR-0254](adr/0254-app-sandbox-for-the-render-server.md)).
+`FileTeamMacReportStore` keeps a Mac's report to its team, its state and each team's key as the person's files, 0600 in
+a 0700 folder ([ADR-0239](adr/0239-macs-report-to-their-team.md)).
 
 ### `OSMatesProcess`
 

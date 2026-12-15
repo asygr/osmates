@@ -16,7 +16,7 @@ date: 2026-12-16
   (ADR-0166), and Windows machines have 3D by default ([ADR-0193](0193-accelerated-gpu-on-the-engine.md)). ADR-0166
   left App Sandbox out, so a guest that took such a process over had the person's account: files and network.
 - What macOS 27.0.1 does, measured on an M4 Pro on 2026-12-15 and 2026-12-16 with programs signed ad hoc:
-  - A program with `com.apple.security.app-sandbox` starts from the unsandboxed worker through `posix_spawn`, with the
+  - A program with `com.apple.security.app-sandbox` starts from an unsandboxed one through `posix_spawn`, with the
     socket it inherits. It needs a bundle identifier, or it aborts as it starts. The Metal device, compiler and queue,
     the Khronos loader, KosmicKrisp and DXMT work in it.
   - It reads its own bundle, so the libraries and the driver's manifest have to lie inside it, and starts only programs
@@ -30,10 +30,19 @@ date: 2026-12-16
     process that mapped it.
   - The sandbox lets a program signal the programs of its own sandbox and nothing else: not the worker, and not the
     server of another machine, which has the same identifier.
+  - A program has the privacy grants of the one that started it. A context's process started from an app the person gave
+    Accessibility answers `AXIsProcessTrusted`, `CGPreflightPostEventAccess` and `CGPreflightListenEventAccess` with 1,
+    so it could type into other apps. Started from a job of launchd's it answers 0, also when the job's
+    `AssociatedBundleIdentifiers` name that app. The worker asks for Accessibility, for the shortcuts macOS takes.
   - The sandbox starts system programs such as `/bin/sh` inside itself. `setrlimit(RLIMIT_NPROC, 0)` stops that, and
     the process can't raise the limit again.
   - `proc_pid_rusage` fails with `EPERM` in the sandboxed server for a context it started itself. The worker reads a
     context's footprint in 5 µs and can end it. Shared memory counts in the footprint of each process that touched it.
+  - A bundle identifier's first start takes 1.1 s, in which macOS makes the container. After it, a server has its first
+    context's process running in 8 ms.
+- App Sandbox's own profile, `/System/Library/Sandbox/Profiles/application.sb`, gives every app more than its
+  container: it opens `~/Library/Keychains`, apart from the folder of the data protection keychain, for reading and
+  writing, and lets the app talk to securityd, the window server, the pasteboard and LaunchServices.
 - The sandbox bounds no memory, and a Mac that runs out of it stops answering. On the same Mac a program that only
   touches new pages takes 17 GB a second on one thread and 50 GB on eight, and a GPU that fills a new buffer 10 GB.
 
@@ -48,8 +57,8 @@ date: 2026-12-16
    alone, from `Configs/RenderServer`, with the hardened runtime and library validation under the worker's identity. No
    other entitlement, and no exception to the sandbox. A build signed ad hoc goes without the hardened runtime, as
    library validation takes no library without a team.
-3. **No way around it.** The worker reads both programs' entitlements before it starts the server, as macOS starts a
-   program without them unconfined. Without them, or when the server doesn't start, the machine gets no Vulkan or
+3. **No way around it.** `osmatesd` reads both programs' entitlements before it starts the server, and so does the
+   worker before it draws with one, as macOS starts a program without them unconfined. Without them, or when the server doesn't start, the machine gets no Vulkan or
    Direct3D, and the worker's log says why. There is no unconfined server to fall back to. `check_render_server` in
    `scripts/release/release.sh` holds a release to the exact entitlements.
 4. **Shared memory.** The worker makes it. On macOS virglrenderer's proxy gives each context's process a second
@@ -74,30 +83,48 @@ date: 2026-12-16
    the guest sees as a lost device, and its log says how much the context held. One limit covers all contexts, as a
    guest may have 64.
 8. **One container for all machines.** macOS keys a container on the bundle identifier, so every machine's server has
-   `~/Library/Containers/com.osmates.OSMates.RenderServer`, where DXMT's shader cache is. It stays shared. A folder for
-   each machine in it would separate nothing, as a process that was taken over writes to all of them.
+   `~/Library/Containers/com.osmates.OSMates.RenderServer`. A context can write there, so nothing in it says how another
+   machine's context starts: the Vulkan loader and DXMT read their settings from the bundle, and DXMT writes no log file.
+   What stays shared are DXMT's shader cache, the caches Metal keeps for the bundle identifier, and its preferences. A
+   folder for each machine would separate nothing, as a process that was taken over writes to all of them.
+9. **`osmatesd` starts the server.** The worker asks it for one as its machine starts with 3D, and gets the server's
+   socket, process identifier and start time. `osmatesd` asks for no privacy grant the server could have from it, takes the
+   program from its own bundle, and starts one only for the machine's current worker. The server belongs to the worker
+   from then on: it ends with the last copy of the worker's socket, and the worker ends it and its contexts by process
+   identifier when the machine stops, before a forced stop or SIGTERM waits for the renderer. Once the worker exited,
+   `osmatesd` ends what is left of the server's process group. A server goes on while `osmatesd` restarts or is updated.
+   `osmatesd` also starts one as it starts itself and lets it go, so that macOS makes the container before a machine
+   needs it.
 
 ## Consequences
 
-- A guest that takes a context's process over reaches no file of the person's, no network, no other process of the
-  Mac's and no microphone or camera. It still has what App Sandbox leaves every app: the GPU's driver and Metal's
-  compiler service, files every account may read in the places the sandbox opens, the pasteboard, and opening a URL or
-  an app through LaunchServices. It has the worker's side of its sockets, which point 6 holds.
+- A guest that takes a context's process over gets no network, no microphone or camera, no other process of the Mac's
+  but those of its own machine's server, and none of the person's documents, other apps' files or machines' disks. It
+  can start no program.
+- App Sandbox doesn't keep these from it:
+  - The files in `~/Library/Keychains`. It can copy or damage the login keychain, whose items the person's login password
+    encrypts. The data protection keychain's folder stays closed. It can ask securityd for an item too, which goes by the
+    [item's access list](https://developer.apple.com/documentation/security/access-control-lists).
+  - Windows of its own on the person's screen, the pasteboard, and opening a URL or an app through LaunchServices.
+  - The GPU's driver and Metal's compiler service.
+  - Files every account may read and the person's fonts, sounds, colors and spelling, in the places the profile names.
+  - The worker's side of its sockets, which point 6 holds.
 - It can signal the server and the machine's other contexts, which ends that machine's Vulkan and Direct3D until it
   starts again. The machine goes on, and other machines' servers are out of its reach.
-- It can leave entries in the shared shader cache that another machine's contexts read. Those run in the same sandbox,
-  so the file or network access it lacks doesn't come that way, but one machine's guest can reach another's 3D. Keys
-  that a context can't write, or a container for each machine, are open.
+- It can leave entries in the caches point 8 shares, which another machine's contexts read. Those run in the same
+  sandbox, so it gains no file or network access that way, but one machine's guest can reach another's 3D. Keys that a
+  context can't write, or a container for each machine, are open.
 - The bound of point 4 counts what a context says it gave back. Nothing bounds a context's processor time or the GPU's.
 - The limit of point 7 doesn't know the Mac's other programs or a second machine, whose contexts have a limit of their
   own. A game that needs more ends, where it would have run slowly from swap.
 - If the worker itself crashes, a context's process that left the group and ignores its sockets outlives it, in the
   sandbox.
-- A server and each context's process take about 170 ms longer to their first GPU work, nearly all of it in making the
-  Metal device: medians of 211 ms against 45 ms over 20 runs on a Mac with a load of 20. Submitting work costs the same.
+- If `osmatesd` ends in the moment a worker asks it for the server, that run goes without Vulkan and Direct3D.
+- From a context's creation to its Vulkan device takes as long as before: medians of 141 ms against 140 ms over 30 runs
+  from the built app.
 - The app carries the 3 MB program twice.
 - Both programs go without Enhanced Security's runtime protections (ADR-0181's amendment).
-- A container appears in `~/Library/Containers` on the first start of a machine with 3D. Homebrew's `zap` removes it.
+- A container appears in `~/Library/Containers` when `osmatesd` first starts. Homebrew's `zap` removes it.
 
 ## Alternatives
 
@@ -108,6 +135,8 @@ date: 2026-12-16
   and the worker couldn't bound what a context takes.
 - **Unlinked files in the container.** The disk takes what the guest draws, 112 MB over 48 s for one buffer of 128 MB
   rewritten all along, and a context could shrink a file the worker has mapped.
+- **The worker starting the server.** It did, and the server and its contexts had the worker's Accessibility grant. macOS
+  has no public interface that starts a program without its parent's grants.
 - **The worker starting each context's process.** virglrenderer's server does it already, and `inherit` needs a parent
   in the sandbox.
 - **The render server watching its contexts' memory.** The sandbox refuses it the footprints.
