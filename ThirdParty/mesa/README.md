@@ -156,6 +156,23 @@ up, in the render server's rpath, the Frameworks of the server's own bundle in t
       pass's formats that writes none of the attachments the pipeline lacks, compiled on the first such draw and kept
       with the pipeline. A fragment shader no longer writes an output without an attachment format, so a variant can
       take any format there. Depth and stencil formats are not part of a Metal 4 render pipeline.
+  - OSMates' eight commits on bounds and limits, not sent yet and without a request branch. Six apply to upstream's
+    `main` alone. `a4111e03` changes lines !44928 changes as well, and `d84b1192` changes lines the sparse commits
+    changed.
+    - `a4111e03` kk: Keep occlusion query slots inside the query table. The driver keeps the results of every occlusion
+      query in one table and reaches a query's entry only through an index inside it.
+    - `4ac1ed4c` vulkan/meta: Draw clear rects in groups. `vkCmdClearAttachments` draws its rects 1,024 layers at a
+      time, so the memory it takes does not grow with their number.
+    - `bd571ac0` kk: Count sampler planes in descriptor set layouts. A sampler that filters chroma differently has two
+      planes whatever its format, and `vkGetDescriptorSetLayoutSupport` counts planes as the layout's creation does.
+    - `8940e9f0` vulkan/meta: Blit only the aspects an image has.
+    - `a7ecb29e` kk: Make room for the end of the last mip level, for the images of 16 levels Apple10 GPUs take.
+    - `d84b1192` kk: Hold host imports to the working set limit. `KK_WORKAROUND_20` covers imported host memory too, and
+      still refuses once textures and pools have passed its limit. An import Metal makes no buffer for is an error.
+    - `6aad6087` vulkan/pipeline: Leave out stages the pipeline can't have. A stage the device lacks is an error, and
+      one outside a pipeline library's part is not compiled.
+    - `a0bb59a7` vulkan: Give unknown blend values a meaning, as applications leave junk in blend state that is off or
+      dynamic.
 - Tests: Khronos' conformance tests run against the driver on a Mac, as Mesa keeps no tests of its own for
   KosmicKrisp. [Conformance](#conformance) compares the fork with 26.3.0, with `a08142c3`, the pin before polygon
   modes, with `db10c617`, the pin before texel buffer offsets, with `fa3c7b57`, the pin before sparse resources, with
