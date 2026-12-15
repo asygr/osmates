@@ -254,6 +254,16 @@ amendment of 2026-11-14).
     nothing signals: each call is under 100 ms, where one took 4.3 s before, until the test's watchdog let the GPU go.
     No test covers `18c3171e`: nothing makes the sync thread fail to start without a hook in the library. On a Debian
     13 guest, glmark2-es2-drm scored 2400 and 2565 before and 5084 to 5867 after.
+  - `b2021c56` vrend: record a context made between two streams as the current one, not yet sent. Making a context made
+    its GL context current and left vrend's record at the last one, so that one's next stream skipped the switch and
+    drew in the new context, until a stream or a transfer of another context switched. Upstream's users call
+    `virgl_renderer_force_ctx_0` before each command, which clears the record, and the worker's millisecond poll did too
+    until thread sync. On a Debian 13 guest, a GTK 4 program that draws with Cairo makes a context and never draws in
+    it: Xorg's frames went there and the display stayed at the last one. The other places in vrend that make a context
+    current or destroy one go through the record or bring its context back. `virgl_test_clear_after_another_context`
+    (`tests/test_virgl_cmd.c`) clears a target in one context before and after making another; `tests/` starts no
+    renderer on macOS, so `VirglRendererTests.drawsOnAfterAnotherContextIsMade`
+    (`Packages/OSMatesKit/Tests/OSMatesGPUTests/VirglRendererTests.swift`) does it on a scanout and reads the display.
   - `1b53dfee` to `04e60e56` neptune: check objects, sizes, mappings, events and rings around the generated decoder,
     for the Direct3D series and not for upstream. A context's rings decode at once, each on a thread of its own, and
     the decoder knows a call's shape, not its objects. One commit a subject, with their tests in

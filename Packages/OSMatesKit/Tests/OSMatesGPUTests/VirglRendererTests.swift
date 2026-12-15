@@ -620,6 +620,41 @@ struct VirglRendererTests {
         #expect(counters.rendererErrors == 0 && counters.flushes == 1)
     }
 
+    // A program that opens a GPU context and draws nothing, as GTK does with Cairo, between two frames of the desktop's.
+    @Test func drawsOnAfterAnotherContextIsMade() async throws {
+        let folder = try #require(ANGLELibraries.folder)
+        let gpu = VirglGPU(width: 64, height: 48, edid: nil)
+        try gpu.start { try VirglRenderer(libraries: folder) }
+        defer { gpu.stop() }
+        let ram = TestRAM()
+        typealias S = VirglStream
+        func clear(_ red: Float, _ green: Float, _ blue: Float) -> [UInt32] {
+            S.command(7, 0, [1 << 2] + S.floats(red, green, blue, 1) + [0, 0, 0])
+        }
+        func shown() async throws -> [UInt8] {
+            let flush = R.request(R.header(0x0104) + R.words(0, 0, 64, 48, 8, 0))
+            #expect(R.type(of: try send(gpu, flush, ram: ram)) == 0x1100)
+            return [UInt8](try #require(await gpu.read(width: 64, height: 48)).bytes.prefix(3))
+        }
+
+        let frame = S.command(1, 8, [1, 8, 1, 0, 0]) + S.command(5, 0, [1, 0, 1]) + clear(1, 0, 0)
+        for request in [
+            R.contextCreate(1), R.create3D(8, bind: 1 << 1 | 1 << 3 | 1 << 18, width: 64, height: 48),
+            R.request(R.header(0x0202, context: 1) + R.words(8, 0)), R.submit(1, frame),
+            R.request(R.header(0x0103) + R.words(0, 0, 64, 48, 0, 8)),
+        ] {
+            #expect(R.type(of: try send(gpu, request, ram: ram)) == 0x1100)
+        }
+        #expect(try await shown() == [0, 0, 255], "red, in B8G8R8A8")
+
+        #expect(R.type(of: try send(gpu, R.contextCreate(2), ram: ram)) == 0x1100)
+        #expect(R.type(of: try send(gpu, R.submit(1, clear(0, 1, 0)), ram: ram)) == 0x1100)
+        #expect(try await shown() == [0, 255, 0], "the frame after it")
+        #expect(R.type(of: try send(gpu, R.request(R.header(0x0201, context: 2)), ram: ram)) == 0x1100)
+        #expect(R.type(of: try send(gpu, R.submit(1, clear(0, 0, 1)), ram: ram)) == 0x1100)
+        #expect(try await shown() == [255, 0, 0], "the frame after the other context went")
+    }
+
     // ADR-0193: a scanout of a guest blob, B8G8R8X8 and R8G8B8X8, drawn from its copy at its size and into a drawable.
     @Test func drawsAScanoutOfABlobFromItsCopy() async throws {
         let folder = try #require(ANGLELibraries.folder)
