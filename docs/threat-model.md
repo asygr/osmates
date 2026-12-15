@@ -233,27 +233,31 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   - Messages: a reply has exactly the length and the descriptors its request is due, or that context's socket ends, and
     every descriptor too many is closed. A process that stops reading or answering has 60 seconds, in which that
     machine's 3D waits. A socket that ends retires the context's fences, and the guest's other contexts go on.
-  - Shared memory: the worker makes it, on a size a process asks for, up to the Mac's memory for all of a machine's
-    contexts together, and refuses the rest. It takes a blob or a context's fence memory back only as POSIX shared
-    memory of at least the length asked for, which can't shrink under the worker's map of it, and never maps a dma-buf
-    or an opaque descriptor through virglrenderer, which would load Vulkan into the worker.
+  - Memory: a machine's contexts have one limit for their processes and their shared memory, what the guest and macOS
+    leave of the Mac's memory or half of it, and at most nine tenths of Metal's working set. The worker makes the shared
+    memory, on a size a process asks for, and refuses what would pass the limit. When the processes' own memory passes
+    it, the worker ends the largest context. The log's lines about it are bounded. It stops a program that takes memory
+    without end, not a process that has been taken over.
+  - Shared memory that comes back: the worker takes a blob or a context's fence memory only as POSIX shared memory of at
+    least the length asked for, which can't shrink under the worker's map of it, and never maps a dma-buf or an opaque
+    descriptor through virglrenderer, which would load Vulkan into the worker.
   - What the guest learns: a map's cache mode reaches it only as cached, uncached or write-combined.
   - Fences: they retire from the proxy's own list, by ring indexes it bounds to 64, and only as far as the shared
     memory marks, and the device answers only fences it has pending on that context's rings. A process can make its
     fence pipe readable as often as it likes: the worker's watch reads the pipe empty and wakes the renderer thread,
     wakes that come while the thread is busy merge into one poll, and a poll retires nothing the shared memory doesn't
     mark, so a flood costs that machine's renderer thread time and nothing more.
-  - The processes' own memory: the worker ends the largest context once a machine's contexts hold more than the guest
-    and macOS leave of the Mac's memory. The log's lines about it are bounded.
   - Processes: `osmatesd` starts the server from its own bundle with its socket alone, for the machine's current worker
     only. The worker notes each context's process and ends it with the machine, also one that left the server's process
     group, and at a forced stop or SIGTERM before anything waits for the renderer. A server that does not start leaves
     the renderer on OpenGL without virglrenderer's fork of the worker.
 - Tests: virglrenderer's `tests/test_proxy_context.c` plays the server and a context that send wrong sizes, kinds,
   lengths and descriptors, too many of each, or nothing. `RenderServerSandboxTests` tries the person's files, the
-  network, a signal to the worker and a program from inside a context's process, and ends one context among others.
-  `VirglRendererTests.endsAContextThatTakesTooMuchMemory` has one context take memory past the limit among others, and
-  `endsAContextThatDoesNotAnswer` ends one that holds the renderer.
+  network, a signal to the worker, a program and a locked page from inside a context's process, and ends one context
+  among others. `VirglRendererTests.endsAContextThatTakesTooMuchMemory` has one context take memory past the limit among
+  others, `endsAContextThatDoesNotAnswer` ends one that holds the renderer, and `refusesSharedMemoryPastTheLimit` asks
+  for more shared memory than is left. `tellsVulkanProgramsTheLimit` reads the heap and the budget a Vulkan program
+  sees.
 - Left: the proxy is C, which OSMates does not fuzz. A process that never signals a fence stalls only its own guest's
   Vulkan or Direct3D programs. What a process says it gave back leaves the total of its shared memory, whether it still
   maps it or not, and its processor time and the GPU's have no bound.

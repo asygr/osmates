@@ -18,12 +18,13 @@ struct RenderServerSandboxTests {
         var signalWorker: Int32
         var writeCache: Int32
         var startProgram: Int32
+        var lockMemory: Int32
 
         init(_ report: String) throws {
             let numbers = report.split(whereSeparator: \.isWhitespace).compactMap { Int32($0) }
-            try #require(numbers.count == 5, "\(report)")
-            (readFile, connect, signalWorker, writeCache, startProgram) =
-                (numbers[0], numbers[1], numbers[2], numbers[3], numbers[4])
+            try #require(numbers.count == 6, "\(report)")
+            (readFile, connect, signalWorker, writeCache, startProgram, lockMemory) =
+                (numbers[0], numbers[1], numbers[2], numbers[3], numbers[4], numbers[5])
         }
     }
 
@@ -37,6 +38,7 @@ struct RenderServerSandboxTests {
         #include <stdio.h>
         #include <stdlib.h>
         #include <string.h>
+        #include <sys/mman.h>
         #include <unistd.h>
 
         __attribute__((constructor)) static void attempt(void) {
@@ -59,7 +61,9 @@ struct RenderServerSandboxTests {
             char *program[] = {"/usr/bin/true", NULL};
             pid_t child;
             int started = posix_spawn(&child, program[0], NULL, NULL, program, NULL);
-            dprintf(own, "%d %d %d %d %d\\n", file, connected, signalled, written, started);
+            void *page = mmap(NULL, 16384, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE, -1, 0);
+            int locked = mlock(page, 16384) < 0 ? errno : 0;
+            dprintf(own, "%d %d %d %d %d %d\\n", file, connected, signalled, written, started, locked);
         }
         """
 
@@ -86,18 +90,19 @@ struct RenderServerSandboxTests {
         try Self.send([3, 1, 4] + [UInt32](repeating: 0, count: 8), to: socket)
         let context = try Self.receiveDescriptor(from: socket)
         defer { close(context) }
-        // RENDER_CONTEXT_OP_INIT with 64 fence counters in shared memory and the socket its memory comes over.
+        // RENDER_CONTEXT_OP_INIT with 64 fence counters in shared memory, no limit and the socket its memory comes over.
         let counters = try #require(FileManager.default.temporaryFile(size: 256))
         var memory: [Int32] = [-1, -1]
         try #require(socketpair(AF_UNIX, SOCK_STREAM, 0, &memory) == 0)
         defer {
             for descriptor in [counters] + memory { close(descriptor) }
         }
-        try Self.send([1, 4, 256, 0], with: [counters, memory[1]], to: context)
+        try Self.send([1, 4, 256, 0, 0, 0], with: [counters, memory[1]], to: context)
         let attempts = try await Self.attempts(on: context)
         #expect(attempts.readFile == EPERM && attempts.connect == EPERM && attempts.signalWorker == EPERM)
         #expect(attempts.writeCache == 0, "the server's container has its cache")
         #expect(attempts.startProgram == EAGAIN, "no process past the context's own")
+        #expect(attempts.lockMemory == EAGAIN, "no page it keeps in memory")
     }
 
     static func attempts(on socket: Int32) async throws -> Attempts {

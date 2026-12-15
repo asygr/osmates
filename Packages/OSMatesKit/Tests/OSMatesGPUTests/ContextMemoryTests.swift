@@ -12,7 +12,8 @@ struct ContextMemoryTests {
     @Test(
         arguments: [
             // physical, guest, Metal's working set, what the contexts may hold, in GiB
-            (24, 8, 17, 12), (16, 8, 11, 4), (64, 8, 48, 48), (16, 12, 11, 2), (8, 6, 5, 2), (8, 8, 5, 2),
+            (24, 8, 20, 12), (24, 4, 20, 16), (24, 16, 20, 12), (16, 8, 11, 8), (64, 8, 50, 45), (8, 4, 5, 4),
+            (8, 8, 5, 4),
         ] as [(UInt64, UInt64, UInt64, UInt64)])
     func leavesTheGuestAndMacOSTheirs(physical: UInt64, guest: UInt64, workingSet: UInt64, limit: UInt64) {
         #expect(
@@ -21,7 +22,7 @@ struct ContextMemoryTests {
     }
 
     @Test func takesAnyGuest() {
-        #expect(RenderServer.contextMemory(guest: .max, physical: 8 << 30, workingSet: nil) == 2 << 30)
+        #expect(RenderServer.contextMemory(guest: .max, physical: 8 << 30, workingSet: nil) == 4 << 30)
         #expect(RenderServer.contextMemory(guest: 4 << 30, physical: 16 << 30, workingSet: nil) == 8 << 30)
     }
 }
@@ -59,9 +60,9 @@ extension VirglRendererTests {
         """
 
     // The context that passes the limit ends within a second, and the guest's others, its OpenGL and the server go on.
-    // At 2.5 GiB a second and as fast as one thread can.
-    @Test(.enabled(if: VenusBundle.server != nil), arguments: [6000, 0])
-    func endsAContextThatTakesTooMuchMemory(pause: Int) throws {
+    // At 2.5 GiB a second, as fast as one thread can, and with half the limit in shared memory.
+    @Test(.enabled(if: VenusBundle.server != nil), arguments: [(6000, 0), (0, 0), (6000, 512 << 20)])
+    func endsAContextThatTakesTooMuchMemory(pause: Int, shared: UInt64) throws {
         let folder = try #require(ANGLELibraries.folder)
         let bundle = FileManager.default.temporaryDirectory.appending(path: "osmates-runaway-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: bundle) }
@@ -103,6 +104,9 @@ extension VirglRendererTests {
         #expect(try type(R.contextCreate(1, name: "other", contextInit: 4)) == 0x1100)
         let other = try #require(process.contextProcesses.first)
         #expect(try type(R.contextCreate(2, contextInit: 2)) == 0x1100)
+        if shared > 0 {
+            #expect(try type(R.createBlob(9, flags: 1, blob: 0, size: shared, context: 1)) == 0x1100)
+        }
         #expect(try answers(1, fence: 1 << 41))
         #expect(try type(R.contextCreate(3, name: "runaway", contextInit: 4)) == 0x1100)
         let runaway = try #require(process.contextProcesses.first { $0 != other })
@@ -113,12 +117,12 @@ extension VirglRendererTests {
         let deadline = clock.now + .seconds(20)
         while !RenderServerTests.isGone(runaway), clock.now < deadline {
             peak = max(peak, ContextMemoryWatch.footprint(of: runaway) ?? 0)
-            if passed == nil, peak > limit { passed = clock.now }
+            if passed == nil, peak + shared > limit { passed = clock.now }
             usleep(1000)
         }
         #expect(RenderServerTests.isGone(runaway), "it held \(peak >> 20) MiB")
         if let passed { #expect(clock.now - passed < .seconds(1)) }
-        #expect(peak < 2 * limit, "\(peak >> 20) MiB")
+        #expect(peak + shared < limit + limit / 4, "\(peak >> 20) MiB")
 
         #expect(try answers(1, fence: (1 << 41) + 1))
         #expect(try type(R.createBlob(10, flags: 1, blob: 0, size: 16384, context: 1)) == 0x1100)
@@ -126,5 +130,74 @@ extension VirglRendererTests {
         #expect(process.contextProcesses.contains(other) && !process.hasEnded)
         #expect(try type(R.contextCreate(4, name: "next", contextInit: 4)) == 0x1100)
         #expect(try answers(4, fence: (1 << 41) + 3))
+    }
+
+    // A context is refused shared memory past the limit, whoever holds the rest of it, and goes on.
+    @Test(.enabled(if: VenusBundle.server != nil))
+    func refusesSharedMemoryPastTheLimit() throws {
+        let folder = try #require(ANGLELibraries.folder)
+        let gpu = VirglGPU(width: 1280, height: 800, edid: nil, hostVisible: true)
+        try gpu.start {
+            try VirglRenderer(libraries: folder, renderServer: VenusBundle.server, contextMemory: 1 << 30)
+        }
+        defer { gpu.stop() }
+        gpu.driverReady(features: .offered)
+        let region = FakeGPUSharedMemory(size: 1 << 22)
+        region.update { $0.answersAtOnce = true }
+        gpu.attach(sharedMemory: region)
+        let ram = TestRAM()
+        func type(_ request: GPURequest) throws -> UInt32 { R.type(of: try send(gpu, request, ram: ram)) }
+        func blob(_ resource: UInt32, size: UInt64, context: UInt32) -> GPURequest {
+            R.createBlob(resource, flags: 1, blob: 0, size: size, context: context)
+        }
+
+        for context: UInt32 in [1, 2] {
+            #expect(try type(R.contextCreate(context, contextInit: 4)) == 0x1100)
+        }
+        #expect(try type(blob(10, size: 1 << 30, context: 1)) == 0x1200)
+        #expect(try type(blob(11, size: 512 << 20, context: 1)) == 0x1100)
+        #expect(try type(blob(12, size: 512 << 20, context: 2)) == 0x1200)
+        #expect(try type(blob(13, size: 16384, context: 1)) == 0x1100)
+        #expect(try type(blob(14, size: 16384, context: 2)) == 0x1100)
+    }
+
+    // A Vulkan program that asks what it may take hears the limit, as heap and as budget.
+    @Test(.enabled(if: VenusBundle.server != nil))
+    func tellsVulkanProgramsTheLimit() throws {
+        typealias V = VenusCommands
+        let folder = try #require(ANGLELibraries.folder)
+        let limit: UInt64 = 1 << 30
+        let gpu = VirglGPU(width: 1280, height: 800, edid: nil, hostVisible: true)
+        try gpu.start { try VirglRenderer(libraries: folder, renderServer: VenusBundle.server, contextMemory: limit) }
+        defer { gpu.stop() }
+        gpu.driverReady(features: .offered)
+        let region = FakeGPUSharedMemory(size: 1 << 22)
+        region.update { $0.answersAtOnce = true }
+        gpu.attach(sharedMemory: region)
+        let ram = TestRAM()
+        #expect(R.type(of: try send(gpu, R.contextCreate(1, contextInit: 4), ram: ram)) == 0x1100)
+        #expect(R.type(of: try send(gpu, R.createBlob(9, flags: 1, blob: 0, size: 16384), ram: ram)) == 0x1100)
+        #expect(R.type(of: try send(gpu, R.mapBlob(9, at: 0), ram: ram)) == 0x1106)
+        let address = try #require(region.current.mapped[0]?.address)
+        let reply = try #require(UnsafeMutableRawPointer(bitPattern: address))
+
+        for command in [V.instance(1), V.physicalDevices(instance: 1, ids: [2]), V.memoryProperties(of: 2)] {
+            let commands = V.replyStream(9, size: 16384) + command
+            #expect(R.type(of: try send(gpu, R.submit(1, commands, fence: 1 << 40, ring: 0), ram: ram)) == 0x1100)
+        }
+        #expect(reply.loadUnaligned(as: UInt32.self) == 152)
+        #expect(reply.loadUnaligned(fromByteOffset: 576, as: UInt32.self) == 1, "heaps")
+        #expect(reply.loadUnaligned(fromByteOffset: 588, as: UInt64.self) == limit / 8 * 7)
+        let budget = reply.loadUnaligned(fromByteOffset: 44, as: UInt64.self)
+        #expect(budget > 0 && budget <= limit / 8 * 7)
+    }
+}
+
+extension VenusCommands {
+    // With the budgets. Its reply has the first heap's budget at byte 44, the number of heaps at 576 and the first one's
+    // size at 588.
+    static func memoryProperties(of physicalDevice: UInt64) -> [UInt32] {
+        header(152) + u64(physicalDevice) + u64(1) + [1_000_059_006] + u64(1) + [1_000_237_000] + u64(0) + u64(32)
+            + u64(16)
     }
 }

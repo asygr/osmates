@@ -160,7 +160,9 @@ public final class VirglRenderer: GPURenderer {
             total_sub_contexts: UInt32(clamping: total.subContexts), context_objects: UInt32(clamping: context.objects),
             total_objects: UInt32(clamping: total.objects), context_shader_bytes: UInt64(clamping: context.shaderBytes),
             total_shader_bytes: UInt64(clamping: total.shaderBytes),
-            shader_text_bytes: UInt32(clamping: shader.textBytes), shader_tokens: UInt32(clamping: shader.tokens))
+            shader_text_bytes: UInt32(clamping: shader.textBytes), shader_tokens: UInt32(clamping: shader.tokens),
+            // Shared memory is refused before the watch would end a context over it.
+            context_memory_bytes: contextMemory / 8 * 7)
         guard virgl_renderer_set_limits(&limits) == 0 else {
             osm_virgl_stop()
             Self.isRunning.withLock { $0 = false }
