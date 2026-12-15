@@ -39,6 +39,8 @@ import Testing
         "OSMatesTesting": ["OSMatesAPI", "OSMatesApplication", "OSMatesDomain", "OSMatesProcess", "OSMatesStorage"],
         "OSMatesThirdParty": ["OSMatesDomain"],
         "OSMatesVideo": ["OSMatesApplication", "OSMatesDomain"],
+        // Platform for the render server's bundle and a process's start, which osmatesd shares with it (ADR-0254).
+        "OSMatesVirgl": ["OSMatesApplication", "OSMatesPlatform"],
         "OSMatesVirtualization": ["OSMatesApplication", "OSMatesDomain"],
     ]
 
