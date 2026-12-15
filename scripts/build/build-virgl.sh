@@ -246,7 +246,7 @@ logged vulkan-loader-install cmake --install "$work/build/vulkan-loader"
 # KosmicKrisp in two stages, as Mesa cross-builds: its shader compilers with LLVM, then the driver without LLVM.
 fetch "$MESA_URL" "mesa-$MESA_REVISION.tar.gz" "$MESA_SHA256"
 unpack mesa "mesa-$MESA_REVISION.tar.gz"
-mesa_options="--buildtype release -Db_ndebug=true -Dplatforms=macos -Dvulkan-drivers=kosmickrisp -Dgallium-drivers=
+mesa_options="--buildtype release -Dplatforms=macos -Dvulkan-drivers=kosmickrisp -Dgallium-drivers=
     -Dopengl=false -Dgles1=disabled -Dgles2=disabled -Dglx=disabled -Degl=disabled -Dgbm=disabled -Dzstd=disabled
     -Dxmlconfig=disabled -Dexpat=disabled -Dvalgrind=disabled -Dlibunwind=disabled -Dbuild-tests=false"
 cat >"$work/build/mesa-native.ini" <<EOF
@@ -256,7 +256,7 @@ EOF
 step "building the shader compilers of Mesa $MESA_REVISION; see .build/virgl/logs/mesa-tools-compile.log"
 logged mesa-tools-setup meson setup "$work/build/mesa-tools" "$work/source/mesa" \
     --native-file "$work/build/mesa-native.ini" $mesa_options -Dllvm=enabled -Dmesa-clc=enabled \
-    -Dprecomp-compiler=enabled
+    -Dprecomp-compiler=enabled -Db_ndebug=true
 logged mesa-tools-compile ninja -C "$work/build/mesa-tools" src/compiler/clc/mesa_clc \
     src/compiler/spirv/vtn_bindgen2 src/kosmickrisp/clc/kk_clc
 mkdir -p "$work/build/mesa-bin" "$work/build/empty-pkgconfig"
@@ -266,7 +266,7 @@ done
 step "building KosmicKrisp from Mesa $MESA_REVISION; see .build/virgl/logs/mesa-compile.log"
 logged mesa-setup env PATH="$work/build/mesa-bin:$PATH" PKG_CONFIG_LIBDIR="$work/build/empty-pkgconfig" \
     meson setup "$work/build/mesa" "$work/source/mesa" $mesa_options -Dllvm=disabled -Dspirv-tools=disabled \
-    -Dmesa-clc=system -Dprecomp-compiler=system -Dshader-cache=disabled
+    -Dmesa-clc=system -Dprecomp-compiler=system -Dshader-cache=disabled -Db_ndebug=false
 logged mesa-compile meson compile -C "$work/build/mesa" vulkan_kosmickrisp kosmickrisp_mesa_icd
 
 fetch "$EPOXY_URL" "libepoxy-$EPOXY_REVISION.tar.gz" "$EPOXY_SHA256"

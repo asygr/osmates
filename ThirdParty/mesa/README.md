@@ -7,9 +7,10 @@ KosmicKrisp, Mesa's Vulkan driver on Metal, which Venus runs the Vulkan commands
 builds it with Meson in two stages, as Mesa builds for another system: first `mesa_clc`, `vtn_bindgen2` and `kk_clc`,
 which compile the driver's own OpenCL C shaders with LLVM, SPIRV-LLVM-Translator and SPIRV-Tools, then
 `libvulkan_kosmickrisp.dylib` with those three and without LLVM, SPIRV-Tools or the on-disk shader cache, so it links
-nothing but macOS. The script signs it ad hoc into `libvulkan_kosmickrisp.xcframework` and writes its manifest,
-`RenderServer/kosmickrisp_icd.json`, which names the library by file name: the loader opens it as dyld looks a name
-up, in the render server's rpath, the Frameworks of the server's own bundle in the worker.
+nothing but macOS. The driver is a release build with its asserts kept. The script signs it ad hoc into
+`libvulkan_kosmickrisp.xcframework` and writes its manifest, `RenderServer/kosmickrisp_icd.json`, which names the
+library by file name: the loader opens it as dyld looks a name up, in the render server's rpath, the Frameworks of the
+server's own bundle in the worker.
 
 - Upstream: <https://gitlab.freedesktop.org/mesa/mesa>, `main` at `aef7195d4f0e` (2026-12-05), after 26.3.0, for
   KosmicKrisp's geometry shaders, which 26.3.0 lacks and DXVK needs. Since the previous base, `5dc8f58febcb`, it
@@ -156,7 +157,7 @@ up, in the render server's rpath, the Frameworks of the server's own bundle in t
       pass's formats that writes none of the attachments the pipeline lacks, compiled on the first such draw and kept
       with the pipeline. A fragment shader no longer writes an output without an attachment format, so a variant can
       take any format there. Depth and stencil formats are not part of a Metal 4 render pipeline.
-  - OSMates' eight commits on bounds and limits, not sent yet and without a request branch. Six apply to upstream's
+  - OSMates' nine commits on bounds and limits, not sent yet and without a request branch. Seven apply to upstream's
     `main` alone. `a4111e03` changes lines !44928 changes as well, and `d84b1192` changes lines the sparse commits
     changed.
     - `a4111e03` kk: Keep occlusion query slots inside the query table. The driver keeps the results of every occlusion
@@ -173,6 +174,8 @@ up, in the render server's rpath, the Frameworks of the server's own bundle in t
       one outside a pipeline library's part is not compiled.
     - `a0bb59a7` vulkan: Give unknown blend values a meaning, as applications leave junk in blend state that is off or
       dynamic.
+    - `da81a9ad` kk: Give formats Metal lacks no pixel format, for a pipeline that names one for an attachment it never
+      draws to.
 - Tests: Khronos' conformance tests run against the driver on a Mac, as Mesa keeps no tests of its own for
   KosmicKrisp. [Conformance](#conformance) compares the fork with 26.3.0, with `a08142c3`, the pin before polygon
   modes, with `db10c617`, the pin before texel buffer offsets, with `fa3c7b57`, the pin before sparse resources, with
