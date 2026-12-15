@@ -107,7 +107,7 @@ import Testing
         renderer.endProcesses = { ended.signal() }
         renderer.resetting = {
             waiting.signal()
-            answered.withLock { $0 = ended.wait(timeout: .now() + 30) == .success }
+            answered.withLock { $0 = $0 || ended.wait(timeout: .now() + 30) == .success }
         }
         let gpu = try started(renderer)
         DispatchQueue.global().async { gpu.reset() }

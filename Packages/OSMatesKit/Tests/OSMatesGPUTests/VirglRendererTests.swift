@@ -846,13 +846,17 @@ struct VirglRendererTests {
         }
         defer { gpu.stop() }
         gpu.driverReady(features: .offered)
+        let region = FakeGPUSharedMemory(size: 1 << 22)
+        region.update { $0.answersAtOnce = true }
+        gpu.attach(sharedMemory: region)
         let process = try #require(made.process)
         let ram = TestRAM()
         #expect(R.type(of: try send(gpu, R.contextCreate(1, contextInit: 4), ram: ram)) == 0x1100)
         let context = try #require(process.contextProcesses.first)
-        kill(context, SIGSTOP)
         kill(process.pid, SIGKILL)
-        #expect(RenderServerTests.waitUntil { process.hasEnded })
+        #expect(RenderServerTests.waitUntil { RenderServerTests.isGone(process.pid) })
+        // Only now: macOS ends the stopped processes of a group that loses its leader's parent.
+        kill(context, SIGSTOP)
         let answered = DispatchSemaphore(value: 0)
         let blob = R.createBlob(1, flags: 1, blob: 0, size: 16384, context: 1)
         gpu.execute(blob, on: .control) { _ in answered.signal() }
