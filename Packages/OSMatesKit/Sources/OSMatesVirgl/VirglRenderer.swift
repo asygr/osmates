@@ -84,17 +84,21 @@ public final class VirglRenderer: GPURenderer {
     // Blobs ANGLE could not take in place, which the device copies from then on.
     private var unshowable: Set<UInt32> = []
     private var renderServer: RenderServer?
+    private let contextMemory: UInt64
     // A renderer that failed before it claimed the process's one renderer leaves the running one alone as it goes.
     private var holdsClaim = false
     // The process Venus runs in, which virglrenderer asks for as it starts.
     public private(set) var renderServerProcess: RenderServerProcess?
 
     // ANGLE goes in before libepoxy looks for EGL by name, which ends the process when it finds none. `sharesImages`
-    // keeps the textures a guest shares in shared memory that its Vulkan contexts import (ADR-0193 point 11).
+    // keeps the textures a guest shares in shared memory that its Vulkan contexts import (ADR-0193 point 11). The
+    // render server's contexts together hold `contextMemory` bytes at most.
     public init(
         libraries folder: URL, renderServer: RenderServer? = nil, sharesImages: Bool = false,
-        context: Limits = .context, total: Limits = .total, shader: ShaderLimits = .mesa
+        contextMemory: UInt64 = RenderServer.contextMemory(guest: 0), context: Limits = .context,
+        total: Limits = .total, shader: ShaderLimits = .mesa
     ) throws {
+        self.contextMemory = contextMemory
         for name in Self.libraries {
             guard dlopen(folder.appending(path: name).path, RTLD_NOW | RTLD_LOCAL) != nil else {
                 throw VirglRendererError.libraryMissing(name, dlerror().map { String(cString: $0) } ?? "unknown")
@@ -187,7 +191,7 @@ public final class VirglRenderer: GPURenderer {
     private func launchRenderServer() -> Int32 {
         guard let renderServer, renderServerProcess == nil else { return -1 }
         do {
-            let (process, socket) = try RenderServerProcess.launch(renderServer)
+            let (process, socket) = try RenderServerProcess.launch(renderServer, contextMemory: contextMemory)
             renderServerProcess = process
             return socket
         } catch {

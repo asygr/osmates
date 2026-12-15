@@ -23,14 +23,14 @@ import os
             display: DisplaySpec(width: 1280, height: 800), guestSystem: system, basicDisplay: basicDisplay)
     }
 
-    static let venus: HypervisorEngine.GPURendererMaker = { _ in
+    static let venus: HypervisorEngine.GPURendererMaker = { _, _ in
         let renderer = FakeGPURenderer()
         renderer.update { $0.capsets[4] = (0, 160) }
         return renderer
     }
 
     // A render server whose bundle carries DXMT fills Direct3D's set too.
-    static let direct3D: HypervisorEngine.GPURendererMaker = { _ in
+    static let direct3D: HypervisorEngine.GPURendererMaker = { _, _ in
         let renderer = FakeGPURenderer()
         renderer.update {
             $0.capsets[4] = (0, 160)
@@ -57,7 +57,7 @@ import os
     @Test func keepsThe2DGPUOnTheBasicDisplayOrWithoutARenderer() {
         #expect(Self.graphics(Self.spec(basicDisplay: true)) == nil)
         #expect(Self.graphics(makeRenderer: nil) == nil)
-        #expect(Self.graphics(makeRenderer: { _ in throw Failed() }) == nil, "a renderer that does not start")
+        #expect(Self.graphics(makeRenderer: { _, _ in throw Failed() }) == nil, "a renderer that does not start")
         var headless = Self.spec()
         headless.display = nil
         #expect(Self.graphics(headless) == nil)
@@ -68,9 +68,9 @@ import os
     // (ADR-0193 point 11).
     @Test func sharesImagesForAWindowsCloneWithItsOwnDriverAlone() throws {
         let asked = OSAllocatedUnfairLock<[Bool]>(initialState: [])
-        let recording: HypervisorEngine.GPURendererMaker = { sharesImages in
+        let recording: HypervisorEngine.GPURendererMaker = { sharesImages, memory in
             asked.withLock { $0.append(sharesImages) }
-            return try Self.direct3D(sharesImages)
+            return try Self.direct3D(sharesImages, memory)
         }
         var own = Self.spec(system: .windows)
         var linux = Self.spec()
@@ -87,6 +87,20 @@ import os
         #else
             #expect(asked.withLock { $0 } == [false, false, false])
         #endif
+    }
+
+    // What the render server's contexts may hold depends on the guest's memory (ADR-0254).
+    @Test func tellsTheRendererTheGuestsMemory() throws {
+        let asked = OSAllocatedUnfairLock<[UInt64]>(initialState: [])
+        let graphics = try #require(
+            Self.graphics(
+                Self.spec(memory: 6 << 30),
+                makeRenderer: { @Sendable sharesImages, memory in
+                    asked.withLock { $0.append(memory) }
+                    return try Self.venus(sharesImages, memory)
+                }))
+        graphics.gpu.stop()
+        #expect(asked.withLock { $0 } == [6 << 30])
     }
 
     // The window after RAM, which the Mac's guest addresses hold, and Venus with it.

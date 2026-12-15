@@ -242,15 +242,18 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
     fence pipe readable as often as it likes: the worker's watch reads the pipe empty and wakes the renderer thread,
     wakes that come while the thread is busy merge into one poll, and a poll retires nothing the shared memory doesn't
     mark, so a flood costs that machine's renderer thread time and nothing more.
+  - The processes' own memory: the worker ends the largest context once a machine's contexts hold more than the guest
+    and macOS leave of the Mac's memory. The log's lines about it are bounded.
   - Processes: the server starts from its bundle with its socket alone. The worker notes each context's process and
     ends it with the machine, also one that left the server's process group. A server that does not start leaves the
     renderer on OpenGL without virglrenderer's fork of the worker.
 - Tests: virglrenderer's `tests/test_proxy_context.c` plays the server and a context that send wrong sizes, kinds,
   lengths and descriptors, too many of each, or nothing. `RenderServerSandboxTests` tries the person's files, the
   network, a signal to the worker and a program from inside a context's process, and ends one context among others.
+  `VirglRendererTests.endsAContextThatTakesTooMuchMemory` has one context take memory past the limit among others.
 - Left: the proxy is C, which OSMates does not fuzz. A process that never signals a fence stalls only its own guest's
   Vulkan or Direct3D programs. What a process says it gave back leaves the total of its shared memory, whether it still
-  maps it or not, and its own memory, its processor time and the GPU's have no bound.
+  maps it or not, and its processor time and the GPU's have no bound.
 
 ### Guest agent to the host
 
@@ -1382,9 +1385,9 @@ These input surfaces have no fuzz target. The list includes features not yet imp
   fault there into code execution has what the sandbox leaves: the GPU's driver and Metal's compiler service in the
   same Mac, the pasteboard, opening a URL or an app, an end to its machine's other contexts, and the shader cache that
   every machine's contexts share, where it can leave entries for another machine's
-  ([ADR-0254](adr/0254-app-sandbox-for-the-render-server.md)). Of the Vulkan memory a guest's programs allocate, only
-  what they share is bounded, by the Mac's memory: the device's limits count only what is mapped into the guest, and
-  the worker's budget reads no other process ([ADR-0166](adr/0166-vulkan-through-venus-on-kosmickrisp.md)).
+  ([ADR-0254](adr/0254-app-sandbox-for-the-render-server.md)). The memory of a guest's Vulkan and Direct3D programs
+  is bounded for all of them together, by what the guest and macOS leave of the Mac's, so one program can have another
+  ended.
 - KosmicKrisp, in the same processes, is built from OSMates' Mesa fork, with
   the transform feedback commits of Mesa's open merge request !44928, not yet taken upstream. They handle the guest's
   transform feedback buffers, counters and byte count draws. The fork also carries OSMates' own polygon mode commits,

@@ -75,7 +75,7 @@ extension HypervisorMachine {
             graphicsLogger.notice("\(name, privacy: .public) keeps the images its 3D driver shares in shared memory")
         }
         do {
-            try gpu.start { try makeRenderer(sharesImages) }
+            try gpu.start { try makeRenderer(sharesImages, spec.memorySize) }
         } catch {
             graphicsLogger.error(
                 "\(name, privacy: .public) runs on the 2D GPU: \(String(describing: error), privacy: .public)")

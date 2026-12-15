@@ -32,6 +32,10 @@ date: 2026-12-16
     server of another machine, which has the same identifier.
   - The sandbox starts system programs such as `/bin/sh` inside itself. `setrlimit(RLIMIT_NPROC, 0)` stops that, and
     the process can't raise the limit again.
+  - `proc_pid_rusage` fails with `EPERM` in the sandboxed server for a context it started itself. The worker reads a
+    context's footprint in 5 µs and can end it. Shared memory counts in the footprint of each process that touched it.
+- The sandbox bounds no memory, and a Mac that runs out of it stops answering. On the same Mac a program that only
+  touches new pages takes 17 GB a second on one thread and 50 GB on eight, and a GPU that fills a new buffer 10 GB.
 
 ## Decision
 
@@ -63,7 +67,13 @@ date: 2026-12-16
    - A closed socket retires the context's fences, so no other context waits on them.
    - The worker notes each context's process by its identifier and start time, and ends it with the machine also when
      it has left the server's process group.
-7. **One container for all machines.** macOS keys a container on the bundle identifier, so every machine's server has
+7. **Memory.** A machine's contexts together hold at most what the guest's memory and 4 GiB for macOS leave of the
+   Mac's, no more than Metal's `recommendedMaxWorkingSetSize`, and 2 GiB on a Mac where less is left. The worker adds
+   up their footprints at least four times a second, and more often the nearer they are to the limit, so that they
+   can't pass it unseen even at 50 GB a second. Above it, the worker ends the context with the largest footprint, which
+   the guest sees as a lost device, and its log says how much the context held. One limit covers all contexts, as a
+   guest may have 64.
+8. **One container for all machines.** macOS keys a container on the bundle identifier, so every machine's server has
    `~/Library/Containers/com.osmates.OSMates.RenderServer`, where DXMT's shader cache is. It stays shared. A folder for
    each machine in it would separate nothing, as a process that was taken over writes to all of them.
 
@@ -78,8 +88,9 @@ date: 2026-12-16
 - It can leave entries in the shared shader cache that another machine's contexts read. Those run in the same sandbox,
   so the file or network access it lacks doesn't come that way, but one machine's guest can reach another's 3D. Keys
   that a context can't write, or a container for each machine, are open.
-- The bound of point 4 counts what a context says it gave back, and neither it nor the sandbox bounds the process's own
-  memory, its processor time or the GPU's.
+- The bound of point 4 counts what a context says it gave back. Nothing bounds a context's processor time or the GPU's.
+- The limit of point 7 doesn't know the Mac's other programs or a second machine, whose contexts have a limit of their
+  own. A game that needs more ends, where it would have run slowly from swap.
 - If the worker itself crashes, a context's process that left the group and ignores its sockets outlives it, in the
   sandbox.
 - A server and each context's process take about 170 ms longer to their first GPU work, nearly all of it in making the
@@ -99,6 +110,9 @@ date: 2026-12-16
   rewritten all along, and a context could shrink a file the worker has mapped.
 - **The worker starting each context's process.** virglrenderer's server does it already, and `inherit` needs a parent
   in the sandbox.
+- **The render server watching its contexts' memory.** The sandbox refuses it the footprints.
+- **Each context watching its own memory.** It may read its own footprint, but a guest that took the process over would
+  turn that off.
 - **The shader converter alone in a helper.** The decoders, DXMT and KosmicKrisp would stay with the person's account,
   and the converter's interface of pointers would need a wire format.
 - **A custom sandbox profile.** Apple documents no public interface for one

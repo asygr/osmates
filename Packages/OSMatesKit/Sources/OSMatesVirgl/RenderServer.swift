@@ -102,10 +102,12 @@ public final class RenderServerProcess: @unchecked Sendable {
     private let exits: any DispatchSourceProcess
     // The contexts' processes and when each started.
     private let contexts = OSAllocatedUnfairLock(initialState: [pid_t: Int64]())
+    private let memoryWatch: ContextMemoryWatch
     private static let logger = Logger(subsystem: "com.osmates.OSMates", category: "gpu")
 
-    private init(pid: pid_t) {
+    private init(pid: pid_t, contextMemory: UInt64) {
         self.pid = pid
+        memoryWatch = ContextMemoryWatch(limit: contextMemory)
         exits = DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit, queue: .global(qos: .utility))
     }
 
@@ -113,8 +115,11 @@ public final class RenderServerProcess: @unchecked Sendable {
         stop()
     }
 
-    // The worker's end of an AF_UNIX stream socket to the server, which virglrenderer's proxy takes.
-    public static func launch(_ server: RenderServer) throws -> (process: RenderServerProcess, socket: Int32) {
+    // The worker's end of an AF_UNIX stream socket to the server, which virglrenderer's proxy takes. Its contexts
+    // together hold `contextMemory` bytes at most.
+    public static func launch(
+        _ server: RenderServer, contextMemory: UInt64 = RenderServer.contextMemory(guest: 0)
+    ) throws -> (process: RenderServerProcess, socket: Int32) {
         var pair: [Int32] = [-1, -1]
         guard socketpair(AF_UNIX, SOCK_STREAM, 0, &pair) == 0 else { throw RenderServerError.socket(errno) }
         for end in pair {
@@ -155,7 +160,7 @@ public final class RenderServerProcess: @unchecked Sendable {
             close(pair[0])
             throw RenderServerError.spawn(result)
         }
-        let process = RenderServerProcess(pid: pid)
+        let process = RenderServerProcess(pid: pid, contextMemory: contextMemory)
         process.watch()
         logger.notice("The render server runs as process \(pid, privacy: .public)")
         return (process, pair[0])
@@ -216,14 +221,26 @@ public final class RenderServerProcess: @unchecked Sendable {
         let group = Self.processes(KERN_PROC_PGRP, pid)
         guard !hasEnded else { return false }
         contexts.withLock { held in
-            held = held.filter { Self.processes(KERN_PROC_PID, $0.key)[$0.key] == $0.value }
+            held = held.filter(Self.isRunning)
             held.merge(group.filter { $0.key != pid }) { $1 }
         }
+        memoryWatch.start { [weak self] in self?.runningContexts() ?? [:] }
         return true
     }
 
     var contextProcesses: [pid_t] {
         contexts.withLock { Array($0.keys) }
+    }
+
+    private func runningContexts() -> [pid_t: Int64] {
+        contexts.withLock { held in
+            held = held.filter(Self.isRunning)
+            return held
+        }
+    }
+
+    static func isRunning(_ process: pid_t, started: Int64) -> Bool {
+        processes(KERN_PROC_PID, process)[process] == started
     }
 
     // When each process started, in microseconds, which tells one from a later one of its number.
@@ -235,7 +252,7 @@ public final class RenderServerProcess: @unchecked Sendable {
         var found = [kinfo_proc](repeating: kinfo_proc(), count: size / stride)
         guard sysctl(&name, 4, &found, &size, nil, 0) == 0 else { return [:] }
         return Dictionary(
-            found.prefix(size / stride).map { process in
+            found.prefix(size / stride).filter { $0.kp_proc.p_stat != CChar(SZOMB) }.map { process in
                 let start = process.kp_proc.p_starttime
                 return (process.kp_proc.p_pid, Int64(start.tv_sec) * 1_000_000 + Int64(start.tv_usec))
             }, uniquingKeysWith: { first, _ in first })
@@ -262,7 +279,7 @@ public final class RenderServerProcess: @unchecked Sendable {
             defer { contexts = [:] }
             return contexts
         }
-        for (context, start) in held where Self.processes(KERN_PROC_PID, context)[context] == start {
+        for (context, start) in held where Self.isRunning(context, started: start) {
             kill(context, SIGKILL)
         }
     }

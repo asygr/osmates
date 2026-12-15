@@ -86,7 +86,7 @@ public final class VirtualizationEngine: VirtualMachineEngine {
         ) -> any ViewSource
 
     // Made by the worker's composition root from the libraries its bundle embeds; runs on the GPU's thread.
-    public typealias GPURendererMaker = @Sendable () throws -> any GPURenderer
+    public typealias GPURendererMaker = @Sendable (_ guestMemory: UInt64) throws -> any GPURenderer
 
     // FUSEServer.checkFolder, which the worker's composition root hands in (ADR-0082).
     public typealias ShareFolderCheck =
@@ -324,7 +324,7 @@ public final class VirtualizationEngine: VirtualMachineEngine {
         do {
             return try AcceleratedGPU(
                 display: display, scanouts: spec.scanouts, connected: spec.displays,
-                highDynamicRange: spec.highDynamicRange == true, renderer: makeGPURenderer)
+                highDynamicRange: spec.highDynamicRange == true, renderer: { try makeGPURenderer(spec.memorySize) })
         } catch {
             Self.logger.error(
                 "\(spec.name, privacy: .public) runs on the framework's display: \(String(describing: error), privacy: .public)"
