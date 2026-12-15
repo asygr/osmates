@@ -213,8 +213,11 @@ struct RenderServerTests {
         var lines: [String] = []
         let deadline = ContinuousClock.now + .seconds(10)
         repeat {
+            // The store can give an entry twice while the log moves it to disk.
+            var seen: Set<[String]> = []
             lines = try store.getEntries(at: store.position(date: started)).compactMap { $0 as? OSLogEntryLog }
                 .filter { $0.sender == RenderServer.direct3DLibrary && $0.process == name && $0.date >= started }
+                .filter { seen.insert(["\($0.date.timeIntervalSinceReferenceDate)", $0.composedMessage]).inserted }
                 .map(\.composedMessage)
             if lines.contains(where: { $0.contains("200 lines logged") }) { break }
             Thread.sleep(forTimeInterval: 0.2)
