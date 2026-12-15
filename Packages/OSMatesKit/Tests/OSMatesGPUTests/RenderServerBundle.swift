@@ -17,7 +17,7 @@ enum RenderServerBundle {
     }
 
     // In `bundle`, which stands for the worker's.
-    static func make(in bundle: URL) throws -> RenderServer {
+    static func make(in bundle: URL, identifier: String = identifier) throws -> RenderServer {
         let helpers = bundle.appending(path: "Contents/Helpers")
         try FileManager.default.createDirectory(at: helpers, withIntermediateDirectories: true)
         try run(
@@ -35,7 +35,7 @@ enum RenderServerBundle {
         try run(command)
     }
 
-    private static func run(_ command: [String]) throws {
+    static func run(_ command: [String]) throws {
         let process = Process()
         process.executableURL = URL(filePath: command[0])
         process.arguments = Array(command.dropFirst())

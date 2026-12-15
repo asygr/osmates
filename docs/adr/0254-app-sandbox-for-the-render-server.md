@@ -42,6 +42,11 @@ date: 2026-12-16
     work did: a GPU that filled 1 GB of it added 81 MB. No single call says how much of a footprint is shared memory.
   - A bundle identifier's first start takes 1.1 s, in which macOS makes the container. After it, a server has its first
     context's process running in 8 ms.
+  - dyld looks a library's bare name up in the working folder before the rpath, and App Sandbox starts a program in its
+    container's `Data`. A library that a context leaves there carries macOS's quarantine mark: in a build signed ad hoc
+    it is not loaded, but Gatekeeper asks the person first, and the context that opens it stands still until then. One
+    without the mark, put there from outside, is loaded. In a build signed with a team and the hardened runtime, one
+    without the mark is neither loaded nor in the way. One with the mark was not tried there.
 - App Sandbox's own profile, `/System/Library/Sandbox/Profiles/application.sb`, gives every app more than its
   container: it opens `~/Library/Keychains`, apart from the folder of the data protection keychain, for reading and
   writing, and lets the app talk to securityd, the window server, the pasteboard and LaunchServices.
@@ -95,9 +100,12 @@ date: 2026-12-16
      that. The Direct3D renderer has no way to tell a Windows guest a size.
 8. **One container for all machines.** macOS keys a container on the bundle identifier, so every machine's server has
    `~/Library/Containers/com.osmates.OSMates.RenderServer`. A context can write there, so nothing in it says how another
-   machine's context starts: the Vulkan loader and DXMT read their settings from the bundle, and DXMT writes no log file.
-   What stays shared are DXMT's shader cache, the caches Metal keeps for the bundle identifier, and its preferences. A
-   folder for each machine would separate nothing, as a process that was taken over writes to all of them.
+   machine's context starts. The server opens the Vulkan loader and DXMT as `@rpath/<name>`, and the loader's manifest
+   names KosmicKrisp by its path from the manifest's folder, so all three come from the bundle and dyld never looks in
+   the working folder, which is the container. The loader and DXMT read their settings from the bundle, and DXMT writes
+   no log file. What stays shared are DXMT's shader cache, the caches Metal keeps for the bundle identifier, and its
+   preferences. A folder for each machine would separate nothing, as a process that was taken over writes to all of
+   them.
 9. **`osmatesd` starts the server.** The worker asks it for one as its machine starts with 3D, and gets the server's
    socket, process identifier and start time. `osmatesd` asks for no privacy grant the server could have from it, takes the
    program from its own bundle, and starts one only for the machine's current worker. The server belongs to the worker

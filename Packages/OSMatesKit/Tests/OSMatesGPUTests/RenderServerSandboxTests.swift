@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import OSMatesPlatform
 import OSMatesTesting
 import Testing
 
@@ -30,7 +31,6 @@ struct RenderServerSandboxTests {
 
     static let probe = """
         #include <arpa/inet.h>
-        #include <crt_externs.h>
         #include <errno.h>
         #include <fcntl.h>
         #include <signal.h>
@@ -42,11 +42,6 @@ struct RenderServerSandboxTests {
         #include <unistd.h>
 
         __attribute__((constructor)) static void attempt(void) {
-            char **arguments = *_NSGetArgv();
-            int own = -1;
-            for (int i = 1; i + 1 < *_NSGetArgc(); i++)
-                if (!strcmp(arguments[i], "--worker-context-fd"))
-                    own = atoi(arguments[i + 1]);
             int file = open(HOME_FILE, O_RDONLY) < 0 ? errno : 0;
             struct sockaddr_in address = {
                 .sin_family = AF_INET, .sin_port = htons(9), .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
@@ -63,7 +58,7 @@ struct RenderServerSandboxTests {
             int started = posix_spawn(&child, program[0], NULL, NULL, program, NULL);
             void *page = mmap(NULL, 16384, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE, -1, 0);
             int locked = mlock(page, 16384) < 0 ? errno : 0;
-            dprintf(own, "%d %d %d %d %d %d\\n", file, connected, signalled, written, started, locked);
+            dprintf(own_socket(), "%d %d %d %d %d %d\\n", file, connected, signalled, written, started, locked);
         }
         """
 
@@ -71,49 +66,14 @@ struct RenderServerSandboxTests {
         let folder = FileManager.default.temporaryDirectory.appending(path: "osmates-confined-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
         let server = try RenderServerBundle.make(in: folder)
-        let source = folder.appending(path: "probe.c")
-        try Data(Self.probe.utf8).write(to: source)
-        let loader = server.executable.deletingLastPathComponent().deletingLastPathComponent()
-            .appending(path: "Frameworks/libvulkan.1.dylib")
-        try RenderServerBundle.run(
-            "/usr/bin/xcrun", "clang", "-dynamiclib", "-install_name", "@rpath/libvulkan.1.dylib",
-            "-DHOME_FILE=\"\(#filePath)\"", "-DWORKER=\(getpid())", source.path, "-o", loader.path)
-
-        let (process, socket) = try RenderServerProcess.launch(server)
-        defer {
-            process.stop()
-            close(socket)
-        }
-        // RENDER_CLIENT_OP_INIT with VIRGL_RENDERER_VENUS and VIRGL_RENDERER_NO_VIRGL.
-        try Self.send([1, 1 << 6 | 1 << 7], to: socket)
-        // RENDER_CLIENT_OP_CREATE_CONTEXT of a Venus context, whose reply brings its socket.
-        try Self.send([3, 1, 4] + [UInt32](repeating: 0, count: 8), to: socket)
-        let context = try Self.receiveDescriptor(from: socket)
-        defer { close(context) }
-        // RENDER_CONTEXT_OP_INIT with 64 fence counters in shared memory, no limit and the socket its memory comes over.
-        let counters = try #require(FileManager.default.temporaryFile(size: 256))
-        var memory: [Int32] = [-1, -1]
-        try #require(socketpair(AF_UNIX, SOCK_STREAM, 0, &memory) == 0)
-        defer {
-            for descriptor in [counters] + memory { close(descriptor) }
-        }
-        try Self.send([1, 4, 256, 0, 0, 0], with: [counters, memory[1]], to: context)
-        let attempts = try await Self.attempts(on: context)
+        let context = try await ProbedContext(
+            Self.probe, flags: ["-DHOME_FILE=\"\(#filePath)\"", "-DWORKER=\(getpid())"], in: server)
+        defer { context.stop() }
+        let attempts = try Attempts(context.report)
         #expect(attempts.readFile == EPERM && attempts.connect == EPERM && attempts.signalWorker == EPERM)
         #expect(attempts.writeCache == 0, "the server's container has its cache")
         #expect(attempts.startProgram == EAGAIN, "no process past the context's own")
         #expect(attempts.lockMemory == EAGAIN, "no page it keeps in memory")
-    }
-
-    static func attempts(on socket: Int32) async throws -> Attempts {
-        let peer = LoopbackPeer(borrowing: socket)
-        var report = ""
-        while !report.hasSuffix("\n") {
-            let read = try await peer.read(within: RenderServerTests.standInWait)
-            try #require(!read.isEmpty, "the process ended: \(report)")
-            report += String(decoding: read, as: UTF8.self)
-        }
-        return try Attempts(report)
     }
 
     // A message as virglrenderer's proxy frames it: its length, with any descriptors, then its words.
@@ -162,6 +122,96 @@ struct RenderServerSandboxTests {
         try #require(received == 4 && UInt32(bigEndian: length) == 1 && recv(socket, &ok, 1, 0) == 1 && ok == 1)
         try #require(control[0] == 16 && control[2] == UInt32(SCM_RIGHTS))
         return Int32(bitPattern: control[3])
+    }
+}
+
+// A Venus context's process that opens a library of the test's in the place of the Vulkan loader's. The library's
+// constructor writes lines to the process's socket, the first one to say it ran.
+struct ProbedContext {
+    let report: String
+    private let process: RenderServerProcess
+    private let socket: Int32
+    private let descriptors: [Int32]
+
+    private static let prelude = """
+        #include <crt_externs.h>
+        #include <stdlib.h>
+        #include <string.h>
+
+        static int own_socket(void) {
+            char **arguments = *_NSGetArgv();
+            for (int i = 1; i + 1 < *_NSGetArgc(); i++)
+                if (!strcmp(arguments[i], "--worker-context-fd"))
+                    return atoi(arguments[i + 1]);
+            return -1;
+        }
+
+        """
+
+    // The bundle has its own loader again once the process opened the test's.
+    init(_ source: String, flags: [String] = [], in server: RenderServer) async throws {
+        let loader = server.executable.deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "Frameworks/libvulkan.1.dylib")
+        let own = loader.appendingPathExtension("own")
+        let file = loader.appendingPathExtension("c")
+        try FileManager.default.moveItem(at: loader, to: own)
+        defer {
+            unlink(file.path)
+            rename(own.path, loader.path)
+        }
+        try Data((Self.prelude + source).utf8).write(to: file)
+        try RenderServerBundle.run(
+            ["/usr/bin/xcrun", "clang", "-dynamiclib", "-install_name", "@rpath/libvulkan.1.dylib"] + flags
+                + [file.path, "-o", loader.path])
+
+        let launched = try RenderServerProcess.launch(server)
+        var opened = [launched.socket]
+        do {
+            // RENDER_CLIENT_OP_INIT with VIRGL_RENDERER_VENUS and VIRGL_RENDERER_NO_VIRGL.
+            try RenderServerSandboxTests.send([1, 1 << 6 | 1 << 7], to: launched.socket)
+            // RENDER_CLIENT_OP_CREATE_CONTEXT of a Venus context, whose reply brings its socket.
+            try RenderServerSandboxTests.send([3, 1, 4] + [UInt32](repeating: 0, count: 8), to: launched.socket)
+            let context = try RenderServerSandboxTests.receiveDescriptor(from: launched.socket)
+            opened.append(context)
+            // RENDER_CONTEXT_OP_INIT with 64 fence counters in shared memory, no limit and the socket its memory comes
+            // over.
+            let counters = try #require(FileManager.default.temporaryFile(size: 256))
+            opened.append(counters)
+            var memory: [Int32] = [-1, -1]
+            try #require(socketpair(AF_UNIX, SOCK_STREAM, 0, &memory) == 0)
+            opened += memory
+            try RenderServerSandboxTests.send([1, 4, 256, 0, 0, 0], with: [counters, memory[1]], to: context)
+            report = try await Self.line(from: context)
+            socket = context
+        } catch {
+            launched.process.stop()
+            for descriptor in opened { close(descriptor) }
+            throw error
+        }
+        process = launched.process
+        descriptors = opened
+    }
+
+    // A line to the library and its answer.
+    func ask(_ line: String) async throws -> String {
+        try #require(Darwin.send(socket, line + "\n", line.utf8.count + 1, 0) == line.utf8.count + 1)
+        return try await Self.line(from: socket)
+    }
+
+    func stop() {
+        process.stop()
+        for descriptor in descriptors { close(descriptor) }
+    }
+
+    private static func line(from socket: Int32) async throws -> String {
+        let peer = LoopbackPeer(borrowing: socket)
+        var line = ""
+        while !line.hasSuffix("\n") {
+            let read = try await peer.read(within: RenderServerTests.standInWait)
+            try #require(!read.isEmpty, "the process ended: \(line)")
+            line += String(decoding: read, as: UTF8.self)
+        }
+        return String(line.dropLast())
     }
 }
 
@@ -226,5 +276,107 @@ extension VirglRendererTests {
         #expect(try type(R.request(R.header(0x0201, context: 1))) == 0x1100)
         #expect(try type(R.contextCreate(4, name: "next", contextInit: 4)) == 0x1100)
         #expect(try answers(4, fence: (1 << 41) + 5))
+    }
+}
+
+extension VirglRendererTests {
+    enum Planted: CaseIterable {
+        case library, otherFile
+    }
+
+    // dyld looks a bare name up in the working folder first, a context's is the server's container, and a context can
+    // write there: under the names of the bundle's libraries, and under two that virglrenderer asks other systems for.
+    static let planting = """
+        #include <copyfile.h>
+        #include <dlfcn.h>
+        #include <fcntl.h>
+        #include <stdio.h>
+        #include <unistd.h>
+
+        static const char *const names[] = {
+            "libvulkan.1.dylib", "libvulkan_kosmickrisp.dylib", "libdxmt-native.dylib", "libvulkan.dylib",
+            "libMoltenVK.dylib"};
+
+        __attribute__((constructor)) static void plant(void) {
+            Dl_info own;
+            dladdr((void *)plant, &own);
+            if (!strstr(own.dli_fname, "/Contents/Frameworks/"))
+                return;
+            int planted = 0;
+            for (int i = 0; i < 5; i++) {
+                unlink(names[i]);
+        #ifdef LIBRARY
+                planted += copyfile(own.dli_fname, names[i], NULL, COPYFILE_DATA) == 0;
+        #else
+                int file = open(names[i], O_CREAT | O_WRONLY, 0700);
+                planted += write(file, "no library", 10) == 10;
+                close(file);
+        #endif
+            }
+            dprintf(own_socket(), "%d planted\\n", planted);
+            char line[8];
+            read(own_socket(), line, sizeof(line));
+            int removed = 0;
+            for (int i = 0; i < 5; i++)
+                removed += unlink(names[i]) == 0;
+            dprintf(own_socket(), "%d removed\\n", removed);
+        }
+        """
+
+    @Test(.enabled(if: VenusBundle.server?.direct3D != nil), .serialized, arguments: Planted.allCases)
+    func opensNoLibraryAContextLeft(_ planted: Planted) async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "osmates-planted-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let server = try RenderServerBundle.make(in: folder, identifier: "\(RenderServerBundle.identifier).Planted")
+        let context = try await ProbedContext(
+            Self.planting, flags: planted == .library ? ["-DLIBRARY"] : [], in: server)
+        defer { context.stop() }
+        #expect(context.report == "5 planted")
+        let opened = Result { try librariesOpened(in: server) }
+        #expect(try await context.ask("done") == "5 removed")
+        let frameworks = try #require(server.direct3D).deletingLastPathComponent()
+        let canonical = try #require(try frameworks.resourceValues(forKeys: [.canonicalPathKey]).canonicalPath)
+        let own = ["libvulkan.1.dylib", "libvulkan_kosmickrisp.dylib", "libdxmt-native.dylib"]
+        #expect(try opened.get() == Set(own.map { "\(canonical)/\($0)" }))
+    }
+
+    // The files with a library's name that a Vulkan context and a Direct3D context on `server` mapped.
+    private func librariesOpened(in server: RenderServer) throws -> Set<String> {
+        let folder = try #require(ANGLELibraries.folder)
+        let made = Made()
+        let gpu = VirglGPU(width: 1280, height: 800, edid: nil, limits: .windows, hostVisible: true, direct3D: true)
+        try gpu.start {
+            let renderer = try VirglRenderer(libraries: folder, renderServer: server)
+            made.process = renderer.renderServerProcess
+            return renderer
+        }
+        defer { gpu.stop() }
+        gpu.driverReady(features: .offered)
+        gpu.attach(sharedMemory: FakeGPUSharedMemory(size: 1 << 20))
+        let ram = TestRAM()
+        var instance = VenusCommands.instance(1)
+        instance[1] = 0  // no reply
+        for (id, capset, commands): (UInt32, UInt32, [UInt32]) in [(1, 4, instance), (2, 7, [])] {
+            #expect(R.type(of: try send(gpu, R.contextCreate(id, contextInit: capset), ram: ram)) == 0x1100)
+            let done = try send(gpu, R.submit(id, commands, fence: 1 << 41 + UInt64(id), ring: 0), ram: ram)
+            #expect(R.type(of: done) == 0x1100)
+        }
+        return try #require(made.process).contextProcesses.reduce(into: []) { opened, context in
+            opened.formUnion(Self.mappedFiles(of: context).filter { $0.hasSuffix(".dylib") })
+        }
+    }
+
+    private static func mappedFiles(of process: pid_t) -> Set<String> {
+        var files: Set<String> = []
+        var region = proc_regionwithpathinfo()
+        let size = Int32(MemoryLayout.size(ofValue: region))
+        while proc_pidinfo(process, PROC_PIDREGIONPATHINFO, region.prp_prinfo.pri_address, &region, size) == size {
+            files.insert(
+                withUnsafeBytes(of: region.prp_vip.vip_path) {
+                    String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self)
+                })
+            region.prp_prinfo.pri_address += region.prp_prinfo.pri_size
+        }
+        return files
     }
 }

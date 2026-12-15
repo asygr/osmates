@@ -254,10 +254,11 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
 - Tests: virglrenderer's `tests/test_proxy_context.c` plays the server and a context that send wrong sizes, kinds,
   lengths and descriptors, too many of each, or nothing. `RenderServerSandboxTests` tries the person's files, the
   network, a signal to the worker, a program and a locked page from inside a context's process, and ends one context
-  among others. `VirglRendererTests.endsAContextThatTakesTooMuchMemory` has one context take memory past the limit among
-  others, `endsAContextThatDoesNotAnswer` ends one that holds the renderer, and `refusesSharedMemoryPastTheLimit` asks
-  for more shared memory than is left. `tellsVulkanProgramsTheLimit` reads the heap and the budget a Vulkan program
-  sees.
+  among others. In `opensNoLibraryAContextLeft` a context writes files under the libraries' names into the container,
+  and the next contexts open the bundle's. `VirglRendererTests.endsAContextThatTakesTooMuchMemory` has one context take
+  memory past the limit among others, `endsAContextThatDoesNotAnswer` ends one that holds the renderer, and
+  `refusesSharedMemoryPastTheLimit` asks for more shared memory than is left. `tellsVulkanProgramsTheLimit` reads the
+  heap and the budget a Vulkan program sees.
 - Left: the proxy is C, which OSMates does not fuzz. A process that never signals a fence stalls only its own guest's
   Vulkan or Direct3D programs. What a process says it gave back leaves the total of its shared memory, whether it still
   maps it or not, and its processor time and the GPU's have no bound.
