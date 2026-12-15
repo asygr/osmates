@@ -250,16 +250,22 @@ extension VirglRendererTests {
             ] {
                 #expect(try succeeds(command), "command \(command[0]) of the setup")
             }
-            // A context that ends answers no fence, and its next submit is refused once its process is gone.
+            // A context that goes on makes the pool. One that ends leaves the reply empty, and its submits are refused
+            // once its process is gone.
+            reply.initializeMemory(as: UInt8.self, repeating: 0, count: 64)
+            let last = V.commandPool(60, device: 3)
+            var wanted = commands + V.seekReply() + last
             let deadline = ContinuousClock.now + .seconds(20)
-            var wanted = commands + V.seekReply() + V.commandPool(60, device: 3)
             while ContinuousClock.now < deadline {
                 fence += 1
                 let replies = Replies()
                 let submit = R.submit(context, wanted, fence: fence, ring: 0)
                 gpu.execute(submit, on: .control, backing: ram.regions(of: submit), reply: replies.take)
                 if replies.arrived.wait(timeout: .now() + 2) == .success {
-                    return R.type(of: replies.last.get()) == 0x1100
+                    if R.type(of: replies.last.get()) != 0x1100 { return false }
+                    if reply.loadUnaligned(as: UInt32.self) == last[0] {
+                        return reply.loadUnaligned(fromByteOffset: 4, as: Int32.self) == 0
+                    }
                 }
                 wanted = V.seekReply()
             }
