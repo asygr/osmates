@@ -1436,10 +1436,12 @@ These input surfaces have no fuzz target. The list includes features not yet imp
   can already do through any device address, so the tag gives it no reach it lacked. A min or max sample reads the
   texels of its footprint through two more samplers the driver makes from the guest's, nearest and with its address
   modes and borders. Its linear color attachment and fcanonicalize commits, not sent upstream, let a guest render into
-  a linear 2D image and flush denormals where its shader's float controls ask. Its commits `a4111e03` to `da81a9ad`,
-  not sent upstream either, hold query slots, clears, sampler planes, mip levels, pipeline stages and imported host
-  memory to the driver's own tables and limits. OSMates builds none of these commits for fuzzing
-  ([ADR-0183](adr/0183-third-party-changes-in-forks.md)).
+  a linear 2D image and flush denormals where its shader's float controls ask. Its bounds commits, not sent upstream
+  either, hold query slots, clears, sampler planes, mip levels, pipeline stages, imported host memory, descriptor
+  writes and host image copies to the driver's own tables and limits, and refuse or drop what the driver does not
+  support. Two open merge requests of others size geometry and tessellation buffers in 64 bits (!47023) and keep the
+  shift of a shader's address offset in 32 bits (!46565). `ThirdParty/mesa/README.md` lists each commit. OSMates
+  builds none of these commits for fuzzing ([ADR-0183](adr/0183-third-party-changes-in-forks.md)).
 - For a Windows guest with 3D, which every Windows machine on the engine has unless the person turns it off, the render
   server also runs the guest's Direct3D calls, in a process for each Direct3D context, under the terms of Venus' above:
   the Direct3D renderer of OSMates' virglrenderer fork decodes them with a decoder generated from the protocol of the
