@@ -939,11 +939,15 @@ check_launcher_template() {
 }
 
 # macOS confines each of the render server's programs by its own signature: one without the entitlement starts
-# unconfined, and one that claims anything beside com.apple.security.inherit does not start (ADR-0254).
+# unconfined, and one that claims anything beside com.apple.security.inherit does not start (ADR-0254). Each of the 16
+# slots has a container of its own, which the server it starts inherits (ADR-0255).
 check_render_server() {
-    local programs="$1/Contents/$RENDER_SERVER/Contents/MacOS" entry program want claims
-    for entry in 'virgl_render_server|{"com.apple.security.app-sandbox":true}' \
-        'virgl_render_context|{"com.apple.security.app-sandbox":true,"com.apple.security.inherit":true}'; do
+    local programs="$1/Contents/$RENDER_SERVER/Contents/MacOS" entry program want claims slot
+    local entries=('virgl_render_server|{"com.apple.security.app-sandbox":true,"com.apple.security.inherit":true}')
+    for ((slot = 1; slot <= 16; slot++)); do
+        entries+=("slot-$slot|{\"com.apple.security.app-sandbox\":true}")
+    done
+    for entry in "${entries[@]}"; do
         IFS='|' read -r program want <<<"$entry"
         claims="$(entitlements_of "$programs/$program" arm64)" && [[ -n "$claims" ]] ||
             die "$program has no entitlements, so macOS would not confine it"
