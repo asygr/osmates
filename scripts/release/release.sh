@@ -276,6 +276,7 @@ check_tree() {
     local untracked
     untracked="$(git -C "$ROOT" ls-files --others --exclude-standard -- "${BUILD_INPUTS[@]}")"
     [[ -z "$untracked" ]] || die "the build would take files no commit has: $(tr '\n' ' ' <<<"$untracked")"
+    [[ ! -e "$ROOT/Configs/Local.xcconfig" ]] || die "Configs/Local.xcconfig changes how the build is signed: move it away"
 }
 
 # Every credential a signed release needs, named when missing. The release job checks its secrets by name before it

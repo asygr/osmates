@@ -60,8 +60,10 @@ date: 2026-12-05
 
 - Anyone can read, build and change the code. A build from source runs everything before 1.0.0, and Free from 1.0.0.
 - The pull requests and commit messages of the private period are public as they were written.
-- Outside the development team in `Configs/Shared.xcconfig`, `make check` and an unsigned build work, but a build that
-  runs machines needs its own bundle identifiers and signing, which `docs/development/setup.md` describes.
+- Anyone with an Apple Account can build OSMates and run machines with it, signed with their own team in
+  `Configs/Local.xcconfig`, as `docs/development/setup.md` describes. Such a build passes no USB devices of the Mac to
+  a machine, as only the OSMates team can make a profile for the entitlement
+  ([ADR-0191](0191-usb-devices-of-the-mac-in-virtualization-machines.md)).
 - A maintainer's commits need `git commit -s` too, or the Sign-off job fails their pull request.
 - The first CI runs build libtpms and the GPU renderer without a cache.
 - osmates.com renders `/trademarks` from `docs/legal/trademarks.md` at its pinned commit of `site`. Before `site` moves
