@@ -7,3 +7,34 @@ updates:
       interval: weekly
     commit-message:
       prefix: ci
+  # The Xcode project's Package.resolved has every Swift package's pin. Dependabot can't load the packages themselves,
+  # whose built libraries aren't in the repository.
+  - package-ecosystem: swift
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      swift:
+        patterns: ["*"]
+    commit-message:
+      prefix: build
+  - package-ecosystem: cargo
+    directories:
+      - /osmates-agent
+      - /osmates-agent/fuzz
+    schedule:
+      interval: weekly
+    groups:
+      cargo:
+        patterns: ["*"]
+    commit-message:
+      prefix: build
+  - package-ecosystem: npm
+    directory: /sdk/typescript
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns: ["*"]
+    commit-message:
+      prefix: build

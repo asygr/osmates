@@ -666,6 +666,7 @@ dependencies' checkouts and builds.
 same checks on Linux. osmates/docs checks the user guide against `docs/reference` ([Write and update docs](docs.md)).
 
 Every action CI uses is pinned to a commit, with its version in a comment beside it.
-`.github/dependabot.yml` proposes the next version each week.
+`.github/dependabot.yml` proposes the next version each week, and the Swift packages', the guest agent's crates' and the
+TypeScript SDK's ([Third-party updates](releasing.md#third-party-updates)).
 
 See also: [Development docs](index.md), [Guest tests](guest-tests.md), [Guest agent development](guest-agent.md).
