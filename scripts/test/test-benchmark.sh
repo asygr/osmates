@@ -7,7 +7,7 @@ set -euo pipefail
 SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FIXTURES="$SCRIPTS/benchmark-fixtures"
 WORK="$(mktemp -d)"
-trap 'cat "$WORK"/*/fake/processes-* 2>/dev/null | xargs kill 2>/dev/null; rm -rf "$WORK"' EXIT
+trap 'cat "$WORK"/*/fake/processes-* 2>/dev/null | xargs kill 2>/dev/null || true; rm -rf "$WORK"' EXIT
 failures=0
 
 fail() {
