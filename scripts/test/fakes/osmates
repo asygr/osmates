@@ -95,6 +95,8 @@ case "$1 ${2:-}" in
     echo "\"source\":{\"image\":\"debian-13\",\"version\":\"13.2\",\"digest\":\"sha512:4f1c\","
     echo "\"location\":\"https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-arm64.qcow2\"}},"
     echo "\"agent\":{\"guest\":{\"operatingSystem\":\"${FAKE_GUEST:-Debian GNU/Linux 13 (trixie)}\"}},"
+    [[ -n "${FAKE_APPLE_VIRTUALIZATION:-}" ]] ||
+        echo "\"activity\":{\"elapsed\":5000,\"guestCPUs\":4,\"macCPU\":0.035},\"memory\":{\"footprint\":2147483648},"
     echo "\"snapshots\":[],\"agentNeverAnswered\":false}"
     ;;
 "vm clone")

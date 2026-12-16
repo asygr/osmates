@@ -769,13 +769,15 @@ stopped, such as a Linux library machine or a clone of the Windows or macOS base
 | `run-first-command` | `osmates run <machine> -- /bin/echo osmates-bench`, on Windows `osmates run <machine> -- cmd.exe /c "echo osmates-bench"`, to the program's first output, 20 times | s |
 | `run-to-exit` | the same runs, to the command's exit | s |
 | `boot-to-agent` | `vm start --wait agent --no-window` of the clone, 5 times | s |
+| `idle-cpu`, `idle-memory` | `vm info`'s `activity` and `memory`, 10 times 15 seconds apart, on the OSMates engine only | % of a core, GiB |
 | `fio-sequential-read`, `fio-sequential-write` | `scripts/test/benchmark.fio`, 1 MiB at queue depth 8, 3 runs of 10 seconds | MB/s |
 | `fio-random-read`, `fio-random-write` | the same job file, 4 KiB in 4 jobs at queue depth 8, 3 runs of 10 seconds | IOPS |
 | `iperf3-guest-to-host` | the guest's iperf3 sends to the Mac's at its default gateway, 3 runs of 10 seconds | Gbit/s |
 | `screenshot` | `vm screenshot`, 20 times | s |
 | `snapshot`, `snapshot-with-memory`, `revert-to-memory` | `snapshot create`, with `--memory`, and a revert to that one, 5 times | s |
 
-After the last boot the run waits 60 seconds (`--settle`) before fio. fio runs one section of the job file at a time,
+After the last boot the run waits 60 seconds (`--settle`), and 4 minutes more (`--idle-settle`) before it reads the
+idle figures. fio runs one section of the job file at a time,
 `warm-up` first, with `BENCH_FILE`, `BENCH_ENGINE` and `BENCH_THREAD` set for the guest's system.
 
 A group that fails keeps the samples it took, and the next group still runs. The run then exits 1, names each failed
