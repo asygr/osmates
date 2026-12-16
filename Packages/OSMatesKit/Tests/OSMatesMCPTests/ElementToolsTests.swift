@@ -244,8 +244,13 @@ extension VirtualMachineToolboxTests {
         control.guest.accessibilityRefusal = .guestAccessibilityNotAllowed(nil)
 
         for (system, pane) in [
-            ("macOS 27.2", "Device Control and Data Access"), ("macOS 26.4", "Accessibility"),
-            ("macOS", "Device Control and Data Access (Accessibility before macOS 27)"),
+            ("macOS 27.3", "System & App Protection Override"), ("macOS 27.2", "Device Control and Data Access"),
+            ("macOS 26.4", "Accessibility"),
+            (
+                "macOS",
+                "System & App Protection Override (Device Control and Data Access in macOS 27 to 27.2, Accessibility "
+                    + "before)"
+            ),
         ] {
             control.guest.operatingSystem = system
             let read = try await harness.callTool("screen_elements", ["vm": "alpine"])

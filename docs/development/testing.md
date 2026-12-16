@@ -238,8 +238,9 @@ See [Code conventions](conventions.md#rules-every-change-follows) for test frame
 `make uitest` builds and signs the app, registers its daemon, runs `UITests.xctestplan` and unregisters the daemon. UI
 tests drive the app, which needs Automation Mode without authentication: `make uitest` stops first while
 `automationmodetool` says it asks for authentication, which hangs the test runner, until you run
-`sudo automationmodetool enable-automationmode-without-authentication` once and allow Xcode Helper under Privacy &
-Security > Device Control and Data Access. Keep the screen unlocked while they run. Leave no other app's window on the
+`sudo automationmodetool enable-automationmode-without-authentication` once and allow Xcode Helper in the list of apps
+that control the Mac: Privacy & Security > System & App Protection Override from macOS 27.3, Device Control and Data
+Access in 27.0 to 27.2. Keep the screen unlocked while they run. Leave no other app's window on the
 display OSMates opens on: before each click XCTest asks for the element under points there, and an app that does not
 answer costs a minute a point. The test runner runs without App Sandbox
 (`OSMatesUITests/OSMatesUITests.entitlements`), and `make uitest` stops if Xcode signs it with the sandbox: it
@@ -282,8 +283,8 @@ events to the worker, which they never ask for ([ADR-0091](../adr/0091-quitting-
 allows the test runner on its machine and runs an agent session through `osmates mcp`
 ([ADR-0079](../adr/0079-snapshots-and-machine-settings.md)). `KeyboardShortcutsUITests` posts ⌘Tab and ⌘Space as a
 keyboard does, which needs the test runner trusted for Accessibility too, and checks what the worker's trust gives: run
-it once before allowing OSMates in Privacy & Security > Device Control and Data Access, through Machine > Keyboard
-Shortcuts > Allow System Shortcuts…, and once after. `BackgroundWindowUITests` posts clicks, keys and ⌘Tab the same way,
+it once before allowing OSMates in that list, through Machine > Keyboard Shortcuts > Allow System Shortcuts…, and once
+after. `BackgroundWindowUITests` posts clicks, keys and ⌘Tab the same way,
 moves the library's window off the machine's display through Accessibility, and needs the same trust.
 
 `VirtualizationAgentControlUITests` and `EngineAgentControlUITests` drive the same two machines through a real
