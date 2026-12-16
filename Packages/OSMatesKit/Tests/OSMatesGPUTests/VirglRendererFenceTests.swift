@@ -108,9 +108,9 @@ extension VirglRendererTests {
         try stuck.run { try Self.endStuck(folder: folder, $0) }
         #expect(stuck.waits, "fence 2 waits on the event")
         #expect(!stuck.released.withLock { $0 }, "the watchdog let the GPU go")
-        // The fence thread waits a second at a time.
+        // The fence thread waits a second at a time, and a busy CI runner took 2.7; Metal gives up after about 5.
         let ended = try #require(stuck.threadEnded, "vrend's fence thread ended")
-        #expect(ended < .seconds(2), "vrend's fence thread ended \(ended) into the renderer's end")
+        #expect(ended < .seconds(4), "vrend's fence thread ended \(ended) into the renderer's end")
         #expect(stuck.signalled == [1], "fence 2 went with the renderer")
     }
 
