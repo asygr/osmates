@@ -62,7 +62,8 @@ identifiers ([ADR-0191](../adr/0191-usb-devices-of-the-mac-in-virtualization-mac
 Mac's USB devices, and every other feature works.
 
 Quit the official app before you open your build. Both use the same identifiers, the same background service and the
-same library in `~/Library/Application Support/OSMates`:
+same library in `~/Library/Application Support/OSMates`, and macOS keeps the signature of the copy that registered
+the service first:
 [The daemon runs another copy](troubleshooting.md#the-daemon-runs-another-copy) says how to switch between them.
 
 Without any certificate, `make check` runs lint and the unit tests, and
