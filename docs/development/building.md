@@ -85,9 +85,9 @@ framework the other programs load ([Shared framework](#shared-framework)).
 Without it, `osmatesd` reports that the build has no account, and refuses sign-in, the Macs, refresh and import with
 `accountUnavailable`.
 
-The committed `OSMates.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` is the build without the
-private package, with 10 pins. A checkout with it resolves 3 more, the private package's own dependencies
-swift-http-types, swift-openapi-runtime and swift-openapi-urlsession. Leave that change out of your commits.
+The committed `OSMates.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` pins the packages of both
+builds: those of the build from source, and swift-http-types, swift-openapi-runtime and swift-openapi-urlsession, which
+only the private package uses. Every build takes its versions from it alone, so keep all of them when you change a pin.
 
 The official build, with access to `osmates/pro`:
 

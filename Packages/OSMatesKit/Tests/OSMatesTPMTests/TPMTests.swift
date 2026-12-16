@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import OSMatesExpectations
 import OSMatesTesting
@@ -222,6 +223,87 @@ import Testing
     @Test func refusesAVolatileStateLibtpmsCannotLoad() throws {
         try makeState()
         #expect(throws: TPMError.self) { try TPM(state: directory, restoring: Data(repeating: 0xAB, count: 64)) }
+    }
+
+    // A command with its handles, an empty password for the first of them when `authorized`, and its parameters.
+    static func command(_ code: UInt16, _ handles: [UInt32], authorized: Bool = false, _ parameters: [UInt8]) -> Data {
+        let password: [UInt8] = [0, 0, 0, 9, 0x40, 0, 0, 9, 0, 0, 0, 0, 0]
+        let body = handles.flatMap(bytes) + (authorized ? password : []) + parameters
+        return Data([0x80, authorized ? 0x02 : 0x01] + bytes(UInt32(body.count + 10)) + [0, 0] + bytes(code) + body)
+    }
+
+    static func bytes(_ value: some FixedWidthInteger) -> [UInt8] {
+        withUnsafeBytes(of: value.bigEndian, Array.init)
+    }
+
+    func run(_ command: Data, on tpm: TPM) throws -> Data {
+        let response = tpm.execute(command, locality: 0)
+        try #require(response.count >= 10 && response[6..<10] == Data(count: 4), "\(Array(response))")
+        return response.dropFirst(10)
+    }
+
+    static let owner: UInt32 = 0x4000_0001
+    static let none: UInt32 = 0x4000_0007
+    static let key: UInt32 = 0x8100_0001
+    static let index: UInt32 = 0x0180_0001
+    static let hash: UInt32 = 0x8000_0000
+    static let policy: UInt32 = 0x0300_0000
+
+    // Leaves PCR 16, a persistent P-256 key, an NV index, a SHA-256 sequence and a policy session in the TPM.
+    func use(_ tpm: TPM) throws {
+        _ = try run(Self.startup, on: tpm)
+        _ = try run(Self.extend, on: tpm)
+        let template: [UInt8] = [
+            0, 0x23, 0, 0x0B, 0, 0x03, 0, 0x72, 0, 0, 0, 6, 0, 0x80, 0, 0x43, 0, 0x10, 0, 3, 0, 0x10, 0, 0, 0, 0,
+        ]
+        let primary = [0, 4, 0, 0, 0, 0, 0, UInt8(template.count)] + template + [0, 0, 0, 0, 0, 0]
+        _ = try run(Self.command(0x0131, [Self.owner], authorized: true, primary), on: tpm)
+        _ = try run(Self.command(0x0120, [Self.owner, 0x8000_0000], authorized: true, Self.bytes(Self.key)), on: tpm)
+        _ = try run(Self.command(0x0165, [], Self.bytes(UInt32(0x8000_0000))), on: tpm)
+        let space = [0, 0, 0, 14] + Self.bytes(Self.index) + [0, 0x0B, 0x02, 0x06, 0, 0x06, 0, 0, 0, 8]
+        _ = try run(Self.command(0x012A, [Self.owner], authorized: true, space), on: tpm)
+        let written = [0, 8] + Array("OSMates.".utf8) + [0, 0]
+        _ = try run(Self.command(0x0137, [Self.owner, Self.index], authorized: true, written), on: tpm)
+        #expect(try run(Self.command(0x0186, [], [0, 0, 0, 0x0B]), on: tpm) == Data(Self.bytes(Self.hash)))
+        _ = try run(Self.command(0x015C, [Self.hash], authorized: true, [0, 3] + Array("abc".utf8)), on: tpm)
+        let session = [0, 16] + [UInt8](repeating: 0x11, count: 16) + [0, 0, 1, 0, 0x10, 0, 0x0B]
+        #expect(
+            try run(Self.command(0x0176, [Self.none, Self.none], session), on: tpm).prefix(4)
+                == Data(Self.bytes(Self.policy)))
+        _ = try run(Self.command(0x016B, [Self.policy], []), on: tpm)
+    }
+
+    // What `use` left, read from a TPM that starts with its state.
+    func checkUse(of tpm: TPM) throws {
+        #expect(pcr16(tpm) == Data(SHA256.hash(data: Data(count: 32) + Data(repeating: 0x5A, count: 32))))
+        let key = try run(Self.command(0x0173, [Self.key], []), on: tpm)
+        #expect(key.dropFirst(2).prefix(4) == Data([0, 0x23, 0, 0x0B]), "a P-256 key with a SHA-256 name")
+        let read = try run(Self.command(0x014E, [Self.owner, Self.index], authorized: true, [0, 8, 0, 0]), on: tpm)
+        #expect(read.dropFirst(6).prefix(8) == Data("OSMates.".utf8))
+        let digest = try run(
+            Self.command(0x013E, [Self.hash], authorized: true, [0, 0] + Self.bytes(Self.none)), on: tpm)
+        #expect(digest.dropFirst(6).prefix(32) == Data(SHA256.hash(data: Data("abc".utf8))))
+        let policy = try run(Self.command(0x0189, [Self.policy], []), on: tpm)
+        #expect(policy.dropFirst(2) == Data(SHA256.hash(data: Data(count: 32) + Data([0, 0, 1, 0x6B]))))
+    }
+
+    @Test func restoresWhatAGuestLeftInTheTPM() throws {
+        let volatile: Data
+        do {
+            let tpm = try TPM(state: directory)
+            try use(tpm)
+            volatile = try tpm.volatileState()
+        }
+        try checkUse(of: TPM(state: directory, restoring: volatile))
+    }
+
+    // A machine suspended by an earlier OSMates: `use` on libtpms 0.10.2 with OpenSSL 3.5.9.
+    @Test func restoresTheStateOfAnEarlierLibtpms() throws {
+        let saved = try #require(Bundle.module.url(forResource: "Fixtures/libtpms-0.10.2", withExtension: nil))
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: saved.appending(path: "tpm2-00.permall"), to: permanent)
+        let volatile = try Data(contentsOf: saved.appending(path: "volatile"))
+        try checkUse(of: TPM(state: directory, restoring: volatile))
     }
 
     // TPM2_GetCapability(TPM_CAP_TPM_PROPERTIES) of TPM_PT_MAX_COMMAND_SIZE and TPM_PT_MAX_RESPONSE_SIZE.

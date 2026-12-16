@@ -30,7 +30,7 @@ Find the app targets, shared modules, tests and supporting files here. Use [Wher
 | `Configs/` | build settings shared by every target, and a release's export options |
 | `scripts/` | `build/` for build inputs, `check/` for checks, `test/` for test tools, `release/` for publishing and `probes/` for platform diagnostics |
 | `docs/` | architecture, threat model, decisions and development docs; `reference/`, the generated CLI and MCP reference with `api.json`, `schemas/<major>/` and `requirements.json`; `releases/`, release notes; `soak/`, release soak records by chip; `legal/`, the official app's license agreement, which osmates.com publishes |
-| `.github/` | `workflows/ci.yml` and `workflows/cask.yml`, the [CI checks](testing.md#ci-checks); `dependabot.yml`, which proposes new versions of the actions they pin; the issue forms and the pull request template |
+| `.github/` | `workflows/ci.yml` and `workflows/cask.yml`, the [CI checks](testing.md#ci-checks); `dependabot.yml`, which proposes new versions of the actions, the Swift packages, the guest agent's crates and the TypeScript SDK's packages; the issue forms and the pull request template |
 
 ## Target metadata
 

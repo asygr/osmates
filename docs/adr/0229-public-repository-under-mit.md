@@ -41,7 +41,9 @@ date: 2026-12-05
    of its own.
 5. **CI.** CI runs on GitHub-hosted runners for pull requests and pushes to `main`, and by hand. Its
    jobs read the repository's contents and nothing else, keep no token in the checkout and use no secret. Every action
-   is pinned to a commit with its version beside it, and `.github/dependabot.yml` proposes new versions weekly. The
+   is pinned to a commit with its version beside it. `.github/dependabot.yml` proposes new versions of the actions, the
+   Swift packages, the guest agent's crates and the TypeScript SDK's packages weekly, one pull request for each of the
+   last three; the release checklist names where the other components' security fixes are announced. The
    caches of libtpms and the GPU renderer are saved as soon as each is built, so a run that fails later still keeps
    them. CI on a pull request from outside the team runs only after a maintainer approves each run. A pull request
    whose files are all in `sdk/` and `integrations/` skips the jobs that build or test the app, and its SDK suites,

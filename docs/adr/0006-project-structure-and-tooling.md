@@ -109,4 +109,4 @@ are rare and small. A new target needs an edit in Xcode, or of `project.pbxproj`
   rpaths; their tests stay in `Packages/OSMatesKit`.
 - CI is amended by [ADR-0229](0229-public-repository-under-mit.md) on 2026-12-05: CI also runs by hand, adds the
   Sign-off job for pull requests, pins every action to a commit, keeps no token in its checkouts and saves the libtpms
-  and GPU renderer caches as soon as each is built; `.github/dependabot.yml` proposes new action versions weekly.
+  and GPU renderer caches as soon as each is built; `.github/dependabot.yml` proposes new versions weekly.

@@ -1041,6 +1041,7 @@ check_sparkle() {
     plist_is "$info" SUFeedURL "$FEED"
     plist_is "$info" SUVerifyUpdateBeforeExtraction true
     plist_is "$info" SURequireSignedFeed true
+    plist_is "$info" SUAllowsPackageUpdates false
 }
 
 # A dry run's build is unsigned, so it skips what reads a signature.

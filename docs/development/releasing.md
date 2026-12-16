@@ -26,14 +26,44 @@ The tag's message names the commit of osmates/docs whose known issues the notes 
 or the one `OSMATES_DOCS_COMMIT` names. The release reads `guide/known-issues.md` at that commit through `gh`, or from
 a checkout of osmates/docs that `OSMATES_DOCS` names, and writes the commit to `docs.json`.
 
+## Third-party updates
+
+Before a release, merge or close Dependabot's open pull requests, and look at each page below for a security fix newer
+than the version in the component's `component.json`. Dependabot can't see these components. Take a fix that reaches
+OSMates before the release; the component's `README.md` in [`ThirdParty`](../../ThirdParty/README.md) says how.
+
+| Component | Where its security fixes are announced |
+| --- | --- |
+| OpenSSL | [Vulnerabilities of 3.5](https://openssl-library.org/news/vulnerabilities-3.5/) |
+| libtpms | [Security advisories](https://github.com/stefanberger/libtpms/security/advisories) |
+| WinFsp | [Releases](https://github.com/winfsp/winfsp/releases), whose notes list them |
+| virtio-win | [Security advisories](https://github.com/virtio-win/kvm-guest-drivers-windows/security/advisories) and the [changelog](https://fedorapeople.org/groups/virt/virtio-win/CHANGELOG) |
+| viogpu3d | [Releases](https://github.com/utmapp/viogpu-wddm/releases) |
+| ANGLE | [Chrome Releases](https://chromereleases.googleblog.com/), the stable desktop posts that name ANGLE |
+| Mesa | [Release notes](https://docs.mesa3d.org/relnotes.html) |
+| virglrenderer, and venus-protocol with it | [Tags](https://gitlab.freedesktop.org/virgl/virglrenderer/-/tags) |
+| DXMT | [Releases](https://github.com/3Shain/dxmt/releases) |
+| LLVM | [Security advisories](https://github.com/llvm/llvm-project/security/advisories) |
+| Vulkan-Loader | [Security advisories](https://github.com/KhronosGroup/Vulkan-Loader/security/advisories) |
+| Rust's standard library | [Security announcements](https://groups.google.com/g/rustlang-security-announcements) |
+| mingw-w64's runtime, libunwind and compiler-rt, from llvm-mingw | [Releases](https://github.com/mstorsjo/llvm-mingw/releases) |
+| musl | [Releases](https://musl.libc.org/releases.html) |
+| glibc and PipeWire, from Debian trixie | Debian's tracker for [glibc](https://security-tracker.debian.org/tracker/source-package/glibc) and [pipewire](https://security-tracker.debian.org/tracker/source-package/pipewire) |
+| Microsoft's dbx | [Releases](https://github.com/microsoft/secureboot_objects/releases) |
+
+Dependabot opens one pull request a week for each of Swift, the guest agent's crates and the TypeScript SDK
+(`.github/dependabot.yml`). Its Swift one changes only the Xcode project: give `Packages/OSMatesKit/Package.swift` the
+same versions, run `swift package resolve` in `Packages/OSMatesKit` and `Packages/OSMatesIntegration`, and compare the
+licenses in `ThirdParty`.
+
 ## Make a release
 
 A release of the default channel is soaked before its tag, and a beta is not soaked
 ([Release soak](#release-soak)).
 
-1. Open the release's pull request with `MARKETING_VERSION` and `docs/releases/<version>.md`. A release of the default
-   channel also carries the soak's record, and from the soak's start until the merge, nothing that changes code merges
-   into `main`.
+1. Look for [third-party updates](#third-party-updates), then open the release's pull request with
+   `MARKETING_VERSION` and `docs/releases/<version>.md`. A release of the default channel also carries the soak's
+   record, and from the soak's start until the merge, nothing that changes code merges into `main`.
 2. Merge it. From a checkout of `main` at `origin/main` with no changes, tag the merge commit:
 
    ```sh

@@ -98,12 +98,15 @@ app="$WORK/OSMates.app"
 mkdir -p "$app/Contents"
 key="$(sed -n 's/^SPARKLE_PUBLIC_ED_KEY=//p' "$SCRIPTS/../release/release.sh")"
 for setting in "SUPublicEDKey string $key" "SUFeedURL string $FEED" \
-    "SUVerifyUpdateBeforeExtraction bool true" "SURequireSignedFeed bool true"; do
+    "SUVerifyUpdateBeforeExtraction bool true" "SURequireSignedFeed bool true" \
+    "SUAllowsPackageUpdates bool false"; do
     read -r name type value <<<"$setting"
     /usr/libexec/PlistBuddy -c "Add :$name $type $value" "$app/Contents/Info.plist" >/dev/null
 done
 takes "$DOWNLOADS" "" check_sparkle "$app"
 takes "$DOWNLOADS" beta check_sparkle "$app"
+/usr/libexec/PlistBuddy -c "Set :SUAllowsPackageUpdates true" "$app/Contents/Info.plist"
+refuses "SUAllowsPackageUpdates is 'true', not 'false'" "$DOWNLOADS" "" check_sparkle "$app"
 /usr/libexec/PlistBuddy -c "Set :SUFeedURL https://osmates.com/beta/appcast.xml" "$app/Contents/Info.plist"
 refuses "SUFeedURL is 'https://osmates.com/beta/appcast.xml', not '$FEED'" "$DOWNLOADS" beta check_sparkle "$app"
 
@@ -1198,7 +1201,7 @@ notes_in() {
 mkdir -p "$WORK/root/docs/releases" "$WORK/out/feed" "$WORK/out/beside"
 printf '## Added\n\n- Beta updates.\n' >"$WORK/root/docs/releases/0.3.0.md"
 printf '# Known issues\n\n## Windows\n\nSee [the agent](windows-guest-agent.md).\n' >"$WORK/out/known-issues.md"
-touch "$WORK/out/beside/winfsp-2.1-source.tar.gz"
+touch "$WORK/out/beside/winfsp-2.2-source.tar.gz"
 cat >"$WORK/out/feed/appcast.xml" <<'EOF'
 <?xml version="1.0" standalone="yes"?>
 <rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
@@ -1209,7 +1212,7 @@ cat >"$WORK/out/feed/appcast.xml" <<'EOF'
 EOF
 echo '[{"tag_name": "v0.2.0-beta.1", "assets": [{"name": "OSMates-0.2.0.dmg"}]}]' >"$WORK/out/feed/releases.json"
 takes "$DOWNLOADS" beta notes_in
-for link in "(${DOWNLOADS}OSMates-0.3.0.spdx.json)" "(${DOWNLOADS}winfsp-2.1-source.tar.gz)" \
+for link in "(${DOWNLOADS}OSMates-0.3.0.spdx.json)" "(${DOWNLOADS}winfsp-2.2-source.tar.gz)" \
     "($RELEASES/v0.2.0-beta.1/OSMates-0.2.0.dmg)"; do
     grep -qF "$link" "$WORK/out/feed/OSMates-0.3.0.md" || fail "the notes do not link $link"
 done
