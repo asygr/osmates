@@ -936,12 +936,12 @@ confined() {
     entitlements_of() { cat "$WORK/$(basename "$1").json" 2>/dev/null; }
     check_render_server "$WORK/Any.app"
 }
-for entry in server:Server context:Context; do
-    plutil -convert json -o "$WORK/virgl_render_${entry%%:*}.json" \
-        "$ROOT/Configs/RenderServer/${entry#*:}.entitlements"
+plutil -convert json -o "$WORK/virgl_render_server.json" "$ROOT/Configs/RenderServer/Server.entitlements"
+for ((slot = 1; slot <= 16; slot++)); do
+    plutil -convert json -o "$WORK/slot-$slot.json" "$ROOT/Configs/RenderServer/Slot.entitlements"
 done
 takes "" "" confined
-for program in virgl_render_server virgl_render_context; do
+for program in virgl_render_server slot-1 slot-16; do
     mv "$WORK/$program.json" "$WORK/committed.json"
     refuses "$program has no entitlements, so macOS would not confine it" "" "" confined
     for change in 'del(."com.apple.security.app-sandbox")' '. + {"com.apple.security.network.client": true}' \
@@ -951,8 +951,13 @@ for program in virgl_render_server virgl_render_context; do
     done
     mv "$WORK/committed.json" "$WORK/$program.json"
 done
-cp "$WORK/virgl_render_server.json" "$WORK/virgl_render_context.json"
-refuses "virgl_render_context claims {\"com.apple.security.app-sandbox\":true}, not" "" "" confined
+cp "$WORK/virgl_render_server.json" "$WORK/server.json"
+cp "$WORK/slot-1.json" "$WORK/virgl_render_server.json"
+refuses "virgl_render_server claims {\"com.apple.security.app-sandbox\":true}, not" "" "" confined
+cp "$WORK/server.json" "$WORK/virgl_render_server.json"
+cp "$WORK/server.json" "$WORK/slot-7.json"
+refuses "slot-7 claims {\"com.apple.security.app-sandbox\":true,\"com.apple.security.inherit\":true}, not" "" "" confined
+cp "$WORK/slot-1.json" "$WORK/slot-7.json"
 plutil -insert OSMatesTeam -string D7HJ5TFYCU "$launcher_info"
 takes "" "" launched
 
