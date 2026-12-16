@@ -653,6 +653,11 @@ struct VirglRendererTests {
         #expect(R.type(of: try send(gpu, R.request(R.header(0x0201, context: 2)), ram: ram)) == 0x1100)
         #expect(R.type(of: try send(gpu, R.submit(1, clear(0, 0, 1)), ram: ram)) == 0x1100)
         #expect(try await shown() == [255, 0, 0], "the frame after the other context went")
+
+        // Another program's driver starts: vrend probes framebuffers for the set.
+        #expect(R.type(of: try send(gpu, R.request(R.header(0x0109) + R.words(2, 0)), ram: ram)) == 0x1103)
+        #expect(R.type(of: try send(gpu, R.submit(1, clear(1, 1, 0)), ram: ram)) == 0x1100)
+        #expect(try await shown() == [0, 255, 255], "the frame after a capability set")
     }
 
     // ADR-0193: a scanout of a guest blob, B8G8R8X8 and R8G8B8X8, drawn from its copy at its size and into a drawable.
@@ -761,7 +766,7 @@ struct VirglRendererTests {
         let fenced = try send(gpu, R.submit(1, [], fence: 1 << 40, ring: 0), ram: ram)
         #expect(R.type(of: fenced) == 0x1100 && R.fence(of: fenced) == 1 << 40)
         let ring1 = try send(gpu, R.submit(1, [], fence: (1 << 40) + 1, ring: 1), ram: ram)
-        #expect(R.type(of: ring1) == 0x1200 && R.fence(of: ring1) == nil, "vrend has ring 0 alone")
+        #expect(R.type(of: ring1) == 0x1100 && R.fence(of: ring1) == (1 << 40) + 1, "vrend has ring 0 alone")
 
         let guest = R.createBlob(3, memory: 1, flags: 1, blob: 0, size: 16384, entries: [(TestRAM.base, 16384)])
         #expect(R.type(of: try send(gpu, guest, ram: ram)) == 0x1100)

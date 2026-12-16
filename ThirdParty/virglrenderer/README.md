@@ -264,6 +264,17 @@ amendment of 2026-11-14).
     (`tests/test_virgl_cmd.c`) clears a target in one context before and after making another; `tests/` starts no
     renderer on macOS, so `VirglRendererTests.drawsOnAfterAnotherContextIsMade`
     (`Packages/OSMatesKit/Tests/OSMatesGPUTests/VirglRendererTests.swift`) does it on a scanout and reads the display.
+  - `d2b45350` vrend: keep the sync thread's fences with their contexts, not yet sent. A context that went took the
+    fence the sync thread waited on for its own, so another context's fence never retired: on a Debian 13 guest the
+    desktop's last fence at a log-out, after which the display hung until the machine restarted. The thread now drops
+    that context's fences alone and takes the wait list's first entry each time, as the list changes while it waits.
+    Where the host makes no sync, the fence's work finishes first and it retires in its turn. In asynchronous mode,
+    which OSMates doesn't use, a fence retires under the lock that keeps its context.
+    `virgl_test_fence_beside_another_context` ends a context beside another's fence a hundred times; OSMates'
+    `VirglRendererTests.answersEveryFenceAsContextsComeAndGo` and `signalsAFenceItHasNoSyncFor` cover it on macOS.
+  - `3449364c` vrend: fill a capability set in vrend's own context, not yet sent. Its multisample probe binds
+    framebuffers in the current context, since thread sync the last guest's, whose next stream then had none to draw to.
+    `drawsOnAfterAnotherContextIsMade` asks for a set between two frames.
   - `1b53dfee` to `04e60e56` neptune: check objects, sizes, mappings, events and rings around the generated decoder,
     for the Direct3D series and not for upstream. A context's rings decode at once, each on a thread of its own, and
     the decoder knows a call's shape, not its objects. One commit a subject, with their tests in

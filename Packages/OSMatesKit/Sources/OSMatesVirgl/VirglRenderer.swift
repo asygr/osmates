@@ -70,8 +70,9 @@ public final class VirglRenderer: GPURenderer {
 
     public var fenceSignaled: ((UInt32) -> Void)?
     public var contextFenceSignaled: ((_ context: UInt32, _ ring: UInt8, _ fence: UInt64) -> Void)?
-    public private(set) var lastError: String?
-    public private(set) var logLines = 0
+    // vrend's fence thread logs too.
+    private let logged = OSAllocatedUnfairLock(initialState: (lastError: String?.none, lines: 0))
+    public var lastError: String? { logged.withLock { $0.lastError } }
     public private(set) var host = ""
     public private(set) var metalDevice: (any MTLDevice)?
     // Blobs the guest maps; one of an exported shared memory object is the worker's own mapping of it.
@@ -230,14 +231,17 @@ public final class VirglRenderer: GPURenderer {
     private func log(_ level: Int, _ message: String) {
         let line = message.trimmingCharacters(in: .whitespacesAndNewlines)
         if level >= Int(VIRGL_LOG_LEVEL_ERROR.rawValue) {
-            lastError = line
+            logged.withLock { $0.lastError = line }
         }
         guard level >= Int(VIRGL_LOG_LEVEL_WARNING.rawValue) else {
             Self.logger.debug("virglrenderer: \(line, privacy: .public)")
             return
         }
-        logLines += 1
-        guard logLines <= Self.loggedLines else { return }
+        let lines = logged.withLock { state in
+            state.lines += 1
+            return state.lines
+        }
+        guard lines <= Self.loggedLines else { return }
         if level >= Int(VIRGL_LOG_LEVEL_ERROR.rawValue) {
             Self.logger.error("virglrenderer: \(line, privacy: .public)")
         } else {
@@ -247,7 +251,7 @@ public final class VirglRenderer: GPURenderer {
 
     // What the renderer says of a call starts with it.
     private func attempt(_ call: () -> Int32) -> Bool {
-        lastError = nil
+        logged.withLock { $0.lastError = nil }
         return call() == 0
     }
 
@@ -634,7 +638,8 @@ public final class VirglRenderer: GPURenderer {
 
     private func noted(_ result: Int32) -> Bool {
         guard result == 0 else {
-            lastError = String(cString: osm_virgl_failure())
+            let failure = String(cString: osm_virgl_failure())
+            logged.withLock { $0.lastError = failure }
             return false
         }
         return true

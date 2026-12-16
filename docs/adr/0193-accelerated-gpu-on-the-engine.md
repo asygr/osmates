@@ -685,13 +685,17 @@ date: 2026-11-12
   command buffer. Each poll without the sync thread also makes vrend's own context current, which hid that vrend, as it
   made a context, kept the last one on record as the current one. Without the poll a guest program that opens a context
   and never draws in it, as GTK 4 with Cairo, took the X server's drawing into that context and the display stayed at
-  its last frame; the fork's `b2021c56` records the new context. A context's process holds the write end of its pipe and
-  can make it readable as often as it likes, which costs the worker a poll for each wake, merged while the thread is
-  busy, and retires no fence the shared memory doesn't already mark ([threat model](../threat-model.md)). On a Windows
-  guest's Direct3D 12, a list and a fence went from 1.45 ms to 0.16 ms a round trip, and the kernel driver's presents,
-  which wait for a vrend copy each, about three times as many a second. On a Debian 13 guest, glmark2's score went from
-  about 1040 with the poll alone to 5084 to 5867; with the sync thread waiting in `glClientWaitSync` it was 2400 and
-  2565, and scenes heavy on the GPU fell below the poll's, terrain 1002 to 319.
+  its last frame; the fork's `b2021c56` records the new context. A capability set is filled in vrend's own context for
+  the same reason (`3449364c`). A context that goes takes only its own fences from the sync thread (`d2b45350`), and the
+  device answers every fence the guest numbered: one the renderer refuses, or on a ring whose context is gone, goes with
+  the fence before it on its timeline. The guest's kernel waits for each without a limit, so one that never came held
+  its display for good. A context's process holds the write end of its pipe and can make it readable as often as it
+  likes, which costs the worker a poll for each wake, merged while the thread is busy, and retires no fence the shared
+  memory doesn't already mark ([threat model](../threat-model.md)). On a Windows guest's Direct3D 12, a list and a fence
+  went from 1.45 ms to 0.16 ms a round trip, and the kernel driver's presents, which wait for a vrend copy each, about
+  three times as many a second. On a Debian 13 guest, glmark2's score went from about 1040 with the poll alone to 5084
+  to 5867; with the sync thread waiting in `glClientWaitSync` it was 2400 and 2565, and scenes heavy on the GPU fell
+  below the poll's, terrain 1002 to 319.
 - Point 11 is amended on 2026-12-15: a blob of shared memory whose plane Metal takes in place is typed as a view of
   its memory in every run, not only with shared images (the fork's `29a5c333` and `07caed3a`). Without it the signed
   package's kernel driver lost its VIRGL context, `virgl-shadow-win32`, at the first present of each windowed
