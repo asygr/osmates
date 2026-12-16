@@ -36,7 +36,7 @@ bench() {
     mkdir -p "$WORK/$name/fake"
     env "${settings[@]}" python3 -I "$SCRIPTS/benchmark.py" run --app "$WORK/OSMates.app" \
         --machine debian --run 20261110T120000Z --output "$WORK/$name" --guest-tools "$WORK/tools" --poll 0 \
-        --settle 0 --runs 3 --boots 2 --fio-runs 2 --iperf3-runs 2 --screenshots 2 --snapshots 2 \
+        --settle 0 --idle-settle 0 --idle-samples 2 --idle-interval 0 --runs 3 --boots 2 --fio-runs 2 --iperf3-runs 2 --screenshots 2 --snapshots 2 \
         --metal-probe "$WORK/metal-probe" "$@"
 }
 
@@ -60,7 +60,7 @@ bench linux --invocation "make benchmark BENCH_MACHINE=debian" >"$WORK/linux.out
 samples="$WORK/linux/samples.csv"
 expected="run,machine,system,guest,metric,unit,sample,value,time,command,mac,macos,osmates,note"
 [[ "$(head -1 "$samples")" == "$expected" ]] || fail "the columns are $(head -1 "$samples")"
-for metric in boot-to-agent:2 fio-sequential-read:2 fio-sequential-write:2 fio-random-read:2 fio-random-write:2 \
+for metric in boot-to-agent:2 idle-cpu:2 idle-memory:2 fio-sequential-read:2 fio-sequential-write:2 fio-random-read:2 fio-random-write:2 \
     iperf3-guest-to-host:2 screenshot:2 snapshot:2 snapshot-with-memory:2 revert-to-memory:2 run-first-command:3 \
     run-to-exit:3; do
     count="$(column "$samples" "${metric%%:*}" value | grep -c .)" || true
@@ -148,9 +148,9 @@ run="$WORK/linux/run.json"
     fail "run.json's tools are $(field "$run" 'd["tools"]')"
 [[ "$(field "$run" '[d["system"], d["guest"], "failure" in d]')" == '["linux", "Debian GNU/Linux 13 (trixie)", false]' ]] ||
     fail "run.json is $(cat "$run")"
-[[ "$(field "$run" 'd["counts"]')" == '{"runs": 3, "boots": 2, "fio": 2, "iperf3": 2, "screenshots": 2, "snapshots": 2, "settleSeconds": 0}' ]] ||
+[[ "$(field "$run" 'd["counts"]')" == '{"runs": 3, "boots": 2, "fio": 2, "iperf3": 2, "screenshots": 2, "snapshots": 2, "settleSeconds": 0, "idle": 2, "idleSettleSeconds": 0}' ]] ||
     fail "run.json's counts are $(field "$run" 'd["counts"]')"
-[[ "$(field "$run" 'd["groups"]')" == '["run", "boot", "fio", "iperf3", "screenshot", "snapshot"]' ]] ||
+[[ "$(field "$run" 'd["groups"]')" == '["run", "boot", "idle", "fio", "iperf3", "screenshot", "snapshot"]' ]] ||
     fail "run.json's groups are $(field "$run" 'd["groups"]')"
 field "$run" 'd["started"] <= d["ended"]' | grep -qx true || fail "the run ends before it starts: $(cat "$run")"
 # The source machine's configuration, without its MAC address, identifier or image location.
@@ -229,6 +229,17 @@ if bench network FAKE_FAIL=iperf3 --only iperf3 >"$WORK/network.out" 2>&1; then
 fi
 ! kill -0 "$(cat "$WORK/network/fake/iperf3.pid")" 2>/dev/null || fail "a failed run left the Mac's iperf3"
 [[ "$(cat "$WORK/network/fake/deleted" 2>/dev/null)" == bench-20261110t120000z ]] || fail "the iperf3 failure kept its clone"
+
+# Idle figures come from vm info; a machine on Apple Virtualization has none, and its rows say so.
+[[ "$(column "$samples" idle-cpu value | sort -u)" == 3.5* ]] || fail "idle CPU is $(column "$samples" idle-cpu value)"
+[[ "$(column "$samples" idle-memory value | sort -u)" == 2* ]] ||
+    fail "idle memory is $(column "$samples" idle-memory value)"
+bench apple FAKE_APPLE_VIRTUALIZATION=1 --only idle >"$WORK/apple.out" 2>&1 ||
+    fail "a run on Apple Virtualization failed: $(cat "$WORK/apple.out")"
+for metric in idle-cpu idle-memory; do
+    [[ "$(column "$WORK/apple/samples.csv" "$metric" note)" == "not measured: the machine runs on Apple Virtualization" ]] ||
+        fail "$metric on Apple Virtualization says $(column "$WORK/apple/samples.csv" "$metric" note)"
+done
 
 # A machine without a display measures no screenshot, and its row says why; the run still ends.
 bench headless FAKE_NO_DISPLAY=1 --only screenshot,snapshot >"$WORK/headless.out" 2>&1 ||

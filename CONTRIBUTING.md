@@ -48,11 +48,9 @@ it. A build without it runs everything before OSMates 1.0, and runs as Free from
 
 ### Signing
 
-`make check` needs no signing, and `make build XCODEBUILD_FLAGS=CODE_SIGNING_ALLOWED=NO` builds every program, as CI
-does. That build can't run machines: its programs lack the virtualization and hypervisor entitlements, and only the
-OSMates team can sign the worker for now. [Signing](docs/development/setup.md#signing) says what's missing. A
-maintainer runs the signed checks your change needs, such as the [guest tests](docs/development/guest-tests.md) for
-workers, networking and the daemon.
+`make check` needs no signing. To run machines with your own build, sign it with your Apple Account's team, as
+[Signing](docs/development/setup.md#signing) shows. Such a build does everything but pass your Mac's USB devices to a
+machine. A maintainer runs the [guest tests](docs/development/guest-tests.md) your change needs.
 
 ## Change the SDKs or docs without a Mac
 
