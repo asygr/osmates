@@ -34,7 +34,7 @@ COLUMNS = [
     "run", "machine", "system", "guest", "metric", "unit", "sample", "value", "time", "command", "mac", "macos",
     "osmates", "note",
 ]
-GROUPS = ["run", "boot", "fio", "iperf3", "screenshot", "snapshot", "metal"]
+GROUPS = ["run", "boot", "idle", "fio", "iperf3", "screenshot", "snapshot", "metal"]
 SYSTEMS = ["windows", "macOS", "linux"]
 BUSY = {"starting", "running", "paused", "stopping"}
 FILES = ["samples.csv", "commands.txt", "benchmark.fio"]
@@ -50,6 +50,10 @@ METRICS = [
     ("run-to-exit", "run", "s", "Command to exit", "The same runs, until `osmates run` exits with the clone deleted."),
     ("boot-to-agent", "boot", "s", "Boot to agent",
      "`osmates vm start --wait agent` on a stopped clone, until the guest agent first answers."),
+    ("idle-cpu", "idle", "% of a core", "CPU while idle",
+     "The Mac's CPU time the machine took, from `osmates vm info`, five minutes after its boot with nothing open."),
+    ("idle-memory", "idle", "GiB", "Memory while idle",
+     "The Mac's memory the machine held then, the guest's own included, from `osmates vm info`."),
     ("fio-sequential-read", "fio", "MB/s", "Disk sequential read",
      "The job file's `sequential-read` job: 1 MiB reads at queue depth 8 for 10 seconds."),
     ("fio-sequential-write", "fio", "MB/s", "Disk sequential write",
@@ -507,7 +511,7 @@ class Bench:
             "counts": {
                 "runs": options.runs, "boots": options.boots, "fio": options.fio_runs,
                 "iperf3": options.iperf3_runs, "screenshots": options.screenshots, "snapshots": options.snapshots,
-                "settleSeconds": options.settle,
+                "settleSeconds": options.settle, "idle": options.idle_samples, "idleSettleSeconds": options.idle_settle,
             },
         }
         self.server = None
@@ -663,10 +667,11 @@ class Bench:
             if sample < boots:
                 self.osmates(["vm", "stop", self.clone])
                 self.wait_for_state(self.clone, "stopped", self.options.stop_limit)
-        if set(groups) & {"metal", "fio", "iperf3", "screenshot", "snapshot"} and self.options.settle:
+        if set(groups) & {"idle", "metal", "fio", "iperf3", "screenshot", "snapshot"} and self.options.settle:
             self.say(f"Waiting {self.options.settle} seconds for the guest to settle after its boot.")
             time.sleep(self.options.settle)
         for group, measure in (
+            ("idle", self.measure_idle),
             ("metal", self.measure_guest_metal),
             ("fio", self.measure_disk),
             ("iperf3", self.measure_network),
@@ -857,6 +862,22 @@ class Bench:
         self.save()
         self.stop_server()
 
+    def measure_idle(self):
+        arguments = ["vm", "info", self.clone, "--json"]
+        # Only the OSMates engine's worker holds the guest's memory and CPUs; Apple's framework has its own process.
+        if "activity" not in self.info(self.clone):
+            for metric in ("idle-cpu", "idle-memory"):
+                self.record(metric, 0, None, [], "not measured: the machine runs on Apple Virtualization")
+            return
+        self.say(f"Waiting {self.options.idle_settle} seconds more for the guest to go idle.")
+        time.sleep(self.options.idle_settle)
+        for sample in range(1, self.options.idle_samples + 1):
+            info = self.info(self.clone)
+            self.record("idle-cpu", sample, info["activity"]["macCPU"] * 100, arguments)
+            self.record("idle-memory", sample, info["memory"]["footprint"] / (1 << 30), arguments)
+            if sample < self.options.idle_samples:
+                time.sleep(self.options.idle_interval)
+
     def measure_screenshots(self):
         if not self.info(self.clone).get("configuration", {}).get("display"):
             self.record("screenshot", 0, None, [], f"not measured: {self.machine} has no display")
@@ -952,6 +973,9 @@ def main(arguments):
     run.add_argument("--runs", type=int, default=20)
     run.add_argument("--boots", type=int, default=5)
     run.add_argument("--settle", type=int, default=60)
+    run.add_argument("--idle-settle", type=int, default=240)
+    run.add_argument("--idle-samples", type=int, default=10)
+    run.add_argument("--idle-interval", type=float, default=15)
     run.add_argument("--fio-runs", type=int, default=3)
     run.add_argument("--iperf3-runs", type=int, default=3)
     run.add_argument("--iperf3-seconds", type=int, default=10)

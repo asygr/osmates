@@ -20,6 +20,18 @@
       "method": "`osmates vm start --wait agent` on a stopped clone, until the guest agent first answers."
     },
     {
+      "metric": "idle-cpu",
+      "label": "CPU while idle",
+      "unit": "% of a core",
+      "method": "The Mac's CPU time the machine took, from `osmates vm info`, five minutes after its boot with nothing open."
+    },
+    {
+      "metric": "idle-memory",
+      "label": "Memory while idle",
+      "unit": "GiB",
+      "method": "The Mac's memory the machine held then, the guest's own included, from `osmates vm info`."
+    },
+    {
       "metric": "fio-sequential-read",
       "label": "Disk sequential read",
       "unit": "MB/s",
@@ -170,6 +182,26 @@
           "max": 52.3,
           "command": "osmates vm start bench-20261110t150000z --wait agent --no-window",
           "note": ""
+        },
+        {
+          "metric": "idle-cpu",
+          "samples": 0,
+          "p50": null,
+          "p95": null,
+          "min": null,
+          "max": null,
+          "command": null,
+          "note": "not measured: left out of this run with --only"
+        },
+        {
+          "metric": "idle-memory",
+          "samples": 0,
+          "p50": null,
+          "p95": null,
+          "min": null,
+          "max": null,
+          "command": null,
+          "note": "not measured: left out of this run with --only"
         },
         {
           "metric": "fio-sequential-read",
@@ -337,6 +369,26 @@
         },
         {
           "metric": "boot-to-agent",
+          "samples": 0,
+          "p50": null,
+          "p95": null,
+          "min": null,
+          "max": null,
+          "command": null,
+          "note": "not measured: left out of this run with --only"
+        },
+        {
+          "metric": "idle-cpu",
+          "samples": 0,
+          "p50": null,
+          "p95": null,
+          "min": null,
+          "max": null,
+          "command": null,
+          "note": "not measured: left out of this run with --only"
+        },
+        {
+          "metric": "idle-memory",
           "samples": 0,
           "p50": null,
           "p95": null,
@@ -646,6 +698,26 @@
           "max": 6.33,
           "command": "osmates vm start bench-20261110t120000z --wait agent --no-window",
           "note": ""
+        },
+        {
+          "metric": "idle-cpu",
+          "samples": 0,
+          "p50": null,
+          "p95": null,
+          "min": null,
+          "max": null,
+          "command": null,
+          "note": "not measured: left out of this run with --only"
+        },
+        {
+          "metric": "idle-memory",
+          "samples": 0,
+          "p50": null,
+          "p95": null,
+          "min": null,
+          "max": null,
+          "command": null,
+          "note": "not measured: left out of this run with --only"
         },
         {
           "metric": "fio-sequential-read",

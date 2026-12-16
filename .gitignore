@@ -6,6 +6,9 @@ Packages/*/.build/
 Packages/OSMatesKit/Frameworks/
 DerivedData/
 
+# Your own team for signing (docs/development/setup.md#signing)
+/Configs/Local.xcconfig
+
 # Per-user Xcode state; the project and its shared data (scheme, workspace settings, Package.resolved) are committed.
 xcuserdata/
 

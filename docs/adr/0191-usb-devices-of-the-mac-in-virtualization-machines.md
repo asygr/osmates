@@ -136,7 +136,10 @@ What OSMates has already:
   profile of team D7HJ5TFYCU for that App ID, not expired, with the entitlement and the certificate of the keychain's
   Developer ID Application identity. After the export it stops unless the worker embeds that profile, each of its
   slices claims the entitlement, and no other bundle carries a profile. A worker built without the entitlement lists
-  macOS's reason as AccessoryAccess gives it.
+  macOS's reason as AccessoryAccess gives it. A build outside the OSMates team signs its worker so, with
+  `OSMatesWorker/OSMatesWorkerWithoutUSB.entitlements` as `OSMATES_WORKER_ENTITLEMENTS` in `Configs/Local.xcconfig`,
+  since a profile for the worker's App ID is the OSMates team's alone to make. `make release` stops when that file is
+  there.
 - Two machines see the same devices; the second attach of one is refused as in use.
 - The record trusts no byte of a device: descriptors are parsed with checked lengths, strings cleaned and bounded.
 

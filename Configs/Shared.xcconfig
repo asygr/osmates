@@ -27,8 +27,13 @@ OSMATES_WORKER_PROFILE =
 // Only the official archive sets these: macOS won't launch an app with associated domains no profile allows (ADR-0212).
 OSMATES_APP_PROFILE =
 OSMATES_APP_ENTITLEMENTS = OSMates/OSMates.entitlements
+// Its USB entitlement needs a profile only the OSMates team can make (ADR-0191).
+OSMATES_WORKER_ENTITLEMENTS = OSMatesWorker/OSMatesWorker.entitlements
 // The app's and the worker's About panels show it.
 OSMATES_COPYRIGHT = Copyright © 2026 TablePro. Released under the MIT License.
 
 SWIFT_VERSION = 6.0
 SWIFT_APPROACHABLE_CONCURRENCY = YES
+
+// Your own team and worker entitlements, for a build outside the OSMates team (docs/development/setup.md#signing).
+#include? "Local.xcconfig"

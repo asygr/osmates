@@ -18,9 +18,16 @@ the start and after every daemon restart a test makes.
 When you try a build by hand, register it and restart the daemon first:
 
 ```sh
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP"
+"$APP/Contents/MacOS/OSMates" --unregister-daemon
 "$APP/Contents/MacOS/OSMates" --register-daemon
 launchctl kickstart -k gui/$(id -u)/com.osmates.OSMates.Daemon
 ```
+
+`lsregister -f` matters when the copy you switch from is signed another way, such as the official app's Developer ID
+against your Apple Development certificate. Without it the new registration keeps the old copy's launch constraint,
+launchd refuses to start `osmatesd` and `launchctl print gui/$(id -u)/com.osmates.OSMates.Daemon` shows `last exit code
+= 78: EX_CONFIG`. Run the same lines with the other app's path to switch back.
 
 ## A LaunchAgent service is missing
 

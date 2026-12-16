@@ -35,20 +35,41 @@ skips the link check without lychee (`brew install lychee`).
 
 ## Signing
 
-`Configs/Shared.xcconfig` sets the OSMates development team, and every target's bundle identifier starts with
-`com.osmates`. `make build` signs automatically with that team. The worker has the Claim USB Accessory capability,
-`com.apple.developer.accessory-access.usb`, which a provisioning profile must allow. Xcode makes it when it's signed in
-to an account of the team, which `make` lets it do with `-allowProvisioningUpdates`
-([ADR-0191](../adr/0191-usb-devices-of-the-mac-in-virtualization-machines.md)). A release signs with Developer ID
-instead: see [Credentials](releasing.md#credentials).
+`make build` signs every program with the development team `Configs/Shared.xcconfig` names, which is OSMates' own. To
+build with yours, put your team in `Configs/Local.xcconfig`, which git ignores:
 
-Without an account of that team, you can:
+1. Add your Apple Account in Xcode > Settings > Accounts, select your team, click Manage Certificates and add an Apple
+   Development certificate. A free account's Personal Team should do, since nothing here needs a provisioning profile,
+   but we've only built with a paid one.
+2. Read your team's identifier, ten letters and digits, from the certificate:
 
-- run `make check`, lint and the unit tests, which need no signing;
-- build every program with `make build XCODEBUILD_FLAGS=CODE_SIGNING_ALLOWED=NO`, as CI does.
+   ```sh
+   security find-certificate -c "Apple Development" -p | openssl x509 -noout -subject -nameopt multiline | grep organizationalUnitName
+   ```
 
-That unsigned build can't run machines. Its programs carry only the linker's ad hoc signature, without the
-virtualization and hypervisor entitlements. Only the OSMates team can make the worker's profile for its `com.osmates`
-identifier, and the project has no setting yet for another team's identifiers or for a worker without USB devices.
+3. Write the file, with your identifier in place of `ABCDE12345`:
+
+   ```sh
+   cat > Configs/Local.xcconfig <<'EOF'
+   DEVELOPMENT_TEAM = ABCDE12345
+   OSMATES_WORKER_ENTITLEMENTS = OSMatesWorker/OSMatesWorkerWithoutUSB.entitlements
+   EOF
+   ```
+
+That build runs machines on both engines. Its worker leaves out `com.apple.developer.accessory-access.usb`, the one
+entitlement that needs a provisioning profile, and only the OSMates team can make one for the `com.osmates`
+identifiers ([ADR-0191](../adr/0191-usb-devices-of-the-mac-in-virtualization-machines.md)). So it lists none of your
+Mac's USB devices, and every other feature works.
+
+Quit the official app before you open your build. Both use the same identifiers, the same background service and the
+same library in `~/Library/Application Support/OSMates`, and macOS keeps the signature of the copy that registered
+the service first:
+[The daemon runs another copy](troubleshooting.md#the-daemon-runs-another-copy) says how to switch between them.
+
+Without any certificate, `make check` runs lint and the unit tests, and
+`make build XCODEBUILD_FLAGS=CODE_SIGNING_ALLOWED=NO` builds every program, as CI does. That build can't run machines.
+
+The OSMates team's own builds get the worker's profile from Xcode, which `make` lets it make with
+`-allowProvisioningUpdates`. A release signs with Developer ID instead: see [Credentials](releasing.md#credentials).
 
 See also: [Development docs](index.md), [Troubleshooting](troubleshooting.md).

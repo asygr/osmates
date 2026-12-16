@@ -135,18 +135,26 @@ committed_of() {
 }
 for file in OSMates/OSMates.entitlements OSMates/OSMatesOfficial.entitlements OSMatesDaemon/OSMatesDaemon.entitlements \
     OSMatesCLI/OSMatesCLI.entitlements OSMatesRemoteHelper/OSMatesRemoteHelper.entitlements \
-    OSMatesWorker/OSMatesWorker.entitlements OSMatesAppLauncher/OSMatesAppLauncher.entitlements; do
+    OSMatesWorker/OSMatesWorker.entitlements OSMatesWorker/OSMatesWorkerWithoutUSB.entitlements \
+    OSMatesAppLauncher/OSMatesAppLauncher.entitlements; do
     takes "" "" committed_of "$file"
 done
-# The app's file is a setting's, OSMates/OSMates.entitlements but in the official app's archive (ADR-0212).
+# The app's file is a setting's, OSMates/OSMates.entitlements but in the official app's archive (ADR-0212), and so is
+# the worker's, which a build outside the OSMates team signs without USB (ADR-0191).
 for file in '"$(OSMATES_APP_ENTITLEMENTS)"' OSMatesDaemon/OSMatesDaemon.entitlements \
     OSMatesCLI/OSMatesCLI.entitlements OSMatesRemoteHelper/OSMatesRemoteHelper.entitlements \
-    OSMatesWorker/OSMatesWorker.entitlements OSMatesAppLauncher/OSMatesAppLauncher.entitlements; do
+    '"$(OSMATES_WORKER_ENTITLEMENTS)"' OSMatesAppLauncher/OSMatesAppLauncher.entitlements; do
     [[ "$(grep -cF "CODE_SIGN_ENTITLEMENTS = $file;" "$ROOT/OSMates.xcodeproj/project.pbxproj")" == 2 ]] ||
         fail "the project does not sign its Debug and Release builds with $file"
 done
 grep -qx 'OSMATES_APP_ENTITLEMENTS = OSMates/OSMates.entitlements' "$ROOT/Configs/Shared.xcconfig" ||
     fail "Shared.xcconfig does not give OSMATES_APP_ENTITLEMENTS OSMates/OSMates.entitlements"
+grep -qx 'OSMATES_WORKER_ENTITLEMENTS = OSMatesWorker/OSMatesWorker.entitlements' "$ROOT/Configs/Shared.xcconfig" ||
+    fail "Shared.xcconfig does not give OSMATES_WORKER_ENTITLEMENTS OSMatesWorker/OSMatesWorker.entitlements"
+[[ "$(plutil -convert json -o - "$ROOT/OSMatesWorker/OSMatesWorkerWithoutUSB.entitlements" | jq -cS .)" == \
+    "$(plutil -convert json -o - "$ROOT/OSMatesWorker/OSMatesWorker.entitlements" |
+        jq -cS 'del(."com.apple.developer.accessory-access.usb")')" ]] ||
+    fail "OSMatesWorkerWithoutUSB.entitlements is not OSMatesWorker.entitlements without USB"
 
 # The launcher template claims Enhanced Security's alone and names the team it is built for (ADR-0249).
 security_value() {
