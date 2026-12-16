@@ -54,7 +54,7 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../OSMatesCore"),
-        .package(url: "https://github.com/apple/swift-nio.git", exact: "2.104.0"),
+        .package(url: "https://github.com/apple/swift-nio.git", exact: "2.106.0"),
         .package(url: "https://github.com/apple/swift-nio-transport-services.git", exact: "1.28.0"),
         // X509 pulls swift-crypto's _CryptoExtras, which builds BoringSSL (ADR-0151).
         .package(url: "https://github.com/apple/swift-certificates.git", exact: "1.9.0"),
