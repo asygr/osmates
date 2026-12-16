@@ -5,7 +5,7 @@
   "homepage": "https://gitlab.freedesktop.org/virgl/virglrenderer",
   "source": {
     "url": "https://github.com/osmates/virglrenderer/archive/3449364ced88f86ea86ebf8cf9bdcd23019458e6.tar.gz",
-    "sha256": "36061aa9394205e3ef401c10394febbdb40ad8f2798692986f46785ac676aaba"
+    "sha256": "2f330c119c4b394a6476e813e10a95f9f79247c75d0f2bea6b5e5ba4e08f18bf"
   },
   "fork": {
     "repository": "https://github.com/osmates/virglrenderer",

@@ -5,7 +5,7 @@
   "homepage": "https://github.com/3Shain/dxmt",
   "source": {
     "url": "https://github.com/osmates/dxmt/archive/beacd877d5b1b97801b65c8f0b7cfd02db03d7c9.tar.gz",
-    "sha256": "8c59590271256c655015e32848afad1e5eeb3a1a51c68718b2b4ccc641130794"
+    "sha256": "4bf253560c026836eb31de3a101d853509e2cb21d27fa2affe3c0dd5b8f0533b"
   },
   "fork": {
     "repository": "https://github.com/osmates/dxmt",
