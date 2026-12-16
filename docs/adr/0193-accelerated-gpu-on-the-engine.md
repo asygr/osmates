@@ -669,26 +669,33 @@ date: 2026-11-12
   gets 120 Hz in a DisplayID 1.3 extension past a detailed timing, and a Windows display whose driver took VIRGL one
   rate for every mode in a DisplayID 2.0 extension, 120 Hz where a Mac screen has it; viogpudo gets the 2D GPU's EDID.
 - Point 3 is amended on 2026-12-14 for the engine and for Linux machines on Virtualization.framework, which share the
-  renderer and its thread: fences wake the thread. The worker starts virglrenderer with `VIRGL_RENDERER_THREAD_SYNC`,
-  so the eventfd emulation's pipes tell of fences: vrend's sync thread makes vrend's readable as each of its fences
-  signals, and the render server makes a server context's readable as it writes the context's rings. The thread
-  watches vrend's pipe and each server context's and polls when one turns readable; the millisecond poll stays for
-  fences no pipe tells of. It stops watching a context's pipe before the renderer closes it, and vrend's before a
-  reset, which keeps that pipe unless the sync thread the fork's `be766c1c` starts again fails to start, when it closes
-  it and opens none; after the reset the thread watches whatever pipe vrend has. Under thread sync vrend's fences are
-  `EGL_KHR_fence_sync` ones, even while the sync thread is down, and the thread waits on them in
-  `eglClientWaitSyncKHR`, which ANGLE runs under no context lock (the fork's `b66d2e90` and `9744cadf`): ANGLE holds
-  its share group's lock across a whole `glClientWaitSync`, and every GL call takes it, so a wait there held each GL
-  call of the renderer's thread until the GPU finished its last work. With the fork's
-  `5e14bf3e`, the sync thread gives up the fence it waits on within a second of being told to stop, and the reset or
-  the renderer's end frees it. A fence the GPU never reaches then holds up a reset or stop only as long as ANGLE's own
-  calls wait for its Metal queue, until Metal gives up on the command buffer. A context's process holds the write end
-  of its pipe and can make it readable as often as it likes, which costs the worker a poll for each wake, merged while
-  the thread is busy, and retires no fence the shared memory doesn't already mark ([threat model](../threat-model.md)).
-  On a Windows guest's Direct3D 12, a list and a fence went from 1.45 ms to 0.16 ms a round trip, and the kernel
-  driver's presents, which wait for a vrend copy each, about three times as many a second. On a Debian 13 guest,
-  glmark2's score went from about 1040 with the poll alone to 5084 to 5867; with the sync thread waiting in
-  `glClientWaitSync` it was 2400 and 2565, and scenes heavy on the GPU fell below the poll's, terrain 1002 to 319.
+  renderer and its thread: fences wake the thread. The worker starts virglrenderer with `VIRGL_RENDERER_THREAD_SYNC`, so
+  the eventfd emulation's pipes tell of fences: vrend's sync thread makes vrend's readable as each of its fences
+  signals, and the render server makes a server context's readable as it writes the context's rings. The thread watches
+  vrend's pipe and each server context's and polls when one turns readable; the millisecond poll stays for fences no
+  pipe tells of. It stops watching a context's pipe before the renderer closes it, and vrend's before a reset, which
+  keeps that pipe unless the sync thread the fork's `be766c1c` starts again fails to start, when it closes it and opens
+  none; after the reset the thread watches whatever pipe vrend has. Under thread sync vrend's fences are
+  `EGL_KHR_fence_sync` ones, even while the sync thread is down, and the thread waits on them in `eglClientWaitSyncKHR`,
+  which ANGLE runs under no context lock (the fork's `b66d2e90` and `9744cadf`): ANGLE holds its share group's lock
+  across a whole `glClientWaitSync`, and every GL call takes it, so a wait there held each GL call of the renderer's
+  thread until the GPU finished its last work. With the fork's `5e14bf3e`, the sync thread gives up the fence it waits
+  on within a second of being told to stop, and the reset or the renderer's end frees it. A fence the GPU never reaches
+  then holds up a reset or stop only as long as ANGLE's own calls wait for its Metal queue, until Metal gives up on the
+  command buffer. Each poll without the sync thread also makes vrend's own context current, which hid that vrend, as it
+  made a context, kept the last one on record as the current one. Without the poll a guest program that opens a context
+  and never draws in it, as GTK 4 with Cairo, took the X server's drawing into that context and the display stayed at
+  its last frame; the fork's `b2021c56` records the new context. A capability set is filled in vrend's own context for
+  the same reason (`3449364c`). A context that goes takes only its own fences from the sync thread (`d2b45350`), and the
+  device answers every fence the guest numbered: one the renderer refuses, or on a ring whose context is gone, goes with
+  the fence before it on its timeline. The guest's kernel waits for each without a limit, so one that never came held
+  its display for good. A context's process holds the write end of its pipe and can make it readable as often as it
+  likes, which costs the worker a poll for each wake, merged while the thread is busy, and retires no fence the shared
+  memory doesn't already mark ([threat model](../threat-model.md)). On a Windows guest's Direct3D 12, a list and a fence
+  went from 1.45 ms to 0.16 ms a round trip, and the kernel driver's presents, which wait for a vrend copy each, about
+  three times as many a second. On a Debian 13 guest, glmark2's score went from about 1040 with the poll alone to 5084
+  to 5867; with the sync thread waiting in `glClientWaitSync` it was 2400 and 2565, and scenes heavy on the GPU fell
+  below the poll's, terrain 1002 to 319.
 - Point 11 is amended on 2026-12-15: a blob of shared memory whose plane Metal takes in place is typed as a view of
   its memory in every run, not only with shared images (the fork's `29a5c333` and `07caed3a`). Without it the signed
   package's kernel driver lost its VIRGL context, `virgl-shadow-win32`, at the first present of each windowed
@@ -729,3 +736,24 @@ date: 2026-11-12
   where DXC writes 0. In a Windows 11 guest every pipeline of Truck Town now builds; the game still draws nothing on
   Direct3D 12, from a cause not found yet. DXMT's `tests/native` cover both changes, and
   `RenderServerTests.dxmtMakesADirect3D12DeviceForTheRenderer` reads the wave claim and lane counts.
+- The Windows amendment's place of DXMT is amended by [ADR-0254](0254-app-sandbox-for-the-render-server.md) on
+  2026-12-16: every build embeds it in the render server's own bundle, `Contents/Helpers/RenderServer.app`, whose
+  programs run in App Sandbox, and DXMT's shared textures lie in memory the worker makes.
+- The Windows amendment's Direct3D is amended on 2026-12-16: the host checks what a guest passes before it uses it, and
+  a context's rings, which decode at once, no longer race in DXMT (the DXMT fork's `6b1af72` to `beacd87`, the
+  virglrenderer fork's `1b53dfee` to `04e60e56`). The decoder stays as its authors generated it; the checks sit around
+  it and in DXMT, as the decoder knows a call's shape and not its objects.
+  - A Direct3D 12 CPU descriptor handle is the slot of a live heap in the device's table, its generation, an index and
+    the heap's type, not an address. A handle that names no live heap, another type or an index past the heap is
+    refused, logged and counted by reason. A 32-bit guest driver that failed to translate a handle had crashed a
+    Spelunky start in `CopyDescriptors` about once in six.
+  - One lock for each command list, allocator and Direct3D 11 context, taken in address order, rather than one for the
+    device: the rings of a context wait for each other only on the same object. A Direct3D 11 draw costs 41 ns, 12 ns
+    more than without the checks, on an M4 Pro.
+  - A call past a limit is refused or left out, not clamped, and the context goes on, as Windows' runtime does with a
+    wrong call. An allocator holds 256 MB of commands and arguments between resets, where Windows has no fixed limit;
+    past it `Close` gives `E_OUTOFMEMORY`.
+  - `ExecuteIndirect` takes 131,072 commands at most in one call, well below what Metal's indirect command buffers hold.
+  - DXMT's Direct3D 12 also gets what games use and it lacked: bundles, resolves of regions, copies between formats of
+    one texel size, an answer for every feature query, and buffers placed over each other.
+  - DXMT's `tests/native` and the fork's neptune suites cover each case.

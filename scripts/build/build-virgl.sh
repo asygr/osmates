@@ -325,8 +325,8 @@ module CVulkan {
     export *
 }
 EOF
-# libepoxy opens libEGL.dylib and libGLESv2.dylib, and the render server libvulkan.1.dylib, by name, which dyld looks
-# up as @rpath/<name>, and libEGL opens libGLESv2 from its own folder.
+# libepoxy opens libEGL.dylib and libGLESv2.dylib by name, the render server @rpath/libvulkan.1.dylib, and libEGL opens
+# libGLESv2 from its own folder.
 install -m 0755 "$angle_out/libEGL.dylib" "$stage/libEGL.dylib"
 install -m 0755 "$angle_out/libGLESv2.dylib" "$stage/libGLESv2.dylib"
 install -m 0755 "$work/prefix/lib/libvulkan.1.dylib" "$stage/libvulkan.1.dylib"
@@ -340,7 +340,7 @@ egl_gles=$(otool -L "$stage/libEGL.dylib" | awk '$1 ~ /libGLESv2\.dylib$/ { prin
 [ -z "$egl_gles" ] || [ "$egl_gles" = @rpath/libGLESv2.dylib ] ||
     install_name_tool -change "$egl_gles" @rpath/libGLESv2.dylib "$stage/libEGL.dylib"
 install -m 0755 "$work/build/virglrenderer/server/virgl_render_server" "$stage/RenderServer/virgl_render_server"
-# It runs from a bundle's Helpers, beside its Frameworks, and looks in no folder of this build.
+# It runs from a bundle's MacOS, beside its Frameworks, and looks in no folder of this build.
 otool -l "$stage/RenderServer/virgl_render_server" | awk '$1 == "cmd" { rpath = $2 == "LC_RPATH" }
     rpath && $1 == "path" { print $2 }' | while read -r rpath; do
     install_name_tool -delete_rpath "$rpath" "$stage/RenderServer/virgl_render_server"
@@ -358,14 +358,15 @@ foreign=$(otool -L "$stage/RenderServer/virgl_render_server" | awk 'NR > 1 { pri
 rpaths=$(otool -l "$stage/RenderServer/virgl_render_server" | awk '$1 == "cmd" { rpath = $2 == "LC_RPATH" }
     rpath && $1 == "path" { print $2 }')
 [ "$rpaths" = @executable_path/../Frameworks ] || fail "virgl_render_server looks for libraries in $rpaths"
-# The driver by name, which the loader opens as dyld looks a name up: in the render server's rpath, the frameworks.
+# The driver by its place beside the manifest's folder in the render server's bundle: dyld looks a bare name up in the
+# working folder first, which a context can write to (ADR-0254).
 mesa_icd=$(ls "$work/build/mesa/src/kosmickrisp/vulkan/"kosmickrisp_mesa_icd.*.json)
 api_version=$(plutil -extract ICD.api_version raw -o - "$mesa_icd")
 cat >"$stage/RenderServer/kosmickrisp_icd.json" <<EOF
 {
     "file_format_version": "1.0.1",
     "ICD": {
-        "library_path": "libvulkan_kosmickrisp.dylib",
+        "library_path": "../Frameworks/libvulkan_kosmickrisp.dylib",
         "api_version": "$api_version"
     }
 }

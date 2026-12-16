@@ -47,14 +47,18 @@ vulnerability.
 - Process separation: each machine runs in a worker of its own, apart from the app, `osmatesd` and the other machines
   ([ADR-0005](adr/0005-process-model.md)). A trap there stops that machine as a pulled plug would; `osmatesd` marks it
   failed and the other machines go on. A Virtualization.framework machine's devices run in Apple's XPC service, not in
-  the worker. The render server runs in processes of its own, without the worker's entitlements
-  ([ADR-0166](adr/0166-vulkan-through-venus-on-kosmickrisp.md)). `osmatesd`, which every machine shares, parses a few
-  of a guest's outputs, each with its row in [Parsers](#parsers), such as the workspace stream, host keys, a recorded
-  program's output and a macOS guest's update list. A trap there costs the requests and jobs in flight, and the
-  machines go on.
-- Sandbox: none for the worker ([ADR-0091](adr/0091-quitting-a-machine-asks-first.md)). It runs with the hardened
-  runtime and no exception to it: memory it writes never runs as code, and it loads only libraries Apple or OSMates
-  signed. An exploit there has to reuse the worker's own code, which can still start any program as the person.
+  the worker. The render server runs in processes of its own, one for each Vulkan or Direct3D context, so a fault there
+  ends that context alone ([ADR-0166](adr/0166-vulkan-through-venus-on-kosmickrisp.md)). `osmatesd`, which every
+  machine shares, parses a few of a guest's outputs, each with its row in [Parsers](#parsers), such as the workspace
+  stream, host keys, a recorded program's output and a macOS guest's update list. A trap there costs the requests and
+  jobs in flight, and the machines go on.
+- Sandbox: App Sandbox for the render server and its contexts' processes, with no exception to it, so a guest that
+  takes one over has no network, none of the person's documents and none of the worker's privacy grants, and can start
+  no program. The sandbox leaves it the login keychain's encrypted file, among what ADR-0254 lists. Where the sandbox
+  can't start, neither does 3D ([ADR-0254](adr/0254-app-sandbox-for-the-render-server.md)). None for the worker
+  ([ADR-0091](adr/0091-quitting-a-machine-asks-first.md)). Both run with the hardened runtime and no exception to it:
+  memory they write never runs as code, and they load only libraries Apple or OSMates signed. An exploit in the worker
+  has to reuse the worker's own code, which can still start any program as the person.
 - Validation: the host checks every byte the guest makes before it acts on it. `GuestMemory` bounds every guest
   address with its whole extent, a device copies a guest structure once and checks the copy, and arithmetic on an
   address not yet checked reports its overflow (ADR-0103 point 11). Rings, transfers, resources and frames have counts
@@ -74,7 +78,8 @@ vulnerability.
   - C and C++ that read a guest's bytes in the worker and the render server: libtpms, libcrypto, virglrenderer,
     libepoxy, ANGLE, Venus' decoder and KosmicKrisp's compiler, and, for a Windows guest with 3D, the Direct3D
     renderer's decoder and DXMT. Upstream fuzzes some of them, not as OSMates builds them;
-    AddressSanitizer does not see libtpms and libcrypto. The render server has no App Sandbox either.
+    AddressSanitizer does not see libtpms and libcrypto. The render server's part of them, all after ANGLE, runs in App
+    Sandbox, whose own limits are the row of [Processes](#processes) and ADR-0254's.
   - What fuzzing does not find: a value the guest changes between two reads, a race, and a logic flaw a valid request
     reaches. Reviews and unit tests keep those.
   - Apple's code and the hardware: the kernel's hypervisor, Hypervisor.framework, Virtualization.framework's devices
@@ -120,7 +125,7 @@ side:
 | `osmatesd --latest-restore-image` | the person | as `osmatesd` | Apple's restore image catalog, read by Virtualization.framework ([ADR-0068](adr/0068-restore-image-lookup-process.md)) | one lookup | the person's account |
 | `osmatesd --login`, the login job | the person | as `osmatesd` | no guest bytes: its own session record and the library's `config.json` files, which `osmatesd` wrote ([ADR-0123](adr/0123-machine-start-at-login.md)) | that login's start of the machines set to start at login | the person's account |
 | `OSMatesWorker.app` | the person | hardened runtime, Enhanced Security's runtime protections, `com.apple.security.hypervisor`, `com.apple.security.virtualization`, `com.apple.security.device.audio-input`, `com.apple.security.device.camera` and `com.apple.developer.accessory-access.usb` ([ADR-0191](adr/0191-usb-devices-of-the-mac-in-virtualization-machines.md)); no App Sandbox ([ADR-0091](adr/0091-quitting-a-machine-asks-first.md)) | on the engine, everything the guest writes to its devices; the agent's frames and replies; frames from the network; the frames, DNS, TLS ClientHellos and HTTP requests its egress filter reads, of every engine machine and of a Virtualization.framework run that started limited ([ADR-0086](adr/0086-worker-enforces-network-egress-policy.md)); FUSE requests; an MCP client's clipboard PNG; the descriptors and strings of the USB devices the person gave OSMates and, on the engine, their answers to the guest's requests ([ADR-0192](adr/0192-usb-devices-of-the-mac-on-the-engine.md)) | its machine, stopped as a pulled plug would; `osmatesd` marks it failed; other machines go on | the person's account, with the hypervisor entitlement; exclusive access to every USB device the person gave OSMates, security keys among them; the Secure Enclave keys of its machine's own security key ([ADR-0199](adr/0199-fido-security-key-on-the-engine.md)) |
-| `virgl_render_server`, the render server of Venus and Direct3D, and its contexts' processes | the person; the worker of a machine with 3D acceleration starts it ([ADR-0166](adr/0166-vulkan-through-venus-on-kosmickrisp.md)) | hardened runtime, no entitlement, no App Sandbox: virglrenderer names its shared memory after the process and starts its contexts' processes from its own program, which App Sandbox allows a program the worker starts neither; three variables of environment and its socket alone, through posix_spawn with `POSIX_SPAWN_CLOEXEC_DEFAULT`, in a process group the worker ends | a guest's Vulkan commands and shaders, which Venus decodes and KosmicKrisp compiles for Metal; for a Windows guest with 3D, on by default, the guest's Direct3D calls and shaders, which the Direct3D renderer decodes and DXMT runs and compiles for Metal; and the worker's requests | that context's Vulkan or Direct3D programs, or with the server every such context until the machine starts again; the machine goes on with OpenGL | the person's account, without the worker's entitlements |
+| `virgl_render_server`, the render server of Venus and Direct3D, and `virgl_render_context`, its contexts' processes | the person; `osmatesd` starts the server for the worker of a machine with 3D acceleration, so that it has none of the worker's privacy grants ([ADR-0254](adr/0254-app-sandbox-for-the-render-server.md) point 9), and the server starts the others | hardened runtime; App Sandbox with no exception to it, for the contexts' program by inheritance, both from a bundle of their own whose entitlements `osmatesd` and the worker read first ([ADR-0254](adr/0254-app-sandbox-for-the-render-server.md)); no Enhanced Security; a context's process can start no program; its own variables of environment and its socket alone, through posix_spawn with `POSIX_SPAWN_CLOEXEC_DEFAULT`, in a process group the worker ends | a guest's Vulkan commands and shaders, which Venus decodes and KosmicKrisp compiles for Metal; for a Windows guest with 3D, on by default, the guest's Direct3D calls and shaders, which the Direct3D renderer decodes and DXMT runs and compiles for Metal; and the worker's requests | that context's Vulkan or Direct3D programs, or with the server every such context until the machine starts again; the machine goes on with OpenGL | what App Sandbox leaves: the files in `~/Library/Keychains` but the data protection keychain's, to read and to write, securityd by its items' access lists, windows on the screen, the pasteboard, opening a URL or an app, the GPU's driver and Metal's compiler service, and the render server's container and caches, which other machines' contexts read; none of the person's documents, no network, no microphone or camera, no Accessibility, no signal outside its own server's processes |
 | `com.apple.Virtualization.VirtualMachine` | the person | Apple's XPC service | a Virtualization.framework machine's device traffic | its machine | Apple's to answer |
 | `osmates`, `osmates mcp`, `osmates agent` | the person | hardened runtime, Enhanced Security's runtime protections | an MCP client's messages and user-data; an agent's `osmates agent` arguments and JSON; the person's own commands; the environment and scripts GitLab Runner gives `osmates runner gitlab`, whose job numbers alone name a clone ([ADR-0184](adr/0184-ci-jobs-in-throwaway-clones.md)); a recording's index; the logs and console text diagnostics collects; an activation file `osmates account import` reads up to 16 KiB and hands to `osmatesd` ([ADR-0212](adr/0212-account-sign-in-and-entitlements.md)) | that command, or that agent's session | the person's account |
 | a launcher, `~/Applications/OSMates/<machine>/<app>.app` | the person; LaunchServices starts it from the Dock, Spotlight or the Apps view, or `osmatesd` from the worker's request, when its app's window shows ([ADR-0249](adr/0249-windows-apps-in-mac-windows.md)) | hardened runtime, Enhanced Security's runtime protections, signed ad hoc on the Mac by `osmatesd` from a copy of `OSMates App.app`, which links only system frameworks, `OSMatesSeamlessWire` and `OSMatesSeamlessHost`, never `OSMatesCore.framework` | the worker's messages: its app's windows' places and titles, IOSurfaces of the display, the guest's cursor, key answers; `osmatesd`'s answer | its app's Mac windows; the guest app runs on, and the worker shows its windows again when the launcher is opened | the person's account, and its one machine's display and input in the apps-only view, as the person's command line has them |
@@ -209,30 +214,54 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
 
 ### The render server to the worker
 
-- What crosses: what the render server and its Venus and Direct3D contexts' processes answer the worker's
-  virglrenderer: a context's creation, a blob's descriptor, its kind and how the guest is to cache it, each ring's
-  fence numbers, which they write into memory shared with the worker, and wakes on the context's fence pipe, whose
-  write end the proxy hands the context's process as it makes the context. The guest's Vulkan and Direct3D commands
-  run in those processes, so their answers are the guest's ([ADR-0166](adr/0166-vulkan-through-venus-on-kosmickrisp.md),
+- What crosses: what the render server and its Venus and Direct3D contexts' processes send the worker's virglrenderer.
+  The server answers a context's creation. A context's process answers for a blob with a descriptor, its kind and how
+  the guest is to cache it, asks for shared memory on a socket of its own, writes each ring's fence numbers into memory
+  shared with the worker, and wakes it on the context's fence pipe, whose write end the proxy hands it. The guest's
+  Vulkan and Direct3D commands run in those processes, so their answers are the guest's
+  ([ADR-0166](adr/0166-vulkan-through-venus-on-kosmickrisp.md),
   [ADR-0193](adr/0193-accelerated-gpu-on-the-engine.md)).
 - Entry points: virglrenderer's proxy, `src/proxy`, as OSMates builds it into the worker;
   `OSMatesVirgl/VirglRenderer.swift` and `OSMatesGPU/VirglDevice.swift`.
-- Process and thread: the worker, the GPU's renderer thread.
+- Process and thread: the worker, the GPU's renderer thread, and for a context's shared memory a thread of the proxy's
+  for each context.
 - A crash costs the machine.
-- Code execution runs as the person, with the worker's entitlements.
-- Controls: the worker maps a blob of the server's only from a descriptor it calls shared memory, of at least the
-  blob's length, never through virglrenderer's own map of a dma-buf or an opaque descriptor the server names, which
-  would load Vulkan into the worker; a map's cache mode reaches the guest only as cached, uncached or
-  write-combined; fences retire from the proxy's own list, by ring indexes it bounds to 64, and only as far as the
-  shared memory marks, and the device answers only fences it has pending on that context's rings. A process can make
-  its fence pipe readable as often as it likes: the worker's watch reads the pipe empty and wakes the renderer thread,
-  wakes that come while the thread is busy merge into one poll, and a poll retires nothing the shared memory, which
-  the process writes anyway, doesn't mark, so a flood costs that machine's renderer thread time and nothing more. The
-  server starts from the bundle with its socket alone, and a server that does not start leaves the renderer on
-  OpenGL without virglrenderer's fork of the worker.
-- Left: the proxy's reading of the server's messages is upstream C, which OSMates does not fuzz. A server that never
-  signals a fence stalls only its guest's Vulkan programs; one that hands a file of its own as shared memory and
-  shrinks it later faults its own machine, whose guest it serves; it reads and writes the person's files anyway.
+- Code execution runs as the person, with the worker's entitlements. It is the way out of the render server's sandbox,
+  so the controls below hold against a context's process the guest has taken over
+  ([ADR-0254](adr/0254-app-sandbox-for-the-render-server.md)).
+- Controls:
+  - Messages: a reply has exactly the length and the descriptors its request is due, or that context's socket ends, and
+    every descriptor too many is closed. A process that stops reading or answering has 60 seconds, in which that
+    machine's 3D waits. A socket that ends retires the context's fences, and the guest's other contexts go on.
+  - Memory: a machine's contexts have one limit for their processes and their shared memory, what the guest and macOS
+    leave of the Mac's memory or half of it, and at most nine tenths of Metal's working set. The worker makes the shared
+    memory, on a size a process asks for, and refuses what would pass the limit. When the processes' own memory passes
+    it, the worker ends the largest context. The log's lines about it are bounded. It stops a program that takes memory
+    without end, not a process that has been taken over.
+  - Shared memory that comes back: the worker takes a blob or a context's fence memory only as POSIX shared memory of at
+    least the length asked for, which can't shrink under the worker's map of it, and never maps a dma-buf or an opaque
+    descriptor through virglrenderer, which would load Vulkan into the worker.
+  - What the guest learns: a map's cache mode reaches it only as cached, uncached or write-combined.
+  - Fences: they retire from the proxy's own list, by ring indexes it bounds to 64, and only as far as the shared
+    memory marks, and the device answers only fences it has pending on that context's rings. A process can make its
+    fence pipe readable as often as it likes: the worker's watch reads the pipe empty and wakes the renderer thread,
+    wakes that come while the thread is busy merge into one poll, and a poll retires nothing the shared memory doesn't
+    mark, so a flood costs that machine's renderer thread time and nothing more.
+  - Processes: `osmatesd` starts the server from its own bundle with its socket alone, for the machine's current worker
+    only. The worker notes each context's process and ends it with the machine, also one that left the server's process
+    group, and at a forced stop or SIGTERM before anything waits for the renderer. A server that does not start leaves
+    the renderer on OpenGL without virglrenderer's fork of the worker.
+- Tests: virglrenderer's `tests/test_proxy_context.c` plays the server and a context that send wrong sizes, kinds,
+  lengths and descriptors, too many of each, or nothing. `RenderServerSandboxTests` tries the person's files, the
+  network, a signal to the worker, a program and a locked page from inside a context's process, and ends one context
+  among others. In `opensNoLibraryAContextLeft` a context writes files under the libraries' names into the container,
+  and the next contexts open the bundle's. `VirglRendererTests.endsAContextThatTakesTooMuchMemory` has one context take
+  memory past the limit among others, `endsAContextThatDoesNotAnswer` ends one that holds the renderer, and
+  `refusesSharedMemoryPastTheLimit` asks for more shared memory than is left. `tellsVulkanProgramsTheLimit` reads the
+  heap and the budget a Vulkan program sees.
+- Left: the proxy is C, which OSMates does not fuzz. A process that never signals a fence stalls only its own guest's
+  Vulkan or Direct3D programs. What a process says it gave back leaves the total of its shared memory, whether it still
+  maps it or not, and its processor time and the GPU's have no bound.
 
 ### Guest agent to the host
 
@@ -1198,9 +1227,9 @@ output, events, the trail or a log; a line of output that holds it is left out
 | virtio-gpu control and cursor requests, resources and their backing; the cursor's hot spot, kept on the scanout, places the Mac's pointer once at Capture Pointer's end | `OSMatesHypervisor/VirtioGPU.swift`, `OSMatesGPU/GPURequest.swift` | the guest | worker, virtio-gpu's queue | the machine | `virtio-gpu` |
 | The accelerated virtio-gpu of a Linux machine on Virtualization.framework: control and cursor requests, backing entries, resources and blobs, contexts and their capability sets, Venus contexts only for a driver that took blob alignment and at most 32, transfers, fences on the device's timeline and on each context's rings, and the blobs mapped into the host-visible region, whole 16 KiB pages inside it that overlap none and stay under the mapped-bytes limit, with a cache mode Linux knows whatever the render server said; the renderer lets a blob's memory go only once the region no longer shows it; a scanout of a blob in a layout that lies inside the blob, of 4096 pixels a side at most, copied from guest memory or from the renderer's shared memory object mapped read-only; the command streams go on to virglrenderer, whose own limits bound the sub-contexts, objects and shader text they make and each shader's length, or to the render server | `OSMatesGPU/GPURequest.swift`, `VirglDevice.swift`, `OSMatesVirgl/VirglRenderer.swift`, `OSMatesVirtualization/GPUTransport.swift` | the guest | worker, the GPU's device queue and renderer thread | the machine | `virtio-gpu-virgl` |
 | The engine's accelerated virtio-gpu ([ADR-0193](adr/0193-accelerated-gpu-on-the-engine.md)): its PCI transport's chains, copied once and bounded by the request limit before `VirglGPU.receive` decodes them, backing entries mapped from guest RAM alone, replies returned only to chains of the device's current reset, several scanouts and their blobs, copied only from inside the blob, 8-bit or R10G10B10A2, the display event, BAR 2 as the guest places, moves and turns it off, and the host-visible region's pages mapped into the guest's addresses only inside the high PCI window, in the VM's stage 2 pages, the Mac's 16 KiB or the 4 KiB of a Windows guest and of a Linux guest whose machine recorded a driver without blob alignment, where such a driver gets Venus contexts, 64 contexts in all and 32 in the render server, or for a Windows guest 256 and 64 and, where the worker carries DXMT, Direct3D contexts, counted with Venus' against those 64, with one shared zeroed scratch page at each page of BAR 2 the guest faults on where no blob is mapped, and at each page of BAR 2's last place it faults on while the BAR does not decode, until the BAR decodes again, a reset, or any BAR about to decode there; for a Windows guest, BAR 0's 64 MiB as anonymous host memory under the same rules, its transport's registers in BAR 4 of their own, mapped only where BAR 0 decodes inside the high window, with the same scratch page at its last place | `OSMatesHypervisor/AcceleratedVirtioGPU.swift`, `HostVisibleRegion.swift`, `PCI.swift`, `OSMatesGPU/VirglGPU.swift`, `VirglDevice.swift` | the guest | worker, the GPU's device queue, the renderer thread and the vCPU threads for BAR 2 and a Windows guest's BAR 0 | the machine | `virtio-gpu-3d` |
-| Venus' command streams and the shaders in them, decoded by virglrenderer's Venus renderer and compiled by KosmicKrisp for Metal ([ADR-0166](adr/0166-vulkan-through-venus-on-kosmickrisp.md)) | virglrenderer's `src/venus` and KosmicKrisp from OSMates' Mesa fork in `virgl_render_server` | the guest | a process of the render server's, one for each Venus context | that context, the guest's Vulkan program | none: C and C++, in a process without the worker's entitlements, that OSMates does not build for fuzzing; Venus' decoder is upstream's, and virglrenderer's own fuzzers cover vrend, not Venus; KosmicKrisp carries the transform feedback commits of Mesa's open merge request !44928, not yet taken upstream, which handle the guest's transform feedback buffers, counters and byte count draws, and OSMates' own polygon mode commits, not sent upstream, which rewrite the geometry stage of every guest pipeline with `VK_POLYGON_MODE_POINT` and read its cull, depth bias and viewport state through new root table fields; it also carries OSMates' texel buffer offset commits, not sent upstream, which start a guest texel buffer view's Metal texture at the 16-byte boundary below the view, in the guest's own memory, and add the skipped texels, from a new descriptor field, to every shader access with a saturating add, so a negative coordinate stays out of bounds; and OSMates' sparse resource commits, not sent upstream, which map 64 KB tiles of the guest's own memory into its sparse buffers and images only where a bind lies inside both its resource and its memory, and keep freed memory until its last tile unmaps, and its min/max commits, which read the footprint of a guest's min or max sample through nearest samplers of the driver's own; and its tiled resources tier 2 commit, not sent upstream, which gives each guest sparse image a shadow and each sparse buffer a mirror of the driver's own, mapped to a heap of ones where the guest's tiles map memory, and has the guest's shaders read them before sparse reads, stores, atomics and framebuffer reads, with the distance to a buffer's mirror in bits 43 to 47 of its device address; and its linear color attachment and fcanonicalize commits, not sent upstream, which let a guest render into a linear 2D image and flush denormals where its shader's float controls ask; OSMates builds none of them for fuzzing ([ADR-0183](adr/0183-third-party-changes-in-forks.md)) |
-| A Windows guest's Direct3D 9 to 12 calls and the DXBC and DXIL shaders in them, in every Windows machine with 3D, which is on by default: decoded by the Direct3D renderer of OSMates' virglrenderer fork and replayed on DXMT, which compiles the shaders for Metal and maps Direct3D 12 heaps over the guest's shared memory ([ADR-0193](adr/0193-accelerated-gpu-on-the-engine.md)) | the Direct3D renderer of OSMates' virglrenderer fork, its generated decoder, and DXMT, in `virgl_render_server` | the guest | a process of the render server's, one for each Direct3D context | that context, the guest's Direct3D program | none: C and C++, in a process without the worker's entitlements, that OSMates does not build for fuzzing; the decoder is generated from the protocol of the Windows driver package's user-mode driver and bounds each call by what the API and the wire describe, as its authors wrote it, unchanged in the fork; a context's fences of rings 32 to 63 reach its process on a socket of their own, read in fixed records whose ring the process checks; every build carries DXMT, which also calls Metal selectors the SDK's headers lack ([ADR-0087](adr/0087-open-source-notices-and-sbom.md) point 5), with OSMates' commits, not sent upstream, that take the guest's pipeline states, stream output and predication and log what DXMT refuses of them (`befea98`, `5b1102a`, `e2f5a1f`, `e4bd0eb`), that set the shader model, 16-bit shader operations and wave operations the device reports and refuse a program that needs wave operations it lacks (`bd25a1a`, `aa10401`, `6d998c9`, `265923e`, `7a888fb`), that convert wave operations, pixel shader inputs with no interpolation mode, and gathers whose offset or channel the program leaves undef (`265923e`, `a1579bc`, `03c55f6`, `417828e`, `567494c`, `96409b7`), that check each DXIL operation against DXC's declaration of it and the converted program with LLVM's verifier (`46b68fa`, `427fe00`, `0042151`), that keep buffer, atomic, UAV counter and table CBV access inside the buffer or view (`ae21be8`, `427fe00`, `0042151`, `71adb00`), and that send a process's first 200 lines of DXMT's log alone to the system log (`3cf9ffa`), and a Windows guest gets the accelerated GPU only with Direct3D ([ADR-0183](adr/0183-third-party-changes-in-forks.md)) |
-| The render server's answers: a context's creation, a blob's descriptor and kind, a map's cache mode, fence numbers in shared memory, and wakes on each context's fence pipe, whose write end the context's process holds | virglrenderer's `src/proxy` in the worker, `OSMatesVirgl/VirglRenderer.swift`, `OSMatesGPU/VirglDevice.swift`, `RendererThread.swift` | the render server, which the guest's commands may have taken over | worker, the GPU's renderer thread and its watch queue | the machine | none: the proxy is upstream C; the worker's own checks of a map, the descriptor's kind and length, run on every map, and `virtio-gpu-virgl` fuzzes the cache mode; a wake retires only fences the shared memory marks, and wakes merge while the renderer thread is busy |
+| Venus' command streams and the shaders in them, decoded by virglrenderer's Venus renderer and compiled by KosmicKrisp for Metal ([ADR-0166](adr/0166-vulkan-through-venus-on-kosmickrisp.md)) | virglrenderer's `src/venus` and KosmicKrisp from OSMates' Mesa fork in `virgl_render_server` | the guest | a process of the render server's, one for each Venus context | that context, the guest's Vulkan program | none: C and C++, in a process in App Sandbox ([ADR-0254](adr/0254-app-sandbox-for-the-render-server.md)), that OSMates does not build for fuzzing; Venus' decoder is upstream's, the fork checks what commands name around it, up to `7b54d99a`, and virglrenderer's own fuzzers cover vrend, not Venus; KosmicKrisp carries the transform feedback commits of Mesa's open merge request !44928, not yet taken upstream, which handle the guest's transform feedback buffers, counters and byte count draws, and OSMates' own polygon mode commits, not sent upstream, which rewrite the geometry stage of every guest pipeline with `VK_POLYGON_MODE_POINT` and read its cull, depth bias and viewport state through new root table fields; it also carries OSMates' texel buffer offset commits, not sent upstream, which start a guest texel buffer view's Metal texture at the 16-byte boundary below the view, in the guest's own memory, and add the skipped texels, from a new descriptor field, to every shader access with a saturating add, so a negative coordinate stays out of bounds; and OSMates' sparse resource commits, not sent upstream, which map 64 KB tiles of the guest's own memory into its sparse buffers and images only where a bind lies inside both its resource and its memory, and keep freed memory until its last tile unmaps, and its min/max commits, which read the footprint of a guest's min or max sample through nearest samplers of the driver's own; and its tiled resources tier 2 commit, not sent upstream, which gives each guest sparse image a shadow and each sparse buffer a mirror of the driver's own, mapped to a heap of ones where the guest's tiles map memory, and has the guest's shaders read them before sparse reads, stores, atomics and framebuffer reads, with the distance to a buffer's mirror in bits 43 to 47 of its device address; and its linear color attachment and fcanonicalize commits, not sent upstream, which let a guest render into a linear 2D image and flush denormals where its shader's float controls ask; and its commits `a4111e03` to `da81a9ad`, not sent upstream, which hold counts, planes, stages and host memory to the driver's own limits; OSMates builds none of them for fuzzing ([ADR-0183](adr/0183-third-party-changes-in-forks.md)) |
+| A Windows guest's Direct3D 9 to 12 calls and the DXBC and DXIL shaders in them, in every Windows machine with 3D, which is on by default: decoded by the Direct3D renderer of OSMates' virglrenderer fork and replayed on DXMT, which compiles the shaders for Metal and maps Direct3D 12 heaps over the guest's shared memory ([ADR-0193](adr/0193-accelerated-gpu-on-the-engine.md)) | the Direct3D renderer of OSMates' virglrenderer fork, its generated decoder, and DXMT, in `virgl_render_server` | the guest | a process of the render server's, one for each Direct3D context | that context, the guest's Direct3D program | none: C and C++, in a process in App Sandbox ([ADR-0254](adr/0254-app-sandbox-for-the-render-server.md)), that OSMates does not build for fuzzing; the decoder is generated from the protocol of the Windows driver package's user-mode driver and bounds each call by what the API and the wire describe, and the fork checks objects, devices, sizes, mappings, events and rings around it, up to `04e60e56`; a context's fences of rings 32 to 63 reach its process on a socket of their own, read in fixed records whose ring the process checks; every build carries DXMT, which also calls Metal selectors the SDK's headers lack ([ADR-0087](adr/0087-open-source-notices-and-sbom.md) point 5), with OSMates' commits, not sent upstream, that check the guest's arguments, descriptors and shader programs before DXMT uses them, up to `beacd87` ([DXMT's README](../ThirdParty/dxmt/README.md) lists them), and that send a process's first 200 lines of DXMT's log alone to the system log (`3cf9ffa`), and a Windows guest gets the accelerated GPU only with Direct3D ([ADR-0183](adr/0183-third-party-changes-in-forks.md)) |
+| The render server's answers: a context's creation, a blob's descriptor and kind, a map's cache mode, a context's requests for shared memory, fence numbers in shared memory, and wakes on each context's fence pipe, whose write end the context's process holds | virglrenderer's `src/proxy` in the worker, `OSMatesVirgl/VirglRenderer.swift`, `OSMatesGPU/VirglDevice.swift`, `RendererThread.swift` | the render server, which the guest's commands may have taken over | worker, the GPU's renderer thread, its watch queue and the proxy's memory threads | the machine | none: the proxy is C, whose messages, shared memory and deadlines virglrenderer's `tests/test_proxy_context.c` tries with a hostile context ([ADR-0254](adr/0254-app-sandbox-for-the-render-server.md)); the worker's own checks of a map, the descriptor's kind and length, run on every map, and `virtio-gpu-virgl` fuzzes the cache mode; a wake retires only fences the shared memory marks, and wakes merge while the renderer thread is busy |
 | FUSE requests of virtio-fs | `OSMatesFUSE/FUSEServer.swift`, `FUSEProtocol.swift` | the guest | worker, virtio-fs's queue | the machine | `virtio-fs` |
 | PL011, PL031, flash, the generic event device, the battery's registers, the TPM's physical presence region, the PCI host's ECAM and memory window, a root port's configuration space | `OSMatesHypervisor/PL011.swift`, `PL031.swift`, `Flash.swift`, `GenericEventDevice.swift`, `PowerSupply.swift`, `PhysicalPresence.swift`, `PCI.swift`, `PCIExpress.swift` | the guest | worker, vCPU | the machine | `mmio` |
 | fw_cfg's registers and DMA, ramfb's mode, the generation counter's address | `OSMatesHypervisor/FirmwareConfiguration.swift`, `Ramfb.swift`, `GenerationCounter.swift` | the guest | worker, vCPU | the machine | `fw-cfg` |
@@ -1360,81 +1389,87 @@ These input surfaces have no fuzz target. The list includes features not yet imp
   context: memory of that guest's own surfaces, of the size vrend made, which Venus imports no larger than the file
   is. Any other run does neither, as before.
 - Venus' render server runs a guest's Vulkan commands through virglrenderer's decoder and KosmicKrisp's shader
-  compiler, C and C++ that read what the guest sends, in processes of their own, without the worker's entitlements but
-  without App Sandbox: a fault there reads and writes the person's files and reaches the network. App Sandbox needs a
-  change that names virglrenderer's shared memory under an application group, and a program of the contexts' own with
-  the inherit entitlement. The Vulkan memory a guest's programs allocate is the Mac's, unbounded by OSMates: the
-  device's limits count only what is mapped into the guest, and the worker's budget reads no other process
-  ([ADR-0166](adr/0166-vulkan-through-venus-on-kosmickrisp.md)). KosmicKrisp is built from OSMates' Mesa fork, with
-  the transform feedback commits of Mesa's open merge request !44928, not yet taken upstream. They handle the guest's
-  transform feedback buffers, counters and byte count draws. The fork also carries OSMates' own polygon mode commits,
-  not sent upstream. They rewrite the geometry stage of every guest pipeline with `VK_POLYGON_MODE_POINT`, adding a
-  passthrough geometry shader where the guest has none, and read its cull, depth bias and viewport state through new
-  root table fields. The fork also carries OSMates' texel buffer offset commits, not sent upstream. A guest texel
-  buffer view's Metal texture starts at the 16-byte boundary below the view, in the guest's own memory, and every
-  texel buffer access in the guest's shaders adds the skipped texels from a new descriptor field with a saturating
-  add, so a negative coordinate stays out of bounds. The fork also carries OSMates' sparse resource and min/max
-  commits, not sent upstream. A guest's sparse binds have the context's Metal command queue map 64 KB tiles of a heap
-  into the guest's sparse buffers and images. A bind's heap is that of memory the same context allocated; memory the
-  driver imported, as the guest's host-visible and exported memory is in the render server, binds as unbound. Metal
-  leaves staying inside a resource and its heap to the caller, so the driver drops a bind that does not start on a
-  tile, reaches past its buffer's or image's memory or past its own memory, or names a layer or level the image
-  lacks; a probe with such binds finds them dropped and Metal's validation layer silent. Each mapped tile holds a
-  reference on its memory, so memory the guest frees stays allocated, and resident, until its last tile unmaps or its
-  resource goes; a freed heap is released only after the unmaps are queued. A 3D image's tail takes as many heap tiles
-  as its levels take in a heap with GPU-optimized contents, which is what probes found Metal to use, and maps from the
-  guest's memory only when bound whole to that many consecutive tiles of it; bound in pieces, it maps from a heap the
-  driver makes for the image. Unbound tiles read as zero, and a write to one is dropped; Metal keeps it in its caches
-  until a resource alias barrier, so the tier 2 commit has the guest's shaders check a shadow or mirror the driver
-  maps to a heap of ones before each store, atomic and framebuffer read of a sparse resource. A sparse buffer's device
-  address carries the distance to its mirror in bits 43 to 47; a guest that sets those bits in an address of its own
-  makes a store read one word at that distance first, which a guest's shader can already do through any device
-  address, so the tag gives it no reach it lacked. A min or max sample reads the texels of its footprint through
-  two more samplers the driver makes from the guest's, nearest and with its address modes and borders. Its linear
-  color attachment and fcanonicalize commits, not sent upstream, let a guest render into a linear 2D image and flush
-  denormals where its shader's float controls ask. OSMates builds none of these commits for fuzzing
+  compiler, C and C++ that read what the guest sends, in processes of their own in App Sandbox. The virglrenderer fork
+  checks the counts, indices, offsets, sizes and subresources of the guest's commands against the objects and limits
+  they name before the driver sees them, up to `7b54d99a`, and a command that doesn't fit ends its context. A guest
+  that drives a fault there into code execution has what the sandbox leaves: the login keychain's file, encrypted as it
+  is, securityd, windows on the screen, the pasteboard, opening a URL or an app, the GPU's driver and Metal's compiler
+  service, an end to its machine's other contexts, and the caches that every machine's contexts share, where it can
+  leave entries for another machine's ([ADR-0254](adr/0254-app-sandbox-for-the-render-server.md)). The memory of a
+  guest's Vulkan and Direct3D programs is bounded for all of them together, by what the guest and macOS leave of the
+  Mac's or half of it, so one program can have another ended.
+- KosmicKrisp, in the same processes, is built from OSMates' Mesa fork, with the transform feedback commits of Mesa's
+  open merge request !44928, not yet taken upstream. They handle the guest's transform feedback buffers, counters and
+  byte count draws. The fork also carries OSMates' own polygon mode commits, not sent upstream. They rewrite the
+  geometry stage of every guest pipeline with `VK_POLYGON_MODE_POINT`, adding a passthrough geometry shader where the
+  guest has none, and read its cull, depth bias and viewport state through new root table fields. The fork also carries
+  OSMates' texel buffer offset commits, not sent upstream. A guest texel buffer view's Metal texture starts at the
+  16-byte boundary below the view, in the guest's own memory, and every texel buffer access in the guest's shaders adds
+  the skipped texels from a new descriptor field with a saturating add, so a negative coordinate stays out of bounds.
+  The fork also carries OSMates' sparse resource and min/max commits, not sent upstream. A guest's sparse binds have
+  the context's Metal command queue map 64 KB tiles of a heap into the guest's sparse buffers and images. A bind's heap
+  is that of memory the same context allocated; memory the driver imported, as the guest's host-visible and exported
+  memory is in the render server, binds as unbound. Metal leaves staying inside a resource and its heap to the caller,
+  so the driver drops a bind that does not start on a tile, reaches past its buffer's or image's memory or past its own
+  memory, or names a layer or level the image lacks; a probe with such binds finds them dropped and Metal's validation
+  layer silent. Each mapped tile holds a reference on its memory, so memory the guest frees stays allocated, and
+  resident, until its last tile unmaps or its resource goes; a freed heap is released only after the unmaps are queued.
+  A 3D image's tail takes as many heap tiles as its levels take in a heap with GPU-optimized contents, which is what
+  probes found Metal to use, and maps from the guest's memory only when bound whole to that many consecutive tiles of
+  it; bound in pieces, it maps from a heap the driver makes for the image. Unbound tiles read as zero, and a write to
+  one is dropped; Metal keeps it in its caches until a resource alias barrier, so the tier 2 commit has the guest's
+  shaders check a shadow or mirror the driver maps to a heap of ones before each store, atomic and framebuffer read of
+  a sparse resource. A sparse buffer's device address carries the distance to its mirror in bits 43 to 47; a guest that
+  sets those bits in an address of its own makes a store read one word at that distance first, which a guest's shader
+  can already do through any device address, so the tag gives it no reach it lacked. A min or max sample reads the
+  texels of its footprint through two more samplers the driver makes from the guest's, nearest and with its address
+  modes and borders. Its linear color attachment and fcanonicalize commits, not sent upstream, let a guest render into
+  a linear 2D image and flush denormals where its shader's float controls ask. Its commits `a4111e03` to `da81a9ad`,
+  not sent upstream either, hold query slots, clears, sampler planes, mip levels, pipeline stages and imported host
+  memory to the driver's own tables and limits. OSMates builds none of these commits for fuzzing
   ([ADR-0183](adr/0183-third-party-changes-in-forks.md)).
 - For a Windows guest with 3D, which every Windows machine on the engine has unless the person turns it off, the render
   server also runs the guest's Direct3D calls, in a process for each Direct3D context, under the terms of Venus' above:
   the Direct3D renderer of OSMates' virglrenderer fork decodes them with a decoder generated from the protocol of the
   signed Windows 3D package's user-mode driver, and DXMT replays them on Metal and compiles their DXBC and DXIL shaders
-  for it, C and C++ that OSMates builds none of for fuzzing. The decoder's bounds are its authors', unchanged in the
-  fork. Rings 32 to 63 of such a context send their fences on a socket of their own to a thread of the context's
-  process, which reads fixed records and checks each ring. Every build carries DXMT, built from OSMates' fork with LLVM
-  15's libraries, which also calls Metal selectors the SDK's headers lack, the one exception to public API alone
-  ([ADR-0087](adr/0087-open-source-notices-and-sbom.md) point 5). DXMT's Direct3D 12 is upstream's unreleased code with
-  its DXIL shader converter, and every such guest reaches it, Direct3D 9 through it too: a context's process binds its
-  entry points whenever the bundled DXMT exports `D3D12CreateDevice`, and maps windows of the guest's shared memory as
-  Direct3D 12 heaps, whose placed buffers the GPU reads and writes while the guest can change them, as a Direct3D 12
-  program's upload and readback heaps are. The fork also carries OSMates' commits, not sent upstream, that take what the
-  guest sends: `befea98` builds a vertex shader's input layout without its input signature when no element reads one,
-  `5b1102a` takes empty stream output targets and predication turned off as no-ops instead of aborting, `e2f5a1f` and
-  `e4bd0eb` log a refused pipeline state's description and its shader container's header, `bd25a1a`, `aa10401`,
-  `6d998c9` and `265923e` change what the device reports and the guest's runtime checks, no 16-bit shader operations,
-  shader model 6.2 and wave operations of 32 lanes, whose programs then reach DXIL's converter. `265923e` has the
-  converter translate wave operations to Metal's SIMD-group functions, `a1579bc` wraps a lane index past the wave,
-  `7a888fb` refuses a program that needs them where the device has none, `03c55f6` takes a pixel shader input with no
-  interpolation mode, `417828e` and `567494c` give 0 for the parts of a gather's offset a program leaves undef,
-  `567494c` and `96409b7` take Gather's channel only as an immediate from 0 to 3, `ae21be8` keeps raw buffer access and
-  buffer atomics inside the view, `46b68fa` checks operand counts in the converter's resource scan too, `427fe00` checks
-  each DXIL operation's operand count and types against DXC's declaration of it before the converter reads them, runs
-  LLVM's verifier on the converted program and makes each buffer view within its buffer when it is created, `0042151`
-  takes a UAV counter only inside a buffer and on its alignment and runs the verifier before DXMT links its own code
-  into a program, and `71adb00` gives a counter left out the count 0 without an atomic and bounds a table CBV's reads by
-  its whole rows, set when the view is made. A program's buffer access is GPU memory at an address the program computes:
-  loads, stores and atomics through a table view are checked against the view's length, which never runs past its
-  buffer, so past its end a load gives 0 and a store or atomic changes nothing. A CBV's address is the guest's own GPU
-  virtual address, which DXMT does not check against any buffer: a table CBV's reads stop at its size and give 0 past
-  it, and a root CBV, like every root descriptor, has no length, as Direct3D 12 leaves it, nor has a Direct3D 11
-  constant buffer, which DXMT binds without its size, so an access through one reaches whatever GPU memory of the
-  context's process lies at that address, other placed resources and DXMT's own allocations included. The shaders the
-  converter makes go to Apple's Metal compiler service, which a program can crash, as a gather with an undef offset did;
-  the service restarts and DXMT fails that pipeline. `c93d9b7` is the heap import and `d9fa19c` the shared committed
-  textures. DXMT's log goes to the system log, a context's process's first 200 lines with the fork's `3cf9ffa`, so a
-  guest that makes DXMT fail in a loop gets 200 lines in for each context it opens. Since this reaches every Windows
-  guest by default, a guest that drives that decoder, DXMT or its DXIL converter into a fault gains the render server's
-  process: the person's account without the worker's entitlements, as with Venus
-  ([ADR-0193](adr/0193-accelerated-gpu-on-the-engine.md)).
+  for it, C and C++ that OSMates builds none of for fuzzing. A context's rings decode at once, each on a thread of its
+  own, into one DXMT device.
+  - The renderer's checks around the decoder (the fork's commits up to `04e60e56`): an object is called only through an
+    interface it answers to, with objects of its own device, by rings that take the same locks for a command list, its
+    allocator and a Direct3D 11 context, and it lasts until the commands that looked it up end. An update's payload and
+    box are held to the subresource. A map goes only through the renderer's own map command, through a context of the
+    resource's device, copies no more than the backend mapped, and ends with its resource. Shared memory stays while a
+    stream, a poll or a shared handle uses it. An event must be one the context registered, a command waits for other
+    rings' objects for at most a second in all, and a ring that stops ends its waits.
+  - DXMT's checks (the fork's commits up to `beacd87`): a CPU descriptor handle is a number the device gives out, the
+    slot of a live heap, that heap's generation, an index and a type, looked up in the device's table at each use.
+    Indexes, counts, offsets, boxes, formats, enums, sample counts and blobs are checked against the object they
+    address, in 64 bits, and a call that fails is refused or left out and logged. A command list holds what it records
+    until its allocator is reset, an allocator records at most 256 MB between resets, and memory Metal doesn't give is
+    `E_OUTOFMEMORY`. A call DXMT has nothing for is left out and counted.
+  - Shader programs: DXBC is read only inside its chunk, with the registers, thread counts and control flow it declares
+    checked, and held to 65,536 instructions. DXIL is read as bitcode alone, must pass LLVM's verifier and use only the
+    types and operations DXC declares, and the converted program passes the verifier again before DXMT links its own
+    code into it. The bitcode reader and the verifier are LLVM's C++. What the conversion of a program takes in memory
+    counts toward the machine's limit ([ADR-0254](adr/0254-app-sandbox-for-the-render-server.md)), which is what bounds
+    it. Metal's compiler service compiles the result; a program can crash it, the service restarts and DXMT fails that
+    pipeline.
+  - What stays the guest's: GPU descriptor handles, root descriptors, indirect arguments and the addresses a query
+    resolve or an immediate write names are the GPU's own addresses, and placed buffers are guest memory the GPU reads
+    and writes while the guest can change them, as a Direct3D 12 program's upload and readback heaps are. A table
+    view's loads, stores and atomics stop at the view's length, which never runs past its buffer, and a table CBV's
+    reads at its size. A root descriptor has no length, as Direct3D 12 leaves it, nor has a Direct3D 11 constant
+    buffer, which DXMT binds without its size, so a program's access through one reaches whatever GPU memory of the
+    context's process lies at that address, other placed resources and DXMT's own allocations included.
+  - DXMT's Direct3D 12 is upstream's unreleased code, and every such guest reaches it, Direct3D 9 through it too. Every
+    build carries DXMT, built from OSMates' fork with LLVM 15's libraries, which also calls Metal selectors the SDK's
+    headers lack, the one exception to public API alone ([ADR-0087](adr/0087-open-source-notices-and-sbom.md) point 5).
+    Its log goes to the system log, a process's first 200 lines (`3cf9ffa`), so a guest that makes DXMT fail in a loop
+    gets 200 lines in for each context it opens. Rings 32 to 63 of a context send their fences on a socket of their own
+    to a thread of the context's process, which reads fixed records and checks each ring.
+  - Since this reaches every Windows guest by default, a guest that drives that decoder, DXMT, its shader converter or
+    LLVM into a fault gains the render server's process in App Sandbox, as with Venus
+    ([ADR-0254](adr/0254-app-sandbox-for-the-render-server.md)).
 - Enhanced Security's runtime protections in the app, osmatesd, the worker, the command line and the remote helper
   are guard objects, a hardened heap, a read-only loader and checks of loaded libraries and Mach messages. Memory
   tagging runs only on an M5 or later, and in soft mode, which reports a tag fault and goes on. Only osmatesd, the

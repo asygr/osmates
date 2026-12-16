@@ -261,3 +261,4 @@ and 0137 to 0140 were never used.
 | 0251 | [OSMates doesn't install Microsoft's Compatibility Pack, whose Vulkan driver crashes in a Windows machine](0251-windows-compatibility-pack-left-to-the-person.md) | accepted |
 | 0252 | [The engine's EDID gives each guest display driver its 120 Hz: Linux in DisplayID 1.3 past a detailed timing, and the Windows 3D driver the Mac screen's rate alone](0252-120-hz-for-each-guest-display-driver.md) | accepted |
 | 0253 | [A real-time thread wakes the engine's vCPUs on time for their timers](0253-timer-wake-for-vcpus.md) | accepted |
+| 0254 | [The render server and its contexts' processes run in App Sandbox, from a bundle of their own, on shared memory the worker makes](0254-app-sandbox-for-the-render-server.md) | accepted |

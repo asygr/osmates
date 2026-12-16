@@ -868,6 +868,7 @@ final class VirtualizationMachine: NSObject, RunningMachine {
     }
 
     func stop() async throws {
+        accelerated?.gpu.endProcesses()
         do {
             try await virtualMachine.stop()
         } catch {

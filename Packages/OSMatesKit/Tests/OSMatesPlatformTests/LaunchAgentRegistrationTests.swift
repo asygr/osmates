@@ -99,22 +99,15 @@ import Testing
         #expect(LaunchAgentRegistration.hasPropertyList(plist, in: app))
     }
 
-    // HFS+, which hdiutil makes from a folder: diskutil makes APFS, and macOS keeps each APFS container a disk image
-    // brings in the kernel after its eject, until the Mac restarts.
+    // HFS+, which makehybrid writes without the mount `create -srcfolder` copies through: diskutil makes APFS, and macOS
+    // keeps each APFS container a disk image brings in the kernel after its eject, until the Mac restarts.
     enum DiskImage {
         static func withMounted(_ body: (URL) throws -> Void) async throws {
+            let image = try await HybridImage.make(
+                ["OSMates.app/Contents/PkgInfo": Data("OSMates".utf8)], format: ["-hfs"], pathExtension: "dmg")
             let folder = FileManager.default.temporaryDirectory.appending(path: "osmates-volume-\(UUID().uuidString)")
-            let contents = folder.appending(path: "source/OSMates.app/Contents")
-            try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             defer { try? FileManager.default.removeItem(at: folder) }
-            try Data("OSMates".utf8).write(to: contents.appending(path: "PkgInfo"))
-            let image = folder.appending(path: "image.dmg")
-            try await run(
-                "/usr/bin/hdiutil",
-                [
-                    "create", "-quiet", "-srcfolder", folder.appending(path: "source").path, "-fs", "HFS+",
-                    "-volname", "OSMatesTest", image.path,
-                ])
             let mount = try PrivateMountPoint(in: folder)
             try await run(
                 "/usr/sbin/diskutil",

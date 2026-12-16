@@ -170,3 +170,10 @@ date: 2026-11-11
 - Amended by [ADR-0221](0221-current-and-previous-macos.md)'s amendment of 2026-12-04: no Mac on 26 is kept, so the
   helpers' launch as `arm64e` and the entitlements as 26.4 applies them stay on the release's unverified list until
   testers on 26.4 report them.
+- On 2026-12-16, [ADR-0254](0254-app-sandbox-for-the-render-server.md) amends point 5, the consequence on the render
+  server and the alternative "Signing the render server in a build phase of the worker". The render server runs in App
+  Sandbox and goes without Enhanced Security. Its contexts' program, which runs what a guest sends, has to inherit the
+  sandbox, and macOS ends a program with `com.apple.security.inherit` and any `hardened-process` key as it starts. The
+  server, which reads only the worker's requests, goes without too, so both claim exactly what Apple documents for the
+  sandbox. A build phase of the worker signs both with the bundle they need, which `build-virgl.sh` can't make, as the
+  bundle holds DXMT too.
