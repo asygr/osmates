@@ -196,8 +196,8 @@ machine's details, `vm info`, `vm_info` and the error's text, with no notice in 
 14. **Host.** `-32011` with exactly that data is `ServiceError.guestAccessibilityNotAllowed`, which tells the person
     where to allow OSMates Agent and that clones keep it; other data closes the connection. It names the pane the
     guest's macOS shows, `MacAccessibilityPane`, from the version the guest's agent names: System Settings > Privacy &
-    Security > Device Control and Data Access from macOS 27, Accessibility before, and both while the version is not
-    known. The agent's error does not carry it, so the host's read and action ask the guest's info once they meet
+    Security > System & App Protection Override from macOS 27.3, Device Control and Data Access in 27.0 to 27.2,
+    Accessibility before, and all three while the version is not known. The agent's error does not carry it, so the host's read and action ask the guest's info once they meet
     it. `session/state` says whether it is allowed, read live from the helper within a second, and `vm info`,
     `vm_info` and the machine's details show it for a macOS guest, naming the same pane. The domain takes the two
     roles.
@@ -205,7 +205,7 @@ machine's details, `vm info`, `vm_info` and the error's text, with no notice in 
     request to the person. No tool, flag or setting is added.
 16. **Suite.** `IntegrationTests.MacOS` has the step `elements`. It allows OSMates Agent through the screen as a
     person, in the pane of the guest's version, and knows the request by OSMates Agent with "would like to control
-    this" or the title Device Control and Data Access. It reads Finder's and System Settings' trees against OCR, sets
+    this" or the title of that pane. It reads Finder's and System Settings' trees against OCR, sets
     System Settings' search field and reads it back, invokes a sidebar row and checks a closed window's ref is stale.
     The update step installs a variant signed the same way after the grant, and its helper is allowed; the reinstalled
     package is too. The lock step answers locked, the resize step checks boxes, and a clone of the stopped machine is
@@ -329,3 +329,7 @@ machine's details, `vm info`, `vm_info` and the error's text, with no notice in 
   for Screen & System Audio Recording once in its life when the program finds it not allowed, never at login.
 - Amended by [ADR-0221](0221-current-and-previous-macos.md) (2026-12-03): the worker names the Mac's own pane by the
   Mac's macOS, Accessibility before macOS 27 and Device Control and Data Access from it.
+- Points 14 and 16 are amended on 2026-12-16: macOS 27.3 splits Device Control and Data Access into System & App
+  Protection Override, where apps that control other apps go, and Accessibility, which keeps only assistive apps with
+  Apple's designation. The guest's pane and the worker's alert name System & App Protection Override from 27.3. This
+  comes from reports of 27.3's release and its betas; no 27.3 guest or Mac was tried.

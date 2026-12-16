@@ -819,27 +819,14 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         case .explain:
             let alert = NSAlert()
             alert.messageText = String(localized: "Let OSMates control this Mac’s interface?")
-            // macOS 27 renamed the pane (ADR-0081, ADR-0221).
-            alert.informativeText =
-                switch MacAccessibilityPane(host: SystemHostFacts.macOS) {
-                case .deviceControlAndDataAccess:
-                    String(
-                        localized: """
-                            macOS lists this under Device Control and Data Access. OSMates then turns off the Mac’s \
-                            shortcuts, such as ⌘Space and Mission Control, while a machine’s window holds the \
-                            keyboard. Any app allowed here can press buttons and type in other apps. Machines on the \
-                            OSMates engine run their devices inside OSMates, so a guest that broke out of them would \
-                            get the same control.
-                            """)
-                case .accessibility:
-                    String(
-                        localized: """
-                            macOS lists this under Accessibility. OSMates then turns off the Mac’s shortcuts, such as \
-                            ⌘Space and Mission Control, while a machine’s window holds the keyboard. Any app allowed \
-                            here can press buttons and type in other apps. Machines on the OSMates engine run their \
-                            devices inside OSMates, so a guest that broke out of them would get the same control.
-                            """)
-                }
+            alert.informativeText = String(
+                localized: """
+                    macOS lists this under \(MacAccessibilityPane(host: SystemHostFacts.macOS).rawValue). OSMates then \
+                    turns off the Mac’s shortcuts, such as ⌘Space and Mission Control, while a machine’s window holds \
+                    the keyboard. Any app allowed here can press buttons and type in other apps. Machines on the \
+                    OSMates engine run their devices inside OSMates, so a guest that broke out of them would get the \
+                    same control.
+                    """)
             alert.addButton(withTitle: String(localized: "Continue"))
             alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"
             alert.beginSheetModal(for: machineWindow) { [weak self] response in
@@ -848,19 +835,10 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
                 self?.systemShortcuts.askForTrust()
             }
         case .openSettings:
-            let steps =
-                switch MacAccessibilityPane(host: SystemHostFacts.macOS) {
-                case .deviceControlAndDataAccess:
-                    String(
-                        localized:
-                            "Open System Settings > Privacy & Security > Device Control and Data Access, turn on OSMates, then click the machine’s window."
-                    )
-                case .accessibility:
-                    String(
-                        localized:
-                            "Open System Settings > Privacy & Security > Accessibility, turn on OSMates, then click the machine’s window."
-                    )
-                }
+            let steps = String(
+                localized:
+                    "Open \(MacAccessibilityPane(host: SystemHostFacts.macOS).path), turn on OSMates, then click the machine’s window."
+            )
             alert(String(localized: "Turn on OSMates in System Settings"), steps)
         }
     }

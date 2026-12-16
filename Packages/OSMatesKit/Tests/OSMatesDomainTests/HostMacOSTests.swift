@@ -107,6 +107,7 @@ import Testing
         #expect(MacAccessibilityPane(host: Self.floor) == .accessibility)
         #expect(MacAccessibilityPane(host: Self.macOS266) == .accessibility)
         #expect(MacAccessibilityPane(host: Self.macOS27) == .deviceControlAndDataAccess)
+        #expect(MacAccessibilityPane(host: HostMacOS(MacOSVersion(27, 3))) == .systemAndAppProtectionOverride)
     }
 }
 

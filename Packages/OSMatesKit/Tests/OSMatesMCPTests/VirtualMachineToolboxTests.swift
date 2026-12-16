@@ -817,8 +817,8 @@ import Testing
             older.contains("in the machine's System Settings > Privacy & Security > Accessibility."), "\(older)")
         #expect(
             unknown.contains(
-                "in the machine's System Settings > Privacy & Security > Device Control and Data Access (Accessibility "
-                    + "before macOS 27)."), "\(unknown)")
+                "in the machine's System Settings > Privacy & Security > System & App Protection Override (Device "
+                    + "Control and Data Access in macOS 27 to 27.2, Accessibility before)."), "\(unknown)")
         #expect(allowed.contains("Accessibility: allowed."), "\(allowed)")
         #expect(!windows.contains("Accessibility"), "\(windows)")
         #expect(notAllowed.contains("Screen: <guest-data>me</guest-data> is signed in"))

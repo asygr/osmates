@@ -213,9 +213,9 @@ the machine is paused (only the engine was seen).
   [ADR-0074](0074-input-lifetime-and-background-windows.md): the runner
   books each key and button by its caller, and what only a caller holds goes up when its session with osmatesd
   ends; a pause and osmatesd's end leave what only the window holds to capture's end.
-- Point 8 is amended by [ADR-0081](0081-macos-accessibility-tree.md): later picks name System Settings >
-  Privacy & Security > Device Control and Data Access, the list's name from macOS 27, which every host OSMates
-  runs on has.
+- Point 8 is amended by [ADR-0081](0081-macos-accessibility-tree.md): later picks name the list in System Settings >
+  Privacy & Security that the Mac's macOS shows: Accessibility before macOS 27, Device Control and Data Access in 27.0
+  to 27.2, System & App Protection Override from 27.3.
 - Decision 2 is amended by
   [ADR-0113](0113-precise-scrolling-and-relative-pointer-capture.md): in
   Mac Style a lone Control waits for the next event, and Control-click is the secondary click; ⌃⌘P is Machine

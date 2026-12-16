@@ -282,8 +282,8 @@ import Testing
                 "System Settings > Privacy & Security > Accessibility, by turning on OSMates Agent."))
         #expect(
             ServiceError.guestAccessibilityNotAllowed(nil).description.contains(
-                "System Settings > Privacy & Security > Device Control and Data Access (Accessibility before macOS "
-                    + "27), by"))
+                "System Settings > Privacy & Security > System & App Protection Override (Device Control and Data "
+                    + "Access in macOS 27 to 27.2, Accessibility before), by"))
     }
 
     // Only exactly {"permission": "accessibility"} is the permission's error (ADR-0081 point 14).
