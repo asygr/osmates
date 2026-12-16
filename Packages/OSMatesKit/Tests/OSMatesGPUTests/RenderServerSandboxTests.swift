@@ -82,7 +82,12 @@ struct RenderServerSandboxTests {
         #expect(attempts.writeCache == 0, "the server's container has its cache")
         #expect(attempts.startProgram == EAGAIN, "no process past the context's own")
         #expect(attempts.lockMemory == EAGAIN, "no page it keeps in memory")
-        #expect(attempts.openFiles == 8192, "room for a Vulkan device's 4096 allocations")
+        var most: Int32 = 0
+        var length = MemoryLayout<Int32>.size
+        sysctlbyname("kern.maxfiles", &most, &length, nil, 0)
+        #expect(
+            attempts.openFiles == min(8192, most / 4),
+            "room for a Vulkan device's 4096 allocations, in the quarter of the Mac's \(most) files the contexts share")
         #expect(attempts.fileSize == 1024)
     }
 
