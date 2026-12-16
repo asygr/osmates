@@ -133,6 +133,8 @@
     <true/>
     <key>SURequireSignedFeed</key>
     <true/>
+    <key>SUAllowsPackageUpdates</key>
+    <false/>
     <key>SUEnableAutomaticChecks</key>
     <true/>
     <key>OSMatesReleaseChannel</key>

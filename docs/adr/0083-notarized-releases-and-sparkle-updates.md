@@ -65,12 +65,12 @@ builds and publishes, with repository secrets while the repository is private.
    would change the image. If `IntegrationTests.ReleaseInstall` finds a copied app refused offline, the app is
    notarized and stapled before the image is made, and this point says so. The same image is the first download and
    Sparkle's update.
-5. **Sparkle.** Sparkle 2.10.0, pinned exactly, as a package of the app target only. `OSMates/Info.plist` has
+5. **Sparkle.** Sparkle 2.11.0, pinned exactly, as a package of the app target only. `OSMates/Info.plist` has
    `SUFeedURL` from the build setting `OSMATES_FEED_URL`, `SUPublicEDKey` from the build setting
-   `SPARKLE_PUBLIC_ED_KEY`, `SUVerifyUpdateBeforeExtraction`, `SURequireSignedFeed` and `SUEnableAutomaticChecks`.
-   Only `scripts/release/release.sh` sets the settings, the key to the public key it holds and the feed to
-   `make release`'s, and an app without both never starts its updater: every other build, in
-   Debug or Release, Xcode's Profile action too, runs from a build folder, which a person updates by building. Sparkle's
+   `SPARKLE_PUBLIC_ED_KEY`, `SUVerifyUpdateBeforeExtraction`, `SURequireSignedFeed`, `SUAllowsPackageUpdates` off and
+   `SUEnableAutomaticChecks`. Only `scripts/release/release.sh` sets the settings, the key to the public key it holds
+   and the feed to `make release`'s, and an app without both never starts its updater: every other build, in Debug or
+   Release, Xcode's Profile action too, runs from a build folder, which a person updates by building. Sparkle's
    `LICENSE`, with the licenses of the code it carries, such as bsdiff's, which a binary has to reproduce, is in
    `ThirdParty/sparkle`, and the app carries it as `Resources/Licenses/Sparkle/LICENSE`. The updater starts once a launch
    with windows ends its first read of the edition, told or not, so `--register-daemon` and `--unregister-daemon` are
@@ -148,7 +148,7 @@ builds and publishes, with repository secrets while the repository is private.
   copy Gatekeeper translocated, it asks to be moved first.
 - A release needs the team's Developer ID Application and Installer identities, a team API key for `notarytool`, the
   EdDSA key and the two Developer ID provisioning profiles, as secrets of the environment `release`. After a lost EdDSA
-  key, Sparkle 2.10.0 refuses a feed signed with a new one for 20 days from the first failed check (its default
+  key, Sparkle refuses a feed signed with a new one for 20 days from the first failed check (its default
   `SUSignedFeedFailureExpirationInterval`, which the app does not set). Then it offers the update without automatic
   install or release notes, and takes the disk image only because it carries the team's Developer ID signature
   (point 4), which `SUVerifyUpdateBeforeExtraction` falls back on for a full update.
@@ -224,10 +224,9 @@ builds and publishes, with repository secrets while the repository is private.
 - Points 3 and 8 are amended by [ADR-0126](0126-optional-crash-reports-and-usage-statistics.md): `make release` builds the app with `OSMatesReportsURL`, checks it in the
   built app as it checks Sparkle's keys, and fails when `osmatesd`, `osmates` or the worker carries
   `OSMatesReports`.
-- [ADR-0083](0083-notarized-releases-and-sparkle-updates.md): Point 5 is amended on 2026-11-02: Sparkle 2.10.1, pinned exactly, for its fix of an update
-  that installed before the app quit when the app's path was NFC-encoded (sparkle-project/Sparkle#2943). Its
-  `LICENSE` is unchanged; `Package.resolved` pins the tag's commit `ab7d7129`, whose `Package.swift` names the
-  archive's SHA-256.
+- Point 5 is amended on 2026-12-16: Sparkle 2.11.0, pinned exactly, with `SUAllowsPackageUpdates` off, since OSMates
+  updates from a disk image only and Sparkle can't tell the version of a package. `make release` checks the key in the
+  built app.
 - Points 3, 5, 6, 7 and 8 are amended in place by [ADR-0154](0154-beta-updates-and-release-announcements.md) (2026-11-05): `SUFeedURL` is the build setting
   `OSMATES_FEED_URL`, which only `make release` sets, and the release checks the built app against it (3, 5); an app
   without a feed never starts its updater, a beta's requests carry its Mac's token in `OSMates-Beta-Token`, set before

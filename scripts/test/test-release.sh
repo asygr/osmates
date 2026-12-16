@@ -98,12 +98,15 @@ app="$WORK/OSMates.app"
 mkdir -p "$app/Contents"
 key="$(sed -n 's/^SPARKLE_PUBLIC_ED_KEY=//p' "$SCRIPTS/../release/release.sh")"
 for setting in "SUPublicEDKey string $key" "SUFeedURL string $FEED" \
-    "SUVerifyUpdateBeforeExtraction bool true" "SURequireSignedFeed bool true"; do
+    "SUVerifyUpdateBeforeExtraction bool true" "SURequireSignedFeed bool true" \
+    "SUAllowsPackageUpdates bool false"; do
     read -r name type value <<<"$setting"
     /usr/libexec/PlistBuddy -c "Add :$name $type $value" "$app/Contents/Info.plist" >/dev/null
 done
 takes "$DOWNLOADS" "" check_sparkle "$app"
 takes "$DOWNLOADS" beta check_sparkle "$app"
+/usr/libexec/PlistBuddy -c "Set :SUAllowsPackageUpdates true" "$app/Contents/Info.plist"
+refuses "SUAllowsPackageUpdates is 'true', not 'false'" "$DOWNLOADS" "" check_sparkle "$app"
 /usr/libexec/PlistBuddy -c "Set :SUFeedURL https://osmates.com/beta/appcast.xml" "$app/Contents/Info.plist"
 refuses "SUFeedURL is 'https://osmates.com/beta/appcast.xml', not '$FEED'" "$DOWNLOADS" beta check_sparkle "$app"
 
