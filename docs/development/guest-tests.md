@@ -572,7 +572,7 @@ every Direct3D program get no device, the desktop stays black and Windows stops 
 starts. With it the desktop composes on the GPU, and Direct3D 11 programs for ARM64, x64 and x86 get feature level 11_1
 and present at the display's rate. The set offers Direct3D 12 and DXIL too, 0xF7 where a DXMT without Direct3D 12 gives
 0xB6, as the bundled DXMT exports `D3D12CreateDevice`, which the worker reads from its exports without loading it:
-Direct3D 12 programs get feature level 11_1 at most, shader model 6.2 with wave operations, and DXBC and DXIL shaders,
+Direct3D 12 programs get feature level 12_1 from the guest's driver, shader model 6.2 with wave operations, and DXBC and DXIL shaders,
 and Direct3D 9, 8 and 7 and DirectDraw programs run on it through Windows' D3D9On12. The worker's log says "Direct3D
 contexts may use Direct3D 12", or "Direct3D 12 stays off" with the library that exports none. Without `TdrDebugMode`, a
 GPU that stops answering for 4 seconds ends in a reset that the desktop recovers from and the program sees as a removed

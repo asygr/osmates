@@ -21,9 +21,10 @@ OSMates doesn't do ([ADR-0251](../../docs/adr/0251-windows-compatibility-pack-le
   and no Direct3D 12. Upstream's Direct3D 12 is in `main` but not released: the v0.81 notes call it a super alpha with
   no plan to ship it soon. As built here it reports feature level 11_1 at most, shader model 6.2 with wave operations
   of 32 lanes and without 16-bit shader operations, resource binding tier 2 and no tiled resources, and it takes DXBC
-  and DXIL shaders, DXIL through airconv's DXIL converter.
-- Fork: `main` mirrors upstream's `main`. `osmates` is upstream's `main` at `ca4f7fb1865e` plus, in this order, each
-  commit signed. None is for upstream, whose contribution rules refuse code an agent wrote.
+  and DXIL shaders, DXIL through airconv's DXIL converter. A Windows program gets the feature level of the guest's
+  user-mode driver instead, 12_1.
+- Fork: `main` mirrors upstream's `main`. `osmates` has `f9bff574266e` merged in, and adds, in this order, each commit
+  signed. None is for upstream, whose contribution rules refuse code an agent wrote.
   - Another fork of DXMT's native build, taken under DXMT's license with their authors kept, rebased onto
     `ca4f7fb1865e`: `77ae344` builds every Direct3D module into one `libdxmt-native.dylib`, `58e1a7a` shared
     textures and events between processes, `950dc1d` skips draws with no pipeline, `e84be5a` retries a failed
