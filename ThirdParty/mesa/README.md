@@ -168,13 +168,12 @@ opens it from there beside the manifest's folder, in the server's own bundle in 
     - `8940e9f0` vulkan/meta: Blit only the aspects an image has.
     - `a7ecb29e` kk: Make room for the end of the last mip level, for the images of 16 levels Apple10 GPUs take.
     - `d84b1192` kk: Hold host imports to the working set limit. `KK_WORKAROUND_20` covers imported host memory too, and
-      still refuses once textures and pools have passed its limit. An import Metal makes no buffer for is an error.
+      an import Metal makes no buffer for is an error.
     - `6aad6087` vulkan/pipeline: Leave out stages the pipeline can't have. A stage the device lacks is an error, and
       one outside a pipeline library's part is not compiled.
     - `a0bb59a7` vulkan: Give unknown blend values a meaning, as applications leave junk in blend state that is off or
       dynamic.
-    - `da81a9ad` kk: Give formats Metal lacks no pixel format, for a pipeline that names one for an attachment it never
-      draws to.
+    - `da81a9ad` kk: Give formats Metal lacks no pixel format.
 - Tests: Khronos' conformance tests run against the driver on a Mac, as Mesa keeps no tests of its own for
   KosmicKrisp. [Conformance](#conformance) compares the fork with 26.3.0, with `a08142c3`, the pin before polygon
   modes, with `db10c617`, the pin before texel buffer offsets, with `fa3c7b57`, the pin before sparse resources, with

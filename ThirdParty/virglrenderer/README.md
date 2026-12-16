@@ -1,14 +1,14 @@
 # virglrenderer
 
-The renderer of accelerated guests: it runs the VirGL command streams a guest's Mesa sends over virtio-gpu on OpenGL
-ES, which ANGLE provides on Metal, through an EGL display the app owns, and, in its render server, Venus' Vulkan
-commands on KosmicKrisp and a Windows 3D driver's Direct3D 11 commands on DXMT. OSMates builds it from its fork,
+The renderer of accelerated guests: it runs the VirGL command streams a guest's Mesa sends over virtio-gpu on OpenGL ES,
+which ANGLE provides on Metal, through an EGL display the app owns, and, in its render server, Venus' Vulkan commands on
+KosmicKrisp and a Windows 3D driver's Direct3D 11 commands on DXMT. OSMates builds it from its fork,
 <https://github.com/osmates/virglrenderer> ([ADR-0183](../../docs/adr/0183-third-party-changes-in-forks.md)).
 `scripts/build/build-virgl.sh` downloads GitHub's archive of the commit `component.json` names, checks its SHA-256 and
 builds it with Meson, with venus-protocol and [directx-native](../directx-native/README.md)'s headers as its
 subprojects: the library with libepoxy into `CVirgl.xcframework`, the vrend renderer on EGL and the render server's
 proxy, and the render server, `RenderServer/virgl_render_server`, which the worker carries in a bundle of its own,
-`Contents/Helpers/RenderServer.app`, and starts itself, in App Sandbox
+`Contents/Helpers/RenderServer.app`, and `osmatesd` starts for it, in App Sandbox
 ([ADR-0254](../../docs/adr/0254-app-sandbox-for-the-render-server.md)). The DRM native-context renderers, video, tests
 and tracing are off. The library's prefix is `/var/empty`, so the render server path it would fork and exec when the
 worker handed it none names nothing. Each Direct3D context's process opens [DXMT](../dxmt/README.md),

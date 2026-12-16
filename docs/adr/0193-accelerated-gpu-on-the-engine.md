@@ -753,8 +753,7 @@ date: 2026-11-12
   - A call past a limit is refused or left out, not clamped, and the context goes on, as Windows' runtime does with a
     wrong call. An allocator holds 256 MB of commands and arguments between resets, where Windows has no fixed limit;
     past it `Close` gives `E_OUTOFMEMORY`.
-  - `ExecuteIndirect` takes 131,072 commands at most in one call. Metal's driver sizes an indirect command buffer in 32
-    bits, which 3.7 million draws pass, and the limit leaves room below it.
+  - `ExecuteIndirect` takes 131,072 commands at most in one call, well below what Metal's indirect command buffers hold.
   - DXMT's Direct3D 12 also gets what games use and it lacked: bundles, resolves of regions, copies between formats of
     one texel size, an answer for every feature query, and buffers placed over each other.
   - DXMT's `tests/native` and the fork's neptune suites cover each case.
