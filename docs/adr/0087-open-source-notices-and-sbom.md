@@ -11,7 +11,7 @@ OSMates carries other projects' work in five ways:
 
 | How | What |
 | --- | --- |
-| Linked into OSMates | OpenSSL 3.5.9's libcrypto and libtpms 0.10.3 in the worker ([ADR-0022](0022-hypervisor-tpm.md)); swift-argument-parser in the CLI; Sparkle 2.10.0, loaded by the app ([ADR-0083](0083-notarized-releases-and-sparkle-updates.md)) |
+| Linked into OSMates | OpenSSL 3.5.10's libcrypto and libtpms 0.10.3 in the worker ([ADR-0022](0022-hypervisor-tpm.md)); swift-argument-parser in the CLI; Sparkle 2.10.0, loaded by the app ([ADR-0083](0083-notarized-releases-and-sparkle-updates.md)) |
 | In the app, written into each Windows machine | Microsoft's Secure Boot certificates and arm64 dbx ([ADR-0025](0025-secure-boot-keys.md), [ADR-0051](0051-firmware-trust-setup-and-tpm-state.md)) |
 | Linked into the guest agents | Rust 1.98.1's standard library and 25 crates; musl 1.2.5, LLVM's libunwind and compiler-rt in the Linux agent; compiler-rt in the macOS agent; mingw-w64's runtime, libunwind and compiler-rt from llvm-mingw 20260922 in the Windows agent |
 | On a Windows machine's answer disc | virtio-win 0.1.302's drivers ([ADR-0030](0030-virtio-gpu.md), [ADR-0042](0042-virtio-net.md), [ADR-0043](0043-shared-folders.md)); WinFsp 2.1's installer (ADR-0043) |
@@ -23,7 +23,7 @@ What their licenses ask of a binary:
   with bsdiff's BSD-2-Clause, sais' MIT and ed25519's zlib), musl (MIT), Microsoft's objects (BSD-2-Clause-Patent) and
   mingw-w64's runtime, whose `COPYING.MinGW-w64-runtime.txt` is written for a program linked statically against it:
   their notices.
-- OpenSSL (Apache-2.0): a copy of the license; its 3.5.9 tag has no NOTICE file.
+- OpenSSL (Apache-2.0): a copy of the license; its 3.5.10 tag has no NOTICE file.
 - LLVM's libunwind and compiler-rt: Apache-2.0 WITH LLVM-exception, which waives attribution for what a compiler
   embeds, and legacy code under NCSA or MIT, which asks for the notice.
 - swift-argument-parser: Apache-2.0 with a runtime library exception for what a binary embeds.
