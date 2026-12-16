@@ -492,6 +492,84 @@ No case failed, and no case that passes on `54c3431d` or with the options off st
   - M1 and M2, which have 1,024 unique samplers: a sampler with an emulated border takes two.
   - The cost of a variant's compile, made on the first draw of a pass that needs it.
 
+The rebase onto `b1a8c827bbf6` (2026-12-16), the same way, case by case: `da81a9ad`, the pin before it, and the fork at
+`5dab9d37`, release builds. The first eight rows ran on a build of the same commits whose nesting fix refused every
+nested secondary, and the 24 cases it changed ran three more times on `5dab9d37`. The last two rows ran on `5dab9d37`.
+
+| Group | Cases | `da81a9ad` | `5dab9d37` |
+| --- | --- | --- | --- |
+| The groups of the 2026-12-06 rebase | 222,849 | 32,990 pass, 189,859 not supported | 32,990 pass, 0 fail, 189,859 not supported |
+| `dEQP-VK.texture.filtering.*`, `mipmap.*`, `shadow.*` and `glsl.texture_functions.*` | 21,347 | 10,380 pass, 10,967 not supported | 10,380 pass, 0 fail, 10,967 not supported |
+| `dEQP-VK.renderpasses.dynamic_rendering.*unused_attachments*` | 2,616 | 2,366 pass, 250 not supported | 2,366 pass, 0 fail, 250 not supported |
+| `dEQP-VK.draw.renderpass.*` | 12,424 | 7,486 pass, 4,938 not supported | 7,486 pass, 0 fail, 4,938 not supported |
+| `dEQP-VK.tessellation.*` | 1,114 | 820 pass, 294 not supported | 820 pass, 0 fail, 294 not supported |
+| `dEQP-VK.multiview.*` | 838 | 739 pass, 99 not supported | 739 pass, 0 fail, 99 not supported |
+| Shader groups | 39,091 | 19,781 pass, 1 fail, 19,309 not supported | 19,781 pass, 1 fail, 19,309 not supported |
+| `dEQP-VK.api.info.*` and `api.device_init.*` | 10,742 | 7,137 pass, 3,605 not supported | 7,137 pass, 0 fail, 3,605 not supported |
+| Cases that execute secondaries | 501 | 434 pass, 67 not supported | 434 pass, 0 fail, 67 not supported |
+| A sample of what the commits on bounds and limits touch | 42,007 | 17,936 pass, 24,071 not supported | 17,936 pass, 0 fail, 24,071 not supported |
+
+On `5dab9d37` no case changed its result. The one failure,
+`dEQP-VK.spirv_assembly.instruction.compute.ptr_access_chain.workgroup_bad_stride`, fails on both, as it did on
+`d9238e6f`.
+
+- The shader groups are the ones whose NIR changed in the rebase: `glsl.builtin.*`, `operator.*`, `loops.*`,
+  `switch.*`, `terminate_invocation.*`, `discard.*` and `derivate.*`, `spirv_assembly.instruction.compute.*`,
+  `graphicsfuzz.*` and `subgroups.*compute*`.
+- The sample takes 8,471 resolve cases, 9,993 of buffer device addresses and physical storage buffers, 5,565 of
+  semaphores, 4,633 of the memory model, 4,564 clears, 4,248 host image copies, 2,067 blits, 123 descriptor updates
+  and 2,343 others. The semaphore cases not supported share them with another instance or device, or need a second
+  queue.
+- The 24 `multiview.*nested_cmd_buffer.no_queries.*` cases failed on the build that refused nested secondaries, and
+  pass on `5dab9d37`. No CTS case reaches the 16 levels it offers: `KosmicKrispFeatureTests` nests that deep, and one
+  level deeper, which fails.
+- No CTS case reaches what the new commits refuse or drop, as most of it is invalid use: a binary semaphore's value, a
+  depth resolve without a depth attachment, commands without a layout, sparse binds of resources that are not sparse,
+  a clear whose view fails and unknown resolve modes. `KosmicKrispFeatureTests` reaches the first four, and a probe
+  outside the CTS all six. 0.7.0 crashes or hangs on the first five and keeps a pipeline for each unknown resolve
+  mode, 14.7 MB for 300; `5dab9d37` refuses or drops each, and keeps 0.4 MB.
+
+The same commits with their asserts kept, against `da81a9ad` with its asserts kept: the 44,451 cases of the sample
+the asserts took for 0.7.0. Both give 27,537 pass, 2 quality warnings and 16,912 not supported, case by case the same,
+and no assert ends a case.
+
+With the drirc options on, as DXVK, vkd3d-proton and Zink see the driver: the first 50,000 cases of the sampler groups
+of the custom border table, the cases `d9238e6f` ran. `da81a9ad` and `5dab9d37` both give 16,414 pass and 33,586 not
+supported, case by case the same.
+
+Through Venus, as a Linux guest's programs reach the driver: Mesa's Venus driver built for macOS, the test server and
+render server of virglrenderer `3449364c`, and `5dab9d37`, against what the earlier runs through Venus gave on
+`926a9bc1` to `da81a9ad`. 34,947 of the 132,161 cases those runs took: every case of theirs in the groups the new
+commits reach, but every second to fourth case of the largest.
+
+| Group | Cases | Earlier | `5dab9d37` |
+| --- | --- | --- | --- |
+| `dEQP-VK.api.image_clearing.*` | 7,015 | 2,340 pass, 4,675 not supported | 2,340 pass, 0 fail, 4,675 not supported |
+| `dEQP-VK.api.copy_and_blit.*` | 5,024 | 1,709 pass, 3,315 not supported | 1,709 pass, 0 fail, 3,315 not supported |
+| `dEQP-VK.query_pool.*` | 4,819 | 117 pass, 4,702 not supported | 117 pass, 0 fail, 4,702 not supported |
+| `dEQP-VK.renderpasses.*` | 3,816 | 1,018 pass, 2,798 not supported | 1,018 pass, 0 fail, 2,798 not supported |
+| `dEQP-VK.synchronization.*`, `synchronization2.*`, semaphores | 3,152 | 1,572 pass, 1,580 not supported | 1,572 pass, 0 fail, 1,580 not supported |
+| `dEQP-VK.transform_feedback.*`, `geometry.*`, `tessellation.*` | 2,597 | 829 pass, 1,768 not supported | 829 pass, 0 fail, 1,768 not supported |
+| `dEQP-VK.pipeline.*` libraries and push constants | 2,050 | 22 pass, 2,028 not supported | 22 pass, 0 fail, 2,028 not supported |
+| `dEQP-VK.image.*` | 1,751 | 498 pass, 1,253 not supported | 498 pass, 0 fail, 1,253 not supported |
+| `dEQP-VK.ycbcr.*` | 1,627 | 259 pass, 1,368 not supported | 259 pass, 0 fail, 1,368 not supported |
+| `dEQP-VK.multiview.*`, `conditional_rendering.*`, `api.command_buffers.*` | 956 | 840 pass, 116 not supported | 840 pass, 0 fail, 116 not supported |
+| Device addresses, `ssbo.*`, `ubo.*`, descriptor updates | 854 | 653 pass, 201 not supported | 653 pass, 0 fail, 201 not supported |
+| `dEQP-VK.sparse_resources.*` | 692 | 299 pass, 1 fail, 392 not supported | 299 pass, 1 fail, 392 not supported |
+| `dEQP-VK.draw.*`, `dynamic_state.*`, `api.info.*`, `api.smoke.*` | 594 | 319 pass, 275 not supported | 319 pass, 0 fail, 275 not supported |
+
+Every case gives the result it gave before. The render server refused no command and did not crash.
+
+- Five cases ended without a result: three when the run was stopped, one past deqp-vk's time limit under load and
+  the case after it. Each gives its earlier result three times on both `5dab9d37` and `da81a9ad`, one per process.
+- The failure, `dEQP-VK.sparse_resources.buffer.misc.null_address_read_local_inv_idx_map_first`, fails through Venus
+  on every server so far.
+- Not run through Venus this time: 94,935 cases of the earlier runs, most of them of `draw`, `pipeline`,
+  `renderpasses`, `query_pool`, `binding_model`, `image`, `transform_feedback` and `ycbcr`, then `robustness`,
+  `memory`, `shader_object` and `memory_model`. 2,279 more ran before the run was narrowed, with their earlier results.
+- Untested: the shift workaround through Venus. The test server cannot export the memory the probe maps, so its
+  addresses ran natively alone, where `5dab9d37` reads none of 4,096 wrong and `da81a9ad` 3,840.
+
 ## Updating
 
 To take a newer upstream, in a clone of the fork with upstream as the remote `upstream`:
