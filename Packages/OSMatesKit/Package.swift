@@ -216,7 +216,9 @@ let package = Package(
                 .product(name: "SwiftASN1", package: "swift-asn1"),
             ]),
         .testTarget(name: "OSMatesFUSETests", dependencies: [core, "OSMatesFUSE", "OSMatesTesting"]),
-        .testTarget(name: "OSMatesTPMTests", dependencies: ["OSMatesTPM", "OSMatesExpectations", "OSMatesTesting"]),
+        .testTarget(
+            name: "OSMatesTPMTests", dependencies: ["OSMatesTPM", "OSMatesExpectations", "OSMatesTesting"],
+            resources: [.copy("Fixtures")]),
         .testTarget(
             name: "OSMatesSecurityKeyTests",
             dependencies: [core, "OSMatesSecurityKey", "OSMatesExpectations", "OSMatesTesting"]),
