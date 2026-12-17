@@ -21,7 +21,7 @@ public struct CloudConsentView: View {
     }
 
     public var body: some View {
-        SheetPage(width: SheetWidth.narrow) {
+        SheetPage(width: SheetWidth.narrow, isWindow: true) {
             SymbolTitle(
                 symbol: "globe", title: Self.title(of: consent),
                 lead: String(localized: "Asked from \(consent.passkey)", bundle: .module)
