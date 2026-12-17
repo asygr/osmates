@@ -31,7 +31,7 @@ struct LibraryMachineOverview: View {
         OverviewHandlers(
             recover: {
                 LibraryActions.perform(
-                    $0, in: model, openURL: openURL, settings: settings, openWindow: openWindow)
+                    $0, on: $1.id, in: model, openURL: openURL, settings: settings, openWindow: openWindow)
             },
             cancelCompaction: { entry in Task { await model.cancelCompaction(entry) } },
             cancelMove: { entry in Task { await model.cancelMove(entry) } },

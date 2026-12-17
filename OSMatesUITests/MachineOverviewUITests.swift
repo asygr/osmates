@@ -376,6 +376,7 @@ final class MachineOverviewUITests: UITestCase {
         select(name)
 
         try UITestSupport.audit(app)
+        _ = MachineOverviewUITestSupport.inspectorSystem(in: app)
         UITestSupport.reveal(element("overview.discs"), in: library)
         try UITestSupport.audit(app)
     }

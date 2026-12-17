@@ -77,18 +77,16 @@ public enum OverviewWords {
             bundle: .module)
     }
 
-    // Who has used the machine and since when, or since when the person has it back (ADR-0085).
-    public static func agent(_ lease: MachineLease) -> (title: String, detail: String) {
-        if let since = lease.pausedSince {
-            return (
-                String(localized: "\(lease.holder.displayName) is paused", bundle: .module),
-                String(localized: "You took control at \(Formats.time(since)).", bundle: .module)
-            )
-        }
-        return (
-            String(localized: "\(lease.holder.displayName) is using it", bundle: .module),
-            String(localized: "Since \(Formats.time(lease.acquiredAt))", bundle: .module)
-        )
+    // Who uses the machine, and since when they or the person again (ADR-0085).
+    public static func agent(_ control: ControlSummary) -> String {
+        control.isPaused
+            ? String(localized: "\(control.holder) is paused", bundle: .module)
+            : String(localized: "\(control.holder) is using it", bundle: .module)
+    }
+
+    public static func agentSince(_ lease: MachineLease) -> String {
+        lease.pausedSince.map { String(localized: "You took control at \(Formats.time($0)).", bundle: .module) }
+            ?? String(localized: "Since \(Formats.time(lease.acquiredAt))", bundle: .module)
     }
 
     // An agent's session the person can undo, after its lease ended.

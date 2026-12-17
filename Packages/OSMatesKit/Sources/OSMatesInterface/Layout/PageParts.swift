@@ -8,18 +8,23 @@ struct PageHeading<Line: View, Detail: View, Actions: View>: View {
     @ViewBuilder let detail: () -> Detail
     @ViewBuilder let actions: () -> Actions
 
-    // A name too long for the row puts the buttons under it.
+    // A name too long for the row puts the buttons under it, and a column too narrow for those one under another.
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 16) {
                 words
                     .fixedSize()
                 Spacer(minLength: 0)
-                buttons
+                buttons {
+                    HStack(spacing: 12) { actions() }
+                        .fixedSize()
+                }
             }
             VStack(alignment: .leading, spacing: 16) {
                 words
-                buttons
+                buttons {
+                    ButtonRow { actions() }
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -39,15 +44,12 @@ struct PageHeading<Line: View, Detail: View, Actions: View>: View {
         }
     }
 
-    private var buttons: some View {
+    private func buttons(@ViewBuilder _ row: () -> some View) -> some View {
         GlassEffectContainer(spacing: 12) {
-            HStack(spacing: 12) {
-                actions()
-            }
-            .buttonStyle(.glass)
+            row()
+                .buttonStyle(.glass)
         }
         .controlSize(.extraLarge)
-        .fixedSize()
     }
 }
 

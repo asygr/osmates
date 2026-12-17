@@ -28,7 +28,7 @@ public struct MachineOverview: View {
     }
 }
 
-// A column as wide as the machine's screen, which takes at most three fifths of the height.
+// The machine's screen, at most three fifths of the height, over a column as wide, or as wide as its words need.
 struct ScreenLedPage<Content: View>: View {
     let screen: CGImage?
     let name: String
@@ -44,6 +44,7 @@ struct ScreenLedPage<Content: View>: View {
                         Image(decorative: screen, scale: 1)
                             .resizable()
                             .aspectRatio(contentMode: .fit)
+                            .frame(maxWidth: picture(in: room.size))
                             .clipShape(.rect(corners: .concentric(minimum: 12), isUniform: true))
                             .accessibilityElement()
                             .accessibilityLabel(Text("Screen of \(name)", bundle: .module))
@@ -52,7 +53,7 @@ struct ScreenLedPage<Content: View>: View {
                     }
                     content()
                 }
-                .frame(maxWidth: column(in: room.size), alignment: .leading)
+                .frame(maxWidth: max(Self.narrowest, picture(in: room.size)), alignment: .leading)
                 .frame(maxWidth: .infinity)
                 .scenePadding()
             }
@@ -60,10 +61,9 @@ struct ScreenLedPage<Content: View>: View {
         }
     }
 
-    private func column(in room: CGSize) -> CGFloat {
+    private func picture(in room: CGSize) -> CGFloat {
         guard let screen, screen.height > 0 else { return Self.widest }
-        let picture = room.height * 0.6 * CGFloat(screen.width) / CGFloat(screen.height)
-        return max(Self.narrowest, picture).rounded()
+        return (room.height * 0.6 * CGFloat(screen.width) / CGFloat(screen.height)).rounded()
     }
 
     private static var narrowest: CGFloat { 560 }
@@ -100,7 +100,7 @@ struct MachineHeading: View {
             let next = NextActions(facts, offers: handlers.offers)
             if next.startsFromDisk {
                 Button(RecoveryAction.startFromDisk(machine: entry.name).title()) {
-                    overview.recover(.startFromDisk(machine: entry.name))
+                    overview.recover(.startFromDisk(machine: entry.name), entry)
                 }
                 .disabled(!handlers.isAvailable)
                 .help(String(localized: "Discard its saved memory and start it from its disk", bundle: .module))
@@ -110,14 +110,14 @@ struct MachineHeading: View {
                 recover(recovery)
             }
             ForEach(next.others) { item in
-                MachineActionButton(item: item, entry: entry)
+                action(item)
             }
             switch next.prominent {
             case .recovery(let recovery)?:
                 recover(recovery)
                     .buttonStyle(.glassProminent)
             case .action(let item)?:
-                MachineActionButton(item: item, entry: entry)
+                action(item)
                     .buttonStyle(.glassProminent)
             case nil:
                 EmptyView()
@@ -125,10 +125,17 @@ struct MachineHeading: View {
         }
     }
 
+    private func action(_ item: MachineActions.Item) -> some View {
+        MachineActionButton(item: item, entry: facts.entry)
+            .disabled(item.action == .openTerminal && facts.ssh.isOpening)
+    }
+
     private func recover(_ action: RecoveryAction) -> some View {
-        Button(action.title(needsFile: facts.entry.needsInstallationFile)) { overview.recover(action) }
-            .disabled(!handlers.isAvailable)
-            .accessibilityIdentifier("overview.recover.\(action.kind.rawValue)")
+        Button(action.title(needsFile: facts.entry.needsInstallationFile)) {
+            overview.recover(action, facts.entry)
+        }
+        .disabled(!handlers.isAvailable)
+        .accessibilityIdentifier("overview.recover.\(action.kind.rawValue)")
     }
 }
 
@@ -157,10 +164,18 @@ struct NextActions {
         {
             startsFromDisk = true
         }
-        // A start that failed and has another way to start takes that one.
+        // Memory osmatesd can't read never resumes; the failure offers Start From Disk.
+        if case .suspended(nil, _) = entry.state {
+            others.removeAll { $0.action == .resume }
+        }
+        // A start that failed and has another way to start leads with that one. Start stays beside one that leaves
+        // something out, for once that works again.
         if let start = recoveries.firstIndex(where: { $0.kind == .start }), others.last?.action == .start {
-            prominent = .recovery(recoveries.remove(at: start))
-            others.removeLast()
+            let recovery = recoveries.remove(at: start)
+            if case .start(_, withoutNetwork: false, queue: false) = recovery {
+                others.removeLast()
+            }
+            prominent = .recovery(recovery)
         } else if let last = others.last, Self.leads(last.action) {
             prominent = .action(others.removeLast())
         }
@@ -354,12 +369,14 @@ struct OverviewAgent: View {
     let facts: MachineOverviewFacts
 
     var body: some View {
+        // The listing knows who uses the machine before osmatesd answers for it alone, or without that answer.
         let lease = facts.info?.control
+        let control = lease.map(ControlSummary.init) ?? facts.entry.control
         let snapshot = facts.info?.sessionSnapshot
-        if lease != nil || snapshot != nil {
+        if control != nil || snapshot != nil {
             PageSection(String(localized: "Agent", bundle: .module)) {
                 Notice(
-                    symbol: "cursorarrow.rays", title: lease.map { OverviewWords.agent($0).title },
+                    symbol: "cursorarrow.rays", title: control.map(OverviewWords.agent),
                     text: lease.map(detail) ?? snapshot.map(OverviewWords.session), identifier: "overview.agent"
                 ) {
                     buttons
@@ -388,7 +405,7 @@ struct OverviewAgent: View {
 
     // A machine that records agents' sessions says so while one uses it (ADR-0101).
     private func detail(_ lease: MachineLease) -> String {
-        let detail = OverviewWords.agent(lease).detail
+        let detail = OverviewWords.agentSince(lease)
         return isRecorded ? String(localized: "\(detail), recorded", bundle: .module) : detail
     }
 

@@ -167,7 +167,13 @@ public struct LibraryEntry: Identifiable, Hashable, Sendable {
 
     public var failureActions: [RecoveryAction] {
         guard actions.offersRecovery else { return [] }
-        return (failure?.actions ?? []).filter { Self.libraryActions.contains($0.kind) }
+        let canStart = canStart
+        return (failure?.actions ?? []).filter { action in
+            switch action.kind {
+            case .start, .startFromDisk: canStart
+            default: Self.libraryActions.contains(action.kind)
+            }
+        }
     }
 
     public var startWait: StartWait? {
