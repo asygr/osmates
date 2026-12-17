@@ -43,11 +43,11 @@ extension MachineLibraryTests {
         let current = try await library.machine(named: source.name)
 
         let copy = try await library.clone(
-            current, files: nil, snapshot: nil, as: "copy", isEphemeral: false, owner: nil)
+            current, files: nil, snapshot: nil, as: "copy", isEphemeral: false, owner: nil, tpm: .copy)
         #expect(copy.windowsDrivers == current.windowsDrivers && copy.windowsDriversUndone == "fedcba9876543210")
         let fromSnapshot = try await library.clone(
             current, files: library.snapshotFiles(older, of: current), snapshot: older, as: "fresh", isEphemeral: false,
-            owner: nil)
+            owner: nil, tpm: .copy)
         #expect(fromSnapshot.windowsDrivers == Self.olderSet && fromSnapshot.windowsDriversUndone == nil)
     }
 

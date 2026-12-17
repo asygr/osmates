@@ -36,11 +36,34 @@ public protocol MachineStore: Sendable {
     // A new machine with the files of another, as they are in its bundle or in `files`, a snapshot of it. The clone
     // gets no machine identifier, so the engine makes a new one on its first start, unless its origin kept the
     // source's (ADR-0176). `outOfBackups` sets the backup exclusion on its staging bundle, which the bundle keeps in the
-    // library (ADR-0124). It goes in its source's library, where its files clone (ADR-0159).
+    // library (ADR-0124). It goes in its source's library, where its files clone (ADR-0159). It gets its source's TPM
+    // state, sealed again, and its own key protector only with `tpm` (ADR-0260 point 17).
     func clone(
         _ configuration: MachineConfiguration, from source: VirtualMachineID, files: SnapshotFiles?,
-        seed: MachineSeed?, outOfBackups: Bool
+        seed: MachineSeed?, outOfBackups: Bool, tpm: TPMCopy?
     ) async throws -> MachineBundle
+
+    // MARK: The TPM's sealed state (ADR-0260 point 16), in a bundle or a staging bundle
+
+    // Its key-protector.json; nil when it has none.
+    func keyProtector(in bundle: MachineBundle) async throws -> Data?
+    // Written whole as a TPM state file is: a copy, F_FULLFSYNC, a rename.
+    func writeKeyProtector(_ json: Data, in bundle: MachineBundle) async throws
+    // The same where the bundle has none; false when another start made one first.
+    func createKeyProtector(_ json: Data, in bundle: MachineBundle) async throws -> Bool
+    // The key protector a new TPM replaced because this Mac couldn't open it, kept for its recovery key.
+    func replacedKeyProtector(in bundle: MachineBundle) async throws -> Data?
+    func keepReplacedKeyProtector(_ json: Data, in bundle: MachineBundle) async throws
+    func removeReplacedKeyProtector(in bundle: MachineBundle) async throws
+    // Each sealed file and volatile state `old` opens, sealed with `new` in its place; how many it sealed again.
+    func resealTPMState(in bundle: MachineBundle, from old: TPMSeal, to new: TPMSeal) async throws -> Int
+    // libtpms's permanent state as its tpm folder holds it; nil when it has none.
+    func permanentTPMState(in bundle: MachineBundle) async throws -> Data?
+    func tpmFiles(in bundle: MachineBundle) async throws -> TPMFiles
+    // Seals every plain file and volatile state of the bundle, its snapshots and its saved memory in its place.
+    func sealPlainTPMState(in bundle: MachineBundle, with seal: TPMSeal) async throws
+    // The bundle's TPM state, and with `everything` its snapshots' and its key protectors too.
+    func removeTPMState(in bundle: MachineBundle, everything: Bool) async throws
 
     // A new machine is made in a staging bundle that holds its creation's record, and appears in the library once
     // it is whole (ADR-0047), in the library on the volume its request names (ADR-0159).
@@ -224,6 +247,16 @@ public protocol MachineStore: Sendable {
     func pinnedHostKeys(for id: VirtualMachineID) async throws -> [SSHPublicKey]?
     func pinHostKeys(_ keys: [SSHPublicKey], alias: String, for id: VirtualMachineID) async throws
     func writeSSHConfiguration(_ text: String) async throws
+}
+
+extension MachineStore {
+    // A clone without its source's TPM, as of a template or a machine without one.
+    public func clone(
+        _ configuration: MachineConfiguration, from source: VirtualMachineID, files: SnapshotFiles?,
+        seed: MachineSeed?, outOfBackups: Bool
+    ) async throws -> MachineBundle {
+        try await clone(configuration, from: source, files: files, seed: seed, outOfBackups: outOfBackups, tpm: nil)
+    }
 }
 
 public typealias ImageProgress = @Sendable (CreationStep) -> Void

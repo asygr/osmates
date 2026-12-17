@@ -433,7 +433,7 @@ extension IntegrationTests {
             defer { swap.restore() }
             let earlier = swap.current
             let name = "it-upd-windows-\(UUID().uuidString.prefix(6).lowercased())"
-            try earlier.run(earlier.cli, "vm", "clone", base, name, "--clipboard", "off")
+            try earlier.run(earlier.cli, "vm", "clone", base, name, "--clipboard", "off", "--tpm", "copy")
             defer { swap.delete(name) }
             // The earlier build suspends no Windows machine with 3D (ADR-0193, before ADR-0248).
             try earlier.run(earlier.cli, "vm", "set", name, "--no-3d")

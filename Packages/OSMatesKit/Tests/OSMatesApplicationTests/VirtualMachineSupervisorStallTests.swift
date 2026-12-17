@@ -47,16 +47,17 @@ extension VirtualMachineSupervisorTests {
         _ = try await runningOnAStallingDisk(supervisor)
 
         let refusal = ServiceError.fragmentedDiskWhileRunning(
-            machine: "win", extents: 812_345, step: .clone(name: "copy"))
+            machine: "win", extents: 812_345, step: .clone(name: "copy", tpm: .copy))
         await #expect(throws: refusal) {
-            try await supervisor.cloneMachine(CloneRequest(source: "win", name: "copy"))
+            try await supervisor.cloneMachine(CloneRequest(source: "win", name: "copy", tpm: .copy))
         }
         #expect(try await supervisor.library().machines.allSatisfy { $0.status.name != "copy" })
 
-        _ = try await supervisor.cloneMachine(CloneRequest(source: "win", name: "copy", force: true))
+        _ = try await supervisor.cloneMachine(CloneRequest(source: "win", name: "copy", force: true, tpm: .copy))
         // A snapshot's files are no running disk.
         _ = try await supervisor.createSnapshot(of: "win", named: "kept", includingMemory: false, force: true)
-        _ = try await supervisor.cloneMachine(CloneRequest(source: "win", snapshot: "kept", name: "from kept"))
+        _ = try await supervisor.cloneMachine(
+            CloneRequest(source: "win", snapshot: "kept", name: "from kept", tpm: .copy))
     }
 
     @Test func refusesASnapshotsDeletionOfRunningWindowsOnAStallingDiskUnlessForced() async throws {
@@ -82,7 +83,7 @@ extension VirtualMachineSupervisorTests {
         _ = try await runningOnAStallingDisk(supervisor, layout: Self.windevLayout)
 
         _ = try await supervisor.createSnapshot(of: "win", named: "before", includingMemory: false)
-        _ = try await supervisor.cloneMachine(CloneRequest(source: "win", name: "copy"))
+        _ = try await supervisor.cloneMachine(CloneRequest(source: "win", name: "copy", tpm: .copy))
         try await supervisor.deleteSnapshot("before", of: "win")
     }
 
@@ -94,7 +95,7 @@ extension VirtualMachineSupervisorTests {
         try await eventually { try await supervisor.info(of: "win").disk?.layout == Self.stallingLayout }
 
         _ = try await supervisor.createSnapshot(of: "win", named: "before", includingMemory: false)
-        _ = try await supervisor.cloneMachine(CloneRequest(source: "win", name: "copy"))
+        _ = try await supervisor.cloneMachine(CloneRequest(source: "win", name: "copy", tpm: .copy))
         try await supervisor.deleteSnapshot("before", of: "win")
     }
 

@@ -71,12 +71,13 @@ describe('machines', () => {
 
     test('a machine clones itself with the clone options', async () => {
         const transport = new FakeTransport().default('vm_clone', result({ id: 'm4', name: 'dev-2' }));
-        await client(transport).machine('dev').clone('dev-2', { ephemeral: true, bindToSession: true });
+        await client(transport).machine('dev').clone('dev-2', { ephemeral: true, bindToSession: true, tpm: 'copy' });
         assert.deepEqual(transport.calls[0]?.[1], {
             source: 'dev',
             name: 'dev-2',
             ephemeral: true,
             bind_to_session: true,
+            tpm: 'copy',
         });
     });
 

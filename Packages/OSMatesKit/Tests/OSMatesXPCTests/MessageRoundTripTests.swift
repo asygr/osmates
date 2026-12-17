@@ -96,7 +96,7 @@ import Testing
             .revokeCredential(name: "gh", from: .all),
             .credentialRoutes(gateway: try #require(IPAddress("fd00::1")), worker: 4242, machine: id),
             .admitCredentialFlow(sourcePort: 51_000, host: use.host, worker: 4242, machine: id),
-            .startRenderServer(worker: 4242, machine: id),
+            .startRenderServer(worker: 4242, machine: id), .tpmKey(worker: 4242, machine: id),
         ]
     }
 
@@ -200,6 +200,7 @@ import Testing
                     cpuCounts: 2...12, memorySizes: (4 << 30)...(24 << 30), hostProcessors: 12, hostMemory: 24 << 30)),
             .credentials([summary]), .credential(summary), .credentialRoutes(routes),
             .renderServer(RenderServerIdentifier(process: 4243, startedAt: 1_797_000_000_000_001)),
+            .tpmKey(Data(repeating: 0x5A, count: 32)),
             .seamless(SeamlessState(machine: "win", on: false, windows: 0, apps: 0, reason: "Nobody is signed in.")),
             .launcherIconsWanted(LauncherIconsWanted(wanted: [String(repeating: "b", count: 64)], launchers: ["a"])),
         ] + trustStates.map(DaemonReply.credentialTrust)

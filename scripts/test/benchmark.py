@@ -743,8 +743,13 @@ class Bench:
             self.save()
             print(f"benchmark: {group}: {failure}", file=sys.stderr)
 
+    # A Windows clone takes a copy of its source's TPM, whose state a sealed source keeps (ADR-0260).
+    def clone_arguments(self, clone):
+        tpm = ["--tpm", "copy"] if self.system == "windows" else []
+        return ["vm", "clone", self.machine, clone] + tpm
+
     def in_clone(self, groups):
-        self.osmates(["vm", "clone", self.machine, self.clone, "--egress", "open", "--owner-pid", str(os.getpid())])
+        self.osmates(self.clone_arguments(self.clone) + ["--egress", "open", "--owner-pid", str(os.getpid())])
         self.made_clone = True
         boots = self.options.boots if "boot" in groups else 1
         display = None
@@ -847,7 +852,7 @@ class Bench:
         for sample in range(1, self.options.agent_runs + 1):
             clone = f"{self.clone}-{sample}"
             steps = [
-                ["vm", "clone", self.machine, clone, "--owner-pid", str(os.getpid())],
+                self.clone_arguments(clone) + ["--owner-pid", str(os.getpid())],
                 ["vm", "start", clone, "--no-window"],
                 ["vm", "exec", clone, "--"] + FIRST[self.system],
             ]

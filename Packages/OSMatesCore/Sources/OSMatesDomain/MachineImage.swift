@@ -23,8 +23,8 @@ public enum MachineImageFormat {
     static let rootDisk = "disk.img"
     static let tpmFolder = "tpm/"
 
-    // The bundle's files a template carries, as a clone takes them, and the largest each may be: never the machine
-    // identifier, snapshots, logs, seed, user-data, SSH key, workspace or a disc.
+    // The bundle's files a template's image may list, and the largest each may be: never the machine identifier,
+    // snapshots, logs, seed, user-data, SSH key, workspace or a disc. An earlier release's lists its TPM's state too.
     public static func largestSize(of path: String) -> UInt64? {
         switch path {
         case rootDisk: return MachineConfiguration.maximumDiskSize
@@ -163,8 +163,11 @@ public struct MachineImageLayout: Hashable, Sendable {
             throw refused("its config cannot be read: \(error)")
         }
         try Self.check(config, refused: refused)
+        // An earlier release's image may carry its template's TPM state, which a pull leaves out (ADR-0260 point 17).
+        let chunks = try Self.chunks(of: manifest.layers, in: config, refused: refused)
         self.config = config
-        chunks = try Self.chunks(of: manifest.layers, in: config, refused: refused)
+        self.config.files.removeAll { $0.path.hasPrefix(MachineImageFormat.tpmFolder) }
+        self.chunks = chunks.filter { !$0.path.hasPrefix(MachineImageFormat.tpmFolder) }
     }
 
     // The bytes of the image a push sends: its config's size and every chunk's.
@@ -278,8 +281,8 @@ public struct PulledImage: Codable, Hashable, Sendable {
 extension MachineConfiguration {
     // What an image carries of a template: its system, hardware and the guest's settings. What is the person's or this
     // Mac's stays behind, as a clone leaves it: shares, grants, forwards, the workspace, the owner, login and keep-awake
-    // settings, the disc, the recording, the camera, the security key, the network this Mac names and where it came
-    // from.
+    // settings, the disc, the recording, the camera, the security key, the network this Mac names, where it came
+    // from and its sealed TPM.
     public func forImage() -> MachineConfiguration {
         var image = self
         image.network = network.map { .nat(macAddress: $0.macAddress) }
@@ -303,6 +306,7 @@ extension MachineConfiguration {
         image.origin = nil
         image.generation = nil
         image.pulledFrom = nil
+        image.sealedTPM = nil
         return image
     }
 

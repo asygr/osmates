@@ -182,8 +182,8 @@ import Testing
     }
 
     @Test func refusesANewerVersion() {
-        let newer = Data(#"{"version":3,"name":"dev"}"#.utf8)
-        #expect(throws: MachineConfigurationError.newerVersion(3)) { try MachineConfiguration.decode(newer) }
+        let newer = Data(#"{"version":4,"name":"dev"}"#.utf8)
+        #expect(throws: MachineConfigurationError.newerVersion(4)) { try MachineConfiguration.decode(newer) }
     }
 
     @Test func migratesEveryMachineOfAList() throws {

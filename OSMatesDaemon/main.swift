@@ -222,6 +222,10 @@ let library = MachineLibrary(
     importer: MachineImportReader(executable: executable, allow: { try await gate.allowLaunch() }),
     exporter: DiskExport(),
     hostXcode: SystemHostXcode(),
+    // Secure Enclave keys in osmatesd's access group where its profile allows it, else software keys in the login
+    // keychain (ADR-0260 point 15).
+    deviceKeys: KeychainDeviceKeyStore(
+        host: SystemHostIdentity(), accessGroup: KeychainDeviceKeyStore.ownAccessGroup()),
     macAccountPolicy: SystemMacAccountPolicy(),
     host: host,
     defaultUser: GuestUserName.suggested(from: NSUserName()),
@@ -544,6 +548,7 @@ let startup = Task {
         logger.error("Some machine bundles stay in backups: \(String(describing: error), privacy: .public)")
     }
     await store.reclaim(leftBefore: startedAt)
+    await library.dropTPMOfTemplates()
     await supervisor.resume()
     await jobs.resumeCreations()
     await update.bringBack()

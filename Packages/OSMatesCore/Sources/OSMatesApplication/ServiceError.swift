@@ -315,6 +315,13 @@ public enum ServiceError: Error, Codable, Hashable, Sendable {
     // which has the same identifier, runs (ADR-0176).
     case identifierNotKept(String, reason: IdentifierRefusal)
     case machineIdentifierInUse(machine: String, running: String)
+    // A Windows machine's TPM state is sealed with its machine key: this Mac can't open the key, the sealed state went
+    // missing and is never made anew, or a clone doesn't say what its TPM gets (ADR-0260 points 16 and 17). A recovery
+    // key that `vm authorize` was given doesn't open the machine's key protector.
+    case tpmKeyUnavailable(machine: String)
+    case tpmStateMissing(machine: String)
+    case tpmChoiceRequired(machine: String, clone: String)
+    case recoveryKeyRefused(machine: String)
     // A push of a template to an OCI registry, or a pull of one, that the registry or the image refused (ADR-0186).
     case imageTransfer(ImageTransferProblem)
     // A build without the official app's private package, which has no account (ADR-0164).
@@ -1136,6 +1143,36 @@ extension ServiceError: CustomStringConvertible {
                 problem: "\(name) has no machine identifier yet: its first start makes one.",
                 suggestion: "Start \(name) once and shut it down, then clone it.",
                 actions: [.start(machine: name, withoutNetwork: false, queue: false)], kind: .wrongInput)
+        case .tpmKeyUnavailable(let name):
+            Explanation(
+                problem: "\(name)'s TPM keeps its state sealed with a key this Mac can't open, as when the machine "
+                    + "came from another Mac or a backup.",
+                suggestion: "Add this Mac with the recovery key that covers \(name), or give it a new TPM: BitLocker "
+                    + "then asks for its own recovery key, and Windows Hello and passkeys are set up again.",
+                actions: [.authorize(machine: name, .recoveryKey), .authorize(machine: name, .newTPM)],
+                kind: .failed)
+        case .tpmStateMissing(let name):
+            Explanation(
+                problem: "\(name)'s TPM state is missing. Its state is sealed, so it never starts with a new TPM "
+                    + "unasked.",
+                suggestion: "Revert \(name) to a snapshot, or give it a new TPM, which loses the keys Windows kept in "
+                    + "it, such as BitLocker's and Windows Hello's.",
+                actions: [.authorize(machine: name, .newTPM)], kind: .failed)
+        case .tpmChoiceRequired(let name, let clone):
+            Explanation(
+                problem: "\(name) has a TPM: say whether its clone gets a copy of it or a new one.",
+                suggestion: "A copy keeps BitLocker and Windows Hello working, and the clone holds every secret of "
+                    + "\(name)'s TPM. A new TPM asks for BitLocker's recovery key where BitLocker is on, and Windows "
+                    + "Hello is set up again.",
+                actions: [
+                    .cloneWithTPM(machine: name, clone: clone, .copy),
+                    .cloneWithTPM(machine: name, clone: clone, .replace),
+                ], kind: .wrongInput)
+        case .recoveryKeyRefused(let name):
+            Explanation(
+                problem: "That recovery key doesn't open \(name)'s key protector.",
+                suggestion: "Check the key you typed, or use the one that covered \(name) on the Mac it came from.",
+                kind: .wrongInput)
         case .machineIdentifierInUse(let name, let running):
             Explanation(
                 problem: "\(name) can't start while \(running) runs: they have the same machine identifier, and a "

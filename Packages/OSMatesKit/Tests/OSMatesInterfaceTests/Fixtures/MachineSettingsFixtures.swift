@@ -264,7 +264,7 @@ final class MachineSettingsFixtures {
                 machine = windows
             case .agentSandbox:
                 machine = try await fixtures.supervisor.cloneMachine(
-                    CloneRequest(source: windows.name, name: "sandbox", preset: .agentSandbox))
+                    CloneRequest(source: windows.name, name: "sandbox", preset: .agentSandbox, tpm: .copy))
             default:
                 machine = windows
             }

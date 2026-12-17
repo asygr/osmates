@@ -41,6 +41,8 @@ public protocol WorkerCoordinator: Sendable {
         async throws
     // Starts the render server of a run with 3D, which ends with `worker` at the latest (ADR-0254).
     func startRenderServer(worker: Int32, for id: VirtualMachineID) async throws -> LaunchedRenderServer
+    // The 32-byte tpmKey of the machine of its current worker `worker` (ADR-0260 point 16).
+    func tpmKey(worker: Int32, for id: VirtualMachineID) async throws -> Data
     // A view osmatesd opened ended in the machine's current worker `worker`, and why (ADR-0174).
     func remoteViewEnded(_ view: UUID, _ end: RemoteViewEnd, worker: Int32, for id: VirtualMachineID) async throws
 }

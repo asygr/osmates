@@ -39,7 +39,8 @@ clean_up() {
     "$cli" vm stop "$clone" --force >/dev/null 2>&1 || true
     "$cli" vm delete "$clone" || echo "Delete $clone with osmates vm delete $clone." >&2
 }
-"$cli" vm clone "$source_machine" "$clone" --owner-pid $$
+# A Windows machine's clone takes a copy of its TPM; another source has none and ignores --tpm.
+"$cli" vm clone "$source_machine" "$clone" --owner-pid $$ --tpm copy
 trap clean_up EXIT
 "$cli" vm start "$clone" --wait agent --no-window
 "$cli" agents allow "$node" --vm "$clone" --scope observe --for 24h

@@ -68,7 +68,8 @@ enum MachineSettingsUITestSupport {
     static func clone(_ variable: String, _ purpose: String, as name: String) throws {
         let source = ProcessInfo.processInfo.environment[variable] ?? ""
         try XCTSkipIf(source.isEmpty, "\(variable) names \(purpose)")
-        try UITestSupport.osmates("vm", "clone", source, name)
+        // A macOS source has no TPM and ignores the choice.
+        try UITestSupport.osmates("vm", "clone", source, name, "--tpm", "copy")
         try UITestSupport.osmates("vm", "set", name, "--mute", "--no-microphone")
     }
 

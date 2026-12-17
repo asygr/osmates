@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import OSMatesDomain
 
@@ -27,12 +28,21 @@ extension VirtualMachineRunner {
     func makeMachine(_ assignment: inout MachineAssignment, networkPath: EgressPath) async throws
         -> any RunningMachine
     {
+        let tpm = try await tpmSeal(of: assignment.spec)
         let opened = try await startDiscs(of: &assignment.spec, assignment: assignment)
         return try await engine.makeMachine(
             for: assignment.spec, sharedNetwork: assignment.sharedNetwork, networkPath: networkPath,
             discs: MachineDiscs(
                 discs: opened, clones: assignment.discClones, startsFromThem: assignment.startsFromDisc),
-            macOS: assignment.macOS)
+            macOS: assignment.macOS, tpm: tpm)
+    }
+
+    // osmatesd's key for the machine's TPM, in a message of its own, never in the assignment that a rejoin sends back
+    // (ADR-0260 point 16).
+    private func tpmSeal(of spec: VirtualMachineSpec) async throws -> TPMSeal? {
+        guard case .firmware(let boot) = spec.boot, boot.tpmState != nil else { return nil }
+        let key = try await coordinator.tpmKey(worker: worker, for: id)
+        return TPMSeal(key: SymmetricKey(data: key), machine: spec.id)
     }
 
     // A disc that does not open leaves its drive empty and its record goes, as a share that does not open is left out;

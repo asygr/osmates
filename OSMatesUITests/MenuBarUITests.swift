@@ -540,7 +540,7 @@ final class MenuBarUITests: UITestCase {
         launch()
         let name = UITestSupport.uniqueName("ui-menu-win")
         made.append(name)
-        try UITestSupport.osmates("vm", "clone", source, name)
+        try UITestSupport.osmates("vm", "clone", source, name, "--tpm", "copy")
         try UITestSupport.osmates("vm", "start", name, "--wait", "agent")
         let before = try windowsUptime(of: name)
         let starts = try windowsStarts(of: name)

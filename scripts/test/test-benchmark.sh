@@ -280,6 +280,8 @@ sys.exit(0 if len(desktop) == 2 and all(a <= d for a, d in zip(agent, desktop)) 
 # samples without a value and fails the run, and the other groups still measure.
 bench windows-desktop FAKE_SYSTEM=windows --only boot >"$WORK/windows-desktop.out" 2>&1 ||
     fail "the Windows desktop run failed: $(cat "$WORK/windows-desktop.out")"
+grep -qx "vm clone debian bench-20261110t120000z --tpm copy --egress open --owner-pid [0-9]*" \
+    "$WORK/windows-desktop/fake/calls" || fail "the Windows clone took no copy of its TPM"
 [[ "$(grep -cx "vm sign-in bench-20261110t120000z" "$WORK/windows-desktop/fake/calls")" == 2 ]] ||
     fail "vm sign-in did not run after each start"
 [[ "$(column "$WORK/windows-desktop/samples.csv" boot-to-desktop command | sort -u)" == "osmates vm sign-in bench-20261110t120000z && osmates vm exec bench-20261110t120000z --desktop -- cmd.exe /c 'echo osmates-bench'" ]] ||

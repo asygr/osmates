@@ -29,7 +29,7 @@ public struct ServiceTrajectoryMachines: TrajectoryMachines {
         _ = try await service.cloneMachine(
             CloneRequest(
                 source: source, name: name, isEphemeral: true, ownerProcess: owner, clipboard: .off, shares: [],
-                recording: .trajectory, muted: true, keepsDisc: false, sharesSourceAccess: true))
+                recording: .trajectory, muted: true, keepsDisc: false, sharesSourceAccess: true, tpm: .copy))
     }
 
     public func start(_ machine: String) async throws {

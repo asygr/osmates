@@ -88,7 +88,7 @@ let package = Package(
         .target(name: "OSMatesHypervisor", dependencies: [core, "OSMatesGPU", "OSMatesScanout", "OSMatesTPM"]),
         .target(name: "OSMatesFUSE", dependencies: [core]),
         .target(name: "OSMatesAccessories", dependencies: [core]),
-        .target(name: "OSMatesTPM", dependencies: ["CLibTPMS"]),
+        .target(name: "OSMatesTPM", dependencies: [core, "CLibTPMS"]),
         .target(name: "OSMatesSecurityKey", dependencies: [core]),
         // The virtio GPU's protocol, and the virgl device over a renderer.
         .target(name: "OSMatesGPU", dependencies: [core]),

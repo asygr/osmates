@@ -31,7 +31,7 @@ def connect(options: argparse.Namespace) -> OSMates:
 @contextmanager
 def windows_clone(osmates: OSMates, source: str, keep: bool) -> Iterator[Machine]:
     # bind_to_session stops the clone if this program dies; it is deleted below when the task ends, also on error.
-    machine = osmates.clone(source, f"cu-example-{uuid.uuid4().hex[:8]}", bind_to_session=True)
+    machine = osmates.clone(source, f"cu-example-{uuid.uuid4().hex[:8]}", bind_to_session=True, tpm="copy")
     try:
         machine.start(wait_for="agent")
         session = (machine.info().get("agent") or {}).get("session") or {}

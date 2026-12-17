@@ -1,4 +1,6 @@
+import CryptoKit
 import Foundation
+import OSMatesDomain
 import OSMatesTesting
 import Synchronization
 import Testing
@@ -78,7 +80,8 @@ enum TPMFuzz {
 
         init() {
             do {
-                tpm = try TPM(state: directory)
+                tpm = try TPM(
+                    state: directory, seal: TPMSeal(key: SymmetricKey(size: .bits256), machine: VirtualMachineID()))
                 permanent = try Data(contentsOf: directory.appending(path: "tpm2-00.permall"))
             } catch {
                 fatalError("tpm-commands: no TPM to fuzz: \(error)")

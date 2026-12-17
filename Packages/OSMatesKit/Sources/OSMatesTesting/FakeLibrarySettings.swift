@@ -1,4 +1,5 @@
 import OSMatesApplication
+import OSMatesDomain
 import Synchronization
 
 // osmatesd's library settings in memory, with every change a test made.
@@ -28,6 +29,20 @@ public final class FakeLibrarySettings: LibrarySettings, ImageCacheSettings {
 
     public var backsUpMachines: Bool {
         state.withLock { $0.backsUp }
+    }
+
+    private let offers = Mutex<(offer: RecoveryKeyOffer?, made: Set<RecoveryKeyOffer>)>((nil, []))
+
+    public var recoveryKeyOffer: RecoveryKeyOffer? {
+        offers.withLock { $0.offer }
+    }
+
+    public var madeRecoveryKeyOffers: Set<RecoveryKeyOffer> {
+        offers.withLock { $0.made }
+    }
+
+    public func setRecoveryKeyOffer(_ offer: RecoveryKeyOffer?, made: Set<RecoveryKeyOffer>) {
+        offers.withLock { $0 = (offer, made) }
     }
 
     public var changes: [Bool] {

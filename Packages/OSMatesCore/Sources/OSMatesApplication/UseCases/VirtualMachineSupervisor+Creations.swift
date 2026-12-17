@@ -567,8 +567,7 @@ extension VirtualMachineSupervisor {
                 failure: {
                     self.setupFailure(of: install, creation: staged) ?? self.firstLogonFailure(of: install.id)
                 }, late: { self.firstLogonLate(of: install.id) })
-            try await library.commitStaged(machine)
-            return machine
+            return try await library.commitStaged(machine)
         case .freeBSD:
             // The creation boots nothing: nuageinit sets the guest up at its first start (ADR-0207).
             return try await library.finishFreeBSDCreation(creation, progress: progress)

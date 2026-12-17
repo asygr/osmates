@@ -1,9 +1,11 @@
 import CLibTPMS
 import Darwin
 import Foundation
+import OSMatesDomain
 import Synchronization
 
-// A TPM 2.0 from libtpms, one in a process as libtpms allows, with swtpm's file names (ADR-0022, ADR-0051).
+// A TPM 2.0 from libtpms, one in a process as libtpms allows, with swtpm's file names, its state sealed with the
+// machine's key (ADR-0022, ADR-0051, ADR-0260 point 16).
 public final class TPM: Sendable {
     public struct SaveFailure: Hashable, Sendable {
         public var path: String
@@ -16,6 +18,7 @@ public final class TPM: Sendable {
     // `response` is guarded by `commands`.
     private let commands = Mutex<Response>(Response())
     private let directory: URL
+    private let seal: TPMSeal
     public let bufferSize: Int
 
     private struct Response: @unchecked Sendable {
@@ -31,21 +34,29 @@ public final class TPM: Sendable {
     // machine's TPM starts with the volatile state its `volatileState()` gave, beside the permanent state in
     // `directory` (ADR-0064). `bufferSize` is the largest command and response, which the interface carries.
     public init(
-        state directory: URL, bufferSize: Int = TPM.defaultBufferSize, restoring volatile: Data? = nil,
+        state directory: URL, seal: TPMSeal, bufferSize: Int = TPM.defaultBufferSize, restoring volatile: Data? = nil,
         retryInterval: Duration = .seconds(2), stalled: @escaping @Sendable (SaveFailure?) -> Void = { _ in }
     ) throws {
         self.directory = directory
+        self.seal = seal
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try storage.withLock { storage in
             guard storage.directory == nil else { throw TPMError.alreadyRunning }
-            storage = Storage(directory: directory, retryInterval: retryInterval, stalled: stalled)
+            storage = Storage(directory: directory, seal: seal, retryInterval: retryInterval, stalled: stalled)
         }
         do {
             try Self.removeUnfinishedSaves(in: directory)
             try Self.check(TPMLIB_ChooseTPMVersion(TPMLIB_TPM_VERSION_2), "TPMLIB_ChooseTPMVersion")
             var callbacks = Self.callbacks
             try Self.check(TPMLIB_RegisterCallbacks(&callbacks), "TPMLIB_RegisterCallbacks")
-            try Self.start(in: directory, bufferSize: bufferSize, restoring: volatile)
+            let volatile = try volatile.map { state in
+                do throws(TPMStateFile.Problem) {
+                    return try TPMStateFile.opened(state, named: TPMStateFile.volatileName, with: seal)
+                } catch {
+                    throw TPMError.damagedVolatileState(reason: error.reason)
+                }
+            }
+            try Self.start(in: directory, seal: seal, bufferSize: bufferSize, restoring: volatile)
         } catch {
             storage.withLock { $0 = Storage() }
             throw error
@@ -79,13 +90,14 @@ public final class TPM: Sendable {
     public func restart() throws {
         try commands.withLock { _ in
             TPMLIB_Terminate()
-            try Self.start(in: directory, bufferSize: bufferSize)
+            try Self.start(in: directory, seal: seal, bufferSize: bufferSize)
         }
     }
 
-    // The running TPM's volatile state: its sessions, loaded objects and PCRs, between commands (TPMLIB_GetState).
+    // The running TPM's volatile state: its sessions, loaded objects and PCRs, between commands (TPMLIB_GetState),
+    // sealed as its files are.
     public func volatileState() throws -> Data {
-        try commands.withLock { _ in
+        let state = try commands.withLock { _ in
             var buffer: UnsafeMutablePointer<UInt8>?
             var length: UInt32 = 0
             try Self.check(TPMLIB_GetState(TPMLIB_STATE_VOLATILE, &buffer, &length), "TPMLIB_GetState")
@@ -93,6 +105,7 @@ public final class TPM: Sendable {
             defer { TPM_Free(buffer) }
             return Data(bytes: buffer, count: Int(length))
         }
+        return try TPMStateFile.sealed(state, named: TPMStateFile.volatileName, with: seal)
     }
 
     // Asks a running command to stop early; libtpms checks for this during long ones such as key generation.
@@ -107,11 +120,13 @@ public final class TPM: Sendable {
 
     // A state that libtpms cannot take stops here, before it would start a TPM in failure mode. libtpms hands a volatile
     // state set before TPMLIB_MainInit to that one _TPM_Init, so a later restart starts from the NV state alone.
-    private static func start(in directory: URL, bufferSize: Int, restoring volatile: Data? = nil) throws {
+    private static func start(in directory: URL, seal: TPMSeal, bufferSize: Int, restoring volatile: Data? = nil)
+        throws
+    {
         let permanent = file(TPM_PERMANENT_ALL_NAME, in: directory)
         if let contents = try read(permanent) {
             do throws(TPMStateFile.Problem) {
-                _ = try TPMStateFile.decode(contents)
+                _ = try TPMStateFile.opened(contents, named: TPM_PERMANENT_ALL_NAME, with: seal)
             } catch {
                 throw TPMError.damagedState(file: permanent.path, reason: error.reason)
             }
@@ -189,7 +204,7 @@ public final class TPM: Sendable {
     public static let failureResponse = Data([0x80, 0x01, 0x00, 0x00, 0x00, 0x0A, 0x00, 0x00, 0x01, 0x01])
 
     private static func file(_ name: String, in directory: URL) -> URL {
-        directory.appending(path: "tpm2-00.\(name)")
+        directory.appending(path: TPMStateFile.fileName(name))
     }
 
     private static func check(_ result: TPM_RESULT, _ call: String) throws {
@@ -199,28 +214,32 @@ public final class TPM: Sendable {
     private static let callbacks = libtpms_callbacks(
         sizeOfStruct: Int32(MemoryLayout<libtpms_callbacks>.size),
         tpm_nvram_init: { TPM.success },
-        tpm_nvram_loaddata: { data, length, _, name in
-            guard let data, let length, let name, let directory = storage.withLock({ $0.directory }) else {
+        tpm_nvram_loaddata: { data, length, _, cName in
+            guard let data, let length, let cName, let (directory, seal) = storage.withLock({ $0.place }) else {
                 return TPM.fail
             }
+            let name = String(cString: cName)
             let contents: Data
             do {
-                guard let read = try TPM.read(TPM.file(String(cString: name), in: directory)) else { return TPM.retry }
+                guard let read = try TPM.read(TPM.file(name, in: directory)) else { return TPM.retry }
                 contents = read
             } catch {
                 return TPM.fail
             }
-            guard let blob = try? TPMStateFile.decode(contents), TPM_Malloc(data, UInt32(blob.count)) == TPM.success,
-                let buffer = data.pointee
+            guard let blob = try? TPMStateFile.opened(contents, named: name, with: seal),
+                TPM_Malloc(data, UInt32(blob.count)) == TPM.success, let buffer = data.pointee
             else { return TPM.fail }
             blob.copyBytes(to: buffer, count: blob.count)
             length.pointee = UInt32(blob.count)
             return TPM.success
         },
-        tpm_nvram_storedata: { data, length, _, name in
-            guard let data, let name, let directory = storage.withLock({ $0.directory }) else { return TPM.fail }
-            let contents = TPMStateFile.encode(Data(bytes: data, count: Int(length)))
-            return TPM.save(contents, to: TPM.file(String(cString: name), in: directory)) ? TPM.success : TPM.fail
+        tpm_nvram_storedata: { data, length, _, cName in
+            guard let data, let cName, let (directory, seal) = storage.withLock({ $0.place }) else { return TPM.fail }
+            let name = String(cString: cName)
+            guard
+                let contents = try? TPMStateFile.sealed(Data(bytes: data, count: Int(length)), named: name, with: seal)
+            else { return TPM.fail }
+            return TPM.save(contents, to: TPM.file(name, in: directory)) ? TPM.success : TPM.fail
         },
         tpm_nvram_deletename: { _, name, mustExist in
             guard let name, let directory = storage.withLock({ $0.directory }) else { return TPM.fail }
@@ -320,6 +339,8 @@ public enum TPMError: Error, Hashable, Sendable {
     case alreadyRunning
     case failed(String, UInt32)
     case damagedState(file: String, reason: String)
+    // In the saved memory's machine.plist.
+    case damagedVolatileState(reason: String)
     case unreadable(file: String, reason: String)
     case unsaved(file: String, reason: String)
 }
@@ -332,9 +353,10 @@ extension TPMError: CustomStringConvertible {
         case .failed(let call, let result):
             "libtpms could not start the TPM (\(call), result 0x\(String(result, radix: 16)))."
         case .damagedState(let file, let reason):
-            "The TPM's state in \(file) is damaged: \(reason). Revert the machine to a snapshot, or move "
-                + "\(URL(filePath: file).deletingLastPathComponent().path) out of its bundle to start it with a new "
-                + "TPM, which loses the keys its system keeps there, such as BitLocker's and Windows Hello's."
+            "The TPM's state in \(file) is damaged: \(reason). Revert the machine to a snapshot, or give it a new TPM, "
+                + "which loses the keys its system keeps there, such as BitLocker's and Windows Hello's."
+        case .damagedVolatileState(let reason):
+            "The TPM's state in the saved memory is damaged: \(reason)."
         case .unreadable(let file, let reason):
             "The TPM's state in \(file) cannot be read: \(reason)"
         case .unsaved(let file, let reason):
@@ -346,6 +368,7 @@ extension TPMError: CustomStringConvertible {
 // What libtpms's callbacks need, since they carry no context.
 private struct Storage {
     var directory: URL?
+    var seal: TPMSeal?
     var locality: UInt8 = 0
     var retryInterval = Duration.seconds(2)
     var stalled: @Sendable (TPM.SaveFailure?) -> Void = { _ in }
@@ -356,3 +379,10 @@ private struct Storage {
 }
 
 private let storage = Mutex(Storage())
+
+extension Storage {
+    var place: (URL, TPMSeal)? {
+        guard let directory, let seal else { return nil }
+        return (directory, seal)
+    }
+}

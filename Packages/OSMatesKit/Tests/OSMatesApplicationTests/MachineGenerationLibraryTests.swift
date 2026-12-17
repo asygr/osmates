@@ -56,7 +56,7 @@ extension MachineLibraryTests {
         }
         let source = try await stored(machine)
         let clone = try await library.clone(
-            source, files: nil, snapshot: nil, as: "win-copy", isEphemeral: false, owner: nil)
+            source, files: nil, snapshot: nil, as: "win-copy", isEphemeral: false, owner: nil, tpm: .copy)
         #expect(clone.generation != nil && clone.generation?.value != source.generation?.value)
     }
 

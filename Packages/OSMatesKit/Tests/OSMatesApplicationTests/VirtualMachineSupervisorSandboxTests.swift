@@ -17,7 +17,7 @@ extension VirtualMachineSupervisorTests {
         async throws -> MachineConfiguration
     {
         try await supervisor.clone(
-            CloneRequest(source: source, name: "\(source)-sandbox", preset: .agentSandbox, egress: egress))
+            CloneRequest(source: source, name: "\(source)-sandbox", preset: .agentSandbox, egress: egress, tpm: .copy))
     }
 
     func screenStarts() -> [String] {
@@ -133,7 +133,7 @@ extension VirtualMachineSupervisorTests {
             #expect(control.appliedChanges.isEmpty)
             #expect(try #require(await store.configurations[sandbox.id]).dragAndDrop == false)
         }
-        let plain = try await supervisor.clone(CloneRequest(source: "win", name: "win-copy"))
+        let plain = try await supervisor.clone(CloneRequest(source: "win", name: "win-copy", tpm: .copy))
         #expect(plain.dragAndDrop == nil, "a plain clone keeps its source's")
     }
 
@@ -392,7 +392,8 @@ extension VirtualMachineSupervisorTests {
     @Test func aPlainCloneKeepsItsGuestsSettings() async throws {
         let supervisor = makeSupervisor()
         _ = try await windowsMachine(supervisor)
-        let clone = try await supervisor.clone(CloneRequest(source: "win", name: "win-copy", isEphemeral: true))
+        let clone = try await supervisor.clone(
+            CloneRequest(source: "win", name: "win-copy", isEphemeral: true, tpm: .copy))
         try await run(clone, in: supervisor, worker: 11)
 
         try await supervisor.record(.agentConnected(agent: "osmates-agent 1.0"), for: clone.id)

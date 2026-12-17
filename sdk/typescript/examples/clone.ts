@@ -10,7 +10,8 @@ export async function withClone<T>(
     run: (machine: Machine) => Promise<T>,
 ): Promise<T> {
     const name = `cu-example-${randomUUID().slice(0, 8)}`;
-    const machine = await osmates.clone(source, name, { bindToSession: true, ephemeral: !keep });
+    // A Windows source's clone takes a copy of its TPM; a template or another system ignores it.
+    const machine = await osmates.clone(source, name, { bindToSession: true, ephemeral: !keep, tpm: 'copy' });
     try {
         await machine.start({ waitFor: 'agent' });
         const agent = (await machine.info())['agent'];

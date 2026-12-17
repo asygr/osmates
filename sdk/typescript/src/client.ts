@@ -66,6 +66,8 @@ export interface CloneOptions extends Cancellable {
     bindToSession?: boolean | undefined;
     preset?: string | undefined;
     egressMode?: string | undefined;
+    // What a Windows source's clone gets of its TPM.
+    tpm?: 'copy' | 'replace' | undefined;
 }
 
 export interface ProgramOptions extends Cancellable {
@@ -268,6 +270,7 @@ export class OSMates {
                 bind_to_session: options.bindToSession,
                 preset: options.preset,
                 egress_mode: options.egressMode,
+                tpm: options.tpm,
             }),
             options,
         );

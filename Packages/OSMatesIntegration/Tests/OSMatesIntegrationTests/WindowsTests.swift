@@ -1509,7 +1509,9 @@ extension IntegrationTests {
             let made = try decoder.decode(
                 MachineDetails.self,
                 from: Data(
-                    environment.run(environment.cli, "vm", "clone", base, clone, "--clipboard", "off", "--json").utf8))
+                    environment.run(
+                        environment.cli, "vm", "clone", base, clone, "--clipboard", "off", "--tpm", "copy", "--json"
+                    ).utf8))
             defer {
                 environment.delete(clone)
                 let left = environment.workers(of: made.id)
@@ -2883,7 +2885,7 @@ extension IntegrationTests {
             let source = try hardware(of: name, in: environment)
             let license = try licensing(of: name, in: environment)
             // A Windows clone's result says it needs a license of its own (ADR-0114).
-            let said = try environment.run(environment.cli, "vm", "clone", name, "\(name)-license")
+            let said = try environment.run(environment.cli, "vm", "clone", name, "\(name)-license", "--tpm", "copy")
             environment.delete("\(name)-license")
             #expect(said.contains("Windows sees the clone as another PC, which needs a license of its own."), "\(said)")
             let sourceFile = try run.bundle.configuration
@@ -2901,7 +2903,10 @@ extension IntegrationTests {
             var mark = try marksTheSource(name, in: environment)
             let clone = try run.decoder.decode(
                 MachineDetails.self,
-                from: Data(try environment.run(environment.cli, "vm", "clone", name, "\(name)-clone", "--json").utf8))
+                from: Data(
+                    try environment.run(
+                        environment.cli, "vm", "clone", name, "\(name)-clone", "--tpm", "copy", "--json"
+                    ).utf8))
             defer { environment.remove(clone.name) }
             try await checksTheSource(name, since: mark, loaded: true, after: "vm clone", in: environment)
             try stopsTheDiskLoad(load, in: name, environment)
@@ -3386,7 +3391,7 @@ extension IntegrationTests {
         // of older machines.
         func breaksTheStart(of clone: String, from run: WindowsRun, ignoringFailures: Bool) async throws -> UInt64 {
             let environment = run.environment
-            try environment.run(environment.cli, "vm", "clone", run.name, clone)
+            try environment.run(environment.cli, "vm", "clone", run.name, clone, "--tpm", "copy")
             try await run.startsAlone(clone)
             try #require(
                 try await environment.eventually(timeout: .seconds(600)) {
@@ -3497,7 +3502,7 @@ extension IntegrationTests {
             let forced = "\(name)-forced"
             // A clone taken while Windows runs has waited up to 2 minutes in its boot manager at its first start.
             try await run.stops()
-            try environment.run(environment.cli, "vm", "clone", name, forced)
+            try environment.run(environment.cli, "vm", "clone", name, forced, "--tpm", "copy")
             defer { removeForced(forced, in: environment) }
             try await run.answers()
             let started = try environment.guestOutput(

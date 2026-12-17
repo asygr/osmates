@@ -1,3 +1,4 @@
+import CryptoKit
 import Darwin
 import Foundation
 import Hypervisor
@@ -410,6 +411,31 @@ extension MachineStateTests {
             #expect(decoded.machine?.tpmVolatileState == Data([0x76, 0x6F, 0x6C]), "\(device.kind)")
         }
         #expect(MachineState.Machine(shape: Self.shape, devices: [.stateless]).tpmVolatileState == nil)
+    }
+
+    // The store seals the volatile state in machine.plist where its key is, and the engine reads the sealed one back
+    // from either interface (ADR-0260 point 16).
+    @Test func theStoreFindsAndSealsTheTPMsVolatileStateInEitherInterface() throws {
+        let seal = TPMSeal(key: SymmetricKey(size: .bits256), machine: VirtualMachineID())
+        let fifo = try TPMInterface(tpm: TPMInterfaceTests.EchoTPM()).capture()
+        let crb = try TPMCommandResponseBuffer(tpm: TPMInterfaceTests.EchoTPM()).capture()
+        for device in [fifo, crb] {
+            var state = SavedStates.state()
+            state.machine = MachineState.Machine(shape: Self.shape, devices: [.stateless, device])
+            let tree = try PropertyListSerialization.propertyList(from: state.encoded(), format: nil)
+            #expect(TPMStateFile.volatileStates(in: tree) == (plain: 1, sealed: 0), "\(device.kind)")
+
+            let sealed = try TPMStateFile.mappingVolatileStates(in: tree) {
+                try TPMStateFile.sealed($0, named: TPMStateFile.volatileName, with: seal)
+            }
+            #expect(TPMStateFile.volatileStates(in: sealed) == (plain: 0, sealed: 1), "\(device.kind)")
+            let decoded = try MachineState.decoded(
+                from: PropertyListSerialization.data(fromPropertyList: sealed, format: .binary, options: 0))
+            let volatile = try #require(decoded.machine?.tpmVolatileState)
+            #expect(
+                try TPMStateFile.opened(volatile, named: TPMStateFile.volatileName, with: seal)
+                    == Data([0x76, 0x6F, 0x6C]))
+        }
     }
 
     // A restore builds the GPU its memory was saved with (ADR-0248).

@@ -2100,6 +2100,9 @@
     "Copy it, to paste it in a terminal" : {
 
     },
+    "Copy the TPM" : {
+
+    },
     "Copy the Workspace" : {
 
     },
@@ -2900,6 +2903,9 @@
 
     },
     "GitHub" : {
+
+    },
+    "Give It a New TPM…" : {
 
     },
     "Give a URL without a user name or password." : {
@@ -4287,6 +4293,9 @@
 
     },
     "New Snapshot" : {
+
+    },
+    "New TPM" : {
 
     },
     "New Token" : {
@@ -8052,6 +8061,9 @@
 
     },
     "Use OSMates to take a screenshot of %@." : {
+
+    },
+    "Use Recovery Key…" : {
 
     },
     "Use a password without a line break." : {

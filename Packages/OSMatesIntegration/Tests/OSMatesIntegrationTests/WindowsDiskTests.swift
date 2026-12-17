@@ -75,11 +75,11 @@ extension IntegrationTests.Windows {
             environment.delete(copy)
             try await environment.emptiesTheTrash(after: "deleting \(copy)")
         }
-        try refusesWithoutForce(run, ["vm", "clone", name, copy])
+        try refusesWithoutForce(run, ["vm", "clone", name, copy, "--tpm", "copy"])
         try await checksADiskStep(
             run,
             DiskStep(name: "a running clone's copy", bounds: try Self.bounds(of: "disk-clone"), copies: true) {
-                try environment.run(environment.cli, "vm", "clone", name, copy, "--force")
+                try environment.run(environment.cli, "vm", "clone", name, copy, "--tpm", "copy", "--force")
             })
     }
 
@@ -188,7 +188,7 @@ extension IntegrationTests.Windows {
         let (environment, name) = (run.environment, run.name)
         let copy = Self.copy(of: name)
         guard let listed = try environment.virtualMachines().first(where: { $0.name == copy }) else {
-            try environment.run(environment.cli, "vm", "clone", name, copy, "--force")
+            try environment.run(environment.cli, "vm", "clone", name, copy, "--tpm", "copy", "--force")
             run.note("it cloned \(name) first")
             return copy
         }

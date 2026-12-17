@@ -319,6 +319,20 @@ public final class FakeWorkerCoordinator: WorkerCoordinator, ForeignWorkerLink {
         throw ServiceError.invalidInput("The fake starts no render server.")
     }
 
+    // The key each machine's TPM seals with, and the workers that asked for it.
+    public let tpmKeys = Mutex<[VirtualMachineID: Data]>([:])
+    public let tpmKeyAsks = Mutex<[Int32]>([])
+
+    public func tpmKey(worker: Int32, for id: VirtualMachineID) async throws -> Data {
+        tpmKeyAsks.withLock { $0.append(worker) }
+        return tpmKeys.withLock { keys in
+            if let key = keys[id] { return key }
+            let key = Data((0..<32).map { _ in UInt8.random(in: 0...255) })
+            keys[id] = key
+            return key
+        }
+    }
+
     public func admitCredentialFlow(sourcePort: UInt16, host: CredentialHost, worker: Int32, for id: VirtualMachineID)
         async throws
     {

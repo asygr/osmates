@@ -6,6 +6,7 @@ import Testing
 @Suite struct MachineDetailsTests {
     static let keptByOsmatesd: Set<String> = [
         "version", "generation", "agentAnsweredInLastRun", "guestNotice", "guestHostName", "seedHoldsPassword",
+        "sealedTPM",
     ]
     // The details always name the engine; config.json only one off the system's standard (ADR-0187).
     static let resolved = ["chosenEngine": "engine"]
@@ -53,6 +54,7 @@ import Testing
             guestHostName: "dev-2", credentials: [], templateSince: date)
         machine.macOS = MacOSRecord(version: try #require(MacOSVersion("27.2")), reportedAt: date)
         machine.seedHoldsPassword = true
+        machine.sealedTPM = true
         machine.firmware = FirmwareRecord(version: "2025.02-8+deb13u1", sha256: String(repeating: "a", count: 64))
         machine.pulledFrom = PulledImage(
             reference: "ghcr.io/octo-org/debian-ci:13", digest: "sha256:" + String(repeating: "b", count: 64),

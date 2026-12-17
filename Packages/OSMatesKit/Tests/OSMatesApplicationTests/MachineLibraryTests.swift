@@ -946,9 +946,10 @@ import Testing
         try await library.commitStaged(source)
 
         let kept = try await library.clone(
-            source, files: nil, snapshot: nil, as: "kept", isEphemeral: false, owner: nil)
+            source, files: nil, snapshot: nil, as: "kept", isEphemeral: false, owner: nil, tpm: .copy)
         let changed = try await library.clone(
-            source, files: nil, snapshot: nil, as: "changed", isEphemeral: false, owner: nil, clipboard: .toGuest)
+            source, files: nil, snapshot: nil, as: "changed", isEphemeral: false, owner: nil, clipboard: .toGuest,
+            tpm: .copy)
 
         #expect(kept.clipboard == .both && changed.clipboard == .toGuest)
         try await library.record(.clipboard(.toMac), for: kept)
@@ -976,14 +977,14 @@ import Testing
         let recorded = try await library.machine(named: source.name)
 
         let kept = try await library.clone(
-            recorded, files: nil, snapshot: nil, as: "kept", isEphemeral: false, owner: nil)
+            recorded, files: nil, snapshot: nil, as: "kept", isEphemeral: false, owner: nil, tpm: .copy)
         let off = try await library.clone(
-            recorded, files: nil, snapshot: nil, as: "off", isEphemeral: false, owner: nil, recording: .off)
+            recorded, files: nil, snapshot: nil, as: "off", isEphemeral: false, owner: nil, recording: .off, tpm: .copy)
         #expect(kept.recording == .on && off.recording == nil)
         try await library.record(.recording(.off), for: source)
         let plain = try await library.machine(named: source.name)
         let sandbox = try await library.clone(
-            plain, files: nil, snapshot: nil, as: "sbx", isEphemeral: true, owner: nil, recording: .on)
+            plain, files: nil, snapshot: nil, as: "sbx", isEphemeral: true, owner: nil, recording: .on, tpm: .copy)
         #expect(plain.recording == nil && sandbox.recording == .on)
     }
 

@@ -136,6 +136,10 @@ public enum RecoveryAction: Codable, Hashable, Sendable {
     case compactDisk(machine: String)
     // The same step on a running Windows machine whose disk may stall it, forced (ADR-0053).
     case goAheadWhileRunning(machine: String, FragmentedDiskStep)
+    // Lets the machine's TPM start on this Mac, which the person runs (ADR-0260 point 16).
+    case authorize(machine: String, TPMAuthorization)
+    // The same clone, with what its TPM gets (ADR-0260 point 17).
+    case cloneWithTPM(machine: String, clone: String, TPMChoice)
 
     enum OpenPageCodingKeys: String, CodingKey { case _0 = "link" }
     enum ChangeDiscAnywayCodingKeys: String, CodingKey {
@@ -146,12 +150,20 @@ public enum RecoveryAction: Codable, Hashable, Sendable {
         case machine
         case _1 = "step"
     }
+    enum AuthorizeCodingKeys: String, CodingKey {
+        case machine
+        case _1 = "authorization"
+    }
+    enum CloneWithTPMCodingKeys: String, CodingKey {
+        case machine, clone
+        case _2 = "tpm"
+    }
 
     public enum Kind: String, CaseIterable, Codable, Hashable, Sendable {
         case start, startFromDisk, shutDown, resumeCreation, delete, signIn, setPassword, renewHostKey
         case snapshotWithoutMemory, pushWorkspace, listImages, openPage, openLoginItems, captureScreen
         case changeDiscAnyway, insertDisc, accountSettings, updateFirmwareWithoutAgent, revert
-        case compactDisk, goAheadWhileRunning
+        case compactDisk, goAheadWhileRunning, authorize, cloneWithTPM
     }
 
     public var kind: Kind {
@@ -177,6 +189,8 @@ public enum RecoveryAction: Codable, Hashable, Sendable {
         case .revert: .revert
         case .compactDisk: .compactDisk
         case .goAheadWhileRunning: .goAheadWhileRunning
+        case .authorize: .authorize
+        case .cloneWithTPM: .cloneWithTPM
         }
     }
 
@@ -186,7 +200,8 @@ public enum RecoveryAction: Codable, Hashable, Sendable {
             .setPassword(let name), .renewHostKey(let name), .snapshotWithoutMemory(let name),
             .pushWorkspace(let name), .resumeCreation(let name, _), .delete(let name), .captureScreen(let name),
             .changeDiscAnyway(let name, _), .insertDisc(let name), .updateFirmwareWithoutAgent(let name),
-            .revert(let name, _), .compactDisk(let name), .goAheadWhileRunning(let name, _):
+            .revert(let name, _), .compactDisk(let name), .goAheadWhileRunning(let name, _),
+            .authorize(let name, _), .cloneWithTPM(let name, _, _):
             name
         case .listImages, .openPage, .openLoginItems, .accountSettings:
             nil
@@ -197,7 +212,7 @@ public enum RecoveryAction: Codable, Hashable, Sendable {
     // and a revert saves the machine first as its policy says.
     public var isDestructive: Bool {
         switch self {
-        case .startFromDisk, .delete: true
+        case .startFromDisk, .delete, .authorize(_, .newTPM): true
         default: false
         }
     }
@@ -235,6 +250,10 @@ public enum RecoveryAction: Codable, Hashable, Sendable {
         case .goAheadWhileRunning(let machine, .clone): "clone \(machine) anyway"
         case .goAheadWhileRunning(let machine, .deleteSnapshot(let snapshot)):
             "delete \(machine)'s snapshot \"\(snapshot)\" anyway"
+        case .authorize(let machine, .recoveryKey): "add this Mac to \(machine)'s key protector with its recovery key"
+        case .authorize(let machine, .newTPM): "give \(machine) a new TPM"
+        case .cloneWithTPM(let machine, _, .copy): "clone \(machine) with a copy of its TPM"
+        case .cloneWithTPM(let machine, _, .replace): "clone \(machine) with a new TPM"
         }
     }
 
@@ -242,6 +261,7 @@ public enum RecoveryAction: Codable, Hashable, Sendable {
         switch self {
         case .startFromDisk(let machine, _): "\(machine)'s saved memory"
         case .delete(let name): "\(name) and everything it has"
+        case .authorize(let machine, .newTPM): "\(machine)'s TPM and the keys Windows keeps in it"
         default: nil
         }
     }

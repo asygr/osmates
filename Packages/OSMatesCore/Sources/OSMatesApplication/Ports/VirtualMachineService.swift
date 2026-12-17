@@ -243,11 +243,13 @@ public struct ServiceStatus: Codable, Hashable, Sendable {
     public var imageCache: ImageCacheStatus?
     // A newer release osmatesd found; nil in a build that doesn't check (ADR-0240).
     public var update: UpdateStatus?
+    // This Mac's recovery key; nil for an agent, whose it isn't (ADR-0260 point 15).
+    public var recoveryKey: RecoveryKeyStatus?
 
     public init(
         processIdentifier: Int32, startedAt: Date, version: String, runningNetworks: [NetworkSpec], host: HostCapacity,
         build: AppBuild? = nil, backsUpMachines: Bool = false, imageCache: ImageCacheStatus? = nil,
-        update: UpdateStatus? = nil
+        update: UpdateStatus? = nil, recoveryKey: RecoveryKeyStatus? = nil
     ) {
         self.processIdentifier = processIdentifier
         self.startedAt = startedAt
@@ -258,5 +260,6 @@ public struct ServiceStatus: Codable, Hashable, Sendable {
         self.backsUpMachines = backsUpMachines
         self.imageCache = imageCache
         self.update = update
+        self.recoveryKey = recoveryKey
     }
 }

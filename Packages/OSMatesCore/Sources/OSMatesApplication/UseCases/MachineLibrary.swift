@@ -1,5 +1,6 @@
 import Foundation
 import OSMatesDomain
+import Synchronization
 
 public actor MachineLibrary {
     public let catalog: [GuestImage]
@@ -12,7 +13,11 @@ public actor MachineLibrary {
     private let hostNetwork: any HostNetwork
     let bundleLock: any BundleLock
     // Whether machine bundles go into backups, osmatesd's setting (ADR-0124).
-    private let settings: any LibrarySettings
+    let settings: any LibrarySettings
+    // This Mac's device keys and recovery recipient, which seal each machine's TPM key (ADR-0260 point 15).
+    let deviceKeyStore: any DeviceKeyStore
+    // Whether this Mac has its own recovery key, once the keychain said so (ADR-0260 point 15).
+    nonisolated let recoveryKeyMade = Mutex<Bool?>(nil)
     // What a Windows machine's region, keyboards and time zone start from (ADR-0115).
     let hostLocale: any HostLocaleSource
     // Reads another app's machine in a process of its own (ADR-0117), and writes a disk into a file of the person's
@@ -60,7 +65,7 @@ public actor MachineLibrary {
     // HostRoom.toRun, which Debug defaults can override to simulate a shortfall (ADR-0104).
     let roomToRun: @Sendable () -> UInt64
     // osmatesd's log, which keeps each refused hardware model (ADR-0132).
-    private let log: @Sendable (String) -> Void
+    let log: @Sendable (String) -> Void
     // Where each machine's egress log goes, by its identifier, which outlives the machine (ADR-0086).
     public nonisolated let egressFolder: URL?
     // Where a spec file's machine's disc clones go, by its identifier, in OSMates' caches (ADR-0152).
@@ -80,6 +85,7 @@ public actor MachineLibrary {
         importer: any MachineImporter,
         exporter: any DiskExporter,
         hostXcode: any HostXcode,
+        deviceKeys: any DeviceKeyStore,
         macAccountPolicy: (any MacAccountPolicy)? = nil,
         catalog: [GuestImage] = GuestImage.catalog,
         host: HostCapacity,
@@ -99,6 +105,7 @@ public actor MachineLibrary {
         imageCache: ImageCacheLocation? = nil
     ) {
         self.imageCache = imageCache
+        deviceKeyStore = deviceKeys
         self.egressFolder = egressFolder
         specFileDiscClones = discClones
         self.roomToRun = roomToRun
@@ -868,7 +875,7 @@ public actor MachineLibrary {
         shares: [SharedFolder]? = nil, creator: String? = nil,
         preset: MachinePreset? = nil, recording: RecordingSetting? = nil, muted: Bool? = nil,
         egress: EgressPolicy? = nil, keepsDisc: Bool = true, keepsIdentifier: Bool = false,
-        sharesSourceAccess: Bool = false, staging: (@Sendable () async throws -> Void)? = nil
+        sharesSourceAccess: Bool = false, tpm: TPMChoice? = nil, staging: (@Sendable () async throws -> Void)? = nil
     ) async throws -> MachineConfiguration {
         if keepsIdentifier {
             try checkIdentifier(of: source)
@@ -929,6 +936,9 @@ public actor MachineLibrary {
         }
         clone.seedHoldsPassword = nil
         clone.id = VirtualMachineID()
+        let tpmCopy = try await tpmCopy(of: source, files: files, to: clone.id, choice: tpm, as: name)
+        // Version 3 with its key protector, so that an earlier release never reads its state (ADR-0260 point 16).
+        clone.sealedTPM = tpmCopy?.hasState
         let names = try await self.names(name, hostName: hostName, system: source.operatingSystem, besides: clone.id)
         clone.name = names.name
         clone.hostName = names.hostName
@@ -992,7 +1002,8 @@ public actor MachineLibrary {
         try await storing {
             try await stagingBundle { outOfBackups in
                 _ = try await store.clone(
-                    clone, from: source.id, files: files, seed: cloneSeed(for: clone), outOfBackups: outOfBackups)
+                    clone, from: source.id, files: files, seed: cloneSeed(for: clone), outOfBackups: outOfBackups,
+                    tpm: tpmCopy?.copy)
             }
         }
         if let password = try password(of: source) {
@@ -1020,14 +1031,15 @@ public actor MachineLibrary {
 
     // MARK: - Templates (ADR-0161)
 
-    // A template never starts, so it has no login to start at.
+    // A template never starts, so it has no login to start at, nor a TPM (ADR-0260 point 17).
     public func makeTemplate(_ machine: MachineConfiguration, at date: Date = .now) async throws
         -> MachineConfiguration
     {
-        try await updating(machine) { current in
+        let template = try await updating(machine) { current in
             current.templateSince = MachineConfiguration.wholeSeconds(date)
             current.startsAtLogin = nil
         }
+        return try await dropTPM(of: template)
     }
 
     public func removeTemplate(_ machine: MachineConfiguration) async throws -> MachineConfiguration {
@@ -1068,7 +1080,7 @@ public actor MachineLibrary {
         await joinedLibrary(template)
     }
 
-    private func updating(_ machine: MachineConfiguration, _ change: (inout MachineConfiguration) -> Void)
+    func updating(_ machine: MachineConfiguration, _ change: (inout MachineConfiguration) -> Void)
         async throws -> MachineConfiguration
     {
         guard var current = try await machines().first(where: { $0.id == machine.id }) else {

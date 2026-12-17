@@ -76,6 +76,10 @@ extension VirtualMachineSupervisor {
             source = try await agentTemplate()
             request.source = source.name
         }
+        // Before any check that a retry with force answers (ADR-0260 point 17).
+        if source.hasTPM, source.templateSince == nil, request.tpm == nil {
+            throw ServiceError.tpmChoiceRequired(machine: source.name, clone: request.name)
+        }
         // What the request names that the organization forbids (ADR-0195), and a source that is not one of its images
         // (ADR-0197).
         let managed = try await policy.managedPolicy()
@@ -100,7 +104,7 @@ extension VirtualMachineSupervisor {
         try refuseWhileBusy(source.id, name: source.name)
         try await refuseHeldElsewhere(source)
         if !ownedByRun, request.snapshot == nil {
-            try await refuseWhileItMayStall(source, .clone(name: request.name), force: request.force)
+            try await refuseWhileItMayStall(source, .clone(name: request.name, tpm: request.tpm), force: request.force)
         }
         var owner: MachineOwner?
         if ownedByRun {
@@ -126,7 +130,8 @@ extension VirtualMachineSupervisor {
                     shares: request.shares, creator: request.creator,
                     preset: request.preset, recording: request.recording, muted: request.muted,
                     egress: request.egress, keepsDisc: request.keepsDisc != false,
-                    keepsIdentifier: request.keepsIdentifier, sharesSourceAccess: request.sharesSourceAccess)
+                    keepsIdentifier: request.keepsIdentifier, sharesSourceAccess: request.sharesSourceAccess,
+                    tpm: request.tpm)
             }
         } else if isActive(source.id) {
             // A running machine's disks are cloned as for a snapshot: once its agent, if it answers, has written the
@@ -143,6 +148,7 @@ extension VirtualMachineSupervisor {
                         preset: request.preset, recording: request.recording, muted: request.muted,
                         egress: request.egress, keepsDisc: request.keepsDisc != false,
                         keepsIdentifier: request.keepsIdentifier, sharesSourceAccess: request.sharesSourceAccess,
+                        tpm: request.tpm,
                         staging: { _ = try await control.snapshot(into: files.url, includingMemory: false) })
                 }
             } catch {
@@ -158,7 +164,8 @@ extension VirtualMachineSupervisor {
                     creator: request.creator,
                     preset: request.preset, recording: request.recording, muted: request.muted,
                     egress: request.egress, keepsDisc: request.keepsDisc != false,
-                    keepsIdentifier: request.keepsIdentifier, sharesSourceAccess: request.sharesSourceAccess)
+                    keepsIdentifier: request.keepsIdentifier, sharesSourceAccess: request.sharesSourceAccess,
+                    tpm: request.tpm)
             }
         }
         if let owner, !ownedByRun {

@@ -765,10 +765,13 @@ extension VirtualMachineCommand {
                 --preset agent-sandbox makes an ephemeral clone for an agent to work in, on a copy of a folder. Start \
                 it, then run `osmates workspace push`. Its stop takes the workspace's diff.
 
+                A clone of a Windows machine names what it gets of the source's TPM with --tpm.
+
                 Clones, templates and sandboxes: https://osmates.com/docs/clone
 
                 Examples:
                 $ osmates vm clone dev "Dev Test"
+                $ osmates vm clone win win-test --tpm copy
                 $ osmates vm clone dev scratch --ephemeral --owner-pid $$
                 $ osmates vm clone dev sandbox --preset agent-sandbox
                 """)
@@ -824,6 +827,28 @@ extension VirtualMachineCommand {
         @Option(name: .customLong("owner-pid"), help: "Stop the clone once this process exits.")
         var owner: Int32?
 
+        enum TPMArgument: String, ExpressibleByArgument, CaseIterable {
+            case copy, replace
+
+            var choice: TPMChoice {
+                switch self {
+                case .copy: .copy
+                case .replace: .replace
+                }
+            }
+        }
+
+        @Option(
+            help: ArgumentHelp(
+                "What a Windows clone gets of the source's TPM: copy or replace. A Windows source needs it.",
+                discussion: """
+                    copy gives the clone the source's TPM, sealed with a key of its own: BitLocker and Windows Hello \
+                    keep working, and the clone holds every secret of the source's TPM. replace gives it a new TPM at \
+                    its first start: BitLocker asks for its recovery key where it is on, and Windows Hello is set up \
+                    again. A template keeps no TPM, so its clones get a new one.
+                    """))
+        var tpm: TPMArgument?
+
         @Option(help: "How the clipboard meets the Mac's: off, to-guest, to-mac or both. Default: the source's.")
         var clipboard: SharingArgument?
 
@@ -858,7 +883,7 @@ extension VirtualMachineCommand {
                 ownerProcess: owner,
                 clipboard: clipboard?.sharing, preset: preset?.preset,
                 egress: try EgressRules.policy(mode: egress, allow: allow), keepsIdentifier: keepsIdentifier,
-                force: force)
+                force: force, tpm: tpm?.choice)
             let clone: MachineDetails
             if sourceMachine != nil {
                 clone = try await service.cloneMachine(request)

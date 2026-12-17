@@ -8,8 +8,10 @@ import Testing
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     static let inputs = [
         "Packages/OSMatesKit/Sources/OSMatesHypervisor", "Packages/OSMatesKit/Sources/OSMatesTPM",
-        "Packages/OSMatesKit/Sources/OSMatesFUSE", "Packages/OSMatesCore/Sources/OSMatesDomain/Display.swift",
-        "Packages/OSMatesCore/Sources/OSMatesDomain/MachineGeneration.swift", "scripts/build/build-libtpms.sh",
+        "Packages/OSMatesKit/Sources/OSMatesFUSE", "Packages/OSMatesCore/Sources/OSMatesDomain/AssociatedData.swift",
+        "Packages/OSMatesCore/Sources/OSMatesDomain/Display.swift",
+        "Packages/OSMatesCore/Sources/OSMatesDomain/MachineGeneration.swift",
+        "Packages/OSMatesCore/Sources/OSMatesDomain/TPMStateFile.swift", "scripts/build/build-libtpms.sh",
     ]
 
     let root = FileManager.default.temporaryDirectory.appending(

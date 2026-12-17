@@ -687,3 +687,31 @@ extension VirtualMachineSupervisor {
         }
     }
 }
+
+// The TPM's key goes to the machine's worker alone, in a reply of its own (ADR-0260 point 16).
+extension VirtualMachineSupervisor {
+    public func tpmKey(worker: Int32, for id: VirtualMachineID) async throws -> Data {
+        try Self.checkProcess(worker)
+        guard let record = records[id], record.isWorker(worker), !record.isEnding else {
+            throw ServiceError.unknownMachine(id)
+        }
+        // A worker that rejoined a restarted osmatesd has a record without it.
+        let seal: TPMSeal
+        if let kept = record.tpmSeal {
+            seal = kept
+        } else if let opened = try await tpmSeal(of: record.spec) {
+            seal = opened
+            if records[id]?.run == record.run {
+                records[id]?.tpmSeal = opened
+            }
+        } else {
+            throw ServiceError.invalidInput("\(record.spec.name) has no TPM.")
+        }
+        return seal.key.withUnsafeBytes { Data($0) }
+    }
+
+    func tpmSeal(of spec: VirtualMachineSpec) async throws -> TPMSeal? {
+        guard case .firmware(let boot) = spec.boot, let state = boot.tpmState else { return nil }
+        return try await library.tpmSeal(of: spec.id, name: spec.name, in: library.tpmBundle(of: spec.id, state: state))
+    }
+}

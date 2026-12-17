@@ -140,7 +140,8 @@ extension IntegrationTests {
             let base = try #require(TemplateSettings.windowsBase)
             let source = name("wintemplate")
             defer { environment.remove(source) }
-            _ = try environment.run(environment.cli, "vm", "clone", base, source)
+            // A template keeps no TPM, so it takes none.
+            _ = try environment.run(environment.cli, "vm", "clone", base, source, "--tpm", "replace")
 
             let template = try Self.decoded(try environment.run(environment.cli, "template", "make", source, "--json"))
             #expect(template.isTemplate && template.engine == .hypervisor)

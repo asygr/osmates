@@ -77,6 +77,8 @@ public actor VirtualMachineSupervisor {
         var followedPrograms: Set<String> = []
         // Its disk was never written, so the run boots only from its disc (ADR-0204).
         var startsFromDisc = false
+        // The key its TPM's state is sealed with, which only its worker gets (ADR-0260 point 16).
+        var tpmSeal: TPMSeal?
 
         // The pid it reported, or the one osmatesd launched.
         func isWorker(_ worker: Int32) -> Bool {
@@ -985,7 +987,8 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             build: build,
             backsUpMachines: library.backsUpMachines,
             imageCache: library.imageCacheStatus(movingJob: imageCacheMove),
-            update: await releases?.status()
+            update: await releases?.status(),
+            recoveryKey: library.recoveryKeyStatus
         )
     }
 
@@ -1075,6 +1078,12 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             }
             spec.discController = spec.hasFrameworkUSBController
         }
+        // Before the record: a start that can't have its TPM's key fails as asked, with nothing to undo.
+        let tpmSeal = try await tpmSeal(of: spec)
+        if isActive(spec.id) {
+            throw ServiceError.alreadyRunning(spec.name)
+        }
+        try refuseWhileBusy(spec.id, name: spec.name, except: firmwareUpdate)
         // A library machine's run carries its host name; a spec file's has none (ADR-0235).
         let status = VirtualMachineStatus(
             id: spec.id, name: spec.name, hostName: await library.machine(id: spec.id)?.hostName, state: .starting,
@@ -1082,7 +1091,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         records[spec.id] = Record(
             spec: spec, status: status, lock: lock, installation: installation, opensWindow: opensWindow,
             startNote: startNote, savedFirst: savedFirst, afterUpdate: afterUpdate, rosettaAtStart: rosettaAtStart,
-            startsFromDisc: startsFromDisc)
+            startsFromDisc: startsFromDisc, tpmSeal: tpmSeal)
         append(.state(.starting, detail: nil), for: spec.id, name: spec.name)
         if let rosettaAtStart, rosettaAtStart != .installed {
             append(.rosettaUnavailable(rosettaAtStart), for: spec.id, name: spec.name)

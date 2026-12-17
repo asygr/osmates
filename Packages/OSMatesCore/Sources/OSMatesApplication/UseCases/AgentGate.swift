@@ -76,6 +76,7 @@ extension AgentGate: VirtualMachineService {
     public func status() async throws -> ServiceStatus {
         var status = try await supervisor.status()
         status.imageCache = nil
+        status.recoveryKey = nil
         return status
     }
 

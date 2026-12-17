@@ -316,6 +316,8 @@ extension VirtualMachineToolbox {
                             + "access, or a sandbox's.",
                         ["allowlist", "blocked"]),
                     "force": boolean("Go ahead even if it may stall Windows; default false."),
+                    // tpmChoiceRequired says what each keeps, within tools/list's budget.
+                    "tpm": string("For a Windows source.", TPMChoice.allCases.map(\.rawValue)),
                 ], required: ["name"]),
             annotations: annotations(readOnly: false)),
         MCPTool(

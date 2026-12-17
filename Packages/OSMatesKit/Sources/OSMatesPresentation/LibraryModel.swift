@@ -803,7 +803,7 @@ public final class LibraryModel {
         // The view chooses the disc for Insert Disc….
         case .shutDown, .signIn, .setPassword, .snapshotWithoutMemory, .pushWorkspace, .listImages, .openLoginItems,
             .captureScreen, .insertDisc, .accountSettings, .updateFirmwareWithoutAgent, .revert, .compactDisk,
-            .goAheadWhileRunning:
+            .goAheadWhileRunning, .authorize, .cloneWithTPM:
             break
         }
         return nil

@@ -162,6 +162,7 @@ class OSMates:
         bind_to_session: bool | None = None,
         preset: str | None = None,
         egress_mode: str | None = None,
+        tpm: str | None = None,
     ) -> Machine:
         content = self.call(
             "vm_clone",
@@ -174,6 +175,7 @@ class OSMates:
                     "bind_to_session": bind_to_session,
                     "preset": preset,
                     "egress_mode": egress_mode,
+                    "tpm": tpm,
                 }
             ),
         )

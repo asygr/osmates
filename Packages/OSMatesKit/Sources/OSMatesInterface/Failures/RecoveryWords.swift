@@ -37,6 +37,10 @@ extension RecoveryAction {
         case .goAheadWhileRunning(_, .snapshot): String(localized: "Take Snapshot Anyway", bundle: .module)
         case .goAheadWhileRunning(_, .clone): String(localized: "Clone Anyway", bundle: .module)
         case .goAheadWhileRunning(_, .deleteSnapshot): String(localized: "Delete Anyway", bundle: .module)
+        case .authorize(_, .recoveryKey): String(localized: "Use Recovery Key…", bundle: .module)
+        case .authorize(_, .newTPM): String(localized: "Give It a New TPM…", bundle: .module)
+        case .cloneWithTPM(_, _, .copy): String(localized: "Copy the TPM", bundle: .module)
+        case .cloneWithTPM(_, _, .replace): String(localized: "New TPM", bundle: .module)
         }
     }
 }

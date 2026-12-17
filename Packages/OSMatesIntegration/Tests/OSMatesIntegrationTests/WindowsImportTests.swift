@@ -346,7 +346,7 @@ struct ImportCase {
     mutating func cloneTheBase() async throws -> String {
         let base = try #require(Suite.base)
         let clone = name("clone")
-        try environment.run(environment.cli, "vm", "clone", base, clone)
+        try environment.run(environment.cli, "vm", "clone", base, clone, "--tpm", "copy")
         let cloned = try environment.lastEvent(of: clone)
         let record = (try? environment.stored(clone))?.windowsDrivers
         print(

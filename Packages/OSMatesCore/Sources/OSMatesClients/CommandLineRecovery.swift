@@ -110,10 +110,14 @@ public enum CommandLineRecovery {
         case .goAheadWhileRunning(let machine, .snapshot(let name, let memory)):
             "osmates snapshot create \(word(machine))" + (name.map { " --name \(word($0))" } ?? "")
                 + (memory ? " --memory" : "") + " --force"
-        case .goAheadWhileRunning(let machine, .clone(let name)):
-            "osmates vm clone \(word(machine)) \(word(name)) --force"
+        case .goAheadWhileRunning(let machine, .clone(let name, let tpm)):
+            "osmates vm clone \(word(machine)) \(word(name))" + (tpm.map { " --tpm \($0.rawValue)" } ?? "") + " --force"
         case .goAheadWhileRunning(let machine, .deleteSnapshot(let snapshot)):
             "osmates snapshot delete \(word(machine)) \(word(snapshot)) --force"
+        case .authorize(let machine, .recoveryKey): "osmates vm authorize \(word(machine)) --recovery-key"
+        case .authorize(let machine, .newTPM): "osmates vm authorize \(word(machine)) --new-tpm"
+        case .cloneWithTPM(let machine, let clone, let choice):
+            "osmates vm clone \(word(machine)) \(word(clone)) --tpm \(choice.rawValue)"
         }
     }
 

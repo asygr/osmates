@@ -159,6 +159,26 @@ import Testing
         #expect(refusal(Self.manifest(config: tpm, layers: []), tpm) == nil)
     }
 
+    // An earlier release's image carries its template's TPM state, which a pull leaves out (ADR-0260 point 17).
+    @Test func aPullLeavesTheTPMStateOut() throws {
+        let config = try Self.config(
+            files: [
+                MachineImageFile(path: "disk.img", size: Self.size),
+                MachineImageFile(path: "tpm/tpm2-00.permall", size: 1),
+            ])
+        let layer = OCIDescriptor(
+            mediaType: MachineImageFormat.chunkMediaType, digest: OCIDigest.of(Data([1])), size: 1,
+            annotations: [
+                MachineImageFormat.titleAnnotation: "tpm/tpm2-00.permall", MachineImageFormat.offsetAnnotation: "0",
+            ])
+
+        let layout = try MachineImageLayout(
+            manifest: Self.manifest(config: config, layers: [layer]), config: config, reference: Self.reference)
+
+        #expect(layout.config.files.map(\.path) == ["disk.img"])
+        #expect(layout.chunks.isEmpty)
+    }
+
     @Test func refusesSizesTheSettingsDoNotGive() throws {
         let small = try Self.config(files: [MachineImageFile(path: "disk.img", size: Self.size - 512)])
         #expect(refusal(Self.manifest(config: small, layers: []), small).map(Self.isNotAMachine) == true)

@@ -220,6 +220,8 @@ public struct CloneRequest: Codable, Hashable, Sendable {
     public var sharesSourceAccess: Bool
     // Clones a running Windows machine whose disk may stall it all the same (ADR-0053).
     public var force: Bool
+    // Required for a source with a TPM, which a template never has (ADR-0260 point 17).
+    public var tpm: TPMChoice?
 
     public init(
         source: String?, snapshot: String? = nil, name: String, hostName: String? = nil, isEphemeral: Bool = false,
@@ -228,8 +230,9 @@ public struct CloneRequest: Codable, Hashable, Sendable {
         creator: String? = nil,
         preset: MachinePreset? = nil, recording: RecordingSetting? = nil, muted: Bool? = nil,
         egress: EgressPolicy? = nil, keepsDisc: Bool? = nil, keepsIdentifier: Bool = false,
-        sharesSourceAccess: Bool = false, force: Bool = false
+        sharesSourceAccess: Bool = false, force: Bool = false, tpm: TPMChoice? = nil
     ) {
+        self.tpm = tpm
         self.source = source
         self.snapshot = snapshot
         self.name = name
