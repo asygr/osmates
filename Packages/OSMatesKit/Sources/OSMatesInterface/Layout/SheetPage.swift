@@ -8,7 +8,8 @@ enum SheetWidth {
 }
 
 // A dialog's content and its floating buttons: as tall as what it holds, also as that grows, and scrolling once the
-// screen has no more room. A notice stays above the buttons however far the content scrolled (ADR-0259).
+// screen, or the window a sheet hangs from, has no more room. A notice stays above the buttons however far the content
+// scrolled (ADR-0259).
 struct SheetPage<Content: View, Notice: View, Leading: View, Buttons: View>: View {
     private let width: CGFloat
     private let content: Content
@@ -63,7 +64,12 @@ struct SheetPage<Content: View, Notice: View, Leading: View, Buttons: View>: Vie
             }
         }
         .frame(minWidth: width, idealWidth: width, maxWidth: width)
-        .frame(height: contentHeight.map { min($0 + barHeight, Self.tallest) })
+        // Its ideal height sizes the sheet; where the system makes the sheet shorter, the content scrolls and the
+        // buttons stay.
+        .frame(
+            idealHeight: contentHeight.map { min($0 + barHeight, Self.tallest) },
+            maxHeight: contentHeight.map { min($0 + barHeight, Self.tallest) }
+        )
         .presentationSizing(.fitted)
     }
 
