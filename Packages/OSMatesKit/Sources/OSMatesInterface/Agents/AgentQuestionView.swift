@@ -35,7 +35,7 @@ public struct AgentQuestionView: View {
     private var question: ApprovalRequest { waiting.question }
 
     public var body: some View {
-        SheetPage {
+        SheetPage(isWindow: true) {
             header
             details
         } notice: {

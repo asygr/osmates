@@ -18,8 +18,9 @@ final class PairingUITests: UITestCase {
         try XCTSkipIf(!(paired.paired + paired.reached).isEmpty, "a Mac is paired")
         restoresDefault(Self.helperDomain, "OSMATES_REMOTE_TEST_OUTGOING_IDENTITY")
         restoresDefault(Self.helperDomain, "OSMATES_REMOTE_TEST_OUTGOING_NAME")
-        try Self.defaults("write", Self.helperDomain, "OSMATES_REMOTE_TEST_OUTGOING_IDENTITY", Self.testIdentity)
-        try Self.defaults("write", Self.helperDomain, "OSMATES_REMOTE_TEST_OUTGOING_NAME", Self.testName)
+        try Self.defaults(
+            "write", Self.helperDomain, "OSMATES_REMOTE_TEST_OUTGOING_IDENTITY", "-string", Self.testIdentity)
+        try Self.defaults("write", Self.helperDomain, "OSMATES_REMOTE_TEST_OUTGOING_NAME", "-string", Self.testName)
         _ = try UITestSupport.osmates("remote", "set", "network", "on")
         turnedNetworkOn = true
     }

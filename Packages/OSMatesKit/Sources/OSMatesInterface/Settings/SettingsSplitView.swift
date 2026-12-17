@@ -80,6 +80,7 @@ struct SettingsHistoryButtons<Entry: SettingsIndexEntry>: View {
             .accessibilityIdentifier("\(identifier).forward")
         }
         .controlGroupStyle(.navigation)
+        .accessibilityLabel(Text("Back and Forward", bundle: .module))
     }
 }
 
