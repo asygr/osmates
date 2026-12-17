@@ -234,9 +234,8 @@ final class AccessibilityAuditTests: UITestCase {
         XCTAssertFalse(window.pane("Display").exists)
 
         window.pane("Network").click()
-        let allowlist = window.radioButtons["Allowed Destinations Only"]
-        XCTAssertTrue(allowlist.waitForExistence(timeout: 10))
-        MachineSettingsUITestSupport.click(allowlist, in: window)
+        XCTAssertTrue(window.popUpButtons["settings.egress"].waitForExistence(timeout: 10))
+        MachineSettingsUITestSupport.choose("Allowed Destinations Only", from: "settings.egress", in: window)
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 10) {
                 (try? MachineSettingsUITestSupport.egress(of: name))?.policy.mode == .allowlist
@@ -252,9 +251,7 @@ final class AccessibilityAuditTests: UITestCase {
         XCTAssertTrue(destination.waitForNonExistence(timeout: 5))
         XCTAssertTrue(try MachineSettingsUITestSupport.egress(of: name).policy.rules.isEmpty, "Escape added nothing")
 
-        let shared = window.radioButtons["Shared Network"]
-        XCTAssertTrue(shared.waitForExistence(timeout: 5))
-        MachineSettingsUITestSupport.click(shared, in: window)
+        MachineSettingsUITestSupport.choose("Shared Network", from: "settings.network", in: window)
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 10) {
                 NetworkChoice((try? MachineSettingsUITestSupport.configuration(of: name))??.network).network?.mode

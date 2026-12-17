@@ -23,7 +23,7 @@ final class NetworkAccessUITests: UITestCase {
         let name = UITestSupport.uniqueName()
         made.append(name)
         let window = try MachineSettingsUITestSupport.open("Network", of: name, running: running, in: app)
-        XCTAssertTrue(window.radioButtons["Allowed Destinations Only"].waitForExistence(timeout: 10))
+        XCTAssertTrue(window.popUpButtons["settings.egress"].waitForExistence(timeout: 10))
         return (name, window)
     }
 
@@ -48,7 +48,7 @@ final class NetworkAccessUITests: UITestCase {
     @MainActor
     func testAStoppedMachineTakesAnAllowlistAndItsRules() throws {
         let (name, window) = try networkPane(running: false)
-        click(window.radioButtons["Allowed Destinations Only"], in: window)
+        MachineSettingsUITestSupport.choose("Allowed Destinations Only", from: "settings.egress", in: window)
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 10) {
                 (try? MachineSettingsUITestSupport.egress(of: name))?.policy.mode == .allowlist
@@ -91,7 +91,7 @@ final class NetworkAccessUITests: UITestCase {
     @MainActor
     func testAPresetIsOneSwitch() throws {
         let (name, window) = try networkPane(running: false)
-        click(window.radioButtons["Allowed Destinations Only"], in: window)
+        MachineSettingsUITestSupport.choose("Allowed Destinations Only", from: "settings.egress", in: window)
         let github = MachineSettingsUITestSupport.element("settings.egress.preset.github", in: window)
         XCTAssertTrue(github.waitForExistence(timeout: 10))
         click(github, in: window)
@@ -104,7 +104,7 @@ final class NetworkAccessUITests: UITestCase {
     @MainActor
     func testBlockedAsksNothingAndOpenOnAFilteredRunOffersARestart() throws {
         let (name, window) = try networkPane(running: true)
-        click(window.radioButtons["Blocked"], in: window)
+        MachineSettingsUITestSupport.choose("Blocked", from: "settings.egress", in: window)
         XCTAssertFalse(app.staticTexts["Restart “\(name)” to limit its network?"].waitForExistence(timeout: 2))
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 10) {
@@ -115,7 +115,7 @@ final class NetworkAccessUITests: UITestCase {
             UITestSupport.waitUntil(timeout: 180) {
                 (try? MachineSettingsUITestSupport.egress(of: name))?.run == .filtered
             })
-        click(window.radioButtons["Open"], in: window)
+        MachineSettingsUITestSupport.choose("Open", from: "settings.egress", in: window)
         XCTAssertTrue(
             window.staticTexts["“\(name)” gets its full speed back when it restarts."].waitForExistence(timeout: 10))
         XCTAssertTrue(window.buttons["settings.egress.restart"].exists)
@@ -125,14 +125,14 @@ final class NetworkAccessUITests: UITestCase {
     @MainActor
     func testAnAllowlistOnARunningMachineAsksFirstAndCancelChangesNothing() throws {
         let (name, window) = try networkPane(running: true)
-        click(window.radioButtons["Allowed Destinations Only"], in: window)
+        MachineSettingsUITestSupport.choose("Allowed Destinations Only", from: "settings.egress", in: window)
         let alert = app.sheets.firstMatch
         XCTAssertTrue(alert.staticTexts["Restart “\(name)” to limit its network?"].waitForExistence(timeout: 5))
         XCTAssertTrue(alert.staticTexts["Its network is off until OSMates restarts it. Programs in it quit."].exists)
         XCTAssertTrue(alert.buttons["Restart"].exists && alert.buttons["Restart Later"].exists)
         alert.buttons["Cancel"].click()
         XCTAssertEqual(try MachineSettingsUITestSupport.egress(of: name).policy.mode, .open)
-        XCTAssertEqual(window.radioButtons["Open"].value as? Int, 1)
+        XCTAssertEqual(window.popUpButtons["settings.egress"].value as? String, "Open")
     }
 
     // No button of the question takes Return: programs in the machine quit. Audited while it asks; Escape
@@ -140,7 +140,7 @@ final class NetworkAccessUITests: UITestCase {
     @MainActor
     func testReturnLeavesTheRestartQuestionUnanswered() throws {
         let (name, window) = try networkPane(running: true)
-        click(window.radioButtons["Allowed Destinations Only"], in: window)
+        MachineSettingsUITestSupport.choose("Allowed Destinations Only", from: "settings.egress", in: window)
         let alert = app.sheets.firstMatch
         XCTAssertTrue(alert.staticTexts["Restart “\(name)” to limit its network?"].waitForExistence(timeout: 5))
         app.typeKey(.return, modifierFlags: [])
