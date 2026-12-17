@@ -181,6 +181,14 @@ enum UITestSupport {
         app.windows.matching(NSPredicate(format: "identifier BEGINSWITH %@", "machine-settings")).firstMatch
     }
 
+    // Opens a dialog's one disclosure.
+    @MainActor
+    static func disclose(in container: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let triangle = container.disclosureTriangles.firstMatch
+        XCTAssertTrue(triangle.waitForExistence(timeout: 10), "the disclosure", file: file, line: line)
+        triangle.click()
+    }
+
     // XCTest probes hundreds of points around a control out of view, a minute each (ADR-0047 point 16).
     @MainActor
     static func reveal(

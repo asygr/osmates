@@ -56,9 +56,44 @@ enum AgentAppWords {
     static func title(_ sheet: AgentAppsModel.Sheet) -> String {
         let app = sheet.app.name
         return switch sheet.action {
-        case .connect: String(localized: "Connect \(app) to OSMates", bundle: .module)
+        case .connect: String(localized: "Connect \(app)", bundle: .module)
         case .change: String(localized: "Change \(app)’s Tools", bundle: .module)
-        case .disconnect: String(localized: "Disconnect \(app) from OSMates", bundle: .module)
+        case .disconnect: String(localized: "Disconnect \(app)", bundle: .module)
+        }
+    }
+
+    // Only a file that is there has a copy to keep.
+    static func lead(_ sheet: AgentAppsModel.Sheet) -> String {
+        let app = sheet.app.name
+        let keepsCopy = sheet.plan?.changes.contains { $0.backup != nil } == true
+        return switch sheet.action {
+        case .connect where keepsCopy:
+            String(localized: "OSMates adds itself to \(app)’s settings and keeps a copy first.", bundle: .module)
+        case .connect:
+            String(localized: "OSMates adds itself to \(app)’s settings.", bundle: .module)
+        case .change:
+            String(localized: "Choose what \(app) may do with your machines.", bundle: .module)
+        case .disconnect:
+            String(localized: "Removes OSMates’ entry from \(app)’s settings.", bundle: .module)
+        }
+    }
+
+    // The file's name when it is all that changes.
+    static func changes(_ plan: AgentAppPlan) -> String {
+        if let change = plan.changes.first, plan.changes.count == 1, plan.commands.isEmpty, plan.removedFolders.isEmpty
+        {
+            return String(localized: "What changes in \(change.file)", bundle: .module)
+        }
+        return plan.changes.isEmpty && plan.removedFolders.isEmpty
+            ? String(localized: "What OSMates runs", bundle: .module)
+            : String(localized: "What changes", bundle: .module)
+    }
+
+    static func symbol(_ profile: AgentProfile) -> String {
+        switch profile {
+        case .readOnly: "eye"
+        case .operator: "cursorarrow.rays"
+        case .full: "square.stack.3d.up"
         }
     }
 }

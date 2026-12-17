@@ -62,6 +62,7 @@ final class AgentAppsUITests: UITestCase {
         XCTAssertFalse(UITestSupport.sidebarRow("apps", in: app).exists, "Apps left the library")
         SettingsUITestSupport.click("agents.apps.cursor.connect", in: app)
         let connect = sheet()
+        UITestSupport.disclose(in: connect)
         let adds = connect.descendants(matching: .any)["agents.connect.adds"].firstMatch
         XCTAssertTrue(adds.waitForExistence(timeout: 10))
         XCTAssertTrue(UITestSupport.text(of: adds).contains(helper), "the added lines name this build's osmates")
@@ -77,7 +78,8 @@ final class AgentAppsUITests: UITestCase {
 
         SettingsUITestSupport.click("agents.apps.cursor.connect", in: app)
         let change = sheet()
-        change.radioButtons["Read Only"].click()
+        change.descendants(matching: .any)["agents.connect.tools.read-only"].firstMatch.click()
+        UITestSupport.disclose(in: change)
         let removes = change.descendants(matching: .any)["agents.connect.removes"].firstMatch
         let added = change.descendants(matching: .any)["agents.connect.adds"].firstMatch
         XCTAssertTrue(
@@ -117,6 +119,7 @@ final class AgentAppsUITests: UITestCase {
         _ = openAgents()
         SettingsUITestSupport.click("agents.apps.claude-code.connect", in: app)
         let connect = sheet()
+        UITestSupport.disclose(in: connect)
         let command = connect.descendants(matching: .any)["agents.connect.command"].firstMatch
         XCTAssertTrue(command.waitForExistence(timeout: 10))
         XCTAssertTrue(UITestSupport.text(of: command).contains("mcp add-json -s user osmates"))

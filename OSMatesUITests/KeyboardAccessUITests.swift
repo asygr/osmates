@@ -437,7 +437,7 @@ final class KeyboardAccessUITests: UITestCase {
         XCTAssertTrue(element("agents.apps").waitForExistence(timeout: 10), "Settings > Agents")
         tab(to: "agents.apps.cursor.connect")
         app.typeKey(" ", modifierFlags: [])
-        XCTAssertTrue(element("agents.connect.adds").waitForExistence(timeout: 10))
+        XCTAssertTrue(element("agents.connect.changes").waitForExistence(timeout: 10))
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { self.element("agents.connect.apply").isEnabled })
         app.typeKey(.return, modifierFlags: [])
         let mcp = home.appending(path: ".cursor/mcp.json").path(percentEncoded: false)
