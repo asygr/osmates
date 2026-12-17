@@ -23,8 +23,9 @@ public final class AgentAppsModel {
         public var phase: Phase
         // Why planning or applying failed; a plan that fails leaves nothing to apply.
         public var failure: (any Error)?
-        // A file changed between the sheet and Connect, so the change shown was made again.
-        public var replanned = false
+        // How many times a file changed between the sheet and Connect, so the change shown was made again.
+        public var replans = 0
+        public var replanned: Bool { replans > 0 }
         public var terminalCommand: String
 
         // The program the plan needs and no folder has, which Terminal reaches.
@@ -105,8 +106,6 @@ public final class AgentAppsModel {
         guard applying == nil, let current = sheet, current.canApply, let plan = current.plan else { return }
         sheet?.phase = .applying
         sheet?.failure = nil
-        // Each conflict sets it again, which opens the new plan's changes.
-        sheet?.replanned = false
         let task = Task.detached { try await plan.apply() }
         applying = task
         do {
@@ -123,7 +122,7 @@ public final class AgentAppsModel {
         } catch is AgentAppsSetup.ChangedSincePlan {
             applying = nil
             guard sheet?.id == current.id else { return }
-            sheet?.replanned = true
+            sheet?.replans += 1
             await self.plan()
         } catch {
             applying = nil

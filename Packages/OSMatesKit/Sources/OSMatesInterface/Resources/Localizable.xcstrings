@@ -4193,7 +4193,7 @@
     "Name" : {
 
     },
-    "Names, folders and public addresses are replaced. Secrets always are." : {
+    "Names, folders and public addresses are replaced. Secrets it recognizes always are." : {
 
     },
     "Narrow or ask for network access" : {
@@ -7341,7 +7341,7 @@
     "There is no such time zone." : {
 
     },
-    "These machines still run on the earlier version. Those you suspend or shut down come back after the update." : {
+    "These machines still run on the earlier version. Each says what the update does to it." : {
 
     },
     "These settings are for Windows machines." : {
@@ -7350,7 +7350,7 @@
     "These settings are for machines OSMates sets up from an image." : {
 
     },
-    "These still run on the earlier version. Machines you suspend or shut down come back after the update." : {
+    "These still run on the earlier version. Each says what the update does to it." : {
 
     },
     "Thinking" : {
@@ -8611,7 +8611,7 @@
     "Your account holds no seat in the team your organization names, so this Mac doesn’t report to it." : {
 
     },
-    "Your account’s and Mac’s names, folders and public addresses are replaced, and secrets always are. Machine names couldn’t be read, so they may stay in the archive." : {
+    "Your account’s and Mac’s names, folders and public addresses are replaced, and secrets it recognizes always are. Machine names couldn’t be read, so they may stay in the archive." : {
 
     },
     "Your first request names “%@” to the agent." : {

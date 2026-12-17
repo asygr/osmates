@@ -53,9 +53,8 @@ public struct ConnectSheet: View {
                 applyButton(sheet)
                     .accessibilityIdentifier("agents.connect.apply")
             }
-            .onChange(of: sheet.replanned) { _, replanned in
-                if replanned { showsChanges = true }
-            }
+            // Each new plan opens its changes.
+            .onChange(of: sheet.replans) { showsChanges = true }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("agents.connect.sheet")
         }

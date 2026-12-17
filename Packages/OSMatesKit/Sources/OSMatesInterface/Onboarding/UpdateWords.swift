@@ -84,16 +84,14 @@ public enum UpdateWords {
         )
     }
 
-    // The sheet's line under its title; a job, a creation and a machine left to end by itself do not come back.
+    // The sheet's line under its title; each row says what becomes of it.
     static func lead(_ rows: [UpdateModel.Row]) -> String {
         rows.allSatisfy { $0.kind == .machine || $0.kind == .foreignMachine }
             ? String(
-                localized:
-                    "These machines still run on the earlier version. Those you suspend or shut down come back after the update.",
+                localized: "These machines still run on the earlier version. Each says what the update does to it.",
                 bundle: .module)
             : String(
-                localized:
-                    "These still run on the earlier version. Machines you suspend or shut down come back after the update.",
+                localized: "These still run on the earlier version. Each says what the update does to it.",
                 bundle: .module)
     }
 

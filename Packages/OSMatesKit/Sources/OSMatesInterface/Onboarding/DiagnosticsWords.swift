@@ -34,10 +34,11 @@ public enum DiagnosticsWords {
     public static func personalNote(namesKnown: Bool) -> String {
         namesKnown
             ? String(
-                localized: "Names, folders and public addresses are replaced. Secrets always are.", bundle: .module)
+                localized: "Names, folders and public addresses are replaced. Secrets it recognizes always are.",
+                bundle: .module)
             : String(
                 localized:
-                    "Your account’s and Mac’s names, folders and public addresses are replaced, and secrets always are. Machine names couldn’t be read, so they may stay in the archive.",
+                    "Your account’s and Mac’s names, folders and public addresses are replaced, and secrets it recognizes always are. Machine names couldn’t be read, so they may stay in the archive.",
                 bundle: .module)
     }
 
