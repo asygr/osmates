@@ -226,11 +226,13 @@ public struct AccountSettingsView: View {
             }
             .accessibilityElement(children: .contain)
         } footer: {
-            Group {
-                // A problem says until when by itself.
-                if status.problem(besides: entitlement) != nil {
-                    problem(status, entitlement)
-                } else if let valid = entitlement.validThrough, entitlement.edition != .free {
+            VStack(alignment: .leading, spacing: 4) {
+                let problem = status.problem(besides: entitlement)
+                if problem != nil {
+                    self.problem(status, entitlement)
+                }
+                // An unreachable service's problem says until when by itself.
+                if let valid = entitlement.validThrough, entitlement.edition != .free, !Self.saysUntil(problem) {
                     Text(verbatim: EditionWords.keepsOffline(entitlement.edition, until: valid))
                         .accessibilityIdentifier("settings.account.validThrough")
                 }
@@ -356,6 +358,10 @@ public struct AccountSettingsView: View {
         } else {
             Text("Not yet", bundle: .module)
         }
+    }
+
+    private static func saysUntil(_ problem: AccountProblem?) -> Bool {
+        if case .unreachable? = problem { true } else { false }
     }
 
     // Signed in, the footer says until when this Mac keeps its plan.

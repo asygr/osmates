@@ -128,7 +128,7 @@ private struct PlanView: View {
                 ? Text("\(app) has no entry for OSMates.", bundle: .module)
                 : Text("\(app) already uses these tools.", bundle: .module)
         }
-        if !plan.isEmpty {
+        if !plan.isEmpty, plan.missing == nil {
             DisclosureGroup(isExpanded: $showsChanges) {
                 VStack(alignment: .leading, spacing: 16) {
                     changes
@@ -155,7 +155,7 @@ private struct PlanView: View {
 
     @ViewBuilder private var changes: some View {
         ForEach(plan.changes, id: \.self) { change in
-            FileChange(change: change, showsFile: plan.changes.count > 1 || !plan.removedFolders.isEmpty)
+            FileChange(change: change, showsFile: AgentAppWords.onlyFile(plan) == nil)
         }
         if !plan.removedFolders.isEmpty {
             VStack(alignment: .leading, spacing: 4) {

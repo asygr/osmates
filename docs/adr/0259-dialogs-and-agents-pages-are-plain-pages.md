@@ -62,6 +62,8 @@ date: 2026-12-17
 - A dialog that grows moves its buttons. They stay at its lower edge, where they were.
 - A credential held by several machines takes one click more to revoke on one of them.
 - Snapshots have no columns to sort by a click or hide. The sort menu has every order the columns had.
+- Finish Update names no versions, the sign-out sheet no longer says that running machines keep running, and Account
+  no longer names this Mac: the Macs sheet does. Each was a line the person read past on the way to the button.
 
 ## Alternatives
 

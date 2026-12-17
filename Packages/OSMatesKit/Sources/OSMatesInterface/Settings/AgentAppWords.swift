@@ -79,10 +79,17 @@ enum AgentAppWords {
     }
 
     // The file's name when it is all that changes.
+    // The one file the plan changes, which the disclosure's title then names; nil where each change names its own.
+    static func onlyFile(_ plan: AgentAppPlan) -> String? {
+        guard let change = plan.changes.first, plan.changes.count == 1, plan.commands.isEmpty,
+            plan.removedFolders.isEmpty
+        else { return nil }
+        return change.file
+    }
+
     static func changes(_ plan: AgentAppPlan) -> String {
-        if let change = plan.changes.first, plan.changes.count == 1, plan.commands.isEmpty, plan.removedFolders.isEmpty
-        {
-            return String(localized: "What changes in \(change.file)", bundle: .module)
+        if let file = onlyFile(plan) {
+            return String(localized: "What changes in \(file)", bundle: .module)
         }
         return plan.changes.isEmpty && plan.removedFolders.isEmpty
             ? String(localized: "What OSMates runs", bundle: .module)

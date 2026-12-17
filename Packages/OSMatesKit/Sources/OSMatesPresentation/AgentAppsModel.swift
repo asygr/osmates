@@ -105,6 +105,8 @@ public final class AgentAppsModel {
         guard applying == nil, let current = sheet, current.canApply, let plan = current.plan else { return }
         sheet?.phase = .applying
         sheet?.failure = nil
+        // Each conflict sets it again, which opens the new plan's changes.
+        sheet?.replanned = false
         let task = Task.detached { try await plan.apply() }
         applying = task
         do {

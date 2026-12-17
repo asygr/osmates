@@ -120,6 +120,7 @@ public enum SettingsItem: String, SettingsIndexEntry {
                 LocalizedStringResource("Macs", bundle: Self.bundle),
                 LocalizedStringResource("This Mac", bundle: Self.bundle),
                 LocalizedStringResource("Check Now", bundle: Self.bundle),
+                LocalizedStringResource("last confirmed", bundle: Self.bundle),
                 LocalizedStringResource("activate", bundle: Self.bundle),
                 LocalizedStringResource("offline", bundle: Self.bundle),
                 LocalizedStringResource("manage", bundle: Self.bundle),

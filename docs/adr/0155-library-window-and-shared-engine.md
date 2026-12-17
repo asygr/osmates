@@ -142,8 +142,9 @@ The design of 2026-11-06 defines the library, detail and windows; keeps the Dock
     while ⌘⌫ deletes nothing in the list; ⌘C copies the name; a context menu acts on the row clicked, selected or not;
     "No Snapshots" with Take Snapshot…; Automatic Snapshots… to Machine Settings. Sort is a menu with every order, ties
     newest first. A Keep that osmatesd refuses changes nothing and says why. Quick Look's copy goes into a folder of
-    the app's temporary directory that the close of the preview, the view going away and the next launch empty. The
-    view's toolbar has Take Snapshot…, the sort menu and an Inspector button of its own. The agent-session banner is
+    the app's temporary directory that the close of the preview, the view going away and the next launch empty. Take
+    Snapshot… and Automatic Snapshots… float at the bottom; the toolbar has the sort menu and an Inspector button of its
+    own. The agent-session banner is
     gone: Undo Agent Session… is in the Machine menu and Overview > Agent.
 11. **Agents.** Permissions: questions waiting, then a section per agent with its grants and creator rows, Allow an
     Agent…, Edit…, Revoke, the Machine picker and search; the inspector with the agent's identity and its Access Limit

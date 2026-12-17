@@ -33,10 +33,11 @@ public enum DiagnosticsWords {
     // Without the library's listing the machine names are unknown, so hiding cannot take them out.
     public static func personalNote(namesKnown: Bool) -> String {
         namesKnown
-            ? String(localized: "Names, folders and addresses are replaced.", bundle: .module)
+            ? String(
+                localized: "Names, folders and public addresses are replaced. Secrets always are.", bundle: .module)
             : String(
                 localized:
-                    "Your account’s and Mac’s names, folders and addresses are replaced. Machine names couldn’t be read, so they may stay in the archive.",
+                    "Your account’s and Mac’s names, folders and public addresses are replaced, and secrets always are. Machine names couldn’t be read, so they may stay in the archive.",
                 bundle: .module)
     }
 

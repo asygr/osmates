@@ -341,9 +341,6 @@
         }
       }
     },
-    "%@, and room for its snapshots" : {
-
-    },
     "%@, clones keep it" : {
       "comment" : "A grant's end, then this"
     },
@@ -407,16 +404,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@, to the machine, %2$@"
-          }
-        }
-      }
-    },
-    "%@, updates through %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@, updates through %2$@"
           }
         }
       }
@@ -4206,7 +4193,7 @@
     "Name" : {
 
     },
-    "Names, folders and addresses are replaced." : {
+    "Names, folders and public addresses are replaced. Secrets always are." : {
 
     },
     "Narrow or ask for network access" : {
@@ -6485,6 +6472,9 @@
     "Snapshots" : {
 
     },
+    "Snapshots take their own room on the other volume." : {
+
+    },
     "Some details may be out of date" : {
 
     },
@@ -7351,7 +7341,7 @@
     "There is no such time zone." : {
 
     },
-    "These machines still run on the earlier version. They come back after the update." : {
+    "These machines still run on the earlier version. Those you suspend or shut down come back after the update." : {
 
     },
     "These settings are for Windows machines." : {
@@ -7360,7 +7350,7 @@
     "These settings are for machines OSMates sets up from an image." : {
 
     },
-    "These still run on the earlier version. Machines come back after the update." : {
+    "These still run on the earlier version. Machines you suspend or shut down come back after the update." : {
 
     },
     "Thinking" : {
@@ -8621,7 +8611,7 @@
     "Your account holds no seat in the team your organization names, so this Mac doesn’t report to it." : {
 
     },
-    "Your account’s and Mac’s names, folders and addresses are replaced. Machine names couldn’t be read, so they may stay in the archive." : {
+    "Your account’s and Mac’s names, folders and public addresses are replaced, and secrets always are. Machine names couldn’t be read, so they may stay in the archive." : {
 
     },
     "Your first request names “%@” to the agent." : {
@@ -9052,6 +9042,9 @@
 
     },
     "last checked" : {
+
+    },
+    "last confirmed" : {
 
     },
     "launch" : {

@@ -56,12 +56,17 @@ public struct MoveMachineSheet: View {
                 } label: {
                     Text("To", bundle: .module)
                 }
-                if let needed {
-                    LabeledContent {
-                        Text("\(Formats.fileSize(needed)), and room for its snapshots", bundle: .module)
-                    } label: {
-                        Text("Needs", bundle: .module)
+                LabeledContent {
+                    ValueStack {
+                        if let needed {
+                            Text(verbatim: Formats.fileSize(needed))
+                        }
+                        FormDetail(
+                            String(
+                                localized: "Snapshots take their own room on the other volume.", bundle: .module))
                     }
+                } label: {
+                    Text("Needs", bundle: .module)
                 }
             }
             .dialogForm()
