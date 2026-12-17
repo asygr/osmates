@@ -143,3 +143,7 @@ date: 2026-11-12
   [ADR-0199](0199-fido-security-key-on-the-engine.md) on 2026-11-13: `forImage()` also leaves out the camera, whose
   setting names this Mac's camera, and the security key's setting. `security-key.json` is not among the files, so a
   pulled template has both off.
+- Point 2 and the consequence on a Windows image's TPM state are amended by
+  [ADR-0260](0260-one-machine-on-several-macs.md) on 2026-12-17: a push never carries `tpm/`, since a template has no
+  TPM state ([ADR-0161](0161-templates-for-new-machines.md)'s amendment of that date), and a machine made from a pulled
+  template gets a new TPM. An image holds nothing a TPM sealed.

@@ -772,3 +772,5 @@ The probes also put the 10 seconds near what the Mac gives: a calm host saved 8 
 - Amended by [ADR-0221](0221-current-and-previous-macos.md) (2026-12-03): before macOS 27, Hypervisor.framework reads
   and writes no pending SError, so a save records it as unknown, and a saved state with one pending is refused on such a
   Mac, which starts the machine from its disk.
+- Point 13 is amended by [ADR-0260](0260-one-machine-on-several-macs.md) on 2026-12-17: a Windows machine also gets a
+  new generation at each take from another Mac.

@@ -116,3 +116,6 @@ In the code, `MachineTemplate` is a creator's image (ADR-0047). Here a template 
 - Point 8 is extended by [ADR-0197](0197-organization-images-and-their-signatures.md) on 2026-11-13: the creator lists
   the organization's images after the library's templates; choosing one pulls it by its digest when the library has
   no template from it, and makes the machine once the pull's checks passed.
+- Points 2 and 4 are amended by [ADR-0260](0260-one-machine-on-several-macs.md) on 2026-12-17: making a template deletes
+  the machine's TPM state and key protector, and its snapshots'. A machine made from a template, one made before that
+  date included, gets a new TPM at its first start, so the machines of one template no longer share TPM seeds.

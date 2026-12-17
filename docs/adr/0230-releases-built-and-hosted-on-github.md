@@ -197,3 +197,5 @@ date: 2026-12-05
 - Point 15 and a bullet of the context are added, and points 4, 6, 10, 11 and 12, the consequences and the
   alternatives on attestation are rewritten in place, on 2026-12-07: `attest` attests the build's provenance of every
   file a release publishes, and the SBOM for the disk image and its deltas, before `publish`.
+- Point 3 is amended by [ADR-0260](0260-one-machine-on-several-macs.md) on 2026-12-17: the secrets add
+  `DAEMON_PROVISIONING_PROFILE`, osmatesd's Developer ID profile, installed and removed as the other two are.

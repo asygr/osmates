@@ -389,3 +389,8 @@ Some facts shape the seam:
   GitHub runner pool, which [ADR-0238](0238-free-for-every-use.md) put in every edition, keeps its token on a Free Mac.
   `proxyCredentials` stays Pro as giving a machine a credential: a grant, new hosts for a credential a machine holds and
   installing the authority are `add`. Its title is "Credentials granted to machines".
+- Points 2, 9 and 12 are amended by [ADR-0260](0260-one-machine-on-several-macs.md) on 2026-12-17: moving a machine
+  between Macs lands as `machineRoaming`, "Moving machines between Macs", in Pro. `roam enable`, a take and a take-over
+  are `add`; a checkpoint is `keep`, which the feature keeps after a lapse (`keepsWhatIsSet`); a release and `roam
+  disable` are `remove`. Its code is MIT, here. The TPM's state sealed at rest, the recovery key and a clone's choice of
+  TPM are in every edition.

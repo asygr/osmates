@@ -171,3 +171,6 @@ What OSMates has already:
 - Amended by [ADR-0221](0221-current-and-previous-macos.md) (2026-12-03): AccessoryAccess and `VZUSBPassthroughDevice`
   are macOS 27's; on an older Mac no listener registers, every listing and attach says the Mac needs macOS 27 or later,
   remembered devices stay, and the worker links AccessoryAccess weakly.
+- On 2026-12-17, [ADR-0260](0260-one-machine-on-several-macs.md) changes the release's checks: osmatesd, in a bundle of
+  its own, embeds the Developer ID profile `OSMates Daemon Developer ID`, which `make release` checks as it checks the
+  worker's, and no bundle other than the app, the worker and osmatesd may carry a profile.

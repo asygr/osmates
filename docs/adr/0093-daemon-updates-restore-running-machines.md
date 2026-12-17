@@ -387,3 +387,8 @@ engine machine whose engine stays the same.
   every edition.
 - Point 15 is amended by [ADR-0194](0194-cloud-clients-through-tailscale-funnel.md) on 2026-11-12: a remote session
   in `remoteHandoff` carries `grant` for a cloud client's.
+- Point 4 is amended by [ADR-0260](0260-one-machine-on-several-macs.md) on 2026-12-17: osmatesd's LaunchAgent keeps its
+  label, Mach services and signing identifier, and its BundleProgram becomes
+  `Contents/Helpers/osmatesd.app/Contents/MacOS/osmatesd`, the program of osmatesd's own bundle, which carries its
+  provisioning profile. `update-bootstrap.json` and `release.sh`'s check of the LaunchAgents follow it, and an update
+  from `v0.7.0-beta.1` through the new path is measured before it ships.

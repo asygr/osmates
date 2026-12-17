@@ -225,3 +225,6 @@ date: 2026-10-30
   [ADR-0164](0164-free-pro-and-team-editions.md).
 - Point 5 is rewritten in place by [ADR-0239](0239-macs-report-to-their-team.md) on 2026-12-06: the login job also
   starts osmatesd on an install a team approved, so its daily report goes without the app.
+- Point 3 is amended by [ADR-0260](0260-one-machine-on-several-macs.md) on 2026-12-17: the login job's BundleProgram is
+  `Contents/Helpers/osmatesd.app/Contents/MacOS/osmatesd`, osmatesd's program in its own bundle, as osmatesd's
+  LaunchAgent's is.

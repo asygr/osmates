@@ -109,3 +109,7 @@ Machines on Virtualization.framework need the same few things from their files:
 - Points 2 and 4 are amended by [ADR-0235](0235-machine-names-and-host-names.md) on 2026-12-05: `config.json` holds `hostName` beside `name` and is version 2;
   its migration from version 1 takes the name as the host name, and the volumes' registry and a template image's
   config run it too.
+- Point 2 is amended by [ADR-0260](0260-one-machine-on-several-macs.md) on 2026-12-17: a bundle holds
+  `key-protector.json`, the key protector of the machine's key, when the machine has a TPM or roams, and while it roams
+  `roaming/`, the index of its last checkpoint and its disks' dirty bitmaps. `config.json` has `roaming`, the store, the
+  `roamingID` and whether this Mac holds the machine, which `forImage()` leaves out.
