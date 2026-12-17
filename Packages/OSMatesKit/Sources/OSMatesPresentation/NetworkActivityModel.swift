@@ -85,11 +85,7 @@ public final class NetworkActivityModel {
         limited()
     }
 
-    public var selectedRow: Row? {
-        rows.first { $0.id == selection }
-    }
-
-    // What shows in the table's place while it has no row. Refused keeps only recorded refusals: a record without a
+    // What shows in the list's place while it has no row. Refused keeps only recorded refusals: a record without a
     // decision is not one.
     public enum Empty: Hashable, Sendable {
         case notLimited, noRefusals, noTraffic

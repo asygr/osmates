@@ -1,108 +1,82 @@
-import AppKit
-import OSMatesApplication
 import OSMatesDomain
 import OSMatesPresentation
 import SwiftUI
 
-// Only OSMates' entry of each file shows, as the rest can hold secrets, and Connect writes only what it shows
-// (ADR-0107 point 2). Save and Disconnect are never the default button.
+// Only OSMates' entry of each file shows, as the rest can hold secrets, and Connect writes only what the disclosure
+// holds, which opens by itself when that changed (ADR-0107 point 2). Save and Disconnect are never the default button.
 public struct ConnectSheet: View {
-    public static let minimumWidth: CGFloat = 460
-    public static let idealWidth: CGFloat = 560
-
     @Environment(AgentAppsModel.self) private var model
+    @State private var showsChanges = false
 
     public init() {}
 
     public var body: some View {
         if let sheet = model.sheet {
-            VStack(spacing: 0) {
-                Form {
+            SheetPage {
+                PageTitle(title: AgentAppWords.title(sheet), lead: AgentAppWords.lead(sheet), font: .title2)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("agents.connect.title")
+                if sheet.action != .disconnect {
                     tools(sheet)
-                    if sheet.replanned {
-                        Section {
-                            Label {
-                                Text(
-                                    "A file changed meanwhile, so nothing was written to it. This is the change now.",
-                                    bundle: .module)
-                            } icon: {
-                                Image(systemName: "arrow.clockwise")
-                            }
-                            .accessibilityIdentifier("agents.connect.replanned")
-                        }
-                    }
-                    if let plan = sheet.plan {
-                        PlanSections(sheet: sheet, plan: plan)
-                    }
-                    if let failure = sheet.failure {
-                        Section {
-                            ExplanationView(Explanation(failure))
-                                .accessibilityIdentifier("agents.connect.failure")
-                        }
-                    }
                 }
-                .formStyle(.grouped)
-                Divider()
-                buttons(sheet)
-                    .padding()
+                if let plan = sheet.plan {
+                    PlanView(sheet: sheet, plan: plan, showsChanges: $showsChanges)
+                }
+            } notice: {
+                if let failure = sheet.failure {
+                    ExplanationView(Explanation(failure))
+                        .accessibilityIdentifier("agents.connect.failure")
+                } else if sheet.replanned {
+                    Notice(
+                        symbol: "arrow.clockwise",
+                        text: String(
+                            localized:
+                                "A file changed meanwhile, so nothing was written to it. This is the change now.",
+                            bundle: .module),
+                        identifier: "agents.connect.replanned")
+                }
+            } leading: {
+                if sheet.phase != .ready {
+                    WaitingSpinner(
+                        label: sheet.phase == .applying
+                            ? String(localized: "Writing the settings", bundle: .module)
+                            : String(localized: "Reading the settings", bundle: .module))
+                }
+            } buttons: {
+                Button(role: .cancel) {
+                    model.cancel()
+                } label: {
+                    Text("Cancel", bundle: .module)
+                }
+                .keyboardShortcut(.cancelAction)
+                .accessibilityIdentifier("agents.connect.cancel")
+                applyButton(sheet)
+                    .accessibilityIdentifier("agents.connect.apply")
             }
-            .frame(minWidth: Self.minimumWidth, idealWidth: Self.idealWidth, minHeight: 240)
-            .presentationSizing(.fitted)
+            // Each new plan opens its changes.
+            .onChange(of: sheet.replans) { showsChanges = true }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("agents.connect.sheet")
         }
     }
 
     private func tools(_ sheet: AgentAppsModel.Sheet) -> some View {
-        Section {
-            if sheet.action == .disconnect {
-                Text("Removes OSMates’ entry from \(sheet.app.name)’s settings.", bundle: .module)
-            } else {
-                Picker(
-                    selection: Binding(get: { sheet.profile }, set: { profile in Task { await model.choose(profile) } })
-                ) {
-                    ForEach(AgentProfile.ordered, id: \.self) { profile in
-                        Text(verbatim: profile.title).tag(profile)
-                    }
-                } label: {
-                    Text("Tools", bundle: .module)
-                }
-                .pickerStyle(.segmented)
-                .disabled(sheet.phase == .applying)
-                .accessibilityIdentifier("agents.connect.tools")
-            }
-        } header: {
-            Text(verbatim: AgentAppWords.title(sheet))
-                .accessibilityIdentifier("agents.connect.title")
-        } footer: {
-            if sheet.action != .disconnect {
-                Text(verbatim: sheet.profile.detail)
-                    .foregroundStyle(.primary)
-            }
-        }
-    }
-
-    private func buttons(_ sheet: AgentAppsModel.Sheet) -> some View {
-        HStack {
-            if sheet.phase != .ready {
-                ProgressView()
-                    .controlSize(.small)
-                    .accessibilityLabel(
-                        sheet.phase == .applying
-                            ? Text("Writing the settings", bundle: .module)
-                            : Text("Reading the settings", bundle: .module))
-            }
-            Spacer()
-            Button(role: .cancel) {
-                model.cancel()
-            } label: {
-                Text("Cancel", bundle: .module)
-            }
-            .keyboardShortcut(.cancelAction)
-            .accessibilityIdentifier("agents.connect.cancel")
-            applyButton(sheet)
-                .accessibilityIdentifier("agents.connect.apply")
-        }
+        ChoiceList(
+            label: String(localized: "Tools", bundle: .module),
+            choices: AgentProfile.ordered.map {
+                ChoiceList.Choice(
+                    id: $0, title: $0.title, detail: $0.detail, symbol: AgentAppWords.symbol($0),
+                    identifier: "agents.connect.tools.\($0.rawValue)")
+            },
+            selection: Binding(
+                get: { sheet.profile },
+                set: { profile in
+                    guard let profile else { return }
+                    Task { await model.choose(profile) }
+                })
+        )
+        .disabled(sheet.phase == .applying)
+        .accessibilityIdentifier("agents.connect.tools")
     }
 
     @ViewBuilder private func applyButton(_ sheet: AgentAppsModel.Sheet) -> some View {
@@ -113,6 +87,7 @@ public struct ConnectSheet: View {
             } label: {
                 Text("Connect", bundle: .module)
             }
+            .buttonStyle(.glassProminent)
             .keyboardShortcut(.defaultAction)
             .disabled(!sheet.canApply || !model.canRegister)
         case .change:
@@ -121,6 +96,7 @@ public struct ConnectSheet: View {
             } label: {
                 Text("Save", bundle: .module)
             }
+            .buttonStyle(.glassProminent)
             .disabled(!sheet.canApply || !model.canRegister)
         case .disconnect:
             Button(role: .destructive) {
@@ -133,103 +109,108 @@ public struct ConnectSheet: View {
     }
 }
 
-private struct PlanSections: View {
+private struct PlanView: View {
     let sheet: AgentAppsModel.Sheet
     let plan: AgentAppPlan
+    @Binding var showsChanges: Bool
 
     private var app: String { sheet.app.name }
 
     var body: some View {
         if let missing = plan.missing {
-            Section {
+            terminal(
                 Text(
                     "\(missing) was not found in the folders its installers use. Connect \(app) from Terminal, where your PATH finds it.",
-                    bundle: .module
-                )
-                .fixedSize(horizontal: false, vertical: true)
-                terminalCommand
-            }
+                    bundle: .module))
         } else if plan.isEmpty {
-            Section {
-                sheet.action == .disconnect
-                    ? Text("\(app) has no entry for OSMates.", bundle: .module)
-                    : Text("\(app) already uses these tools.", bundle: .module)
-            }
+            sheet.action == .disconnect
+                ? Text("\(app) has no entry for OSMates.", bundle: .module)
+                : Text("\(app) already uses these tools.", bundle: .module)
         }
-        ForEach(plan.changes, id: \.self) { change in
-            FileChangeSection(change: change)
-        }
-        if !plan.removedFolders.isEmpty {
-            Section {
-                ForEach(plan.removedFolders, id: \.self) { folder in
-                    Text(verbatim: folder)
-                        .font(.body.monospaced())
-                        .textSelection(.enabled)
+        if !plan.isEmpty, plan.missing == nil {
+            DisclosureGroup(isExpanded: $showsChanges) {
+                VStack(alignment: .leading, spacing: 16) {
+                    changes
                 }
-            } header: {
-                Text("Deletes", bundle: .module)
-            } footer: {
-                Text("\(app)’s copy of OSMates’ tools, which it makes again.", bundle: .module)
-                    .foregroundStyle(.primary)
-            }
-        }
-        if !plan.commands.isEmpty {
-            Section {
-                ForEach(plan.commands, id: \.self) { command in
-                    Text(verbatim: ShellWords.command(command))
-                        .font(.body.monospaced())
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("agents.connect.command")
-                }
-            } header: {
-                Text("Then OSMates Runs", bundle: .module)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 8)
+            } label: {
+                Text(verbatim: AgentAppWords.changes(plan))
+                    .accessibilityIdentifier("agents.connect.changes")
             }
         }
         if !sheet.app.locatedBy.isEmpty, plan.missing == nil, sheet.action != .disconnect {
-            Section {
+            terminal(
                 Text(
                     "If you set \(sheet.app.locatedBy.formatted(.list(type: .or))) for \(app), it reads its settings from another file. Connect it from Terminal instead.",
-                    bundle: .module
-                )
-                .fixedSize(horizontal: false, vertical: true)
-                terminalCommand
-            }
+                    bundle: .module))
         }
         if !plan.isEmpty, plan.missing == nil {
-            Section {
-                Text(verbatim: AgentAppWords.nextStep(sheet.app.nextStep, app: app))
-                    .accessibilityIdentifier("agents.connect.nextStep")
+            Text(verbatim: AgentAppWords.nextStep(sheet.app.nextStep, app: app))
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("agents.connect.nextStep")
+        }
+    }
+
+    @ViewBuilder private var changes: some View {
+        ForEach(plan.changes, id: \.self) { change in
+            FileChange(change: change, showsFile: AgentAppWords.onlyFile(plan) == nil)
+        }
+        if !plan.removedFolders.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Deletes", bundle: .module)
+                    .font(.headline)
+                Code(text: plan.removedFolders.joined(separator: "\n"))
+                FormDetail(String(localized: "\(app)’s copy of OSMates’ tools, which it makes again.", bundle: .module))
+            }
+        }
+        if !plan.commands.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                if !plan.changes.isEmpty {
+                    Text("Then OSMates runs", bundle: .module)
+                        .font(.headline)
+                }
+                ForEach(plan.commands, id: \.self) { command in
+                    Code(text: ShellWords.command(command))
+                        .accessibilityIdentifier("agents.connect.command")
+                }
             }
         }
     }
 
-    private var terminalCommand: some View {
-        CopyableRow(
-            label: Text("Command", bundle: .module), text: sheet.terminalCommand, identifier: "agents.connect.terminal")
+    private func terminal(_ why: Text) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            why
+                .fixedSize(horizontal: false, vertical: true)
+            Form {
+                CopyableRow(
+                    label: Text("Command", bundle: .module), text: sheet.terminalCommand,
+                    identifier: "agents.connect.terminal")
+            }
+            .dialogForm()
+        }
     }
 }
 
-// A file's path, what leaves and what comes into OSMates' entry, as plain lines, and where the file is copied first.
-private struct FileChangeSection: View {
+// What leaves and what comes into OSMates' entry of a file, as plain lines, and where the file is copied first.
+private struct FileChange: View {
     let change: AgentAppPlan.Change
+    let showsFile: Bool
 
     var body: some View {
-        Section {
+        VStack(alignment: .leading, spacing: 8) {
+            if showsFile {
+                Text(verbatim: change.file)
+                    .font(.headline)
+                    .textSelection(.enabled)
+            }
             lines(of: .removed, Text("Removes", bundle: .module), identifier: "agents.connect.removes")
             lines(of: .added, Text("Adds", bundle: .module), identifier: "agents.connect.adds")
-        } header: {
-            Text(verbatim: change.file)
-                .textSelection(.enabled)
-        } footer: {
-            Group {
-                if let backup = change.backup {
-                    Text("Only OSMates’ entry changes. The file is copied to \(backup) first.", bundle: .module)
-                } else {
-                    Text("Only OSMates’ entry changes.", bundle: .module)
-                }
-            }
-            .foregroundStyle(.primary)
+            FormDetail(
+                change.backup.map {
+                    String(
+                        localized: "Only OSMates’ entry changes. The file is copied to \($0) first.", bundle: .module)
+                } ?? String(localized: "Only OSMates’ entry changes.", bundle: .module))
         }
     }
 
@@ -238,14 +219,22 @@ private struct FileChangeSection: View {
         if !lines.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 title
-                Text(verbatim: lines.joined(separator: "\n"))
-                    .font(.body.monospaced())
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
+                Code(text: lines.joined(separator: "\n"))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier(identifier)
         }
+    }
+}
+
+private struct Code: View {
+    let text: String
+
+    var body: some View {
+        Text(verbatim: text)
+            .monospaced()
+            .textSelection(.enabled)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }

@@ -15,8 +15,12 @@ enum NetworkActivityWindow {
             return
         }
         let view = NetworkActivityView(model: model.networkActivity(), machine: model.name)
-        let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+        let controller = NSHostingController(rootView: view)
+        controller.sceneBridgingOptions = [.toolbars]
+        let window = NSWindow(contentViewController: controller)
         window.styleMask = [.titled, .closable, .resizable, .miniaturizable]
+        window.toolbarStyle = .unified
+        window.joinToolbar(true)
         window.title = NetworkActivityWords.title(machine: model.name)
         window.isReleasedWhenClosed = false
         window.setContentSize(NetworkActivityView.defaultSize)

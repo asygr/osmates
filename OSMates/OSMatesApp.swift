@@ -490,8 +490,7 @@ struct OSMatesApp: App {
             CloudConsentWindow()
                 .environment(cloudConsents)
         }
-        .defaultSize(width: CloudConsentView.idealSize.width, height: CloudConsentView.idealSize.height)
-        .windowResizability(.contentMinSize)
+        .windowResizability(.contentSize)
         .defaultPosition(.center)
         .restorationBehavior(.disabled)
         .defaultLaunchBehavior(.suppressed)

@@ -3,10 +3,18 @@ import OSMatesApplication
 import OSMatesDomain
 import Observation
 
-// The order the person sorts a machine's snapshots in by a column's header.
+// The order the person sorts a machine's snapshots in.
 public struct SnapshotSort: Hashable, Sendable {
     public enum Key: String, Hashable, Sendable, CaseIterable {
         case name, created, contents, origin, size, kept
+
+        // Names from A, and the newest, the largest and the kept first.
+        public var startsAscending: Bool {
+            switch self {
+            case .name, .contents, .origin: true
+            case .created, .size, .kept: false
+            }
+        }
     }
 
     public var key: Key
@@ -111,8 +119,6 @@ public final class SnapshotsModel {
     public private(set) var pending: PendingSnapshot? {
         didSet { changed() }
     }
-    // Moves on whenever the rows or what they say change, which the table reloads by.
-    public private(set) var generation = 0
     public private(set) var isLoaded = false
     // Why osmatesd does not answer, while it does not, as while it restarts; the model tries again without an alert.
     public private(set) var connectionProblem: (any Error)?
@@ -244,7 +250,6 @@ public final class SnapshotsModel {
 
     private func changed() {
         rows = Self.sorted(snapshots, by: sort)
-        generation += 1
     }
 
     // Equal keys keep osmatesd's order, newest first, or oldest first for an ascending sort by date.

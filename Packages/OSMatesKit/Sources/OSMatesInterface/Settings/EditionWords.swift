@@ -11,6 +11,12 @@ enum EditionWords {
         }
     }
 
+    static func keepsOffline(_ edition: Edition, until date: Date) -> String {
+        edition == .team
+            ? String(localized: "This Mac keeps Team offline until \(day(date)).", bundle: .module)
+            : String(localized: "This Mac keeps Pro offline until \(day(date)).", bundle: .module)
+    }
+
     static func feature(_ feature: EditionFeature) -> String {
         switch feature {
         case .proxyCredentials: String(localized: "Credentials granted to machines", bundle: .module)

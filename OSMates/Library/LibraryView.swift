@@ -70,7 +70,7 @@ struct LibraryView: View {
             MachineCreatorSheet()
         }
         .sheet(isPresented: Binding(get: { update.isSheetShown }, set: { if !$0 { update.later() } })) {
-            UpdateSheet()
+            FinishUpdatingView()
         }
         .sheet(isPresented: Binding(get: { requests.moveSheet != nil }, set: { if !$0 { requests.endMoveSheet() } })) {
             if let id = requests.moveSheet, let entry = model.items.first(where: { $0.id == id }) {
@@ -93,7 +93,7 @@ struct LibraryView: View {
         }
         .sheet(isPresented: Binding(get: { diagnostics != nil }, set: { if !$0 { diagnostics = nil } })) {
             if let diagnostics {
-                DiagnosticsSheet(model: diagnostics)
+                DiagnosticsView(model: diagnostics)
             }
         }
         // Help > Collect Diagnostics…, with the selected machine (ADR-0100 point 14).

@@ -36,6 +36,14 @@ enum MachineSettingsUITestSupport {
         element.click()
     }
 
+    // An item of a pane's pop-up button.
+    @MainActor
+    static func choose(_ title: String, from identifier: String, in window: XCUIElement) {
+        let popUp = window.popUpButtons[identifier]
+        click(popUp, in: window)
+        popUp.menuItems[title].click()
+    }
+
     @MainActor
     static func egress(of name: String) throws -> EgressStatus {
         try JSONDecoder().decode(

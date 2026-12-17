@@ -129,7 +129,7 @@ final class NetworkActivityUITests: MachineWindowUITestCase {
         XCTAssertTrue(
             activityWindow.staticTexts.matching(UITestSupport.texts("==", notLimited)).firstMatch
                 .waitForExistence(timeout: 5))
-        XCTAssertFalse(activityWindow.buttons["Allow…"].isEnabled)
+        XCTAssertFalse(activityWindow.buttons["network.allow"].exists)
     }
 
     // A refusal is listed as Refused with its reason; Allow… shows the rule it adds before it adds it, and Escape adds
@@ -139,13 +139,12 @@ final class NetworkActivityUITests: MachineWindowUITestCase {
         reach("example.com")
         openNetworkActivity()
 
-        let table = activityWindow.tables.firstMatch
-        XCTAssertTrue(table.waitForExistence(timeout: 5))
-        let row = table.tableRows.containing(UITestSupport.texts("==", "example.com")).firstMatch
+        let list = activityWindow.outlines.firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 5))
+        let row = list.outlineRows.containing(UITestSupport.texts("BEGINSWITH", "example.com")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10), "example.com's refusal")
-        XCTAssertTrue(row.staticTexts.matching(UITestSupport.texts("==", "Refused")).firstMatch.exists)
-        row.click()
-        activityWindow.buttons["Allow…"].click()
+        XCTAssertTrue(row.staticTexts.matching(UITestSupport.texts("BEGINSWITH", "Refused")).firstMatch.exists)
+        row.buttons["network.allow"].click()
 
         let sheet = activityWindow.sheets.firstMatch
         XCTAssertTrue(sheet.waitForExistence(timeout: 5))
@@ -158,10 +157,9 @@ final class NetworkActivityUITests: MachineWindowUITestCase {
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 5) { !sheet.exists })
         XCTAssertTrue(try egress().policy.rules.isEmpty)
 
-        row.click()
-        activityWindow.buttons["Allow…"].click()
+        row.buttons["network.allow"].click()
         XCTAssertTrue(sheet.waitForExistence(timeout: 5))
-        sheet.buttons["Allow"].click()
+        sheet.buttons["network.allow.confirm"].click()
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 10) {
                 (try? self.egress())?.policy.rules.map(\.description).contains { $0.contains("example.com") } == true
@@ -175,19 +173,19 @@ final class NetworkActivityUITests: MachineWindowUITestCase {
         reach("deb.debian.org")
         reach("example.com")
         openNetworkActivity()
-        let table = activityWindow.tables.firstMatch
-        let allowed = table.tableRows.containing(UITestSupport.texts("==", "Allowed")).firstMatch
+        let list = activityWindow.outlines.firstMatch
+        let allowed = list.outlineRows.containing(UITestSupport.texts("BEGINSWITH", "Allowed")).firstMatch
         XCTAssertTrue(allowed.waitForExistence(timeout: 10))
         allowed.click()
         XCTAssertTrue(allowed.isSelected)
 
         activityWindow.radioButtons["Refused"].click()
 
-        XCTAssertFalse(table.tableRows.containing(UITestSupport.texts("==", "Allowed")).firstMatch.exists)
-        XCTAssertTrue(table.tableRows.containing(UITestSupport.texts("==", "Refused")).firstMatch.exists)
-        XCTAssertEqual(table.tableRows.matching(NSPredicate(format: "selected == true")).count, 0)
+        XCTAssertFalse(list.outlineRows.containing(UITestSupport.texts("BEGINSWITH", "Allowed")).firstMatch.exists)
+        XCTAssertTrue(list.outlineRows.containing(UITestSupport.texts("BEGINSWITH", "Refused")).firstMatch.exists)
+        XCTAssertEqual(list.outlineRows.matching(NSPredicate(format: "selected == true")).count, 0)
         activityWindow.radioButtons["All"].click()
-        XCTAssertEqual(table.tableRows.matching(NSPredicate(format: "selected == true")).count, 0)
+        XCTAssertEqual(list.outlineRows.matching(NSPredicate(format: "selected == true")).count, 0)
     }
 
     func testTheWindowAndItsSheetPassTheAccessibilityAudit() throws {
@@ -195,10 +193,9 @@ final class NetworkActivityUITests: MachineWindowUITestCase {
         reach("example.com")
         openNetworkActivity()
         try UITestSupport.audit(worker, window: activityWindow)
-        let row = activityWindow.tables.firstMatch.tableRows.firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 10))
-        row.click()
-        activityWindow.buttons["Allow…"].click()
+        let allow = activityWindow.buttons["network.allow"].firstMatch
+        XCTAssertTrue(allow.waitForExistence(timeout: 10))
+        allow.click()
         XCTAssertTrue(activityWindow.sheets.firstMatch.waitForExistence(timeout: 5))
         try UITestSupport.audit(worker, window: activityWindow)
         worker.typeKey(.escape, modifierFlags: [])

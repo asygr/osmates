@@ -135,17 +135,17 @@ The design of 2026-11-06 defines the library, detail and windows; keeps the Dock
    only.
 9. **A creation** has the same page: the live screen while it installs, its name, a determinate `ProgressView` with the
    step, and its actions, with what it was asked for in the inspector; a drop on the page takes only the needed kind.
-10. **Snapshots view.** `ListingTable` (a SwiftUI `Table` stalled on a reversing sort): Name, Created,
-    Contents (with "Disk, as after a power cut" for a crash-consistent snapshot), Origin, Size and a Keep checkbox,
-    single selection, a pending row first; the inspector with the screen and the caveat; Quick Look on Space through
-    `.quickLookPreview`, its temporary files removed; Rename… as a sheet; Delete… on the Delete key, while ⌘⌫ deletes
-    nothing in the table; "No Snapshots" with Take Snapshot…; Automatic Snapshots… to Machine Settings. `ListingTable` lives in `OSMatesInterface/Tables`, its columns resize with the window and fit once to the first
-    width it gets; every column sorts, ties newest first. Return and a double-click open Rename…, which refuses a name
-    in use or past 100 characters; Space is Quick Look and ⌘C copies the name; a context menu acts on the row clicked,
-    selected or not. A Keep that osmatesd refuses puts the checkbox back. Quick Look's copy goes into a folder of the
-    app's temporary directory that the close of the preview, the view going away and the next launch empty. The
-    view's toolbar has Take Snapshot…, Revert… and an Inspector button of its own. The agent-session banner is gone:
-    Undo Agent Session… is in the Machine menu and Overview > Agent.
+10. **Snapshots view.** A list of rows with each snapshot's screen
+    ([ADR-0259](0259-dialogs-and-agents-pages-are-plain-pages.md) point 10), single selection, a pending row first; the
+    inspector with the screen, the caveat and Revert…; Quick Look on Space through `.quickLookPreview`; Rename… as a
+    sheet on Return and a double-click, which refuses a name in use or past 100 characters; Delete… on the Delete key,
+    while ⌘⌫ deletes nothing in the list; ⌘C copies the name; a context menu acts on the row clicked, selected or not;
+    "No Snapshots" with Take Snapshot…; Automatic Snapshots… to Machine Settings. Sort is a menu with every order, ties
+    newest first. A Keep that osmatesd refuses changes nothing and says why. Quick Look's copy goes into a folder of
+    the app's temporary directory that the close of the preview, the view going away and the next launch empty. Take
+    Snapshot… and Automatic Snapshots… float at the bottom; the toolbar has the sort menu and an Inspector button of its
+    own. The agent-session banner is
+    gone: Undo Agent Session… is in the Machine menu and Overview > Agent.
 11. **Agents.** Permissions: questions waiting, then a section per agent with its grants and creator rows, Allow an
     Agent…, Edit…, Revoke, the Machine picker and search; the inspector with the agent's identity and its Access Limit
     read only; live refresh and a failed load shown over stale rows; "No Agent Has Asked Yet". One grant editor sheet.

@@ -5,71 +5,23 @@ import SwiftUI
 // The Mac's NAT, or a shared or host-only network machines join by name; the MAC address stays (ADR-0010, ADR-0148).
 struct NetworkPane: View {
     let model: MachineSettingsModel
+    @Environment(ManagedPolicyModel.self) private var policy: ManagedPolicyModel?
     @State private var newNetwork: NetworkSpec.Mode?
+    @State private var addsDestination = false
 
     var body: some View {
         Form {
             Section {
-                Picker(
-                    selection: Binding(
-                        get: { model.network.network?.mode },
-                        set: { mode in Task { await model.setNetwork(mode.map(model.network(for:)) ?? .nat) } })
-                ) {
-                    Text("Shared with the Mac", bundle: .module).tag(NetworkSpec.Mode?.none)
-                    Text("Shared Network", bundle: .module).tag(NetworkSpec.Mode?.some(.shared))
-                    Text("Host-Only Network", bundle: .module).tag(NetworkSpec.Mode?.some(.hostOnly))
-                } label: {
-                    Text(MachineSettingsItem.connection.title)
-                }
-                .pickerStyle(.radioGroup)
-                .accessibilityIdentifier("settings.network")
-                .settingsItem(.connection)
-                if let network = model.network.network {
-                    LabeledContent {
-                        HStack {
-                            Picker(
-                                selection: Binding(
-                                    get: { network.name },
-                                    set: { name in
-                                        Task { await model.setNetwork(NetworkChoice(network.mode, name: name)) }
-                                    })
-                            ) {
-                                ForEach(model.knownNetworks(network.mode), id: \.self) { name in
-                                    Text(verbatim: name).tag(name)
-                                }
-                            } label: {
-                                Text("Name", bundle: .module)
-                            }
-                            .labelsHidden()
-                            .accessibilityIdentifier("settings.network.name")
-                            Button {
-                                newNetwork = network.mode
-                            } label: {
-                                Text("New Network…", bundle: .module)
-                            }
-                            .accessibilityIdentifier("settings.network.new")
-                        }
-                    } label: {
-                        Text("Name", bundle: .module)
-                    }
-                    .settingsItem(member: .connection)
-                }
-                SettingProblem(model.error(of: .network))
+                connection
+                    .disabled(!model.isHardwareEditable)
+                NetworkAccessRows(model: model, addsDestination: $addsDestination)
             } footer: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: MachineSettingsWords.reach(of: model.network.network?.mode))
-                    if model.network.network != nil {
-                        Text(verbatim: MachineSettingsWords.namedNetworkRestarts)
-                    }
-                    if let waits = MachineSettingsWords.networkWaits(model) {
-                        Text(verbatim: waits)
-                            .accessibilityIdentifier("settings.networkWaits")
-                    }
+                VStack(alignment: .leading, spacing: 6) {
+                    reach
+                    NetworkAccessFooter(model: model)
                 }
                 .foregroundStyle(.primary)
             }
-            .disabled(!model.isHardwareEditable)
-            NetworkAccessSection(model: model)
             Section {
                 if let address = model.configuration?.network?.macAddress {
                     LabeledContent {
@@ -127,6 +79,69 @@ struct NetworkPane: View {
             if let newNetwork {
                 NewNetworkSheet(model: model, mode: newNetwork)
             }
+        }
+        .sheet(isPresented: $addsDestination) {
+            AddDestinationSheet(model: model)
+        }
+        .task { await policy?.refresh() }
+    }
+
+    @ViewBuilder private var connection: some View {
+        Picker(
+            selection: Binding(
+                get: { model.network.network?.mode },
+                set: { mode in Task { await model.setNetwork(mode.map(model.network(for:)) ?? .nat) } })
+        ) {
+            Text("Shared with the Mac", bundle: .module).tag(NetworkSpec.Mode?.none)
+            Text("Shared Network", bundle: .module).tag(NetworkSpec.Mode?.some(.shared))
+            Text("Host-Only Network", bundle: .module).tag(NetworkSpec.Mode?.some(.hostOnly))
+        } label: {
+            Text(MachineSettingsItem.connection.title)
+        }
+        .pickerStyle(.menu)
+        .accessibilityIdentifier("settings.network")
+        .settingsItem(.connection)
+        if let network = model.network.network {
+            LabeledContent {
+                HStack {
+                    Picker(
+                        selection: Binding(
+                            get: { network.name },
+                            set: { name in
+                                Task { await model.setNetwork(NetworkChoice(network.mode, name: name)) }
+                            })
+                    ) {
+                        ForEach(model.knownNetworks(network.mode), id: \.self) { name in
+                            Text(verbatim: name).tag(name)
+                        }
+                    } label: {
+                        Text("Name", bundle: .module)
+                    }
+                    .labelsHidden()
+                    .accessibilityIdentifier("settings.network.name")
+                    Button {
+                        newNetwork = network.mode
+                    } label: {
+                        Text("New Network…", bundle: .module)
+                    }
+                    .accessibilityIdentifier("settings.network.new")
+                }
+            } label: {
+                Text("Name", bundle: .module)
+            }
+            .settingsItem(member: .connection)
+        }
+        SettingProblem(model.error(of: .network))
+    }
+
+    @ViewBuilder private var reach: some View {
+        Text(verbatim: MachineSettingsWords.reach(of: model.network.network?.mode))
+        if model.network.network != nil {
+            Text(verbatim: MachineSettingsWords.namedNetworkRestarts)
+        }
+        if let waits = MachineSettingsWords.networkWaits(model) {
+            Text(verbatim: waits)
+                .accessibilityIdentifier("settings.networkWaits")
         }
     }
 }

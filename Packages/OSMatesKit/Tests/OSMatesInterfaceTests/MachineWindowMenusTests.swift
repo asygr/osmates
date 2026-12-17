@@ -236,4 +236,25 @@ import Testing
         #expect(Set(results.map(NetworkActivityWords.symbol)).count == 3)
         #expect(EgressReason.allCases.allSatisfy { !NetworkActivityWords.reason($0).isEmpty })
     }
+
+    // Where the traffic went on one line, what the filter decided and why on the next.
+    @Test func aRowSaysWhereAndWhy() {
+        func row(
+            _ name: String?, _ address: String, _ decision: EgressRecord.Decision?, _ reason: EgressReason?
+        ) -> NetworkActivityModel.Row {
+            var record = EgressRecord(time: .now, machine: VirtualMachineID(), seq: 1, type: .connection)
+            record.name = name
+            record.address = address
+            record.port = 443
+            record.decision = decision
+            record.reason = reason
+            return NetworkActivityModel.Row(record)
+        }
+        let refused = row("cdn.example.net", "203.0.113.9", .refused, .noRule)
+        #expect(NetworkActivityWords.place(refused) == "cdn.example.net:443")
+        #expect(NetworkActivityWords.detail(refused) == "Refused, no rule allows it")
+        #expect(NetworkActivityWords.place(row(nil, "2001:db8::1", .allowed, .rule)) == "[2001:db8::1]:443")
+        #expect(NetworkActivityWords.detail(row(nil, "2001:db8::1", .allowed, .rule)) == "Allowed by a rule")
+        #expect(NetworkActivityWords.detail(row(nil, "203.0.113.9", nil, nil)) == "Unknown")
+    }
 }

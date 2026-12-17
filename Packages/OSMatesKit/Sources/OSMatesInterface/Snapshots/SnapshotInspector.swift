@@ -6,6 +6,7 @@ import SwiftUI
 // The chosen snapshot's screen, contents, Keep, size and what a revert to it does, caveat included (ADR-0155 point 10).
 struct SnapshotInspector: View {
     let model: SnapshotsModel
+    let revert: (SnapshotDetails) -> Void
 
     var body: some View {
         if let details = model.selected {
@@ -20,7 +21,6 @@ struct SnapshotInspector: View {
                     row(Text("Created", bundle: .module), Formats.precise(details.record.createdAt))
                     row(Text("Contents", bundle: .module), SnapshotWords.contents(details.record))
                     row(Text("Origin", bundle: .module), SnapshotWords.originDetail(details.record.origin))
-                    // The Keep column's, which the keyboard reaches here: Tab does not go into a table's cells.
                     Toggle(
                         isOn: Binding(
                             get: { details.record.isKept },
@@ -54,6 +54,10 @@ struct SnapshotInspector: View {
                         }
                         .accessibilityIdentifier("snapshots.caveat")
                     }
+                    // The row's, which the keyboard reaches here: Tab doesn't go into a list's rows.
+                    Button(String(localized: "Revert…", bundle: .module)) { revert(details) }
+                        .disabled(!model.canRevert)
+                        .accessibilityIdentifier("snapshots.inspector.revert")
                 }
             }
             .formStyle(.grouped)

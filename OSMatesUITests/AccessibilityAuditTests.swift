@@ -64,7 +64,7 @@ final class AccessibilityAuditTests: UITestCase {
         try UITestSupport.audit(app, window: library, surface: "Overview, its last section")
 
         app.typeKey("2", modifierFlags: .command)
-        XCTAssertTrue(app.tables["snapshots.list"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.outlines["snapshots.list"].waitForExistence(timeout: 10))
         try UITestSupport.audit(app, window: library, surface: "Snapshots")
 
         for destination in ["permissions", "activity", "recordings"] {
@@ -171,8 +171,8 @@ final class AccessibilityAuditTests: UITestCase {
         let library = UITestSupport.library(of: app)
         select(name, in: library)
         app.typeKey("2", modifierFlags: .command)
-        let table = app.tables["snapshots.list"]
-        XCTAssertTrue(table.waitForExistence(timeout: 10))
+        let list = app.outlines["snapshots.list"]
+        XCTAssertTrue(list.waitForExistence(timeout: 10))
 
         app.buttons["snapshots.take"].click()
         XCTAssertTrue(app.sheets.buttons["takeSnapshot.take"].waitForExistence(timeout: 5))
@@ -180,7 +180,7 @@ final class AccessibilityAuditTests: UITestCase {
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(app.sheets.firstMatch.waitForNonExistence(timeout: 5))
 
-        SnapshotsUITestSupport.row("clean", in: table).click()
+        SnapshotsUITestSupport.row("clean", in: list).click()
         app.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(app.sheets.textFields["renameSnapshot.name"].waitForExistence(timeout: 5))
         try UITestSupport.audit(app, window: library, surface: "Rename")
@@ -234,9 +234,8 @@ final class AccessibilityAuditTests: UITestCase {
         XCTAssertFalse(window.pane("Display").exists)
 
         window.pane("Network").click()
-        let allowlist = window.radioButtons["Allowed Destinations Only"]
-        XCTAssertTrue(allowlist.waitForExistence(timeout: 10))
-        MachineSettingsUITestSupport.click(allowlist, in: window)
+        XCTAssertTrue(window.popUpButtons["settings.egress"].waitForExistence(timeout: 10))
+        MachineSettingsUITestSupport.choose("Allowed Destinations Only", from: "settings.egress", in: window)
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 10) {
                 (try? MachineSettingsUITestSupport.egress(of: name))?.policy.mode == .allowlist
@@ -252,9 +251,7 @@ final class AccessibilityAuditTests: UITestCase {
         XCTAssertTrue(destination.waitForNonExistence(timeout: 5))
         XCTAssertTrue(try MachineSettingsUITestSupport.egress(of: name).policy.rules.isEmpty, "Escape added nothing")
 
-        let shared = window.radioButtons["Shared Network"]
-        XCTAssertTrue(shared.waitForExistence(timeout: 5))
-        MachineSettingsUITestSupport.click(shared, in: window)
+        MachineSettingsUITestSupport.choose("Shared Network", from: "settings.network", in: window)
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 10) {
                 NetworkChoice((try? MachineSettingsUITestSupport.configuration(of: name))??.network).network?.mode

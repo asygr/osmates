@@ -19,39 +19,46 @@ final class SnapshotBrowserUITests: UITestCase {
 
     // A running machine with "clean", "warm" and "paused", in its Snapshots view.
     @MainActor
-    private func snapshotsView() throws -> (name: String, table: XCUIElement) {
+    private func snapshotsView() throws -> (name: String, list: XCUIElement) {
         let name = UITestSupport.uniqueName()
         made.append(name)
         try SnapshotsUITestSupport.machineWithSnapshots(name)
-        return (name, SnapshotsUITestSupport.table(of: name, in: app))
+        return (name, SnapshotsUITestSupport.list(of: name, in: app))
     }
 
     @MainActor
-    private func row(_ snapshot: String, in table: XCUIElement) -> XCUIElement {
-        let row = SnapshotsUITestSupport.row(snapshot, in: table)
+    private func row(_ snapshot: String, in list: XCUIElement) -> XCUIElement {
+        let row = SnapshotsUITestSupport.row(snapshot, in: list)
         XCTAssertTrue(row.waitForExistence(timeout: 10), snapshot)
         return row
     }
 
     @MainActor
-    func testShowsEachSnapshotInTheTableColumns() throws {
-        let (_, table) = try snapshotsView()
-        XCTAssertEqual(table.label, "Snapshots")
-        for title in ["Name", "Created", "Contents", "Origin", "Size", "Keep"] {
-            XCTAssertTrue(table.buttons[title].exists || table.staticTexts[title].exists, title)
-        }
-        XCTAssertTrue(row("warm", in: table).staticTexts["Disk"].exists)
-        XCTAssertTrue(row("clean", in: table).staticTexts["Manual"].exists)
-        XCTAssertEqual(table.tableRows.count, 3)
+    private func words(_ snapshot: String, in list: XCUIElement) -> XCUIElement {
+        let words = SnapshotsUITestSupport.words(snapshot, in: list)
+        XCTAssertTrue(words.waitForExistence(timeout: 10), snapshot)
+        return words
+    }
+
+    @MainActor
+    func testShowsEachSnapshotInItsRow() throws {
+        let (_, list) = try snapshotsView()
+        XCTAssertEqual(list.label, "Snapshots")
+        XCTAssertEqual(list.outlineRows.count, 3)
+        let warm = words("warm", in: list).label
+        XCTAssertFalse(warm.contains("with memory") || warm.contains("power cut"), warm)
+        XCTAssertTrue(words("paused", in: list).label.contains("as after a power cut"))
+        XCTAssertEqual(words("clean", in: list).label.components(separatedBy: ", ").count, 3, "name, date and size")
     }
 
     // A paused machine's disk is as after a power cut.
     @MainActor
     func testACrashConsistentSnapshotSaysSoInItsRowAndTheInspector() throws {
-        let (_, table) = try snapshotsView()
-        let paused = row("paused", in: table)
-        XCTAssertTrue(paused.staticTexts["Disk, as after a power cut"].exists)
-        XCTAssertTrue((paused.value as? String)?.contains("as after a power cut") == true, "\(paused.value ?? "")")
+        let (_, list) = try snapshotsView()
+        let paused = row("paused", in: list)
+        let words = words("paused", in: list)
+        XCTAssertTrue(words.label.contains("as after a power cut"), words.label)
+        XCTAssertTrue((words.value as? String)?.contains("as after a power cut") == true, "\(words.value ?? "")")
 
         paused.click()
 
@@ -66,7 +73,7 @@ final class SnapshotBrowserUITests: UITestCase {
         let name = UITestSupport.uniqueName()
         made.append(name)
         try UITestSupport.createMachine(name)
-        let table = SnapshotsUITestSupport.table(of: name, in: app)
+        let list = SnapshotsUITestSupport.list(of: name, in: app)
         XCTAssertTrue(app.staticTexts["No Snapshots"].waitForExistence(timeout: 10))
 
         app.buttons["snapshots.emptyTake"].click()
@@ -78,14 +85,14 @@ final class SnapshotBrowserUITests: UITestCase {
         field.typeText("from the sheet")
         sheet.buttons["takeSnapshot.take"].click()
 
-        XCTAssertTrue(SnapshotsUITestSupport.row("from the sheet", in: table).waitForExistence(timeout: 60))
+        XCTAssertTrue(SnapshotsUITestSupport.row("from the sheet", in: list).waitForExistence(timeout: 60))
         XCTAssertEqual(SnapshotsUITestSupport.names(of: name), ["from the sheet"])
     }
 
     @MainActor
     func testRevertAsksFirstAndCancelChangesNothing() throws {
-        let (name, table) = try snapshotsView()
-        row("clean", in: table).click()
+        let (name, list) = try snapshotsView()
+        row("clean", in: list).click()
         app.buttons["snapshots.revert"].click()
 
         let alert = app.sheets.firstMatch
@@ -99,17 +106,17 @@ final class SnapshotBrowserUITests: UITestCase {
         XCTAssertEqual(SnapshotsUITestSupport.names(of: name).count, 3)
     }
 
-    // With the table focused, Delete deletes the selected snapshot and ⌘⌫ deletes no machine: one key, one meaning.
+    // With the list focused, Delete deletes the selected snapshot and ⌘⌫ deletes no machine: one key, one meaning.
     @MainActor
     func testTheDeleteKeyDeletesTheSnapshotWhileCommandDeleteIsOff() throws {
-        let (name, table) = try snapshotsView()
-        row("clean", in: table).click()
+        let (name, list) = try snapshotsView()
+        row("clean", in: list).click()
         let menu = SnapshotsUITestSupport.machineMenu(of: app)
         XCTAssertFalse(menu.menuItems["Delete Machine…"].isEnabled)
         app.typeKey(.escape, modifierFlags: [])
 
         app.typeKey(.delete, modifierFlags: .command)
-        XCTAssertFalse(app.sheets.firstMatch.waitForExistence(timeout: 3), "⌘⌫ asks nothing in the table")
+        XCTAssertFalse(app.sheets.firstMatch.waitForExistence(timeout: 3), "⌘⌫ asks nothing in the list")
         // To the app, where the row's click put the focus; an element's typeKey may move it.
         app.typeKey(.delete, modifierFlags: [])
 
@@ -120,15 +127,15 @@ final class SnapshotBrowserUITests: UITestCase {
 
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 10) { SnapshotsUITestSupport.names(of: name) == ["warm", "paused"] })
-        XCTAssertTrue(SnapshotsUITestSupport.row("clean", in: table).waitForNonExistence(timeout: 10))
+        XCTAssertTrue(SnapshotsUITestSupport.row("clean", in: list).waitForNonExistence(timeout: 10))
         XCTAssertNotNil(UITestSupport.status(of: name))
     }
 
     // Quick Look shows the screen from a copy named after the snapshot, which goes once the preview closes.
     @MainActor
     func testSpaceShowsQuickLookAndItsCopyGoesWhenItCloses() throws {
-        let (_, table) = try snapshotsView()
-        row("warm", in: table).click()
+        let (_, list) = try snapshotsView()
+        row("warm", in: list).click()
         app.typeKey(" ", modifierFlags: [])
 
         XCTAssertTrue(app.windows["warm.png"].waitForExistence(timeout: 10))
@@ -142,9 +149,9 @@ final class SnapshotBrowserUITests: UITestCase {
     // The menu acts on the row it was opened on, not the selection.
     @MainActor
     func testTheContextMenuActsOnTheClickedRow() throws {
-        let (_, table) = try snapshotsView()
-        row("warm", in: table).click()
-        row("clean", in: table).rightClick()
+        let (_, list) = try snapshotsView()
+        row("warm", in: list).click()
+        row("clean", in: list).rightClick()
         app.menuItems["Rename…"].click()
 
         let sheet = app.sheets.firstMatch
@@ -153,7 +160,7 @@ final class SnapshotBrowserUITests: UITestCase {
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
 
-        row("warm", in: table).rightClick()
+        row("warm", in: list).rightClick()
         app.menuItems["Quick Look"].click()
         XCTAssertTrue(app.windows["warm.png"].waitForExistence(timeout: 10))
         app.typeKey(" ", modifierFlags: [])
@@ -161,8 +168,8 @@ final class SnapshotBrowserUITests: UITestCase {
 
     @MainActor
     func testReturnRenamesInASheetThatRefusesANameInUse() throws {
-        let (name, table) = try snapshotsView()
-        row("clean", in: table).click()
+        let (name, list) = try snapshotsView()
+        row("clean", in: list).click()
         app.typeKey(.return, modifierFlags: [])
         let field = app.sheets.textFields["renameSnapshot.name"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
@@ -177,14 +184,15 @@ final class SnapshotBrowserUITests: UITestCase {
 
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 10) { SnapshotsUITestSupport.names(of: name).contains("fresh") })
-        XCTAssertTrue(SnapshotsUITestSupport.row("fresh", in: table).waitForExistence(timeout: 10))
+        XCTAssertTrue(SnapshotsUITestSupport.row("fresh", in: list).waitForExistence(timeout: 10))
     }
 
     @MainActor
-    func testTheKeepColumnKeepsTheSnapshot() throws {
-        let (name, table) = try snapshotsView()
-        let keep = table.checkBoxes["Keep “clean”"]
-        XCTAssertTrue(keep.waitForExistence(timeout: 10))
+    func testKeepInTheRowsMenuKeepsTheSnapshot() throws {
+        let (name, list) = try snapshotsView()
+        row("clean", in: list).rightClick()
+        let keep = app.menuItems["Keep"]
+        XCTAssertTrue(keep.waitForExistence(timeout: 5))
 
         keep.click()
 
@@ -193,6 +201,7 @@ final class SnapshotBrowserUITests: UITestCase {
                 (try? SnapshotsUITestSupport.snapshots(of: name))?.first { $0.record.name == "clean" }?.record.isKept
                     == true
             })
+        XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { self.words("clean", in: list).label.contains("Kept") })
     }
 
     @MainActor
@@ -203,15 +212,15 @@ final class SnapshotBrowserUITests: UITestCase {
         XCTAssertTrue(UITestSupport.machineSettingsWindow(in: app).waitForExistence(timeout: 10))
     }
 
-    // The banner is gone: Machine > Undo Agent Session… takes the session back, and the table shows what it saved.
+    // The banner is gone: Machine > Undo Agent Session… takes the session back, and the list shows what it saved.
     @MainActor
-    func testTheMachineMenuUndoesTheAgentSessionTheTableShows() throws {
-        let (name, table) = try snapshotsView()
+    func testTheMachineMenuUndoesTheAgentSessionTheListShows() throws {
+        let (name, list) = try snapshotsView()
         let agent = try UITestSupport.mcpSession(on: name)
         defer { agent.end() }
         try agent.call("vm_exec", ["vm": name, "argv": ["touch", "/root/agent-was-here"], "wait_seconds": 30])
         XCTAssertTrue(
-            table.tableRows.matching(NSPredicate(format: "label CONTAINS %@", "Agent Session")).firstMatch
+            list.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "session")).firstMatch
                 .waitForExistence(timeout: 10))
 
         SnapshotsUITestSupport.machineMenu(of: app).menuItems["Undo Agent Session…"].click()
@@ -220,8 +229,8 @@ final class SnapshotBrowserUITests: UITestCase {
         alert.buttons["Undo Session"].click()
 
         XCTAssertTrue(
-            table.tableRows.matching(NSPredicate(format: "label BEGINSWITH %@", "Before undoing ")).firstMatch
-                .waitForExistence(timeout: 120))
+            list.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Before undoing "))
+                .firstMatch.waitForExistence(timeout: 120))
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 120) { UITestSupport.status(of: name)?.state == .running })
         XCTAssertThrowsError(try UITestSupport.osmates("vm", "exec", name, "--", "test", "-e", "/root/agent-was-here"))
     }

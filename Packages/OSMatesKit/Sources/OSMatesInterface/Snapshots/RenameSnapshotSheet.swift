@@ -17,39 +17,38 @@ struct RenameSnapshotSheet: View {
     }
 
     var body: some View {
-        Form {
-            Section {
-                TextField(text: $name, label: { Text("Name", bundle: .module) })
-                    .focused($focused)
-                    .accessibilityIdentifier("renameSnapshot.name")
-                if let problem {
-                    Label {
-                        Text(verbatim: problem)
-                    } icon: {
-                        Image(systemName: "xmark.octagon.fill")
-                            .symbolRenderingMode(.multicolor)
+        SheetPage(width: SheetWidth.narrow) {
+            PageTitle(
+                title: String(localized: "Rename “\(snapshot.name)”", bundle: .module), font: .title2)
+            Form {
+                LabeledContent {
+                    ValueStack {
+                        TextField(text: $name, label: { Text("Name", bundle: .module) })
+                            .labelsHidden()
+                            .focused($focused)
+                            .accessibilityIdentifier("renameSnapshot.name")
+                        if let problem {
+                            ProblemLabel(problem, severity: .error)
+                                .accessibilityIdentifier("renameSnapshot.problem")
+                        }
                     }
-                    .accessibilityIdentifier("renameSnapshot.problem")
+                } label: {
+                    Text("Name", bundle: .module)
                 }
-            } header: {
-                Text("Rename “\(snapshot.name)”", bundle: .module)
             }
-        }
-        .formStyle(.grouped)
-        .frame(minWidth: 380, idealWidth: 440)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button(String(localized: "Cancel", bundle: .module)) { dismiss() }
+            .dialogForm()
+        } buttons: {
+            Button(String(localized: "Cancel", bundle: .module), role: .cancel) { dismiss() }
+                .keyboardShortcut(.cancelAction)
+            Button(String(localized: "Rename", bundle: .module)) {
+                let name = trimmed
+                dismiss()
+                Task { await model.rename(snapshot, to: name) }
             }
-            ToolbarItem(placement: .confirmationAction) {
-                Button(String(localized: "Rename", bundle: .module)) {
-                    let name = trimmed
-                    dismiss()
-                    Task { await model.rename(snapshot, to: name) }
-                }
-                .disabled(trimmed.isEmpty || problem != nil)
-                .accessibilityIdentifier("renameSnapshot.rename")
-            }
+            .buttonStyle(.glassProminent)
+            .keyboardShortcut(.defaultAction)
+            .disabled(trimmed.isEmpty || problem != nil)
+            .accessibilityIdentifier("renameSnapshot.rename")
         }
         .onAppear { focused = true }
     }

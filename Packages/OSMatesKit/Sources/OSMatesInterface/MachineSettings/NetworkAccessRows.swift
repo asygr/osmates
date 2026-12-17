@@ -3,15 +3,15 @@ import OSMatesDomain
 import OSMatesPresentation
 import SwiftUI
 
-// What the machine may reach: the mode, the presets and the rules, and the footer that says when a change applies
-// (ADR-0086 decisions 6 and 15). What the relay costs is the picker's help tag.
-struct NetworkAccessSection: View {
+// What the machine may reach: the mode, the presets and the rules (ADR-0086 decisions 6 and 15). What the relay costs is
+// the picker's help tag.
+struct NetworkAccessRows: View {
     @Bindable var model: MachineSettingsModel
+    @Binding var addsDestination: Bool
     @Environment(ManagedPolicyModel.self) private var policy: ManagedPolicyModel?
-    @State private var addsDestination = false
 
     var body: some View {
-        Section {
+        Group {
             Picker(
                 selection: Binding(
                     get: { model.egress.policy.mode },
@@ -24,14 +24,14 @@ struct NetworkAccessSection: View {
                     })
             ) {
                 Text("Open", bundle: .module).tag(EgressMode.open)
-                    .disabled(model.isAgentSandbox || policy?.allows(.open) == false)
+                    .selectionDisabled(model.isAgentSandbox || policy?.allows(.open) == false)
                 Text("Allowed Destinations Only", bundle: .module).tag(EgressMode.allowlist)
-                    .disabled(policy?.allows(.allowlist) == false)
+                    .selectionDisabled(policy?.allows(.allowlist) == false)
                 Text("Blocked", bundle: .module).tag(EgressMode.blocked)
             } label: {
                 Text(MachineSettingsItem.networkAccess.title)
             }
-            .pickerStyle(.radioGroup)
+            .pickerStyle(.menu)
             .help(model.relaysWhenLimited ? ConfirmationWords.relaySpeed(machine: model.name) : "")
             .accessibilityIdentifier("settings.egress")
             .settingsItem(.networkAccess)
@@ -71,35 +71,8 @@ struct NetworkAccessSection: View {
             }
             SettingProblem(model.error(of: .egress))
             SettingProblem(model.error(of: .restart))
-        } footer: {
-            VStack(alignment: .leading, spacing: 6) {
-                if policy?.manages(.requiredEgress) == true {
-                    ManagedFooter(identifier: "settings.egress")
-                }
-                if model.isAgentSandbox {
-                    Text("An agent sandbox’s network access is never open.", bundle: .module)
-                        .accessibilityIdentifier("settings.egress.sandbox")
-                }
-                ForEach(model.egressNotes, id: \.self) { note in
-                    Text(verbatim: MachineSettingsWords.egressNote(note, of: model.name))
-                }
-                if model.offersRestart {
-                    Button {
-                        Task { await model.restart() }
-                    } label: {
-                        Text("Restart “\(model.name)”", bundle: .module)
-                    }
-                    .disabled(model.applying.contains(.restart))
-                    .accessibilityIdentifier("settings.egress.restart")
-                }
-            }
-            .foregroundStyle(.primary)
         }
         .disabled(model.configuration == nil && !model.isRunning)
-        .sheet(isPresented: $addsDestination) {
-            AddDestinationSheet(model: model)
-        }
-        .task { await policy?.refresh() }
     }
 
     // On the Settings window, which the person changed the mode in.
@@ -112,6 +85,37 @@ struct NetworkAccessSection: View {
             case .cancel: break
             }
         }
+    }
+}
+
+// When a change of it applies, and what decides it.
+struct NetworkAccessFooter: View {
+    let model: MachineSettingsModel
+    @Environment(ManagedPolicyModel.self) private var policy: ManagedPolicyModel?
+
+    var body: some View {
+        Group {
+            if policy?.manages(.requiredEgress) == true {
+                ManagedFooter(identifier: "settings.egress")
+            }
+            if model.isAgentSandbox {
+                Text("An agent sandbox’s network access is never open.", bundle: .module)
+                    .accessibilityIdentifier("settings.egress.sandbox")
+            }
+            ForEach(model.egressNotes, id: \.self) { note in
+                Text(verbatim: MachineSettingsWords.egressNote(note, of: model.name))
+            }
+            if model.offersRestart {
+                Button {
+                    Task { await model.restart() }
+                } label: {
+                    Text("Restart “\(model.name)”", bundle: .module)
+                }
+                .disabled(model.applying.contains(.restart))
+                .accessibilityIdentifier("settings.egress.restart")
+            }
+        }
+        .disabled(model.configuration == nil && !model.isRunning)
     }
 }
 

@@ -5,9 +5,6 @@ import SwiftUI
 // go to, where its details came from, the profile it gets and the passkey that asked. Don't Allow takes Escape and
 // nothing takes Return, so a habit never allows (ADR-0194).
 public struct CloudConsentView: View {
-    public static let idealSize = CGSize(width: 480, height: 420)
-    public static let minimumSize = CGSize(width: 420, height: 320)
-
     private let consent: CloudConsent
     private let others: Int
     private let answer: @MainActor (Bool) async -> Void
@@ -24,64 +21,64 @@ public struct CloudConsentView: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
+        SheetPage(width: SheetWidth.narrow) {
+            SymbolTitle(
+                symbol: "globe", title: Self.title(of: consent),
+                lead: String(localized: "Asked from \(consent.passkey)", bundle: .module)
+            )
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("cloudConsent.title")
             Form {
-                Section {
-                    Text(verbatim: Self.title(of: consent))
-                        .font(.headline)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityIdentifier("cloudConsent.title")
-                    ReadableRow(Text("Codes Go To", bundle: .module)) {
-                        Text(verbatim: consent.client.redirectHost)
+                LabeledContent {
+                    Text(verbatim: consent.client.redirectHost)
+                        .textSelection(.enabled)
+                        .accessibilityIdentifier("cloudConsent.redirectHost")
+                } label: {
+                    Text("Codes go to", bundle: .module)
+                }
+                if let host = consent.client.documentHost {
+                    LabeledContent {
+                        Text(verbatim: host)
                             .textSelection(.enabled)
-                            .accessibilityIdentifier("cloudConsent.redirectHost")
+                    } label: {
+                        Text("Details from", bundle: .module)
                     }
-                    if let host = consent.client.documentHost {
-                        ReadableRow(Text("Details From", bundle: .module)) {
-                            Text(verbatim: host)
-                                .textSelection(.enabled)
-                        }
-                    }
-                    ReadableRow(Text("Tools", bundle: .module)) {
-                        Text(verbatim: consent.profile.title)
-                    }
-                    ReadableRow(Text("Asked With", bundle: .module)) {
-                        Text(verbatim: consent.passkey)
-                    }
-                    if consent.client.localhostOnly {
-                        Warning(
-                            Text(
-                                "It sends its codes only to a computer’s own address, which any program there can take. Allow it only if you started this on that computer.",
-                                bundle: .module))
-                    }
-                } footer: {
-                    Text(
-                        "The name is what the client calls itself. Allow it only if you just added OSMates as a connector there and its codes go where you expect. It asks you again before it uses a machine.",
-                        bundle: .module)
+                }
+                LabeledContent {
+                    Text(verbatim: consent.profile.title)
+                } label: {
+                    Text("Tools", bundle: .module)
                 }
             }
-            .formStyle(.grouped)
-            Divider()
-            HStack {
-                if others > 0 {
-                    Text("^[\(others) more client](inflect: true) waiting", bundle: .module)
-                        .accessibilityIdentifier("cloudConsent.waiting")
-                }
-                Spacer()
+            .dialogForm()
+            if consent.client.localhostOnly {
+                Warning(
+                    Text(
+                        "It sends its codes only to a computer’s own address, which any program there can take. Allow it only if you started this on that computer.",
+                        bundle: .module))
+            }
+            FormDetail(
+                String(
+                    localized:
+                        "The name is what the client calls itself. Allow it only if you just added OSMates as a connector there and its codes go where you expect. It asks you again before it uses a machine.",
+                    bundle: .module))
+        } leading: {
+            if others > 0 {
+                Text("^[\(others) more client](inflect: true) waiting", bundle: .module)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("cloudConsent.waiting")
+            }
+        } buttons: {
+            // Two equal buttons: neither answer is the easy one.
+            Group {
                 Button(String(localized: "Don’t Allow", bundle: .module), role: .cancel) { send(false) }
                     .keyboardShortcut(.cancelAction)
                     .accessibilityIdentifier("cloudConsent.deny")
                 Button(String(localized: "Allow", bundle: .module)) { send(true) }
                     .accessibilityIdentifier("cloudConsent.allow")
             }
-            .padding()
             .disabled(isAnswering)
         }
-        .frame(
-            minWidth: Self.minimumSize.width, idealWidth: Self.idealSize.width, maxWidth: .infinity,
-            minHeight: Self.minimumSize.height, idealHeight: Self.idealSize.height, maxHeight: .infinity
-        )
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("cloudConsent.window")
     }

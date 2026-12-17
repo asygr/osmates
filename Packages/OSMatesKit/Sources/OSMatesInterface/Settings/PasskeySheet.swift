@@ -10,45 +10,43 @@ struct PasskeySheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Add a Passkey", bundle: .module)
-                .font(.headline)
-            Text(
-                "Scan the code with the phone’s camera, or open the link on the computer. Then name the passkey and confirm with Face ID, Touch ID or the device’s code.",
-                bundle: .module
-            )
-            .fixedSize(horizontal: false, vertical: true)
+        SheetPage(width: SheetWidth.narrow) {
+            PageTitle(
+                title: String(localized: "Add a Passkey", bundle: .module),
+                lead: String(
+                    localized: "Scan the code with the phone’s camera, or open the link on the computer.",
+                    bundle: .module),
+                font: .title2)
             if let invite = model.invite {
-                HStack {
-                    Spacer()
-                    if let code = Self.code(invite.link) {
-                        Image(decorative: code, scale: 1)
-                            .interpolation(.none)
-                            .resizable()
-                            .aspectRatio(1, contentMode: .fit)
-                            .frame(maxWidth: 200, maxHeight: 200)
-                            .accessibilityLabel(Text("QR code of the link", bundle: .module))
-                    }
-                    Spacer()
+                if let code = Self.code(invite.link) {
+                    Image(decorative: code, scale: 1)
+                        .interpolation(.none)
+                        .resizable()
+                        .aspectRatio(1, contentMode: .fit)
+                        .frame(maxWidth: 200, maxHeight: 200)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityLabel(Text("QR code of the link", bundle: .module))
                 }
-                CopyableRow(label: Text("Link", bundle: .module), text: invite.link, identifier: "passkey.link")
-                Text(
-                    "The link works once, until \(invite.expiresAt.formatted(date: .omitted, time: .shortened)). The device must be in your tailnet.",
-                    bundle: .module)
-            }
-            HStack {
-                Spacer()
-                Button {
-                    dismiss()
-                } label: {
-                    Text("Done", bundle: .module)
+                Form {
+                    CopyableRow(label: Text("Link", bundle: .module), text: invite.link, identifier: "passkey.link")
                 }
-                .keyboardShortcut(.defaultAction)
-                .accessibilityIdentifier("passkey.done")
+                .dialogForm()
+                FormDetail(
+                    String(
+                        localized:
+                            "Then name the passkey and confirm with Face ID, Touch ID or the device’s code. The link works once, until \(invite.expiresAt.formatted(date: .omitted, time: .shortened)), on a device in your tailnet.",
+                        bundle: .module))
             }
+        } buttons: {
+            Button {
+                dismiss()
+            } label: {
+                Text("Done", bundle: .module)
+            }
+            .buttonStyle(.glassProminent)
+            .keyboardShortcut(.defaultAction)
+            .accessibilityIdentifier("passkey.done")
         }
-        .padding(20)
-        .frame(minWidth: 380, idealWidth: 420)
         .onExitCommand { dismiss() }
     }
 

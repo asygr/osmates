@@ -4,13 +4,16 @@ import OSMatesPresentation
 
 // Collect Diagnostics' words. Each part's details are the collector's, which `osmates diagnostics --list` prints too.
 public enum DiagnosticsWords {
-    public static func title(of part: DiagnosticsPart) -> String {
+    // `machine` is the chosen machine's name.
+    public static func title(of part: DiagnosticsPart, machine: String? = nil) -> String {
         switch part {
         case .logs: String(localized: "OSMates’ logs", bundle: .module)
         case .reports: String(localized: "Crash and resource reports", bundle: .module)
         case .panics: String(localized: "Panic and memory reports", bundle: .module)
-        case .machines: String(localized: "Machines", bundle: .module)
-        case .guest: String(localized: "Guest logs", bundle: .module)
+        case .machines: String(localized: "Machine settings and events", bundle: .module)
+        case .guest:
+            machine.map { String(localized: "\($0)’s own logs", bundle: .module) }
+                ?? String(localized: "A machine’s own logs", bundle: .module)
         case .audit: String(localized: "Agent activity", bundle: .module)
         }
     }
@@ -31,12 +34,11 @@ public enum DiagnosticsWords {
     public static func personalNote(namesKnown: Bool) -> String {
         namesKnown
             ? String(
-                localized:
-                    "Your account, Mac and machine names, folders and public addresses are replaced; secrets always are.",
+                localized: "Names, folders and public addresses are replaced. Secrets it recognizes always are.",
                 bundle: .module)
             : String(
                 localized:
-                    "Your account, Mac names, folders and public addresses are replaced; secrets always are. Machine names couldn’t be read, so they may stay in the archive.",
+                    "Your account’s and Mac’s names, folders and public addresses are replaced, and secrets it recognizes always are. Machine names couldn’t be read, so they may stay in the archive.",
                 bundle: .module)
     }
 

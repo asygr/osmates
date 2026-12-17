@@ -14,26 +14,26 @@ struct TakeSnapshotSheet: View {
     }
 
     var body: some View {
-        TakeSnapshotForm(
-            name: $name, includesMemory: $includesMemory, machine: model.name, condition: model.condition,
-            memorySize: model.memorySize, isNameTaken: isNameTaken
-        )
-        .frame(minWidth: 380, idealWidth: 440)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button(String(localized: "Cancel", bundle: .module)) { dismiss() }
-            }
-            ToolbarItem(placement: .confirmationAction) {
-                Button(String(localized: "Take Snapshot", bundle: .module)) {
-                    let name = trimmed.isEmpty ? nil : trimmed
-                    let memory = includesMemory && MachineActions(model.condition).snapshotMemory.canInclude
-                    dismiss()
-                    Task { await model.takeSnapshot(named: name, includingMemory: memory) }
-                }
+        SheetPage(width: SheetWidth.narrow) {
+            TakeSnapshotForm(
+                name: $name, includesMemory: $includesMemory, machine: model.name, condition: model.condition,
+                memorySize: model.memorySize, isNameTaken: isNameTaken)
+        } buttons: {
+            Button(String(localized: "Cancel", bundle: .module), role: .cancel) { dismiss() }
+                .keyboardShortcut(.cancelAction)
+            Button(String(localized: "Take Snapshot", bundle: .module), action: take)
+                .buttonStyle(.glassProminent)
+                .keyboardShortcut(.defaultAction)
                 .disabled(isNameTaken || !model.canTakeSnapshot)
                 .accessibilityIdentifier("takeSnapshot.take")
-            }
         }
+    }
+
+    private func take() {
+        let name = trimmed.isEmpty ? nil : trimmed
+        let memory = includesMemory && MachineActions(model.condition).snapshotMemory.canInclude
+        dismiss()
+        Task { await model.takeSnapshot(named: name, includingMemory: memory) }
     }
 
     private var trimmed: String {

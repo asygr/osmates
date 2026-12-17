@@ -117,9 +117,8 @@ final class MachineSettingsUITests: UITestCase {
     func testSharedNetworkShowsTheRestartNote() throws {
         let (name, window) = try settingsWindow()
         window.pane("Network").click()
-        let shared = window.radioButtons["Shared Network"]
-        XCTAssertTrue(shared.waitForExistence(timeout: 5))
-        MachineSettingsUITestSupport.click(shared, in: window)
+        XCTAssertTrue(window.popUpButtons["settings.network"].waitForExistence(timeout: 5))
+        MachineSettingsUITestSupport.choose("Shared Network", from: "settings.network", in: window)
 
         XCTAssertTrue(
             window.staticTexts.containing(UITestSupport.texts("CONTAINS", "new addresses")).firstMatch
@@ -138,9 +137,8 @@ final class MachineSettingsUITests: UITestCase {
     func testHostOnlySaysItHasNoInternet() throws {
         let (_, window) = try settingsWindow()
         window.pane("Network").click()
-        let hostOnly = window.radioButtons["Host-Only Network"]
-        XCTAssertTrue(hostOnly.waitForExistence(timeout: 5))
-        MachineSettingsUITestSupport.click(hostOnly, in: window)
+        XCTAssertTrue(window.popUpButtons["settings.network"].waitForExistence(timeout: 5))
+        MachineSettingsUITestSupport.choose("Host-Only Network", from: "settings.network", in: window)
 
         XCTAssertTrue(
             window.staticTexts.containing(UITestSupport.texts("CONTAINS", "not the internet")).firstMatch
@@ -155,7 +153,7 @@ final class MachineSettingsUITests: UITestCase {
     func testNewNetworkRefusesABlankName() throws {
         let (name, window) = try settingsWindow()
         window.pane("Network").click()
-        MachineSettingsUITestSupport.click(window.radioButtons["Shared Network"], in: window)
+        MachineSettingsUITestSupport.choose("Shared Network", from: "settings.network", in: window)
         let new = window.buttons["settings.network.new"]
         XCTAssertTrue(new.waitForExistence(timeout: 10))
         MachineSettingsUITestSupport.click(new, in: window)
@@ -183,7 +181,7 @@ final class MachineSettingsUITests: UITestCase {
         window.typeKey("w", modifierFlags: .command)
 
         let (_, reopened) = try settingsWindow(of: name)
-        XCTAssertTrue(reopened.radioButtons["Shared with the Mac"].waitForExistence(timeout: 5))
+        XCTAssertTrue(reopened.popUpButtons["settings.network"].waitForExistence(timeout: 5))
     }
 
     // Linux sound on Virtualization.framework is not supported yet (ADR-0144), and a machine without a display has no

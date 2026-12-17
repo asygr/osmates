@@ -25,19 +25,28 @@ enum SnapshotsUITestSupport {
     }
 
     // The machine selected and its Snapshots view shown with View > Snapshots ⌘2.
-    static func table(of name: String, in app: XCUIApplication) -> XCUIElement {
+    static func list(of name: String, in app: XCUIApplication) -> XCUIElement {
         let row = app.row(name)
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.click()
         app.typeKey("2", modifierFlags: .command)
-        let table = app.tables["snapshots.list"]
-        XCTAssertTrue(table.waitForExistence(timeout: 10))
-        return table
+        let list = app.outlines["snapshots.list"]
+        XCTAssertTrue(list.waitForExistence(timeout: 10))
+        return list
     }
 
-    // A row reads the snapshot's name first, then its date, contents and origin.
-    static func row(_ snapshot: String, in table: XCUIElement) -> XCUIElement {
-        table.tableRows.matching(NSPredicate(format: "label BEGINSWITH %@", "\(snapshot), ")).firstMatch
+    // The row whose words begin with the snapshot's name.
+    static func row(_ snapshot: String, in list: XCUIElement) -> XCUIElement {
+        list.outlineRows.containing(named(snapshot)).firstMatch
+    }
+
+    // What a row reads: the name, when it was taken, what it holds besides the disk, what took it, Kept and its size.
+    static func words(_ snapshot: String, in list: XCUIElement) -> XCUIElement {
+        list.descendants(matching: .any).matching(named(snapshot)).firstMatch
+    }
+
+    private static func named(_ snapshot: String) -> NSPredicate {
+        NSPredicate(format: "label BEGINSWITH %@", "\(snapshot), ")
     }
 
     static func snapshots(of machine: String) throws -> [SnapshotDetails] {

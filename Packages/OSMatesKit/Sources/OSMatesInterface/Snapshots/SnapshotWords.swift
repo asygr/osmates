@@ -4,7 +4,7 @@ import OSMatesPresentation
 
 // What the Snapshots view says of a snapshot, and its alerts (ADR-0079, ADR-0155 point 10).
 public enum SnapshotWords {
-    public static func column(_ key: SnapshotSort.Key) -> String {
+    public static func title(of key: SnapshotSort.Key) -> String {
         switch key {
         case .name: String(localized: "Name", bundle: .module)
         case .created: String(localized: "Created", bundle: .module)
@@ -12,6 +12,37 @@ public enum SnapshotWords {
         case .origin: String(localized: "Origin", bundle: .module)
         case .size: String(localized: "Size", bundle: .module)
         case .kept: String(localized: "Keep", bundle: .module)
+        }
+    }
+
+    // When it was taken, what it has besides the disk, and by what where the person didn't take it.
+    public static func line(_ record: SnapshotRecord, locale: Locale = .autoupdatingCurrent) -> String {
+        [
+            created(record.createdAt, locale: locale),
+            record.includesMemory
+                ? String(localized: "with memory", bundle: .module)
+                : record.isCrashConsistent ? String(localized: "as after a power cut", bundle: .module) : nil,
+            occasion(record.origin),
+        ]
+        .compactMap(\.self).joined(separator: ", ")
+    }
+
+    private static func occasion(_ origin: SnapshotOrigin) -> String? {
+        switch origin {
+        case .manual: nil
+        case .beforeRevert: String(localized: "before a revert", bundle: .module)
+        case .beforeGuestRevert: String(localized: "before a program in the machine reverted it", bundle: .module)
+        case .agentSession(let mark): String(localized: "before \(mark.clientName)’s session", bundle: .module)
+        case .agent(let client): String(localized: "by \(client)", bundle: .module)
+        case .schedule(.hourly): String(localized: "hourly", bundle: .module)
+        case .schedule(.daily): String(localized: "daily", bundle: .module)
+        case .schedule(.never): String(localized: "scheduled", bundle: .module)
+        case .beforeUpdate: String(localized: "before an OSMates update", bundle: .module)
+        case .beforeDrivers: String(localized: "before new Windows drivers", bundle: .module)
+        case .guest: String(localized: "by a program in the machine", bundle: .module)
+        case .codeSession: String(localized: "before a coding session", bundle: .module)
+        case .beforeMacOSUpdate: String(localized: "before a macOS update", bundle: .module)
+        case .beforeFirmwareUpdate: String(localized: "before a firmware update", bundle: .module)
         }
     }
 
@@ -34,24 +65,6 @@ public enum SnapshotWords {
             localized:
                 "The guest agent did not write the machine’s cached data out first, so it holds only what was on the disk, as after a power cut.",
             bundle: .module)
-    }
-
-    public static func origin(_ origin: SnapshotOrigin) -> String {
-        switch origin {
-        case .manual: String(localized: "Manual", bundle: .module)
-        case .beforeRevert, .beforeGuestRevert: String(localized: "Before Revert", bundle: .module)
-        case .agentSession: String(localized: "Agent Session", bundle: .module)
-        case .agent: String(localized: "Agent", bundle: .module)
-        case .schedule(.hourly): String(localized: "Hourly", bundle: .module)
-        case .schedule(.daily): String(localized: "Daily", bundle: .module)
-        case .schedule(.never): String(localized: "Scheduled", bundle: .module)
-        case .beforeUpdate: String(localized: "Update", bundle: .module)
-        case .beforeDrivers: String(localized: "Windows Drivers", bundle: .module)
-        case .guest: String(localized: "Program in the Machine", bundle: .module)
-        case .codeSession: String(localized: "Coding Session", bundle: .module)
-        case .beforeMacOSUpdate: String(localized: "macOS Update", bundle: .module)
-        case .beforeFirmwareUpdate: String(localized: "Firmware Update", bundle: .module)
-        }
     }
 
     // Why it was taken, in a sentence, for the inspector and the Origin column's help tag.
@@ -111,14 +124,8 @@ public enum SnapshotWords {
         }
     }
 
-    // "Today at 10:41": a cell keeps its words until the rows change, so they name the day, not the minutes since.
     public static func created(_ date: Date, locale: Locale = .autoupdatingCurrent) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = locale
-        formatter.dateStyle = .medium
-        formatter.timeStyle = .short
-        formatter.doesRelativeDateFormatting = true
-        return formatter.string(from: date)
+        Formats.moment(date, locale: locale)
     }
 
     // What its files take, blocks shared with the machine's disk included (ADR-0124); nil when unread.
@@ -133,20 +140,19 @@ public enum SnapshotWords {
             bundle: .module)
     }
 
-    public static var saving: String { String(localized: "Saving", bundle: .module) }
+    public static func saving(includesMemory: Bool) -> String {
+        includesMemory
+            ? String(localized: "Saving the memory and disk…", bundle: .module)
+            : String(localized: "Saving the disk…", bundle: .module)
+    }
 
     public static var newSnapshot: String { String(localized: "New Snapshot", bundle: .module) }
-
-    public static func keep(_ record: SnapshotRecord) -> String {
-        String(localized: "Keep “\(record.name)”", bundle: .module)
-    }
 
     // VoiceOver reads a row as one line; a crash-consistent snapshot's caveat is its value.
     public static func label(_ details: SnapshotDetails) -> String {
         let record = details.record
         return [
-            record.name, created(record.createdAt), contents(record), origin(record.origin),
-            record.isKept ? String(localized: "Kept", bundle: .module) : nil,
+            record.name, line(record), record.isKept ? String(localized: "Kept", bundle: .module) : nil, size(details),
         ]
         .compactMap(\.self).joined(separator: ", ")
     }

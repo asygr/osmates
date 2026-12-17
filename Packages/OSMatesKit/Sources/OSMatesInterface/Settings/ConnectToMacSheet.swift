@@ -6,9 +6,6 @@ import SwiftUI
 // pairing only once the person confirms what that Mac said. A typed name or address reaches it over the person's VPN
 // (ADR-0151 points 4 and 5). Its buttons only dismiss: the presenter's onDismiss ends the attempt, however it closes.
 public struct ConnectToMacSheet: View {
-    public static let minimumWidth: CGFloat = 380
-    public static let idealWidth: CGFloat = 460
-
     @Environment(PairingModel.self) private var pairing
     @Environment(NearbyMacsModel.self) private var nearby
     @Environment(\.dismiss) private var dismiss
@@ -18,33 +15,15 @@ public struct ConnectToMacSheet: View {
     public init() {}
 
     public var body: some View {
-        VStack(spacing: 0) {
-            Form {
-                Section {
-                    if let joining = pairing.joining {
-                        progress(joining)
-                    } else {
-                        choose
-                    }
-                } header: {
-                    Text("Connect to a Mac", bundle: .module)
-                } footer: {
-                    if pairing.joining == nil {
-                        Text(
-                            "On the Mac you pick, Pair a Mac… must be open in Settings > Remote. Type its name or address when it isn’t listed, such as one your VPN gives it.",
-                            bundle: .module
-                        )
-                        .foregroundStyle(.primary)
-                    }
-                }
+        SheetPage(width: SheetWidth.narrow) {
+            if let joining = pairing.joining {
+                progress(joining)
+            } else {
+                choose
             }
-            .formStyle(.grouped)
-            Divider()
+        } buttons: {
             buttons
-                .padding()
         }
-        .frame(minWidth: Self.minimumWidth, idealWidth: Self.idealWidth)
-        .presentationSizing(.fitted)
         // Done is the default once it ended; Cancel answers Escape before.
         .onExitCommand(perform: isDone ? { dismiss() } : nil)
         .task { await nearby.follow() }
@@ -59,6 +38,7 @@ public struct ConnectToMacSheet: View {
     }
 
     @ViewBuilder private var choose: some View {
+        title(String(localized: "Open Pair a Mac there first, in Settings > Remote.", bundle: .module))
         if nearby.isLocalNetworkDenied {
             Warning(
                 Text(
@@ -67,119 +47,122 @@ public struct ConnectToMacSheet: View {
             )
             .accessibilityIdentifier("connect.localNetwork")
         } else if nearby.names.isEmpty {
-            HStack(spacing: 8) {
-                ProgressView()
-                    .controlSize(.small)
-                Text("Looking for Macs on this network…", bundle: .module)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("connect.looking")
+            WaitingLine(String(localized: "Looking for Macs on this network…", bundle: .module))
+                .accessibilityIdentifier("connect.looking")
         } else {
-            Picker(selection: $chosen) {
-                ForEach(nearby.names, id: \.self) { name in
-                    Text(verbatim: name).tag(Optional(name))
-                }
-            } label: {
-                Text("Nearby", bundle: .module)
-            }
-            .pickerStyle(.radioGroup)
+            ChoiceList(
+                label: String(localized: "Nearby", bundle: .module),
+                choices: nearby.names.map {
+                    ChoiceList.Choice(
+                        id: $0, title: $0, detail: String(localized: "On this network", bundle: .module),
+                        symbol: "macmini")
+                }, selection: $chosen
+            )
             .accessibilityIdentifier("connect.list")
         }
-        TextField(text: $address, prompt: Text(verbatim: "studio.local, 100.64.0.2 or [fd7a::2]:7331")) {
-            Text("Name or Address", bundle: .module)
+        Form {
+            // The other way for a Mac that isn't listed, such as one the person's VPN reaches.
+            TextField(text: $address, prompt: Text("studio.local or 100.64.0.2", bundle: .module)) {
+                nearby.names.isEmpty ? Text("Address", bundle: .module) : Text("Or address", bundle: .module)
+            }
+            .onSubmit(connect)
+            .accessibilityIdentifier("connect.address")
         }
-        .onSubmit(connect)
-        .accessibilityIdentifier("connect.address")
+        .dialogForm()
     }
 
     @ViewBuilder private func progress(_ joining: PairingModel.Joining) -> some View {
         switch joining {
         case .connecting:
-            HStack(spacing: 8) {
-                ProgressView()
-                    .controlSize(.small)
-                Text("Connecting…", bundle: .module)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("connect.connecting")
+            title()
+            WaitingLine(String(localized: "Connecting…", bundle: .module))
+                .accessibilityIdentifier("connect.connecting")
         case .code(let code, let host, let fingerprint):
-            Text("Type this code on “\(host)”.", bundle: .module)
-            LabeledContent {
-                Text(verbatim: code)
-                    .font(.largeTitle.monospacedDigit())
-                    .foregroundStyle(.primary)
-                    .textSelection(.enabled)
-                    .accessibilityIdentifier("connect.code")
-            } label: {
-                Text("Code", bundle: .module)
-            }
-            LabeledContent {
-                Text(verbatim: fingerprint.short)
-                    .font(.body.monospaced())
-                    .foregroundStyle(.primary)
-                    .textSelection(.enabled)
-            } label: {
-                Text("Its Key", bundle: .module)
-                Text("“\(host)” shows this Mac’s key beside where you type the code.", bundle: .module)
-                    .foregroundStyle(.primary)
-            }
+            PageTitle(
+                title: String(localized: "Pair with “\(host)”", bundle: .module),
+                lead: String(localized: "Type this code on “\(host)”.", bundle: .module), font: .title2)
+            Text(Self.spaced(code))
+                .font(.largeTitle.bold().monospacedDigit())
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("connect.code")
+            PairingKeyNote(key: fingerprint.short, mac: host)
         case .confirm(let host, let name):
-            Text("Did “\(host)” say it paired with “\(name)”?", bundle: .module)
-                .accessibilityIdentifier("connect.question")
-            Text("Keep the pairing only if it did: then this Mac reaches its machines.", bundle: .module)
-                .foregroundStyle(.primary)
+            PageTitle(
+                title: String(localized: "Did “\(host)” say it paired with “\(name)”?", bundle: .module),
+                lead: String(
+                    localized: "Keep the pairing only if it did: then this Mac reaches its machines.",
+                    bundle: .module),
+                font: .title2
+            )
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("connect.question")
         case .kept(let mac):
-            Label {
-                Text(
-                    "Paired with “\(mac.name)”. Its machines show under Remote Macs in the library.", bundle: .module)
-            } icon: {
-                Image(systemName: "checkmark.circle")
-            }
+            PageTitle(
+                title: String(localized: "Paired with “\(mac.name)”", bundle: .module),
+                lead: String(localized: "Its machines show under Remote Macs in the library.", bundle: .module),
+                font: .title2
+            )
+            .accessibilityElement(children: .combine)
             .accessibilityIdentifier("connect.kept")
         case .failed(let reason):
+            title()
             Warning(Text(verbatim: reason))
                 .accessibilityIdentifier("connect.failed")
         }
     }
 
+    private func title(_ lead: String? = nil) -> PageTitle {
+        PageTitle(title: String(localized: "Connect to a Mac", bundle: .module), lead: lead, font: .title2)
+    }
+
+    // Read in two halves, and still the six digits when VoiceOver reads them or the person copies them.
+    static func spaced(_ code: String) -> AttributedString {
+        var text = AttributedString(code)
+        if code.count > 3 {
+            let third = text.index(text.startIndex, offsetByCharacters: 2)
+            text[third..<text.index(afterCharacter: third)].kern = 12
+        }
+        return text
+    }
+
     @ViewBuilder private var buttons: some View {
-        HStack {
-            Spacer()
-            switch pairing.joining {
-            case .kept?, .failed?:
-                Button {
-                    dismiss()
-                } label: {
-                    Text("Done", bundle: .module)
-                }
-                .keyboardShortcut(.defaultAction)
-                .accessibilityIdentifier("connect.close")
-            case .confirm?:
-                cancel
-                // Neither is the default: the person answers what the other Mac said.
-                Button {
-                    Task { await pairing.confirm(false) }
-                } label: {
-                    Text("It Didn’t", bundle: .module)
-                }
-                .accessibilityIdentifier("connect.decline")
-                Button {
-                    Task { await pairing.confirm(true) }
-                } label: {
-                    Text("It Did", bundle: .module)
-                }
-                .accessibilityIdentifier("connect.keep")
-            case .connecting?, .code?:
-                cancel
-            case nil:
-                cancel
-                Button(action: connect) {
-                    Text("Connect", bundle: .module)
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(target == nil)
-                .accessibilityIdentifier("connect.connect")
+        switch pairing.joining {
+        case .kept?, .failed?:
+            Button {
+                dismiss()
+            } label: {
+                Text("Done", bundle: .module)
             }
+            .buttonStyle(.glassProminent)
+            .keyboardShortcut(.defaultAction)
+            .accessibilityIdentifier("connect.close")
+        case .confirm?:
+            cancel
+            // Neither leads: the person answers what the other Mac said.
+            Button {
+                Task { await pairing.confirm(false) }
+            } label: {
+                Text("It Didn’t", bundle: .module)
+            }
+            .accessibilityIdentifier("connect.decline")
+            Button {
+                Task { await pairing.confirm(true) }
+            } label: {
+                Text("It Did", bundle: .module)
+            }
+            .accessibilityIdentifier("connect.keep")
+        case .connecting?, .code?:
+            cancel
+        case nil:
+            cancel
+            Button(action: connect) {
+                Text("Connect", bundle: .module)
+            }
+            .buttonStyle(.glassProminent)
+            .keyboardShortcut(.defaultAction)
+            .disabled(target == nil)
+            .accessibilityIdentifier("connect.connect")
         }
     }
 

@@ -30,8 +30,11 @@ public struct UpdatePendingView: View {
                 action
             }
             if !update.rows.isEmpty {
-                UpdateTable(editable: false)
-                    .padding([.horizontal, .bottom])
+                ScrollView {
+                    UpdateRows(editable: false)
+                        .scenePadding([.horizontal, .bottom])
+                }
+                .scrollBounceBehavior(.basedOnSize)
             }
         }
         .accessibilityElement(children: .contain)

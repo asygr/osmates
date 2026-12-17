@@ -29,7 +29,7 @@ public struct SnapshotQuestion: Hashable, Sendable {
     public var button: Button
 }
 
-// A machine's snapshots in the library: the table, the inspector, the sheets and Quick Look (ADR-0155 point 10).
+// A machine's snapshots in the library: the list, the inspector, the sheets and Quick Look (ADR-0155 point 10).
 public struct SnapshotsView: View {
     @Bindable private var model: SnapshotsModel
     @Binding private var showsTakeSheet: Bool
@@ -49,49 +49,46 @@ public struct SnapshotsView: View {
     }
 
     public var body: some View {
-        SnapshotsTable(
-            model: model, generation: model.generation, selection: model.selection, sort: model.sort,
-            canRevert: model.canRevert,
-            actions: SnapshotsTable.Actions(
+        SnapshotsList(
+            model: model,
+            actions: SnapshotsList.Actions(
                 revert: revert, rename: { renaming = $0.record },
                 keep: { details, kept in
                     Task { await model.setKept(details.record, kept) }
                 }, preview: preview, delete: delete)
         )
+        // Over the list, which keeps the focus a click beside the words gives it, and with it Delete and ⌘⌫.
         .overlay {
-            if model.rows.isEmpty, model.pending == nil {
-                // A click beside the button reaches the table, which then has the focus Delete and ⌘⌫ follow.
-                ContentUnavailableView {
-                    Label(String(localized: "No Snapshots", bundle: .module), systemImage: "camera")
-                        .allowsHitTesting(false)
-                } description: {
-                    Text("Take a snapshot to save this machine as it is now.", bundle: .module)
-                        .allowsHitTesting(false)
-                } actions: {
-                    Button(MachineAction.takeSnapshot.title) { showsTakeSheet = true }
-                        .disabled(!model.canTakeSnapshot)
+            if isEmpty {
+                MessagePage(
+                    symbol: "camera", title: String(localized: "No Snapshots", bundle: .module),
+                    text: String(
+                        localized: "Take a snapshot to save this machine as it is now.", bundle: .module)
+                ) {
+                    takeButton
                         .accessibilityIdentifier("snapshots.emptyTake")
                 }
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 0) {
-                Divider()
-                HStack {
-                    Spacer()
-                    Button(String(localized: "Automatic Snapshots…", bundle: .module)) {
-                        host.showAutomaticSnapshots()
-                    }
-                    .buttonStyle(.link)
-                    .help(String(localized: "Choose when OSMates takes snapshots by itself", bundle: .module))
-                    .accessibilityIdentifier("snapshots.automatic")
+        .safeAreaBar(edge: .bottom) {
+            ActionBar {
+                Button(String(localized: "Automatic Snapshots…", bundle: .module)) {
+                    host.showAutomaticSnapshots()
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
+                .buttonStyle(.glass)
+                .controlSize(.extraLarge)
+                .help(String(localized: "Choose when OSMates takes snapshots by itself", bundle: .module))
+                .accessibilityIdentifier("snapshots.automatic")
+            } buttons: {
+                if !isEmpty {
+                    takeButton
+                        .accessibilityIdentifier("snapshots.take")
+                }
             }
         }
+        .plainToolbar()
         .inspector(isPresented: $isInspectorShown) {
-            SnapshotInspector(model: model)
+            SnapshotInspector(model: model, revert: revert)
                 .inspectorColumnWidth(min: 220, ideal: 280, max: 420)
         }
         .toolbar { toolbar }
@@ -124,24 +121,20 @@ public struct SnapshotsView: View {
         .onDisappear(perform: closePreview)
     }
 
-    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItemGroup(placement: .primaryAction) {
-            Button {
-                showsTakeSheet = true
-            } label: {
-                Label(MachineAction.takeSnapshot.title, systemImage: "camera")
-            }
+    private var isEmpty: Bool {
+        model.rows.isEmpty && model.pending == nil
+    }
+
+    private var takeButton: some View {
+        Button(MachineAction.takeSnapshot.title) { showsTakeSheet = true }
+            .buttonStyle(.glassProminent)
             .disabled(!model.canTakeSnapshot)
             .help(MachineAction.takeSnapshot.help)
-            .accessibilityIdentifier("snapshots.take")
-            Button {
-                if let details = model.selected { revert(details) }
-            } label: {
-                Label(String(localized: "Revert…", bundle: .module), systemImage: "clock.arrow.circlepath")
-            }
-            .disabled(model.selected == nil || !model.canRevert)
-            .help(String(localized: "Return the machine to the selected snapshot", bundle: .module))
-            .accessibilityIdentifier("snapshots.revert")
+    }
+
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .primaryAction) {
+            SnapshotsSortMenu(model: model)
             Button {
                 isInspectorShown.toggle()
             } label: {

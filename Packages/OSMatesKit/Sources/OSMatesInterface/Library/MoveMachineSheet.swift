@@ -5,9 +5,6 @@ import SwiftUI
 // Move to…: the volumes attached to this Mac, those no machine can go on with why, the room the copy needs, and for a
 // macOS machine iCloud's sentence on a volume that can leave the Mac (ADR-0159, ADR-0132 point 6).
 public struct MoveMachineSheet: View {
-    public static let minimumWidth: CGFloat = 400
-    public static let idealWidth: CGFloat = 460
-
     private let entry: LibraryEntry
     private let volumes: [MachineVolume]
     private let size: () async -> UInt64?
@@ -28,59 +25,64 @@ public struct MoveMachineSheet: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
+        SheetPage(width: SheetWidth.narrow) {
+            PageTitle(
+                title: String(localized: "Move “\(entry.name)”", bundle: .module),
+                lead: String(localized: "It’s copied and checked before it leaves this disk.", bundle: .module),
+                font: .title2)
             Form {
-                Section {
-                    Picker(selection: $selection) {
-                        ForEach(volumes) { volume in
-                            Text(verbatim: volume.name)
-                                .tag(Optional(volume.id))
-                                .selectionDisabled(!Self.takes(volume, from: entry))
+                LabeledContent {
+                    ValueStack {
+                        Picker(selection: $selection) {
+                            ForEach(volumes) { volume in
+                                Text(verbatim: volume.name)
+                                    .tag(Optional(volume.id))
+                                    .selectionDisabled(!Self.takes(volume, from: entry))
+                            }
+                        } label: {
+                            Text("To", bundle: .module)
                         }
-                    } label: {
-                        Text("Volume", bundle: .module)
+                        .labelsHidden()
+                        .fixedSize()
+                        .accessibilityIdentifier("move.volume")
+                        if let chosen, let reason = reason(chosen) {
+                            ProblemLabel(reason, severity: .error)
+                        }
+                        if let note {
+                            ProblemLabel(note, severity: .warning)
+                                .accessibilityIdentifier("move.iCloud")
+                        }
                     }
-                    .accessibilityIdentifier("move.volume")
-                    if let needed {
-                        ReadableRow(Text("Needed", bundle: .module)) {
+                } label: {
+                    Text("To", bundle: .module)
+                }
+                LabeledContent {
+                    ValueStack {
+                        if let needed {
                             Text(verbatim: Formats.fileSize(needed))
                         }
+                        FormDetail(
+                            String(
+                                localized: "Snapshots take their own room on the other volume.", bundle: .module))
                     }
-                    if let chosen, let reason = reason(chosen) {
-                        problem(reason, severity: .error)
-                    }
-                    if let note {
-                        problem(note, severity: .warning)
-                            .accessibilityIdentifier("move.iCloud")
-                    }
-                } header: {
-                    Text("Move “\(entry.name)”", bundle: .module)
-                } footer: {
-                    Text(
-                        "OSMates copies the machine and checks the copy before it removes the machine from where it is now. Snapshots take their own room on the other volume.",
-                        bundle: .module
-                    )
-                    .foregroundStyle(.primary)
+                } label: {
+                    Text("Needs", bundle: .module)
                 }
             }
-            .formStyle(.grouped)
-            Divider()
-            ButtonRow(alignment: .trailing) {
-                Button(String(localized: "Cancel", bundle: .module), role: .cancel) { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-                Button(String(localized: "Move", bundle: .module)) {
-                    guard let chosen else { return }
-                    dismiss()
-                    move(chosen)
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(chosen.map { reason($0) != nil } ?? true)
-                .accessibilityIdentifier("move.move")
+            .dialogForm()
+        } buttons: {
+            Button(String(localized: "Cancel", bundle: .module), role: .cancel) { dismiss() }
+                .keyboardShortcut(.cancelAction)
+            Button(String(localized: "Move", bundle: .module)) {
+                guard let chosen else { return }
+                dismiss()
+                move(chosen)
             }
-            .padding()
+            .buttonStyle(.glassProminent)
+            .keyboardShortcut(.defaultAction)
+            .disabled(chosen.map { reason($0) != nil } ?? true)
+            .accessibilityIdentifier("move.move")
         }
-        .frame(minWidth: Self.minimumWidth, idealWidth: Self.idealWidth)
-        .presentationSizing(.fitted)
         .task { needed = await size() }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("library.moveSheet")
@@ -100,16 +102,6 @@ public struct MoveMachineSheet: View {
             return String(localized: "“\(entry.name)” is on “\(volume.name)” already.", bundle: .module)
         }
         return volume.refusalReason
-    }
-
-    private func problem(_ text: String, severity: MachineRequestProblem.Severity) -> some View {
-        Label {
-            Text(verbatim: text)
-                .fixedSize(horizontal: false, vertical: true)
-        } icon: {
-            Image(systemName: severity == .error ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
-                .symbolRenderingMode(.multicolor)
-        }
     }
 
     static func isCurrent(_ volume: MachineVolume, of entry: LibraryEntry) -> Bool {

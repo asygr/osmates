@@ -101,7 +101,7 @@ final class AppLinkUITests: UITestCase {
                 .processIdentifier)
         app.typeKey(",", modifierFlags: .command)
         XCTAssertTrue(SettingsUITestSupport.sidebar(of: app).waitForExistence(timeout: 10))
-        let network = window.radioButtons["Shared with the Mac"]
+        let network = window.popUpButtons["settings.network"]
         XCTAssertFalse(network.exists, "the Hardware pane shows")
 
         try UITestSupport.open(link(machine, "settings?pane=network"))
@@ -120,7 +120,7 @@ final class AppLinkUITests: UITestCase {
         let machine = try machine()
         app.open(try link(machine, "settings?pane=network"))
 
-        XCTAssertTrue(app.radioButtons["Shared with the Mac"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.popUpButtons["settings.network"].waitForExistence(timeout: 30))
     }
 
     // Show Agent Activity and Show Recordings in a machine's window.

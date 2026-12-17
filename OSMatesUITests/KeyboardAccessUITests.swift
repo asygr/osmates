@@ -336,7 +336,7 @@ final class KeyboardAccessUITests: UITestCase {
         XCTAssertTrue(window.waitForNonExistence(timeout: 5))
     }
 
-    // Snapshots: ⌘2, Machine > Take Snapshot… through the menu bar, its name typed and Return; then the table by Tab,
+    // Snapshots: ⌘2, Machine > Take Snapshot… through the menu bar, its name typed and Return; then the list by Tab,
     // Return to rename and Escape to keep the name.
     @MainActor
     func testTakesAndRenamesASnapshotByKeyboard() throws {
@@ -344,8 +344,8 @@ final class KeyboardAccessUITests: UITestCase {
         let name = try machine()
         selectWithKeyboard(name)
         app.typeKey("2", modifierFlags: .command)
-        let table = app.tables["snapshots.list"]
-        XCTAssertTrue(table.waitForExistence(timeout: 10))
+        let list = app.outlines["snapshots.list"]
+        XCTAssertTrue(list.waitForExistence(timeout: 10))
 
         UITestSupport.chooseWithKeyboard("Machine", "Take Snapshot…", in: app)
         let sheet = app.sheets.firstMatch
@@ -355,10 +355,10 @@ final class KeyboardAccessUITests: UITestCase {
         field.typeText("by keyboard")
         tab(to: "takeSnapshot.take")
         app.typeKey(.return, modifierFlags: [])
-        let row = SnapshotsUITestSupport.row("by keyboard", in: table)
+        let row = SnapshotsUITestSupport.row("by keyboard", in: list)
         XCTAssertTrue(row.waitForExistence(timeout: 60))
 
-        UITestSupport.tab(to: table, in: app)
+        UITestSupport.tab(to: list, in: app)
         UITestSupport.arrow(to: row, in: app)
         app.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(app.sheets.textFields["renameSnapshot.name"].waitForExistence(timeout: 5))
@@ -368,7 +368,7 @@ final class KeyboardAccessUITests: UITestCase {
     }
 
     // A running machine's "clean", "warm" and "paused", with the inspector shown: Space on "warm" shows Quick Look and
-    // closes it; the inspector's Keep by Space keeps "clean"; the Delete key and the toolbar's Revert… each ask, and
+    // closes it; the inspector's Keep by Space keeps "clean"; the Delete key and the inspector's Revert… each ask, and
     // Escape is Cancel.
     @MainActor
     func testPreviewsKeepsDeletesAndRevertsASnapshotByKeyboard() throws {
@@ -380,20 +380,20 @@ final class KeyboardAccessUITests: UITestCase {
         app.activate()
         selectWithKeyboard(name)
         app.typeKey("2", modifierFlags: .command)
-        let table = app.tables["snapshots.list"]
-        XCTAssertTrue(table.waitForExistence(timeout: 10))
-        let warm = SnapshotsUITestSupport.row("warm", in: table)
-        let clean = SnapshotsUITestSupport.row("clean", in: table)
+        let list = app.outlines["snapshots.list"]
+        XCTAssertTrue(list.waitForExistence(timeout: 10))
+        let warm = SnapshotsUITestSupport.row("warm", in: list)
+        let clean = SnapshotsUITestSupport.row("clean", in: list)
         XCTAssertTrue(warm.waitForExistence(timeout: 10))
 
-        UITestSupport.tab(to: table, in: app)
+        UITestSupport.tab(to: list, in: app)
         UITestSupport.arrow(to: warm, in: app)
         app.typeKey(" ", modifierFlags: [])
         XCTAssertTrue(app.windows["warm.png"].waitForExistence(timeout: 10), "Space shows Quick Look")
         app.typeKey(" ", modifierFlags: [])
         XCTAssertTrue(app.windows["warm.png"].waitForNonExistence(timeout: 10), "Space closes it")
 
-        UITestSupport.tab(to: table, in: app)
+        UITestSupport.tab(to: list, in: app)
         UITestSupport.arrow(to: clean, in: app)
         tab(to: "snapshots.keep")
         app.typeKey(" ", modifierFlags: [])
@@ -403,7 +403,7 @@ final class KeyboardAccessUITests: UITestCase {
                     == true
             }, "Space on Keep kept “clean”")
 
-        UITestSupport.tab(to: table, in: app, backwards: true)
+        UITestSupport.tab(to: list, in: app, backwards: true)
         XCTAssertTrue(clean.isSelected)
         app.typeKey(.delete, modifierFlags: [])
         let question = app.sheets.firstMatch
@@ -411,7 +411,7 @@ final class KeyboardAccessUITests: UITestCase {
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(question.waitForNonExistence(timeout: 5))
 
-        toolbar(to: "snapshots.revert")
+        tab(to: "snapshots.inspector.revert")
         app.typeKey(" ", modifierFlags: [])
         XCTAssertTrue(question.staticTexts["Revert “\(name)” to “clean”?"].waitForExistence(timeout: 5))
         app.typeKey(.escape, modifierFlags: [])
@@ -437,7 +437,7 @@ final class KeyboardAccessUITests: UITestCase {
         XCTAssertTrue(element("agents.apps").waitForExistence(timeout: 10), "Settings > Agents")
         tab(to: "agents.apps.cursor.connect")
         app.typeKey(" ", modifierFlags: [])
-        XCTAssertTrue(element("agents.connect.adds").waitForExistence(timeout: 10))
+        XCTAssertTrue(element("agents.connect.changes").waitForExistence(timeout: 10))
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { self.element("agents.connect.apply").isEnabled })
         app.typeKey(.return, modifierFlags: [])
         let mcp = home.appending(path: ".cursor/mcp.json").path(percentEncoded: false)

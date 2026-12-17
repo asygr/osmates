@@ -52,14 +52,7 @@ struct SnapshotWordsTests {
             SnapshotWords.value(SnapshotDetails(record: Self.record(), reclaimableBytes: nil, hasScreen: false)) == nil)
     }
 
-    @Test func eachOriginHasAColumnWordAndASentence() {
-        let words = Self.origins.map(SnapshotWords.origin)
-        #expect(
-            words == [
-                "Manual", "Agent Session", "Agent", "Before Revert", "Before Revert", "Hourly", "Daily", "Scheduled",
-                "Update", "Windows Drivers", "Program in the Machine", "Before Revert", "Coding Session",
-                "macOS Update", "macOS Update",
-            ])
+    @Test func eachOriginHasASentence() {
         #expect(SnapshotWords.originDetail(Self.origins[13]) == "Saved while Software Update offered macOS 27.2")
         #expect(SnapshotWords.originDetail(Self.origins[14]) == "Saved before Update macOS installed 27.2")
         #expect(SnapshotWords.originDetail(.agent(client: "Codex")) == "Taken by Codex")
@@ -77,8 +70,20 @@ struct SnapshotWordsTests {
         let details = SnapshotDetails(record: Self.record(kept: true), reclaimableBytes: nil, hasScreen: true)
         let label = SnapshotWords.label(details)
         #expect(label.hasPrefix("Fresh install, "))
-        #expect(label.hasSuffix(", Disk, Manual, Kept"))
-        #expect(SnapshotWords.keep(details.record) == "Keep “Fresh install”")
+        #expect(label.hasSuffix(", Kept"))
+    }
+
+    // Under the name: when, what it holds besides the disk, and what took it when the person didn't.
+    @Test func aLineSaysWhatTheSnapshotHoldsAndWhatTookIt() {
+        let created = SnapshotWords.created(Self.at)
+        #expect(SnapshotWords.line(Self.record()) == created)
+        #expect(SnapshotWords.line(Self.record(memory: true)) == "\(created), with memory")
+        #expect(SnapshotWords.line(Self.record(crashConsistent: true)) == "\(created), as after a power cut")
+        #expect(SnapshotWords.line(Self.record(origin: Self.origins[1])) == "\(created), before Claude Code’s session")
+        #expect(SnapshotWords.line(Self.record(origin: .schedule(.daily))) == "\(created), daily")
+        for origin in Self.origins.dropFirst() {
+            #expect(SnapshotWords.line(Self.record(origin: origin)) != created, "\(origin)")
+        }
     }
 
     @Test func createdNamesTheDay() {

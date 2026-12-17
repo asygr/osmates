@@ -14,28 +14,28 @@ enum AccountWords {
         }
     }
 
-    // Under the address: the teams whose seat gives this Mac Team.
-    static func signedIn(teams: [String]) -> String {
-        switch teams.count {
-        case 0: String(localized: "Signed in", bundle: .module)
-        case 1: String(localized: "A seat in \(EditionWords.names(teams))", bundle: .module)
-        default: String(localized: "Seats in \(EditionWords.names(teams))", bundle: .module)
-        }
+    // The teams whose seat gives this Mac Team.
+    static func seats(in teams: [String]) -> String {
+        teams.count == 1
+            ? String(localized: "A seat in \(EditionWords.names(teams))", bundle: .module)
+            : String(localized: "Seats in \(EditionWords.names(teams))", bundle: .module)
     }
 
-    // Under This Mac, whose name is beside it.
-    static func thisMac(_ status: AccountStatus, heldUntil: Date?) -> String {
+    static func macsInUse(_ status: AccountStatus) -> String? {
+        guard let inUse = status.macsInUse, let limit = status.macLimit else { return nil }
+        return String(localized: "\(inUse) of \(limit) in use", bundle: .module)
+    }
+
+    // Under Macs: what is out of the ordinary about this one.
+    static func thisMac(_ status: AccountStatus, heldUntil: Date?) -> String? {
         var sentences: [String] = []
         if status.thisMac == nil {
-            sentences.append(String(localized: "Holds none of the account’s places.", bundle: .module))
-        }
-        if let inUse = status.macsInUse, let limit = status.macLimit {
-            sentences.append(String(localized: "\(inUse) of \(limit) Macs in use.", bundle: .module))
+            sentences.append(String(localized: "This Mac holds none of the account’s places.", bundle: .module))
         }
         if let heldUntil {
             sentences.append(held(until: heldUntil))
         }
-        return sentences.joined(separator: " ")
+        return sentences.isEmpty ? nil : sentences.joined(separator: " ")
     }
 
     // A row of the Macs… sheet, under the Mac's name.
@@ -122,17 +122,16 @@ enum AccountWords {
                 localized: "OSMates confirms the account again before then while the Mac is online.", bundle: .module)
     }
 
-    static func macsFooter(limit: Int?) -> String {
-        limit.map {
-            String(
-                localized:
-                    "The account’s plan runs on up to \($0) Macs. Removing a Mac frees its place and signs it out. A Mac activated without internet keeps its place until its file runs out.",
-                bundle: .module)
-        }
-            ?? String(
-                localized:
-                    "The account’s plan runs on a few Macs at a time. Removing a Mac frees its place and signs it out. A Mac activated without internet keeps its place until its file runs out.",
-                bundle: .module)
+    static func macsLead(limit: Int?) -> String {
+        limit.map { String(localized: "The account’s plan runs on up to \($0) Macs.", bundle: .module) }
+            ?? String(localized: "The account’s plan runs on a few Macs at a time.", bundle: .module)
+    }
+
+    static var macsNote: String {
+        String(
+            localized:
+                "Removing a Mac frees its place and signs it out. A Mac activated without internet keeps its place until its file runs out.",
+            bundle: .module)
     }
 
     static func removeQuestion(_ mac: AccountMac) -> String {
@@ -168,20 +167,16 @@ enum AccountWords {
         String(localized: "Remove “\(mac.name)”…", bundle: .module)
     }
 
+    static func signOutQuestion(email: String?) -> String {
+        email.map { String(localized: "Sign Out of \($0)?", bundle: .module) }
+            ?? String(localized: "Sign Out?", bundle: .module)
+    }
+
     // What signing out leaves this Mac: an activation file keeps its plan, as it keeps its place.
-    static func signOut(email: String?, heldUntil: Date?) -> String {
-        let signsOut =
-            email.map { String(localized: "This Mac signs out of \($0).", bundle: .module) }
-            ?? String(localized: "This Mac signs out of its account.", bundle: .module)
-        let after =
-            heldUntil.map {
-                String(
-                    localized: "Its activation file keeps its plan until \(EditionWords.day($0)).", bundle: .module)
-            }
-            ?? String(
-                localized: "It runs OSMates Free until it signs in again, and machines that run keep running.",
-                bundle: .module)
-        return "\(signsOut) \(after)"
+    static func signOut(heldUntil: Date?) -> String {
+        heldUntil.map {
+            String(localized: "Its activation file keeps its plan until \(EditionWords.day($0)).", bundle: .module)
+        } ?? String(localized: "This Mac runs OSMates Free until it signs in again.", bundle: .module)
     }
 
     static func alsoRemove(_ status: AccountStatus?, heldUntil: Date?) -> String {
@@ -191,7 +186,7 @@ enum AccountWords {
         } else if status?.thisMac == nil {
             String(localized: "This Mac holds none of the account’s places.", bundle: .module)
         } else {
-            String(localized: "Its place on the account is free for another Mac.", bundle: .module)
+            String(localized: "Its place is then free for another Mac.", bundle: .module)
         }
     }
 

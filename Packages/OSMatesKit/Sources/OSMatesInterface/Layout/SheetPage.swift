@@ -64,6 +64,7 @@ struct SheetPage<Content: View, Notice: View, Leading: View, Buttons: View>: Vie
         }
         .frame(minWidth: width, idealWidth: width, maxWidth: width)
         .frame(height: contentHeight.map { min($0 + barHeight, Self.tallest) })
+        .presentationSizing(.fitted)
     }
 
     // A window's title bar and the menu bar stay in reach.
