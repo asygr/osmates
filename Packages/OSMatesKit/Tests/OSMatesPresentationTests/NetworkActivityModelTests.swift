@@ -107,7 +107,6 @@ import Testing
         source.records = Array(Self.mixed.dropFirst(3))
         await model.refresh()
         #expect(model.selection == nil)
-        #expect(model.selectedRow == nil)
     }
 
     @Test func aSelectionTheRowsKeepStays() async {
@@ -120,7 +119,7 @@ import Testing
         await model.refresh()
 
         #expect(model.selection == 3)
-        #expect(model.selectedRow?.destination == "cdn.example.net")
+        #expect(model.rows.first { $0.id == 3 }?.destination == "cdn.example.net")
     }
 
     @Test func followsTheRunsPath() {

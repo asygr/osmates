@@ -2,7 +2,7 @@ import Foundation
 import OSMatesDomain
 import OSMatesPresentation
 
-// What Network Activity says: its rows' results and reasons, its empty states and the rule its Allow sheet adds
+// What Network Activity says: its rows' places, results and reasons, its empty states and the rule its Allow sheet adds
 // (ADR-0086 decision 15).
 public enum NetworkActivityWords {
     public static func title(machine: String) -> String {
@@ -20,38 +20,53 @@ public enum NetworkActivityWords {
     public static func symbol(_ result: NetworkActivityModel.Result) -> String {
         switch result {
         case .allowed: "checkmark.circle"
-        case .refused: "xmark.circle"
+        case .refused: "xmark.octagon.fill"
         case .unknown: "questionmark.circle"
         }
     }
 
-    // Why the filter decided so, as a sentence.
+    // "example.com:443"; an IPv6 address takes brackets, so its port reads apart from it.
+    static func place(_ row: NetworkActivityModel.Row) -> String {
+        guard let port = row.port else { return row.destination }
+        return row.destination.contains(":") ? "[\(row.destination)]:\(port)" : "\(row.destination):\(port)"
+    }
+
+    // "Refused, no rule allows it".
+    static func detail(_ row: NetworkActivityModel.Row) -> String {
+        guard let reason = row.reason else { return result(row.result) }
+        if row.result == .allowed, reason == .rule {
+            return String(localized: "Allowed by a rule", bundle: .module)
+        }
+        return String(localized: "\(result(row.result)), \(Self.reason(reason))", bundle: .module)
+    }
+
+    // Why the filter decided so, as the end of a row's line.
     public static func reason(_ reason: EgressReason) -> String {
         switch reason {
-        case .open: String(localized: "Network access is open", bundle: .module)
-        case .rule: String(localized: "A rule allows it", bundle: .module)
-        case .noRule: String(localized: "No rule allows it", bundle: .module)
+        case .open: String(localized: "network access is open", bundle: .module)
+        case .rule: String(localized: "a rule allows it", bundle: .module)
+        case .noRule: String(localized: "no rule allows it", bundle: .module)
         case .unresolved: String(localized: "OSMates did not resolve the name to that address", bundle: .module)
         case .nameMismatch:
-            String(localized: "The name it sent is not allowed or not at that address", bundle: .module)
-        case .addressMismatch: String(localized: "The address is not the name’s", bundle: .module)
-        case .noServerName: String(localized: "The connection names no server", bundle: .module)
+            String(localized: "the name it sent is not allowed or not at that address", bundle: .module)
+        case .addressMismatch: String(localized: "the address is not the name’s", bundle: .module)
+        case .noServerName: String(localized: "the connection names no server", bundle: .module)
         case .notInspectable: String(localized: "OSMates cannot read where the connection goes", bundle: .module)
-        case .rebinding: String(localized: "The answer named an address on a private network", bundle: .module)
-        case .blockedMode: String(localized: "The machine’s network access is blocked", bundle: .module)
-        case .policyChanged: String(localized: "Its network access changed", bundle: .module)
-        case .localName: String(localized: "The name is answered on the machine’s network", bundle: .module)
-        case .spoofed: String(localized: "The machine sent from an address that is not its own", bundle: .module)
-        case .limit: String(localized: "A limit was reached", bundle: .module)
-        case .link: String(localized: "The frame failed a link-layer check", bundle: .module)
-        case .detached: String(localized: "The network is off", bundle: .module)
-        case .loopback: String(localized: "This Mac’s loopback is never reached", bundle: .module)
-        case .host: String(localized: "This Mac is reached only through rules for it", bundle: .module)
-        case .credential: String(localized: "A credential is granted for the host", bundle: .module)
-        case .grantEnded: String(localized: "The credential’s grant to the machine ended", bundle: .module)
+        case .rebinding: String(localized: "the answer named an address on a private network", bundle: .module)
+        case .blockedMode: String(localized: "the machine’s network access is blocked", bundle: .module)
+        case .policyChanged: String(localized: "its network access changed", bundle: .module)
+        case .localName: String(localized: "the name is answered on the machine’s network", bundle: .module)
+        case .spoofed: String(localized: "the machine sent from an address that is not its own", bundle: .module)
+        case .limit: String(localized: "a limit was reached", bundle: .module)
+        case .link: String(localized: "the frame failed a link-layer check", bundle: .module)
+        case .detached: String(localized: "the network is off", bundle: .module)
+        case .loopback: String(localized: "this Mac’s loopback is never reached", bundle: .module)
+        case .host: String(localized: "this Mac is reached only through rules for it", bundle: .module)
+        case .credential: String(localized: "a credential is granted for the host", bundle: .module)
+        case .grantEnded: String(localized: "the credential’s grant to the machine ended", bundle: .module)
         case .refusedRequest:
-            String(localized: "The request is ambiguous or names another host", bundle: .module)
-        case .upstream: String(localized: "The service could not be reached safely", bundle: .module)
+            String(localized: "the request is ambiguous or names another host", bundle: .module)
+        case .upstream: String(localized: "the service could not be reached safely", bundle: .module)
         }
     }
 
