@@ -1,0 +1,64 @@
+import AppKit
+import SwiftUI
+
+// A dialog's content and its floating buttons: as tall as what it holds, also as that grows, and scrolling once the
+// screen has no more room (ADR-0259).
+struct SheetPage<Content: View, Leading: View, Buttons: View>: View {
+    private let width: CGFloat
+    private let content: Content
+    private let leading: Leading
+    private let buttons: Buttons
+    @State private var contentHeight: CGFloat?
+    @State private var barHeight: CGFloat = 0
+
+    // A question with a few lines, and one with a form.
+    static var narrow: CGFloat { 480 }
+    static var regular: CGFloat { 540 }
+
+    init(
+        width: CGFloat = Self.regular, @ViewBuilder content: () -> Content,
+        @ViewBuilder leading: () -> Leading = { EmptyView() }, @ViewBuilder buttons: () -> Buttons
+    ) {
+        self.width = width
+        self.content = content()
+        self.leading = leading()
+        self.buttons = buttons()
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                content
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .scenePadding([.horizontal, .top])
+            .padding(.bottom, 4)
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
+                contentHeight = $0
+            }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .safeAreaBar(edge: .bottom) {
+            ActionBar {
+                leading
+            } buttons: {
+                buttons
+            }
+            .padding(.top, 8)
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
+                barHeight = $0
+            }
+        }
+        .frame(minWidth: width, idealWidth: width, maxWidth: width)
+        .frame(height: contentHeight.map { min($0 + barHeight, Self.tallest) })
+    }
+
+    // A window's title bar and the menu bar stay in reach.
+    private static var tallest: CGFloat {
+        (NSScreen.main?.visibleFrame.height ?? 800) * 0.9
+    }
+}

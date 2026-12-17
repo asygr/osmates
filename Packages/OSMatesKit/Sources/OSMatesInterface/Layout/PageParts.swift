@@ -53,15 +53,17 @@ struct PageHeading<Line: View, Detail: View, Actions: View>: View {
     }
 }
 
-// A sheet's or a pane's bold title and one line under it, leading.
+// A pane's or a dialog's bold title and one line under it, leading.
 struct PageTitle: View {
     let title: String
     var lead: String?
+    // A dialog's is a step smaller than a pane's.
+    var font = Font.title
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(verbatim: title)
-                .font(.title.bold())
+                .font(font.bold())
                 .accessibilityAddTraits(.isHeader)
             if let lead {
                 Text(verbatim: lead)
