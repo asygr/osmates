@@ -3,10 +3,18 @@ import OSMatesApplication
 import OSMatesDomain
 import Observation
 
-// The order the person sorts a machine's snapshots in by a column's header.
+// The order the person sorts a machine's snapshots in.
 public struct SnapshotSort: Hashable, Sendable {
     public enum Key: String, Hashable, Sendable, CaseIterable {
         case name, created, contents, origin, size, kept
+
+        // Names from A, and the newest, the largest and the kept first.
+        public var startsAscending: Bool {
+            switch self {
+            case .name, .contents, .origin: true
+            case .created, .size, .kept: false
+            }
+        }
     }
 
     public var key: Key

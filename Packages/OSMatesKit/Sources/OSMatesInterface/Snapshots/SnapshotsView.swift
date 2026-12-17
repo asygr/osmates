@@ -29,7 +29,7 @@ public struct SnapshotQuestion: Hashable, Sendable {
     public var button: Button
 }
 
-// A machine's snapshots in the library: the table, the inspector, the sheets and Quick Look (ADR-0155 point 10).
+// A machine's snapshots in the library: the list, the inspector, the sheets and Quick Look (ADR-0155 point 10).
 public struct SnapshotsView: View {
     @Bindable private var model: SnapshotsModel
     @Binding private var showsTakeSheet: Bool
@@ -49,16 +49,15 @@ public struct SnapshotsView: View {
     }
 
     public var body: some View {
-        SnapshotsTable(
-            model: model, generation: model.generation, selection: model.selection, sort: model.sort,
-            canRevert: model.canRevert,
-            actions: SnapshotsTable.Actions(
+        SnapshotsList(
+            model: model,
+            actions: SnapshotsList.Actions(
                 revert: revert, rename: { renaming = $0.record },
                 keep: { details, kept in
                     Task { await model.setKept(details.record, kept) }
                 }, preview: preview, delete: delete)
         )
-        // Over the table, which keeps the focus a click beside the words gives it, and with it Delete and ⌘⌫.
+        // Over the list, which keeps the focus a click beside the words gives it, and with it Delete and ⌘⌫.
         .overlay {
             if isEmpty {
                 MessagePage(
@@ -87,8 +86,9 @@ public struct SnapshotsView: View {
                 }
             }
         }
+        .plainToolbar()
         .inspector(isPresented: $isInspectorShown) {
-            SnapshotInspector(model: model)
+            SnapshotInspector(model: model, revert: revert)
                 .inspectorColumnWidth(min: 220, ideal: 280, max: 420)
         }
         .toolbar { toolbar }
@@ -134,14 +134,7 @@ public struct SnapshotsView: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
-            Button {
-                if let details = model.selected { revert(details) }
-            } label: {
-                Label(String(localized: "Revert…", bundle: .module), systemImage: "clock.arrow.circlepath")
-            }
-            .disabled(model.selected == nil || !model.canRevert)
-            .help(String(localized: "Return the machine to the selected snapshot", bundle: .module))
-            .accessibilityIdentifier("snapshots.revert")
+            SnapshotsSortMenu(model: model)
             Button {
                 isInspectorShown.toggle()
             } label: {

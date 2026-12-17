@@ -117,33 +117,6 @@ struct SymbolTitle: View {
     }
 }
 
-// One item of a dialog's short list: its symbol, its name over what it says, and its control.
-struct ItemRow<Title: View, Detail: View, Control: View>: View {
-    let symbol: String
-    @ViewBuilder let title: () -> Title
-    @ViewBuilder let detail: () -> Detail
-    @ViewBuilder let control: () -> Control
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol)
-                .font(.title3)
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                title()
-                    .font(.headline)
-                detail()
-                    .foregroundStyle(.secondary)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            control()
-                .controlSize(.large)
-        }
-    }
-}
-
 // What a dialog waits for, where its answer will show.
 struct WaitingLine: View {
     let text: String
