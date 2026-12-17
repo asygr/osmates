@@ -49,7 +49,7 @@ public struct MachineStatePage: View {
                 default: break
                 }
             case .stopped:
-                title = String(localized: "“\(machine)” Is Stopped", bundle: .module)
+                title = String(localized: "“\(machine)” Is Off", bundle: .module)
                 description =
                     action == nil ? nil : String(localized: "Start it to use it here.", bundle: .module)
             case .failed:

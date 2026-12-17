@@ -421,7 +421,7 @@ import Testing
         #expect(control.performed.isEmpty && control.endedCallers.isEmpty)
     }
 
-    // The library offers Show Window for a paused machine too (ADR-0074).
+    // The library offers Open for a paused machine too (ADR-0074).
     @Test func showWindowGoesToTheWorker() async throws {
         let supervisor = makeSupervisor()
         let spec = try await runningMachineWithDisplay(supervisor)

@@ -155,7 +155,7 @@ import Testing
         #expect(linux.items(in: .machineMenu).joined().allSatisfy { $0.alternates.isEmpty })
     }
 
-    // ADR-0111: Show Window, and Open in Terminal where ssh reaches the machine, as in every menu; Take Control or
+    // ADR-0111: Open, and Open in Terminal where ssh reaches the machine, as in every menu; Take Control or
     // Resume Agent; End Agent Session; Pause or Resume; Suspend; Cancel Start; Shut Down where the guest is asked.
     @Test func theMenuBarExtra() throws {
         #expect(

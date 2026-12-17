@@ -435,7 +435,7 @@ public enum ActionPlacement: String, Hashable, Sendable, CaseIterable {
         case primary
         // The library toolbar's: Shut Down, Force Stop for a machine the host holds, else Start or Resume.
         case lifecycle
-        // A toolbar's Show Window, or Open in Terminal in its place for a headless library machine (ADR-0056).
+        // A toolbar's Open, or Open in Terminal in its place for a headless library machine (ADR-0056).
         case window
         // Take Control, or Resume Agent while the agent's lease is paused (ADR-0085).
         case control

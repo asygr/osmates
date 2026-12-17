@@ -289,7 +289,7 @@ final class EngineQuitUITests: EngineWindowUITestCase {
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 5) { UITestSupport.windowsOnScreen(of: pid).isEmpty })
         XCTAssertFalse(sheet.exists)
         XCTAssertEqual(status?.state, .running)
-        // The worker stays active without a window; the library's Show Window activates it from another app.
+        // The worker stays active without a window; the library's Open activates it from another app.
         let finder = XCUIApplication(bundleIdentifier: "com.apple.finder")
         finder.activate()
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 5) { UITestSupport.frontmostProcess() != pid })

@@ -874,7 +874,7 @@ public final class LibraryModel {
         await bringForward(item, reporting: true)
     }
 
-    // The person's Show Window that osmatesd refused yields nothing: it is the library's alert on the machine, selected
+    // The person's Open that osmatesd refused yields nothing: it is the library's alert on the machine, selected
     // in the library. A window started here still comes forward and waits for a click (ADR-0074 point 8).
     private func bringForward(_ item: LibraryEntry, reporting: Bool) async {
         guard activation.isActive(), item.canShowWindow, let worker = item.worker else { return }
@@ -891,7 +891,7 @@ public final class LibraryModel {
         activation.bringForward(WindowRequest(machine: item.id, worker: worker))
     }
 
-    // The menu bar extra's Show Window and Take Control, once they asked macOS to make OSMates active: one macOS kept
+    // The menu bar extra's Open and Take Control, once they asked macOS to make OSMates active: one macOS kept
     // back bounces the Dock icon and waits for the person's click, the newest request only (ADR-0111).
     public func showWindowForThePerson(of item: LibraryEntry) async {
         guard item.canShowWindow, item.worker != nil else { return }
@@ -1119,7 +1119,7 @@ public final class LibraryModel {
     }
 
     // The agent that drives the machine, as `osmates vm control` does. Take Control then shows the machine's window,
-    // as Show Window does (ADR-0085), also once the person clicks the Dock icon (ADR-0111).
+    // as Open does (ADR-0085), also once the person clicks the Dock icon (ADR-0111).
     public func takeControl(of item: LibraryEntry) async {
         guard item.canTakeControl, await controlAgent(.pause, of: item) else { return }
         await showWindowForThePerson(of: item)

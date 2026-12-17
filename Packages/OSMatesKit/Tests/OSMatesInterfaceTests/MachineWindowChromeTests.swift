@@ -57,7 +57,7 @@ import Testing
         let driven = MachineReport(state: .running, control: ControlState(Self.lease))
         #expect(subtitle(driven, capture: .clickToType) == "claude-code is using it")
         #expect(subtitle(MachineReport(state: .running), capture: .clickToType) == "Click to type")
-        #expect(subtitle(MachineReport(state: .stopped)) == "Stopped")
+        #expect(subtitle(MachineReport(state: .stopped)) == "Off")
     }
 
     @Test func theNetworkShowsOnlyWithTheModelsNotice() {
@@ -158,7 +158,7 @@ import Testing
 
     @Test func aStoppedLibraryMachineStartsAgain() throws {
         let stopped = try #require(page(MachineReport(state: .stopped)))
-        #expect(stopped.title == "“ubuntu” Is Stopped")
+        #expect(stopped.title == "“ubuntu” Is Off")
         #expect(stopped.symbol == "stop.circle")
         #expect(stopped.action == .start)
         let specFile = MachineTraits(engine: .virtualization, system: .linux, origin: .specFile)

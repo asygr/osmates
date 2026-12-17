@@ -380,7 +380,7 @@ import Testing
         running.cancel()
     }
 
-    // The person's Show Window that osmatesd refused is the library's alert, and no worker comes forward.
+    // The person's Open that osmatesd refused is the library's alert, and no worker comes forward.
     @Test func aRefusedShowWindowIsTheLibrarysFailure() async throws {
         let desk = try await machine("desk", display: DisplaySpec(width: 1280, height: 800))
         try await runMachine(desk)
@@ -438,7 +438,7 @@ import Testing
         #expect(activation.broughtForward.isEmpty)
         #expect(control.windowShows == 0 && service.calls("showWindow") == 0)
         await model.showWindow(of: try #require(item(model, "desk")))
-        #expect(activation.broughtForward.isEmpty, "Show Window too, while another app is in use")
+        #expect(activation.broughtForward.isEmpty, "Open too, while another app is in use")
         running.cancel()
     }
 

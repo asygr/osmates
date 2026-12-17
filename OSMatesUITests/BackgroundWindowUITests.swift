@@ -142,7 +142,7 @@ final class BackgroundWindowUITests: TestGuestWindowUITestCase {
         XCTAssertGreaterThanOrEqual(UITestSupport.activationsWithoutThePerson(of: machineName).count, 2)
     }
 
-    // A machine paused before the person came to its window: the library's Show Window leaves the page its keys, so
+    // A machine paused before the person came to its window: the library’s Open leaves the page its keys, so
     // that Return resumes, and the display takes the keyboard with the resume (ADR-0048).
     func testShowWindowOnAPausedMachineLeavesThePageItsKeys() throws {
         let process = try XCTUnwrap(status?.workerProcessIdentifier)
@@ -154,7 +154,7 @@ final class BackgroundWindowUITests: TestGuestWindowUITestCase {
         row.click()
         let menu = library.menuBars.menuBarItems["Machine"]
         menu.click()
-        menu.menuItems["Show Window"].click()
+        menu.menuItems["Open"].click()
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { UITestSupport.frontmostProcess() == process })
         XCTAssertTrue(pageButton("resume").waitForExistence(timeout: 5))
 

@@ -649,8 +649,8 @@ final class EngineWindowUITests: EngineWindowUITestCase {
         let start = pageButton("start")
         XCTAssertTrue(start.waitForExistence(timeout: 30))
         XCTAssertEqual(status?.state, .stopped)
-        XCTAssertTrue(page.staticTexts["“\(machineName)” Is Stopped"].exists)
-        XCTAssertTrue(showsSubtitle("Stopped"))
+        XCTAssertTrue(page.staticTexts["“\(machineName)” Is Off"].exists)
+        XCTAssertTrue(showsSubtitle("Off"))
 
         start.click()
 

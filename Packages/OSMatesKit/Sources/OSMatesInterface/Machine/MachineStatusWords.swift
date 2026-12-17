@@ -26,7 +26,7 @@ extension MachineStatus.Phase {
         case .running: return String(localized: "Running", bundle: .module)
         case .paused: return String(localized: "Paused", bundle: .module)
         case .stopping: return String(localized: "Shutting Down", bundle: .module)
-        case .stopped: return String(localized: "Stopped", bundle: .module)
+        case .stopped: return String(localized: "Off", bundle: .module)
         case .failed: return String(localized: "Failed", bundle: .module)
         case .suspended: return String(localized: "Suspended", bundle: .module)
         case .offline: return String(localized: "Offline", bundle: .module)

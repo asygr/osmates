@@ -75,7 +75,7 @@ enum MachineState: String, AppEnum {
         .running: "Running",
         .paused: "Paused",
         .shuttingDown: "Shutting Down",
-        .stopped: "Stopped",
+        .stopped: "Off",
         .failed: "Failed",
         .suspended: "Suspended",
         .offline: "Offline",
