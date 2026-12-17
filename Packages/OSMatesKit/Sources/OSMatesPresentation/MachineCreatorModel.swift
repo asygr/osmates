@@ -3,16 +3,18 @@ import OSMatesApplication
 import OSMatesDomain
 import Observation
 
-// The creator sheet's model: a system to choose, then a form checked by the domain's rule as it is filled in, with
-// the space the machine needs, until Create hands the installation file over and starts the job (ADR-0047).
+// The creator sheet's model: a system chosen in its list and a form checked by the domain's rule as it is filled in,
+// with the space the machine needs, until Create hands the installation file over and starts the job (ADR-0047,
+// ADR-0258).
 @MainActor
 @Observable
 public final class MachineCreatorModel {
+    // Whether a system is chosen, and so has its form.
     public enum Step: Hashable, Sendable {
         case chooseSystem, configure
     }
 
-    // A row of the first step. macOS is there twice: from Apple, and from an IPSW file.
+    // A system the form makes. macOS is there twice: from Apple, and from an IPSW file.
     public struct Choice: Identifiable, Hashable, Sendable {
         public var template: MachineTemplate
         public var takesFile: Bool
@@ -37,7 +39,7 @@ public final class MachineCreatorModel {
         }
     }
 
-    // What the first step says of a file opened with OSMates or dropped on it (ADR-0122).
+    // What the sheet says of a file opened with OSMates or dropped on its list (ADR-0122).
     public enum OpenedFileState: Equatable, Sendable {
         case checking(String)
         case refused(Explanation)
@@ -121,17 +123,21 @@ public final class MachineCreatorModel {
     }
 
     public let choices: [Choice]
-    // The template for agents, which the first step leaves out and the welcome opens by its id (ADR-0162, ADR-0236).
+    public let systems: [CreatorSystem]
+    // The template for agents, which the list leaves out and the welcome opens by its id (ADR-0162, ADR-0236).
     private let unlistedChoices: [Choice]
-    // The library's templates, which the first step offers before the images; a clone of one is made at once, without
+    // The library's templates, which the list offers before the images; a clone of one is made at once, without
     // a job (ADR-0161).
     public let templateMachines: [TemplateMachine]
     // What each template was installed from, which says whether iCloud in its machines may ask (ADR-0132).
     private let templateSources: [VirtualMachineID: ImageSource]
     public private(set) var step = Step.chooseSystem
     public private(set) var choice: Choice?
+    // The form as the choice filled it, or as another app's machine did once read.
+    private var filled: Entries?
+    private var resourceEdits = ResourceEdits()
     public private(set) var chosenTemplate: TemplateMachine?
-    // The organization's images, which the first step offers after the library's templates; one not pulled yet is
+    // The organization's images, which the list offers after the library's templates; one not pulled yet is
     // pulled by its digest, and its machine made once the pull is checked (ADR-0197).
     public private(set) var organizationImages: [OrganizationImage] = []
     public private(set) var organizationImageProblems: [ImageRepositoryProblem] = []
@@ -140,6 +146,7 @@ public final class MachineCreatorModel {
     // The pull Create waits for, and how far it is.
     public private(set) var pullProgress: JobProgress?
     private var pullJob: JobID?
+    public var isPulling: Bool { pullJob != nil }
     private let images: (any OrganizationImageService)?
     private let logins: Logins?
     // The newest macOS from Apple, or why Apple did not answer.
@@ -306,6 +313,7 @@ public final class MachineCreatorModel {
     private var measured: EstimateQuery?
     // Counts the files chosen, so that an older file's inspection that ends late changes nothing.
     private var inspections = 0
+    private var windowsEdits: WindowsEdits?
 
     public init(
         service: any VirtualMachineService, jobs: any JobService, templates: [MachineTemplate], host: HostCapacity,
@@ -337,7 +345,7 @@ public final class MachineCreatorModel {
         unlistedChoices = templates.filter { $0.source == .cloudImage && $0.becomesTemplate }.map {
             Choice(template: $0, takesFile: false)
         }
-        choices = templates.flatMap { template -> [Choice] in
+        let choices = templates.flatMap { template -> [Choice] in
             switch template.source {
             // The template for agents is made where a request first needs it; once made, it is among the library's
             // templates (ADR-0162).
@@ -356,16 +364,15 @@ public final class MachineCreatorModel {
                 [Choice(template: template, takesFile: false), Choice(template: template, takesFile: true)]
             }
         }
+        self.choices = choices
+        systems = CreatorSystem.systems(of: choices)
     }
 
-    // What the first step shows beside each system, and the Mac's locale the macOS form starts at.
+    // What the form says of each system, and the Mac's locale the macOS form starts at.
     public func load() async {
         // The registries answer while the rest loads.
         async let organization: Void = loadOrganizationImages()
-        if let hostLocaleSource {
-            hostLocale = await hostLocaleSource.current()
-            installedLayouts = await hostLocaleSource.installedKeyboardLayouts()
-        }
+        await loadHostLocale()
         await loadRestoreImage()
         await loadVolumes()
         for choice in choices where choice.template.source == .cloudImage {
@@ -376,6 +383,19 @@ public final class MachineCreatorModel {
                 ).download
         }
         await organization
+    }
+
+    private func loadHostLocale() async {
+        guard let hostLocaleSource else { return }
+        hostLocale = await hostLocaleSource.current()
+        installedLayouts = await hostLocaleSource.installedKeyboardLayouts()
+    }
+
+    // What Customize… offers besides the form's own, for the welcome, which asks for nothing else of `load()`.
+    public func loadSettings() async {
+        await loadHostLocale()
+        await loadVolumes()
+        refreshProblems()
     }
 
     // Apple's newest image for this Mac, asked alone where nothing else of `load()` is wanted, as by the welcome once
@@ -411,6 +431,10 @@ public final class MachineCreatorModel {
         if let volume, !volumes.contains(where: { $0.id == volume && $0.refusal == nil }) {
             self.volume = nil
         }
+        // Whether the disc is copied depends on the volumes.
+        if estimateQuery != measured {
+            scheduleEstimate()
+        }
     }
 
     public var chosenVolume: MachineVolume? {
@@ -443,7 +467,7 @@ public final class MachineCreatorModel {
         importSurvey?.system == .linux && importSurvey?.layout == .disk && importSource?.file != nil
     }
 
-    // The first step's rows share one selection: an image's choice by its id, a template by `id(of:)`.
+    // The list's rows share one selection: a system by its id, a template or an image by `id(of:)`.
     public static func id(of template: TemplateMachine) -> String {
         "template:\(template.id)"
     }
@@ -475,6 +499,7 @@ public final class MachineCreatorModel {
         estimateFailure = nil
         suggest(taken.suggestion(for: template.name, system: template.operatingSystem))
         step = .configure
+        markFilled()
         refresh()
     }
 
@@ -512,6 +537,8 @@ public final class MachineCreatorModel {
         choice = nil
         chosenTemplate = nil
         chosenImage = image
+        templateIdentity = .new
+        draft = nil
         inspections += 1
         isInspecting = false
         openedFile = nil
@@ -522,6 +549,7 @@ public final class MachineCreatorModel {
         estimateFailure = nil
         suggest(taken.suggestion(for: image.suggestedName, system: .linux))
         step = .configure
+        markFilled()
         refresh()
     }
 
@@ -529,11 +557,9 @@ public final class MachineCreatorModel {
     // appears before the pull's checks pass. Nil after a failure or a cancel, which `failure` holds.
     public func createFromImage() async -> MachineDetails? {
         guard canCreate, let image = chosenImage else { return nil }
+        // As the form checked them, however long the pull takes.
+        let names = MachineNames(name: name, hostName: hostName)
         isCreating = true
-        defer {
-            pullJob = nil
-            pullProgress = nil
-        }
         do {
             let template: String
             if let pulled = image.template {
@@ -541,7 +567,8 @@ public final class MachineCreatorModel {
             } else {
                 template = try await pull(image)
             }
-            return try await service.cloneMachine(CloneRequest(source: template, name: name, hostName: hostName))
+            return try await service.cloneMachine(
+                CloneRequest(source: template, name: names.name, hostName: names.hostName))
         } catch {
             isCreating = false
             failure = error
@@ -559,6 +586,11 @@ public final class MachineCreatorModel {
             .pullTemplate(ImagePullRequest(reference: reference, name: template, credential: credential)), media: nil)
         pullJob = status.id
         pullProgress = status.progress
+        // What follows the pull can't be stopped.
+        defer {
+            pullJob = nil
+            pullProgress = nil
+        }
         while !status.state.isFinal {
             status = try await jobs.job(status.id, waiting: .seconds(1))
             pullProgress = status.progress
@@ -605,6 +637,7 @@ public final class MachineCreatorModel {
         installationFile = nil
         forgetImport()
         fileInfo = nil
+        windowsEdits = nil
         resetWindows()
         macLanguage = nil
         macRegion = nil
@@ -641,10 +674,160 @@ public final class MachineCreatorModel {
         display = template.display
         user = defaultUser
         enablesRemoteLogin = false
+        volume = nil
         chosenKeys = template.takesAuthorizedKeys ? Set(keyChoices.map(\.id)) : []
         suggest(taken.suggestion(for: template))
         step = .configure
+        resourceEdits = ResourceEdits()
+        markFilled()
         refresh()
+    }
+
+    // The same system in another edition, or from the other kind of file: what the person changed goes with it, and the
+    // rest starts at the new one's own (ADR-0258).
+    public func chooseVariant(id: String) {
+        guard !isCreating, let old = choice, old.id != id, let new = choices.first(where: { $0.id == id }) else {
+            return
+        }
+        let form = entries
+        let named = name != filled?.name
+        let hadOwnHostName = hostNameEdited
+        var edits = resourceEdits
+        edits.follow(
+            from: old.template, cpuCount: cpuCount, memorySize: memorySize, diskSize: diskSize, display: display)
+        choose(new)
+        resourceEdits = edits
+        if named { name = form.name }
+        if hadOwnHostName { editHostName(form.hostName) }
+        user = form.user
+        password = form.password
+        passwordConfirmation = form.passwordConfirmation
+        egress = form.egress
+        shares = form.shares
+        volume = form.volume
+        if old.template.takesAuthorizedKeys, new.template.takesAuthorizedKeys {
+            chosenKeys = form.chosenKeys
+        }
+        linuxLanguage = form.linuxLanguage
+        linuxRegion = form.linuxRegion
+        linuxTimeZone = form.linuxTimeZone
+        linuxKeyboard = form.linuxKeyboard
+        if let engine = form.engine, new.template.engines.contains(engine) { self.engine = engine }
+        acceleratedGraphics = form.acceleratedGraphics
+        if engineTemplate?.takesSecureBoot == true { secureBoot = form.secureBoot }
+        if let cpuCount = edits.cpuCount { self.cpuCount = cpuCount }
+        if let memorySize = edits.memorySize { self.memorySize = memorySize }
+        if let diskSize = edits.diskSize { self.diskSize = diskSize }
+        if let display = edits.display, presets.contains(where: { $0.display == display }) { self.display = display }
+        refresh()
+    }
+
+    // What the person changed of the resources, followed across editions whose own may be the same.
+    private struct ResourceEdits {
+        var cpuCount: Int?
+        var memorySize: UInt64?
+        var diskSize: UInt64?
+        var display: DisplaySpec??
+
+        mutating func follow(
+            from template: MachineTemplate, cpuCount: Int, memorySize: UInt64, diskSize: UInt64, display: DisplaySpec?
+        ) {
+            self.cpuCount = Self.edit(cpuCount, of: template.defaults.cpuCount, before: self.cpuCount)
+            self.memorySize = Self.edit(memorySize, of: template.defaults.memorySize, before: self.memorySize)
+            self.diskSize = Self.edit(diskSize, of: template.defaults.diskSize, before: self.diskSize)
+            self.display = Self.edit(display, of: template.display, before: self.display)
+        }
+
+        private static func edit<Value: Equatable>(_ value: Value, of own: Value, before: Value?) -> Value? {
+            value != own || value == before ? value : nil
+        }
+    }
+
+    // Everything a person can change on the form, as it is, also what doesn't read as a value yet.
+    private struct Entries: Equatable {
+        var name: String
+        var hostName: String
+        var cpuCount: Int
+        var memorySize: UInt64
+        var diskSize: UInt64
+        var display: DisplaySpec?
+        var volume: MachineVolume.ID?
+        var user: String
+        var password: String
+        var passwordConfirmation: String
+        var enablesRemoteLogin: Bool
+        var startsWhenReady: Bool
+        var chosenKeys: Set<PublicKey.ID>
+        var windows: WindowsEntries
+        var macLanguage: String?
+        var macRegion: String?
+        var macTimeZone: String?
+        var macKeyboard: String?
+        var linuxLanguage: String?
+        var linuxRegion: String?
+        var linuxTimeZone: String?
+        var linuxKeyboard: String?
+        var secureBoot: Bool?
+        var engine: VirtualMachineEngineKind?
+        var acceleratedGraphics: Bool?
+        var egress: EgressPolicy
+        var shares: [ShareChoice]
+        var imageInput: ImageInput
+        var imageURL: String
+        var checksum: String
+        var userData: ChosenUserData?
+        var userDataProblem: MachineRequestProblem?
+        var templateIdentity: IdentityChoice
+        var identityChoice: IdentityChoice
+        var pastedUUID: String
+        var bringsOtherDisks: Bool
+    }
+
+    private struct WindowsEntries: Equatable {
+        var edition: String?
+        var productKey: String
+        var language: String?
+        var region: String
+        var keyboard: KeyboardChoice
+        var timeZone: String
+    }
+
+    private var entries: Entries {
+        Entries(
+            name: name, hostName: hostName, cpuCount: cpuCount, memorySize: memorySize, diskSize: diskSize,
+            display: display, volume: volume, user: user, password: password,
+            passwordConfirmation: passwordConfirmation, enablesRemoteLogin: enablesRemoteLogin,
+            startsWhenReady: startsWhenReady, chosenKeys: chosenKeys, windows: windowsEntries,
+            macLanguage: macLanguage, macRegion: macRegion, macTimeZone: macTimeZone, macKeyboard: macKeyboard,
+            linuxLanguage: linuxLanguage, linuxRegion: linuxRegion, linuxTimeZone: linuxTimeZone,
+            linuxKeyboard: linuxKeyboard, secureBoot: secureBoot, engine: engine,
+            acceleratedGraphics: acceleratedGraphics, egress: egress, shares: shares, imageInput: imageInput,
+            imageURL: imageURL, checksum: checksum, userData: userData, userDataProblem: userDataProblem,
+            templateIdentity: templateIdentity, identityChoice: identityChoice, pastedUUID: pastedUUID,
+            bringsOtherDisks: bringsOtherDisks)
+    }
+
+    private var windowsEntries: WindowsEntries {
+        WindowsEntries(
+            edition: edition, productKey: productKey, language: language, region: region, keyboard: keyboard,
+            timeZone: timeZone)
+    }
+
+    // The form as it opens. The user-data and Start when ready stay from one system to the next, so neither is the
+    // form's own.
+    private func markFilled() {
+        var form = entries
+        form.userData = nil
+        form.userDataProblem = nil
+        form.startsWhenReady = true
+        filled = form
+    }
+
+    // Whether the form is as the choice filled it, so that a file opened meanwhile loses nothing the person typed.
+    public var isUntouched: Bool {
+        guard step == .configure, !isInspecting else { return false }
+        if isImport { return importSource == nil || importRefusal != nil }
+        return entries == filled && installationFile == nil && draft == nil
     }
 
     // A request in flight keeps the form: its job may still start (ADR-0047).
@@ -695,7 +878,7 @@ public final class MachineCreatorModel {
 
     // Linux from an ISO takes an ISO too, but none from Microsoft.
     public var offersWindowsDownload: Bool {
-        formFileKind == .iso && template?.system == .windows
+        formFileKind == .iso && template?.system == .windows && windowsMedia == nil
     }
 
     public var isImport: Bool {
@@ -906,7 +1089,7 @@ public final class MachineCreatorModel {
     }
 
     // The form as the draft fills it, which the person changes and creates; the system's own choice for the rest, as
-    // choosing the system on the first step gives. macOS is Apple's newest, not an IPSW.
+    // choosing the system in the list gives. macOS is Apple's newest, not an IPSW.
     public func apply(_ fitted: FittedDraft) {
         guard !isCreating,
             let choice = choices.first(where: {
@@ -977,7 +1160,7 @@ public final class MachineCreatorModel {
             source.closeAll()
             return
         }
-        if template?.source != .otherApp, let importChoice {
+        if step != .configure || template?.source != .otherApp, let importChoice {
             choose(importChoice)
         }
         forgetImport()
@@ -1006,6 +1189,7 @@ public final class MachineCreatorModel {
             bringsOtherDisks = true
             user = ""
             display = MachineTemplate.imported(for: survey.system)?.display
+            markFilled()
         } catch {
             guard inspection == inspections else { return }
             importRefusal = Explanation(error)
@@ -1135,6 +1319,33 @@ public final class MachineCreatorModel {
         region = defaults.region
         keyboard = .mac
         timeZone = defaults.timeZone
+        // What the person chose for the file before this one, where this one has it too.
+        guard let edits = windowsEdits else { return }
+        windowsEdits = nil
+        if let edition = edits.edition, editions.contains(where: { $0.editionID == edition }) { self.edition = edition }
+        if takesProductKey { productKey = edits.productKey }
+        if let language = edits.language, languages.contains(language) { self.language = language }
+        if let region = edits.region { self.region = region }
+        keyboard = edits.keyboard
+        if let timeZone = edits.timeZone { self.timeZone = timeZone }
+    }
+
+    private struct WindowsEdits {
+        var edition: String?
+        var productKey: String
+        var language: String?
+        var region: String?
+        var keyboard: KeyboardChoice
+        var timeZone: String?
+
+        init(of entries: WindowsEntries, from defaults: WindowsSetup) {
+            edition = entries.edition == defaults.edition ? nil : entries.edition
+            productKey = entries.productKey
+            language = entries.language == defaults.language ? nil : entries.language
+            region = entries.region == defaults.region ? nil : entries.region
+            keyboard = entries.keyboard
+            timeZone = entries.timeZone == defaults.timeZone ? nil : entries.timeZone
+        }
     }
 
     // Another edition's image may not hold the language chosen, and an upgrade takes no key.
@@ -1223,11 +1434,18 @@ public final class MachineCreatorModel {
         }
         return step == .configure && !hasErrors && !isCreating && !isInspecting
             && (choice?.takesFile != true || installationFile != nil)
+            && (restoreImage == nil || latestRestoreImageNeedsMacOS == nil)
             && estimate?.isEnough == true && isEstimateCurrent
     }
 
     public var isEstimateCurrent: Bool {
         estimate != nil && measured != nil && measured == estimateQuery
+    }
+
+    // Create waits for the room this form needs.
+    public var isMeasuring: Bool {
+        step == .configure && choice != nil && !isImport && !isInspecting && !isEstimateCurrent
+            && estimateFailure == nil && (choice?.takesFile != true || installationFile != nil)
     }
 
     private func refresh() {
@@ -1351,6 +1569,9 @@ public final class MachineCreatorModel {
     private func beginInspection(of file: HandedFile) -> Int {
         inspections += 1
         installationFile = file
+        if let defaults = windowsDefaults {
+            windowsEdits = WindowsEdits(of: windowsEntries, from: defaults)
+        }
         fileInfo = nil
         resetWindows()
         imageInfo = nil
@@ -1379,7 +1600,7 @@ public final class MachineCreatorModel {
         }
     }
 
-    // What osmatesd read of the file, applied once, whether it was chosen on the form or opened on the first step.
+    // What osmatesd read of the file, applied once, whether it was chosen on the form or opened with OSMates.
     private func accept(_ result: Result<InstallationFileInfo, any Error>, inspection: Int) {
         guard inspection == inspections else { return }
         switch result {
@@ -1418,10 +1639,16 @@ public final class MachineCreatorModel {
 
     public func takes(_ opened: OpenedFile) -> Bool {
         guard !isCreating else { return false }
-        switch step {
-        case .chooseSystem: return true
-        case .configure: return opened.installationKind.map { $0 == choice?.fileKind } ?? false
+        return step == .chooseSystem || isUntouched || asks(for: opened)
+    }
+
+    // The form is of a system made from such a file. Another machine's survey would fill the import's form anew, so it
+    // takes none once the person changed it.
+    public func asks(for opened: OpenedFile) -> Bool {
+        guard !isCreating, step == .configure, let kind = opened.installationKind, kind == choice?.fileKind else {
+            return false
         }
+        return !isImport || importSource == nil || importRefusal != nil || (!isInspecting && entries == filled)
     }
 
     // An ISO opens Windows' form only once osmatesd's reading finds Windows in it, without a second read.
@@ -1432,10 +1659,11 @@ public final class MachineCreatorModel {
             await chooseImport(source, at: location)
             return
         }
-        if step == .configure, case .installationFile(let file, _) = opened.content {
+        if step == .configure, case .installationFile(let file, let kind) = opened.content, kind == choice?.fileKind {
             await chooseFile(file)
             return
         }
+        back()
         inspections += 1
         let inspection = inspections
         openedFile = nil
@@ -1592,6 +1820,9 @@ public final class MachineCreatorModel {
         estimating?.cancel()
         // An import's room is checked by osmatesd against what its disk holds (ADR-0117).
         guard !isImport, let query = estimateQuery else { return }
+        if query != measured {
+            estimateFailure = nil
+        }
         estimating = Task {
             try? await Task.sleep(for: timing.estimateDelay)
             guard !Task.isCancelled else { return }
@@ -1624,7 +1855,7 @@ public final class MachineCreatorModel {
         } catch {
             guard !Task.isCancelled else { return }
             self.estimate = nil
-            measured = nil
+            measured = query
             estimateFailure = error
             return
         }

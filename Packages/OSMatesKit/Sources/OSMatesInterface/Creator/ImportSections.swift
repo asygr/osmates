@@ -4,70 +4,72 @@ import OSMatesPresentation
 import SwiftUI
 
 // From Another App (ADR-0117, ADR-0147).
-struct ImportSourceSection: View {
+struct ImportRows: View {
     let creator: MachineCreatorModel
     let host: CreatorHost
 
     var body: some View {
-        Section {
-            LabeledContent {
-                Button {
-                    host.chooseMachine(open)
-                } label: {
-                    Text("Choose…", bundle: .module)
-                }
-                .disabled(creator.isInspecting)
-                .accessibilityIdentifier("creator.import.choose")
-            } label: {
-                if let location = creator.importLocation {
-                    Label {
-                        Text(verbatim: location.lastPathComponent)
-                    } icon: {
-                        Image(nsImage: NSWorkspace.shared.icon(forFile: location.path(percentEncoded: false)))
-                            .accessibilityHidden(true)
+        LabeledContent {
+            ValueStack {
+                HStack(spacing: 12) {
+                    if let location = creator.importLocation {
+                        Label {
+                            Text(verbatim: location.lastPathComponent)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                        } icon: {
+                            Image(nsImage: NSWorkspace.shared.icon(forFile: location.path(percentEncoded: false)))
+                                .accessibilityHidden(true)
+                        }
                     }
-                } else {
-                    Text("A folder or disk file of another app's Windows, Linux or macOS machine", bundle: .module)
+                    Button {
+                        host.chooseMachine(open)
+                    } label: {
+                        Text("Choose…", bundle: .module)
+                    }
+                    .disabled(creator.isInspecting)
+                    .accessibilityIdentifier("creator.import.choose")
                 }
-            }
-            // Takes the drop before the library's, as the panel takes any folder or file (ADR-0117, ADR-0122).
-            .dropDestination(for: URL.self) { urls, _ in
-                host.tookDrop(urls, "creator.import.source")
-                if let url = urls.first(where: \.isFileURL) {
-                    open(url)
-                }
-            }
-            .dropConfiguration { _ in .oneFile }
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("creator.import.source")
-            if creator.isInspecting {
-                ProgressView {
-                    Text("Reading the machine…", bundle: .module)
-                }
-                .controlSize(.small)
-            } else if let survey = creator.importSurvey {
-                Text(verbatim: survey.sourceLine)
-                    .accessibilityIdentifier("creator.import.survey")
-                if creator.offersDiskImage {
-                    LabeledContent {
+                if creator.isInspecting {
+                    ProgressView {
+                        Text("Reading the machine…", bundle: .module)
+                    }
+                    .controlSize(.small)
+                } else if let survey = creator.importSurvey {
+                    FormDetail(survey.sourceLine)
+                        .accessibilityIdentifier("creator.import.survey")
+                    if creator.offersDiskImage {
+                        FormDetail(
+                            String(
+                                localized: "Or set it up anew with cloud-init, as a Linux disk image is.",
+                                bundle: .module))
                         Button {
                             Task { await creator.useAsDiskImage() }
                         } label: {
                             Text("Use as Disk Image…", bundle: .module)
                         }
                         .accessibilityIdentifier("creator.import.useAsDiskImage")
-                    } label: {
-                        Text("Or set it up anew with cloud-init, as Linux from a Disk Image does.", bundle: .module)
                     }
+                } else if let refusal = creator.importRefusal {
+                    ExplanationView(refusal)
+                        .accessibilityIdentifier("creator.import.refusal")
+                } else {
+                    FormDetail(String(localized: "Its folder, or one of its disk files.", bundle: .module))
                 }
-            } else if let refusal = creator.importRefusal {
-                ExplanationView(refusal)
-                    .accessibilityIdentifier("creator.import.refusal")
             }
-            ProblemLabels(creator.problems(for: .installationFile))
-        } header: {
+        } label: {
             Text("Machine", bundle: .module)
         }
+        // Takes the drop before the library's, as the panel takes any folder or file (ADR-0117, ADR-0122).
+        .dropDestination(for: URL.self) { urls, _ in
+            host.tookDrop(urls, "creator.import.source")
+            if let url = urls.first(where: \.isFileURL) {
+                open(url)
+            }
+        }
+        .dropConfiguration { _ in .oneFile }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("creator.import.source")
     }
 
     // The library keeps where the source was, for a resume (ADR-0117).
@@ -108,36 +110,24 @@ struct ImportAccountSection: View {
     }
 }
 
-struct PreparationSection: View {
+// What to do in the old machine first, and what an import leaves there.
+struct ImportNotes: View {
     let creator: MachineCreatorModel
     let host: CreatorHost
-    let survey: ImportSurvey?
 
     var body: some View {
-        if let survey, survey.preparationSteps.isEmpty {
-            EmptyView()
-        } else {
-            Section {
-                if let survey {
+        if creator.importSurvey?.preparationSteps.isEmpty != true {
+            PageSection(String(localized: "Prepare the Old Machine", bundle: .module)) {
+                if let survey = creator.importSurvey {
                     ForEach(Array(survey.preparationSteps.enumerated()), id: \.offset) { index, step in
-                        Text(verbatim: "\(index + 1). \(step)")
-                            .textSelection(.enabled)
+                        line("\(index + 1). \(step)")
                     }
                 } else {
-                    Text(
-                        "A Windows or Linux machine is best prepared in its app first. Choose the machine to see its steps.",
-                        bundle: .module)
-                }
-                LabeledContent {
-                    Button {
-                        host.savePreparationDisc()
-                    } label: {
-                        Text("Save Preparation Disc…", bundle: .module)
-                    }
-                    .disabled(creator.isSavingDisc)
-                    .accessibilityIdentifier("creator.import.saveDisc")
-                } label: {
-                    Text("The OSMATES disc holds OSMates' agent and the preparation.", bundle: .module)
+                    line(
+                        String(
+                            localized:
+                                "A Windows or Linux machine is best prepared in its app first. Choose the machine to see its steps.",
+                            bundle: .module))
                 }
                 ForEach(creator.importPreparationNotes, id: \.self) { note in
                     switch note {
@@ -145,22 +135,37 @@ struct PreparationSection: View {
                         ProblemLabel(note.text, severity: .warning)
                             .accessibilityIdentifier("creator.import.controller")
                     case .bitLocker:
-                        Label {
-                            Text(verbatim: note.text)
-                        } icon: {
-                            Image(systemName: "lock.fill")
-                                .accessibilityHidden(true)
-                        }
-                        .accessibilityIdentifier("creator.import.bitLocker")
+                        Notice(symbol: "lock.fill", text: note.text, identifier: "creator.import.bitLocker")
                     }
                 }
-                if survey?.system == .windows {
-                    Text(verbatim: ImportSurvey.helloOnlyText)
+                if creator.importSurvey?.system == .windows {
+                    line(ImportSurvey.helloOnlyText)
                 }
-            } header: {
-                Text("Prepare the Old Machine", bundle: .module)
+                line(String(localized: "The OSMATES disc holds OSMates' agent and the preparation.", bundle: .module))
+                Button {
+                    host.savePreparationDisc()
+                } label: {
+                    Text("Save Preparation Disc…", bundle: .module)
+                }
+                .controlSize(.large)
+                .disabled(creator.isSavingDisc)
+                .accessibilityIdentifier("creator.import.saveDisc")
             }
         }
+        if let survey = creator.importSurvey, !survey.leftBehindLines.isEmpty {
+            PageSection(String(localized: "What Stays Behind", bundle: .module)) {
+                ForEach(survey.leftBehindLines, id: \.self) { text in
+                    line(text)
+                        .accessibilityIdentifier("creator.import.staysBehind")
+                }
+            }
+        }
+    }
+
+    private func line(_ text: String) -> some View {
+        Text(verbatim: text)
+            .textSelection(.enabled)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -251,21 +256,6 @@ struct OtherDisksSection: View {
                 .foregroundStyle(.primary)
             }
             .accessibilityIdentifier("creator.import.otherDisks")
-        }
-    }
-}
-
-struct StaysBehindSection: View {
-    let survey: ImportSurvey
-
-    var body: some View {
-        Section {
-            ForEach(survey.leftBehindLines, id: \.self) { line in
-                Text(verbatim: line)
-                    .accessibilityIdentifier("creator.import.staysBehind")
-            }
-        } header: {
-            Text("What Stays Behind", bundle: .module)
         }
     }
 }

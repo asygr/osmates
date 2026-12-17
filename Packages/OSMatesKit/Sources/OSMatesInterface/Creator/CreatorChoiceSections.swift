@@ -3,36 +3,6 @@ import OSMatesPresentation
 import SwiftUI
 import UniformTypeIdentifiers
 
-// The setup assistant's note in its own words, what fitting changed, and that only Create makes the machine
-// (ADR-0201).
-struct DraftSection: View {
-    let draft: FittedDraft
-
-    var body: some View {
-        Section {
-            if !draft.draft.note.isEmpty {
-                Label {
-                    Text(verbatim: draft.draft.note)
-                        .fixedSize(horizontal: false, vertical: true)
-                } icon: {
-                    Image(systemName: "apple.intelligence")
-                        .accessibilityHidden(true)
-                }
-                .accessibilityIdentifier("creator.draft.note")
-            }
-            ForEach(draft.adjustments, id: \.self) { adjustment in
-                ProblemLabel(SetupAssistantWords.adjustment(adjustment), severity: .warning)
-            }
-        } header: {
-            Text("Drafted by Apple Intelligence", bundle: .module)
-        } footer: {
-            Text("Check each setting. Nothing is created until you click Create.", bundle: .module)
-                .foregroundStyle(.primary)
-        }
-        .accessibilityIdentifier("creator.draft")
-    }
-}
-
 // A Linux machine with a display draws with the Mac's GPU when this is on (ADR-0157); off and disabled where this
 // Mac's macOS lacks it on the engine, which the line under it says (ADR-0221).
 struct GraphicsSection: View {

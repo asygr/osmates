@@ -82,7 +82,7 @@
     "%@ can’t be changed, so add these lines to it yourself:" : {
 
     },
-    "%@ desktop that signs in by itself, for agents and you" : {
+    "%@ desktop." : {
 
     },
     "%@ doesn’t take reports from its Macs." : {
@@ -97,12 +97,6 @@
           }
         }
       }
-    },
-    "%@ from an ISO File" : {
-
-    },
-    "%@ from an ISO File…" : {
-
     },
     "%@ has no entry for OSMates." : {
 
@@ -470,6 +464,26 @@
         }
       }
     },
+    "%lld CPUs, %@ memory, its %@ disk" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld CPUs, %2$@ memory, its %3$@ disk"
+          }
+        }
+      }
+    },
+    "%lld CPUs, %@ memory, its disk" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld CPUs, %2$@ memory, its disk"
+          }
+        }
+      }
+    },
     "%lld CPUs, %@ memory, up to %@ of disk" : {
       "localizations" : {
         "en" : {
@@ -623,9 +637,6 @@
     "A Windows or Linux machine is best prepared in its app first. Choose the machine to see its steps." : {
 
     },
-    "A Windows, Linux or macOS machine another Mac app made, from its folder or a disk" : {
-
-    },
     "A client over HTTP with a token you made" : {
 
     },
@@ -661,9 +672,6 @@
 
     },
     "A file changed meanwhile, so nothing was written to it. This is the change now." : {
-
-    },
-    "A folder or disk file of another app's Windows, Linux or macOS machine" : {
 
     },
     "A host name has 1 to 63 lowercase letters, digits and hyphens, and doesn’t start or end with a hyphen." : {
@@ -738,9 +746,6 @@
     "A renewal gives Pro to releases dated from the day you pay." : {
 
     },
-    "A restore image you downloaded" : {
-
-    },
     "A rule allows it" : {
 
     },
@@ -748,6 +753,12 @@
 
     },
     "A seat in %@" : {
+
+    },
+    "A server whose console shows in its window." : {
+
+    },
+    "A server without a screen, reached over SSH." : {
 
     },
     "A small Linux machine agents copy for each task. It downloads about %@." : {
@@ -1156,9 +1167,6 @@
     "An agent sandbox’s network access is never open." : {
 
     },
-    "An arm64 cloud image in qcow2, RAW or ASIF" : {
-
-    },
     "An image without cloud-init needs a display to sign in." : {
 
     },
@@ -1196,16 +1204,13 @@
     "Answer…" : {
 
     },
-    "Any arm64 ISO, installed by you in the machine's window" : {
-
-    },
     "Apple Intelligence didn’t draft this. Describe the machine in other words." : {
 
     },
     "Apple Intelligence doesn’t take this language here. Describe the machine in another one." : {
 
     },
-    "Apple Intelligence drafts it on this Mac. You check the form, then click Create." : {
+    "Apple Intelligence drafts it on this Mac. You check it before anything is created." : {
 
     },
     "Apple Intelligence stopped before the draft was done. Choose a system below, or try again later." : {
@@ -1226,10 +1231,10 @@
     "Apple Virtualization shows one display for Linux without 3D acceleration. With 3D acceleration on, it shows up to 4." : {
 
     },
-    "Apple did not answer" : {
+    "Apple didn’t answer." : {
 
     },
-    "Apple didn’t answer." : {
+    "Applies “%@” at its first start" : {
 
     },
     "Applying…" : {
@@ -2180,6 +2185,12 @@
     "Custom Size" : {
 
     },
+    "Customize" : {
+
+    },
+    "Customize “%@”" : {
+
+    },
     "Customize…" : {
 
     },
@@ -2238,6 +2249,9 @@
 
     },
     "Deleting It Frees" : {
+
+    },
+    "Describe It" : {
 
     },
     "Describe the Machine" : {
@@ -2330,6 +2344,9 @@
 
     },
     "Disk Image" : {
+
+    },
+    "Disk Image or ISO" : {
 
     },
     "Disk changed from %@ to %@ to fit the system." : {
@@ -2754,16 +2771,7 @@
     "From Another App" : {
 
     },
-    "From Another App…" : {
-
-    },
     "From Homebrew, which removes it with OSMates:" : {
-
-    },
-    "From Organization Image “%@”" : {
-
-    },
-    "From Template “%@”" : {
 
     },
     "From This Mac" : {
@@ -2954,9 +2962,6 @@
     "Header Field" : {
 
     },
-    "Headless server, reached over SSH" : {
-
-    },
     "Heads Matched" : {
 
     },
@@ -3020,7 +3025,13 @@
     "IPSW" : {
 
     },
+    "IPSW File" : {
+
+    },
     "ISO" : {
+
+    },
+    "ISO File" : {
 
     },
     "Identifier" : {
@@ -3104,6 +3115,9 @@
         }
       }
     },
+    "In the library already" : {
+
+    },
     "In the notice" : {
 
     },
@@ -3152,9 +3166,6 @@
     "Install an agent that speaks the Agent Client Protocol, such as Claude Code’s ACP adapter or Codex’s, then look again." : {
 
     },
-    "Install the system in the machine’s window. Its installer makes the account and its password." : {
-
-    },
     "Installation File" : {
 
     },
@@ -3201,6 +3212,12 @@
 
     },
     "Installing the system" : {
+
+    },
+    "Installs from Microsoft’s ISO file." : {
+
+    },
+    "Installs from a restore image you downloaded." : {
 
     },
     "Intel" : {
@@ -3401,6 +3418,9 @@
 
     },
     "Its drive is empty." : {
+
+    },
+    "Its folder, or one of its disk files." : {
 
     },
     "Its network access changed" : {
@@ -3710,13 +3730,7 @@
     "Linux from a Disk Image" : {
 
     },
-    "Linux from a Disk Image…" : {
-
-    },
     "Linux from an ISO File" : {
-
-    },
-    "Linux from an ISO File…" : {
 
     },
     "Linux grows its root file system to fill the disk at its next start." : {
@@ -4571,6 +4585,9 @@
     "OSMates confirms the account again before then while the Mac is online." : {
 
     },
+    "OSMates copies a machine that another Mac app made, and leaves the original as it is." : {
+
+    },
     "OSMates copies the machine and checks the copy before it removes the machine from where it is now. Snapshots take their own room on the other volume." : {
 
     },
@@ -4834,6 +4851,9 @@
     "Open Download Page…" : {
 
     },
+    "Open Instead" : {
+
+    },
     "Open Login Items Settings" : {
 
     },
@@ -4894,7 +4914,7 @@
     "Optional. OSMates keeps it in your Keychain, and types it to sign in." : {
 
     },
-    "Or set it up anew with cloud-init, as Linux from a Disk Image does." : {
+    "Or set it up anew with cloud-init, as a Linux disk image is." : {
 
     },
     "Organization" : {
@@ -4907,6 +4927,9 @@
 
     },
     "Origin" : {
+
+    },
+    "Other" : {
 
     },
     "Other Addresses" : {
@@ -5088,9 +5111,6 @@
     "Press ⌃⌥ to release the keyboard" : {
 
     },
-    "Previous" : {
-
-    },
     "Print Screen" : {
 
     },
@@ -5203,6 +5223,12 @@
 
     },
     "Reached with .osmates" : {
+
+    },
+    "Reaches no network" : {
+
+    },
+    "Reaches only the destinations you allowed" : {
 
     },
     "Read %@ on this Mac" : {
@@ -5477,6 +5503,9 @@
     "Replace the Value" : {
 
     },
+    "Replace this form with the file’s" : {
+
+    },
     "Report" : {
 
     },
@@ -5731,6 +5760,9 @@
     "Runs from a spec file. Start it again from its file or its window." : {
 
     },
+    "Runs on %@" : {
+
+    },
     "SSH" : {
 
     },
@@ -5799,6 +5831,9 @@
 
     },
     "Saved memory discarded" : {
+
+    },
+    "Saved on “%@”" : {
 
     },
     "Saved while Software Update offered a macOS update" : {
@@ -5954,6 +5989,12 @@
     "Serve MCP over HTTP on this Mac" : {
 
     },
+    "Server" : {
+
+    },
+    "Server ISO" : {
+
+    },
     "Serving" : {
 
     },
@@ -6015,6 +6056,9 @@
 
     },
     "Shared with the Mac" : {
+
+    },
+    "Shares %@" : {
 
     },
     "Sharing" : {
@@ -6389,6 +6433,9 @@
     "Starting “%@”…" : {
 
     },
+    "Starts an arm64 cloud image in qcow2, RAW or ASIF." : {
+
+    },
     "Starts at this Mac's settings. An IPSW older than macOS 27 asks in Setup Assistant." : {
 
     },
@@ -6610,9 +6657,6 @@
 
     },
     "The Agent Says" : {
-
-    },
-    "The ISO image of Windows 11 for Arm, from Microsoft" : {
 
     },
     "The Image's Language" : {
@@ -6881,6 +6925,9 @@
     "The image's disk is %@, so the machine's disk takes that size." : {
 
     },
+    "The image’s settings" : {
+
+    },
     "The installation stopped, as when the Mac restarts. Resume starts it over." : {
 
     },
@@ -7043,18 +7090,8 @@
     "The new device key couldn’t be made." : {
 
     },
-    "The new machine starts as the template is, with its settings, and shares its disk until either writes." : {
+    "The newest macOS this Mac runs, build %@, downloaded from Apple." : {
 
-    },
-    "The newest macOS this Mac runs: %@ (%@)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "The newest macOS this Mac runs: %1$@ (%2$@)"
-          }
-        }
-      }
     },
     "The other Mac shows this Mac’s key beside the code." : {
 
@@ -7145,6 +7182,9 @@
 
     },
     "The team removed this Mac. It asks again after you next sign in." : {
+
+    },
+    "The template’s settings, with a disk of up to %@" : {
 
     },
     "The token couldn’t be made." : {
@@ -8369,6 +8409,9 @@
     "You can create any kind of machine later." : {
 
     },
+    "You can leave any of this as it is." : {
+
+    },
     "You can’t undo this action." : {
 
     },
@@ -8382,6 +8425,9 @@
 
     },
     "You have control. “%@” is paused." : {
+
+    },
+    "You install it in its window, and its installer makes the account." : {
 
     },
     "You made this link, so remove it yourself:" : {
@@ -8483,6 +8529,16 @@
     },
     "Your team’s plan doesn’t include its Macs." : {
 
+    },
+    "Your template since %@, %@. The new machine shares its disk until either writes." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your template since %1$@, %2$@. The new machine shares its disk until either writes."
+          }
+        }
+      }
     },
     "Your year of updates starts at OSMates %@." : {
 
@@ -8850,6 +8906,9 @@
     "macOS" : {
 
     },
+    "macOS %@" : {
+
+    },
     "macOS %@ is offered as an upgrade. Install it from System Settings in the machine." : {
 
     },
@@ -8892,13 +8951,7 @@
     "macOS drops its packets to 127.0.0.0/8, but services on ::1 can receive its datagrams and services on other loopback addresses its connections." : {
 
     },
-    "macOS from Apple" : {
-
-    },
     "macOS from an IPSW File" : {
-
-    },
-    "macOS from an IPSW File…" : {
 
     },
     "macOS grows its system container to fill the disk at its next start, through the OSMates agent. Without the agent, run “sudo diskutil apfs resizeContainer <APFS Container> 0” in the machine, with the container “diskutil info /” names." : {
@@ -9605,9 +9658,6 @@
     "“%@” opens in the creator once the background service answers." : {
 
     },
-    "“%@” opens once you go back or close this form." : {
-
-    },
     "“%@” quit on signal %lld." : {
       "localizations" : {
         "en" : {
@@ -9656,6 +9706,9 @@
           }
         }
       }
+    },
+    "“%@” waits to open." : {
+
     },
     "“%@” wants to change files" : {
 

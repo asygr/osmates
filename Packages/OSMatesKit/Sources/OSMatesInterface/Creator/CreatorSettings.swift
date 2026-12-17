@@ -4,80 +4,35 @@ import OSMatesPresentation
 import SwiftUI
 import UniformTypeIdentifiers
 
-// Errors keep Create disabled; warnings do not (ADR-0047).
-struct MachineForm: View {
+// Customize…: everything a machine can be made with that its page doesn't ask, each at the system's own choice until
+// the person changes it (ADR-0258). Errors keep Create disabled; warnings do not (ADR-0047).
+struct CreatorSettings: View {
     @Bindable var creator: MachineCreatorModel
     let host: CreatorHost
-    @State private var choosesFile = false
+    // Without the page beside it, it has the page's user name and start too.
+    var isAlone = false
     @State private var choosesKey = false
     @State private var choosesUserData = false
-    @FocusState private var focusesName: Bool
 
     var body: some View {
         Form {
-            if let template = creator.chosenTemplate {
-                NameSection(creator: creator, isFocused: $focusesName)
-                TemplateSection(template: template)
+            HostNameSection(creator: creator)
+            if creator.chosenTemplate != nil {
                 if creator.offersTemplateIdentity {
                     TemplateIdentitySection(creator: creator)
                 }
             } else if let image = creator.chosenImage {
-                NameSection(creator: creator, isFocused: $focusesName)
-                ImageSection(image: image, progress: creator.pullProgress)
+                ImageSection(image: image)
             } else if creator.isImport {
-                importSections
+                if let survey = creator.importSurvey {
+                    importSections(survey)
+                }
             } else {
-                if let draft = creator.draft {
-                    DraftSection(draft: draft)
-                }
-                NameSection(creator: creator, isFocused: $focusesName)
-                if let kind = creator.formFileKind {
-                    InstallationFileSection(creator: creator, host: host, kind: kind, choosesFile: $choosesFile)
-                }
-                if creator.template?.system == .windows, creator.windowsMedia != nil {
-                    WindowsSection(creator: creator)
-                }
-                if creator.template?.system == .macOS {
-                    MacOSSection(creator: creator)
-                }
-                if creator.template?.system == .linux, creator.template?.takesLocale == true {
-                    LinuxSection(creator: creator)
-                }
-                AccountSection(creator: creator, choosesKey: $choosesKey)
-                ResourcesSection(creator: creator)
-                DisplaySection(creator: creator, screen: host.screen)
-                if creator.takesAcceleratedGraphics {
-                    GraphicsSection(creator: creator)
-                }
-                StorageSection(creator: creator)
-                if creator.template?.takesEngineChoice == true {
-                    EngineSection(creator: creator)
-                }
-                NetworkAccessChoiceSection(creator: creator)
-                SharesChoiceSection(creator: creator)
-                if creator.engineTemplate?.takesSecureBoot == true {
-                    SecureBootSection(creator: creator)
-                }
-                if creator.template?.takesUserData == true {
-                    AdvancedSection(creator: creator, choosesUserData: $choosesUserData)
-                }
+                systemSections
             }
         }
         .formStyle(.grouped)
         .disabled(creator.isCreating)
-        // Asked here once, since a grouped Form runs a row's onAppear again as it scrolls back in.
-        .onAppear {
-            if creator.chosenTemplate != nil || creator.chosenImage != nil || !creator.isImport
-                || creator.importSurvey != nil
-            {
-                focusesName = true
-            }
-        }
-        .fileImporter(isPresented: $choosesFile, allowedContentTypes: fileTypes) { result in
-            guard case .success(let url) = result, let kind = creator.formFileKind else { return }
-            let opened = host.opened(url, [kind])
-            Task { await creator.chooseFile(opened) }
-        }
         .fileImporter(isPresented: $choosesKey, allowedContentTypes: [.data]) { result in
             guard case .success(let url) = result, let line = host.publicKey(url) else { return }
             creator.addKey(line)
@@ -94,46 +49,60 @@ struct MachineForm: View {
                 creator.failure = error
             }
         }
+        .accessibilityIdentifier("creator.settings")
     }
 
-    // The name comes with the machine osmatesd reads (ADR-0117).
-    @ViewBuilder private var importSections: some View {
-        if let survey = creator.importSurvey {
-            NameSection(creator: creator, isFocused: $focusesName)
-            ImportSourceSection(creator: creator, host: host)
-            ImportAccountSection(creator: creator, system: survey.system)
-            ResourcesSection(creator: creator, survey: survey)
-            PreparationSection(creator: creator, host: host, survey: survey)
-            IdentitySection(creator: creator, survey: survey)
-            if !survey.otherDisks.isEmpty {
-                OtherDisksSection(creator: creator, survey: survey)
+    @ViewBuilder private var systemSections: some View {
+        ResourcesSection(creator: creator)
+        DisplaySection(creator: creator, screen: host.screen)
+        if creator.takesAcceleratedGraphics {
+            GraphicsSection(creator: creator)
+        }
+        if creator.template?.system == .windows, creator.windowsMedia != nil {
+            WindowsSection(creator: creator)
+        }
+        if creator.template?.system == .macOS {
+            MacOSSection(creator: creator)
+        }
+        if creator.template?.system == .linux, creator.template?.takesLocale == true {
+            LinuxSection(creator: creator)
+        }
+        AccountSection(creator: creator, isAlone: isAlone, choosesKey: $choosesKey)
+        NetworkAccessChoiceSection(creator: creator)
+        SharesChoiceSection(creator: creator)
+        StorageSection(creator: creator)
+        if creator.template?.takesEngineChoice == true {
+            EngineSection(creator: creator)
+        }
+        if creator.engineTemplate?.takesSecureBoot == true {
+            SecureBootSection(creator: creator)
+        }
+        if creator.template?.takesUserData == true {
+            AdvancedSection(creator: creator, choosesUserData: $choosesUserData)
+        }
+        if isAlone, creator.offersStartWhenReady {
+            Section {
+                StartWhenReady(creator: creator)
             }
-            StaysBehindSection(survey: survey)
-        } else {
-            ImportSourceSection(creator: creator, host: host)
-            PreparationSection(creator: creator, host: host, survey: nil)
         }
     }
 
-    private var fileTypes: [UTType] {
-        guard let kind = creator.formFileKind else { return [] }
-        return kind == .diskImage ? [.diskImage, .data] : [kind.contentType]
+    @ViewBuilder private func importSections(_ survey: ImportSurvey) -> some View {
+        ImportAccountSection(creator: creator, system: survey.system)
+        ResourcesSection(creator: creator, survey: survey)
+        IdentitySection(creator: creator, survey: survey)
+        if !survey.otherDisks.isEmpty {
+            OtherDisksSection(creator: creator, survey: survey)
+        }
     }
 }
 
-private struct NameSection: View {
-    @Bindable var creator: MachineCreatorModel
-    let isFocused: FocusState<Bool>.Binding
+// The host name follows the name until the person types one; emptied, it follows the name again (ADR-0235).
+private struct HostNameSection: View {
+    let creator: MachineCreatorModel
 
     var body: some View {
         Section {
-            TextField(text: $creator.name, prompt: Text("Required", bundle: .module)) {
-                Text("Name", bundle: .module)
-            }
-            .focused(isFocused)
-            .accessibilityIdentifier("creator.name")
-            ProblemLabels(creator.problems(for: .name))
-            // The host name follows the name until the person types one; emptied, it follows the name again (ADR-0235).
             TextField(
                 text: Binding(get: { creator.hostName }, set: { creator.editHostName($0) }),
                 prompt: Text("Lowercase letters, digits and hyphens", bundle: .module)
@@ -143,13 +112,14 @@ private struct NameSection: View {
             .accessibilityIdentifier("creator.hostName")
             ProblemLabels(creator.problems(for: .hostName))
         } header: {
-            if let template = creator.chosenTemplate {
-                Text(verbatim: CreatorWords.formTitle(of: template))
-            } else if let image = creator.chosenImage {
-                Text(verbatim: CreatorWords.formTitle(of: image))
-            } else if let choice = creator.choice {
-                Text(verbatim: CreatorWords.formTitle(of: choice))
-            }
+            PageTitle(
+                title: creator.name.isEmpty
+                    ? String(localized: "Customize", bundle: .module)
+                    : String(localized: "Customize “\(creator.name)”", bundle: .module),
+                lead: String(localized: "You can leave any of this as it is.", bundle: .module)
+            )
+            .textCase(nil)
+            .padding(.bottom, 8)
         } footer: {
             Text(
                 verbatim: CreatorWords.hostNameFooter(
@@ -160,45 +130,9 @@ private struct NameSection: View {
     }
 }
 
-// What the new machine takes from the template: its system, disk and settings, at once and without copying the disk
-// (ADR-0161).
-private struct TemplateSection: View {
-    let template: TemplateMachine
-
-    var body: some View {
-        Section {
-            LabeledContent {
-                Text(verbatim: LibraryWords.system(template.operatingSystem))
-                    .foregroundStyle(.primary)
-            } label: {
-                Text("System", bundle: .module)
-            }
-            LabeledContent {
-                Text(verbatim: Formats.size(template.diskSize))
-                    .foregroundStyle(.primary)
-            } label: {
-                Text("Disk", bundle: .module)
-            }
-            LabeledContent {
-                Text(verbatim: Formats.precise(template.since))
-                    .foregroundStyle(.primary)
-            } label: {
-                Text("Template Since", bundle: .module)
-            }
-        } footer: {
-            Text(
-                "The new machine starts as the template is, with its settings, and shares its disk until either writes.",
-                bundle: .module
-            )
-            .foregroundStyle(.primary)
-        }
-    }
-}
-
 // What the organization's image is, by its digest; the machine is made once its pull is checked (ADR-0197).
 private struct ImageSection: View {
     let image: OrganizationImage
-    let progress: JobProgress?
 
     var body: some View {
         Section {
@@ -246,12 +180,6 @@ private struct ImageSection: View {
                     Text("Download", bundle: .module)
                 }
             }
-            if let progress {
-                ProgressView(value: progress.fraction ?? 0) {
-                    Text(verbatim: progress.message.description)
-                }
-                .accessibilityIdentifier("creator.image.progress")
-            }
         } footer: {
             if image.template == nil {
                 Text(
@@ -292,148 +220,6 @@ private struct TemplateIdentitySection: View {
                     .accessibilityIdentifier("creator.template.identityNote")
             }
         }
-    }
-}
-
-// osmatesd reads the file through the descriptor the app hands it (ADR-0047, ADR-0090, ADR-0115).
-private struct InstallationFileSection: View {
-    @Bindable var creator: MachineCreatorModel
-    let host: CreatorHost
-    let kind: InstallationFileKind
-    @Binding var choosesFile: Bool
-
-    var body: some View {
-        Section {
-            if kind == .diskImage {
-                Picker(selection: $creator.imageInput) {
-                    Text("File", bundle: .module).tag(MachineCreatorModel.ImageInput.file)
-                    Text("URL", bundle: .module).tag(MachineCreatorModel.ImageInput.url)
-                } label: {
-                    Text("Source", bundle: .module)
-                }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("creator.imageInput")
-            }
-            if kind == .diskImage, creator.imageInput == .url {
-                ImageURLRows(creator: creator)
-            } else {
-                fileRows
-            }
-            ProblemLabels(creator.problems(for: .installationFile) + creator.problems(for: .image))
-            if creator.offersWindowsDownload {
-                Link(destination: OSMatesLink.windowsArm64Download.url) {
-                    Text("Download from Microsoft", bundle: .module)
-                }
-                .accessibilityIdentifier("creator.downloadWindows")
-            }
-        } header: {
-            kind == .diskImage ? Text("Disk Image", bundle: .module) : Text("Installation File", bundle: .module)
-        } footer: {
-            // Nothing answers its installer, whose own questions make the account (ADR-0204).
-            if creator.template?.needsDisc == true {
-                Text(
-                    "Install the system in the machine’s window. Its installer makes the account and its password.",
-                    bundle: .module
-                )
-                .foregroundStyle(.primary)
-            }
-        }
-    }
-
-    @ViewBuilder private var fileRows: some View {
-        LabeledContent {
-            Button {
-                choosesFile = true
-            } label: {
-                Text("Choose…", bundle: .module)
-            }
-            .disabled(creator.isInspecting)
-            .accessibilityIdentifier("creator.chooseFile")
-        } label: {
-            if let file = creator.installationFile {
-                Text(verbatim: file.name)
-            } else {
-                Text("None", bundle: .module)
-            }
-        }
-        .dropDestination(for: URL.self) { urls, _ in
-            host.tookDrop(urls, "creator.fileRow")
-            guard let url = urls.first(where: \.isFileURL) else { return }
-            // A machine's folder is no installation file, and is not walked to be refused.
-            let opened = host.opened(url, [kind])
-            Task { await creator.chooseFile(opened) }
-        }
-        .dropConfiguration { _ in .oneFile }
-        // A row's identifier would otherwise replace its Choose button's (ADR-0047 point 16).
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("creator.fileRow")
-        if creator.isInspecting {
-            ProgressView {
-                kind == .diskImage
-                    ? Text("Checking the image…", bundle: .module) : Text("Checking the file…", bundle: .module)
-            }
-            .controlSize(.small)
-        } else if let info = fileInfo {
-            Text(verbatim: info)
-                .accessibilityIdentifier("creator.fileInfo")
-        }
-        if let problem = creator.imageProblem {
-            ProblemLabel(problem, severity: .error)
-        }
-        if let refusal = creator.fileRowRefusal {
-            ExplanationView(refusal)
-                .accessibilityIdentifier("creator.fileRowRefusal")
-        }
-    }
-
-    private var fileInfo: String? {
-        if let image = creator.imageInfo { return CreatorWords.diskImage(image) }
-        guard let info = creator.fileInfo else { return nil }
-        if let media = info.windows?.media { return CreatorWords.windowsMedia(media, size: info.size) }
-        if info.windows != nil { return nil }
-        if creator.template?.needsDisc == true {
-            return creator.copiesDisc ? CreatorWords.copiedIn(info.size) : CreatorWords.readInPlace(info.size)
-        }
-        return CreatorWords.copiedFirst(info.size, restoreImage: kind == .ipsw)
-    }
-}
-
-// An https URL osmatesd downloads and checks against the checksum before it makes the machine; it offers a checksum
-// file it finds beside the image, which the person checks is the vendor's (ADR-0090).
-private struct ImageURLRows: View {
-    @Bindable var creator: MachineCreatorModel
-
-    var body: some View {
-        TextField(text: $creator.imageURL, prompt: Text(verbatim: "https://")) {
-            Text("URL", bundle: .module)
-        }
-        .accessibilityIdentifier("creator.imageURL")
-        TextField(
-            text: $creator.checksum,
-            prompt: Text("sha256:… or the URL of the checksum file", bundle: .module)
-        ) {
-            Text("Checksum", bundle: .module)
-        }
-        .accessibilityIdentifier("creator.checksum")
-        if let offer = creator.checksumOffer {
-            LabeledContent {
-                Button {
-                    creator.useOfferedChecksum()
-                } label: {
-                    Text("Use Checksum File", bundle: .module)
-                }
-                .accessibilityIdentifier("creator.useChecksum")
-            } label: {
-                Text("Found “\(offer.lastPathComponent)” beside the image", bundle: .module)
-                Text("Check that it is the vendor’s.", bundle: .module)
-                    .foregroundStyle(.primary)
-            }
-        }
-        Text(
-            "OSMates downloads the image and checks it against the checksum before it makes the machine.",
-            bundle: .module
-        )
-        .foregroundStyle(.primary)
     }
 }
 
@@ -685,35 +471,37 @@ private struct LinuxSection: View {
 
 private struct AccountSection: View {
     @Bindable var creator: MachineCreatorModel
+    let isAlone: Bool
     @Binding var choosesKey: Bool
 
     var body: some View {
-        Section {
-            TextField(text: $creator.user) {
-                Text("User Name", bundle: .module)
-            }
-            .accessibilityIdentifier("creator.user")
-            ProblemLabels(creator.problems(for: .user))
-            if let template = creator.template, creator.takesPassword {
-                PasswordFields(creator: creator, prompt: passwordPrompt(template))
-                Text(passwordNote)
-            } else if creator.template?.system == .macOS {
-                ProblemLabel(CreatorWords.needsMacOS(.macGuestProvisioning), severity: .warning)
-                    .accessibilityIdentifier("creator.macSetUpNote")
-                Text(
-                    "macOS asks for the account in Setup Assistant, and you install the guest agent from My Shared Files in the machine.",
-                    bundle: .module)
-            }
-            if creator.template?.system == .macOS {
-                Toggle(isOn: $creator.enablesRemoteLogin) {
-                    Text("Remote Login", bundle: .module)
-                    Text("Turns on SSH, which Open in Terminal and the command line use.", bundle: .module)
-                        .foregroundStyle(.primary)
+        // The page asks for the account where the system needs a password.
+        if !creator.asksPassword || isAlone || creator.template?.system == .macOS {
+            Section {
+                if !creator.asksPassword || isAlone {
+                    TextField(text: $creator.user) {
+                        Text("User Name", bundle: .module)
+                    }
+                    .accessibilityIdentifier("creator.user")
+                    ProblemLabels(creator.problems(for: .user))
+                    if creator.takesPassword, !creator.asksPassword {
+                        PasswordFields(creator: creator, prompt: Text("Optional", bundle: .module))
+                        if let note = CreatorWords.passwordNote(creator.template) {
+                            Text(verbatim: note)
+                        }
+                    }
                 }
-                .accessibilityIdentifier("creator.remoteLogin")
+                if creator.template?.system == .macOS {
+                    Toggle(isOn: $creator.enablesRemoteLogin) {
+                        Text("Remote Login", bundle: .module)
+                        Text("Turns on SSH, which Open in Terminal and the command line use.", bundle: .module)
+                            .foregroundStyle(.primary)
+                    }
+                    .accessibilityIdentifier("creator.remoteLogin")
+                }
+            } header: {
+                Text("Account", bundle: .module)
             }
-        } header: {
-            Text("Account", bundle: .module)
         }
         if creator.template?.takesAuthorizedKeys == true {
             Section {
@@ -753,35 +541,6 @@ private struct AccountSection: View {
         Text(
             "SSH takes keys, never the password: these, and a key OSMates gives the machine for Open in Terminal and the command line.",
             bundle: .module)
-    }
-
-    // A Linux server's password is optional, as a product key is.
-    private func passwordPrompt(_ template: MachineTemplate) -> Text? {
-        guard template.system == .linux else { return nil }
-        return template.needsPassword ? Text("Required", bundle: .module) : Text("Optional", bundle: .module)
-    }
-
-    // A Linux desktop still signs in by itself, and OSMates keeps no Linux password (ADR-0215).
-    private var passwordNote: String {
-        switch creator.template {
-        case let template? where template.system == .windows:
-            String(localized: "OSMates keeps the password in your Keychain, and types it to sign in.", bundle: .module)
-        case let template? where template.system == .linux && template.needsPassword:
-            String(
-                localized:
-                    "The desktop signs in by itself at each start. The password unlocks its screen and answers admin prompts, and OSMates doesn’t keep it.",
-                bundle: .module)
-        case let template? where template.system == .linux:
-            String(
-                localized:
-                    "The password signs in at the console and answers admin prompts, and OSMates doesn’t keep it.",
-                bundle: .module)
-        default:
-            String(
-                localized:
-                    "OSMates keeps it in your Keychain, creates your account with it and uses it once to install its guest agent. An IPSW older than macOS 27 runs Setup Assistant instead.",
-                bundle: .module)
-        }
     }
 }
 
@@ -1051,7 +810,7 @@ private struct StorageSection: View {
                     ProblemLabel(note, severity: .warning)
                 }
             }
-            if let estimate = creator.estimate {
+            if creator.isEstimateCurrent, let estimate = creator.estimate {
                 ReadableRow(Text("Saved In", bundle: .module)) {
                     Text("Machines on “\(estimate.volumeName)”", bundle: .module)
                 }
@@ -1061,30 +820,9 @@ private struct StorageSection: View {
                 ReadableRow(Text("Available", bundle: .module)) {
                     Text(verbatim: Formats.fileSize(estimate.available))
                 }
-                if !estimate.isEnough {
-                    ProblemLabel(
-                        String(
-                            localized:
-                                "Not enough space. Free \(Formats.fileSize(estimate.needed - estimate.available)) to create this machine.",
-                            bundle: .module),
-                        severity: .error)
-                }
-            } else if let failure = creator.estimateFailure {
-                LabeledContent {
-                    Button {
-                        creator.measureAgain()
-                    } label: {
-                        Text("Try Again", bundle: .module)
-                    }
-                    .accessibilityIdentifier("creator.measureAgain")
-                } label: {
-                    ProblemLabel(
-                        String(
-                            localized:
-                                "OSMates could not measure the space it needs: \(Explanation(failure).description)",
-                            bundle: .module),
-                        severity: .error)
-                }
+            }
+            if creator.isEstimateCurrent || creator.estimateFailure != nil {
+                StorageProblem(creator: creator)
             } else {
                 ProgressView {
                     Text("Measuring the space it needs…", bundle: .module)

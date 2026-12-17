@@ -38,9 +38,10 @@ struct WelcomeWindow: View {
         .sheet(item: Bindable(model).sheet) { sheet in
             switch sheet {
             case .otherSystems(let file):
-                WelcomeCreatorSheet(creator: nil, file: file)
+                WelcomeCreatorSheet(file: file)
             case .customize(let creator):
-                WelcomeCreatorSheet(creator: creator, file: nil)
+                CreatorSettingsSheet(creator: creator, host: .app(for: creator)) { model.sheet = nil }
+                    .presentationSizing(.fitted)
             case .diagnostics(let model):
                 DiagnosticsSheet(model: model)
             }
@@ -93,23 +94,22 @@ struct WelcomeWindow: View {
     }
 }
 
-// New Machine on the welcome window, at its first step for Other Systems… or a dropped file, or at the form of the
-// desktop chosen for Customize…; what it creates becomes the first machine.
+// New Machine on the welcome window, for Other Systems… or a dropped file; what it creates becomes the first machine.
 private struct WelcomeCreatorSheet: View {
-    let creator: MachineCreatorModel?
     let file: URL?
     @Environment(WelcomeWindowModel.self) private var model
     @Environment(LibraryModel.self) private var library
     @Environment(\.dismiss) private var dismiss
     @State private var made: MachineCreatorModel?
     @State private var assistant: SetupAssistantModel?
+    @State private var waiting: OpenedFile?
 
     var body: some View {
         Group {
-            if let shown = creator ?? made {
+            if let shown = made {
                 MachineCreatorView(
-                    creator: shown, host: .app(for: shown), waitingFile: nil,
-                    assistant: creator == nil ? assistant : nil
+                    creator: shown, host: .app(for: shown), waitingFile: waiting?.name, dropped: { waiting = $0 },
+                    assistant: assistant
                 ) { job in
                     if let journey = model.journey {
                         Task { await journey.machine.adopt(job, from: shown) }
@@ -125,6 +125,7 @@ private struct WelcomeCreatorSheet: View {
                     dismiss()
                 }
                 .interactiveDismissDisabled(shown.isCreating)
+                .opens(waiting, with: shown) { waiting = nil }
             } else {
                 ProgressView()
                     .accessibilityLabel(Text("Loading Systems"))
@@ -136,18 +137,16 @@ private struct WelcomeCreatorSheet: View {
         }
         .presentationSizing(.fitted)
         .task {
-            guard creator == nil, made == nil,
+            guard made == nil,
                 let new = library.makeCreator(
                     defaultUser: GuestUserName.suggested(from: NSUserName()), availableKeys: PublicKeys.available())
             else { return }
+            waiting = file.map { ChosenFiles.opened($0) }
             made = new
             assistant = SetupAssistantModel(drafter: SystemLanguageModelDrafter())
             await new.load()
-            if let file {
-                await new.open(ChosenFiles.opened(file))
-            }
         }
-        .onChange(of: library.nameIndex) { _, index in (creator ?? made)?.taken = index }
+        .onChange(of: library.nameIndex) { _, index in made?.taken = index }
     }
 }
 

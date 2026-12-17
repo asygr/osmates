@@ -34,7 +34,7 @@ import Testing
         #expect(
             explanation.problem.description
                 == "debian.iso is not an ISO image of Windows: OSMates finds no Windows Setup in it.")
-        #expect(explanation.suggestion?.contains("Linux from an ISO File") == true)
+        #expect(explanation.suggestion?.contains("Disk Image or ISO") == true)
     }
 
     // An ISO the firmware would not start a Linux machine from says why with the reading's words (ADR-0204).
@@ -57,7 +57,7 @@ import Testing
                 == "notes.txt is not an IPSW file. macOS installs from an IPSW file.")
         #expect(
             OpenedFileProblem.wrongKind(.diskImage).explanation(file: "win.iso").description
-                == "win.iso is not a disk image. Linux from a Disk Image takes a qcow2, RAW or ASIF file.")
+                == "win.iso is not a disk image. A Linux disk image is a qcow2, RAW or ASIF file.")
     }
 
     // ADR-0104 point 2.

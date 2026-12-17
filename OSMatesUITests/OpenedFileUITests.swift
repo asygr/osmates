@@ -116,8 +116,8 @@ final class OpenedFileUITests: UITestCase {
         cancelTheCreator()
 
         app.typeKey("n", modifierFlags: .command)
-        XCTAssertTrue(element("creator.choice.debian-13").waitForExistence(timeout: 10))
-        try UITestSupport.drag(ipsw, to: app.sheets.firstMatch)
+        XCTAssertTrue(element("creator.system.Debian").waitForExistence(timeout: 10))
+        try UITestSupport.drag(ipsw, to: element("creator.systems"))
         expectTheMacOSForm(with: ipsw.lastPathComponent)
         cancelTheCreator()
 
@@ -285,7 +285,7 @@ final class OpenedFileUITests: UITestCase {
             XCTAssertTrue(UITestSupport.text(of: info).contains(words), "\(words) in \(UITestSupport.text(of: info))")
         }
         XCTAssertTrue(element("creator.fileRow").staticTexts[iso.lastPathComponent].exists)
-        XCTAssertTrue(app.sheets.firstMatch.staticTexts["Windows 11 for Arm from an ISO File"].exists)
+        XCTAssertTrue(app.sheets.firstMatch.staticTexts["Windows 11 for Arm"].exists)
         CreatorUITestSupport.name(UITestSupport.uniqueName("uiopen"), in: app)
         CreatorUITestSupport.password("Osmates-UI-1", in: app)
         let shortfall = app.sheets.firstMatch.staticTexts.containing(
@@ -300,7 +300,7 @@ final class OpenedFileUITests: UITestCase {
     }
 
     @MainActor
-    func testFilesWithoutAMachineStayOnTheFirstStep() throws {
+    func testFilesWithoutAMachineSayWhy() throws {
         let iso = try UITestSupport.makeISO9660(in: folder)
         let before = (try creations(), stagedBundles())
         app.launch()
@@ -311,9 +311,9 @@ final class OpenedFileUITests: UITestCase {
         XCTAssertTrue(line.waitForExistence(timeout: 10))
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 10) {
-                UITestSupport.text(of: line).contains("is not an ISO image of Windows")
+                UITestSupport.text(of: line).contains("holds no Windows Setup, and a Linux machine would not start")
             }, UITestSupport.text(of: line))
-        XCTAssertTrue(element("creator.choice.debian-13").exists, "the first step stays")
+        XCTAssertFalse(element("creator.name").exists, "no system is chosen")
 
         try UITestSupport.open(notes())
         XCTAssertTrue(
@@ -328,7 +328,7 @@ final class OpenedFileUITests: UITestCase {
         cancelTheCreator()
     }
 
-    // A filled form of another kind keeps what was typed while a file waits for Previous.
+    // A filled form of another kind keeps what was typed while a file waits for Open Instead.
     @MainActor
     func testAFormOfAnotherKindWaits() throws {
         let ipsw = try fakeIPSW()
@@ -349,7 +349,7 @@ final class OpenedFileUITests: UITestCase {
         XCTAssertTrue(UITestSupport.text(of: refusal).contains("is not an ISO image"), UITestSupport.text(of: refusal))
         XCTAssertEqual(name.value as? String, "typed")
 
-        element("creator.previous").click()
+        element("creator.openNextFile").click()
         expectTheMacOSForm(with: ipsw.lastPathComponent)
         cancelTheCreator()
     }

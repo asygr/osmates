@@ -193,7 +193,7 @@ struct WelcomeDesktopForm: View {
     var body: some View {
         Form {
             LabeledContent {
-                WelcomeValueStack {
+                ValueStack {
                     Picker(selection: systemSelection) {
                         ForEach(systems, id: \.self) { system in
                             Text(verbatim: WelcomeWords.systemName(system)).tag(system)
@@ -206,9 +206,9 @@ struct WelcomeDesktopForm: View {
                     .fixedSize()
                     .accessibilityIdentifier("welcome.machine.system")
                     if desktop.template.system == .windows, let detail = WelcomeWords.offerDetail(desktop) {
-                        WelcomeFormDetail(detail)
+                        FormDetail(detail)
                     } else if desktop.template.system == .macOS, let detail = WelcomeWords.macOSDetail(desktop) {
-                        WelcomeFormDetail(detail)
+                        FormDetail(detail)
                             .accessibilityIdentifier("welcome.machine.macOSDetail")
                     }
                 }
@@ -230,6 +230,10 @@ struct WelcomeDesktopForm: View {
                 LabeledContent {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(verbatim: WelcomeWords.resources(resources))
+                        // What keeps Create Machine off and is asked under Customize….
+                        ProblemLabels(
+                            (form.hiddenProblems + form.problems(for: .user)).filter { $0.severity == .error })
+                        StorageProblem(creator: form)
                         Button(WelcomeWords.customize) { handlers.customize(form) }
                             .accessibilityIdentifier("welcome.machine.customize")
                     }
@@ -274,7 +278,7 @@ struct WelcomeDesktopForm: View {
 
     private var linuxRow: some View {
         LabeledContent {
-            WelcomeValueStack {
+            ValueStack {
                 Picker(
                     selection: Binding(
                         get: { desktop.id },
@@ -294,7 +298,7 @@ struct WelcomeDesktopForm: View {
                 .fixedSize()
                 .accessibilityIdentifier("welcome.machine.desktop")
                 if let detail = WelcomeWords.offerDetail(desktop) {
-                    WelcomeFormDetail(detail)
+                    FormDetail(detail)
                         .accessibilityIdentifier("welcome.machine.desktopDetail")
                 }
             }
@@ -305,7 +309,7 @@ struct WelcomeDesktopForm: View {
 
     private var isoRow: some View {
         LabeledContent {
-            WelcomeValueStack {
+            ValueStack {
                 HStack(spacing: 12) {
                     Text(verbatim: form.installationFile?.name ?? WelcomeWords.none)
                         .lineLimit(1)
@@ -363,7 +367,7 @@ struct WelcomeDesktopForm: View {
 
     @ViewBuilder private var nameRows: some View {
         LabeledContent {
-            WelcomeValueStack {
+            ValueStack {
                 TextField(text: $form.name) {
                     Text(verbatim: WelcomeWords.machineName)
                 }
@@ -372,7 +376,7 @@ struct WelcomeDesktopForm: View {
                 .accessibilityIdentifier("welcome.machine.name")
                 ProblemLabels(form.problems(for: .name))
                 if accountInSetupAssistant {
-                    WelcomeFormDetail(WelcomeWords.setupAssistantAccount)
+                    FormDetail(WelcomeWords.setupAssistantAccount)
                 }
             }
         } label: {
@@ -388,7 +392,7 @@ struct WelcomeDesktopForm: View {
         }
         if form.takesPassword {
             LabeledContent {
-                WelcomeValueStack {
+                ValueStack {
                     SecureField(text: $form.password) {
                         Text(verbatim: WelcomeWords.password)
                     }
@@ -404,7 +408,7 @@ struct WelcomeDesktopForm: View {
                 Text(verbatim: WelcomeWords.password)
             }
             LabeledContent {
-                WelcomeValueStack {
+                ValueStack {
                     SecureField(text: $form.passwordConfirmation) {
                         Text(verbatim: WelcomeWords.verify)
                     }
@@ -413,7 +417,7 @@ struct WelcomeDesktopForm: View {
                     if typedPassword {
                         ProblemLabels(form.problems(for: .passwordConfirmation))
                     }
-                    WelcomeFormDetail(WelcomeWords.passwordDetail(linux: desktop.template.system == .linux))
+                    FormDetail(WelcomeWords.passwordDetail(linux: desktop.template.system == .linux))
                 }
             } label: {
                 Text(verbatim: WelcomeWords.verify)
@@ -430,7 +434,7 @@ struct WelcomeDesktopForm: View {
             Toggle(isOn: Bindable(machine).alsoForAgents) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: title)
-                    WelcomeFormDetail(detail)
+                    FormDetail(detail)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: title))
@@ -463,9 +467,9 @@ struct WelcomeAgentsMachineForm: View {
                 }
             }
             LabeledContent {
-                WelcomeValueStack {
+                ValueStack {
                     Text(verbatim: WelcomeWords.copyResources(offer.template.defaults))
-                    WelcomeFormDetail(WelcomeWords.agentsMachineFooter)
+                    FormDetail(WelcomeWords.agentsMachineFooter)
                 }
             } label: {
                 Text(verbatim: WelcomeWords.eachCopyUses)

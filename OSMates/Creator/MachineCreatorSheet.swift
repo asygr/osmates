@@ -23,7 +23,7 @@ struct MachineCreatorSheet: View {
             if let creator {
                 MachineCreatorView(
                     creator: creator, host: .app(for: creator), waitingFile: requests.creationFile?.name,
-                    assistant: assistant
+                    dropped: requests.requestCreation, assistant: assistant
                 ) { job in
                     // A file opened while the welcome shows makes its first machine; Help's walk-through takes none
                     // (ADR-0236).
@@ -41,6 +41,7 @@ struct MachineCreatorSheet: View {
                     dismiss()
                 }
                 .interactiveDismissDisabled(creator.isCreating)
+                .opens(requests.creationFile, with: creator) { _ = requests.takeCreationFile() }
             } else {
                 ProgressView()
                     .accessibilityLabel(Text("Loading Systems"))
@@ -69,20 +70,39 @@ struct MachineCreatorSheet: View {
                     Task { await model.open(opened) }
                 }
             }
-            takeFile()
             await model.load()
         }
         // A machine made or deleted elsewhere while the form is open changes which names are taken.
         .onChange(of: library.nameIndex) { _, index in creator?.taken = index }
-        .onChange(of: requests.creationFile?.id) { takeFile() }
-        .onChange(of: creator?.step) { takeFile() }
-        .onChange(of: creator?.isCreating) { takeFile() }
+    }
+}
+
+extension View {
+    // A file opened with OSMates, or dropped on the library or the list, once the creator can take it (ADR-0122).
+    func opens(_ file: OpenedFile?, with creator: MachineCreatorModel, taken: @escaping () -> Void) -> some View {
+        modifier(CreatorFile(creator: creator, file: file, taken: taken))
+    }
+}
+
+private struct CreatorFile: ViewModifier {
+    let creator: MachineCreatorModel
+    let file: OpenedFile?
+    let taken: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: file?.id, initial: true) { open() }
+            .onChange(of: creator.step) { open() }
+            .onChange(of: creator.isCreating) { open() }
+            // A system made from such a file takes the one that waits; another keeps its new form.
+            .onChange(of: creator.choice?.id) {
+                if let file, creator.asks(for: file) { open() }
+            }
     }
 
-    // A file opened with OSMates or dropped on the library, once this creator can take it (ADR-0122).
-    private func takeFile() {
-        guard let creator, let file = requests.creationFile, creator.takes(file) else { return }
-        _ = requests.takeCreationFile()
+    private func open() {
+        guard let file, creator.takes(file) else { return }
+        taken()
         Task { await creator.open(file) }
     }
 }
