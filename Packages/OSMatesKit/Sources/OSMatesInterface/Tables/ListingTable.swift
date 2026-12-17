@@ -452,13 +452,29 @@ public final class ListingTable: NSObject {
     private static func makeCell(_ identifier: NSUserInterfaceItemIdentifier, symbol: Bool) -> NSTableCellView {
         let view = NSTableCellView()
         view.identifier = identifier
-        view.textField = label(in: view)
+        let text = label(in: view)
+        view.textField = text
+        // The table's custom row height leaves NSTableCellView to place neither its text nor its symbol.
+        text.translatesAutoresizingMaskIntoConstraints = false
+        text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        var leading = text.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 2)
         if symbol {
             let image = NSImageView()
             image.setAccessibilityElement(false)
+            image.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(image)
             view.imageView = image
+            NSLayoutConstraint.activate([
+                image.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 2),
+                image.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            ])
+            leading = text.leadingAnchor.constraint(equalTo: image.trailingAnchor, constant: 6)
         }
+        NSLayoutConstraint.activate([
+            leading,
+            text.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -2),
+            text.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+        ])
         return view
     }
 
