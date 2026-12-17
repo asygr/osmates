@@ -56,15 +56,18 @@ struct SharedViewsTests {
     @Test func theSnapshotNoteSaysWhatARevertDoes() {
         func note(_ condition: MachineCondition, includesMemory: Bool) -> String {
             TakeSnapshotForm.note(
-                memory: MachineActions(condition).snapshotMemory, includesMemory: includesMemory, condition: condition)
+                memory: MachineActions(condition).snapshotMemory, includesMemory: includesMemory, condition: condition,
+                machine: "Debian")
         }
         let running = MachineCondition(phase: .running)
         #expect(note(running, includesMemory: true).contains("with its apps open"))
         #expect(note(running, includesMemory: false).contains("writes what it holds to its disks first"))
         let paused = MachineCondition(phase: .paused, pauseReason: .person)
         #expect(note(paused, includesMemory: false).contains("as after a power cut"))
-        #expect(note(MachineCondition(phase: .stopped), includesMemory: true).contains("only its disks"))
-        #expect(note(MachineCondition(phase: .suspended), includesMemory: false).contains("saved memory is left out"))
+        let off = MachineCondition(phase: .stopped)
+        #expect(note(off, includesMemory: true).contains("“Debian” is off, so only its disks"))
+        let suspended = MachineCondition(phase: .suspended)
+        #expect(note(suspended, includesMemory: false).contains("memory “Debian” saved is left out"))
     }
 
     @Test func anExplanationWarnsOnlyWhenTheSameRequestCanWorkLater() {

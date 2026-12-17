@@ -111,14 +111,8 @@ public enum SnapshotWords {
         }
     }
 
-    // "Today at 10:41": a cell keeps its words until the rows change, so they name the day, not the minutes since.
     public static func created(_ date: Date, locale: Locale = .autoupdatingCurrent) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = locale
-        formatter.dateStyle = .medium
-        formatter.timeStyle = .short
-        formatter.doesRelativeDateFormatting = true
-        return formatter.string(from: date)
+        Formats.moment(date, locale: locale)
     }
 
     // What its files take, blocks shared with the machine's disk included (ADR-0124); nil when unread.

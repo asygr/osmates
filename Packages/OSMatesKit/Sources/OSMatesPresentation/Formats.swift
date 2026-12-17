@@ -12,6 +12,16 @@ public enum Formats {
         Int64(clamping: bytes).formatted(.byteCount(style: .file).locale(locale))
     }
 
+    // "Today at 10:41": a cell keeps its words until the rows change, so they name the day, not the minutes since.
+    public static func moment(_ date: Date, locale: Locale = .autoupdatingCurrent) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        formatter.doesRelativeDateFormatting = true
+        return formatter.string(from: date)
+    }
+
     // A memory or disk field's text, which `size(parsing:)` reads back to the same whole MB: whole GB without decimals,
     // else two, or up to four where two would read back another size, as 2.001 for 2049 MB.
     public static func sizeField(_ bytes: UInt64) -> String {
