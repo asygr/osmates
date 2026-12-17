@@ -2,7 +2,7 @@ import SwiftUI
 
 extension Form {
     // A dialog's rows: labels in their own column, large controls, on the sheet's own background (ADR-0259).
-    func dialogForm() -> some View {
+    @MainActor func dialogForm() -> some View {
         formStyle(.columns).controlSize(.large)
     }
 }
