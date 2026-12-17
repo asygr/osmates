@@ -56,9 +56,12 @@ public enum DiagnosticsLog {
     public static let subsystem = "com.osmates.OSMates"
     public static let sparkle = "org.sparkle-project.Sparkle"
     public static let virtualization = "com.apple.Virtualization"
+    // osmatesd's two: in its bundle, and the earlier program, whose lines a window across the update holds (ADR-0260
+    // point 21).
     public static let imagePaths = [
-        "/Contents/MacOS/OSMates", "/Contents/Helpers/osmatesd", "/Contents/Helpers/osmates",
-        "/Contents/Helpers/osmates-remoted", "/Contents/MacOS/OSMatesWorker",
+        "/Contents/MacOS/OSMates", "/Contents/Helpers/osmatesd.app/Contents/MacOS/osmatesd",
+        "/Contents/Helpers/osmatesd",
+        "/Contents/Helpers/osmates", "/Contents/Helpers/osmates-remoted", "/Contents/MacOS/OSMatesWorker",
     ]
     // Where Sparkle runs its installer from, outside the app.
     public static let sparkleCaches = "/com.osmates.OSMates/org.sparkle-project.Sparkle/"

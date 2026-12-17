@@ -134,7 +134,9 @@ let host = HostCapacity(
 // The audit trail beside the library, which osmatesd alone writes and which outlives every machine (ADR-0098).
 let version = Bundle.main.releaseVersion
 let auditStore = FileAuditStore()
-let auditHeads = SystemLogAuditHeads(imagePathSuffix: "/" + UpdateBootstrap.bundleProgram)
+// Heads an earlier osmatesd logged name its program before it moved into its bundle (ADR-0260 point 21).
+let auditHeads = SystemLogAuditHeads(
+    imagePathSuffixes: ["/" + UpdateBootstrap.bundleProgram, "/" + UpdateBootstrap.earlierBundleProgram])
 // The machines of each closed file stay in the cache folder, so a start reads only the files without them.
 let trail = AuditTrail(
     store: auditStore, heads: auditHeads,
