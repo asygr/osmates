@@ -125,7 +125,7 @@ keeps its source's addresses collides with it on the network.
   given, and a throwaway run's clone starts with its source's host name.
 - Point 1 is amended by [ADR-0260](0260-one-machine-on-several-macs.md) on 2026-12-17: a clone of a machine with a TPM
   copies its state, opened with the source's key and sealed with the clone's own key and identifier, or gets a new TPM,
-  as `vm clone --tpm copy|replace`, `vm_clone`'s `tpm` or the clone sheet says, with no default. A throwaway run's
+  as `vm clone --tpm copy|replace` or `vm_clone`'s `tpm` says, with no default. A throwaway run's
   clone, a CI slot's, a GitLab job's and a trajectory batch's copy without asking, sealed the same way. A clone of a
   template or of a template's snapshot has no TPM state. Only the Mac a roaming machine is on clones it, into a machine
   that doesn't roam.

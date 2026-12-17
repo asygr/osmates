@@ -478,11 +478,13 @@ date: 2026-12-17
 15. **Key custody.**
     - **Each Mac's device keys:** a P-256 key agreement key and a P-256 signing key, and its device ID, 16 random bytes
       made with them.
-      - The official app makes them in the Secure Enclave with CryptoKit. Each key's `dataRepresentation` is a generic
-        password item of the data protection keychain, in osmatesd's own access group,
+      - The official app makes them in the Secure Enclave with CryptoKit. Both keys' `dataRepresentation`s and the
+        device ID are one generic password item of the data protection keychain, in osmatesd's own access group,
         `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, as Apple's "Storing CryptoKit Keys in the Keychain" keeps
-        one. Only a program whose profile allows that group reaches the item (TN3137), and only this Mac's Secure
-        Enclave uses the key.
+        one: service `com.osmates.OSMates.device-keys`, account the `HostIdentity` ID and ` keys`. Only a program whose
+        profile allows that group reaches the item (TN3137), and only this Mac's Secure Enclave uses the keys.
+      - The Mac's own recovery recipient is a second item beside it, account the ID and ` recovery`. Both are found by
+        their attributes, read and changed by reference, and never deleted.
       - No file holds a `dataRepresentation`: ADR-0212 rejected that, since "any process of the same user could ask the
         enclave to open it".
       - A build without osmatesd's profile keeps software keys in the login keychain with osmatesd on the item's access
@@ -492,21 +494,36 @@ date: 2026-12-17
     - **Recipients of a machine's key protector:** this Mac; the roster's Macs, while it roams; the recovery recipient
       that covers it.
     - **The recovery key.**
-      - 256 random bits, shown once to print or keep in a password manager, and kept on no Mac.
+      - 256 random bits, shown once to print or keep in a password manager, and kept on no Mac. It is shown as 56
+        characters of RFC 4648 base32 in groups of four: the 256 bits and the first 24 bits of their SHA-256, which
+        catch a mistyped character.
       - HKDF from it gives two seeds, and `DeriveKeyPair` makes a P-256 key of each: an HPKE recipient key and a
         signing key. Their public halves are the recovery recipient.
       - **A Mac's own** covers that Mac's machines that don't roam, and is optional. It is offered by Settings >
         General's Create Recovery Key…, at the first creation of a Windows machine, and at the first sealing of the
         Mac's existing machines (point 16), or at the app's next launch when that sealing ran with no app, from the
-        login job, the command line or a CI slot. The person can skip each.
+        login job, the command line or a CI slot. The person can skip each. osmatesd keeps the offer due and the
+        occasions already offered in its defaults, and its status carries the offer to the app, which shows it in the
+        library once no creator sheet is open. Making a key ends every offer.
       - **A store's** is required. `roam store add` of a new store asks for it, a new one or the Mac's own, typed since
         no Mac keeps it, and it signs roster 1. It covers the store's machines.
       - **A Mac with no key of its own** may use its store's for its machines that don't roam. When a newer roster
         names another recovery recipient, the Mac asks the person before it puts that one in its local key
         protectors: another Mac of the roster chose it.
-      - **Replacing one.** `recovery-key create` puts the new recipient in each local key protector the old one
-        covered. `recovery-key create --store <store>` signs a roster that names the new recipient, as a Mac of the
-        roster and with the new key, and puts the new recipient in every key protector of the store.
+      - **Making one.** The command line and the app make the key and show it before osmatesd keeps its recipient, so no
+        key is kept that the person never saw, whatever fails after. osmatesd keeps it in the keychain first, a failure
+        leaving the Mac as it was, then puts it in each local key protector this Mac opens, a creation's included, and
+        names the machines whose key protector it can't open or write, which keep the recipient they had. After the
+        keychain nothing fails the call. An error after the key is shown, such as a lost reply, leaves the key on
+        screen: the app's Try Again sends it again, and the command line says to keep it until another replaces it.
+      - **Whether a Mac has one** osmatesd reads from the keychain once and then keeps, set when a key is made. While
+        the keychain doesn't answer, status says unknown, which the command line takes as made, so a key is never
+        replaced without `--replace`, and which the app shows as such.
+      - **Replacing one.** `recovery-key create --replace` puts the new recipient in each local key protector this Mac
+        opens, and names the machines whose key protector it can't open or write, which keep the recipient they had. A
+        first start whose key protector lands while a key is made seals it again to the new recipient.
+        `recovery-key create --store <store>` signs a roster that names the new recipient, as a Mac of the roster and
+        with the new key, and puts the new recipient in every key protector of the store.
     - **Key epochs.**
       - A checkpoint starts a new epoch when a roster newer than the one the current epoch began under removed a Mac
         or named another recovery recipient: a new machine key, sealed to the newest roster in
@@ -520,35 +537,56 @@ date: 2026-12-17
       keeps in the Microsoft account.
 16. **The TPM's state is sealed at rest, for every Windows machine, in every edition.**
     - Each machine with a TPM has a machine key and its key protector in its bundle, `key-protector.json`. A roaming
-      machine's machine key is the one of point 14.
-    - **osmatesd is the key's custodian.** At the worker's check-in ([ADR-0005](0005-process-model.md)) it opens the key
-      protector and hands the worker `tpmKey` over XPC, in a message of its own: never in `MachineAssignment`, which the
-      worker sends back at each rejoin ([ADR-0010](0010-workers-rejoin-a-restarted-daemon.md)). libvirt keeps a TPM's
-      key in its secret store and hands it to swtpm through a descriptor the same way. The worker never touches the
-      Secure Enclave for it.
+      machine's machine key is the one of point 14. A machine started from a spec file keeps it in its TPM folder,
+      whatever that folder's name, so two spec files in one folder keep one each.
+    - The first start writes the key protector only where the bundle has none, with an exclusive rename, so two starts
+      at once keep one: the start that finds one there opens it.
+    - **The local key protector** is point 14's JWS, its protected header naming the signer by `kid` and `jwk`. Its
+      payload holds the format, 1, the machine's identifier, the recipients' `kid`s and `jwe`, whose plaintext is the
+      machine key of each epoch. Its recipients are this Mac and the recovery recipient that covers it, and this Mac
+      signs it. A Mac opens it only when it names the machine and its signer is this Mac or the recovery recipient
+      this Mac keeps. `vm authorize --recovery-key` is the one exception: the Mac that signed it may be gone, so it
+      takes any signer, and the recovery key and the check that the keys open the machine's state stand in for the
+      signature. The roaming PR adds the roster's Macs as recipients in the same format.
+    - **osmatesd is the key's custodian.** It opens the key protector before it launches the worker
+      ([ADR-0005](0005-process-model.md)), and the worker asks for `tpmKey` over XPC with `tpmKey(worker:machine:)`, a
+      message of its own: never in `MachineAssignment`, which the worker sends back at each rejoin
+      ([ADR-0010](0010-workers-rejoin-a-restarted-daemon.md)). osmatesd answers only the machine's worker, on the XPC
+      connection that checked in or rejoined as it: the pid the request names is the worker's word, and the XPC session
+      gives no peer's pid to hold it to. That stops a confused worker, not a compromised one: a worker can check in as
+      another machine and be handed its key, as it can already read that machine's bundle and run `osmates` as the
+      person, until workers are sandboxed and authenticated ([ADR-0103](0103-fuzzing-parsers-of-untrusted-data.md)). It
+      opens the key protector again for a worker that rejoined it. libvirt keeps a TPM's key in its secret store and
+      hands it to swtpm through a descriptor the same way. The worker never touches the Secure Enclave for it.
     - **The file, version 2:** a header of `OSMTPM`, a zero byte, version 2 and the file's logical name, then the nonce,
       the ciphertext and the tag of `AES.GCM` with `tpmKey`. Its associated data is the header and the machine's
       identifier, each after its length as point 14 writes them. The logical name doesn't depend on the path, so a
       snapshot's copy opens too. It is written as ADR-0051 point 4 writes it: `<name>.new`, `F_FULLFSYNC`, a rename.
+      `TPMStateFile.swift` and the `AssociatedData.swift` it seals with are inputs of the engine's revision (ADR-0093
+      point 12).
     - **The volatile state** in a suspension's and a memory snapshot's `machine.plist` is sealed the same way, its
       logical name `volatile`. The saved memory stays plain: it is the guest's RAM, which holds BitLocker's key while
       the volume is unlocked.
     - **The checks** of ADR-0051 point 5 open it first: a file that doesn't open is refused as a damaged one is.
     - **A missing state.**
-      - `config.json`'s `sealedTPM` says that the machine's TPM state is sealed and never made anew. It is set at a new
-        machine's first sealed save, by the migration before it seals a plain state, and on a bundle a move makes,
-        before its state arrives (point 8).
-      - A machine with it whose state is missing is refused with `tpmStateMissing`, never given a new TPM, so a crash
+      - `config.json`'s `sealedTPM` is true once the machine's TPM state is sealed and never made anew, and false
+        while it has a key protector and no state yet. Either is version 3. Each start sets it before any key protector
+        is made: true where a state is, which is how the migration marks a plain state before it seals it, and false
+        where none is. A creation whose installation wrote a state commits with true, and one with only a key
+        protector with false. A `--tpm copy` clone has true when its source's state came with it and false otherwise.
+        A bundle a move makes has true before its state arrives (point 8).
+      - A machine with true whose state is missing is refused with `tpmStateMissing`, never given a new TPM, so a crash
         during a move, a park that didn't finish or a lost file never makes a second TPM. Its ways out are a revert to a
-        snapshot and `vm authorize <machine> --new-tpm`.
-      - `template make`, `vm authorize --new-tpm` and a clone's `--tpm replace` clear it, since each leaves a machine
-        whose next start should make a new TPM. A machine without it gets a new TPM at a start with no state, as
+        snapshot and `vm authorize <machine> --new-tpm`. A `--tpm copy` clone of a source with true whose state is
+        missing is refused the same way.
+      - `vm authorize --new-tpm` sets false. `template make` and a clone's `--tpm replace` clear it, since neither
+        leaves a key protector. A machine with false or without it gets a new TPM at a start with no state, as
         ADR-0051 point 5 gives one.
     - **A snapshot** holds the state sealed with its epoch's key.
     - **`config.json` version 3.**
-      - A machine with `sealedTPM` or `roaming` is version 3; other machines stay version 2. `roaming` holds the store,
-        the `roamingID` and the device ID of the machine's Mac, or none while parked here. It names this Mac only once
-        `roam enable` or a move here ends.
+      - A machine with `sealedTPM`, true or false, or `roaming` is version 3; other machines stay version 2. `roaming`
+        holds the store, the `roamingID` and the device ID of the machine's Mac, or none while parked here. It names
+        this Mac only once `roam enable` or a move here ends.
       - An earlier release refuses version 3 and leaves those machines out of its library, untouched (ADR-0014 point 4,
         ADR-0094 point 9), so it never starts a sealed machine with a new TPM, reads a sealed file as damaged, or starts
         a roaming machine another Mac has. The release's text says under Changed that the Windows machines it starts,
@@ -562,12 +600,17 @@ date: 2026-12-17
     - **From version 2 to 3,** the migration: a version 2 machine is unsealed and doesn't roam. The first start of a
       Windows machine in a build with this decision writes version 3 with `sealedTPM`, then seals its plain state, the
       machine's and its snapshots', the volatile state included, and removes the plain files. A plain file found at a
-      later start is sealed then. Before it seals the Mac's first machine, the app offers the recovery key (point 15).
-      Nothing writes a plain state again.
+      later start is sealed then. When osmatesd seals the Mac's first machine, the app offers the recovery key
+      (point 15). Nothing writes a plain state again.
     - **A bundle on a Mac outside its key protector,** such as one restored from a backup or brought by Migration
-      Assistant: `vm authorize <machine> --recovery-key` adds this Mac. Without a recovery key the start fails with
-      `tpmKeyUnavailable`, whose way out is `vm authorize <machine> --new-tpm`. A roaming machine's bundle is parked
-      there instead, and `vm authorize` refuses it (point 10).
+      Assistant: `vm authorize <machine> --recovery-key` opens the key protector with the recovery key, checks that the
+      keys open the machine's state, and seals it again to this Mac and to this Mac's recovery recipient, or the one
+      that opened it while this Mac has none. The Mac it came from is no longer a recipient. Without a recovery key the
+      start fails with `tpmKeyUnavailable`, whose way out is `vm authorize <machine> --new-tpm`: it seals new keys, and
+      keeps the key protector it replaces as `key-protector.replaced.json`, the first one only. Until then the
+      snapshots' states, sealed with the old keys, don't open. A recovery key found later opens the kept one: `vm
+      authorize --recovery-key` then seals each state the old keys open again with the machine's keys, and removes the
+      kept protector. A roaming machine's bundle is parked there instead, and `vm authorize` refuses it (point 10).
     - An import from another app still brings no TPM (ADR-0117).
     - A restore counter for reverts (TCG 4.6) is not part of this decision.
 17. **Clones and templates: Copy or Replace.**
@@ -576,9 +619,10 @@ date: 2026-12-17
       machine made from a template gets a new TPM at its first start, and so does a template turned back into a
       machine; a clone of a template or of a template's snapshot never copies a TPM. `template push` never sends
       `tpm/`, and `template pull` drops the `tpm/` of an image pushed before this decision.
-    - **`vm clone` of a machine with a TPM** needs `--tpm copy` or `--tpm replace`, with no default; the app's clone
-      sheet asks each time and says what each choice keeps. `vm_clone` takes `tpm` with the same two values, required
-      for such a source.
+    - **`vm clone` of a machine with a TPM** needs `--tpm copy` or `--tpm replace`, with no default, and
+      `tpmChoiceRequired` says what each choice keeps. `vm_clone` takes `tpm` with the same two values, required for
+      such a source. The app has no clone command: it makes machines from templates in its creator
+      ([ADR-0176](0176-macos-clones-that-keep-the-machine-identifier.md)'s alternatives), and those get a new TPM.
       - **Copy:** the state is opened with the source's key and sealed with the clone's own new machine key and
         identifier, as every copy is, since the identifier is in the associated data. The clone sees every secret of
         its source's TPM, BitLocker's key and Hello's included.
@@ -589,7 +633,8 @@ date: 2026-12-17
       runs its source's system for one job and goes at its end, and no person is there to answer. A new TPM would ask
       for BitLocker's recovery key where it is on and drop Hello, which the job didn't ask for.
     - The Windows suites' clones of a base ([ADR-0055](0055-windows-suite-on-a-base-install.md) point 2,
-      [ADR-0118](0118-windows-overnight-soak-before-release.md) point 2) pass `--tpm copy`.
+      [ADR-0118](0118-windows-overnight-soak-before-release.md) point 2), the benchmark's Windows runs and the SDKs'
+      Windows samples pass `--tpm copy`. Both SDKs' `clone` take `tpm`.
     - A machine of `osmates code` and one of the creator come from a template and get a new TPM.
     - **A roaming machine** is cloned by its Mac alone, into a machine of this Mac that doesn't roam.
 18. **Finding what changed.**
@@ -722,7 +767,8 @@ date: 2026-12-17
     - **Macs:** `roam devices [--json]`, with the store's fingerprint, `roam devices approve <id>`,
       `roam devices remove <id>`, which first asks that the Mac's access key be deleted at the provider, and
       `roam join <store> [--recovery-key]`.
-    - **Every edition:** `osmates recovery-key create [--store <store>]`,
+    - **Every edition:** `osmates recovery-key create [--replace] [--store <store>]`, which needs `--replace` when the
+      Mac has a recovery key of its own or osmatesd can't tell,
       `osmates vm authorize <machine> --recovery-key|--new-tpm`, which refuses a roaming machine, and
       `osmates vm clone <machine> <name> --tpm copy|replace`.
     - A recovery key is read from standard input, or the terminal without echo, never from an argument.
@@ -735,14 +781,13 @@ date: 2026-12-17
       says that someone with the store's credential put back an older pointer, and what this Mac did about it.
     - **Settings > Roaming:** the stores, their tiers and fingerprints, the approved Macs with their fingerprints, the
       requests to join with their names, and "Checkpoint when the machine shuts down". **Settings > General:** the
-      recovery key, in every edition.
-    - **The clone sheet:** Copy or Replace for a machine with a TPM, with what each keeps.
+      recovery key, in every edition: Create Recovery Key…, or Replace Recovery Key… once the Mac has one.
     - **The Snapshots view** shows the origins `checkpoint` and `received`.
 24. **Agents.**
     - `vm_list`, `vm_info` and `vm_snapshots` give a roaming machine's `roaming`, read-only: the store, the Mac that
       has it and the sequence. `control`'s holder stays the agents' lease.
     - `vm_clone` takes `tpm` (point 17).
-    - Every roaming request, the recovery key and `vm authorize` are the person's: their `DaemonRequest`'s
+    - Every roaming request, the recovery key, its offer and `vm authorize` are the person's: their `DaemonRequest`'s
       `allowedCallers` leave out an agent's session, which gets `personOnly`, and no paired Mac's session sends them.
       No tool is added.
 25. **History.**
@@ -776,8 +821,11 @@ date: 2026-12-17
     - **Macs and keys:** `deviceNotApproved`, `rosterRollback`, `rosterUnverified`, `objectUnverified`,
       `notARecipient` and `recoveryKeyInvalid`.
     - **Kept:** `ServiceError.machineIdentifierInUse` for an identifier the library holds (point 8).
-    - In every edition, outside `roaming`: `tpmKeyUnavailable`, `tpmStateMissing`, and `tpmChoiceRequired` for a clone
-      of a machine with a TPM that names neither choice.
+    - In every edition, outside `roaming`: `tpmKeyUnavailable`, `tpmStateMissing`, `tpmChoiceRequired` for a clone
+      of a machine with a TPM that names neither choice, and `recoveryKeyRefused` for a recovery key that opens neither
+      the machine's key protector nor its state. `tpmChoiceRequired` asks an agent to call `vm_clone` again with the
+      same arguments and `tpm`, never a call of its own that would drop them, and the command line's `--force` for a
+      fragmented disk keeps the `--tpm` given.
 27. **Measurements.** This decision is accepted once main implements it and these results are recorded here.
     1. **Providers:** the write probe, its race included, on Amazon S3, R2, Tigris, Scaleway, OVHcloud, IDrive e2,
        Wasabi, Hetzner, Storj, Backblaze B2, DigitalOcean Spaces, Google Cloud Storage's S3 endpoint and MinIO AIStor.
