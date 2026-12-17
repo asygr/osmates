@@ -49,7 +49,8 @@ date: 2026-12-17
 10. **Snapshots** are a list of their screens. A row has the picture, the name, when it was taken, what it holds besides
     the disk, what took it where the person didn't, a pin when it is kept and its size. The chosen row has Revert…, as
     the inspector does. Sort is a menu. Return renames, Space shows Quick Look, Delete asks, ⌘C copies the name, and
-    the row's menu has every action, Keep included.
+    the row's menu has every action, Keep included. A `List` of 200 snapshots sorts again in 30 to 68 ms on an M4 Pro,
+    where the SwiftUI `Table` that `ListingTable` replaced took up to 745 ms.
 11. **Connecting an app** says what it does in a sentence first. The exact change to the app's settings is behind a
     disclosure.
 12. **Network Activity** lists traffic by where it went, newest first. A refused destination has Allow in its own row.
