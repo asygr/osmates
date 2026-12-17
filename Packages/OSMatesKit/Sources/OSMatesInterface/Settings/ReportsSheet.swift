@@ -4,8 +4,9 @@ import OSMatesPresentation
 import SwiftUI
 
 public struct ReportsSheet: View {
-    public static let minimumSize = CGSize(width: 600, height: 360)
-    public static let idealSize = CGSize(width: 760, height: 480)
+    // Two columns a person reads in, so it keeps a size of its own instead of its content's.
+    private static let minimumSize = CGSize(width: 600, height: 360)
+    private static let idealSize = CGSize(width: 760, height: 480)
 
     @Environment(ReportsModel.self) private var reports
     @Environment(\.dismiss) private var dismiss
@@ -23,7 +24,7 @@ public struct ReportsSheet: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
+        Group {
             if let failure = reports.listingFailure {
                 ContentUnavailableView {
                     Label {
@@ -42,6 +43,7 @@ public struct ReportsSheet: View {
                     .accessibilityIdentifier("reports.tryAgain")
                 }
                 .accessibilityIdentifier("reports.failure")
+                .safeAreaBar(edge: .bottom) { done }
             } else if reports.waitingRows.isEmpty && reports.sentRows.isEmpty {
                 ContentUnavailableView {
                     Label {
@@ -53,6 +55,7 @@ public struct ReportsSheet: View {
                     Text("Reports appear here before and after OSMates sends them.", bundle: .module)
                 }
                 .accessibilityIdentifier("reports.empty")
+                .safeAreaBar(edge: .bottom) { done }
             } else {
                 NavigationSplitView {
                     List(selection: $selection) {
@@ -65,32 +68,10 @@ public struct ReportsSheet: View {
                     .accessibilityLabel(Text("Reports", bundle: .module))
                     .accessibilityIdentifier("reports.list")
                 } detail: {
-                    if let selected {
-                        ReportTextView(json: selected.json, finder: finder)
-                            .focusedSceneValue(\.find, FindAction { finder.showFindBar() })
-                    } else {
-                        ContentUnavailableView {
-                            Label {
-                                Text("No Report Selected", bundle: .module)
-                            } icon: {
-                                Image(systemName: "doc.text")
-                            }
-                        }
-                    }
+                    detail
+                        .safeAreaBar(edge: .bottom) { done }
                 }
             }
-            Divider()
-            HStack {
-                Spacer()
-                Button {
-                    dismiss()
-                } label: {
-                    Text("Done", bundle: .module)
-                }
-                .keyboardShortcut(.defaultAction)
-                .accessibilityIdentifier("reports.done")
-            }
-            .padding()
         }
         .frame(
             minWidth: Self.minimumSize.width, idealWidth: Self.idealSize.width, minHeight: Self.minimumSize.height,
@@ -101,6 +82,35 @@ public struct ReportsSheet: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("reports.sheet")
         .task { await reports.reload() }
+    }
+
+    @ViewBuilder private var detail: some View {
+        if let selected {
+            ReportTextView(json: selected.json, finder: finder)
+                .focusedSceneValue(\.find, FindAction { finder.showFindBar() })
+        } else {
+            ContentUnavailableView {
+                Label {
+                    Text("No Report Selected", bundle: .module)
+                } icon: {
+                    Image(systemName: "doc.text")
+                }
+            }
+        }
+    }
+
+    private var done: some View {
+        ActionBar {
+            Button {
+                dismiss()
+            } label: {
+                Text("Done", bundle: .module)
+            }
+            .buttonStyle(.glassProminent)
+            .keyboardShortcut(.defaultAction)
+            .accessibilityIdentifier("reports.done")
+        }
+        .padding(.top, 8)
     }
 
     @ViewBuilder

@@ -4,9 +4,6 @@ import SwiftUI
 
 // Pair a Mac…: the code is typed here, never shown, as the person reads it on the other Mac (ADR-0151 point 4).
 public struct PairingSheet: View {
-    public static let minimumWidth: CGFloat = 380
-    public static let idealWidth: CGFloat = 440
-
     @Environment(PairingModel.self) private var pairing
     @Environment(\.dismiss) private var dismiss
     @State private var code = ""
@@ -16,27 +13,19 @@ public struct PairingSheet: View {
     public init() {}
 
     public var body: some View {
-        VStack(spacing: 0) {
-            Form {
-                Section {
-                    content
-                } header: {
-                    Text("Pair a Mac", bundle: .module)
-                }
-                if let failure = pairing.failure {
-                    Section {
-                        ExplanationView(Explanation(failure))
-                            .accessibilityIdentifier("pairing.failure")
-                    }
-                }
+        SheetPage(width: SheetWidth.narrow) {
+            content
+            if let failure = pairing.failure {
+                ExplanationView(Explanation(failure))
+                    .accessibilityIdentifier("pairing.failure")
             }
-            .formStyle(.grouped)
-            Divider()
+        } leading: {
+            if isTyping {
+                WaitingSpinner(label: String(localized: "Checking the Code", bundle: .module))
+            }
+        } buttons: {
             buttons
-                .padding()
         }
-        .frame(minWidth: Self.minimumWidth, idealWidth: Self.idealWidth)
-        .presentationSizing(.fitted)
         // Done is the default once it ended; Cancel answers Escape before.
         .onExitCommand(perform: isDone ? { dismiss() } : nil)
         .accessibilityElement(children: .contain)
@@ -46,95 +35,98 @@ public struct PairingSheet: View {
     @ViewBuilder private var content: some View {
         switch pairing.host {
         case .opening?, nil:
-            HStack(spacing: 8) {
-                ProgressView()
-                    .controlSize(.small)
-                Text("Opening the pairing window…", bundle: .module)
-            }
-            .accessibilityElement(children: .combine)
+            title()
+            WaitingLine(String(localized: "Opening the pairing window…", bundle: .module))
         case .waiting(let until)?:
-            Text("On the other Mac, choose Connect to a Mac… in Settings > Remote and pick this Mac.", bundle: .module)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("pairing.waiting")
+            title(
+                String(
+                    localized: "On the other Mac, choose Connect to a Mac… in Settings > Remote and pick this Mac.",
+                    bundle: .module)
+            )
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("pairing.waiting")
             if let until {
-                Text(
-                    "This Mac waits until \(until.formatted(date: .omitted, time: .shortened)).", bundle: .module)
+                FormDetail(
+                    String(
+                        localized: "This Mac waits until \(until.formatted(date: .omitted, time: .shortened)).",
+                        bundle: .module))
             }
         case .asking(let name, let fingerprint, let left, let wrong)?:
-            Text("Type the code “\(name)” shows.", bundle: .module)
-            LabeledContent {
-                Text(verbatim: fingerprint.short)
-                    .font(.body.monospaced())
-                    .foregroundStyle(.primary)
-                    .textSelection(.enabled)
-            } label: {
-                Text("Its Key", bundle: .module)
-                Text("The other Mac shows this Mac’s key beside the code.", bundle: .module)
-                    .foregroundStyle(.primary)
-            }
-            TextField(text: $code, prompt: Text("6 digits", bundle: .module)) {
-                Text("Code", bundle: .module)
-            }
-            .monospacedDigit()
-            .focused($codeFocused)
-            .onSubmit(type)
-            .onAppear { codeFocused = true }
-            .accessibilityIdentifier("pairing.code")
-            if wrong {
-                Label {
-                    Text("That isn’t the code. ^[\(left) try](inflect: true) left.", bundle: .module)
-                } icon: {
-                    Image(systemName: "xmark.octagon.fill")
-                        .symbolRenderingMode(.multicolor)
-                        .accessibilityHidden(true)
+            title(String(localized: "Type the code “\(name)” shows.", bundle: .module))
+            Form {
+                LabeledContent {
+                    ValueStack {
+                        TextField(text: $code, prompt: Text("6 digits", bundle: .module)) {
+                            Text("Code", bundle: .module)
+                        }
+                        .labelsHidden()
+                        .monospacedDigit()
+                        .focused($codeFocused)
+                        .onSubmit(type)
+                        .onAppear { codeFocused = true }
+                        .accessibilityIdentifier("pairing.code")
+                        if wrong {
+                            ProblemLabel(
+                                String(
+                                    AttributedString(
+                                        localized: "That isn’t the code. ^[\(left) try](inflect: true) left.",
+                                        bundle: .module
+                                    ).characters),
+                                severity: .error
+                            )
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("pairing.wrong")
+                        }
+                    }
+                } label: {
+                    Text("Code", bundle: .module)
                 }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("pairing.wrong")
             }
+            .dialogForm()
+            PairingKeyNote(key: fingerprint.short, mac: name)
         case .paired(let mac)?:
-            Label {
-                Text("Paired with “\(mac.name)”. Confirm on it that this Mac said so.", bundle: .module)
-            } icon: {
-                Image(systemName: "checkmark.circle")
-            }
+            title(
+                String(
+                    localized: "Paired with “\(mac.name)”. Confirm on it that this Mac said so.", bundle: .module)
+            )
+            .accessibilityElement(children: .combine)
             .accessibilityIdentifier("pairing.paired")
         case .ended(let end)?:
+            title()
             Warning(Text(verbatim: end.reason))
                 .accessibilityIdentifier("pairing.ended")
         }
     }
 
-    private var buttons: some View {
-        HStack {
-            if isTyping {
-                ProgressView()
-                    .controlSize(.small)
-                    .accessibilityLabel(Text("Checking the Code", bundle: .module))
+    private func title(_ lead: String? = nil) -> PageTitle {
+        PageTitle(title: String(localized: "Pair a Mac", bundle: .module), lead: lead, font: .title2)
+    }
+
+    @ViewBuilder private var buttons: some View {
+        if isDone {
+            Button {
+                dismiss()
+            } label: {
+                Text("Done", bundle: .module)
             }
-            Spacer()
-            if isDone {
-                Button {
-                    dismiss()
-                } label: {
-                    Text("Done", bundle: .module)
+            .buttonStyle(.glassProminent)
+            .keyboardShortcut(.defaultAction)
+            .accessibilityIdentifier("pairing.close")
+        } else {
+            Button(role: .cancel) {
+                dismiss()
+            } label: {
+                Text("Cancel", bundle: .module)
+            }
+            .keyboardShortcut(.cancelAction)
+            .accessibilityIdentifier("pairing.close")
+            if case .asking? = pairing.host {
+                Button(action: type) {
+                    Text("Pair", bundle: .module)
                 }
-                .keyboardShortcut(.defaultAction)
-                .accessibilityIdentifier("pairing.close")
-            } else {
-                Button(role: .cancel) {
-                    dismiss()
-                } label: {
-                    Text("Cancel", bundle: .module)
-                }
-                .keyboardShortcut(.cancelAction)
-                .accessibilityIdentifier("pairing.close")
-                if case .asking? = pairing.host {
-                    Button(action: type) {
-                        Text("Pair", bundle: .module)
-                    }
-                    .disabled(PairingCode.typed(code) == nil || isTyping)
-                    .accessibilityIdentifier("pairing.submit")
-                }
+                .buttonStyle(.glassProminent)
+                .disabled(PairingCode.typed(code) == nil || isTyping)
+                .accessibilityIdentifier("pairing.submit")
             }
         }
     }
@@ -155,5 +147,19 @@ public struct PairingSheet: View {
             code = ""
             isTyping = false
         }
+    }
+}
+
+// The key to compare on both Macs, under the code each shows or takes.
+struct PairingKeyNote: View {
+    let key: String
+    let mac: String
+
+    var body: some View {
+        Text("Its key is \(key). “\(mac)” shows this Mac’s key beside the code.", bundle: .module)
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .textSelection(.enabled)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }

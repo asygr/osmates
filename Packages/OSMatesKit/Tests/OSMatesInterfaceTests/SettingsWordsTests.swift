@@ -69,7 +69,7 @@ import Testing
         let actions: [AccountModel.Failure.Action] = [.signIn, .signOut, .removeMac, .refresh, .importFile]
         let problems: [AccountProblem] = [.unreachable(since: day), .keychainUnavailable, .revokeFailed]
         let macs = [FakeAccountService.thisMac, FakeAccountService.otherMac, held, unplaced]
-        return actions.map(AccountWords.failure) + [[], ["Acme"], ["Acme", "Lab"]].map(AccountWords.signedIn)
+        return actions.map(AccountWords.failure) + [["Acme"], ["Acme", "Lab"]].map(AccountWords.seats)
             + problems.flatMap {
                 [AccountWords.problem($0, holdsUntil: day), AccountWords.problem($0, holdsUntil: nil)]
             }
@@ -80,11 +80,16 @@ import Testing
                     AccountWords.remove($0),
                 ]
             }
-            + [AccountWords.thisMac(FakeAccountService.signedIn, heldUntil: day), AccountWords.macsFooter(limit: 3)]
             + [
-                AccountWords.signOut(email: "ada@example.com", heldUntil: day),
-                AccountWords.signOut(email: nil, heldUntil: nil),
+                AccountWords.thisMac(FakeAccountService.signedIn, heldUntil: day),
+                AccountWords.macsInUse(FakeAccountService.signedIn),
+            ].compactMap(\.self)
+            + [AccountWords.macsLead(limit: 3), AccountWords.macsLead(limit: nil), AccountWords.macsNote]
+            + [
+                AccountWords.signOutQuestion(email: "ada@example.com"), AccountWords.signOutQuestion(email: nil),
+                AccountWords.signOut(heldUntil: day), AccountWords.signOut(heldUntil: nil),
             ]
+            + [Edition.pro, .team].map { EditionWords.keepsOffline($0, until: day) }
             + [AccountWords.alsoRemove(FakeAccountService.signedIn, heldUntil: day), AccountWords.held(until: day)]
             + [AccountWords.signedOut(activatedUntil: day), AccountWords.signedOut(activatedUntil: nil)]
             + [true, false].map(AccountWords.confirmedThrough)
@@ -177,23 +182,20 @@ import Testing
     // Who signed in and the teams whose seat gives Team, this Mac among the account's places, and each Mac's row.
     @Test func theAccountSaysWhoAndWhichMacs() {
         let day = EditionWords.day(Self.day)
-        #expect(AccountWords.signedIn(teams: []) == "Signed in")
-        #expect(AccountWords.signedIn(teams: ["Acme"]) == "A seat in “Acme”")
-        #expect(AccountWords.signedIn(teams: ["Acme", "Lab"]) == "Seats in “Acme” and “Lab”")
+        #expect(AccountWords.seats(in: ["Acme"]) == "A seat in “Acme”")
+        #expect(AccountWords.seats(in: ["Acme", "Lab"]) == "Seats in “Acme” and “Lab”")
 
         let status = FakeAccountService.signedIn
-        #expect(AccountWords.thisMac(status, heldUntil: nil) == "2 of 3 Macs in use.")
+        #expect(AccountWords.macsInUse(status) == "2 of 3 in use")
+        #expect(AccountWords.thisMac(status, heldUntil: nil) == nil)
         #expect(
-            AccountWords.thisMac(status, heldUntil: Self.day)
-                == "2 of 3 Macs in use. Activated without internet until \(day).")
+            AccountWords.thisMac(status, heldUntil: Self.day) == "Activated without internet until \(day).")
         var placeless = status
         placeless.thisMac = nil
-        placeless.macsInUse = 3
         #expect(
-            AccountWords.thisMac(placeless, heldUntil: nil) == "Holds none of the account’s places. 3 of 3 Macs in use."
-        )
+            AccountWords.thisMac(placeless, heldUntil: nil) == "This Mac holds none of the account’s places.")
         placeless.macsInUse = nil
-        #expect(AccountWords.thisMac(placeless, heldUntil: nil) == "Holds none of the account’s places.")
+        #expect(AccountWords.macsInUse(placeless) == nil)
 
         #expect(AccountWords.mac(FakeAccountService.thisMac, heldUntil: nil) == "This Mac.")
         let seen = EditionWords.day(Date(timeIntervalSince1970: 1_799_000_000))
@@ -202,7 +204,7 @@ import Testing
             AccountWords.mac(Self.held, heldUntil: Self.day)
                 == "Last seen \(day). Activated without internet until \(day).")
         #expect(AccountWords.mac(Self.unplaced, heldUntil: nil) == "Holds none of the account’s places.")
-        #expect(AccountWords.macsFooter(limit: 3).hasPrefix("The account’s plan runs on up to 3 Macs."))
+        #expect(AccountWords.macsLead(limit: 3) == "The account’s plan runs on up to 3 Macs.")
     }
 
     // Signed out on an activation file, the pane says until when, and that nothing confirms the file again.
@@ -270,19 +272,17 @@ import Testing
     // Signing out keeps the plan an activation file holds; removing this Mac is off while it holds the place.
     @Test func signingOutSaysWhatThisMacKeeps() {
         let day = EditionWords.day(Self.day)
+        #expect(AccountWords.signOutQuestion(email: "ada@example.com") == "Sign Out of ada@example.com?")
         #expect(
-            AccountWords.signOut(email: "ada@example.com", heldUntil: nil)
-                == "This Mac signs out of ada@example.com. It runs OSMates Free until it signs in again, and machines that run keep running."
-        )
+            AccountWords.signOut(heldUntil: nil) == "This Mac runs OSMates Free until it signs in again.")
         #expect(
-            AccountWords.signOut(email: nil, heldUntil: Self.day)
-                == "This Mac signs out of its account. Its activation file keeps its plan until \(day).")
+            AccountWords.signOut(heldUntil: Self.day) == "Its activation file keeps its plan until \(day).")
         #expect(
             AccountWords.alsoRemove(FakeAccountService.signedIn, heldUntil: Self.day)
                 == "Its activation file keeps its place until \(day).")
         #expect(
             AccountWords.alsoRemove(FakeAccountService.signedIn, heldUntil: nil)
-                == "Its place on the account is free for another Mac.")
+                == "Its place is then free for another Mac.")
         var placeless = FakeAccountService.signedIn
         placeless.thisMac = nil
         #expect(AccountWords.alsoRemove(placeless, heldUntil: nil) == "This Mac holds none of the account’s places.")

@@ -5,8 +5,6 @@ import UniformTypeIdentifiers
 
 // The machine ID to make a file for on the account's page, and the import, which osmatesd checks (ADR-0164 point 18).
 struct ActivateWithoutInternetSheet: View {
-    static let minimumWidth: CGFloat = 400
-    static let idealWidth: CGFloat = 480
     // The account's page names it osmates-offline-<12 hex digits>.jwt.
     static let activationFile = UTType(filenameExtension: "jwt", conformingTo: .data) ?? .data
 
@@ -15,14 +13,23 @@ struct ActivateWithoutInternetSheet: View {
     @State private var choosesFile = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            Form {
-                Section {
-                    Text(verbatim: AccountWords.activationSteps(account.status))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("settings.account.activate.steps")
-                    if let machineID = account.status?.machineID {
-                        LabeledContent {
+        SheetPage {
+            PageTitle(
+                title: String(localized: "Activate Without Internet", bundle: .module),
+                lead: String(localized: "With a file your account makes for this Mac.", bundle: .module),
+                font: .title2)
+            Text(verbatim: AccountWords.activationSteps(account.status))
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("settings.account.activate.steps")
+            if let machineID = account.status?.machineID {
+                Form {
+                    LabeledContent {
+                        ValueStack {
+                            Text(verbatim: AccountWords.lines(of: machineID))
+                                .monospaced()
+                                .textSelection(.enabled)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("settings.account.machineID")
                             Button {
                                 copyToPasteboard(machineID)
                             } label: {
@@ -30,55 +37,40 @@ struct ActivateWithoutInternetSheet: View {
                             }
                             .help(Text(verbatim: AccountWords.copyMachineIDHelp(account.status)))
                             .accessibilityIdentifier("settings.account.machineID.copy")
-                        } label: {
-                            Text("Machine ID", bundle: .module)
-                            Text(verbatim: AccountWords.lines(of: machineID))
-                                .font(.body.monospaced())
-                                .foregroundStyle(.primary)
-                                .textSelection(.enabled)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .accessibilityIdentifier("settings.account.machineID")
                         }
+                    } label: {
+                        Text("Machine ID", bundle: .module)
                     }
-                } header: {
-                    Text("Activate Without Internet", bundle: .module)
-                } footer: {
-                    Text(
+                }
+                .dialogForm()
+            }
+            FormDetail(
+                String(
+                    localized:
                         "The machine ID is derived from this Mac’s hardware UUID, which never leaves the Mac. The file holds this Mac’s plan, and its place on the account, until the day it names.",
-                        bundle: .module
-                    )
-                    .foregroundStyle(.primary)
-                }
+                    bundle: .module))
+        } leading: {
+            if account.isBusy {
+                WaitingSpinner(label: String(localized: "Importing the Activation File", bundle: .module))
             }
-            .formStyle(.grouped)
-            Divider()
-            HStack {
-                if account.isBusy {
-                    ProgressView()
-                        .controlSize(.small)
-                        .accessibilityLabel(Text("Importing the Activation File", bundle: .module))
-                }
-                Spacer()
-                Button(role: .cancel) {
-                    dismiss()
-                } label: {
-                    Text("Cancel", bundle: .module)
-                }
-                .keyboardShortcut(.cancelAction)
-                .accessibilityIdentifier("settings.account.activate.cancel")
-                Button {
-                    choosesFile = true
-                } label: {
-                    Text("Import Activation File…", bundle: .module)
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(account.isBusy)
-                .accessibilityIdentifier("settings.account.activate.import")
+        } buttons: {
+            Button(role: .cancel) {
+                dismiss()
+            } label: {
+                Text("Cancel", bundle: .module)
             }
-            .padding()
+            .keyboardShortcut(.cancelAction)
+            .accessibilityIdentifier("settings.account.activate.cancel")
+            Button {
+                choosesFile = true
+            } label: {
+                Text("Import Activation File…", bundle: .module)
+            }
+            .buttonStyle(.glassProminent)
+            .keyboardShortcut(.defaultAction)
+            .disabled(account.isBusy)
+            .accessibilityIdentifier("settings.account.activate.import")
         }
-        .frame(minWidth: Self.minimumWidth, idealWidth: Self.idealWidth)
-        .presentationSizing(.fitted)
         .fileImporter(isPresented: $choosesFile, allowedContentTypes: [Self.activationFile]) { result in
             guard case .success(let file) = result else { return }
             Task {
