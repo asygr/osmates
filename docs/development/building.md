@@ -139,6 +139,9 @@ that it can carry a profile. It gets one in every release, on either channel
   `D7HJ5TFYCU.com.osmates.OSMates.Daemon`, and no iCloud entitlement.
 - macOS refuses to launch a program that claims an access group no profile allows, so leave both settings as they are
   in any other build.
+- `Contents/Helpers/osmatesd` is `OSMatesDaemonLauncher`, a C program with the same bundle ID that `execv`s
+  `osmatesd.app`'s program beside it. The LaunchAgents of builds before osmatesd's bundle name it until the app
+  registers them again.
 
 The app gets a profile only in the official app's release
 ([ADR-0212](../adr/0212-account-sign-in-and-entitlements.md)):

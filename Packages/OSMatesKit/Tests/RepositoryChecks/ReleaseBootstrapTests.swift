@@ -2,14 +2,18 @@ import Foundation
 import Testing
 
 // scripts/release/release.sh checks that the release carries the LaunchAgents update-bootstrap.json names, each with its
-// program signed as osmatesd requires (ADR-0093 point 4).
+// program signed as osmatesd requires, and the program that earlier releases' osmatesd agents name (ADR-0093 point 4,
+// ADR-0260 point 21).
 @Suite(.timeLimit(.minutes(1))) struct ReleaseBootstrapTests {
     static let agents = [
         "OSMatesDaemon/com.osmates.OSMates.Daemon.plist", "OSMatesDaemon/com.osmates.OSMates.Login.plist",
         "OSMatesRemoteHelper/com.osmates.OSMates.Remote.plist",
     ]
     static let daemon = "osmatesd.app/Contents/MacOS/osmatesd"
-    static let programs = [daemon: "com.osmates.OSMates.Daemon", "osmates-remoted": "com.osmates.OSMates.Remote"]
+    static let programs = [
+        daemon: "com.osmates.OSMates.Daemon", "osmatesd": "com.osmates.OSMates.Daemon",
+        "osmates-remoted": "com.osmates.OSMates.Remote",
+    ]
 
     // The repository's property lists in a release folder's app, and a small program for each, signed ad hoc.
     static func app(signing identifiers: [String: String] = programs, leavingOut agent: String? = nil) throws -> URL {
@@ -126,6 +130,33 @@ import Testing
         #expect(
             outcome.error.contains(
                 "com.osmates.OSMates.Remote.plist names Contents/Helpers/osmates-remoted, which the app does not carry"),
+            "\(outcome.error)")
+    }
+
+    // launchd runs the agent of a build before osmatesd's bundle only from the earlier path, and only a program signed as
+    // osmatesd, which its launch constraint names.
+    @Test func refusesAnAppWithoutOsmatesdsEarlierProgram() throws {
+        let folder = try Self.app(signing: Self.programs.filter { $0.key != "osmatesd" })
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let outcome = try Self.check(folder)
+        #expect(outcome.status == 1, "\(outcome.error)")
+        #expect(
+            outcome.error.contains(
+                "the app does not carry Contents/Helpers/osmatesd, which agents that a build before osmatesd's bundle"
+                    + " registered name"),
+            "\(outcome.error)")
+    }
+
+    @Test func refusesAnEarlierProgramSignedAsAnotherProgram() throws {
+        var programs = Self.programs
+        programs["osmatesd"] = "com.osmates.OSMates.Remote"
+        let folder = try Self.app(signing: programs)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let outcome = try Self.check(folder)
+        #expect(outcome.status == 1, "\(outcome.error)")
+        #expect(
+            outcome.error.contains(
+                "Contents/Helpers/osmatesd is signed as 'com.osmates.OSMates.Remote', not com.osmates.OSMates.Daemon"),
             "\(outcome.error)")
     }
 

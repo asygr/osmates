@@ -41,8 +41,9 @@ import Testing
         #expect(layout.resources.path == app.resolvingSymlinksInPath().appending(path: "Contents/Resources").path)
     }
 
-    // v0.7.0-beta.1's osmatesd was Contents/Helpers/osmatesd, which its LaunchAgent and login job name. Both programs
-    // read the same app, and the agents of this build name the program in its bundle (ADR-0260 point 21).
+    // v0.7.0-beta.1's osmatesd was Contents/Helpers/osmatesd, which its LaunchAgent and login job name and where this
+    // build keeps the launcher of osmatesd's program. Both paths read the same app, and the agents of this build name
+    // the program in its bundle (ADR-0260 point 21).
     @Test func readsTheSameAppAsTheEarlierProgram() {
         let earlier = Self.app.appending(path: UpdateBootstrap.earlierBundleProgram)
         #expect(AppSignature.launchPath(executable: earlier).path == Self.app.path)

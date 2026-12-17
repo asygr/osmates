@@ -38,6 +38,9 @@ GROUPS_ENTITLEMENT=keychain-access-groups
 DAEMON_GROUPS='["D7HJ5TFYCU.com.osmates.OSMates.Daemon"]'
 DAEMON_BUNDLE=Helpers/osmatesd.app
 DAEMON_PROGRAM=$DAEMON_BUNDLE/Contents/MacOS/osmatesd
+# osmatesd's program before its bundle, which agents that an earlier build registered still name: a program signed as
+# osmatesd, as launchd requires of the job, that runs osmatesd's (ADR-0260 point 21).
+DAEMON_LAUNCHER=Helpers/osmatesd
 # The template osmatesd copies into a launcher for each of a guest's apps, signing the copy ad hoc with the template's
 # entitlements (ADR-0249 point 12).
 LAUNCHER_TEMPLATE="Helpers/OSMates App.app"
@@ -104,8 +107,8 @@ WINDOWS_AGENT_GUIDE=$GUIDES/windows-guest-agent
 DOCS_REPOSITORY=osmates/docs
 # What the archive and the notes read, which a release takes from the commit alone; other files at the root are left
 # alone. The code inputs are what a soak's record vouches for; the soak never runs the release scripts (ADR-0118).
-CODE_INPUTS=(OSMates OSMatesWorker OSMatesDaemon OSMatesCLI OSMatesRemoteHelper OSMatesAppLauncher OSMatesSBOMTool Icon
-    OSMates.xcodeproj Packages osmates-agent Configs scripts ThirdParty ':(exclude)scripts/release')
+CODE_INPUTS=(OSMates OSMatesWorker OSMatesDaemon OSMatesDaemonLauncher OSMatesCLI OSMatesRemoteHelper OSMatesAppLauncher
+    OSMatesSBOMTool Icon OSMates.xcodeproj Packages osmates-agent Configs scripts ThirdParty ':(exclude)scripts/release')
 BUILD_INPUTS=("${CODE_INPUTS[@]}" docs/releases)
 # The official app's private package, which only the official build's checkout has (ADR-0164). A build with it keeps
 # derived data of its own, as Xcode keeps a package graph per folder.
@@ -988,6 +991,26 @@ check_launcher_template() {
     done
 }
 
+# osmatesd's launcher runs arm64e alone, as the helpers do, loads the system's libraries alone, and claims Enhanced
+# Security's entitlements alone, since no profile goes with a program outside a bundle (ADR-0181, ADR-0260 point 21).
+check_daemon_launcher() {
+    local program="$1/Contents/$DAEMON_LAUNCHER" found others
+    found="$(architectures_of "$program")" || die "$program is not a program lipo reads"
+    [[ "$found" == arm64e ]] || die "$DAEMON_LAUNCHER's slices are ${found:-none}, not arm64e (ADR-0181)"
+    found="$(rpaths_of "$program" arm64e | tr '\n' ' ' | sed 's/ $//')"
+    [[ -z "$found" ]] || die "$DAEMON_LAUNCHER has the rpaths $found, though it loads no framework"
+    others="$(libraries_of "$program" arm64e | grep -v -e '^/System/' -e '^/usr/lib/' || true)"
+    [[ -z "$others" ]] || die "$DAEMON_LAUNCHER loads $(head -1 <<<"$others"), outside the system"
+    [[ -z "$DRY_RUN" ]] || return 0
+    check_hardened_process "$program"
+    others="$(entitlements_of "$program" arm64e |
+        jq -r --argjson want "$ENHANCED_SECURITY" 'keys - ($want | keys) | .[]')" ||
+        die "$DAEMON_LAUNCHER's arm64e slice has entitlements jq cannot read"
+    [[ -z "$others" ]] ||
+        die "$DAEMON_LAUNCHER claims $(tr '\n' ' ' <<<"$others" | sed 's/ $//') beyond Enhanced Security's, which no" \
+            "profile allows a program outside a bundle (ADR-0260 point 21)"
+}
+
 # macOS confines each of the render server's programs by its own signature: one without the entitlement starts
 # unconfined, and one that claims anything beside com.apple.security.inherit does not start (ADR-0254). Each of the 16
 # slots has a container of its own, which the server it starts inherits (ADR-0255).
@@ -1067,7 +1090,8 @@ check_debug_switches() {
 }
 
 # The LaunchAgents of the update's bootstrap as update-bootstrap.json has them, each program signed with the identifier
-# osmatesd requires of it, which every later release keeps (ADR-0093 point 4).
+# osmatesd requires of it, which every later release keeps, and the program that the earlier releases' osmatesd agents
+# name (ADR-0093 point 4, ADR-0260 point 21).
 check_bootstrap() {
     local app="$1" fixture="$ROOT/Packages/OSMatesKit/Tests/OSMatesXPCTests/Fixtures/update-bootstrap.json"
     local folder entry agent plist label program identifier signed
@@ -1085,6 +1109,14 @@ check_bootstrap() {
         signed="$(codesign -dv "$app/$program" 2>&1 | sed -n 's/^Identifier=//p')"
         [[ "$signed" == "$identifier" ]] || die "$program is signed as '$signed', not $identifier"
     done
+    program="$(jq -r .launchAgent.earlierBundleProgram "$fixture")"
+    identifier="$(jq -r .launchAgent.signingIdentifiers.daemon "$fixture")"
+    [[ -f "$app/$program" && -x "$app/$program" ]] ||
+        die "the app does not carry $program, which agents that a build before osmatesd's bundle registered name" \
+            "(ADR-0260 point 21)"
+    signed="$(codesign -dv "$app/$program" 2>&1 | sed -n 's/^Identifier=//p')"
+    [[ "$signed" == "$identifier" ]] ||
+        die "$program is signed as '$signed', not $identifier, so launchd would not run it for osmatesd's agents"
 }
 
 # Sparkle's key, which only a release's build carries, its checks, and the one feed of both channels (ADR-0083,
@@ -1123,6 +1155,7 @@ verify_app() {
     check_shared_framework "$app"
     [[ -n "$DRY_RUN" ]] || check_profiles "$app"
     check_launcher_template "$app"
+    check_daemon_launcher "$app"
     [[ -n "$DRY_RUN" ]] || check_render_server "$app"
     check_reports_reach "$app"
     check_remote_reach "$app"

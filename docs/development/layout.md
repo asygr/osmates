@@ -16,6 +16,7 @@ Find the app targets, shared modules, tests and supporting files here. Use [Wher
 | `OSMatesWorker/` | the worker app; one instance runs one machine |
 | `OSMatesAppLauncher/` | `OSMates App.app`, the template osmatesd copies into a launcher for each app of a Windows machine |
 | `OSMatesDaemon/` | `osmatesd`, the per-user LaunchAgent, built as `Contents/Helpers/osmatesd.app`, and the login job's property list |
+| `OSMatesDaemonLauncher/` | `Contents/Helpers/osmatesd`, a C program that runs osmatesd's for the LaunchAgents of builds before osmatesd's bundle |
 | `OSMatesCLI/` | `osmates`, the command-line tool |
 | `OSMatesRemoteHelper/` | `osmates-remoted`, Remote's helper, which serves MCP over HTTP on loopback port 7330 while Local is on, and its LaunchAgent's property list |
 | `OSMatesSBOMTool/` | `osmates-sbom`, the build tool that writes the SPDX document of the app and of a release |

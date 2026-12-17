@@ -139,7 +139,8 @@ committed_of() {
 for file in OSMates/OSMates.entitlements OSMates/OSMatesOfficial.entitlements OSMatesDaemon/OSMatesDaemon.entitlements \
     OSMatesDaemon/OSMatesDaemonRelease.entitlements OSMatesCLI/OSMatesCLI.entitlements \
     OSMatesRemoteHelper/OSMatesRemoteHelper.entitlements OSMatesWorker/OSMatesWorker.entitlements \
-    OSMatesWorker/OSMatesWorkerWithoutUSB.entitlements OSMatesAppLauncher/OSMatesAppLauncher.entitlements; do
+    OSMatesWorker/OSMatesWorkerWithoutUSB.entitlements OSMatesAppLauncher/OSMatesAppLauncher.entitlements \
+    OSMatesDaemonLauncher/OSMatesDaemonLauncher.entitlements; do
     takes "" "" committed_of "$file"
 done
 # The app's file is a setting's, OSMates/OSMates.entitlements but in the official app's archive (ADR-0212), and so are
@@ -147,7 +148,8 @@ done
 # access group a release's archive alone claims (ADR-0260 point 21).
 for file in '"$(OSMATES_APP_ENTITLEMENTS)"' '"$(OSMATES_DAEMON_ENTITLEMENTS)"' \
     OSMatesCLI/OSMatesCLI.entitlements OSMatesRemoteHelper/OSMatesRemoteHelper.entitlements \
-    '"$(OSMATES_WORKER_ENTITLEMENTS)"' OSMatesAppLauncher/OSMatesAppLauncher.entitlements; do
+    '"$(OSMATES_WORKER_ENTITLEMENTS)"' OSMatesAppLauncher/OSMatesAppLauncher.entitlements \
+    OSMatesDaemonLauncher/OSMatesDaemonLauncher.entitlements; do
     [[ "$(grep -cF "CODE_SIGN_ENTITLEMENTS = $file;" "$ROOT/OSMates.xcodeproj/project.pbxproj")" == 2 ]] ||
         fail "the project does not sign its Debug and Release builds with $file"
 done
@@ -171,13 +173,15 @@ daemon_groups="$(sed -n "s/^DAEMON_GROUPS='\(.*\)'$/\1/p" "$SCRIPTS/../release/r
         jq -cS --argjson groups "$daemon_groups" '. + {"keychain-access-groups": $groups}')" ]] ||
     fail "OSMatesDaemonRelease.entitlements is not OSMatesDaemon.entitlements with the group $daemon_groups"
 
-# The launcher template claims Enhanced Security's alone and names the team it is built for (ADR-0249).
+# The launcher template claims Enhanced Security's alone and names the team it is built for (ADR-0249), and so does
+# osmatesd's launcher, which no profile goes with (ADR-0260 point 21).
 security_value() {
     printf '%s' "$ENHANCED_SECURITY"
 }
-[[ "$(plutil -convert json -o - "$ROOT/OSMatesAppLauncher/OSMatesAppLauncher.entitlements" | jq -cS .)" == \
-    "$(step "" "" security_value | jq -cS .)" ]] ||
-    fail "OSMatesAppLauncher/OSMatesAppLauncher.entitlements is not Enhanced Security's alone"
+for file in OSMatesAppLauncher/OSMatesAppLauncher.entitlements OSMatesDaemonLauncher/OSMatesDaemonLauncher.entitlements; do
+    [[ "$(plutil -convert json -o - "$ROOT/$file" | jq -cS .)" == "$(step "" "" security_value | jq -cS .)" ]] ||
+        fail "$file is not Enhanced Security's alone"
+done
 launcher_team="$(/usr/libexec/PlistBuddy -c 'Print :OSMatesTeam' "$ROOT/OSMatesAppLauncher/Info.plist")"
 [[ "$launcher_team" == '$(DEVELOPMENT_TEAM)' ]] ||
     fail "OSMatesAppLauncher/Info.plist's OSMatesTeam is $launcher_team, not \$(DEVELOPMENT_TEAM)"
@@ -1052,6 +1056,51 @@ done
 plutil -remove OSMatesTeam "$launcher_info"
 refuses "OSMates App.app/Contents/Info.plist has no OSMatesTeam" "" "" launched
 
+# check_daemon_launcher reads osmatesd's launcher's slices, load commands and entitlements from $WORK/forward; a dry
+# run's build, unsigned, has the slices and load commands alone to check.
+forwarded() {
+    DRY_RUN="${1:-}"
+    architectures_of() { cat "$WORK/forward/archs"; }
+    libraries_of() { cat "$WORK/forward/libraries"; }
+    rpaths_of() { cat "$WORK/forward/rpaths"; }
+    entitlements_of() { cat "$WORK/forward/json" 2>/dev/null; }
+    check_daemon_launcher "$WORK/Forward.app"
+}
+mkdir -p "$WORK/forward"
+echo arm64e >"$WORK/forward/archs"
+echo /usr/lib/libSystem.B.dylib >"$WORK/forward/libraries"
+: >"$WORK/forward/rpaths"
+step "" "" security_value >"$WORK/forward/json"
+takes "" "" forwarded
+for archs in arm64 "arm64 arm64e"; do
+    echo "$archs" >"$WORK/forward/archs"
+    refuses "Helpers/osmatesd's slices are $archs, not arm64e" "" "" forwarded
+    refuses "Helpers/osmatesd's slices are $archs, not arm64e" "" "" forwarded dry
+done
+echo arm64e >"$WORK/forward/archs"
+echo @executable_path/../Frameworks >"$WORK/forward/rpaths"
+refuses "Helpers/osmatesd has the rpaths @executable_path/../Frameworks, though it loads no framework" "" "" forwarded
+: >"$WORK/forward/rpaths"
+echo @rpath/OSMatesCore.framework/Versions/A/OSMatesCore >>"$WORK/forward/libraries"
+refuses "Helpers/osmatesd loads @rpath/OSMatesCore.framework/Versions/A/OSMatesCore, outside the system" "" "" \
+    forwarded dry
+echo /usr/lib/libSystem.B.dylib >"$WORK/forward/libraries"
+# The export signs it with osmatesd's profile's entitlements, which macOS refuses without the profile.
+step "" "" security_value | jq --arg id D7HJ5TFYCU.com.osmates.OSMates.Daemon \
+    '. + {"com.apple.application-identifier": $id, "keychain-access-groups": [$id]}' >"$WORK/forward/json"
+refuses "Helpers/osmatesd claims com.apple.application-identifier keychain-access-groups beyond Enhanced Security's" \
+    "" "" forwarded
+takes "" "" forwarded dry
+step "" "" security_value | jq 'del(.["com.apple.security.hardened-process.dyld-ro"])' >"$WORK/forward/json"
+refuses "Helpers/osmatesd's arm64e slice does not have Enhanced Security's com.apple.security.hardened-process.dyld-ro" \
+    "" "" forwarded
+rm "$WORK/forward/json"
+refuses "Helpers/osmatesd's arm64e slice has no entitlements" "" "" forwarded
+takes "" "" forwarded dry
+step "" "" security_value >"$WORK/forward/json"
+rm "$WORK/forward/archs"
+refuses "Forward.app/Contents/Helpers/osmatesd is not a program lipo reads" "" "" forwarded dry
+
 # check_render_server reads each program's entitlements from $WORK/<program>.json, here the committed files' that
 # embed-render-server.sh signs them with.
 confined() {
@@ -1689,6 +1738,6 @@ if [[ $failures -gt 0 ]]; then
     exit 1
 fi
 echo "release.sh's tags, feed and downloads, its edition, date and soak records, the programs' slices and shared" \
-    "framework, the worker's and the official app's profiles, the launcher template's team and entitlements, the" \
-    "render server's sandbox, the notes' links and known issues, make tag, check-tag, the dSYMs, publish.sh and the" \
-    "disk image's background: all cases passed."
+    "framework, the worker's, osmatesd's and the official app's profiles, the launcher template's team and" \
+    "entitlements, osmatesd's launcher, the render server's sandbox, the notes' links and known issues, make tag," \
+    "check-tag, the dSYMs, publish.sh and the disk image's background: all cases passed."

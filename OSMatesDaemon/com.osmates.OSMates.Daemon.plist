@@ -9,7 +9,8 @@
     serves something. No RunAtLoad and no KeepAlive: a start on demand and after a crash never run the login
     job. Label and MachServices are part of the update's bootstrap and stay from the first release on
     (ADR-0093). BundleProgram is osmatesd's program in its own bundle, which carries its provisioning profile;
-    it moved there once, from Contents/Helpers/osmatesd (ADR-0260 point 21).
+    it moved there once, from Contents/Helpers/osmatesd, where a launcher runs it for the agents of earlier
+    builds (ADR-0260 point 21).
 -->
 <plist version="1.0">
 <dict>

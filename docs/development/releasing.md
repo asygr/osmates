@@ -293,6 +293,12 @@ entitlement ([ADR-0260](../adr/0260-one-machine-on-several-macs.md) point 21). E
 to the profile. Other builds sign `osmatesd` with `OSMatesDaemon/OSMatesDaemon.entitlements`, which claims no group:
 macOS would not launch a build that claims one without the profile.
 
+`Contents/Helpers/osmatesd`, the program the LaunchAgents of builds before osmatesd's bundle name, must be the
+launcher `OSMatesDaemonLauncher` builds: signed as `com.osmates.OSMates.Daemon`, which launchd requires of those jobs,
+`arm64e` alone, loading the system's libraries alone, and claiming Enhanced Security's entitlements and nothing else,
+since no profile goes with it. The export maps the bundle ID to osmatesd's profile, so a release whose launcher came out
+with the profile's entitlements stops here.
+
 The official app must embed the installed `OSMates Developer ID` profile and claim exactly
 `webcredentials:account.tablepro.app`, `applinks:account.tablepro.app` and `applinks:osmates.com` in
 `com.apple.developer.associated-domains` in each slice, so its sign-in in the browser comes back at
