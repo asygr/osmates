@@ -5,7 +5,7 @@ date: 2026-12-17
 
 # ADR-0259: Dialogs are as tall as what they ask, and Agents are plain pages
 
-- Amends [ADR-0155](0155-library-window-and-shared-engine.md) point 11,
+- Amends [ADR-0155](0155-library-window-and-shared-engine.md) points 10 and 11,
   [ADR-0107](0107-agent-window-and-machine-access-settings.md) point 10 and [ADR-0200](0200-the-persons-own-agent-over-acp.md).
 
 ## Context
@@ -24,8 +24,9 @@ date: 2026-12-17
    fields in a columns form, and large glass buttons over the content, one of them prominent at most. It is as tall as
    its content, grows with it, and scrolls once the screen has no more room. A problem stays above the buttons. There
    are two widths, for a question and for a form.
-2. **Return never allows.** A button that gives an agent or a machine access takes no Return, and where the choice is
-   allowing or not, neither button is prominent.
+2. **Return never gives anything away.** A button that gives an agent, a machine or a cloud client access, erases a
+   security key or signs out takes no Return. Where the choice is allowing or not, neither button is prominent. Sign
+   Out is prominent and still not the default.
 3. **The Agent Question window** leads with the program's icon, what it wants to do, who signed it and what it calls
    itself. It asks for what the agent needs as switches. Everything else it could have is under Allow more, which says
    how many of those are on. The window is `.contentSize`.
@@ -45,11 +46,21 @@ date: 2026-12-17
    the other Mac says why with a machine's own message page.
 9. **The person's own agent** has a conversation: their words at the trailing side on a tint, the agent's as plain text,
    and the field to ask in floating over it.
+10. **Snapshots** are a list of their screens. A row has the picture, the name, when it was taken, what it holds besides
+    the disk, what took it where the person didn't, a pin when it is kept and its size. The chosen row has Revert…, as
+    the inspector does. Sort is a menu. Return renames, Space shows Quick Look, Delete asks, ⌘C copies the name, and
+    the row's menu has every action, Keep included.
+11. **Connecting an app** says what it does in a sentence first. The exact change to the app's settings is behind a
+    disclosure.
+12. **Network Activity** lists traffic by where it went, newest first. A refused destination has Allow in its own row.
+13. **Account** leads with the person: who is signed in and their edition, then this Mac's devices and tokens. Its
+    sheets, the remote and report ones included, are dialogs of point 1.
 
 ## Consequences
 
 - A dialog that grows moves its buttons. They stay at its lower edge, where they were.
 - A credential held by several machines takes one click more to revoke on one of them.
+- Snapshots have no columns to sort by a click or hide. The sort menu has every order the columns had.
 
 ## Alternatives
 
