@@ -22,12 +22,12 @@ date: 2026-12-17
    as it can be while it takes at most three fifths of the height. The text below has the picture's width. A machine
    without a picture starts at its name. The app reads no new picture for this.
 2. **Name, state, next step.** Below the picture: the name as a bold title, the system and the state in words, and the
-   next step as the one prominent button beside them: Start, Resume, Show Window, or Open in Terminal for a headless
-   machine. Shut Down, Force Stop… or Cancel Start is beside it. What a failure says to do stands there too. The engine
-   orders them in a placement of its own, `overviewHeading`, which leaves out what can't be done now.
+   next step as the one prominent button beside them: Start, Resume, Open, or Open in Terminal for a headless machine.
+   Shut Down, Force Stop… or Cancel Start is beside it. What a failure says to do stands there too. The engine orders
+   them in a placement of its own, `overviewHeading`, which leaves out what can't be done now.
 3. **Notices, not sections.** What needs the person is a line with its symbol and its button: a failure, a pause of the
    host's, a volume that is away, a disk in many pieces, a network that is off, a memory budget that is passed. A
-   machine that simply runs or is stopped has none.
+   machine that simply runs or is off has none.
 4. **Agent and Connect** are the two sections, as plain content under a heading. The agent's Take Control or Resume
    Agent shows; End Agent Session, Undo Agent Session… and Show Agent Activity are in its More menu.
 5. **The inspector has the rest**: Usage while it runs, Storage, Disc with Insert… and Eject and the drop of an ISO,

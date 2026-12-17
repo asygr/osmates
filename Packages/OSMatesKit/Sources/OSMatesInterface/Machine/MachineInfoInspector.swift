@@ -16,7 +16,7 @@ public struct MachineInfoInspector: View {
         let entry = facts.entry
         Form {
             UsageSection(facts: facts)
-            StorageSection(facts: facts)
+            MachineStorageSection(facts: facts)
             DiscSection(facts: facts)
             GuestSection(facts: facts)
             Section(String(localized: "System", bundle: .module)) {

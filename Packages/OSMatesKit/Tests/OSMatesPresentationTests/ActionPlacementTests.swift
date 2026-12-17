@@ -177,7 +177,7 @@ import Testing
 
     // What runs a machine is on its page, so the toolbar keeps its settings alone (ADR-0257).
     @Test func theLibraryToolbar() throws {
-        for state in [MachineState.running, .stopped, .suspended] {
+        for state in [VirtualMachineState.running, .stopped, .suspended] {
             #expect(try actions(M(state: state), .libraryToolbar) == [[.openSettings]], "\(state)")
         }
     }

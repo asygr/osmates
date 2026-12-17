@@ -67,7 +67,7 @@ struct UsageSection: View {
 }
 
 // What the machine takes on this Mac, in every state (ADR-0053, ADR-0124, ADR-0159).
-struct StorageSection: View {
+struct MachineStorageSection: View {
     let facts: MachineOverviewFacts
 
     var body: some View {
