@@ -128,6 +128,18 @@ The release stops if `osmatesd` reads `TestEdition` or `TestAccount`.
 `make build` and `make edition` sign automatically. Only the worker gets a profile there, which Xcode makes for its USB
 entitlement ([ADR-0191](../adr/0191-usb-devices-of-the-mac-in-virtualization-machines.md)).
 
+`osmatesd` is a bundle of its own, `Contents/Helpers/osmatesd.app` with the bundle ID `com.osmates.OSMates.Daemon`, so
+that it can carry a profile. It gets one in every release, on either channel
+([ADR-0260](../adr/0260-one-machine-on-several-macs.md) point 21):
+
+- `Configs/Shared.xcconfig` leaves `OSMATES_DAEMON_PROFILE` empty and sets `OSMATES_DAEMON_ENTITLEMENTS` to
+  `OSMatesDaemon/OSMatesDaemon.entitlements`.
+- The release sets them to the Developer ID profile `OSMates Daemon Developer ID` and
+  `OSMatesDaemon/OSMatesDaemonRelease.entitlements`, which adds `keychain-access-groups` with `osmatesd`'s own group,
+  `D7HJ5TFYCU.com.osmates.OSMates.Daemon`, and no iCloud entitlement.
+- macOS refuses to launch a program that claims an access group no profile allows, so leave both settings as they are
+  in any other build.
+
 The app gets a profile only in the official app's release
 ([ADR-0212](../adr/0212-account-sign-in-and-entitlements.md)):
 

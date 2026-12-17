@@ -35,7 +35,8 @@ Find the app targets, shared modules, tests and supporting files here. Use [Wher
 ## Target metadata
 
 Each target folder is named after its target. Its entitlements are in `<Target>.entitlements`.
-The official app's release signs the app with `OSMates/OSMatesOfficial.entitlements` instead (see
+The official app's release signs the app with `OSMates/OSMatesOfficial.entitlements` instead, and every release signs
+`osmatesd` with `OSMatesDaemon/OSMatesDaemonRelease.entitlements` (see
 [Provisioning profiles](building.md#provisioning-profiles)).
 Most Info.plist values come from `INFOPLIST_KEY_*` build settings. These entries use explicit plist files:
 

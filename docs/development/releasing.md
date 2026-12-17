@@ -93,7 +93,7 @@ A release of the default channel is soaked before its tag, and a beta is not soa
      1.0.0, is on `main`, names a commit on `main` of osmates/docs, and has no published release;
   3. installs its tools and Rust's pinned toolchain, and builds libtpms and the GPU renderer from source, with no cache;
   4. only then checks out `Packages/OSMatesEdition/Pro` at the commit the tag records, with a read-only deploy key of
-     osmates/pro, installs the two provisioning profiles, makes a keychain file with the Developer ID identities, and
+     osmates/pro, installs the three provisioning profiles, makes a keychain file with the Developer ID identities, and
      writes the notary key to a file;
   5. `release.sh build <tag>`: the [release checks](#release-checks), the archive, the disk image, notarization, the
      SBOM and the notes. xcodebuild's output goes to a file on the runner and the log shows its errors alone, so the
@@ -284,6 +284,15 @@ The worker must embed the installed `OSMates Worker Developer ID` profile and cl
 `OSMATES_WORKER_PROFILE`, which other builds leave empty to sign automatically, and `Configs/ExportOptions.plist` maps
 the worker to it.
 
+`osmatesd` runs from its own bundle, `Contents/Helpers/osmatesd.app`, which must embed the installed
+`OSMates Daemon Developer ID` profile, and must claim exactly `D7HJ5TFYCU.com.osmates.OSMates.Daemon` in
+`keychain-access-groups` in each slice, with no `com.apple.developer.icloud*` or `com.apple.developer.ubiquity*`
+entitlement ([ADR-0260](../adr/0260-one-machine-on-several-macs.md) point 21). Every release's archive sets
+`OSMATES_DAEMON_PROFILE` to the profile and `OSMATES_DAEMON_ENTITLEMENTS` to
+`OSMatesDaemon/OSMatesDaemonRelease.entitlements`, and `Configs/ExportOptions.plist` maps `com.osmates.OSMates.Daemon`
+to the profile. Other builds sign `osmatesd` with `OSMatesDaemon/OSMatesDaemon.entitlements`, which claims no group:
+macOS would not launch a build that claims one without the profile.
+
 The official app must embed the installed `OSMates Developer ID` profile and claim exactly
 `webcredentials:account.tablepro.app`, `applinks:account.tablepro.app` and `applinks:osmates.com` in
 `com.apple.developer.associated-domains` in each slice, so its sign-in in the browser comes back at
@@ -344,11 +353,12 @@ admits only tags matching `v*`, with no reviewer. The repository holds no secret
 | `NOTARY_API_KEY_P8`, `NOTARY_API_KEY_ID`, `NOTARY_API_ISSUER_ID` | a team API key of App Store Connect for `notarytool`, its ID and the team's issuer ID |
 | `APP_PROVISIONING_PROFILE` | the official app's Developer ID profile `OSMates Developer ID`, base64 |
 | `WORKER_PROVISIONING_PROFILE` | the worker's Developer ID profile `OSMates Worker Developer ID`, base64 |
+| `DAEMON_PROVISIONING_PROFILE` | `osmatesd`'s Developer ID profile `OSMates Daemon Developer ID`, base64 |
 | `SPARKLE_PRIVATE_KEY` | Sparkle's EdDSA private key, as `generate_keys -x` writes it |
 | `DISCORD_RELEASES_WEBHOOK` | the webhook URL of `#osmates-releases` |
 
 Set a secret with `gh secret set <name> --env release -R osmates/osmates`, the value on standard input, never on the
-command line. The job checks that all ten are set before anything long runs.
+command line. The build job checks that all of them but `DISCORD_RELEASES_WEBHOOK` are set before anything long runs.
 
 What they hold, and the same credentials on a Mac that runs `make release`:
 
@@ -364,12 +374,18 @@ What they hold, and the same credentials on a Mac that runs `make release`:
   Enhanced Security capabilities and the Developer ID Application certificate of the `.p12`. The release stops when it
   is missing, expired or for another team, App ID or certificate, when it lacks the entitlement or Enhanced
   Security's, which Xcode asks of a profile for a target that claims them, or when two installed profiles have the name.
+- `osmatesd`'s Developer ID provisioning profile `OSMates Daemon Developer ID`, which authorizes its keychain access
+  group ([ADR-0260](../adr/0260-one-machine-on-several-macs.md) point 21). On the developer portal's Identifiers page,
+  register the explicit App ID `com.osmates.OSMates.Daemon` with the Enhanced Security capability, then make the profile
+  the same way for it. The App ID editor has no Keychain Sharing capability: every profile of an explicit App ID allows
+  `D7HJ5TFYCU.*` in `keychain-access-groups`. Every release checks it as it checks the worker's, with
+  `D7HJ5TFYCU.com.osmates.OSMates.Daemon` in `keychain-access-groups` in place of the USB entitlement.
 - The official app's Developer ID provisioning profile `OSMates Developer ID`, which authorizes its associated domains
   ([ADR-0212](../adr/0212-account-sign-in-and-entitlements.md)). Make it the same way for the App ID
   `com.osmates.OSMates`, with its Associated Domains and Enhanced Security capabilities. The release checks it as it
-  checks the worker's, with the domains in place of the USB entitlement. On a Mac, both profiles are in
-  `~/Library/Developer/Xcode/UserData/Provisioning Profiles`, which the job fills from the two secrets. Keep them out of
-  the repository.
+  checks the worker's, with the domains in place of the USB entitlement. On a Mac, the three profiles are in
+  `~/Library/Developer/Xcode/UserData/Provisioning Profiles`, which the job fills from the three secrets. Keep them out
+  of the repository.
 - Sparkle's EdDSA key, whose public key `scripts/release/release.sh` holds and passes to the release's archive alone.
   On a Mac it is in the login keychain under the account `osmates`; Sparkle's tools are in
   `.build/xcode/SourcePackages/artifacts/sparkle/Sparkle/bin` after a build, where `generate_keys --account osmates -p`

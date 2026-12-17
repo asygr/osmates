@@ -1249,7 +1249,7 @@
 		0E0000000000000000000012 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = OSMatesDaemon/OSMatesDaemon.entitlements;
+				CODE_SIGN_ENTITLEMENTS = "$(OSMATES_DAEMON_ENTITLEMENTS)";
 				ENABLE_DEBUG_DYLIB = NO;
 				ENABLE_ENHANCED_SECURITY = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -1262,6 +1262,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.osmates.OSMates.Daemon;
 				PRODUCT_MODULE_NAME = OSMatesDaemon;
 				PRODUCT_NAME = osmatesd;
+				PROVISIONING_PROFILE_SPECIFIER = "$(OSMATES_DAEMON_PROFILE)";
 				SKIP_INSTALL = YES;
 			};
 			name = Debug;
@@ -1270,7 +1271,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ARCHS = arm64e;
-				CODE_SIGN_ENTITLEMENTS = OSMatesDaemon/OSMatesDaemon.entitlements;
+				CODE_SIGN_ENTITLEMENTS = "$(OSMATES_DAEMON_ENTITLEMENTS)";
 				ENABLE_DEBUG_DYLIB = NO;
 				ENABLE_ENHANCED_SECURITY = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -1283,6 +1284,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.osmates.OSMates.Daemon;
 				PRODUCT_MODULE_NAME = OSMatesDaemon;
 				PRODUCT_NAME = osmatesd;
+				PROVISIONING_PROFILE_SPECIFIER = "$(OSMATES_DAEMON_PROFILE)";
 				SKIP_INSTALL = YES;
 			};
 			name = Release;

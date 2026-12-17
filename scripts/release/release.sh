@@ -29,7 +29,13 @@ SPARKLE_PUBLIC_ED_KEY=7aqOmDERrZqATEAhDdw0Y4jaxlfOCNY+agqU/E28h1E=
 WORKER_PROFILE="OSMates Worker Developer ID"
 WORKER_ID=com.osmates.OSMates.Worker
 USB_ENTITLEMENT=com.apple.developer.accessory-access.usb
-# osmatesd is an app of its own, which can carry a provisioning profile (ADR-0260 point 21).
+# osmatesd's keychain access group needs a profile, which only a bundle embeds, so osmatesd is an app of its own with
+# its own group alone and no iCloud entitlement (ADR-0260 point 21).
+DAEMON_PROFILE="OSMates Daemon Developer ID"
+DAEMON_ID=com.osmates.OSMates.Daemon
+DAEMON_ENTITLEMENTS=OSMatesDaemon/OSMatesDaemonRelease.entitlements
+GROUPS_ENTITLEMENT=keychain-access-groups
+DAEMON_GROUPS='["D7HJ5TFYCU.com.osmates.OSMates.Daemon"]'
 DAEMON_BUNDLE=Helpers/osmatesd.app
 DAEMON_PROGRAM=$DAEMON_BUNDLE/Contents/MacOS/osmatesd
 # The template osmatesd copies into a launcher for each of a guest's apps, signing the copy ad hoc with the template's
@@ -147,12 +153,18 @@ profile_entitlement() {
     plutil -extract Entitlements json -o - - <<<"$1" 2>/dev/null | jq -c --arg key "$2" '.[$key]'
 }
 
-# The portal writes "*" for an entitlement that takes any string or list.
+# The portal writes "*" for an entitlement that takes any string or list, and a list's entry that ends in "*", such as
+# the keychain access groups' "D7HJ5TFYCU.*", allows each string it starts (TN3125).
 unauthorized() {
-    plutil -extract Entitlements json -o - - <<<"$1" 2>/dev/null | jq -r --argjson want "$2" '. as $profile
+    plutil -extract Entitlements json -o - - <<<"$1" 2>/dev/null | jq -r --argjson want "$2" '
+        def allows($claim): . as $allowed | $allowed == $claim
+            or (($allowed | type == "string" and endswith("*"))
+                and ($claim | type == "string" and startswith($allowed[:-1])));
+        . as $profile
         | $want | to_entries[] | .key as $key | .value as $value | $profile[$key] as $have
         | select(($have == $value or ($have == "*" and ($value | type | . == "string" or . == "array"))
-            or (($value | type) == "array" and ($have | type) == "array" and ($value - $have | length) == 0)) | not)
+            or (($value | type) == "array" and ($have | type) == "array"
+                and all($value[]; . as $claim | any($have[]; allows($claim))))) | not)
         | $key'
 }
 
@@ -182,7 +194,7 @@ profile_has_identity() {
 
 # Xcode refuses a profile without Enhanced Security's entitlements for a target that claims them.
 missing_profile() {
-    local whose="$1" name="$2" id="$3" entitlement="$4" value="$5" capability="$6" file profile expires lacking
+    local whose="$1" name="$2" id="$3" entitlement="$4" value="$5" capabilities="$6" file profile expires lacking
     local problem=""
     find_profiles "$name"
     if [[ ${#FOUND_PROFILES[@]} -eq 0 ]]; then
@@ -212,17 +224,20 @@ missing_profile() {
     fi
     if [[ -n "$problem" ]]; then
         echo "$whose provisioning profile ($problem): on the developer portal's Profiles page, make a" \
-            "Developer ID profile named $name for the App ID $id, with its $capability and Enhanced Security" \
-            "capabilities and the Developer ID Application certificate whose private key is in the keychain, and" \
-            "put it in $PROFILES"
+            "Developer ID profile named $name for the App ID $id, with its $capabilities and the Developer ID" \
+            "Application certificate whose private key is in the keychain, and put it in $PROFILES"
     fi
 }
 
 missing_profiles() {
-    missing_profile "the worker's" "$WORKER_PROFILE" "$WORKER_ID" "$USB_ENTITLEMENT" true "USB accessory"
+    missing_profile "the worker's" "$WORKER_PROFILE" "$WORKER_ID" "$USB_ENTITLEMENT" true \
+        "USB accessory and Enhanced Security capabilities"
+    # The App ID editor has no Keychain Sharing switch: a profile of an explicit App ID allows "D7HJ5TFYCU.*".
+    missing_profile "osmatesd's" "$DAEMON_PROFILE" "$DAEMON_ID" "$GROUPS_ENTITLEMENT" "$DAEMON_GROUPS" \
+        "Enhanced Security capability"
     if official_app; then
         missing_profile "the official app's" "$APP_PROFILE" "$APP_ID" "$DOMAINS_ENTITLEMENT" "$APP_DOMAINS" \
-            "Associated Domains"
+            "Associated Domains and Enhanced Security capabilities"
     fi
 }
 
@@ -549,7 +564,8 @@ archive() {
         signing=(CODE_SIGNING_ALLOWED=NO)
     else
         signing=(CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="$APPLICATION" DEVELOPMENT_TEAM="$TEAM"
-            OSMATES_INSTALLER_IDENTITY="$INSTALLER" OSMATES_WORKER_PROFILE="$WORKER_PROFILE")
+            OSMATES_INSTALLER_IDENTITY="$INSTALLER" OSMATES_WORKER_PROFILE="$WORKER_PROFILE"
+            OSMATES_DAEMON_PROFILE="$DAEMON_PROFILE" OSMATES_DAEMON_ENTITLEMENTS="$DAEMON_ENTITLEMENTS")
         if official_app; then
             signing+=(OSMATES_APP_PROFILE="$APP_PROFILE" OSMATES_APP_ENTITLEMENTS="$APP_ENTITLEMENTS")
         fi
@@ -911,14 +927,40 @@ check_app_profile() {
     done
 }
 
+# osmatesd claims its own group alone and no iCloud entitlement (ADR-0260 point 21).
+check_daemon_profile() {
+    local program="$1/Contents/$DAEMON_PROGRAM" embedded="$1/Contents/$DAEMON_BUNDLE/Contents/embedded.provisionprofile"
+    local architectures arch entitlements claims icloud
+    [[ -f "$embedded" ]] ||
+        die "osmatesd has no embedded.provisionprofile, so macOS would not launch it with $GROUPS_ENTITLEMENT"
+    embeds_installed "osmatesd's" "$embedded" "$DAEMON_PROFILE"
+    architectures="$(architectures_of "$program")" && [[ -n "$architectures" ]] ||
+        die "$program is not a program lipo reads"
+    for arch in $architectures; do
+        entitlements="$(entitlements_of "$program" "$arch")" && [[ -n "$entitlements" ]] ||
+            die "osmatesd's $arch slice has no entitlements"
+        claims="$(jq -c --arg key "$GROUPS_ENTITLEMENT" '.[$key]' <<<"$entitlements")" ||
+            die "osmatesd's $arch slice has entitlements jq cannot read"
+        [[ "$claims" == "$DAEMON_GROUPS" ]] ||
+            die "osmatesd's $arch slice claims $GROUPS_ENTITLEMENT $claims, not $DAEMON_GROUPS"
+        icloud="$(jq -r 'keys[] | select(startswith("com.apple.developer.icloud")
+            or startswith("com.apple.developer.ubiquity"))' <<<"$entitlements")"
+        [[ -z "$icloud" ]] || die "osmatesd's $arch slice claims $(tr '\n' ' ' <<<"$icloud" | sed 's/ $//')," \
+            "which its profile does not allow (ADR-0260 point 21)"
+    done
+}
+
 check_profiles() {
     local app="$1" others
     check_worker_profile "$app"
+    check_daemon_profile "$app"
     check_app_profile "$app"
     others="$(find "$app" -name embedded.provisionprofile \
         ! -path "$app/Contents/Helpers/OSMatesWorker.app/Contents/embedded.provisionprofile" \
+        ! -path "$app/Contents/$DAEMON_BUNDLE/Contents/embedded.provisionprofile" \
         ! -path "$app/Contents/embedded.provisionprofile")"
-    [[ -z "$others" ]] || die "$(head -1 <<<"$others") is a provisioning profile outside the worker's and the app's"
+    [[ -z "$others" ]] ||
+        die "$(head -1 <<<"$others") is a provisioning profile outside the app's, the worker's and osmatesd's"
 }
 
 # A launcher holds osmatesd and the worker to the team its Info.plist names, and takes any program for them when it
