@@ -341,6 +341,9 @@
         }
       }
     },
+    "%@, and room for its snapshots" : {
+
+    },
     "%@, clones keep it" : {
       "comment" : "A grant's end, then this"
     },
@@ -408,6 +411,16 @@
         }
       }
     },
+    "%@, updates through %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, updates through %2$@"
+          }
+        }
+      }
+    },
     "%@, with your product key" : {
 
     },
@@ -439,6 +452,9 @@
 
     },
     "%@’s current build" : {
+
+    },
+    "%@’s own logs" : {
 
     },
     "%@’s session began at %@." : {
@@ -546,12 +562,12 @@
     "%lld more waiting" : {
 
     },
-    "%lld of %lld Macs in use." : {
+    "%lld of %lld in use" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "%1$lld of %2$lld Macs in use."
+            "value" : "%1$lld of %2$lld in use"
           }
         }
       }
@@ -679,9 +695,6 @@
     "A connected agent can create machines and use them. The first time it uses a machine, OSMates asks you in a separate window." : {
 
     },
-    "A credential is granted for the host" : {
-
-    },
     "A desktop for me" : {
 
     },
@@ -710,9 +723,6 @@
     "A host name has 1 to 63 lowercase letters, digits and hyphens, and doesn’t start or end with a hyphen." : {
 
     },
-    "A limit was reached" : {
-
-    },
     "A machine being created has this name. Choose a different name." : {
 
     },
@@ -723,6 +733,9 @@
 
     },
     "A machine made with the agent sandbox preset never keeps it." : {
+
+    },
+    "A machine’s own logs" : {
 
     },
     "A machine’s window stopped responding for %@ seconds" : {
@@ -777,9 +790,6 @@
 
     },
     "A renewal gives Pro to releases dated from the day you pay." : {
-
-    },
-    "A rule allows it" : {
 
     },
     "A script" : {
@@ -905,7 +915,7 @@
     "Add a passkey" : {
 
     },
-    "Add a rule that lets the selected destination through" : {
+    "Add a rule that lets this destination through" : {
 
     },
     "Add a runner pool" : {
@@ -951,7 +961,7 @@
     "Advanced" : {
 
     },
-    "After ^[%lld day](inflect: true)" : {
+    "After" : {
 
     },
     "After a restart: %@" : {
@@ -967,9 +977,6 @@
 
     },
     "Agent Sandbox" : {
-
-    },
-    "Agent Session" : {
 
     },
     "Agent activity" : {
@@ -1104,6 +1111,9 @@
         }
       }
     },
+    "Allow %@…" : {
+
+    },
     "Allow Funnel for this Mac in your tailnet’s access controls" : {
 
     },
@@ -1165,6 +1175,9 @@
 
     },
     "Allowed Destinations Only, ^[%lld rule](inflect: true)" : {
+
+    },
+    "Allowed by a rule" : {
 
     },
     "Allow…" : {
@@ -1318,10 +1331,10 @@
     "Asked For" : {
 
     },
-    "Asked With" : {
+    "Asked for by %@ in the machine" : {
 
     },
-    "Asked for by %@ in the machine" : {
+    "Asked from %@" : {
 
     },
     "Asking Apple for the newest macOS…" : {
@@ -1445,9 +1458,6 @@
     "Before OSMates 1.0, a copy without account sign-in runs everything." : {
 
     },
-    "Before Revert" : {
-
-    },
     "Before Reverting" : {
 
     },
@@ -1549,6 +1559,9 @@
 
     },
     "Cancelled" : {
+
+    },
+    "Cancelled before the update" : {
 
     },
     "Cancelling" : {
@@ -1819,6 +1832,12 @@
     "Choose the order of the recordings" : {
 
     },
+    "Choose the order of the snapshots" : {
+
+    },
+    "Choose what %@ may do with your machines." : {
+
+    },
     "Choose what a program may do on %@ before it asks." : {
 
     },
@@ -1905,13 +1924,10 @@
     "Code" : {
 
     },
-    "Codes Go To" : {
+    "Codes go to" : {
 
     },
     "Codes go to %@" : {
-
-    },
-    "Coding Session" : {
 
     },
     "Collect Diagnostics" : {
@@ -1953,7 +1969,7 @@
     "Connect" : {
 
     },
-    "Connect %@ to OSMates" : {
+    "Connect %@" : {
 
     },
     "Connect Your AI Agents" : {
@@ -2254,16 +2270,13 @@
     "Custom…" : {
 
     },
-    "Daily" : {
-
-    },
     "Daily snapshot" : {
 
     },
     "Date" : {
 
     },
-    "Date and Time" : {
+    "Date and time" : {
 
     },
     "Debian 13 with Xfce" : {
@@ -2341,7 +2354,7 @@
     "Details" : {
 
     },
-    "Details From" : {
+    "Details from" : {
 
     },
     "Devices" : {
@@ -2384,7 +2397,7 @@
     "Disconnect" : {
 
     },
-    "Disconnect %@ from OSMates" : {
+    "Disconnect %@" : {
 
     },
     "Disconnected %@. %@" : {
@@ -2726,9 +2739,6 @@
     "Firmware" : {
 
     },
-    "Firmware Update" : {
-
-    },
     "Firmware updated" : {
 
     },
@@ -2768,6 +2778,9 @@
 
     },
     "For its session" : {
+
+    },
+    "For one client, which shows it to connect." : {
 
     },
     "For this session" : {
@@ -3018,9 +3031,6 @@
     "Guest CPU" : {
 
     },
-    "Guest logs" : {
-
-    },
     "HDR" : {
 
     },
@@ -3085,9 +3095,6 @@
 
     },
     "Hosts" : {
-
-    },
-    "Hourly" : {
 
     },
     "Hourly snapshot" : {
@@ -3207,10 +3214,19 @@
     "Include beta versions" : {
 
     },
+    "Include memory" : {
+
+    },
+    "Include memory, %@" : {
+
+    },
     "Included" : {
 
     },
     "Included in OSMates" : {
+
+    },
+    "Includes" : {
 
     },
     "Info" : {
@@ -3437,9 +3453,6 @@
     "It reaches this Mac’s services at every address but loopback." : {
 
     },
-    "It runs OSMates Free until it signs in again, and machines that run keep running." : {
-
-    },
     "It runs as OSMates Free, without Pro’s features. Machines and their settings stay, and a later release dated within the current year of updates runs as Pro." : {
 
     },
@@ -3462,9 +3475,6 @@
 
     },
     "It takes several minutes." : {
-
-    },
-    "Its Key" : {
 
     },
     "Its activation file keeps its place until %@." : {
@@ -3518,7 +3528,17 @@
     "Its folder, or one of its disk files." : {
 
     },
-    "Its network access changed" : {
+    "Its key is %@. “%@” shows this Mac’s key beside the code." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Its key is %1$@. “%2$@” shows this Mac’s key beside the code."
+          }
+        }
+      }
+    },
+    "Its machines show under Remote Macs in the library." : {
 
     },
     "Its network is off until OSMates restarts it." : {
@@ -3536,16 +3556,13 @@
     "Its place is free for another Mac, and “%@” signs out the next time it checks the account." : {
 
     },
-    "Its place on the account is free for another Mac." : {
+    "Its place is then free for another Mac." : {
 
     },
     "Its saved memory holds the drive: start it, or start it from its disk." : {
 
     },
     "Its saved memory is discarded, with what was open in it. You can’t undo this." : {
-
-    },
-    "Its saved memory is left out, and reverting to it starts it again from its disks." : {
 
     },
     "Its saved memory uses Rosetta, which isn’t installed on this Mac, so it starts only from its disk." : {
@@ -3603,6 +3620,12 @@
     "Its workspace’s changes come out when it shuts down after a start, which then deletes it. Delete Machine… deletes them with it." : {
 
     },
+    "It’s copied and checked before it leaves this disk." : {
+
+    },
+    "It’s saved as a snapshot first. Nothing is installed if that fails." : {
+
+    },
     "It’s turned off without shutting down, and writes to shared folders it hadn’t finished are lost too." : {
 
     },
@@ -3646,9 +3669,6 @@
 
     },
     "Keep the pairing only if it did: then this Mac reaches its machines." : {
-
-    },
-    "Keep “%@”" : {
 
     },
     "Keeping the Mac awake now" : {
@@ -3744,7 +3764,7 @@
     "Leave full screen on every screen and go back to the machine’s number of displays." : {
 
     },
-    "Left Out" : {
+    "Left out" : {
 
     },
     "Left out: %@. %@" : {
@@ -3987,6 +4007,9 @@
     "Machine Settings…" : {
 
     },
+    "Machine settings and events" : {
+
+    },
     "Machine to Mac" : {
 
     },
@@ -4068,9 +4091,6 @@
     "Making the token" : {
 
     },
-    "Manage Account" : {
-
-    },
     "Manage Macs…" : {
 
     },
@@ -4080,7 +4100,7 @@
     "Managed by your organization." : {
 
     },
-    "Manual" : {
+    "Manage…" : {
 
     },
     "Measuring the space it needs…" : {
@@ -4186,7 +4206,7 @@
     "Name" : {
 
     },
-    "Name or Address" : {
+    "Names, folders and addresses are replaced." : {
 
     },
     "Narrow or ask for network access" : {
@@ -4196,6 +4216,9 @@
 
     },
     "Needed" : {
+
+    },
+    "Needs" : {
 
     },
     "Needs Microsoft’s Windows 11 for Arm ISO and a Windows license. Setup runs about 20 minutes on its own." : {
@@ -4225,9 +4248,6 @@
     "Network access changed" : {
 
     },
-    "Network access is open" : {
-
-    },
     "Network changed" : {
 
     },
@@ -4237,7 +4257,7 @@
     "Never Allow" : {
 
     },
-    "Never in the Archive" : {
+    "Never in the archive" : {
 
     },
     "Never starts or changes. A machine made from it shares its disk until either writes, and keeps its own when the template goes." : {
@@ -4419,9 +4439,6 @@
 
     },
     "No report yet." : {
-
-    },
-    "No rule allows it" : {
 
     },
     "No running machine keeps your Mac awake, so it can sleep while no client sends requests." : {
@@ -4646,6 +4663,12 @@
     "OSMates Was Updated" : {
 
     },
+    "OSMates adds itself to %@’s settings and keeps a copy first." : {
+
+    },
+    "OSMates adds itself to %@’s settings." : {
+
+    },
     "OSMates adds this rule to the allowed destinations of “%@”, which Machine Settings lists. It applies while Network Access is Allowed Destinations Only." : {
 
     },
@@ -4690,9 +4713,6 @@
 
     },
     "OSMates copies a machine that another Mac app made, and leaves the original as it is." : {
-
-    },
-    "OSMates copies the machine and checks the copy before it removes the machine from where it is now. Snapshots take their own room on the other volume." : {
 
     },
     "OSMates could not measure the space it needs: %@" : {
@@ -4775,6 +4795,9 @@
     "OSMates keeps what agents see and do on this machine for 14 days, outside Time Machine: the screenshots they take, the screen after each of their steps, their programs’ output, the machine’s network log and, with video, the display without sound. With Trajectory, also every input the agent sends, its typed and pasted text included, and a tree after each step. OSMates takes screens and video of its own only while an agent holds the machine, never while you have it. Agents can’t read recordings through OSMates; programs that run as you, an agent’s shell included, can." : {
 
     },
+    "OSMates never deletes it by itself" : {
+
+    },
     "OSMates pastes text while the machine types through an input method." : {
 
     },
@@ -4806,9 +4829,6 @@
 
     },
     "OSMates saves the disk first. Unsaved work in open apps is lost." : {
-
-    },
-    "OSMates saves the machine as a snapshot first and installs nothing if it can’t. macOS then restarts the machine to install, which can take 30 minutes or more." : {
 
     },
     "OSMates saves the machine as it is first." : {
@@ -4889,13 +4909,13 @@
     "On new machines it may only create, clone and run throwaway machines." : {
 
     },
-    "On the Mac you pick, Pair a Mac… must be open in Settings > Remote. Type its name or address when it isn’t listed, such as one your VPN gives it." : {
-
-    },
     "On the answer disc of new Windows machines" : {
 
     },
     "On the other Mac, choose Connect to a Mac… in Settings > Remote and pick this Mac." : {
+
+    },
+    "On this network" : {
 
     },
     "On “%@”" : {
@@ -4970,6 +4990,9 @@
     "Open Machine Settings…" : {
 
     },
+    "Open Pair a Mac there first, in Settings > Remote." : {
+
+    },
     "Open Settings at ssh by Name" : {
 
     },
@@ -5022,6 +5045,9 @@
 
     },
     "Optional. OSMates keeps it in your Keychain, and types it to sign in." : {
+
+    },
+    "Or address" : {
 
     },
     "Or set it up anew with cloud-init, as a Linux disk image is." : {
@@ -5099,13 +5125,16 @@
     "Pair with a Mac that has Pair a Mac… open" : {
 
     },
+    "Pair with “%@”" : {
+
+    },
     "Paired Macs" : {
 
     },
-    "Paired with “%@”. Confirm on it that this Mac said so." : {
+    "Paired with “%@”" : {
 
     },
-    "Paired with “%@”. Its machines show under Remote Macs in the library." : {
+    "Paired with “%@”. Confirm on it that this Mac said so." : {
 
     },
     "Panic and memory reports" : {
@@ -5175,9 +5204,6 @@
 
     },
     "Pointer, in Display Pixels" : {
-
-    },
-    "Port" : {
 
     },
     "Port %@ of the tailnet name already serves %@" : {
@@ -5267,9 +5293,6 @@
 
     },
     "Program" : {
-
-    },
-    "Program in the Machine" : {
 
     },
     "Programs OSMates starts in a machine find the placeholder in this variable." : {
@@ -5407,13 +5430,13 @@
     "Reading reports…" : {
 
     },
-    "Reading the Account’s Macs" : {
-
-    },
     "Reading the Key" : {
 
     },
     "Reading the Machine" : {
+
+    },
+    "Reading the account’s Macs…" : {
 
     },
     "Reading the guest logs of “%@”…" : {
@@ -5598,6 +5621,9 @@
     "Remove…" : {
 
     },
+    "Removing a Mac frees its place and signs it out. A Mac activated without internet keeps its place until its file runs out." : {
+
+    },
     "Rename" : {
 
     },
@@ -5730,7 +5756,7 @@
     "Retina" : {
 
     },
-    "Return the machine to the selected snapshot" : {
+    "Return the machine to this snapshot" : {
 
     },
     "Return the machine to where it was before the agent’s session" : {
@@ -5832,6 +5858,9 @@
 
     },
     "Rosetta for Linux isn’t installed on this Mac." : {
+
+    },
+    "Rule" : {
 
     },
     "Run Machines in the Background" : {
@@ -5958,19 +5987,19 @@
     "Save…" : {
 
     },
-    "Saving" : {
+    "Saving Memory" : {
 
     },
-    "Saving Memory" : {
+    "Saving the disk…" : {
 
     },
     "Saving the machine…" : {
 
     },
-    "Scan the code with the phone’s camera, or open the link on the computer. Then name the passkey and confirm with Face ID, Touch ID or the device’s code." : {
+    "Saving the memory and disk…" : {
 
     },
-    "Scheduled" : {
+    "Scan the code with the phone’s camera, or open the link on the computer." : {
 
     },
     "Scheduled snapshot" : {
@@ -6258,6 +6287,9 @@
     "Show every session’s records again" : {
 
     },
+    "Show everything, or only what was refused" : {
+
+    },
     "Show in Finder" : {
 
     },
@@ -6351,6 +6383,9 @@
     "Shut down “%@” to update its firmware." : {
 
     },
+    "Shut down, then started" : {
+
+    },
     "Shut it down to compact the disk." : {
 
     },
@@ -6373,6 +6408,12 @@
 
     },
     "Sign Out" : {
+
+    },
+    "Sign Out of %@?" : {
+
+    },
+    "Sign Out?" : {
 
     },
     "Sign Out…" : {
@@ -6421,9 +6462,6 @@
 
     },
     "Signed by its developer" : {
-
-    },
-    "Signed in" : {
 
     },
     "Signed in as %@." : {
@@ -6573,9 +6611,6 @@
     "Starts the machine once it’s made, even if you quit OSMates." : {
 
     },
-    "State" : {
-
-    },
     "State changed" : {
 
     },
@@ -6655,6 +6690,9 @@
     "Suspended" : {
 
     },
+    "Suspended, then resumed" : {
+
+    },
     "Suspending" : {
 
     },
@@ -6706,10 +6744,10 @@
     "Take Snapshot…" : {
 
     },
-    "Take a snapshot" : {
+    "Take a Snapshot" : {
 
     },
-    "Take a snapshot of “%@”" : {
+    "Take a snapshot" : {
 
     },
     "Take a snapshot to save this machine as it is now." : {
@@ -6869,16 +6907,13 @@
     "The account’s Macs are all in use: %@. This Mac runs Free until one of them is removed from the account, and machines that run keep running." : {
 
     },
-    "The account’s plan runs on a few Macs at a time. Removing a Mac frees its place and signs it out. A Mac activated without internet keeps its place until its file runs out." : {
+    "The account’s plan runs on a few Macs at a time." : {
 
     },
-    "The account’s plan runs on up to %lld Macs. Removing a Mac frees its place and signs it out. A Mac activated without internet keeps its place until its file runs out." : {
+    "The account’s plan runs on up to %lld Macs." : {
 
     },
     "The activation file couldn’t be imported." : {
-
-    },
-    "The address is not the name’s" : {
 
     },
     "The agent ended its turn: %@." : {
@@ -6917,9 +6952,6 @@
     "The agent’s session was not undone" : {
 
     },
-    "The answer named an address on a private network" : {
-
-    },
     "The authority was not removed from “%@”" : {
 
     },
@@ -6936,12 +6968,6 @@
 
     },
     "The command’s output shows in the agent’s own terminal." : {
-
-    },
-    "The connection names no server" : {
-
-    },
-    "The credential’s grant to the machine ended" : {
 
     },
     "The desktop signs in by itself at each start. The password unlocks its screen and answers admin prompts, and OSMates doesn’t keep it." : {
@@ -7015,9 +7041,6 @@
     "The first time one asks, OSMates asks you." : {
 
     },
-    "The frame failed a link-layer check" : {
-
-    },
     "The guest agent did not write the machine’s cached data out first, so it holds only what was on the disk, as after a power cut." : {
 
     },
@@ -7084,9 +7107,6 @@
     "The link for a passkey couldn’t be made." : {
 
     },
-    "The link works once, until %@. The device must be in your tailnet." : {
-
-    },
     "The login keychain doesn’t read this Mac’s key. A new key works once every paired Mac pairs again." : {
 
     },
@@ -7141,12 +7161,6 @@
     "The machine is deleted." : {
 
     },
-    "The machine is off, so only its disks are saved." : {
-
-    },
-    "The machine is paused and can’t write what it holds, so its disks are saved as after a power cut." : {
-
-    },
     "The machine isn’t in your OSMates library anymore." : {
 
     },
@@ -7168,9 +7182,6 @@
     "The machine sees the Mac’s camera when it uses its camera" : {
 
     },
-    "The machine sent from an address that is not its own" : {
-
-    },
     "The machine starts with %@." : {
 
     },
@@ -7178,9 +7189,6 @@
 
     },
     "The machine was deleted." : {
-
-    },
-    "The machine writes what it holds to its disks first, and reverting to it starts it again." : {
 
     },
     "The machine’s disk, snapshots, saved memory and firmware. Blocks a snapshot shares with the disk count in both; the Snapshots view says what deleting one frees." : {
@@ -7201,31 +7209,19 @@
     "The machine’s name on the network and in ssh. A new host name reaches the guest at its next start." : {
 
     },
-    "The machine’s network access is blocked" : {
-
-    },
-    "The name is answered on the machine’s network" : {
+    "The memory “%@” saved is left out. Reverting to the snapshot starts it again from its disks." : {
 
     },
     "The name is what the client calls itself. Allow it only if you just added OSMates as a connector there and its codes go where you expect. It asks you again before it uses a machine." : {
 
     },
-    "The name it sent is not allowed or not at that address" : {
-
-    },
     "The name “%@” is already taken." : {
-
-    },
-    "The network is off" : {
 
     },
     "The new device key couldn’t be made." : {
 
     },
     "The newest macOS this Mac runs, build %@, downloaded from Apple." : {
-
-    },
-    "The other Mac shows this Mac’s key beside the code." : {
 
     },
     "The paired Mac doesn’t list it now. Open it again from Remote Macs in the library." : {
@@ -7255,9 +7251,6 @@
     "The program in the machine names the user, and sends the placeholder as its password." : {
 
     },
-    "The request is ambiguous or names another host" : {
-
-    },
     "The screen is not a PNG of %lld by %lld pixels, so it is not shown." : {
       "localizations" : {
         "en" : {
@@ -7269,9 +7262,6 @@
       }
     },
     "The security key of “%@” makes no second passkey for this site." : {
-
-    },
-    "The service could not be reached safely" : {
 
     },
     "The set-up stopped, as when the Mac restarts. Resume starts it again." : {
@@ -7334,10 +7324,16 @@
     "The update goes on in the machine if you close this." : {
 
     },
+    "The update waits for it" : {
+
+    },
     "The value goes only to these, over HTTPS. Each is an exact name; add :port for a port other than 443." : {
 
     },
-    "Then OSMates Runs" : {
+    "Then OSMates runs" : {
+
+    },
+    "Then name the passkey and confirm with Face ID, Touch ID or the device’s code. The link works once, until %@, on a device in your tailnet." : {
 
     },
     "Then reload %@ and start osmates in its list of MCP servers." : {
@@ -7355,10 +7351,16 @@
     "There is no such time zone." : {
 
     },
+    "These machines still run on the earlier version. They come back after the update." : {
+
+    },
     "These settings are for Windows machines." : {
 
     },
     "These settings are for machines OSMates sets up from an image." : {
+
+    },
+    "These still run on the earlier version. Machines come back after the update." : {
 
     },
     "Thinking" : {
@@ -7449,10 +7451,13 @@
     "This Mac holds none of the account’s places." : {
 
     },
-    "This Mac is reached only through rules for it" : {
+    "This Mac isn’t connected to a tailnet" : {
 
     },
-    "This Mac isn’t connected to a tailnet" : {
+    "This Mac keeps Pro offline until %@." : {
+
+    },
+    "This Mac keeps Team offline until %@." : {
 
     },
     "This Mac lacks the layout, so OSMates pastes text there." : {
@@ -7464,10 +7469,7 @@
     "This Mac runs %@." : {
 
     },
-    "This Mac signs out of %@." : {
-
-    },
-    "This Mac signs out of its account." : {
+    "This Mac runs OSMates Free until it signs in again." : {
 
     },
     "This Mac signs out, and its place is free for another Mac. It runs OSMates Free until it signs in again, and machines that run keep running." : {
@@ -7549,9 +7551,6 @@
 
     },
     "This Mac’s license ended on %@. Machines that run keep running, and the settings stay, so renewing turns Pro on again." : {
-
-    },
-    "This Mac’s loopback is never reached" : {
 
     },
     "This Network" : {
@@ -7703,6 +7702,9 @@
 
     },
     "Time Zone" : {
+
+    },
+    "To" : {
 
     },
     "To %@ in the machine" : {
@@ -8282,13 +8284,10 @@
         }
       }
     },
-    "What Goes In" : {
-
-    },
-    "What Happens" : {
-
-    },
     "What It Reaches" : {
+
+    },
+    "What OSMates runs" : {
 
     },
     "What Pro and Team Add" : {
@@ -8303,7 +8302,16 @@
     "What agents and you do with machines shows here." : {
 
     },
+    "What changes" : {
+
+    },
+    "What changes in %@" : {
+
+    },
     "What do you want to use OSMates for?" : {
+
+    },
+    "What each one holds" : {
 
     },
     "What happens to %@" : {
@@ -8389,9 +8397,6 @@
 
     },
     "Windows Answer Disc" : {
-
-    },
-    "Windows Drivers" : {
 
     },
     "Windows Key" : {
@@ -8487,6 +8492,9 @@
     "With Retina, Hyprland draws at twice the size, and GNOME does with 3D acceleration on. Xfce keeps its size, so it looks small." : {
 
     },
+    "With a file your account makes for this Mac." : {
+
+    },
     "With it off, one full-screen window covers your other displays. The change takes effect after you log out." : {
 
     },
@@ -8539,6 +8547,9 @@
 
     },
     "You can leave any of this as it is." : {
+
+    },
+    "You can return “%@” to this moment, with its apps open." : {
 
     },
     "You can’t undo this action." : {
@@ -8610,10 +8621,7 @@
     "Your account holds no seat in the team your organization names, so this Mac doesn’t report to it." : {
 
     },
-    "Your account, Mac and machine names, folders and public addresses are replaced; secrets always are." : {
-
-    },
-    "Your account, Mac names, folders and public addresses are replaced; secrets always are. Machine names couldn’t be read, so they may stay in the archive." : {
+    "Your account’s and Mac’s names, folders and addresses are replaced. Machine names couldn’t be read, so they may stay in the archive." : {
 
     },
     "Your first request names “%@” to the agent." : {
@@ -8678,6 +8686,9 @@
     "Your year of updates starts on the day OSMates %@ comes out. Until then, every beta runs as Pro." : {
 
     },
+    "^[%lld day](inflect: true)" : {
+
+    },
     "^[%lld more client](inflect: true) waiting" : {
 
     },
@@ -8690,7 +8701,16 @@
     "a camera" : {
 
     },
+    "a credential is granted for the host" : {
+
+    },
+    "a limit was reached" : {
+
+    },
     "a machine’s Virtualization service" : {
+
+    },
+    "a rule allows it" : {
 
     },
     "a security key" : {
@@ -8715,6 +8735,9 @@
 
     },
     "analytics" : {
+
+    },
+    "as after a power cut" : {
 
     },
     "attach" : {
@@ -8756,6 +8779,30 @@
     "bearer" : {
 
     },
+    "before %@’s session" : {
+
+    },
+    "before a coding session" : {
+
+    },
+    "before a firmware update" : {
+
+    },
+    "before a macOS update" : {
+
+    },
+    "before a program in the machine reverted it" : {
+
+    },
+    "before a revert" : {
+
+    },
+    "before an OSMates update" : {
+
+    },
+    "before new Windows drivers" : {
+
+    },
     "betas" : {
 
     },
@@ -8766,6 +8813,12 @@
 
     },
     "brightness" : {
+
+    },
+    "by %@" : {
+
+    },
+    "by a program in the machine" : {
 
     },
     "camera" : {
@@ -8835,6 +8888,9 @@
           }
         }
       }
+    },
+    "daily" : {
+
     },
     "delete" : {
 
@@ -8947,6 +9003,9 @@
     "hosts" : {
 
     },
+    "hourly" : {
+
+    },
     "hypervisor" : {
 
     },
@@ -8972,6 +9031,9 @@
 
     },
     "isolate" : {
+
+    },
+    "its network access changed" : {
 
     },
     "keep" : {
@@ -9050,9 +9112,6 @@
     "macOS Recovery" : {
 
     },
-    "macOS Update" : {
-
-    },
     "macOS asks for the account in Setup Assistant, and you install the guest agent from My Shared Files in the machine." : {
 
     },
@@ -9104,6 +9163,9 @@
     "macOS needs Remote Login, in System Settings > General > Sharing in the machine, and, where its IPSW or this Mac was older than macOS 27, the guest agent from My Shared Files." : {
 
     },
+    "macOS restarts the machine to install, which can take 30 minutes or more." : {
+
+    },
     "macOS version changed" : {
 
     },
@@ -9137,6 +9199,9 @@
     "nested virtualization" : {
 
     },
+    "network access is open" : {
+
+    },
     "network name" : {
 
     },
@@ -9144,6 +9209,9 @@
 
     },
     "no" : {
+
+    },
+    "no rule allows it" : {
 
     },
     "offline" : {
@@ -9275,6 +9343,9 @@
     "schedule" : {
 
     },
+    "scheduled" : {
+
+    },
     "scp" : {
 
     },
@@ -9364,6 +9435,9 @@
     "status" : {
 
     },
+    "studio.local or 100.64.0.2" : {
+
+    },
     "system volume" : {
 
     },
@@ -9376,10 +9450,52 @@
     "the Mac’s battery" : {
 
     },
+    "the address is not the name’s" : {
+
+    },
     "the agent" : {
 
     },
+    "the answer named an address on a private network" : {
+
+    },
+    "the connection names no server" : {
+
+    },
+    "the credential’s grant to the machine ended" : {
+
+    },
+    "the frame failed a link-layer check" : {
+
+    },
+    "the machine sent from an address that is not its own" : {
+
+    },
+    "the machine’s network access is blocked" : {
+
+    },
+    "the name is answered on the machine’s network" : {
+
+    },
+    "the name it sent is not allowed or not at that address" : {
+
+    },
+    "the network is off" : {
+
+    },
+    "the request is ambiguous or names another host" : {
+
+    },
+    "the service could not be reached safely" : {
+
+    },
     "this Mac" : {
+
+    },
+    "this Mac is reached only through rules for it" : {
+
+    },
+    "this Mac’s loopback is never reached" : {
 
     },
     "time zone %@" : {
@@ -9452,6 +9568,9 @@
 
     },
     "windows" : {
+
+    },
+    "with memory" : {
 
     },
     "x86" : {
@@ -9649,6 +9768,9 @@
     "“%@” is moving to another volume." : {
 
     },
+    "“%@” is off, so only its disks are saved." : {
+
+    },
     "“%@” is on “%@” already." : {
       "localizations" : {
         "en" : {
@@ -9658,6 +9780,9 @@
           }
         }
       }
+    },
+    "“%@” is paused and can’t write what it holds, so its disks are saved as after a power cut." : {
+
     },
     "“%@” is paused because %@." : {
       "localizations" : {
@@ -9829,9 +9954,6 @@
         }
       }
     },
-    "“%@” shows this Mac’s key beside where you type the code." : {
-
-    },
     "“%@” speaks another version of the Agent Client Protocol (%lld)." : {
       "localizations" : {
         "en" : {
@@ -9901,6 +10023,9 @@
 
     },
     "“%@” was turned off." : {
+
+    },
+    "“%@” writes what it holds to its disks first. Reverting to the snapshot starts it again." : {
 
     },
     "“%@”, its disk and its %lld snapshots are deleted. This cannot be undone." : {
