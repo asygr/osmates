@@ -208,7 +208,8 @@ public actor UpdateTransition {
             }
             try await Task.sleep(for: timing.poll)
             // Drained, the earlier osmatesd answers another client of this build restarting, and launchd starts this
-            // build's under the earlier registration, which `check()` makes again once nothing runs (point 8).
+            // build's under the earlier registration, through the launcher at osmatesd's earlier program when a build
+            // before its bundle registered (ADR-0260 point 21); `check()` registers again once nothing runs (point 8).
             if !isCurrent, await runs(own) {
                 return try await followBringBack(progress)
             }
