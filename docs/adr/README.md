@@ -263,3 +263,4 @@ and 0137 to 0140 were never used.
 | 0253 | [A real-time thread wakes the engine's vCPUs on time for their timers](0253-timer-wake-for-vcpus.md) | accepted |
 | 0254 | [The render server and its contexts' processes run in App Sandbox, from a bundle of their own, on shared memory the worker makes](0254-app-sandbox-for-the-render-server.md) | accepted |
 | 0255 | [Each machine's render server runs in a slot with a container of its own, and its contexts' files, disk and memory are bounded](0255-render-server-slots-and-limits.md) | accepted |
+| 0256 | [A toolbar and the content below it are one surface, and a machine's last screen lies behind its page](0256-toolbar-and-content-are-one-surface.md) | accepted |

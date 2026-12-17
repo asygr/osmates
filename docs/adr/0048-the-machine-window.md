@@ -429,3 +429,6 @@ size, as the test guest's does.
 - Points 5, 8 and 12 are amended by [ADR-0226](0226-displays-extend-one-desktop.md) (proposed, 2026-12-04): capture
   covers every window of the machine and ends when none is key, a click into one while another is key reaches the guest,
   and the menu bar and Dock hide while captured in any of them in full screen.
+- Points 13, 16 and 18 are amended by [ADR-0256](0256-toolbar-and-content-are-one-surface.md) (2026-12-17): the state page
+  runs up under the toolbar with the machine's last screen behind it, and the library's picture of a paused machine is
+  the guest's screen. While the page shows, the window asks for no display size.

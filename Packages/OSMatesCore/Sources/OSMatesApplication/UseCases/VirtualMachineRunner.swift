@@ -386,6 +386,9 @@ public actor VirtualMachineRunner {
     private var reportedZoneOffset: Int?
     // Why the machine is paused, while it is; reported again to a restarted supervisor.
     private(set) var pauseReason: PauseReason?
+    // The screen the pause held, read before the window's page covers what Virtualization.framework captures
+    // (ADR-0256).
+    private var heldScreen: Screenshot?
     // The agent's lease the window shows, and when the person last used the window (ADR-0077 point 9).
     var control: ControlState?
     var lastPersonInput: ContinuousClock.Instant?
@@ -940,6 +943,7 @@ public actor VirtualMachineRunner {
     func leavePause() async {
         guard pauseReason != nil else { return }
         pauseReason = nil
+        heldScreen = nil
         let now = guestNow
         quiet.hold(isTakingSnapshot ? Self.takingSnapshot : nil, at: now)
         hostSleep.paused(nil, at: now)
@@ -2616,6 +2620,7 @@ public actor VirtualMachineRunner {
 extension VirtualMachineRunner: MachineControl {
     public func screenshot(display: Int, maxPixelSize: Int?) async throws -> Screenshot {
         try checkDisplay(display)
+        if display == 0, maxPixelSize != nil, let heldScreen { return heldScreen }
         return try await withRunningMachine { try await $0.screenshot(display: display, maxPixelSize: maxPixelSize) }
     }
 
@@ -2654,6 +2659,16 @@ extension VirtualMachineRunner: MachineControl {
     // For the Dock tile, which only the worker shows: nil also without a running machine (ADR-0009).
     public func countedFrame() async -> FrameID? {
         try? await withRunningMachine { await $0.countedFrame }
+    }
+
+    // A paused guest's screen for the page in its window, and for the library's picture until it resumes (ADR-0256).
+    public func holdScreen() async -> Screenshot? {
+        guard pauseReason != nil else { return nil }
+        if let heldScreen { return heldScreen }
+        let screen = try? await screenshot(maxPixelSize: MachineThumbnail.maximumPixelSize)
+        guard pauseReason != nil else { return nil }
+        heldScreen = screen
+        return screen
     }
 
     // A snapshot holds the guest a second before its report says so (ADR-0009, ADR-0053).

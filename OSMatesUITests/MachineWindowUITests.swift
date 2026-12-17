@@ -406,7 +406,7 @@ final class VirtualizationWindowUITests: TestGuestWindowUITestCase {
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { self.status?.state == .paused })
         XCTAssertEqual(status?.detail, PauseReason.person.description)
         XCTAssertTrue(page.waitForExistence(timeout: 5))
-        XCTAssertTrue(page.staticTexts["Paused"].exists)
+        XCTAssertTrue(page.staticTexts["“\(machineName)” Is Paused"].exists)
         XCTAssertFalse(display.exists, "the page is in the display's place")
         XCTAssertTrue(showsSubtitle("Paused"))
         let resume = pageButton("resume")
@@ -501,8 +501,8 @@ final class VirtualizationHostSleepWindowUITests: TestGuestWindowUITestCase {
         XCTAssertEqual(status?.detail, PauseReason.hostAsleep.description)
         XCTAssertTrue(showsSubtitle("Paused: the Mac is asleep"))
         XCTAssertTrue(
-            page.staticTexts["The Mac is asleep. It continues by itself once the Mac is awake."].waitForExistence(
-                timeout: 5))
+            page.staticTexts["“\(machineName)” is paused. It continues by itself once the Mac is awake."]
+                .waitForExistence(timeout: 5))
         let resume = pageButton("resume")
         XCTAssertTrue(resume.waitForExistence(timeout: 5))
         resume.click()

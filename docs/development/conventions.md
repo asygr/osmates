@@ -84,6 +84,9 @@ design it gets: compose system controls with care, never re-create one. `make li
 - A floating bar goes in a `safeAreaBar`, with no divider and no background of its own. The scroll edge effect, left
   automatic, separates it from content, and at rest no content sits under it.
 - Status that isn't a control isn't glass: it is plain text and a system `ProgressView`.
+- A toolbar and the content below it are one surface: no background or separator of the toolbar's own at rest, a page
+  that runs up under it, and section headers that don't stick. A running machine's display stays below the toolbar
+  ([ADR-0256](../adr/0256-toolbar-and-content-are-one-surface.md)).
 
 ### Layout
 

@@ -42,6 +42,7 @@ final class DisplayContainerView: NSView {
                 addSubview(page)
             }
             displayView.isHidden = page != nil
+            needsLayout = true
             cover?.isHidden = page != nil
             NSAccessibility.post(element: self, notification: .layoutChanged)
         }
@@ -74,6 +75,8 @@ final class DisplayContainerView: NSView {
 
     override func layout() {
         super.layout()
+        // The page reaches under the toolbar, where the display never goes (ADR-0256).
+        guard page == nil else { return }
         displayView.frame = DisplayLayout.frame(
             width: displaySize.width, height: displaySize.height, in: bounds,
             backingScale: window?.backingScaleFactor ?? 2)

@@ -113,26 +113,46 @@ import Testing
 
     @Test func thePersonsPauseHasResume() throws {
         let paused = try #require(page(MachineReport(state: .paused, pauseReason: .person)))
-        #expect(paused.title == "Paused")
+        #expect(paused.title == "“ubuntu” Is Paused")
         #expect(paused.symbol == "pause.circle")
-        #expect(paused.description == nil)
+        #expect(paused.description == "It continues where it was when you resume it.")
         #expect(paused.action == .resume)
+        #expect(paused.other == nil)
+        #expect(!paused.offersStorageSettings)
     }
 
     // The host's hold says why and what it waits for, and leaves Resume out (ADR-0073).
     @Test func aFullDiskSaysWhyWithoutResume() throws {
         let full = try #require(page(MachineReport(state: .paused, pauseReason: .volumeFull(path: "/Volumes/Data"))))
-        #expect(
-            full.description
-                == "The Mac’s disk is full. It continues by itself once the Mac’s disk has room. Force Stop is in the Machine menu."
-        )
+        #expect(full.title == "The Mac’s Disk Is Full")
+        #expect(full.description == "“ubuntu” is paused. It continues by itself once the Mac’s disk has room.")
         #expect(full.action == nil)
+        #expect(full.other == .forceStop)
+        #expect(full.offersStorageSettings)
+    }
+
+    // Shut Down works on the room the machine kept (ADR-0073), so Force Stop is not offered.
+    @Test func aNearlyFullDiskOffersStorageSettingsOnly() throws {
+        let low = try #require(
+            page(MachineReport(state: .paused, pauseReason: .volumeLow(path: "/Volumes/Data", resumesAt: 2 << 30))))
+        #expect(low.title == "The Mac’s Disk Is Nearly Full")
+        #expect(low.other == nil)
+        #expect(low.offersStorageSettings)
+    }
+
+    @Test func anUnsavedTPMOffersForceStop() throws {
+        let held = try #require(
+            page(MachineReport(state: .paused, pauseReason: .tpmStateUnsaved(path: "/Data", reason: "Denied"))))
+        #expect(held.title == "The TPM Cannot Save Its State")
+        #expect(held.other == .forceStop)
+        #expect(!held.offersStorageSettings)
     }
 
     // The person may lift the Mac's sleep (ADR-0109).
     @Test func theMacsSleepHasResume() throws {
         let asleep = try #require(page(MachineReport(state: .paused, pauseReason: .hostAsleep)))
-        #expect(asleep.description == "The Mac is asleep. It continues by itself once the Mac is awake.")
+        #expect(asleep.title == "The Mac Is Asleep")
+        #expect(asleep.description == "“ubuntu” is paused. It continues by itself once the Mac is awake.")
         #expect(asleep.action == .resume)
     }
 
@@ -156,7 +176,8 @@ import Testing
     @Test func aFailureSaysWhy() throws {
         let failed = try #require(
             page(MachineReport(state: .failed, detail: "The guest stopped: its kernel panicked.")))
-        #expect(failed.title == "Failed")
+        #expect(failed.title == "“ubuntu” Failed")
+        #expect(failed.other == .showInLibrary)
         #expect(failed.description == "The guest stopped: its kernel panicked.")
         #expect(failed.action == .start)
     }
@@ -165,6 +186,7 @@ import Testing
         let suspended = try #require(page(MachineReport(state: .suspended)))
         #expect(suspended.title == "“ubuntu” Is Suspended")
         #expect(suspended.symbol == "moon.zzz")
+        #expect(suspended.description == "Your open apps come back when you resume it.")
         #expect(suspended.action == .resume)
     }
 
@@ -196,6 +218,49 @@ import Testing
         #expect(window.contentRect(forFrameRect: window.frame).size == NSSize(width: 900, height: 620))
         #expect(window.subtitle == "Paused", "the window keeps its subtitle")
         #expect(!window.isVisible)
+    }
+
+    // The display gets its place back as it was, so a pause asks the guest for no size (ADR-0256).
+    @MainActor
+    @Test(arguments: [false, true]) func thePageReachesUnderTheToolbarAndGivesThePlaceBack(hasScreen: Bool) async throws
+    {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 900, height: 620), styleMask: [.titled, .resizable],
+            backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.toolbarStyle = .unified
+        window.toolbar = NSToolbar(identifier: "tests")
+        let container = NSView()
+        window.contentView = container
+        window.layoutIfNeeded()
+        let frame = window.frame
+        let place = container.frame.size
+
+        let content = try #require(page(MachineReport(state: .paused, pauseReason: .person)))
+        let view = MachineStatePage.hostingView(
+            MachineStatePage(content, screen: hasScreen ? try #require(Self.screen) : nil) { _ in })
+        view.frame = container.bounds
+        view.autoresizingMask = [.width, .height]
+        container.addSubview(view)
+        window.joinToolbar(true)
+        try await ViewSettling.settle(view)
+        #expect(window.frame == frame)
+        #expect(view.frame.size == frame.size)
+        #expect(view.safeAreaInsets.top > 0)
+
+        view.removeFromSuperview()
+        window.joinToolbar(false)
+        window.layoutIfNeeded()
+        #expect(window.frame == frame)
+        #expect(container.frame.size == place)
+        #expect(!window.titlebarAppearsTransparent)
+    }
+
+    static var screen: CGImage? {
+        CGContext(
+            data: nil, width: 64, height: 40, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)?.makeImage()
     }
 }
 

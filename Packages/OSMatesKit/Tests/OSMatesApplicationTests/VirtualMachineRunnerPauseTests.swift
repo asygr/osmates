@@ -27,6 +27,30 @@ extension VirtualMachineRunnerTests {
         await run.value
     }
 
+    // Virtualization.framework's captures read the window, which the page covers then (ADR-0256).
+    @Test func keepsThePausedScreenUntilTheGuestRunsAgain() async throws {
+        let (runner, machine, run, _) = try await clipboardMachine()
+        try await eventually { await runner.clipboardStatus().channel == .ready(user: "me") }
+        #expect(await runner.holdScreen() == nil, "a running machine's screen changes")
+        machine.emit(.paused(Self.volumeFull))
+        try await eventually { await runner.clipboardStatus().channel == Self.pausedChannel }
+
+        let held = try #require(await runner.holdScreen())
+        let captures = machine.screenshotSizes.count
+        #expect(try await runner.screenshot(maxPixelSize: MachineThumbnail.maximumPixelSize) == held)
+        #expect(await runner.holdScreen() == held)
+        #expect(machine.screenshotSizes.count == captures)
+        _ = try await runner.screenshot(maxPixelSize: nil)
+        #expect(machine.screenshotSizes.count == captures + 1, "an agent's screenshot is a capture of its own")
+
+        machine.emit(.resumed)
+        try await eventually { await runner.clipboardStatus().channel == .ready(user: "me") }
+        _ = try await runner.screenshot(maxPixelSize: MachineThumbnail.maximumPixelSize)
+        #expect(machine.screenshotSizes.count == captures + 2)
+        machine.finish(with: .stopped)
+        await run.value
+    }
+
     // The watch in flight ends, and none starts until the guest runs again.
     @Test func stopsWatchingTheGuestsClipboardWhilePaused() async throws {
         let pasteboard = FakeHostPasteboard()
