@@ -502,8 +502,8 @@ extension MachineCreatorModelTests {
         #expect(model.importRefusal?.description.contains("encrypts the machine's disk") == true && !model.canCreate)
     }
 
-    // The library's drop hands a machine's folder to the first step, which opens the import's form with it; a form of
-    // another kind lets it wait (ADR-0117, ADR-0122).
+    // The library's drop opens the import's form, also over another system's form that is as it opened; one with
+    // something typed lets the file wait (ADR-0117, ADR-0122, ADR-0258).
     @Test func aDroppedMachineOpensTheImportsForm() async throws {
         let model = try await makeModel()
         let location = URL(filePath: "/Users/me/VMs/Windows 11")
@@ -514,6 +514,8 @@ extension MachineCreatorModelTests {
         #expect(model.importSurvey == .sample() && model.canCreate)
 
         try choose("windows", in: model)
+        #expect(model.takes(dropped), "nothing is typed yet")
+        model.name = "typed"
         #expect(!model.takes(dropped))
     }
 

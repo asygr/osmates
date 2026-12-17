@@ -49,8 +49,11 @@ public struct CreatorSystem: Identifiable, Hashable, Sendable {
     }
 
     private static func rank(_ choice: MachineCreatorModel.Choice) -> Int {
-        if choice.template.source == .diskImage { return 1 }
-        return choice.template.isDesktop ? 0 : choice.template.installer == nil ? 1 : 2
+        switch choice.template.source {
+        case .installerDisc: 0
+        case .diskImage: 1
+        default: choice.template.isDesktop ? 0 : choice.template.installer == nil ? 1 : 2
+        }
     }
 
     private static func group(of choice: MachineCreatorModel.Choice) -> Group {
