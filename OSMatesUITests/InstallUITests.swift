@@ -132,14 +132,16 @@ final class InstallUITests: UITestCase {
         for words in ["26300.9457", "Arm64", "Windows 11 Pro", "Windows 11 Home", "English"] {
             XCTAssertTrue(UITestSupport.text(of: info).contains(words), "\(words) in \(UITestSupport.text(of: info))")
         }
-        XCTAssertTrue(app.descendants(matching: .any)["creator.region"].exists)
-        XCTAssertTrue(app.descendants(matching: .any)["creator.timeZone"].exists)
-        let edition = app.popUpButtons["creator.edition"]
-        XCTAssertTrue(edition.waitForExistence(timeout: 5))
-        UITestSupport.reveal(edition, in: app.sheets.firstMatch)
-        edition.click()
-        edition.menuItems.matching(NSPredicate(format: "title BEGINSWITH %@", "Windows 11 Education")).firstMatch
-            .click()
+        CreatorUITestSupport.customize(app) {
+            XCTAssertTrue(app.descendants(matching: .any)["creator.region"].exists)
+            XCTAssertTrue(app.descendants(matching: .any)["creator.timeZone"].exists)
+            let edition = app.popUpButtons["creator.edition"]
+            XCTAssertTrue(edition.waitForExistence(timeout: 5))
+            UITestSupport.reveal(edition, in: app.sheets.firstMatch)
+            edition.click()
+            edition.menuItems.matching(NSPredicate(format: "title BEGINSWITH %@", "Windows 11 Education")).firstMatch
+                .click()
+        }
         CreatorUITestSupport.password("Osmates-UI-1", in: app)
         CreatorUITestSupport.create(machine, in: app, timeout: 60)
         expectTheCreation()

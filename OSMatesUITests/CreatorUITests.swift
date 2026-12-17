@@ -39,36 +39,40 @@ final class CreatorUITests: UITestCase {
     func testListsEverySystemUnderItsSection() throws {
         CreatorUITestSupport.open(app)
 
-        for choice in [
-            "debian-13", "ubuntu-26.04", "fedora-44", "ubuntu-26.04-desktop", "debian-13-desktop", "omarchy", "linux",
-            "linux-iso", "macos", "macos-file", "windows", "import",
+        for row in [
+            "Ubuntu", "Debian", "Fedora", "Omarchy", "linux-file", "windows", "macos", "macos-file", "import",
         ] {
-            XCTAssertTrue(CreatorUITestSupport.element("creator.choice.\(choice)", in: app).exists, choice)
+            XCTAssertTrue(CreatorUITestSupport.element("creator.system.\(row)", in: app).exists, row)
         }
-        for header in ["Linux", "macOS", "Windows", "From Another App"] {
+        for header in ["Linux", "macOS", "Windows", "Other"] {
             XCTAssertTrue(sheet.staticTexts[header].exists, header)
         }
-        let desktop = CreatorUITestSupport.element("creator.choice.debian-13-desktop", in: app)
-        XCTAssertTrue(UITestSupport.text(of: desktop).contains("Downloads about"), UITestSupport.text(of: desktop))
-        XCTAssertFalse(app.buttons["creator.continue"].isEnabled, "nothing chosen yet")
+        XCTAssertTrue(sheet.staticTexts["Ubuntu 26.04 LTS Desktop"].exists, "it opens with the first one's form")
+        XCTAssertTrue(
+            sheet.staticTexts.containing(UITestSupport.texts("CONTAINS", "Downloads about")).firstMatch.exists)
+        XCTAssertFalse(app.buttons["creator.create"].isEnabled, "it waits for a password")
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
     }
 
-    // Return continues on a chosen system, and Previous goes back to it.
+    // Customize… keeps what was typed, and Escape leaves it before it leaves the sheet.
     @MainActor
-    func testReturnContinuesAndPreviousGoesBack() throws {
+    func testCustomizeGoesBackToTheForm() throws {
         CreatorUITestSupport.open(app)
-        let row = CreatorUITestSupport.element("creator.choice.debian-13", in: app)
-        XCTAssertTrue(row.waitForExistence(timeout: 5))
-        row.click()
-        app.typeKey(.return, modifierFlags: [])
-        XCTAssertTrue(app.textFields["creator.name"].waitForExistence(timeout: 5))
-        XCTAssertTrue(sheet.staticTexts["Debian 13 (trixie)"].exists, "the form's header")
+        CreatorUITestSupport.choose("debian-13", in: app)
+        XCTAssertTrue(sheet.staticTexts["Debian 13 (trixie)"].exists, "the form's title")
+        CreatorUITestSupport.name("typed", in: app)
 
-        app.buttons["creator.previous"].click()
-        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        CreatorUITestSupport.customize(app) {
+            XCTAssertEqual(app.textFields["creator.hostName"].value as? String, "typed")
+        }
+        XCTAssertEqual(app.textFields["creator.name"].value as? String, "typed")
+        app.buttons["creator.customize"].click()
+        XCTAssertTrue(app.textFields["creator.hostName"].waitForExistence(timeout: 5))
         app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(app.textFields["creator.name"].waitForExistence(timeout: 5))
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
     }
 
     @MainActor
@@ -101,6 +105,7 @@ final class CreatorUITests: UITestCase {
     func testMacOSStartsAtThisMacsLanguageAndRegion() throws {
         CreatorUITestSupport.open(app)
         CreatorUITestSupport.choose("macos", in: app)
+        app.buttons["creator.customize"].click()
 
         for identifier in ["creator.macLanguage", "creator.macRegion", "creator.macTimeZone", "creator.macKeyboard"] {
             XCTAssertTrue(sheet.popUpButtons[identifier].waitForExistence(timeout: 5), identifier)
@@ -121,6 +126,7 @@ final class CreatorUITests: UITestCase {
         XCTAssertTrue(
             sheet.staticTexts["Starts at this Mac's settings. An IPSW older than macOS 27 asks in Setup Assistant."]
                 .exists)
+        app.buttons["creator.customize.done"].click()
         app.typeKey(.escape, modifierFlags: [])
     }
 
@@ -132,6 +138,8 @@ final class CreatorUITests: UITestCase {
         defer { try? FileManager.default.removeItem(at: key) }
         CreatorUITestSupport.open(app)
         CreatorUITestSupport.choose("debian-13", in: app)
+        app.buttons["creator.customize"].click()
+        XCTAssertTrue(app.buttons["creator.addKey"].waitForExistence(timeout: 5))
         let rows = sheet.checkBoxes.matching(identifier: "creator.key")
         let before = rows.count
 
@@ -148,6 +156,7 @@ final class CreatorUITests: UITestCase {
         XCTAssertEqual(added.count, 1)
         XCTAssertEqual(rows.count, before + 1)
         XCTAssertEqual(added.firstMatch.value as? Int, 1, "chosen")
+        app.buttons["creator.customize.done"].click()
         app.typeKey(.escape, modifierFlags: [])
     }
 
@@ -156,7 +165,9 @@ final class CreatorUITests: UITestCase {
     func testResourcesReadWithTheirUnits() throws {
         CreatorUITestSupport.open(app)
         CreatorUITestSupport.choose("debian-13", in: app)
+        app.buttons["creator.customize"].click()
         let memory = CreatorUITestSupport.element("creator.memory", in: app)
+        XCTAssertTrue(memory.waitForExistence(timeout: 5))
         UITestSupport.reveal(memory, in: sheet)
 
         let field = memory.textFields.firstMatch
@@ -167,6 +178,9 @@ final class CreatorUITests: UITestCase {
         let cpus = CreatorUITestSupport.element("creator.cpus", in: app)
         XCTAssertTrue((cpus.steppers.firstMatch.value as? String)?.hasSuffix("CPUs") == true)
         try UITestSupport.audit(app)
+        app.buttons["creator.customize.done"].click()
+        XCTAssertTrue(
+            UITestSupport.text(of: CreatorUITestSupport.element("creator.uses", in: app)).contains("6 GB memory"))
         app.typeKey(.escape, modifierFlags: [])
     }
 
@@ -191,6 +205,7 @@ final class CreatorUITests: UITestCase {
             CreatorUITestSupport.open(app)
             CreatorUITestSupport.choose(image, in: app)
             CreatorUITestSupport.name(machine, in: app)
+            app.buttons["creator.customize"].click()
             let engine = sheet.popUpButtons["creator.engine"]
             XCTAssertTrue(engine.waitForExistence(timeout: 5), image)
             UITestSupport.reveal(engine, in: sheet)
@@ -205,6 +220,7 @@ final class CreatorUITests: UITestCase {
             XCTAssertTrue(
                 UITestSupport.text(of: note).hasPrefix("With the Mac’s battery"), UITestSupport.text(of: note))
             XCTAssertTrue(sheet.popUpButtons["creator.secureBoot"].waitForNonExistence(timeout: 5), image)
+            app.buttons["creator.customize.done"].click()
 
             CreatorUITestSupport.create(machine, in: app)
             XCTAssertTrue(
@@ -219,7 +235,9 @@ final class CreatorUITests: UITestCase {
         for choice in ["debian-13-desktop", "omarchy", "ubuntu-26.04-server-iso", "linux", "macos", "windows"] {
             CreatorUITestSupport.open(app)
             CreatorUITestSupport.choose(choice, in: app)
-            XCTAssertFalse(sheet.popUpButtons["creator.engine"].exists, choice)
+            CreatorUITestSupport.customize(app) {
+                XCTAssertFalse(sheet.popUpButtons["creator.engine"].exists, choice)
+            }
             app.typeKey(.escape, modifierFlags: [])
             XCTAssertTrue(sheet.waitForNonExistence(timeout: 5), choice)
         }
@@ -277,7 +295,9 @@ final class CreatorUITests: UITestCase {
         CreatorUITestSupport.open(app)
         CreatorUITestSupport.choose("debian-13", in: app)
         CreatorUITestSupport.name(machine, in: app)
+        app.buttons["creator.customize"].click()
         let choose = sheet.buttons["creator.chooseUserData"]
+        XCTAssertTrue(choose.waitForExistence(timeout: 5))
         UITestSupport.reveal(choose, in: sheet)
         choose.click()
         try UITestSupport.choose(file, in: app)
@@ -286,6 +306,7 @@ final class CreatorUITests: UITestCase {
         XCTAssertTrue(
             kind.descendants(matching: .any).matching(UITestSupport.texts("==", "#cloud-config")).firstMatch.exists)
         try UITestSupport.audit(app)
+        app.buttons["creator.customize.done"].click()
 
         CreatorUITestSupport.create(machine, in: app)
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 600) { UITestSupport.status(of: machine)?.state == .stopped })
@@ -324,7 +345,7 @@ final class CreatorUITests: UITestCase {
         XCTAssertTrue(app.row(machine).waitForExistence(timeout: 10))
     }
 
-    // While Create waits for osmatesd, held here by stopping it, Escape, Cancel, Previous and the fields take
+    // While Create waits for osmatesd, held here by stopping it, Escape, Cancel, the list and the fields take
     // nothing, so a job that may still start is the form shown; once osmatesd is gone the form takes them again.
     @MainActor
     func testAWaitingCreateKeepsTheFormUntilItFails() throws {
@@ -335,7 +356,9 @@ final class CreatorUITests: UITestCase {
         CreatorUITestSupport.name(machine, in: app)
         let create = app.buttons["creator.create"]
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 30) { create.isEnabled })
-        let controls = [app.buttons["creator.cancel"], app.buttons["creator.previous"], app.textFields["creator.name"]]
+        let controls = [
+            app.buttons["creator.cancel"], app.buttons["creator.customize"], app.textFields["creator.name"],
+        ]
         let daemon = try CreatorUITestSupport.daemonProcess()
         XCTAssertEqual(kill(daemon, SIGSTOP), 0)
         // launchd starts another osmatesd at the next request.
@@ -439,11 +462,10 @@ final class CreatorUITests: UITestCase {
             .write(to: folder.appending(path: "Windows 11.vmx"))
 
         CreatorUITestSupport.open(app)
-        let row = CreatorUITestSupport.element("creator.choice.import", in: app)
+        let row = CreatorUITestSupport.row(of: "import", in: app)
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         UITestSupport.reveal(row, in: sheet)
         row.click()
-        app.buttons["creator.continue"].click()
         XCTAssertTrue(app.buttons["creator.import.saveDisc"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.textFields["creator.name"].exists, "the name comes with the machine")
         app.buttons["creator.import.choose"].click()
@@ -451,7 +473,9 @@ final class CreatorUITests: UITestCase {
 
         let survey = CreatorUITestSupport.element("creator.import.survey", in: app)
         XCTAssertTrue(survey.waitForExistence(timeout: 30))
-        XCTAssertTrue(sheet.staticTexts["B6D43842-9000-753E-9406-B310EAFA2B1E"].exists)
+        CreatorUITestSupport.customize(app) {
+            XCTAssertTrue(sheet.staticTexts["B6D43842-9000-753E-9406-B310EAFA2B1E"].exists)
+        }
         XCTAssertTrue(CreatorUITestSupport.element("creator.import.staysBehind", in: app).exists)
         try UITestSupport.audit(app)
         CreatorUITestSupport.name(machine, in: app)
@@ -481,11 +505,10 @@ final class CreatorUITests: UITestCase {
         ).write(to: folder.appending(path: "Debian.vmx"))
 
         CreatorUITestSupport.open(app)
-        let row = CreatorUITestSupport.element("creator.choice.import", in: app)
+        let row = CreatorUITestSupport.row(of: "import", in: app)
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         UITestSupport.reveal(row, in: sheet)
         row.click()
-        app.buttons["creator.continue"].click()
         XCTAssertTrue(app.buttons["creator.import.choose"].waitForExistence(timeout: 5))
         app.buttons["creator.import.choose"].click()
         try UITestSupport.choose(folder, in: app)
@@ -493,11 +516,13 @@ final class CreatorUITests: UITestCase {
         let survey = CreatorUITestSupport.element("creator.import.survey", in: app)
         XCTAssertTrue(survey.waitForExistence(timeout: 30))
         XCTAssertTrue(UITestSupport.text(of: survey).hasPrefix("Linux for Arm"))
-        XCTAssertTrue(app.textFields["creator.user"].exists)
-        XCTAssertFalse(app.textFields["creator.import.pastedUUID"].exists)
-        XCTAssertFalse(app.secureTextFields["creator.password"].exists, "a Linux machine keeps its own sign-in")
-        try UITestSupport.audit(app)
-        CreatorUITestSupport.type("me", into: app.textFields["creator.user"], in: app)
+        try CreatorUITestSupport.customize(app) {
+            XCTAssertTrue(app.textFields["creator.user"].exists)
+            XCTAssertFalse(app.textFields["creator.import.pastedUUID"].exists)
+            XCTAssertFalse(app.secureTextFields["creator.password"].exists, "a Linux machine keeps its own sign-in")
+            try UITestSupport.audit(app)
+            CreatorUITestSupport.type("me", into: app.textFields["creator.user"], in: app)
+        }
         CreatorUITestSupport.name(machine, in: app)
         CreatorUITestSupport.create(machine, in: app, timeout: 10)
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 120) { UITestSupport.status(of: machine) != nil })
@@ -512,7 +537,7 @@ final class CreatorUITests: UITestCase {
     func testTheSystemChoicesPassTheAccessibilityAudit() throws {
         CreatorUITestSupport.open(app)
         try UITestSupport.audit(app)
-        UITestSupport.reveal(CreatorUITestSupport.element("creator.choice.import", in: app), in: sheet)
+        UITestSupport.reveal(CreatorUITestSupport.row(of: "import", in: app), in: sheet)
         try UITestSupport.audit(app)
         app.typeKey(.escape, modifierFlags: [])
     }
@@ -522,9 +547,11 @@ final class CreatorUITests: UITestCase {
         CreatorUITestSupport.open(app)
         CreatorUITestSupport.choose("windows", in: app)
         try UITestSupport.audit(app)
-        let storage = sheet.staticTexts["Storage"]
-        UITestSupport.reveal(storage, in: sheet)
-        try UITestSupport.audit(app)
+        try CreatorUITestSupport.customize(app) {
+            try UITestSupport.audit(app)
+            UITestSupport.reveal(sheet.staticTexts["Storage"], in: sheet)
+            try UITestSupport.audit(app)
+        }
         app.typeKey(.escape, modifierFlags: [])
     }
 }

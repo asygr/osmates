@@ -195,9 +195,9 @@ final class AccessibilityAuditTests: UITestCase {
         XCTAssertTrue(element("grant.sheet").waitForNonExistence(timeout: 5))
     }
 
-    // Each step of the creator a file does not open: the systems, then a Linux and a macOS form, top and bottom.
+    // The creator's list, then a Linux and a macOS form and what is under their Customize….
     @MainActor
-    func testTheCreatorsSteps() throws {
+    func testTheCreatorsForms() throws {
         app.launch()
         CreatorUITestSupport.open(app)
         let sheet = app.sheets.firstMatch
@@ -206,13 +206,11 @@ final class AccessibilityAuditTests: UITestCase {
         for choice in ["debian-13", "macos"] {
             CreatorUITestSupport.choose(choice, in: app)
             try UITestSupport.audit(app, surface: "the creator's \(choice) form")
-            let last = CreatorUITestSupport.element("creator.disk", in: app)
-            XCTAssertTrue(last.waitForExistence(timeout: 5), "\(choice): the form's Disk, without an import")
-            UITestSupport.reveal(last, in: sheet)
-            try UITestSupport.audit(app, surface: "the creator's \(choice) form, its last section")
-            app.buttons["creator.previous"].click()
-            XCTAssertTrue(
-                CreatorUITestSupport.element("creator.choice.\(choice)", in: app).waitForExistence(timeout: 5))
+            try CreatorUITestSupport.customize(app) {
+                try UITestSupport.audit(app, surface: "the creator's \(choice) settings")
+                UITestSupport.reveal(sheet.staticTexts["Storage"], in: sheet)
+                try UITestSupport.audit(app, surface: "the creator's \(choice) settings, their last sections")
+            }
         }
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))

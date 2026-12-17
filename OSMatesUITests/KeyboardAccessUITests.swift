@@ -69,22 +69,33 @@ final class KeyboardAccessUITests: UITestCase {
         UITestSupport.toolbar(to: control, in: app, file: file, line: line)
     }
 
-    // The creator's first step, its list of systems.
+    // The creator's list of systems.
     @MainActor
     private var systems: XCUIElement {
         app.sheets.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Choose a System"))
             .firstMatch
     }
 
-    // ⌘N, then the arrows to the system and Return to Continue.
+    // ⌘N, then the arrows to the system, whose form shows at once.
     @MainActor
     private func chooseSystem(_ choice: String) {
         app.typeKey("n", modifierFlags: .command)
-        let row = CreatorUITestSupport.element("creator.choice.\(choice)", in: app)
+        let row = CreatorUITestSupport.row(of: choice, in: app)
         XCTAssertTrue(row.waitForExistence(timeout: 10), choice)
         UITestSupport.tab(to: systems, in: app)
         UITestSupport.arrow(to: row, in: app)
+    }
+
+    // Space on Customize…, and Return is Done.
+    @MainActor
+    private func customize(_ walk: () -> Void) {
+        tab(to: "creator.customize")
+        app.typeKey(" ", modifierFlags: [])
+        XCTAssertTrue(app.textFields["creator.hostName"].waitForExistence(timeout: 5))
+        walk()
+        tab(to: "creator.customize.done")
         app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(app.textFields["creator.name"].waitForExistence(timeout: 5))
     }
 
     // The sidebar takes the focus, then the arrows select the machine.
@@ -165,8 +176,8 @@ final class KeyboardAccessUITests: UITestCase {
         XCTAssertTrue(element("welcome.window").waitForNonExistence(timeout: 5))
     }
 
-    // Create a Linux machine: ⌘N, the arrows to Debian 13, Return to Continue, the name typed, each resource's control
-    // changed by the keyboard, Space on Start when ready, Return to Create.
+    // Create a Linux machine: ⌘N, the arrows to Debian, its server by the pop-up's S, the name typed, each resource's
+    // control changed by the keyboard, Space on Start when ready, Return to Create.
     @MainActor
     func testCreatesALinuxMachineByKeyboard() throws {
         app.launch()
@@ -174,13 +185,17 @@ final class KeyboardAccessUITests: UITestCase {
         let name = UITestSupport.uniqueName()
         made.append(name)
         chooseSystem("debian-13")
+        tab(to: "creator.variant")
+        app.typeKey(" ", modifierFlags: [])
+        app.typeText("Server")
+        app.typeKey(.return, modifierFlags: [])
 
         let field = app.textFields["creator.name"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         UITestSupport.tab(to: field, in: app)
         field.typeKey("a", modifierFlags: .command)
         field.typeText(name)
-        walkResources()
+        customize { walkResources() }
         // The machine stays stopped (ADR-0233).
         tab(to: "creator.startsWhenReady")
         app.typeKey(" ", modifierFlags: [])
@@ -212,14 +227,16 @@ final class KeyboardAccessUITests: UITestCase {
         try UITestSupport.choose(iso, in: app, byKeyboard: true)
         XCTAssertTrue(CreatorUITestSupport.element("creator.fileInfo", in: app).waitForExistence(timeout: 30))
 
-        for control in ["creator.edition", "creator.region", "creator.keyboard", "creator.timeZone", "creator.user"] {
-            tab(to: control)
-        }
         for control in ["creator.password", "creator.confirmation"] {
             tab(to: control)
             app.typeText("Keyboard-walk-1")
         }
-        walkResources()
+        customize {
+            walkResources()
+            for control in ["creator.edition", "creator.region", "creator.keyboard", "creator.timeZone"] {
+                tab(to: control)
+            }
+        }
         tab(to: "creator.create")
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 60) { self.element("creator.create").isEnabled })
         app.typeKey(.escape, modifierFlags: [])
@@ -244,13 +261,15 @@ final class KeyboardAccessUITests: UITestCase {
             tab(to: control)
             app.typeText("Keyboard-walk-1")
         }
-        for control in [
-            "creator.remoteLogin", "creator.macLanguage", "creator.macRegion", "creator.macTimeZone",
-            "creator.macKeyboard",
-        ] {
-            tab(to: control)
+        customize {
+            walkResources()
+            for control in [
+                "creator.macLanguage", "creator.macRegion", "creator.macTimeZone", "creator.macKeyboard",
+                "creator.remoteLogin",
+            ] {
+                tab(to: control)
+            }
         }
-        walkResources()
         tab(to: "creator.create")
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 60) { self.element("creator.create").isEnabled })
         app.typeKey(.escape, modifierFlags: [])

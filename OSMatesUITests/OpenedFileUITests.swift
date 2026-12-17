@@ -116,7 +116,7 @@ final class OpenedFileUITests: UITestCase {
         cancelTheCreator()
 
         app.typeKey("n", modifierFlags: .command)
-        XCTAssertTrue(element("creator.choice.debian-13").waitForExistence(timeout: 10))
+        XCTAssertTrue(element("creator.system.Debian").waitForExistence(timeout: 10))
         try UITestSupport.drag(ipsw, to: app.sheets.firstMatch)
         expectTheMacOSForm(with: ipsw.lastPathComponent)
         cancelTheCreator()
@@ -300,7 +300,7 @@ final class OpenedFileUITests: UITestCase {
     }
 
     @MainActor
-    func testFilesWithoutAMachineStayOnTheFirstStep() throws {
+    func testFilesWithoutAMachineSayWhy() throws {
         let iso = try UITestSupport.makeISO9660(in: folder)
         let before = (try creations(), stagedBundles())
         app.launch()
@@ -313,7 +313,7 @@ final class OpenedFileUITests: UITestCase {
             UITestSupport.waitUntil(timeout: 10) {
                 UITestSupport.text(of: line).contains("is not an ISO image of Windows")
             }, UITestSupport.text(of: line))
-        XCTAssertTrue(element("creator.choice.debian-13").exists, "the first step stays")
+        XCTAssertFalse(element("creator.name").exists, "no system is chosen")
 
         try UITestSupport.open(notes())
         XCTAssertTrue(
@@ -328,7 +328,7 @@ final class OpenedFileUITests: UITestCase {
         cancelTheCreator()
     }
 
-    // A filled form of another kind keeps what was typed while a file waits for Previous.
+    // A filled form of another kind keeps what was typed while a file waits for Open Instead.
     @MainActor
     func testAFormOfAnotherKindWaits() throws {
         let ipsw = try fakeIPSW()
@@ -349,7 +349,7 @@ final class OpenedFileUITests: UITestCase {
         XCTAssertTrue(UITestSupport.text(of: refusal).contains("is not an ISO image"), UITestSupport.text(of: refusal))
         XCTAssertEqual(name.value as? String, "typed")
 
-        element("creator.previous").click()
+        element("creator.openNextFile").click()
         expectTheMacOSForm(with: ipsw.lastPathComponent)
         cancelTheCreator()
     }
