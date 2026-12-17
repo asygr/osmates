@@ -119,7 +119,7 @@ struct SnapshotWordsTests {
     @Test func theInspectorSaysWhatARevertDoes() {
         #expect(SnapshotWords.revertNote(.resumes).contains("with its apps open"))
         #expect(SnapshotWords.revertNote(.restarts).contains("restarts the machine"))
-        #expect(SnapshotWords.revertNote(.staysStopped).contains("stays stopped"))
+        #expect(SnapshotWords.revertNote(.staysStopped).contains("stays off"))
     }
 
 }
