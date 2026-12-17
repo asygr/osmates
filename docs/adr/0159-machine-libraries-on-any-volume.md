@@ -136,3 +136,11 @@ HD", with one UUID, local, writable, `apfs`. `/Volumes` belongs to root and is n
 - copyfile(3) for the copy: it reads nothing back, and APFS fills a gap under 16 MiB between its writes.
 - Bundles named by their machine's name: ADR-0014 point 2 names them by identifier so that a rename moves nothing.
 - Deleting an offline machine, or forgetting it: its files are on the drive, which can come back with them.
+
+## Amendments
+
+- Point 2 is amended by [ADR-0260](0260-one-machine-on-several-macs.md) on 2026-12-17: a record keeps its version 2
+  machines under `machines` and the others under `newerMachines`, which an earlier release doesn't decode. That release
+  sets the whole file aside when one machine under `machines` has a version it doesn't know, which would lose every
+  other library's bookmark; it drops `newerMachines` at its next save instead, and the next listing of the volume finds
+  those machines again.

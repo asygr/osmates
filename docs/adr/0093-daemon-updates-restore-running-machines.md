@@ -390,7 +390,8 @@ engine machine whose engine stays the same.
 - Points 1 and 4 are amended by [ADR-0260](0260-one-machine-on-several-macs.md) on 2026-12-17: osmatesd's LaunchAgent
   keeps its label, Mach services and signing identifier, and its BundleProgram becomes
   `Contents/Helpers/osmatesd.app/Contents/MacOS/osmatesd`, the program of osmatesd's own bundle, which carries its
-  provisioning profile. osmatesd reads its build from the app five folders above its executable, and finds the worker,
-  `Resources`, `osmates` and [ADR-0249](0249-windows-apps-in-mac-windows.md)'s launcher template from the app's
-  `Contents`. `update-bootstrap.json` and `release.sh`'s check of the LaunchAgents follow it, and an update from
-  `v0.7.0-beta.1` through the new path is measured before it ships.
+  provisioning profile. osmatesd reads its build from the app six folders above its executable, three above its
+  bundle, as the worker does, and finds the worker, `Resources`, `osmates` and
+  [ADR-0249](0249-windows-apps-in-mac-windows.md)'s launcher template from the app's `Contents`.
+  `update-bootstrap.json` and `release.sh`'s check of the LaunchAgents follow it, and an update from `v0.7.0-beta.1`
+  through the new path is measured before it ships.

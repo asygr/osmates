@@ -211,5 +211,6 @@ Secure Boot trusts, PK, KEK, db and dbx byte for byte, and not the firmware's co
     configuration has `sealedTPM` and whose state is missing is refused with `tpmStateMissing`, never given a new TPM;
     its ways out are a revert and `vm authorize <machine> --new-tpm`, which replaces moving the `tpm` folder out. A
     machine's first start in that build seals its version 1 files and its snapshots', and removes the plain ones.
-  - BitLocker keeps unlocking through reverts and through moves between Macs with `roam`. A bundle copied to a Mac
-    outside its key protector needs the recovery key there, or a new TPM, which asks for BitLocker's own recovery key.
+  - BitLocker keeps unlocking through reverts. Whether it does through a move between Macs with `roam` is measured
+    (ADR-0260's measurement 4) and not promised. A bundle copied to a Mac outside its key protector needs the recovery
+    key there, or a new TPM, which asks for BitLocker's own recovery key; a roaming machine's copy is parked there.

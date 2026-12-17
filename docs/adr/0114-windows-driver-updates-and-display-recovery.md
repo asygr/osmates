@@ -329,4 +329,4 @@ date: 2026-10-31
   TPM state, sealed with its own key, or a new TPM, as the person or the clone's job chooses, and a machine made from a
   template gets a new one. Another Mac, through a roaming store: the disk, the firmware's variables and the TPM state
   are the last checkpoint's, the hardware stays, and the VM Generation ID changes. A bundle copied to another Mac opens
-  its TPM there only with the recovery key, or gets a new one.
+  its TPM there only with the recovery key, or gets a new one; a roaming machine's copy is parked there.
