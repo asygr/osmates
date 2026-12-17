@@ -70,12 +70,12 @@ final class InstallUITests: UITestCase {
         XCTAssertTrue(app.descendants(matching: .any)["creation.file"].firstMatch.exists, "its installation file")
     }
 
-    // Once made, the machine's Overview says it is stopped, and its inspector names its system.
+    // Once made, the machine's Overview says it is off, and its inspector names its system.
     @MainActor
     private func expectTheMachine(_ machine: String, system: String) {
         app.row(machine).click()
         let status = app.descendants(matching: .any)["overview.status"].firstMatch
-        XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { UITestSupport.text(of: status) == "Stopped" })
+        XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { UITestSupport.text(of: status) == "Off" })
         let info = MachineOverviewUITestSupport.inspectorSystem(in: app)
         XCTAssertTrue(UITestSupport.text(of: info).contains(system), UITestSupport.text(of: info))
     }

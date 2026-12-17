@@ -2666,7 +2666,8 @@ extension VirtualMachineRunner: MachineControl {
         guard pauseReason != nil else { return nil }
         if let heldScreen { return heldScreen }
         let screen = try? await screenshot(maxPixelSize: MachineThumbnail.maximumPixelSize)
-        guard pauseReason != nil else { return nil }
+        // The page came without it, and a capture of the window may show the page.
+        guard pauseReason != nil, !Task.isCancelled else { return nil }
         heldScreen = screen
         return screen
     }

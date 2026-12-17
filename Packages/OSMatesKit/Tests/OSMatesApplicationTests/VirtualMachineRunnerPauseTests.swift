@@ -35,6 +35,9 @@ extension VirtualMachineRunnerTests {
         machine.emit(.paused(Self.volumeFull))
         try await eventually { await runner.clipboardStatus().channel == Self.pausedChannel }
 
+        let late = Task { await runner.holdScreen() }
+        late.cancel()
+        #expect(await late.value == nil, "the page no longer waits")
         let held = try #require(await runner.holdScreen())
         let captures = machine.screenshotSizes.count
         #expect(try await runner.screenshot(maxPixelSize: MachineThumbnail.maximumPixelSize) == held)
