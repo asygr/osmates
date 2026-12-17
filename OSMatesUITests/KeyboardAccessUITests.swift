@@ -176,8 +176,8 @@ final class KeyboardAccessUITests: UITestCase {
         XCTAssertTrue(element("welcome.window").waitForNonExistence(timeout: 5))
     }
 
-    // Create a Linux machine: ⌘N, the arrows to Debian, its server by the pop-up's S, the name typed, each resource's
-    // control changed by the keyboard, Space on Start when ready, Return to Create.
+    // Create a Linux machine: ⌘N, the arrows to Debian, its server by the arrow and Space, the name typed, each
+    // resource's control changed by the keyboard, Space on Start when ready, Return to Create.
     @MainActor
     func testCreatesALinuxMachineByKeyboard() throws {
         app.launch()
@@ -186,9 +186,8 @@ final class KeyboardAccessUITests: UITestCase {
         made.append(name)
         chooseSystem("debian-13")
         tab(to: "creator.variant")
+        app.typeKey(.rightArrow, modifierFlags: [])
         app.typeKey(" ", modifierFlags: [])
-        app.typeText("Server")
-        app.typeKey(.return, modifierFlags: [])
 
         let field = app.textFields["creator.name"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
@@ -288,7 +287,7 @@ final class KeyboardAccessUITests: UITestCase {
         try UITestSupport.choose(iso, in: app, byKeyboard: true)
 
         XCTAssertTrue(CreatorUITestSupport.element("creator.fileInfo", in: app).waitForExistence(timeout: 30))
-        XCTAssertTrue(app.sheets.firstMatch.staticTexts["Windows 11 for Arm from an ISO File"].exists)
+        XCTAssertTrue(app.sheets.firstMatch.staticTexts["Windows 11 for Arm"].exists)
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(app.sheets.firstMatch.waitForNonExistence(timeout: 5))
     }

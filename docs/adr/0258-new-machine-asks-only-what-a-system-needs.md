@@ -22,8 +22,8 @@ date: 2026-12-17
 
 1. **One sheet.** The systems are a list at the leading side, and the chosen one's form is beside it. The sheet opens on
    the first system. There is no Continue and no Previous.
-2. **Each system once.** A distribution is one row. Its form has an Edition pop-up for Desktop, Server and Server from
-   Its ISO, and opens on the desktop. A Linux disk image and an ISO are one row, with From in place of Edition. The
+2. **Each system once.** A distribution is one row. Its form has an Edition of Desktop, Server or Server ISO, and
+   opens on the desktop. A Linux disk image and an ISO are one row, with From in place of Edition. The
    groups are Linux, Windows, macOS and Other, after the person's templates and the organization's images.
 3. **The page asks** for the system's file where it takes one, the name, and the user name and password where the system
    signs in with one: a Linux desktop, Windows and macOS.

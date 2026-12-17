@@ -82,7 +82,7 @@
     "%@ can’t be changed, so add these lines to it yourself:" : {
 
     },
-    "%@ desktop that signs in by itself." : {
+    "%@ desktop." : {
 
     },
     "%@ doesn’t take reports from its Macs." : {
@@ -97,9 +97,6 @@
           }
         }
       }
-    },
-    "%@ from an ISO File" : {
-
     },
     "%@ has no entry for OSMates." : {
 
@@ -638,9 +635,6 @@
 
     },
     "A Windows or Linux machine is best prepared in its app first. Choose the machine to see its steps." : {
-
-    },
-    "A Windows, Linux or macOS machine that another Mac app made." : {
 
     },
     "A client over HTTP with a token you made" : {
@@ -2189,6 +2183,12 @@
 
     },
     "Custom Size" : {
+
+    },
+    "Customize" : {
+
+    },
+    "Customize “%@”" : {
 
     },
     "Customize…" : {
@@ -4585,6 +4585,9 @@
     "OSMates confirms the account again before then while the Mac is online." : {
 
     },
+    "OSMates copies a machine that another Mac app made, and leaves the original as it is." : {
+
+    },
     "OSMates copies the machine and checks the copy before it removes the machine from where it is now. Snapshots take their own room on the other volume." : {
 
     },
@@ -5989,7 +5992,7 @@
     "Server" : {
 
     },
-    "Server from Its ISO" : {
+    "Server ISO" : {
 
     },
     "Serving" : {
@@ -7087,15 +7090,8 @@
     "The new device key couldn’t be made." : {
 
     },
-    "The newest macOS this Mac runs, %@ (%@), from Apple." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "The newest macOS this Mac runs, %1$@ (%2$@), from Apple."
-          }
-        }
-      }
+    "The newest macOS this Mac runs, downloaded from Apple." : {
+
     },
     "The other Mac shows this Mac’s key beside the code." : {
 
@@ -8413,6 +8409,9 @@
     "You can create any kind of machine later." : {
 
     },
+    "You can leave any of this as it is." : {
+
+    },
     "You can’t undo this action." : {
 
     },
@@ -8900,6 +8899,9 @@
     "macOS" : {
 
     },
+    "macOS %@" : {
+
+    },
     "macOS %@ is offered as an upgrade. Install it from System Settings in the machine." : {
 
     },
@@ -8940,9 +8942,6 @@
 
     },
     "macOS drops its packets to 127.0.0.0/8, but services on ::1 can receive its datagrams and services on other loopback addresses its connections." : {
-
-    },
-    "macOS from Apple" : {
 
     },
     "macOS from an IPSW File" : {

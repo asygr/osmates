@@ -105,7 +105,14 @@ private struct HostNameSection: View {
             .accessibilityIdentifier("creator.hostName")
             ProblemLabels(creator.problems(for: .hostName))
         } header: {
-            Text(verbatim: creator.name)
+            PageTitle(
+                title: creator.name.isEmpty
+                    ? String(localized: "Customize", bundle: .module)
+                    : String(localized: "Customize “\(creator.name)”", bundle: .module),
+                lead: String(localized: "You can leave any of this as it is.", bundle: .module)
+            )
+            .textCase(nil)
+            .padding(.bottom, 8)
         } footer: {
             Text(
                 verbatim: CreatorWords.hostNameFooter(

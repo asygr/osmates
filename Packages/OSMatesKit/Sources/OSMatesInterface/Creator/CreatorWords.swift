@@ -35,7 +35,7 @@ public enum CreatorWords {
             } else if choice.template.installer == nil {
                 String(localized: "Server", bundle: .module)
             } else {
-                String(localized: "Server from Its ISO", bundle: .module)
+                String(localized: "Server ISO", bundle: .module)
             }
         }
     }
@@ -103,12 +103,13 @@ public enum CreatorWords {
         }
     }
 
-    static func formTitle(of choice: MachineCreatorModel.Choice) -> String {
+    static func formTitle(of choice: MachineCreatorModel.Choice, latest: RestoreImage?) -> String {
         switch (choice.template.source, choice.takesFile) {
-        case (.restoreImage, false): String(localized: "macOS from Apple", bundle: .module)
+        case (.restoreImage, false):
+            latest.map { String(localized: "macOS \($0.version)", bundle: .module) }
+                ?? String(localized: "macOS", bundle: .module)
         case (.restoreImage, true): String(localized: "macOS from an IPSW File", bundle: .module)
-        case (.installationMedia, _): String(localized: "\(choice.template.title) from an ISO File", bundle: .module)
-        case (.cloudImage, _): choice.template.title
+        case (.installationMedia, _), (.cloudImage, _): choice.template.title
         case (.diskImage, _): String(localized: "Linux from a Disk Image", bundle: .module)
         case (.installerDisc, _): String(localized: "Linux from an ISO File", bundle: .module)
         case (.otherApp, _): String(localized: "From Another App", bundle: .module)
@@ -147,14 +148,13 @@ public enum CreatorWords {
             return String(localized: "A server whose console shows in its window.", bundle: .module)
         case (.cloudImage, _):
             if let desktop = choice.template.desktopTitle {
-                return String(localized: "\(desktop) desktop that signs in by itself.", bundle: .module)
+                return String(localized: "\(desktop) desktop.", bundle: .module)
             }
             return String(localized: "A server without a screen, reached over SSH.", bundle: .module)
         case (.restoreImage, false):
-            if let latest {
+            if latest != nil {
                 return String(
-                    localized: "The newest macOS this Mac runs, \(latest.version) (\(latest.build)), from Apple.",
-                    bundle: .module)
+                    localized: "The newest macOS this Mac runs, downloaded from Apple.", bundle: .module)
             }
             return latestFailed ? nil : String(localized: "Asking Apple for the newest macOS…", bundle: .module)
         case (.restoreImage, true):
@@ -167,7 +167,9 @@ public enum CreatorWords {
             return String(
                 localized: "You install it in its window, and its installer makes the account.", bundle: .module)
         case (.otherApp, _):
-            return String(localized: "A Windows, Linux or macOS machine that another Mac app made.", bundle: .module)
+            return String(
+                localized: "OSMates copies a machine that another Mac app made, and leaves the original as it is.",
+                bundle: .module)
         }
     }
 

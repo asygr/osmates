@@ -66,7 +66,7 @@ struct CreatorPage: View {
             } label: {
                 Text(verbatim: CreatorWords.variantLabel(choices))
             }
-            .pickerStyle(.menu)
+            .pickerStyle(.segmented)
             .fixedSize()
             .accessibilityIdentifier("creator.variant")
         }
@@ -99,6 +99,15 @@ struct CreatorPage: View {
                     Text("Customize…", bundle: .module)
                 }
                 .accessibilityIdentifier("creator.customize")
+                // osmatesd starts it, so it starts even if OSMates quits first (ADR-0233).
+                if creator.offersStartWhenReady {
+                    Toggle(isOn: $creator.startsWhenReady) {
+                        Text("Start when ready", bundle: .module)
+                    }
+                    .toggleStyle(.checkbox)
+                    .help(Text("Starts the machine once it’s made, even if you quit OSMates.", bundle: .module))
+                    .accessibilityIdentifier("creator.startsWhenReady")
+                }
             }
         } label: {
             Text("Uses", bundle: .module)
@@ -121,7 +130,7 @@ struct CreatorPage: View {
     private var title: String {
         if let template = creator.chosenTemplate { return template.name }
         if let image = creator.chosenImage { return CreatorWords.title(of: image) }
-        return creator.choice.map(CreatorWords.formTitle) ?? ""
+        return creator.choice.map { CreatorWords.formTitle(of: $0, latest: creator.latestRestoreImage) } ?? ""
     }
 
     private var lead: String? {

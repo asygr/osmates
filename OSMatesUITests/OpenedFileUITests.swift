@@ -285,7 +285,7 @@ final class OpenedFileUITests: UITestCase {
             XCTAssertTrue(UITestSupport.text(of: info).contains(words), "\(words) in \(UITestSupport.text(of: info))")
         }
         XCTAssertTrue(element("creator.fileRow").staticTexts[iso.lastPathComponent].exists)
-        XCTAssertTrue(app.sheets.firstMatch.staticTexts["Windows 11 for Arm from an ISO File"].exists)
+        XCTAssertTrue(app.sheets.firstMatch.staticTexts["Windows 11 for Arm"].exists)
         CreatorUITestSupport.name(UITestSupport.uniqueName("uiopen"), in: app)
         CreatorUITestSupport.password("Osmates-UI-1", in: app)
         let shortfall = app.sheets.firstMatch.staticTexts.containing(

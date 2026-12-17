@@ -13,11 +13,11 @@ enum CreatorUITestSupport {
         app.sheets.firstMatch.descendants(matching: .any)[identifier].firstMatch
     }
 
-    // A choice's row in the list and, where the row has more than one, what its form's pop-up calls it (ADR-0258).
+    // A choice's row in the list and, where the row has more than one, what its form calls it (ADR-0258).
     private static let choices: [String: (row: String, variant: String?)] = [
         "debian-13": ("Debian", "Server"), "debian-13-desktop": ("Debian", "Desktop"),
         "ubuntu-26.04": ("Ubuntu", "Server"), "ubuntu-26.04-desktop": ("Ubuntu", "Desktop"),
-        "ubuntu-26.04-server-iso": ("Ubuntu", "Server from Its ISO"), "fedora-44": ("Fedora", "Server"),
+        "ubuntu-26.04-server-iso": ("Ubuntu", "Server ISO"), "fedora-44": ("Fedora", "Server"),
         "fedora-44-workstation-iso": ("Fedora", "Desktop"), "omarchy": ("Omarchy", nil),
         "linux": ("linux-file", "Disk Image"), "linux-iso": ("linux-file", "ISO File"),
     ]
@@ -42,12 +42,9 @@ enum CreatorUITestSupport {
 
     @MainActor
     static func chooseVariant(_ variant: String, in app: XCUIApplication) {
-        let picker = app.sheets.firstMatch.popUpButtons["creator.variant"]
-        XCTAssertTrue(picker.waitForExistence(timeout: 5), variant)
-        guard picker.value as? String != variant else { return }
-        picker.click()
-        picker.menuItems[variant].click()
-        XCTAssertEqual(picker.value as? String, variant)
+        let segment = element("creator.variant", in: app).radioButtons[variant]
+        XCTAssertTrue(segment.waitForExistence(timeout: 5), variant)
+        segment.click()
     }
 
     // Customize… and Done, which goes back to the page.

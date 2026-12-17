@@ -35,7 +35,7 @@ public struct CreationDetail: View {
             } detail: {
                 EmptyView()
             } actions: {
-                actions
+                EmptyView()
             }
             if let progress = entry.progress {
                 ProgressView(value: progress.fraction) {
@@ -70,6 +70,14 @@ public struct CreationDetail: View {
             if stop.isEnabled {
                 MachineActionButton(item: stop, entry: entry, identifier: "creation.stop")
                     .controlSize(.large)
+            }
+            // Under the reason they answer.
+            if entry.actions.item(.delete).isEnabled || entry.failurePage != nil || entry.canResume {
+                GlassEffectContainer(spacing: 12) {
+                    ButtonRow { actions }
+                        .buttonStyle(.glass)
+                }
+                .controlSize(.extraLarge)
             }
         }
         // Takes the drop before the library's, which would open a creator (ADR-0122).

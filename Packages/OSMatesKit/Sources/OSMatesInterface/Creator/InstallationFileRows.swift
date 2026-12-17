@@ -71,7 +71,7 @@ struct InstallationFileRows: View {
                 // The row without a file and Create, which is off, already say one is needed.
                 ProblemLabels(
                     (creator.problems(for: .installationFile) + creator.problems(for: .image))
-                        .filter { $0.reason != .installationFileRequired })
+                        .filter { $0.reason != .installationFileRequired && $0.reason != .discRequired })
             }
         } label: {
             kind == .diskImage ? Text("Disk Image", bundle: .module) : Text("Installation File", bundle: .module)

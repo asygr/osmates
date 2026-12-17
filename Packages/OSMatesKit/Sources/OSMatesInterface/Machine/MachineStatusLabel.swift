@@ -19,6 +19,7 @@ public struct MachineStatusLabel: View {
         } icon: {
             Image(systemName: status.phase.symbolName)
         }
+        .fixedSize(horizontal: true, vertical: false)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: title))
         .accessibilityValue(Text(verbatim: status.details))
