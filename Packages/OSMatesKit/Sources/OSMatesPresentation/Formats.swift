@@ -54,6 +54,26 @@ public enum Formats {
         date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: locale, timeZone: timeZone))
     }
 
+    // "today", "yesterday", then the date, as words inside a line.
+    public static func day(
+        _ date: Date, locale: Locale = .autoupdatingCurrent, timeZone: TimeZone = .autoupdatingCurrent
+    ) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.timeZone = timeZone
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .none
+        formatter.doesRelativeDateFormatting = true
+        formatter.formattingContext = .middleOfSentence
+        return formatter.string(from: date)
+    }
+
+    // Its largest unit only: "18 minutes".
+    public static func length(_ duration: Duration, locale: Locale = .autoupdatingCurrent) -> String {
+        duration.formatted(
+            .units(allowed: [.hours, .minutes, .seconds], width: .wide, maximumUnitCount: 1).locale(locale))
+    }
+
     public static func time(
         _ date: Date, locale: Locale = .autoupdatingCurrent, timeZone: TimeZone = .autoupdatingCurrent
     ) -> String {

@@ -68,12 +68,12 @@ public enum RecordingWords {
         }
     }
 
-    // A card's line: who, how long, and when.
+    // A card's line: who, how long, and which day.
     public static func line(of summary: RecordingSummary) -> String {
         let length =
-            summary.closed.map { Formats.duration(.seconds(max($0.timeIntervalSince(summary.opened), 0))) }
+            summary.closed.map { Formats.length(.seconds(max($0.timeIntervalSince(summary.opened), 0))) }
             ?? String(localized: "recording now", bundle: .module)
-        return [summary.agent, length, Formats.precise(summary.opened)].filter { !$0.isEmpty }.joined(separator: ", ")
+        return [summary.agent, length, Formats.day(summary.opened)].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     public static func extent(of summary: RecordingSummary) -> String {
