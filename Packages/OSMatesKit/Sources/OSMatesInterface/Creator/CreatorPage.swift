@@ -46,7 +46,7 @@ struct CreatorPage: View {
             .scenePadding()
         }
         .scrollBounceBehavior(.basedOnSize)
-        .disabled(creator.isCreating && creator.pullProgress == nil)
+        .disabled(creator.isCreating)
         .fileImporter(isPresented: $choosesFile, allowedContentTypes: fileTypes) { result in
             guard case .success(let url) = result, let kind = creator.formFileKind else { return }
             let opened = host.opened(url, [kind])
@@ -76,8 +76,7 @@ struct CreatorPage: View {
         Binding {
             creator.choice?.id ?? ""
         } set: { id in
-            guard id != creator.choice?.id else { return }
-            creator.choose(id: id)
+            creator.chooseVariant(id: id)
         }
     }
 
@@ -99,14 +98,9 @@ struct CreatorPage: View {
                     Text("Customize…", bundle: .module)
                 }
                 .accessibilityIdentifier("creator.customize")
-                // osmatesd starts it, so it starts even if OSMates quits first (ADR-0233).
                 if creator.offersStartWhenReady {
-                    Toggle(isOn: $creator.startsWhenReady) {
-                        Text("Start when ready", bundle: .module)
-                    }
-                    .toggleStyle(.checkbox)
-                    .help(Text("Starts the machine once it’s made, even if you quit OSMates.", bundle: .module))
-                    .accessibilityIdentifier("creator.startsWhenReady")
+                    StartWhenReady(creator: creator)
+                        .toggleStyle(.checkbox)
                 }
             }
         } label: {
@@ -263,12 +257,25 @@ private struct DraftNotice: View {
     }
 }
 
+// osmatesd starts it, so it starts even if OSMates quits first (ADR-0233).
+struct StartWhenReady: View {
+    @Bindable var creator: MachineCreatorModel
+
+    var body: some View {
+        Toggle(isOn: $creator.startsWhenReady) {
+            Text("Start when ready", bundle: .module)
+        }
+        .help(Text("Starts the machine once it’s made, even if you quit OSMates.", bundle: .module))
+        .accessibilityIdentifier("creator.startsWhenReady")
+    }
+}
+
 // Too little room, or a volume osmatesd could not measure; the figures are under Customize….
 struct StorageProblem: View {
     let creator: MachineCreatorModel
 
     var body: some View {
-        if let estimate = creator.estimate {
+        if creator.isEstimateCurrent, let estimate = creator.estimate {
             if !estimate.isEnough {
                 ProblemLabel(
                     String(
@@ -289,6 +296,33 @@ struct StorageProblem: View {
                 Text("Try Again", bundle: .module)
             }
             .accessibilityIdentifier("creator.measureAgain")
+        } else if creator.isMeasuring {
+            LateProgress(String(localized: "Measuring the space it needs…", bundle: .module))
+        }
+    }
+}
+
+// What Create waits for, once it takes long enough to wonder about.
+private struct LateProgress: View {
+    let text: String
+    @State private var isLate = false
+
+    init(_ text: String) {
+        self.text = text
+    }
+
+    var body: some View {
+        VStack {
+            if isLate {
+                ProgressView {
+                    Text(verbatim: text)
+                }
+                .controlSize(.small)
+            }
+        }
+        .task {
+            try? await Task.sleep(for: .seconds(1))
+            isLate = !Task.isCancelled
         }
     }
 }

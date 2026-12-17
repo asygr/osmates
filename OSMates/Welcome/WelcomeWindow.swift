@@ -141,10 +141,10 @@ private struct WelcomeCreatorSheet: View {
             else { return }
             made = new
             assistant = SetupAssistantModel(drafter: SystemLanguageModelDrafter())
-            await new.load()
             if let file {
                 await new.open(ChosenFiles.opened(file))
             }
+            await new.load()
         }
         .onChange(of: library.nameIndex) { _, index in made?.taken = index }
     }

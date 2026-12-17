@@ -117,7 +117,7 @@ final class OpenedFileUITests: UITestCase {
 
         app.typeKey("n", modifierFlags: .command)
         XCTAssertTrue(element("creator.system.Debian").waitForExistence(timeout: 10))
-        try UITestSupport.drag(ipsw, to: app.sheets.firstMatch)
+        try UITestSupport.drag(ipsw, to: element("creator.systems"))
         expectTheMacOSForm(with: ipsw.lastPathComponent)
         cancelTheCreator()
 
@@ -311,7 +311,7 @@ final class OpenedFileUITests: UITestCase {
         XCTAssertTrue(line.waitForExistence(timeout: 10))
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 10) {
-                UITestSupport.text(of: line).contains("is not an ISO image of Windows")
+                UITestSupport.text(of: line).contains("holds no Windows Setup, and a Linux machine would not start")
             }, UITestSupport.text(of: line))
         XCTAssertFalse(element("creator.name").exists, "no system is chosen")
 

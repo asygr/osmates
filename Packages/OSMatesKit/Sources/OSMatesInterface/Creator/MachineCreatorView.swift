@@ -16,6 +16,8 @@ public struct MachineCreatorView: View {
     let assistant: SetupAssistantModel?
     @State private var describes = false
     @State private var customizes = false
+    // Dropped on the list over a form the person changed, until they open it instead.
+    @State private var dropped: OpenedFile?
 
     public static let minimumSize = CGSize(width: 720, height: 500)
     public static let idealSize = CGSize(width: 780, height: 580)
@@ -37,7 +39,8 @@ public struct MachineCreatorView: View {
     public var body: some View {
         HStack(spacing: 0) {
             CreatorSystemList(
-                creator: creator, host: host, offersAssistant: assistant?.isShown == true, selection: selection
+                creator: creator, host: host, offersAssistant: assistant?.isShown == true, selection: selection,
+                dropped: take
             )
             .containerRelativeFrame(.horizontal) { width, _ in (width * 0.28).rounded() }
             .background(.background.secondary)
@@ -58,23 +61,26 @@ public struct MachineCreatorView: View {
             customizes = false
             if row != nil { describes = false }
         }
+        .onChange(of: creator.choice?.id) {
+            if let dropped, creator.asks(for: dropped) { take(dropped) }
+        }
         .onChange(of: creator.openedFile) { _, state in
+            if state != nil { describes = false }
             if case .refused(let explanation) = state {
                 AccessibilityNotification.Announcement(explanation.description).post()
             }
         }
-        .alert(
-            Text("The machine could not be created", bundle: .module),
-            isPresented: Binding(get: { creator.failure != nil }, set: { if !$0 { creator.failure = nil } })
-        ) {
-            Button(role: .cancel) {
-            } label: {
-                Text("OK", bundle: .module)
-            }
-            .keyboardShortcut(.defaultAction)
-        } message: {
-            Text(verbatim: creator.failure.map { Explanation($0).description } ?? "")
+        .modifier(CreatorFailure(creator: creator))
+    }
+
+    private func take(_ file: OpenedFile) {
+        guard creator.takes(file) else {
+            dropped = file
+            customizes = false
+            return
         }
+        dropped = nil
+        Task { await creator.open(file) }
     }
 
     private var selection: Binding<String?> {
@@ -143,13 +149,14 @@ public struct MachineCreatorView: View {
 
     private var bar: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if let waitingFile {
+            if let waitingFile = dropped?.name ?? waitingFile {
                 Notice(
                     symbol: "doc", text: String(localized: "“\(waitingFile)” waits to open.", bundle: .module),
                     identifier: "creator.nextFile"
                 ) {
                     Button {
                         creator.back()
+                        if let dropped { take(dropped) }
                     } label: {
                         Text("Open Instead", bundle: .module)
                     }
@@ -213,6 +220,25 @@ public struct MachineCreatorView: View {
     }
 }
 
+private struct CreatorFailure: ViewModifier {
+    @Bindable var creator: MachineCreatorModel
+
+    func body(content: Content) -> some View {
+        content.alert(
+            Text("The machine could not be created", bundle: .module),
+            isPresented: Binding(get: { creator.failure != nil }, set: { if !$0 { creator.failure = nil } })
+        ) {
+            Button(role: .cancel) {
+            } label: {
+                Text("OK", bundle: .module)
+            }
+            .keyboardShortcut(.defaultAction)
+        } message: {
+            Text(verbatim: creator.failure.map { Explanation($0).description } ?? "")
+        }
+    }
+}
+
 // The same settings by themselves, as Customize… of the welcome's first machine shows them.
 public struct CreatorSettingsSheet: View {
     private let creator: MachineCreatorModel
@@ -226,7 +252,8 @@ public struct CreatorSettingsSheet: View {
     }
 
     public var body: some View {
-        CreatorSettings(creator: creator, host: host)
+        CreatorSettings(creator: creator, host: host, isAlone: true)
+            .modifier(CreatorFailure(creator: creator))
             .safeAreaBar(edge: .bottom) {
                 ActionBar {
                     Button(action: done) {

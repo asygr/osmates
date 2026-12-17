@@ -9,6 +9,7 @@ struct CreatorSystemList: View {
     let host: CreatorHost
     let offersAssistant: Bool
     @Binding var selection: String?
+    let dropped: (OpenedFile) -> Void
     // The arrows choose a system as soon as the sheet shows.
     @FocusState private var isFocused: Bool
 
@@ -61,9 +62,7 @@ struct CreatorSystemList: View {
         .dropDestination(for: URL.self, isEnabled: !creator.isCreating) { urls, _ in
             host.tookDrop(urls, "creator.systems")
             guard let url = urls.first(where: \.isFileURL) else { return }
-            let opened = host.opened(url, [.iso, .ipsw, .machine])
-            creator.back()
-            Task { await creator.open(opened) }
+            dropped(host.opened(url, [.iso, .ipsw, .machine]))
         }
         .dropConfiguration { _ in .oneFile }
         .accessibilityDropPoint(.center, description: Text("Create a machine from this file", bundle: .module))

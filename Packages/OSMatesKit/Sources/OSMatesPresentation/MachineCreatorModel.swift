@@ -135,6 +135,8 @@ public final class MachineCreatorModel {
     public private(set) var choice: Choice?
     // The request as the choice filled the form.
     private var chosenRequest: MachineRequest?
+    // The names the form opened with.
+    private var suggested: MachineNames?
     public private(set) var chosenTemplate: TemplateMachine?
     // The organization's images, which the list offers after the library's templates; one not pulled yet is
     // pulled by its digest, and its machine made once the pull is checked (ADR-0197).
@@ -481,6 +483,7 @@ public final class MachineCreatorModel {
         estimate = nil
         estimateFailure = nil
         suggest(taken.suggestion(for: template.name, system: template.operatingSystem))
+        suggested = MachineNames(name: name, hostName: hostName)
         step = .configure
         refresh()
     }
@@ -519,6 +522,7 @@ public final class MachineCreatorModel {
         choice = nil
         chosenTemplate = nil
         chosenImage = image
+        draft = nil
         inspections += 1
         isInspecting = false
         openedFile = nil
@@ -528,6 +532,7 @@ public final class MachineCreatorModel {
         estimate = nil
         estimateFailure = nil
         suggest(taken.suggestion(for: image.suggestedName, system: .linux))
+        suggested = MachineNames(name: name, hostName: hostName)
         step = .configure
         refresh()
     }
@@ -536,6 +541,8 @@ public final class MachineCreatorModel {
     // appears before the pull's checks pass. Nil after a failure or a cancel, which `failure` holds.
     public func createFromImage() async -> MachineDetails? {
         guard canCreate, let image = chosenImage else { return nil }
+        // As the form checked them, however long the pull takes.
+        let names = MachineNames(name: name, hostName: hostName)
         isCreating = true
         defer {
             pullJob = nil
@@ -548,7 +555,8 @@ public final class MachineCreatorModel {
             } else {
                 template = try await pull(image)
             }
-            return try await service.cloneMachine(CloneRequest(source: template, name: name, hostName: hostName))
+            return try await service.cloneMachine(
+                CloneRequest(source: template, name: names.name, hostName: names.hostName))
         } catch {
             isCreating = false
             failure = error
@@ -648,17 +656,58 @@ public final class MachineCreatorModel {
         display = template.display
         user = defaultUser
         enablesRemoteLogin = false
+        volume = nil
         chosenKeys = template.takesAuthorizedKeys ? Set(keyChoices.map(\.id)) : []
         suggest(taken.suggestion(for: template))
+        suggested = MachineNames(name: name, hostName: hostName)
         step = .configure
         chosenRequest = request
         refresh()
     }
 
-    // Whether the form is as the choice filled it, so that a file opened meanwhile loses nothing the person typed.
+    // The same system in another edition, or from the other kind of file: what the person changed goes with it, and the
+    // rest starts at the new one's own (ADR-0258).
+    public func chooseVariant(id: String) {
+        guard !isCreating, let old = choice, old.id != id, let new = choices.first(where: { $0.id == id }) else {
+            return
+        }
+        let defaults = old.template.defaults
+        let names = (name: name, hostName: hostNameEdited ? hostName : nil)
+        let hasNewName = name != suggested?.name
+        let account = (user: user, password: password, confirmation: passwordConfirmation)
+        let reach = (egress: egress, shares: shares, volume: volume, keys: chosenKeys)
+        let resources = (cpuCount: cpuCount, memorySize: memorySize, diskSize: diskSize)
+        let locale = (language: linuxLanguage, region: linuxRegion, timeZone: linuxTimeZone, keyboard: linuxKeyboard)
+        choose(new)
+        if hasNewName {
+            name = names.name
+        }
+        if let hostName = names.hostName {
+            editHostName(hostName)
+        }
+        (user, password, passwordConfirmation) = account
+        (egress, shares, volume) = (reach.egress, reach.shares, reach.volume)
+        if old.template.takesAuthorizedKeys, new.template.takesAuthorizedKeys {
+            chosenKeys = reach.keys
+        }
+        if resources.cpuCount != defaults.cpuCount { cpuCount = resources.cpuCount }
+        if resources.memorySize != defaults.memorySize { memorySize = resources.memorySize }
+        if resources.diskSize != defaults.diskSize { diskSize = resources.diskSize }
+        (linuxLanguage, linuxRegion, linuxTimeZone, linuxKeyboard) = locale
+        refresh()
+    }
+
+    // Whether the form is as the choice filled it, so that a file opened meanwhile loses nothing the person typed. The
+    // request leaves out what doesn't read as a value yet, such as half a checksum.
     public var isUntouched: Bool {
-        guard step == .configure, let choice, !isInspecting, installationFile == nil else { return false }
-        return choice.isImport ? importSource == nil : request == chosenRequest && passwordConfirmation.isEmpty
+        guard step == .configure, !isInspecting else { return false }
+        guard let choice else {
+            return suggested == MachineNames(name: name, hostName: hostName) && templateIdentity == .new
+        }
+        if choice.isImport { return importSource == nil || importRefusal != nil }
+        return request == chosenRequest && installationFile == nil && draft == nil && shares.isEmpty
+            && passwordConfirmation.isEmpty && imageInput == .file && imageURL.isEmpty && checksum.isEmpty
+            && userDataProblem == nil
     }
 
     // A request in flight keeps the form: its job may still start (ADR-0047).
@@ -709,7 +758,7 @@ public final class MachineCreatorModel {
 
     // Linux from an ISO takes an ISO too, but none from Microsoft.
     public var offersWindowsDownload: Bool {
-        formFileKind == .iso && template?.system == .windows
+        formFileKind == .iso && template?.system == .windows && windowsMedia == nil
     }
 
     public var isImport: Bool {
@@ -991,7 +1040,7 @@ public final class MachineCreatorModel {
             source.closeAll()
             return
         }
-        if template?.source != .otherApp, let importChoice {
+        if step != .configure || template?.source != .otherApp, let importChoice {
             choose(importChoice)
         }
         forgetImport()
@@ -1237,11 +1286,18 @@ public final class MachineCreatorModel {
         }
         return step == .configure && !hasErrors && !isCreating && !isInspecting
             && (choice?.takesFile != true || installationFile != nil)
+            && (restoreImage == nil || latestRestoreImageNeedsMacOS == nil)
             && estimate?.isEnough == true && isEstimateCurrent
     }
 
     public var isEstimateCurrent: Bool {
         estimate != nil && measured != nil && measured == estimateQuery
+    }
+
+    // Create waits for the room this form needs.
+    public var isMeasuring: Bool {
+        step == .configure && choice != nil && !isImport && !isInspecting && !isEstimateCurrent
+            && estimateFailure == nil && (choice?.takesFile != true || installationFile != nil)
     }
 
     private func refresh() {
@@ -1432,10 +1488,13 @@ public final class MachineCreatorModel {
 
     public func takes(_ opened: OpenedFile) -> Bool {
         guard !isCreating else { return false }
-        switch step {
-        case .chooseSystem: return true
-        case .configure: return isUntouched || opened.installationKind.map { $0 == choice?.fileKind } ?? false
-        }
+        return step == .chooseSystem || isUntouched || asks(for: opened)
+    }
+
+    // The form is of a system made from such a file.
+    public func asks(for opened: OpenedFile) -> Bool {
+        guard !isCreating, step == .configure, let kind = opened.installationKind else { return false }
+        return kind == choice?.fileKind
     }
 
     // An ISO opens Windows' form only once osmatesd's reading finds Windows in it, without a second read.

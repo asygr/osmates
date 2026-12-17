@@ -76,6 +76,10 @@ struct MachineCreatorSheet: View {
         .onChange(of: library.nameIndex) { _, index in creator?.taken = index }
         .onChange(of: requests.creationFile?.id) { takeFile() }
         .onChange(of: creator?.step) { takeFile() }
+        // A row made from such a file takes the one that waits.
+        .onChange(of: creator?.choice?.id) {
+            if let creator, let file = requests.creationFile, creator.asks(for: file) { takeFile() }
+        }
         .onChange(of: creator?.isCreating) { takeFile() }
     }
 

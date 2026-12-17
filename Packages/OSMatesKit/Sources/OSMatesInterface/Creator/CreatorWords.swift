@@ -118,7 +118,8 @@ public enum CreatorWords {
 
     static func lead(of template: TemplateMachine) -> String {
         String(
-            localized: "Your template, \(detail(of: template)). The new machine shares its disk until either writes.",
+            localized:
+                "Your template since \(Formats.precise(template.since)), \(detail(of: template)). The new machine shares its disk until either writes.",
             bundle: .module)
     }
 
@@ -152,9 +153,10 @@ public enum CreatorWords {
             }
             return String(localized: "A server without a screen, reached over SSH.", bundle: .module)
         case (.restoreImage, false):
-            if latest != nil {
+            if let latest {
                 return String(
-                    localized: "The newest macOS this Mac runs, downloaded from Apple.", bundle: .module)
+                    localized: "The newest macOS this Mac runs, build \(latest.build), downloaded from Apple.",
+                    bundle: .module)
             }
             return latestFailed ? nil : String(localized: "Asking Apple for the newest macOS…", bundle: .module)
         case (.restoreImage, true):

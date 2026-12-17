@@ -23,8 +23,9 @@ date: 2026-12-17
 1. **One sheet.** The systems are a list at the leading side, and the chosen one's form is beside it. The sheet opens on
    the first system. There is no Continue and no Previous.
 2. **Each system once.** A distribution is one row. Its form has an Edition of Desktop, Server or Server ISO, and
-   opens on the desktop. A Linux disk image and an ISO are one row, with From in place of Edition. The
-   groups are Linux, Windows, macOS and Other, after the person's templates and the organization's images.
+   opens on the desktop. A Linux disk image and an ISO are one row, with From in place of Edition. Another edition
+   keeps what the person changed, such as the name, the account, network access and shared folders. The groups are
+   Linux, Windows, macOS and Other, after the person's templates and the organization's images.
 3. **The page asks** for the system's file where it takes one, the name, and the user name and password where the system
    signs in with one: a Linux desktop, Windows and macOS.
 4. **Uses** says the CPUs, memory and disk in a line, then each change that decides what the machine can reach or where
@@ -34,10 +35,12 @@ date: 2026-12-17
    goes back. No setting is gone, and each starts as it did.
 6. **A problem Customize… hides** shows under Uses, as does too little room on the disk, so Create is never off without
    a reason on the page.
-7. **A file opened meanwhile** takes the place of a form nobody changed. Over a changed form it waits, with Open
-   Instead.
+7. **A file opened meanwhile**, or dropped on the list, takes the place of a form nobody changed. Over a changed form
+   it waits, with Open Instead, or until the person chooses a system made from such a file.
 8. **An import** shows what to do in the old machine first, and what stays behind, on its page. They are not settings.
-9. **The welcome's Customize…** opens the same settings in a sheet of their own, without the list.
+9. **The welcome's Customize…** opens the same settings in a sheet of their own, without the list. The sheet has the
+   user name and Start when ready too, which the welcome's page doesn't ask, and the page shows what keeps its Create
+   Machine off.
 
 ## Consequences
 

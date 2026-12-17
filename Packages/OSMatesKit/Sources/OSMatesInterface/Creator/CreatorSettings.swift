@@ -9,6 +9,8 @@ import UniformTypeIdentifiers
 struct CreatorSettings: View {
     @Bindable var creator: MachineCreatorModel
     let host: CreatorHost
+    // Without the page beside it, it has the page's user name and start too.
+    var isAlone = false
     @State private var choosesKey = false
     @State private var choosesUserData = false
 
@@ -65,7 +67,7 @@ struct CreatorSettings: View {
         if creator.template?.system == .linux, creator.template?.takesLocale == true {
             LinuxSection(creator: creator)
         }
-        AccountSection(creator: creator, choosesKey: $choosesKey)
+        AccountSection(creator: creator, isAlone: isAlone, choosesKey: $choosesKey)
         NetworkAccessChoiceSection(creator: creator)
         SharesChoiceSection(creator: creator)
         StorageSection(creator: creator)
@@ -77,6 +79,11 @@ struct CreatorSettings: View {
         }
         if creator.template?.takesUserData == true {
             AdvancedSection(creator: creator, choosesUserData: $choosesUserData)
+        }
+        if isAlone, creator.offersStartWhenReady {
+            Section {
+                StartWhenReady(creator: creator)
+            }
         }
     }
 
@@ -464,19 +471,20 @@ private struct LinuxSection: View {
 
 private struct AccountSection: View {
     @Bindable var creator: MachineCreatorModel
+    let isAlone: Bool
     @Binding var choosesKey: Bool
 
     var body: some View {
         // The page asks for the account where the system needs a password.
-        if !creator.asksPassword || creator.template?.system == .macOS {
+        if !creator.asksPassword || isAlone || creator.template?.system == .macOS {
             Section {
-                if !creator.asksPassword {
+                if !creator.asksPassword || isAlone {
                     TextField(text: $creator.user) {
                         Text("User Name", bundle: .module)
                     }
                     .accessibilityIdentifier("creator.user")
                     ProblemLabels(creator.problems(for: .user))
-                    if creator.takesPassword {
+                    if creator.takesPassword, !creator.asksPassword {
                         PasswordFields(creator: creator, prompt: Text("Optional", bundle: .module))
                         if let note = CreatorWords.passwordNote(creator.template) {
                             Text(verbatim: note)

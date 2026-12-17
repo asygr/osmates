@@ -230,6 +230,10 @@ struct WelcomeDesktopForm: View {
                 LabeledContent {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(verbatim: WelcomeWords.resources(resources))
+                        // What keeps Create Machine off and is asked under Customize….
+                        ProblemLabels(
+                            (form.hiddenProblems + form.problems(for: .user)).filter { $0.severity == .error })
+                        StorageProblem(creator: form)
                         Button(WelcomeWords.customize) { handlers.customize(form) }
                             .accessibilityIdentifier("welcome.machine.customize")
                     }

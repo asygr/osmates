@@ -76,6 +76,8 @@ struct SetupAssistantPage: View {
                 }
             }
         }
+        // A draft that ends later would replace the form chosen meanwhile.
+        .onDisappear { assistant.stop() }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("creator.assistant")
     }

@@ -7090,7 +7090,7 @@
     "The new device key couldn’t be made." : {
 
     },
-    "The newest macOS this Mac runs, downloaded from Apple." : {
+    "The newest macOS this Mac runs, build %@, downloaded from Apple." : {
 
     },
     "The other Mac shows this Mac’s key beside the code." : {
@@ -8530,8 +8530,15 @@
     "Your team’s plan doesn’t include its Macs." : {
 
     },
-    "Your template, %@. The new machine shares its disk until either writes." : {
-
+    "Your template since %@, %@. The new machine shares its disk until either writes." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your template since %1$@, %2$@. The new machine shares its disk until either writes."
+          }
+        }
+      }
     },
     "Your year of updates starts at OSMates %@." : {
 

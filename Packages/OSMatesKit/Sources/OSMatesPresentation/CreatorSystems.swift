@@ -109,6 +109,10 @@ extension MachineCreatorModel {
         if asksPassword {
             asked.formUnion([.user, .password, .passwordConfirmation])
         }
-        return problems.filter { !asked.contains($0.field) }
+        return problems.filter { problem in
+            // The page says there is too little room already.
+            if estimate?.isEnough == false, case .diskLargerThanFreeSpace = problem.reason { return false }
+            return !asked.contains(problem.field)
+        }
     }
 }

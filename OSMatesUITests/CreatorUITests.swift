@@ -80,12 +80,10 @@ final class CreatorUITests: UITestCase {
         CreatorUITestSupport.open(app)
         CreatorUITestSupport.choose("macos", in: app)
 
-        CreatorUITestSupport.name("Not A Name", in: app)
+        CreatorUITestSupport.name("bad/name", in: app)
         XCTAssertTrue(
-            CreatorUITestSupport.problem(
-                "Use lowercase letters, digits and hyphens, not at the start or the end.", in: app
-            )
-            .waitForExistence(timeout: 2))
+            CreatorUITestSupport.problem("A name can’t have a slash or a colon.", in: app)
+                .waitForExistence(timeout: 2))
         CreatorUITestSupport.name(UITestSupport.uniqueName(), in: app)
         for (field, text) in [("creator.password", "secret"), ("creator.confirmation", "secrets")] {
             UITestSupport.reveal(app.secureTextFields[field], in: sheet)
@@ -229,10 +227,10 @@ final class CreatorUITests: UITestCase {
         }
     }
 
-    // A desktop, an installer and a disk image stay on Virtualization.framework, so their forms have no Engine.
+    // A server's ISO and a disk image, as macOS and Windows, have one engine, so their forms have no Engine (ADR-0223).
     @MainActor
-    func testOnlyALinuxServerHasAnEngine() throws {
-        for choice in ["debian-13-desktop", "omarchy", "ubuntu-26.04-server-iso", "linux", "macos", "windows"] {
+    func testASystemWithOneEngineHasNoChoiceOfIt() throws {
+        for choice in ["ubuntu-26.04-server-iso", "linux", "macos", "windows"] {
             CreatorUITestSupport.open(app)
             CreatorUITestSupport.choose(choice, in: app)
             CreatorUITestSupport.customize(app) {
@@ -393,7 +391,7 @@ final class CreatorUITests: UITestCase {
         CreatorUITestSupport.open(app)
         CreatorUITestSupport.choose("debian-13", in: app)
         CreatorUITestSupport.name(machine, in: app)
-        let taken = CreatorUITestSupport.problem("A machine or a creation has this name.", in: app)
+        let taken = CreatorUITestSupport.problem("Another machine is named “\(machine)”.", in: app)
         XCTAssertFalse(taken.exists)
 
         try UITestSupport.createMachine(machine)

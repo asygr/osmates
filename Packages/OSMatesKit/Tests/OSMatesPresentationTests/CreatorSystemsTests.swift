@@ -96,4 +96,52 @@ import Testing
         model.name = "typed"
         #expect(!model.isUntouched)
     }
+
+    // Half a checksum is no value of the request yet.
+    @Test func whatDoesNotReadAsAValueYetIsKept() async throws {
+        let model = try await makeModel()
+        model.choose(id: "linux")
+        #expect(model.isUntouched)
+
+        model.imageInput = .url
+        model.checksum = "sha256:abc"
+
+        #expect(!model.isUntouched)
+    }
+
+    @Test func anotherEditionKeepsWhatThePersonChanged() async throws {
+        let model = try await makeModel()
+        model.choose(id: "debian-13-desktop")
+        model.name = "build"
+        model.egressMode = .blocked
+        model.addShare(folder: URL(filePath: "/Users/me/Sites"))
+        model.cpuCount += 1
+        let cpuCount = model.cpuCount
+
+        model.chooseVariant(id: "debian-13")
+
+        #expect(model.choice?.id == "debian-13" && model.name == "build" && model.hostName == "build")
+        #expect(model.egressMode == .blocked && model.shares.map(\.name) == ["Sites"] && model.cpuCount == cpuCount)
+        #expect(model.memorySize == model.template?.defaults.memorySize)
+        #expect(!model.isUntouched)
+    }
+
+    @Test func anotherEditionOfAnUntouchedFormIsUntouched() async throws {
+        let model = try await makeModel()
+        model.choose(id: "ubuntu-26.04-desktop")
+
+        model.chooseVariant(id: "ubuntu-26.04")
+
+        #expect(model.isUntouched)
+    }
+
+    @Test func anotherSystemStartsOnTheStartupVolume() async throws {
+        let model = try await makeModel()
+        model.choose(id: "debian-13")
+        model.volume = "external"
+
+        model.select(row: "import")
+
+        #expect(model.volume == nil)
+    }
 }
