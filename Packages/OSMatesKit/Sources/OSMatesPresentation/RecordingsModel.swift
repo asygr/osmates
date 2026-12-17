@@ -35,12 +35,17 @@ public final class RecordingsModel {
         }
     }
 
+    public enum SortKey: String, CaseIterable, Hashable, Sendable {
+        case opened, machine, agent, length, steps, size
+    }
+
     public private(set) var recordings: [RecordingSummary] = []
     public private(set) var isLoaded = false
     public private(set) var problem: (any Error)?
     public var machine: VirtualMachineID?
     public var search = ""
-    public var sortOrder = [KeyPathComparator(\RecordingSummary.opened, order: .reverse)]
+    public var sortKey = SortKey.opened
+    public var sortsAscending = false
     // What the stack shows above the list; empty shows the list.
     public var path: [Opened] = []
     public var exported: Exported?
@@ -93,7 +98,19 @@ public final class RecordingsModel {
             guard machine.map({ $0 == summary.machine }) ?? true else { return false }
             return query.matches([summary.name, summary.client, summary.session, summary.id.description])
         }
-        .sorted(using: sortOrder)
+        .sorted(using: [order, KeyPathComparator(\.opened, order: .reverse)])
+    }
+
+    private var order: KeyPathComparator<RecordingSummary> {
+        let order: SortOrder = sortsAscending ? .forward : .reverse
+        return switch sortKey {
+        case .opened: KeyPathComparator(\.opened, order: order)
+        case .machine: KeyPathComparator(\.name, order: order)
+        case .agent: KeyPathComparator(\.agent, order: order)
+        case .length: KeyPathComparator(\.length, order: order)
+        case .steps: KeyPathComparator(\.steps, order: order)
+        case .size: KeyPathComparator(\.bytes, order: order)
+        }
     }
 
     // The machines with a recording in natural order, and one asked for that has none, for the Machine filter.
@@ -127,7 +144,7 @@ public final class RecordingsModel {
     }
 }
 
-// The list's columns sort by these.
+// The list sorts by these.
 extension RecordingSummary {
     public var agent: String { client ?? "" }
 

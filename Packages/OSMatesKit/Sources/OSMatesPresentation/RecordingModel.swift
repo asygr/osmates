@@ -166,6 +166,22 @@ public final class RecordingModel {
 
     // MARK: - A step's media
 
+    // The list's picture of a recording, which has read nothing else of it: the last screen among its first lines.
+    public func poster() async -> (data: Data, width: Int, height: Int)? {
+        guard let page = try? await recordings.recordingIndex(RecordingIndexQuery(id: id, limit: Self.posterLines))
+        else { return nil }
+        let reader = reader
+        return await Task.detached {
+            let lines = page.lines.lazy.reversed().compactMap { try? RecordingIndexLine.parse($0) }
+            guard let line = lines.first(where: { $0.type == .screen }), let width = line.width,
+                let height = line.height, let data = try? reader.screen(line, in: page.folder)
+            else { return nil }
+            return (data, width, height)
+        }.value
+    }
+
+    private static let posterLines = 200
+
     // Read and hashed off the main actor.
     public func screen(of step: Step) async -> ScreenState? {
         guard let file = step.screens.first, let export else { return nil }

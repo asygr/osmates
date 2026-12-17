@@ -76,23 +76,22 @@ public struct ActivityView: View {
             if let problem = model.problem {
                 ActivityProblem(problem: problem) { await model.load() }
             } else if model.isCapped {
-                ContentUnavailableView {
-                    Label {
-                        Text("No Results", bundle: .module)
-                    } icon: {
-                        Image(systemName: "magnifyingglass")
-                    }
-                } description: {
-                    Text(verbatim: ActivityWords.capped)
-                }
+                MessagePage(
+                    symbol: "magnifyingglass", title: String(localized: "No Results", bundle: .module),
+                    text: ActivityWords.capped)
             } else if model.isLoading || !model.isLoaded {
                 EmptyView()
             } else if model.loadedRows == 0 {
-                ContentUnavailableView {
-                    Label(ActivityWords.noActivity, systemImage: "list.bullet.rectangle")
-                } description: {
-                    Text(verbatim: ActivityWords.noActivityDescription(model.filter.range))
+                MessagePage(
+                    symbol: "list.bullet.rectangle", title: ActivityWords.noActivity,
+                    text: ActivityWords.noActivityDescription(model.filter.range)
+                ) {
+                    if model.filter.range != .all {
+                        Button(String(localized: "Show Everything", bundle: .module)) { model.filter.range = .all }
+                            .accessibilityIdentifier("agents.activity.showEverything")
+                    }
                 }
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("agents.activity.empty")
             } else if model.filter.search.isEmpty {
                 ContentUnavailableView.search
@@ -141,25 +140,14 @@ private struct ActivityProblem: View {
 
     var body: some View {
         let explanation = Explanation(problem)
-        ContentUnavailableView {
-            Label {
-                Text("Activity Can’t Be Read", bundle: .module)
-            } icon: {
-                Image(systemName: ExplanationView.symbolName(of: explanation.kind))
-                    .symbolRenderingMode(.multicolor)
-            }
-        } description: {
-            Text(verbatim: explanation.problem.description)
-            if let suggestion = explanation.suggestion {
-                Text(verbatim: suggestion)
-            }
-        } actions: {
-            Button {
-                Task { await retry() }
-            } label: {
-                Text("Try Again", bundle: .module)
-            }
+        MessagePage(
+            symbol: "exclamationmark.triangle", title: String(localized: "Activity Can’t Be Read", bundle: .module),
+            text: [explanation.problem.description, explanation.suggestion].compactMap(\.self).joined(separator: " ")
+        ) {
+            Button(String(localized: "Try Again", bundle: .module)) { Task { await retry() } }
+                .buttonStyle(.glassProminent)
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("agents.activity.problem")
     }
 }

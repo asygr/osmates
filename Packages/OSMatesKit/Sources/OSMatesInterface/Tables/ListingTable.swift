@@ -27,6 +27,10 @@ public final class ListingTable: NSObject {
 
     public enum Cell: Equatable, Sendable {
         case text(String)
+        // What the row is, in bold.
+        case name(String)
+        // What the eye may skip: a time, or that all is well.
+        case detail(String)
         // A symbol before its word; a problem's symbol in its own colors.
         case symbol(String, text: String, isProblem: Bool)
         // A checkbox whose label names its row for VoiceOver, shown without it.
@@ -36,7 +40,7 @@ public final class ListingTable: NSObject {
 
         public var text: String {
             switch self {
-            case .text(let text), .symbol(_, let text, _), .progress(let text): text
+            case .text(let text), .name(let text), .detail(let text), .symbol(_, let text, _), .progress(let text): text
             case .toggle: ""
             }
         }
@@ -131,6 +135,8 @@ public final class ListingTable: NSObject {
     // Set while the table changes its own selection or sort, which are not the person's.
     private var adjusting = false
     private static let textCell = NSUserInterfaceItemIdentifier("listing.text")
+    private static let nameCell = NSUserInterfaceItemIdentifier("listing.name")
+    private static let detailCell = NSUserInterfaceItemIdentifier("listing.detail")
     private static let symbolCell = NSUserInterfaceItemIdentifier("listing.symbol")
     private static let toggleCell = NSUserInterfaceItemIdentifier("listing.toggle")
     private static let progressCell = NSUserInterfaceItemIdentifier("listing.progress")
@@ -149,9 +155,13 @@ public final class ListingTable: NSObject {
             tableView.addTableColumn(tableColumn)
         }
         tableView.style = .inset
-        tableView.usesAlternatingRowBackgroundColors = true
+        // On the window's own background, a line under each row (ADR-0256).
+        tableView.backgroundColor = .clear
+        tableView.gridStyleMask = .solidHorizontalGridLineMask
         tableView.usesAutomaticRowHeights = false
-        tableView.rowSizeStyle = .default
+        tableView.rowSizeStyle = .custom
+        let font = NSFont.preferredFont(forTextStyle: .body)
+        tableView.rowHeight = ceil(font.ascender - font.descender + font.leading) * 2
         tableView.allowsMultipleSelection = false
         tableView.allowsColumnReordering = true
         tableView.allowsColumnResizing = true
@@ -178,6 +188,7 @@ public final class ListingTable: NSObject {
         scrollView.hasHorizontalScroller = true
         scrollView.autohidesScrollers = true
         scrollView.borderType = .noBorder
+        scrollView.drawsBackground = false
     }
 
     // A listing already shown changes nothing.
@@ -361,9 +372,11 @@ public final class ListingTable: NSObject {
     private func cellView(_ cell: Cell) -> NSTableCellView {
         switch cell {
         case .text(let text):
-            let view = reused(Self.textCell) { Self.makeCell(Self.textCell, symbol: false) }
-            Self.set(text, of: view)
-            return view
+            return textView(text, Self.textCell)
+        case .name(let text):
+            return textView(text, Self.nameCell, font: .preferredFont(forTextStyle: .headline))
+        case .detail(let text):
+            return textView(text, Self.detailCell, color: .secondaryLabelColor)
         case .symbol(let symbol, let text, let isProblem):
             let view = reused(Self.symbolCell) { Self.makeCell(Self.symbolCell, symbol: true) }
             Self.set(text, of: view)
@@ -388,6 +401,20 @@ public final class ListingTable: NSObject {
             view.subviews.compactMap { $0 as? NSProgressIndicator }.first?.startAnimation(nil)
             return view
         }
+    }
+
+    private func textView(
+        _ text: String, _ identifier: NSUserInterfaceItemIdentifier, font: NSFont = .preferredFont(forTextStyle: .body),
+        color: NSColor = .labelColor
+    ) -> NSTableCellView {
+        let view = reused(identifier) {
+            let view = Self.makeCell(identifier, symbol: false)
+            view.textField?.font = font
+            view.textField?.textColor = color
+            return view
+        }
+        Self.set(text, of: view)
+        return view
     }
 
     private func reused(_ identifier: NSUserInterfaceItemIdentifier, _ make: () -> NSTableCellView)
@@ -591,6 +618,13 @@ private final class ListingScrollView: NSScrollView {
 // Edit > Copy and Edit > Delete reach the table as the first responder, and so do Return, Delete and Space.
 private final class ListingTableView: NSTableView {
     weak var listing: ListingTable?
+
+    // Lines under the rows there are, none below the last.
+    override func drawGrid(inClipRect clipRect: NSRect) {
+        guard numberOfRows > 0 else { return }
+        let rows = NSRect(x: bounds.minX, y: 0, width: bounds.width, height: rect(ofRow: numberOfRows - 1).maxY)
+        super.drawGrid(inClipRect: clipRect.intersection(rows))
+    }
 
     @objc func copy(_ sender: Any?) {
         listing?.copySelection()

@@ -68,10 +68,29 @@ public enum RecordingWords {
         }
     }
 
-    // The list's Length column: how long it recorded, or that it still records.
-    public static func length(_ summary: RecordingSummary) -> String {
-        guard let closed = summary.closed else { return String(localized: "Recording", bundle: .module) }
-        return Formats.duration(.seconds(max(closed.timeIntervalSince(summary.opened), 0)))
+    // A card's line: who, how long, and when.
+    public static func line(of summary: RecordingSummary) -> String {
+        let length =
+            summary.closed.map { Formats.duration(.seconds(max($0.timeIntervalSince(summary.opened), 0))) }
+            ?? String(localized: "recording now", bundle: .module)
+        return [summary.agent, length, Formats.precise(summary.opened)].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
+    public static func extent(of summary: RecordingSummary) -> String {
+        let size = Formats.fileSize(summary.bytes)
+        guard let calls = summary.calls else { return size }
+        return String(localized: "\(calls) steps, \(size)", bundle: .module)
+    }
+
+    public static func title(of key: RecordingsModel.SortKey) -> String {
+        switch key {
+        case .opened: String(localized: "Date", bundle: .module)
+        case .machine: String(localized: "Machine", bundle: .module)
+        case .agent: String(localized: "Agent", bundle: .module)
+        case .length: String(localized: "Length", bundle: .module)
+        case .steps: String(localized: "Steps", bundle: .module)
+        case .size: String(localized: "Size", bundle: .module)
+        }
     }
 
     // As Activity's From names the agent's client.

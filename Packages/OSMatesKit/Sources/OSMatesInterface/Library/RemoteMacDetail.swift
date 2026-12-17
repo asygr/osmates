@@ -2,107 +2,108 @@ import OSMatesDomain
 import OSMatesPresentation
 import SwiftUI
 
-// A paired Mac's machines; a running one opens in a window of its own, with Open, Return or a double-click (ADR-0151
-// point 7, ADR-0155, ADR-0174).
+// A paired Mac's machines, each in a window of its own with Open, Return or a double-click; one that is off offers
+// Start there (ADR-0151 point 7, ADR-0155, ADR-0174).
 public struct RemoteMacDetail: View {
     @Environment(\.libraryHandlers) private var handlers
     private let mac: RemoteMacsModel.Mac
-    @State private var selection: Set<RemoteMachine.ID> = []
+    @State private var selection: RemoteMachine.ID?
 
     public init(mac: RemoteMacsModel.Mac) {
         self.mac = mac
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            if !mac.reachable {
-                ContentUnavailableView {
-                    Label(RemoteMacWords.cannotReach(mac.name), systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(verbatim: mac.problem ?? RemoteMacWords.noAnswer)
-                    if !mac.machines.isEmpty {
-                        Text(verbatim: RemoteMacWords.lastSent)
-                    }
+        Group {
+            if mac.machines.isEmpty {
+                if mac.reachable {
+                    MessagePage(symbol: "macwindow", title: RemoteMacWords.noMachines, text: RemoteMacWords.noneMade)
+                } else {
+                    MessagePage(
+                        symbol: "exclamationmark.triangle", title: RemoteMacWords.cannotReach(mac.name),
+                        text: mac.problem ?? RemoteMacWords.noAnswer)
                 }
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.vertical)
-            }
-            if mac.reachable || !mac.machines.isEmpty {
-                table
+            } else {
+                list
             }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("library.remoteMacDetail")
     }
 
-    private var table: some View {
-        Table(machines, selection: $selection) {
-            TableColumn(RemoteMacWords.name) { machine in
-                Label {
-                    Text(verbatim: machine.name)
-                } icon: {
-                    Image(systemName: RemoteMacWords.symbolName(of: machine.system))
-                }
+    private var list: some View {
+        List(selection: $selection) {
+            if !mac.reachable {
+                Notice(
+                    warning: "exclamationmark.triangle.fill",
+                    text: [
+                        RemoteMacWords.cannotReach(mac.name) + ".", mac.problem ?? RemoteMacWords.noAnswer,
+                        RemoteMacWords.lastSent,
+                    ].joined(separator: " ")
+                )
+                .padding(.vertical, 6)
+                .selectionDisabled()
             }
-            TableColumn(RemoteMacWords.state) { machine in
-                MachineStatusLabel(MachineStatus(MachineCondition(machine)), system: machine.system)
-            }
-            TableColumn(RemoteMacWords.agent) { machine in
-                Text(verbatim: machine.control?.name ?? "")
+            ForEach(MachineOrder.sorted(mac.machines, name: \.name, id: \.id)) { machine in
+                row(machine)
             }
         }
+        .pageList()
         .contextMenu(forSelectionType: RemoteMachine.ID.self) { chosen in
-            if let machine = openable(chosen) {
+            if let machine = openable(chosen.first) {
                 Button(RemoteMacWords.open) { handlers.openRemote(mac.id, machine) }
             }
         } primaryAction: { chosen in
-            if let machine = openable(chosen) {
+            if let machine = openable(chosen.first) {
                 handlers.openRemote(mac.id, machine)
-            }
-        }
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    if let machine = openable(selection) { handlers.openRemote(mac.id, machine) }
-                } label: {
-                    Label(RemoteMacWords.open, systemImage: "macwindow")
-                }
-                .help(RemoteMacWords.openHelp)
-                .disabled(openable(selection) == nil)
-                .accessibilityIdentifier("library.remoteMac.open")
-            }
-        }
-        .overlay {
-            if mac.reachable, mac.machines.isEmpty {
-                ContentUnavailableView(RemoteMacWords.noMachines, systemImage: "macwindow")
             }
         }
         .accessibilityIdentifier("library.remoteMac.machines")
     }
 
-    private var machines: [RemoteMachine] {
-        MachineOrder.sorted(mac.machines, name: \.name, id: \.id)
+    private func row(_ machine: RemoteMachine) -> some View {
+        ItemRow(symbol: RemoteMacWords.symbolName(of: machine.system)) {
+            Text(verbatim: machine.name)
+        } detail: {
+            Text(verbatim: RemoteMacWords.line(of: machine))
+        } control: {
+            Button(RemoteMacWords.open) { handlers.openRemote(mac.id, machine) }
+                .disabled(!mac.reachable)
+                .help(RemoteMacWords.openHelp)
+                .accessibilityLabel(Text(verbatim: RemoteMacWords.open(machine.name)))
+                .accessibilityIdentifier("library.remoteMac.open")
+        }
+        .padding(.vertical, 6)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(verbatim: machine.name))
     }
 
-    // One running or paused machine of a Mac that can be reached.
-    private func openable(_ chosen: Set<RemoteMachine.ID>) -> RemoteMachine? {
-        guard mac.reachable, chosen.count == 1, let machine = mac.machines.first(where: { chosen.contains($0.id) }),
-            machine.state == .running || machine.state == .paused
-        else { return nil }
-        return machine
+    private func openable(_ id: RemoteMachine.ID?) -> RemoteMachine? {
+        mac.reachable ? mac.machines.first { $0.id == id } : nil
     }
 }
 
 public enum RemoteMacWords {
-    public static var name: String { String(localized: "Name", bundle: .module) }
-    public static var state: String { String(localized: "State", bundle: .module) }
-    public static var agent: String { String(localized: "Agent", bundle: .module) }
     public static var noMachines: String { String(localized: "No Machines", bundle: .module) }
+    public static var noneMade: String {
+        String(localized: "Machines made on that Mac show here.", bundle: .module)
+    }
     public static var noAnswer: String { String(localized: "It doesn’t answer on the network.", bundle: .module) }
     public static var lastSent: String { String(localized: "Showing what it last sent.", bundle: .module) }
     public static var open: String { String(localized: "Open", bundle: .module) }
     public static var openHelp: String {
         String(localized: "View and use the machine in a window of this Mac", bundle: .module)
+    }
+
+    public static func open(_ machine: String) -> String {
+        String(localized: "Open “\(machine)”", bundle: .module)
+    }
+
+    // "Linux, Running, codex is using it".
+    public static func line(of machine: RemoteMachine) -> String {
+        let status = MachineStatus(MachineCondition(machine))
+        return [LibraryWords.system(machine.system), status.phase.title(system: machine.system), status.details]
+            .filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     public static func cannotReach(_ mac: String) -> String {
