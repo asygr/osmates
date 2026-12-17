@@ -336,7 +336,7 @@ import Testing
         #expect(model.canTakeSnapshot && model.canRevert)
     }
 
-    // MARK: - Selection, order and the table's generation
+    // MARK: - Selection and order
 
     @Test func aDeletedSnapshotIsNoLongerChosen() async throws {
         let machine = try await machine()
@@ -388,37 +388,30 @@ import Testing
         #expect(names(.kept, ascending: false) == ["b", "C", "a"])
     }
 
-    // The table reloads when the rows, their order or the snapshot being taken change, and not otherwise.
-    @Test func theGenerationMovesWithWhatTheTableShows() async throws {
+    @Test func theRowsFollowTheSortAndWhatOsmatesdChanged() async throws {
         let machine = try await machine()
-        let snapshot = try await supervisor.createSnapshot(of: "dev", named: "clean", includingMemory: false)
+        let clean = try await supervisor.createSnapshot(of: "dev", named: "clean", includingMemory: false)
+        let after = try await supervisor.createSnapshot(of: "dev", named: "after", includingMemory: false)
         let model = try await model(machine)
-        var generation = model.generation
+        #expect(model.rows.map(\.id) == [after.id, clean.id])
 
-        model.selection = snapshot.id
-        #expect(model.generation == generation, "a choice is the table's own")
-        model.sort = SnapshotSort(.name, ascending: true)
-        #expect(model.generation > generation)
-        generation = model.generation
-        model.sort = SnapshotSort(.name, ascending: true)
-        #expect(model.generation == generation)
+        model.sort = SnapshotSort(.name, ascending: false)
+        #expect(model.rows.map(\.id) == [clean.id, after.id])
 
-        await model.setKept(snapshot, true)
-        #expect(model.generation > generation && model.rows.first?.record.isKept == true)
+        await model.setKept(clean, true)
+        #expect(model.rows.first?.record.isKept == true)
     }
 
-    // A refused change reloads the row, whose checkbox shows the snapshot as it is.
-    @Test func aRefusedKeepPutsTheCheckboxBack() async throws {
+    @Test func aRefusedKeepSaysWhyAndKeepsNothing() async throws {
         let machine = try await machine()
         let snapshot = try await supervisor.createSnapshot(of: "dev", named: "clean", includingMemory: false)
         let model = try await model(machine)
-        let generation = model.generation
         try await supervisor.deleteSnapshot(snapshot.id.uuidString, of: "dev")
 
         await model.setKept(snapshot, true)
 
         #expect(model.failure?.action == .keep)
-        #expect(model.generation > generation)
+        #expect(!model.rows.contains { $0.record.isKept })
     }
 
     // MARK: - Quick Look

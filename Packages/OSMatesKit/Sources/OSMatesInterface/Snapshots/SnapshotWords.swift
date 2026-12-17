@@ -67,24 +67,6 @@ public enum SnapshotWords {
             bundle: .module)
     }
 
-    public static func origin(_ origin: SnapshotOrigin) -> String {
-        switch origin {
-        case .manual: String(localized: "Manual", bundle: .module)
-        case .beforeRevert, .beforeGuestRevert: String(localized: "Before Revert", bundle: .module)
-        case .agentSession: String(localized: "Agent Session", bundle: .module)
-        case .agent: String(localized: "Agent", bundle: .module)
-        case .schedule(.hourly): String(localized: "Hourly", bundle: .module)
-        case .schedule(.daily): String(localized: "Daily", bundle: .module)
-        case .schedule(.never): String(localized: "Scheduled", bundle: .module)
-        case .beforeUpdate: String(localized: "Update", bundle: .module)
-        case .beforeDrivers: String(localized: "Windows Drivers", bundle: .module)
-        case .guest: String(localized: "Program in the Machine", bundle: .module)
-        case .codeSession: String(localized: "Coding Session", bundle: .module)
-        case .beforeMacOSUpdate: String(localized: "macOS Update", bundle: .module)
-        case .beforeFirmwareUpdate: String(localized: "Firmware Update", bundle: .module)
-        }
-    }
-
     // Why it was taken, in a sentence, for the inspector and the Origin column's help tag.
     public static func originDetail(_ origin: SnapshotOrigin) -> String {
         switch origin {
@@ -165,10 +147,6 @@ public enum SnapshotWords {
     }
 
     public static var newSnapshot: String { String(localized: "New Snapshot", bundle: .module) }
-
-    public static func keep(_ record: SnapshotRecord) -> String {
-        String(localized: "Keep “\(record.name)”", bundle: .module)
-    }
 
     // VoiceOver reads a row as one line; a crash-consistent snapshot's caveat is its value.
     public static func label(_ details: SnapshotDetails) -> String {

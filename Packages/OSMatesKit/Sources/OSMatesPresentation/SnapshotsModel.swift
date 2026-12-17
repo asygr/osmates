@@ -119,8 +119,6 @@ public final class SnapshotsModel {
     public private(set) var pending: PendingSnapshot? {
         didSet { changed() }
     }
-    // Moves on whenever the rows or what they say change, which the table reloads by.
-    public private(set) var generation = 0
     public private(set) var isLoaded = false
     // Why osmatesd does not answer, while it does not, as while it restarts; the model tries again without an alert.
     public private(set) var connectionProblem: (any Error)?
@@ -252,7 +250,6 @@ public final class SnapshotsModel {
 
     private func changed() {
         rows = Self.sorted(snapshots, by: sort)
-        generation += 1
     }
 
     // Equal keys keep osmatesd's order, newest first, or oldest first for an ascending sort by date.
