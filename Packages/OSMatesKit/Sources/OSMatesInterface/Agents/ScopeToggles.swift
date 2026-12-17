@@ -3,7 +3,7 @@ import OSMatesDomain
 import OSMatesPresentation
 import SwiftUI
 
-// The Agent Question window's and the grant editor's scopes, in the domain's order, each toggle read as its whole
+// The Agent Question window's and the grant editor's scopes, in the domain's order, each switch read as its whole
 // sentence; with `lasting`, a scope given already shows until when (ADR-0077 point 7, ADR-0107 point 4).
 struct ScopeToggles: View {
     let offered: [AgentScope]
@@ -12,40 +12,80 @@ struct ScopeToggles: View {
     var lasting: [AgentScope: PermissionsModel.Lasting] = [:]
 
     var body: some View {
-        ForEach(offered, id: \.self) { scope in
-            Toggle(isOn: binding(for: scope)) {
-                Text(verbatim: AgentWords.scope(scope, administrator: administrator))
-                if let lasting = lasting[scope], scopes.contains(scope) {
-                    Text(verbatim: AgentWords.lasting(lasting))
+        VStack(spacing: 12) {
+            ForEach(offered, id: \.self) { scope in
+                Toggle(isOn: $scopes.contains(scope)) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: AgentWords.scope(scope, administrator: administrator))
+                        if let lasting = lasting[scope], scopes.contains(scope) {
+                            Text(verbatim: AgentWords.lasting(lasting))
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .accessibilityIdentifier("scope.\(scope.rawValue)")
             }
-            .accessibilityIdentifier("scope.\(scope.rawValue)")
         }
-    }
-
-    private func binding(for scope: AgentScope) -> Binding<Bool> {
-        Binding(
-            get: { scopes.contains(scope) },
-            set: { isOn in
-                if isOn {
-                    scopes.insert(scope)
-                } else {
-                    scopes.remove(scope)
-                }
-            })
+        .toggleStyle(.switch)
     }
 }
 
-// The program's own icon, or its app's, at the size of a list's icon.
+extension Binding where Value == Set<AgentScope> {
+    fileprivate func contains(_ scope: AgentScope) -> Binding<Bool> {
+        Binding<Bool> {
+            wrappedValue.contains(scope)
+        } set: { isOn in
+            if isOn {
+                wrappedValue.insert(scope)
+            } else {
+                wrappedValue.remove(scope)
+            }
+        }
+    }
+}
+
+// How long what is allowed lasts. One length alone is a line, since there is nothing to choose.
+struct GrantDurationPicker: View {
+    let durations: [GrantDuration]
+    @Binding var duration: GrantDuration?
+    let identifier: String
+
+    var body: some View {
+        if durations.count > 1 {
+            Picker(selection: $duration) {
+                ForEach(durations, id: \.self) { duration in
+                    Text(verbatim: AgentWords.duration(duration)).tag(GrantDuration?.some(duration))
+                }
+            } label: {
+                Text("For", bundle: .module)
+                    .accessibilityLabel(Text("Duration", bundle: .module))
+            }
+            .pickerStyle(.segmented)
+            .controlSize(.large)
+            .fixedSize()
+            .accessibilityIdentifier(identifier)
+        } else if let only = durations.first {
+            Text(verbatim: AgentWords.only(only))
+                .accessibilityIdentifier(identifier)
+        }
+    }
+}
+
+// The program's own icon, or its app's.
 struct ClientIcon: View {
-    static let size: CGFloat = 32
+    static let inRow: CGFloat = 32
+    static let inHeading: CGFloat = 56
     let executable: String?
+    var size = Self.inRow
 
     var body: some View {
         Image(nsImage: NSWorkspace.shared.icon(forFile: Self.iconPath(executable)))
             .resizable()
             .scaledToFit()
-            .frame(width: Self.size, height: Self.size)
+            .frame(width: size, height: size)
             .accessibilityHidden(true)
     }
 

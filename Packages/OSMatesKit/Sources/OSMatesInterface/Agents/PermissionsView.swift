@@ -115,24 +115,22 @@ public struct PermissionsView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         } else if model.permissions.clients.isEmpty, questions.isEmpty, model.problem == nil {
-            ContentUnavailableView {
-                Label(String(localized: "No Agent Has Asked Yet", bundle: .module), systemImage: "person.badge.key")
-            } description: {
-                Text("When an agent first uses a machine, OSMates asks you here.", bundle: .module)
-            } actions: {
+            MessagePage(
+                symbol: "person.badge.key", title: String(localized: "No Agent Has Asked Yet", bundle: .module),
+                text: String(localized: "When an agent first uses a machine, OSMates asks you here.", bundle: .module)
+            ) {
                 Button(String(localized: "Allow an Agent…", bundle: .module)) { allow() }
+                    .buttonStyle(.glassProminent)
             }
         } else if waiting.isEmpty, groups.isEmpty, model.problem == nil {
             if let machine = model.machine, SearchQuery(search).isEmpty {
-                ContentUnavailableView {
-                    Label(
-                        String(
-                            localized: "No Agent May Use \(AgentWords.target(.machine(machine), names: names))",
-                            bundle: .module),
-                        systemImage: "person.badge.key")
-                } description: {
-                    Text("The first time one asks, OSMates asks you.", bundle: .module)
-                } actions: {
+                MessagePage(
+                    symbol: "person.badge.key",
+                    title: String(
+                        localized: "No Agent May Use \(AgentWords.target(.machine(machine), names: names))",
+                        bundle: .module),
+                    text: String(localized: "The first time one asks, OSMates asks you.", bundle: .module)
+                ) {
                     Button(String(localized: "Show All Machines", bundle: .module)) { model.machine = nil }
                 }
             } else {
@@ -150,52 +148,23 @@ public struct PermissionsView: View {
     private var list: some View {
         List(selection: $selection) {
             if let problem = model.problem {
-                Section {
-                    ExplanationView(Explanation(problem))
-                    Button(String(localized: "Try Again", bundle: .module)) { Task { await model.load() } }
-                } header: {
-                    Text("Permissions May Be Out of Date", bundle: .module)
-                }
-                .accessibilityIdentifier("agents.permissions.problem")
+                ListHeading(String(localized: "Permissions May Be Out of Date", bundle: .module))
+                OutdatedRow(problem: problem) { Task { await model.load() } }
+                    .accessibilityIdentifier("agents.permissions.problem")
             }
             if !waiting.isEmpty {
-                Section {
-                    ForEach(waiting) { question in
-                        QuestionRow(question: question) { host.answer(question) }
-                            .tag(PermissionsModel.Selection.question(question.id))
-                    }
-                } header: {
-                    Text("Waiting for You", bundle: .module)
+                ListHeading(String(localized: "Waiting for You", bundle: .module))
+                ForEach(waiting) { question in
+                    QuestionRow(question: question) { host.answer(question) }
+                        .tag(PermissionsModel.Selection.question(question.id))
                 }
             }
             ForEach(groups) { group in
-                Section {
-                    if group.targets.isEmpty, group.created.isEmpty {
-                        Text("Nothing allowed", bundle: .module)
-                            .tag(PermissionsModel.Selection.agent(group.id))
-                    }
-                    ForEach(group.targets) { row in
-                        Group {
-                            if row.hasGrants {
-                                GrantRow(row: row, names: names)
-                            } else {
-                                SourceRow(row: row, agent: group.known.client, names: names) { edit(row) }
-                            }
-                        }
-                        .tag(PermissionsModel.Selection.grant(client: row.client, target: row.target))
-                    }
-                    ForEach(group.created, id: \.machine) { made in
-                        CreatorRow(
-                            made: made, agent: group.known.client, names: names,
-                            show: model.selection(sourceOf: made) == nil ? nil : { reveal(made) }
-                        )
-                        .tag(PermissionsModel.Selection.creator(made.machine))
-                    }
-                } header: {
-                    Text(verbatim: AgentWords.name(group.known.client))
-                }
+                ListHeading(AgentWords.name(group.known.client))
+                rows(of: group)
             }
         }
+        .pageList()
         .contextMenu(forSelectionType: PermissionsModel.Selection.self) { items in
             menu(for: items.first)
         } primaryAction: { items in
@@ -203,6 +172,32 @@ public struct PermissionsView: View {
         }
         .accessibilityLabel(Text("Permissions", bundle: .module))
         .accessibilityIdentifier("agents.permissions")
+    }
+
+    @ViewBuilder private func rows(of group: PermissionsModel.ClientGroup) -> some View {
+        if group.targets.isEmpty, group.created.isEmpty {
+            Text("Nothing allowed", bundle: .module)
+                .foregroundStyle(.secondary)
+                .padding(.vertical, 6)
+                .tag(PermissionsModel.Selection.agent(group.id))
+        }
+        ForEach(group.targets) { row in
+            Group {
+                if row.hasGrants {
+                    GrantRow(row: row, names: names)
+                } else {
+                    SourceRow(row: row, agent: group.known.client, names: names) { edit(row) }
+                }
+            }
+            .tag(PermissionsModel.Selection.grant(client: row.client, target: row.target))
+        }
+        ForEach(group.created, id: \.machine) { made in
+            CreatorRow(
+                made: made, agent: group.known.client, names: names,
+                show: model.selection(sourceOf: made) == nil ? nil : { reveal(made) }
+            )
+            .tag(PermissionsModel.Selection.creator(made.machine))
+        }
     }
 
     @ViewBuilder private func menu(for selection: PermissionsModel.Selection?) -> some View {
@@ -334,30 +329,60 @@ struct EditorItem: Identifiable {
     let editor: GrantEditor
 }
 
+// What a list shows may be old: why, and Try Again.
+struct OutdatedRow: View {
+    let problem: any Error
+    let reload: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ExplanationView(Explanation(problem))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button(String(localized: "Try Again", bundle: .module), action: reload)
+                .controlSize(.large)
+        }
+        .padding(.vertical, 6)
+    }
+}
+
 private struct QuestionRow: View {
     let question: WaitingQuestion
     let answer: () -> Void
 
     var body: some View {
-        HStack {
+        HStack(spacing: 12) {
+            ClientIcon(executable: question.question.client.executable)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: AgentWords.name(question.question.client))
-                Text(verbatim: AgentWords.summary(question.question.subject))
-                    .foregroundStyle(.secondary)
-                if let mac = question.macName {
-                    Text(verbatim: AgentWords.onMac(mac))
-                        .foregroundStyle(.secondary)
+                    .font(.headline)
+                Group {
+                    Text(verbatim: AgentWords.summary(question.question.subject))
+                    if let mac = question.macName {
+                        Text(verbatim: AgentWords.onMac(mac))
+                    }
                 }
+                .foregroundStyle(.secondary)
             }
-            Spacer()
+            .frame(maxWidth: .infinity, alignment: .leading)
             Button(String(localized: "Answer…", bundle: .module), action: answer)
+                .controlSize(.large)
                 .accessibilityLabel(
                     Text(verbatim: AgentWords.answer(question.question.subject, client: question.question.client))
                 )
                 .accessibilityIdentifier("agents.permissions.answer")
         }
+        .padding(.vertical, 6)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("agents.permissions.question")
+    }
+}
+
+extension PermissionTarget {
+    fileprivate var symbolName: String {
+        switch self {
+        case .machine: "macwindow"
+        case .newMachines: "macwindow.badge.plus"
+        }
     }
 }
 
@@ -375,22 +400,20 @@ private struct GrantRow: View {
     }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: AgentWords.target(row.target, names: names))
-                Text(verbatim: AgentWords.scopes(row.scopes, on: row.target))
-                    .foregroundStyle(.secondary)
-                if let limit = row.limit {
-                    Text(verbatim: AgentWords.limited(by: limit))
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("agents.permissions.limited")
-                }
+        ItemRow(symbol: row.target.symbolName) {
+            Text(verbatim: AgentWords.target(row.target, names: names))
+        } detail: {
+            Text(verbatim: AgentWords.scopes(row.scopes, on: row.target))
+            if let limit = row.limit {
+                Text(verbatim: AgentWords.limited(by: limit))
+                    .accessibilityIdentifier("agents.permissions.limited")
             }
-            Spacer()
+        } control: {
             Text(verbatim: AgentWords.lasting(row))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.trailing)
         }
+        .padding(.vertical, 6)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(verbatim: AgentWords.target(row.target, names: names)))
         .accessibilityValue(Text(verbatim: value))
@@ -406,17 +429,16 @@ private struct SourceRow: View {
     let allow: () -> Void
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: AgentWords.target(row.target, names: names))
-                Text(verbatim: AgentWords.scopes(row.scopes, on: row.target))
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
+        ItemRow(symbol: row.target.symbolName) {
+            Text(verbatim: AgentWords.target(row.target, names: names))
+        } detail: {
+            Text(verbatim: AgentWords.scopes(row.scopes, on: row.target))
+        } control: {
             Button(String(localized: "Allow…", bundle: .module), action: allow)
                 .accessibilityLabel(Text(verbatim: AgentWords.allow(agent, on: row.target, names: names)))
                 .accessibilityIdentifier("agents.permissions.allowSource")
         }
+        .padding(.vertical, 6)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("agents.permissions.unallowed")
     }
@@ -431,20 +453,18 @@ private struct CreatorRow: View {
     let show: (() -> Void)?
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: AgentWords.target(.machine(made.machine), names: names))
-                Text(verbatim: AgentWords.creator(made, by: agent, names: names))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer()
+        ItemRow(symbol: "macwindow") {
+            Text(verbatim: AgentWords.target(.machine(made.machine), names: names))
+        } detail: {
+            Text(verbatim: AgentWords.creator(made, by: agent, names: names))
+        } control: {
             if let show {
                 Button(AgentWords.showSource(of: made, names: names), action: show)
                     .buttonStyle(.link)
                     .accessibilityIdentifier("agents.permissions.source")
             }
         }
+        .padding(.vertical, 6)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("agents.permissions.creator")
     }

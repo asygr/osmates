@@ -35,8 +35,25 @@ public enum CredentialWords {
         credential.uses.map(\.host.description).joined(separator: ", ")
     }
 
-    public static func variable(_ name: String) -> String {
-        String(localized: "Placeholder in \(name)", bundle: .module)
+    // A row's line: "For api.github.com and github.com, in GH_TOKEN".
+    public static func line(of credential: CredentialSummary) -> String {
+        let hosts = credential.uses.map(\.host.description).formatted(.list(type: .and))
+        guard let variable = credential.variable else { return String(localized: "For \(hosts)", bundle: .module) }
+        return String(
+            localized: "For \(hosts), in \(variable)", bundle: .module,
+            comment: "The hosts a credential is for, and the environment variable that holds its placeholder")
+    }
+
+    public static func grant(_ name: String) -> String {
+        String(localized: "Grant “\(name)” to a machine…", bundle: .module)
+    }
+
+    public static func revoke(on machine: String) -> String {
+        String(localized: "Revoke on “\(machine)”", bundle: .module)
+    }
+
+    public static func machineMenu(of row: CredentialsModel.GrantRow) -> String {
+        String(localized: "On “\(row.grant.machine)”", bundle: .module)
     }
 
     public static var notGranted: String {

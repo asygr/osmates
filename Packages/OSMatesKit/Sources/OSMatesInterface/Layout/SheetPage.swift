@@ -1,26 +1,31 @@
 import AppKit
 import SwiftUI
 
+// A question with a few lines, and one with a form.
+enum SheetWidth {
+    static let narrow: CGFloat = 480
+    static let regular: CGFloat = 540
+}
+
 // A dialog's content and its floating buttons: as tall as what it holds, also as that grows, and scrolling once the
-// screen has no more room (ADR-0259).
-struct SheetPage<Content: View, Leading: View, Buttons: View>: View {
+// screen has no more room. A notice stays above the buttons however far the content scrolled (ADR-0259).
+struct SheetPage<Content: View, Notice: View, Leading: View, Buttons: View>: View {
     private let width: CGFloat
     private let content: Content
+    private let notice: Notice
     private let leading: Leading
     private let buttons: Buttons
     @State private var contentHeight: CGFloat?
     @State private var barHeight: CGFloat = 0
 
-    // A question with a few lines, and one with a form.
-    static var narrow: CGFloat { 480 }
-    static var regular: CGFloat { 540 }
-
     init(
-        width: CGFloat = Self.regular, @ViewBuilder content: () -> Content,
-        @ViewBuilder leading: () -> Leading = { EmptyView() }, @ViewBuilder buttons: () -> Buttons
+        width: CGFloat = SheetWidth.regular, @ViewBuilder content: () -> Content,
+        @ViewBuilder notice: () -> Notice = { EmptyView() }, @ViewBuilder leading: () -> Leading = { EmptyView() },
+        @ViewBuilder buttons: () -> Buttons
     ) {
         self.width = width
         self.content = content()
+        self.notice = notice()
         self.leading = leading()
         self.buttons = buttons()
     }
@@ -41,10 +46,14 @@ struct SheetPage<Content: View, Leading: View, Buttons: View>: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaBar(edge: .bottom) {
-            ActionBar {
-                leading
-            } buttons: {
-                buttons
+            VStack(alignment: .leading, spacing: 12) {
+                notice
+                    .scenePadding(.horizontal)
+                ActionBar {
+                    leading
+                } buttons: {
+                    buttons
+                }
             }
             .padding(.top, 8)
             .onGeometryChange(for: CGFloat.self) {

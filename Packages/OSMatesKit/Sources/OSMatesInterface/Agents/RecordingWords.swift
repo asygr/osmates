@@ -95,6 +95,14 @@ public enum RecordingWords {
             ? String(localized: "Recording started", bundle: .module) : ActivityWords.operation(step.name)
     }
 
+    // Under the step's title: who did it, where and when.
+    static func line(of step: RecordingModel.Step, agent: TrajectoryAgent?, machine: String?) -> String {
+        let who = agent.map(self.agent) ?? ""
+        let time = step.time?.formatted(date: .omitted, time: .standard)
+        let place = machine.map { String(localized: "\(who) on “\($0)”", bundle: .module) } ?? who
+        return [place, time ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
     static func problem(_ error: any Error) -> String {
         Explanation(error).description
     }

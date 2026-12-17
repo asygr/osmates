@@ -13,7 +13,7 @@ public struct CredentialsView: View {
     @Environment(SettingsNavigation.self) private var settings: SettingsNavigation?
     private let model: CredentialsModel
     private let machines: [(id: VirtualMachineID, name: String)]
-    @State private var selection: CredentialsModel.Selection?
+    @State private var selection: CredentialID?
     @State private var sheet: CredentialSheet?
     @State private var removing: CredentialSummary?
     @State private var revokingEverywhere: CredentialSummary?
@@ -84,10 +84,8 @@ public struct CredentialsView: View {
             }
             // A row removed elsewhere leaves nothing selected for the toolbar to act on.
             .onChange(of: model.credentials) {
-                switch selection {
-                case .credential(let id)? where model.credential(id) == nil: selection = nil
-                case .grant? where model.row(selection) == nil: selection = nil
-                default: break
+                if let shown = selection, model.credential(shown) == nil {
+                    selection = nil
                 }
             }
     }
@@ -120,25 +118,25 @@ public struct CredentialsView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         } else if model.credentials.isEmpty, model.problem == nil {
-            ContentUnavailableView {
-                Label(String(localized: "No Credentials", bundle: .module), systemImage: "key")
-            } description: {
-                Text(
-                    "Add a token or password for a service. A machine you grant it to holds only a placeholder.",
+            MessagePage(
+                symbol: "key", title: String(localized: "No Credentials", bundle: .module),
+                text: String(
+                    localized:
+                        "Add a token or password for a service. A machine you grant it to holds only a placeholder.",
                     bundle: .module)
-            } actions: {
+            ) {
                 Button(String(localized: "Add Credential…", bundle: .module)) { add() }
+                    .buttonStyle(.glassProminent)
                     .accessibilityIdentifier("agents.credentials.addFirst")
             }
         } else if listed.isEmpty, model.problem == nil {
             if let machineName, SearchQuery(model.search).isEmpty {
-                ContentUnavailableView {
-                    Label(CredentialWords.noneGranted(to: machineName), systemImage: "key")
-                } description: {
-                    Text(
-                        "Show all machines, select a credential and click Grant… to give it to this one.",
+                MessagePage(
+                    symbol: "key", title: CredentialWords.noneGranted(to: machineName),
+                    text: String(
+                        localized: "Show all machines, select a credential and click Grant… to give it to this one.",
                         bundle: .module)
-                } actions: {
+                ) {
                     Button(String(localized: "Show All Machines", bundle: .module)) { model.machine = nil }
                 }
             } else {
@@ -152,65 +150,55 @@ public struct CredentialsView: View {
     private var list: some View {
         List(selection: $selection) {
             if let problem = model.problem {
-                Section {
-                    ExplanationView(Explanation(problem))
-                    Button(String(localized: "Try Again", bundle: .module)) { Task { await model.load() } }
-                } header: {
-                    Text("Credentials May Be Out of Date", bundle: .module)
-                }
-                .accessibilityIdentifier("agents.credentials.problem")
+                ListHeading(String(localized: "Credentials May Be Out of Date", bundle: .module))
+                OutdatedRow(problem: problem) { Task { await model.load() } }
+                    .accessibilityIdentifier("agents.credentials.problem")
             }
             ForEach(listed, id: \.id) { credential in
-                Section {
-                    CredentialRow(credential: credential)
-                        .tag(CredentialsModel.Selection.credential(credential.id))
-                    ForEach(model.rows(of: credential)) { row in
-                        CredentialGrantRow(row: row)
-                            .tag(row.id)
-                    }
-                } header: {
-                    Text(verbatim: credential.name)
-                }
+                CredentialRow(
+                    credential: credential, rows: model.rows(of: credential),
+                    grant: requirement == nil ? { grant(credential.id) } : nil)
             }
             if let requirement {
-                Section {
-                    EditionRequirementView(
-                        requirement, identifier: "agents.credentials", text: CredentialWords.grantingRequiresPro)
-                }
+                EditionRequirementView(
+                    requirement, identifier: "agents.credentials", text: CredentialWords.grantingRequiresPro
+                )
+                .padding(.vertical, 6)
             }
         }
-        .contextMenu(forSelectionType: CredentialsModel.Selection.self) { items in
-            menu(for: items.first)
+        .pageList()
+        .contextMenu(forSelectionType: CredentialID.self) { items in
+            if let id = items.first {
+                actions(on: id)
+            } else {
+                Button(String(localized: "Add Credential…", bundle: .module)) { add() }
+            }
         } primaryAction: { items in
-            primary(items.first)
+            if let id = items.first { change(id) }
         }
         .accessibilityLabel(Text("Credentials", bundle: .module))
         .accessibilityIdentifier("agents.credentials")
     }
 
-    @ViewBuilder private func menu(for selection: CredentialsModel.Selection?) -> some View {
-        switch selection {
-        case .grant(let id, let machine)?:
-            Button(String(localized: "Grant Again…", bundle: .module)) { grant(id, machine: machine) }
-                .disabled(requirement != nil)
-            Button(String(localized: "Revoke", bundle: .module)) { Task { await model.revoke(id, on: machine) } }
-            if let row = model.row(selection) {
-                Button(String(localized: "Copy Placeholder", bundle: .module)) { copy(row.grant.placeholder) }
-            }
-            Divider()
-            credentialActions(id)
-        case .credential(let id)?:
-            credentialActions(id)
-        case nil:
-            Button(String(localized: "Add Credential…", bundle: .module)) { add() }
-        }
+    // The machines it is granted to, of those the Machine picker leaves.
+    private func grants(of id: CredentialID?) -> [CredentialsModel.GrantRow] {
+        listed.first { $0.id == id }.map(model.rows(of:)) ?? []
     }
 
-    @ViewBuilder private func credentialActions(_ id: CredentialID) -> some View {
+    @ViewBuilder private func actions(on id: CredentialID) -> some View {
         Button(String(localized: "Change…", bundle: .module)) { change(id) }
             .accessibilityIdentifier("agents.credentials.change")
         Button(String(localized: "Grant to a Machine…", bundle: .module)) { grant(id) }
             .disabled(requirement != nil)
+        ForEach(grants(of: id)) { row in
+            Menu(CredentialWords.machineMenu(of: row)) {
+                Button(String(localized: "Grant Again…", bundle: .module)) { grant(id, machine: row.grant.machineID) }
+                    .disabled(requirement != nil)
+                Button(String(localized: "Copy Placeholder", bundle: .module)) { copy(row.grant.placeholder) }
+                Divider()
+                Button(String(localized: "Revoke", bundle: .module)) { revoke(row) }
+            }
+        }
         Divider()
         Button(String(localized: "Revoke on Every Machine…", bundle: .module)) {
             revokingEverywhere = model.credential(id)
@@ -219,14 +207,6 @@ public struct CredentialsView: View {
         .accessibilityIdentifier("agents.credentials.revokeEverywhere")
         Button(String(localized: "Remove…", bundle: .module)) { removing = model.credential(id) }
             .accessibilityIdentifier("agents.credentials.remove")
-    }
-
-    private func primary(_ selection: CredentialsModel.Selection?) {
-        switch selection {
-        case .grant(let id, let machine)? where requirement == nil: grant(id, machine: machine)
-        case .credential(let id)?: change(id)
-        case .grant?, nil: break
-        }
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
@@ -239,26 +219,17 @@ public struct CredentialsView: View {
             .help(String(localized: "Add a token or password, which stays in your Keychain", bundle: .module))
             .accessibilityIdentifier("agents.credentials.add")
             Button {
-                if let selection { grant(selection.credential, machine: model.row(selection)?.grant.machineID) }
+                if let selection { grant(selection) }
             } label: {
                 Label(String(localized: "Grant…", bundle: .module), systemImage: "checkmark.circle")
             }
             .disabled(selection == nil || requirement != nil)
             .help(String(localized: "Grant the selected credential to a machine", bundle: .module))
             .accessibilityIdentifier("agents.credentials.grant")
-            Button {
-                if let row = model.row(selection) {
-                    Task { await model.revoke(row.credential.id, on: row.grant.machineID) }
-                }
-            } label: {
-                Label(String(localized: "Revoke", bundle: .module), systemImage: "minus.circle")
-            }
-            .disabled(model.row(selection) == nil)
-            .help(String(localized: "Revoke the credential on the selected machine", bundle: .module))
-            .accessibilityIdentifier("agents.credentials.revoke")
+            revokeItem
             Menu {
                 if let selection {
-                    credentialActions(selection.credential)
+                    actions(on: selection)
                 }
             } label: {
                 Label(String(localized: "Credential", bundle: .module), systemImage: "ellipsis.circle")
@@ -272,6 +243,39 @@ public struct CredentialsView: View {
             MachineFilterPicker(
                 filter, selection: Binding(get: { filter.choice(for: model.machine) }, set: { model.machine = $0.id }))
         }
+    }
+
+    // One machine's grant goes at once; of several, the menu asks which.
+    @ViewBuilder private var revokeItem: some View {
+        let rows = grants(of: selection)
+        Group {
+            if rows.count > 1 {
+                Menu {
+                    ForEach(rows) { row in
+                        Button(CredentialWords.revoke(on: row.grant.machine)) { revoke(row) }
+                    }
+                } label: {
+                    revokeLabel
+                }
+            } else {
+                Button {
+                    rows.first.map(revoke)
+                } label: {
+                    revokeLabel
+                }
+                .disabled(rows.isEmpty)
+            }
+        }
+        .help(String(localized: "Revoke the selected credential on a machine", bundle: .module))
+        .accessibilityIdentifier("agents.credentials.revoke")
+    }
+
+    private var revokeLabel: some View {
+        Label(String(localized: "Revoke", bundle: .module), systemImage: "minus.circle")
+    }
+
+    private func revoke(_ row: CredentialsModel.GrantRow) {
+        Task { await model.revoke(row.credential.id, on: row.grant.machineID) }
     }
 
     private func add() {
@@ -312,58 +316,61 @@ struct CredentialSheet: Identifiable {
     let kind: Kind
 }
 
+// Where it is used, and the machines that hold it with how long each does; with none, Grant….
 private struct CredentialRow: View {
     let credential: CredentialSummary
+    let rows: [CredentialsModel.GrantRow]
+    let grant: (() -> Void)?
 
-    private var uses: [String] {
-        credential.uses.map(CredentialWords.use)
-    }
-
-    private var notes: [String] {
-        [credential.variable.map(CredentialWords.variable)].compactMap(\.self)
-            + (credential.grants.isEmpty ? [CredentialWords.notGranted] : [])
-    }
-
-    private var lines: [String] {
-        uses + notes
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            ForEach(uses, id: \.self) { line in
-                Text(verbatim: line)
-            }
-            ForEach(notes, id: \.self) { line in
-                Text(verbatim: line)
-                    .foregroundStyle(.secondary)
-            }
+    // Machines that hold it equally long share a line.
+    private var holders: [(machines: String, summary: String)] {
+        var summaries: [String] = []
+        var machines: [String: [String]] = [:]
+        for row in rows {
+            let summary = CredentialWords.summary(of: row)
+            if machines[summary] == nil { summaries.append(summary) }
+            machines[summary, default: []].append(row.grant.machine)
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text(verbatim: credential.name))
-        .accessibilityValue(Text(verbatim: lines.joined(separator: ", ")))
-        .accessibilityIdentifier("agents.credentials.row")
+        return summaries.map { (machines[$0, default: []].formatted(.list(type: .and)), $0) }
     }
-}
 
-private struct CredentialGrantRow: View {
-    let row: CredentialsModel.GrantRow
+    private var value: String {
+        let held = holders.map { "\($0.machines), \($0.summary)" }
+        return ([CredentialWords.line(of: credential)] + (held.isEmpty ? [CredentialWords.notGranted] : held))
+            .joined(separator: ", ")
+    }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Label {
-                Text(verbatim: row.grant.machine)
-            } icon: {
-                Image(systemName: row.isActive ? "desktopcomputer" : "clock.badge.xmark")
-                    .accessibilityHidden(true)
-            }
-            Spacer()
-            Text(verbatim: CredentialWords.summary(of: row))
-                .foregroundStyle(.secondary)
+        ItemRow(symbol: "key") {
+            Text(verbatim: credential.name)
+        } detail: {
+            Text(verbatim: CredentialWords.line(of: credential))
+                .help(credential.uses.map(CredentialWords.use).joined(separator: "\n"))
+        } control: {
+            if rows.isEmpty {
+                if let grant {
+                    Button(String(localized: "Grant…", bundle: .module), action: grant)
+                        .accessibilityLabel(Text(verbatim: CredentialWords.grant(credential.name)))
+                        .accessibilityIdentifier("agents.credentials.grantRow")
+                } else {
+                    Text(verbatim: CredentialWords.notGranted)
+                        .foregroundStyle(.secondary)
+                }
+            } else {
+                VStack(alignment: .trailing, spacing: 2) {
+                    ForEach(holders, id: \.summary) { holder in
+                        Text(verbatim: holder.machines)
+                        Text(verbatim: holder.summary)
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 .multilineTextAlignment(.trailing)
+            }
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text(verbatim: row.grant.machine))
-        .accessibilityValue(Text(verbatim: CredentialWords.summary(of: row)))
-        .accessibilityIdentifier("agents.credentials.grantRow")
+        .padding(.vertical, 6)
+        .accessibilityElement(children: rows.isEmpty && grant != nil ? .contain : .combine)
+        .accessibilityLabel(Text(verbatim: credential.name))
+        .accessibilityValue(Text(verbatim: value))
+        .accessibilityIdentifier("agents.credentials.row")
     }
 }

@@ -199,38 +199,26 @@ private struct RecordingsEmpty: View {
     @Environment(\.agentsHandlers) private var handlers
 
     var body: some View {
-        ContentUnavailableView {
-            Label {
-                Text("No Recordings", bundle: .module)
-            } icon: {
-                Image(systemName: "record.circle")
-            }
-        } description: {
-            Text("Turn on Record Agent Sessions in a machine’s settings.", bundle: .module)
-        } actions: {
+        MessagePage(
+            symbol: "record.circle", title: String(localized: "No Recordings", bundle: .module),
+            text: String(localized: "Turn on Record Agent Sessions in a machine’s settings.", bundle: .module)
+        ) {
             if let machine = model.machine, handlers.machines.contains(where: { $0.id == machine }) {
-                Button {
-                    handlers.openSettings(machine)
-                } label: {
-                    Text("Open Machine Settings…", bundle: .module)
-                }
+                Button(openSettings) { handlers.openSettings(machine) }
             } else if !handlers.machines.isEmpty {
-                Menu {
+                Menu(openSettings) {
                     ForEach(handlers.machines, id: \.id) { machine in
-                        Button {
-                            handlers.openSettings(machine.id)
-                        } label: {
-                            Text(verbatim: machine.name)
-                        }
+                        Button(machine.name) { handlers.openSettings(machine.id) }
                     }
-                } label: {
-                    Text("Open Machine Settings…", bundle: .module)
                 }
                 .fixedSize()
             }
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("agents.recordings.empty")
     }
+
+    private var openSettings: String { String(localized: "Open Machine Settings…", bundle: .module) }
 }
 
 private struct RecordingsProblem: View {
@@ -239,24 +227,12 @@ private struct RecordingsProblem: View {
 
     var body: some View {
         let explanation = Explanation(problem)
-        ContentUnavailableView {
-            Label {
-                Text("Recordings Can’t Be Read", bundle: .module)
-            } icon: {
-                Image(systemName: ExplanationView.symbolName(of: explanation.kind))
-                    .symbolRenderingMode(.multicolor)
-            }
-        } description: {
-            Text(verbatim: explanation.problem.description)
-            if let suggestion = explanation.suggestion {
-                Text(verbatim: suggestion)
-            }
-        } actions: {
-            Button {
-                Task { await retry() }
-            } label: {
-                Text("Try Again", bundle: .module)
-            }
+        MessagePage(
+            symbol: "exclamationmark.triangle", title: String(localized: "Recordings Can’t Be Read", bundle: .module),
+            text: [explanation.problem.description, explanation.suggestion].compactMap(\.self).joined(separator: " ")
+        ) {
+            Button(String(localized: "Try Again", bundle: .module)) { Task { await retry() } }
+                .buttonStyle(.glassProminent)
         }
     }
 }
