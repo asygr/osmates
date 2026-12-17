@@ -145,5 +145,6 @@ date: 2026-11-12
   pulled template has both off.
 - Point 2 and the consequence on a Windows image's TPM state are amended by
   [ADR-0260](0260-one-machine-on-several-macs.md) on 2026-12-17: a push never carries `tpm/`, since a template has no
-  TPM state ([ADR-0161](0161-templates-for-new-machines.md)'s amendment of that date), and a machine made from a pulled
-  template gets a new TPM. An image holds nothing a TPM sealed.
+  TPM state ([ADR-0161](0161-templates-for-new-machines.md)'s amendment of that date), and a pull drops the `tpm/` of
+  an image pushed before that date, so a machine made from a pulled template gets a new TPM. Images pushed before that
+  date still hold their template's TPM state in their registry.

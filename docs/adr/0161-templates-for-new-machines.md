@@ -117,5 +117,7 @@ In the code, `MachineTemplate` is a creator's image (ADR-0047). Here a template 
   the organization's images after the library's templates; choosing one pulls it by its digest when the library has
   no template from it, and makes the machine once the pull's checks passed.
 - Points 2 and 4 are amended by [ADR-0260](0260-one-machine-on-several-macs.md) on 2026-12-17: making a template deletes
-  the machine's TPM state and key protector, and its snapshots'. A machine made from a template, one made before that
-  date included, gets a new TPM at its first start, so the machines of one template no longer share TPM seeds.
+  the machine's TPM state and key protector, and its snapshots', and the first start of a build with that decision
+  deletes them from each template made before it. A machine made from a template after that date gets a new TPM at its
+  first start, whatever the template's age, so machines made from one template don't share TPM seeds. A machine
+  made before that date keeps its TPM.

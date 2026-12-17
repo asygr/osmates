@@ -390,7 +390,9 @@ Some facts shape the seam:
   `proxyCredentials` stays Pro as giving a machine a credential: a grant, new hosts for a credential a machine holds and
   installing the authority are `add`. Its title is "Credentials granted to machines".
 - Points 2, 9 and 12 are amended by [ADR-0260](0260-one-machine-on-several-macs.md) on 2026-12-17: moving a machine
-  between Macs lands as `machineRoaming`, "Moving machines between Macs", in Pro. `roam enable`, a take and a take-over
-  are `add`; a checkpoint is `keep`, which the feature keeps after a lapse (`keepsWhatIsSet`); a release and `roam
-  disable` are `remove`. Its code is MIT, here. The TPM's state sealed at rest, the recovery key and a clone's choice of
-  TPM are in every edition.
+  between Macs lands as `machineRoaming`, "Moving machines between Macs", code `machine_roaming`, in Pro. It keeps
+  what is set (`keepsWhatIsSet`) though it protects nothing, so a Mac whose Pro lapsed still checkpoints and parks the
+  machines it has and none is stranded there. `roam enable`, a move here, a forced move, adding a store, joining and
+  approving a Mac are `add`; a checkpoint is `keep`; a park, `roam disable`, removing a Mac and removing a store are
+  `remove`. Its code is MIT, here. The TPM's state sealed at rest, the recovery key, `vm authorize` and a clone's
+  choice of TPM are in every edition.

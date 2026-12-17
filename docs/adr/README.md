@@ -267,4 +267,4 @@ and 0137 to 0140 were never used.
 | 0257 | [The machine page is led by its screen, with the next step beside its name](0257-the-machine-page-is-led-by-its-screen.md) | accepted |
 | 0258 | [New Machine asks only what a system needs, beside the list of systems](0258-new-machine-asks-only-what-a-system-needs.md) | accepted |
 | 0259 | [Dialogs are as tall as what they ask, and Agents are plain pages](0259-dialogs-and-agents-pages-are-plain-pages.md) | accepted |
-| 0260 | [A Windows or Linux machine moves between a person's Macs under an exclusive lease in their own S3-compatible bucket, and a Windows machine's TPM state is sealed at rest and chosen at each clone](0260-one-machine-on-several-macs.md) | proposed |
+| 0260 | [A Windows or Linux machine moves between a person's Macs, on one Mac at a time, through their own S3-compatible bucket, and a Windows machine's TPM state is sealed at rest and chosen at each clone](0260-one-machine-on-several-macs.md) | proposed |

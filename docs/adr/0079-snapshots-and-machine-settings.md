@@ -439,6 +439,7 @@ What existed:
   display, as Sound and Devices only for those that have them. The pane shown is the window's navigation's, kept per
   machine as before, not the model's.
 - Points 1, 2 and 3 are amended by [ADR-0260](0260-one-machine-on-several-macs.md) on 2026-12-17: `origin` gains
-  `checkpoint`, the snapshot a roaming machine's checkpoint sends, and `pulled`, the one a take received. A take reverts
-  to its `pulled` snapshot without the save before a revert, since the released bundle is the checkpoint it last sent or
-  received. Retention keeps the policy's `keep` of each, as of the other automatic origins.
+  `checkpoint`, the snapshot a roaming machine's checkpoint sends, and `received`, the one a move to this Mac received.
+  A move reverts to its `received` snapshot as a revert does. The save before it is skipped when the bundle is still
+  the checkpoint this Mac last sent or received, and taken when the machine ran past it. Retention keeps the policy's
+  `keep` of each, as of the other automatic origins.

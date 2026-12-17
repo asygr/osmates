@@ -274,3 +274,6 @@ builds and publishes, with repository secrets while the repository is private.
 - Point 5 and a consequence are amended in place by [ADR-0240](0240-osmatesd-finds-newer-releases.md) on
   2026-12-06: osmatesd reads the feed once a day in a build with the key and tells a newer release once, so updates
   are found while the app is closed too; only the app's Sparkle installs them.
+- Point 8 is amended by [ADR-0260](0260-one-machine-on-several-macs.md) on 2026-12-17: the `build` job installs three
+  provisioning profiles, the app's, the worker's and osmatesd's, and `release.sh` names a missing one as it names the
+  others.
