@@ -233,8 +233,9 @@ date: 2026-12-17
      write) and `forcedFrom` (the Mac and sequence a forced move, or the answer to a rollback, took the machine from).
      No Mac's name.
    - **What each Mac keeps.** osmatesd keeps, for each machine of its stores, outside any bundle and under its device
-     ID: the newest pointer it read or wrote, as its sequence and the SHA-256 of its bytes; the sequence of the newest
-     manifest it accepted; and the `writeID` of each write it sent that is unresolved.
+     ID: the newest pointer it read, or wrote and saw answered with a 200 or found carrying its `writeID`, as its
+     sequence and the SHA-256 of its bytes; the sequence of the newest manifest that an accepted pointer named or a
+     move took; and the `writeID` of each write it sent that is unresolved.
    - **A pointer is accepted** when its signer is a Mac of the newest roster this Mac verified and, when the pointer
      names a Mac, that Mac; or when a Mac that a roster removed signed it and that roster's `removed` records its
      sequence and manifest (point 7). Another is `objectUnverified`, and only a forced move replaces it (point 11).
@@ -262,10 +263,13 @@ date: 2026-12-17
    - **No TTL.** Nothing expires with time (point 12).
    - **Rollback.** Someone with the store's credential can put back an older pointer they saw.
      - A pointer below the newest one this Mac kept, or at its sequence with other bytes, is `rollbackRefused`: a
-       security event in the audit trail and an alert, never `movedAway`. So is a manifest below the newest manifest
-       sequence kept.
+       security event in the audit trail and an alert, never `movedAway`. So is a manifest that a pointer names below
+       the newest manifest sequence kept; the older manifests that history and a chain read are not checked this way.
      - Before a move here, forced or not, the Mac lists `manifests/`, and one it accepts whose sequence is above the
-       pointer's is `rollbackRefused` too: the pointer went back over a checkpoint.
+       pointer's is `rollbackRefused` too: the pointer went back over a checkpoint. The exception is a manifest at the
+       pointer's sequence + 1 signed by the Mac the pointer names: that Mac's checkpoint whose pointer write hasn't
+       landed, which a forced move takes in place of the pointer's manifest. After `objectUnverified` a forced move
+       skips this check and writes one above the highest sequence this Mac kept.
      - The machine's Mac answers a rolled-back pointer by writing its own again, one above the highest sequence it has
        seen, with `forcedFrom` naming the pointer it replaces. Its next checkpoint heads every object its manifest
        names and creates the missing ones again, since whoever put the pointer back may also have deleted them.
@@ -279,7 +283,8 @@ date: 2026-12-17
      - `names`, a JWE in point 14's form whose recipients are the roster's Macs and its recovery recipient, which holds
        each Mac's name: the store holds no name in the clear, and nobody with the store's credential can relabel a Mac;
      - in a roster that removes a Mac, `removed`: that Mac's device ID and, for each machine of the store, the
-       pointer's sequence, the manifest's digest and the SHA-256 of each key protector the removed Mac signed.
+       pointer's sequence and SHA-256, the manifest's digest and the SHA-256 of each key protector the removed Mac
+       signed.
    - **Each signed by the one before.** Roster 1 is signed by the store's recovery key (point 15). Roster `n` is
      signed by a Mac of roster `n - 1` or by its recovery key, and one that names a new recovery recipient by that new
      recovery key too. Each is created once, at `rosters/<n>.json`: of two changes at once, the second finds `exists`,
@@ -290,7 +295,9 @@ date: 2026-12-17
      it holds is `rosterRollback`.
    - **A roster that doesn't verify** is `rosterUnverified` and a security event. Only someone with the store's
      credential puts one there, and it would stand in the way of every change after it, so a Mac of the roster before
-     deletes it and goes on with its own change.
+     deletes it and goes on with its own change. A roster that verifies at a number this Mac already holds, with other
+     bytes, means a roster was deleted and replaced: that is an alert and a security event, and nothing after it is
+     deleted.
    - **Joining.** A new Mac reads the rosters, creates `requests/<deviceID>.json` with its public keys and its name
      sealed with HPKE to the newest roster's Macs, and shows two fingerprints, each as 16 hexadecimal digits as
      [ADR-0151](0151-mac-pairing-and-remote-machine-control.md) shows a device's: its own, the SHA-256 of its public
@@ -312,8 +319,8 @@ date: 2026-12-17
      - The removing Mac reads each machine's pointer and the manifest it names, verifies both under the current
        roster, and creates the roster without the Mac, whose `removed` records them with the key protectors that Mac
        signed. One create holds all of it, so no crash leaves half a removal.
-     - From that roster on, an object the removed Mac signed is accepted only as `removed` records it: the pointer at
-       that sequence naming that manifest, that manifest and the ones before it that it names, and those key
+     - From that roster on, an object the removed Mac signed is accepted only as `removed` records it: that pointer,
+       by its SHA-256, that manifest and the ones before it that it names, and those key
        protectors. A checkpoint it made before its removal still moves, and nothing it writes after counts.
      - A Mac parks its machines before it removes itself. The next checkpoint of every machine starts a new key epoch
        (point 15).
@@ -339,8 +346,11 @@ date: 2026-12-17
       ([ADR-0013](0013-live-snapshots.md), [ADR-0124](0124-machine-listing-storage-accounting-and-backups.md)): each
       disk cloned from the seed with `clonefile`, each changed chunk checked and written in place, each chunk of zeros
       punched out, and the snapshot committed as any other, of origin `received`. A disk that changed since the
-      checkpoint this Mac last sent or received, as a fork's did (point 11), is hashed first, as a sender's baseline is
-      (point 18).
+      checkpoint this Mac last sent or received, as a fork's did (point 11), or whose index another Mac made, as a
+      copy's from a backup or Migration Assistant, is hashed first, as a sender's baseline is (point 18). A chunk or
+      file the manifest names that the store lacks refuses the move with `storeDamaged`, which parks the pointer again;
+      the Mac that made the checkpoint still has it, and once the machine is back there its next checkpoint heads every
+      object its manifest names and creates the missing ones again, as after a rollback (point 6).
    6. **The received snapshot becomes its state** as a revert does. The save before a revert (ADR-0079 point 2) is
       skipped when the bundle is still the checkpoint this Mac last sent or received, and taken when it ran past it.
       The settings that travel come from the manifest; this Mac's own stay: its network, shares, credentials,
@@ -364,9 +374,10 @@ date: 2026-12-17
      4. The small files, then the manifest, under the current epoch: the newest whose key protector this Mac accepts,
         or a new one when point 15 starts it. A newer epoch found here starts the checkpoint again under it.
      5. The pointer: this Mac, the new manifest, `sequence + 1` (point 6).
-     6. When step 3 began within two minutes of a pointer write of this Mac that carried `forcedFrom`: a `head`, two
-        minutes after that write, of each object that step 3 or 4 found existing and the last manifest doesn't name,
-        from a list kept with the job. One that is missing is created again from the checkpoint's snapshot. The
+     6. When step 3 began within two minutes of a pointer write of this Mac that carried `forcedFrom`, counted on
+        `mach_continuous_time` from the 200 or the read that settled that write: a `head`, two minutes after it, of
+        each object that step 3 or 4 found existing and the last manifest doesn't name, from a list kept with the
+        job. One that is missing is created again from the checkpoint's snapshot. The
         history job of the Mac that lost the machine can delete such an object until 90 seconds after its last read of
         the pointer (point 25), which came before that write.
    - A `movedAway` at step 5 means a forced move took the machine (point 11).
@@ -435,10 +446,10 @@ date: 2026-12-17
     - **A chunk's object** is a codec byte (`raw` or `lz4`), a nonce, the ciphertext and the tag of `AES.GCM` with
       `chunkKey`, whose associated data is the `roamingID`, the chunk ID and the codec. LZ4 comes from Apple's
       Compression framework, and a chunk that LZ4 doesn't shrink is `raw`.
-    - **A small file's object** is sealed the same way with `fileKey`, its associated data the `roamingID` and the
-      file's logical name. It is named by the SHA-256 of the object, its sealed bytes, so its name tells the provider
-      nothing it could check a guess against. The signed manifest names each by that digest, so an older one can't
-      stand in for it.
+    - **A small file's object** is sealed the same way with `fileKey`, its associated data the `roamingID`, the file's
+      logical name and the codec. It is named by the SHA-256 of the object, its sealed bytes, so its name tells the
+      provider nothing it could check a guess against. The signed manifest names each by that digest, so an older one
+      can't stand in for it.
     - **A key protector,** `keys/<epoch>.json`, is a JWS, `ES256`, in the Flattened JSON Serialization, by a Mac of
       the roster or its recovery key. Its payload holds the `roamingID`, the epoch, the roster it is sealed for, the
       roster its epoch began under, the recipients' `kid`s, and `jwe`:
@@ -712,7 +723,8 @@ date: 2026-12-17
       4. Before each batch it reads the pointer, and goes on only when the pointer is this Mac's last write and names
          this Mac.
       5. A batch sends its `DELETE`s, a second attempt included, within 60 seconds of `mach_continuous_time` after that
-         read, each with a 30-second timeout. Past them it stops, and the next batch reads the pointer again.
+         read's request left, each with a 30-second timeout. Past them it stops, and the next batch reads the pointer
+         again.
     - A closed lid sleeps whatever the job asks, and `mach_continuous_time` counts the sleep, so a Mac that wakes after
       a forced move took the machine sends no `DELETE` on a read from before it. What it sent before lands within 90
       seconds of that read, which point 9's step 6 waits out.
@@ -806,7 +818,8 @@ date: 2026-12-17
 - The person makes a bucket, an access key per Mac and a store's recovery key, which they type when they set up the
   store, and pays the provider. At list prices R2 costs about 1.30 to 2 USD a month for 80 to 120 GB.
 - The provider sees object names, sizes and times, random IDs, the Macs' public keys and the request files. Contents,
-  chunk IDs, machine names and Mac names are encrypted.
+  machine names and Mac names are encrypted. Chunk IDs are keyed digests, which tell the provider nothing it could check
+  a guess against.
 - A stolen store credential, a removed Mac's or the provider's own access can delete or withhold objects, and put back
   an older one it saw. It can't read or forge one: each roster, key protector, pointer and manifest is signed by a Mac
   of a roster that chains to the one each Mac pinned at join, and what a removed Mac signed counts only as the roster
@@ -830,8 +843,9 @@ date: 2026-12-17
 - A roaming machine's bundle that a backup or Migration Assistant brings to another Mac is parked there, and comes back
   through joining the store and moving the machine, with its disks as the seed.
 - An earlier release doesn't open a sealed or roaming machine; the release notes say so under Changed. ADR-0094's way
-  back doesn't reach a Windows machine a newer build sealed. That release keeps every other volume's library, and
-  doesn't list such a machine of a volume that isn't attached until a newer build sees the volume again.
+  back doesn't reach a Windows machine a newer build sealed. That release keeps every volume's library, and drops those
+  machines from its record of a volume when it saves it, so a newer build that runs after it doesn't list them for a
+  volume that isn't attached until it sees the volume again.
 - Plain TPM states made before this decision, in Time Machine and in copies, still unseal what the TPM sealed until the
   guest clears its TPM or changes those keys. Saved memory stays plain. The guide says both.
 - Machines made from a template get a new TPM, and so do pulls of a template and a template turned back into a
