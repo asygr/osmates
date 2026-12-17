@@ -200,3 +200,17 @@ Secure Boot trusts, PK, KEK, db and dbx byte for byte, and not the firmware's co
 - Its consequence on firmware is amended by [ADR-0172](0172-firmware-updates-between-bitlocker-suspend-and-resume.md) (2026-11-10): a machine keeps its
   `firmware.fd` until the person updates it, between a BitLocker suspend through the agent and the resume; the store
   stays Windows', and OSMates still writes the keys only into a new machine's store.
+- Points 4 and 5 and the consequence on reverts and moves are amended by [ADR-0260](0260-one-machine-on-several-macs.md)
+  on 2026-12-17:
+  - A TPM state file is version 2, sealed with `AES.GCM` under the machine's `tpmKey`, which osmatesd hands the worker
+    in a message of its own at its check-in. Its header is `OSMTPM`, a zero byte, version 2 and the file's logical
+    name, then the nonce, the ciphertext and the tag; its associated data is the header and the machine's identifier,
+    each after its length. It is written to `<name>.new` and renamed as point 4 has it. The volatile state in a
+    suspension's and a memory snapshot's `machine.plist` is sealed the same way.
+  - The checks open it in place of the length and the SHA-256, before `TPMLIB_ValidateState`. A machine whose
+    configuration has `sealedTPM` and whose state is missing is refused with `tpmStateMissing`, never given a new TPM;
+    its ways out are a revert and `vm authorize <machine> --new-tpm`, which replaces moving the `tpm` folder out. A
+    machine's first start in that build seals its version 1 files and its snapshots', and removes the plain ones.
+  - BitLocker keeps unlocking through reverts. Whether it does through a move between Macs with `roam` is measured
+    (ADR-0260's measurement 4) and not promised. A bundle copied to a Mac outside its key protector needs the recovery
+    key there, or a new TPM, which asks for BitLocker's own recovery key; a roaming machine's copy is parked there.

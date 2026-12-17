@@ -70,3 +70,5 @@ date: 2026-12-06
   its admins' page of the team's Macs, which gates nothing on the Mac.
 - Point 4 is amended in place by [ADR-0240](0240-osmatesd-finds-newer-releases.md) on 2026-12-06: a session's
   instructions also wait for the newer release osmatesd found, read with the keys.
+- Point 3 is amended by [ADR-0260](0260-one-machine-on-several-macs.md) on 2026-12-17: Pro also adds `machineRoaming`,
+  after `unattendedUpdate`.

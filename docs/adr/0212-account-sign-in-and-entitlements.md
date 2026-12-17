@@ -442,3 +442,16 @@ billing) and `api.osmates.com` (devices, the entitlement, prices). These decisio
   consequence on what sends nothing: `AccountContext` carries the team's reporter, the daily round ends with the
   team's request, standing or report, `teamReport` is a read-only request, `osmates account report` prints the
   report, and a Mac its team approved sends the team a daily report.
+- On 2026-12-17, [ADR-0260](0260-one-machine-on-several-macs.md) amends the context's line on provisioning profiles
+  and the amendment of 2026-11-29 on the release's checks.
+  - osmatesd is an app-like bundle, `Contents/Helpers/osmatesd.app`, with the App ID `com.osmates.OSMates.Daemon` and
+    the Developer ID profile `OSMates Daemon Developer ID`, which allows Enhanced Security's entitlements and
+    osmatesd's own keychain access group, so the official osmatesd reaches the data protection keychain. Every release
+    embeds it; Debug builds and builds from source carry no entitlement that needs it.
+  - `make release` checks it as it checks the app's and the worker's, and no bundle other than the app, the worker and
+    osmatesd carries a profile.
+  - The access lists of osmatesd's login keychain items name its old path. An item the new path can't read signs the
+    Mac out here alone, as point 7 has it.
+  - Moving point 7's item to the data protection keychain, which the alternative set aside for lack of a profile, waits
+    for a decision of its own. So does the DPoP key's place: ADR-0260's measurement 10 records whether osmatesd makes a
+    Secure Enclave key with its profile and without one.

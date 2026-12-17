@@ -325,3 +325,8 @@ date: 2026-10-31
 - Point 2 is amended on 2026-12-16: the set has WinFsp 2.2, so a machine an earlier OSMates made takes it at its next
   start from its disk. WinFsp's installer upgrades 2.1 in place (`MajorUpgrade` in its `Product.wxs`), so point 6's
   `msiexec /i` replaces it.
+- Point 14 is amended by [ADR-0260](0260-one-machine-on-several-macs.md) on 2026-12-17: a clone gets its source's
+  TPM state, sealed with its own key, or a new TPM, as the person or the clone's job chooses, and a machine made from a
+  template gets a new one. Another Mac, through a roaming store: the disk, the firmware's variables and the TPM state
+  are the last checkpoint's, the hardware stays, and the VM Generation ID changes. A bundle copied to another Mac opens
+  its TPM there only with the recovery key, or gets a new one; a roaming machine's copy is parked there.

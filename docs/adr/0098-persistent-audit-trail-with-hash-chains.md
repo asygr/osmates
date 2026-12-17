@@ -366,3 +366,10 @@ date: 2026-10-28
   events, and `camera` and `cameraDevice` changes record what the person named.
 - Amended by [ADR-0235](0235-machine-names-and-host-names.md) on 2026-12-05: the trail records `renamed` and `hostNameChanged` events with the
   machine's identifier, so a machine is found by any name it had.
+- Points 2 and 9 are amended by [ADR-0260](0260-one-machine-on-several-macs.md) on 2026-12-17: the trail records a store
+  added and removed, roaming enabled and disabled, each checkpoint, park, move here and forced move, a Mac approved and
+  removed, a recovery key made, `vm authorize` and a clone's choice of TPM, with the store's name, the `roamingID`, the
+  sequence and the manifest's digest and never a secret. A forced move, a pointer or manifest put back in the store,
+  and a roster that doesn't verify are security events. `verify` takes heads whose
+  process image path ends in `/Contents/Helpers/osmatesd.app/Contents/MacOS/osmatesd` or in
+  `/Contents/Helpers/osmatesd`, since the heads logged before osmatesd moved name the old path.

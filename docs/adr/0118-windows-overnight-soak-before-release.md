@@ -385,3 +385,6 @@ its tag.
 - Point 17 is rewritten in place by [ADR-0230](0230-releases-built-and-hosted-on-github.md) on 2026-12-05: the release
   job on GitHub Actions runs the gate, the record's macOS is the major of the SDK the release builds with rather than
   the major of the machine that builds, and `scripts/release` is no code input.
+- Point 2 is amended by [ADR-0260](0260-one-machine-on-several-macs.md) on 2026-12-17: the soak's clone of the Windows
+  base passes `--tpm copy`, as the suite's base mode does ([ADR-0055](0055-windows-suite-on-a-base-install.md)'s
+  amendment of that date).

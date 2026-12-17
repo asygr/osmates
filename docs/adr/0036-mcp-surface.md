@@ -161,3 +161,6 @@ made to translate them makes mistakes.
   CI job runs them.
 - Amended by [ADR-0235](0235-machine-names-and-host-names.md) on 2026-12-05: `vm_rename` gives a machine a new name, in the operator and full profiles,
   for 42 tools; `vm` takes a name, a host name or an identifier.
+- Amended by [ADR-0260](0260-one-machine-on-several-macs.md) on 2026-12-17: `vm_clone` takes `tpm`, `copy` or `replace`,
+  required for a source with a TPM; `vm_list`, `vm_info` and `vm_snapshots` give a roaming machine's `roaming`, its
+  store, the Mac it is on and its sequence. Moving a machine between Macs is the person's, and no tool is added.

@@ -142,3 +142,6 @@ buffers posted.
   on the engine gets a virtio console at hvc0 in the slot after the socket device, so it attaches 25 disks at most.
 - Point 5 is amended by [ADR-0227](0227-engine-starts-without-waiting.md) on 2026-12-04: a Linux guest on the engine
   gets a virtio entropy device in the slot after the console, so it attaches 24 disks at most.
+- Point 4 is amended by [ADR-0260](0260-one-machine-on-several-macs.md) on 2026-12-17: a Linux machine on the engine
+  also gets a new VM Generation ID at each move to a Mac through its roaming store, a forced one and one back to the Mac
+  it left included.

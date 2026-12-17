@@ -109,3 +109,15 @@ Machines on Virtualization.framework need the same few things from their files:
 - Points 2 and 4 are amended by [ADR-0235](0235-machine-names-and-host-names.md) on 2026-12-05: `config.json` holds `hostName` beside `name` and is version 2;
   its migration from version 1 takes the name as the host name, and the volumes' registry and a template image's
   config run it too.
+- Points 1, 2 and 4 and the consequence on moving a bundle are amended by
+  [ADR-0260](0260-one-machine-on-several-macs.md) on 2026-12-17:
+  - A bundle holds `key-protector.json`, the key protector of the machine's key, once the machine has a TPM or roams,
+    and while it roams `roaming/`, the index of its last checkpoint and its disks' dirty bitmaps, which the worker
+    writes beside the files point 1 gives it.
+  - `config.json` has `sealedTPM` once the machine's TPM state is sealed, and `roaming` while it roams: the store, the
+    `roamingID` and the device ID of the Mac that has the machine. `forImage()` leaves both out. A machine with either
+    is version 3; the others stay version 2.
+  - A bundle copied to another Mac keeps its identity. A Windows machine's TPM opens there only once
+    `vm authorize --recovery-key` adds that Mac, or gets a new one. A roaming machine's copy is parked there, since its
+    `roaming` names another Mac, and comes back through `roam join` and `roam move-here`. A machine moves between Macs
+    with `roam`.

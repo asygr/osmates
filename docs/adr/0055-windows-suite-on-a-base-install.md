@@ -423,3 +423,6 @@ disk-copy checks measure in `disk-clone-boot` and `disk-desktop-run`
 - Point 10 is amended on 2026-11-21 by [ADR-0211](0211-week-long-soak-of-one-machine.md):
   `IntegrationTests.WeekSoak`, which `make soak-week` runs under the integration lock for its whole length, is another
   suite, on a base's clone of its own with 6 GiB, outside the step table.
+- Point 2 is amended by [ADR-0260](0260-one-machine-on-several-macs.md) on 2026-12-17: base mode's clone is
+  `vm clone --clipboard off --tpm copy`, since a clone of a machine with a TPM names its choice. The clone's TPM state
+  is its base's, sealed with its own key.
