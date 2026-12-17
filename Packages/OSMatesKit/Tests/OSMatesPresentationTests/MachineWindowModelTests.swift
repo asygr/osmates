@@ -71,6 +71,22 @@ import Testing
         try await supervisor.report(.stopped, detail: nil, for: model.spec.id)
     }
 
+    // The guest's own screen while the machine is paused, osmatesd's picture once the run ended (ADR-0256).
+    @Test func thePageGetsTheMachinesLastScreen() async throws {
+        let (model, machine, run) = try await running()
+        try await model.pause()
+        try await observing { model.report.state == .paused }
+        #expect(await model.lastScreen() != nil)
+        #expect(machine.screenshotSizes == [MachineThumbnail.maximumPixelSize])
+        #expect(control.askedDisplays.isEmpty, "osmatesd is not asked")
+
+        _ = try await supervisor.thumbnail(of: model.spec.id)
+        try await stop(model, machine, run)
+        try await observing { model.report.state == .stopped }
+        let kept = try #require(await model.lastScreen())
+        #expect(try await supervisor.thumbnail(of: model.spec.id) == kept)
+    }
+
     // ADR-0054: the window's keyboard shortcuts change through osmatesd, as the clipboard's do.
     @Test func setsTheShortcutsThroughOsmatesd() async throws {
         let (model, machine, run) = try await running()

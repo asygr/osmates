@@ -954,7 +954,7 @@ enum WebScript {
             show(el("h2", { text: "Sign in to " + me.mac }), el("div", { class: "actions" }, button), status);
           }
 
-          const STATES = { running: "Running", stopped: "Stopped", starting: "Starting", stopping: "Stopping", paused: "Paused", suspended: "Suspended" };
+          const STATES = { running: "Running", stopped: "Off", starting: "Starting", stopping: "Stopping", paused: "Paused", suspended: "Suspended" };
 
           async function home() {
             let machines = [], questions = [];

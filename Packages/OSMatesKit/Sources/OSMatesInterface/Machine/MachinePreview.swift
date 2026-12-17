@@ -41,16 +41,21 @@ final class ThumbnailImages {
     func image(of machine: VirtualMachineID, _ thumbnail: MachineThumbnail) -> CGImage? {
         let key = "\(machine)-\(thumbnail.takenAt.timeIntervalSinceReferenceDate)" as NSString
         if let image = cache.object(forKey: key) { return image }
-        guard let source = CGImageSourceCreateWithData(thumbnail.png as CFData, nil),
-            let image = CGImageSourceCreateThumbnailAtIndex(
-                source, 0,
-                [
-                    kCGImageSourceCreateThumbnailFromImageAlways: true,
-                    kCGImageSourceThumbnailMaxPixelSize: MachineThumbnail.maximumPixelSize,
-                    kCGImageSourceCreateThumbnailWithTransform: true,
-                ] as CFDictionary)
-        else { return nil }
+        guard let image = thumbnail.decoded() else { return nil }
         cache.setObject(image, forKey: key)
         return image
+    }
+}
+
+extension MachineThumbnail {
+    public func decoded() -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(png as CFData, nil) else { return nil }
+        return CGImageSourceCreateThumbnailAtIndex(
+            source, 0,
+            [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceThumbnailMaxPixelSize: Self.maximumPixelSize,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+            ] as CFDictionary)
     }
 }

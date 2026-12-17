@@ -227,7 +227,7 @@ public enum RemoteMachineWords {
     public static func ended(_ end: RemoteViewEnd, machine: String, mac: String) -> String {
         switch end {
         case .closed: String(localized: "The View of “\(machine)” Ended", bundle: .module)
-        case .machineStopped: String(localized: "“\(machine)” Stopped", bundle: .module)
+        case .machineStopped: String(localized: "“\(machine)” Is Off", bundle: .module)
         case .inputOverflow, .inputStalled: String(localized: "Input Didn’t Reach “\(machine)”", bundle: .module)
         case .malformed: String(localized: "The View of “\(machine)” Broke Off", bundle: .module)
         case .notAllowed: String(localized: "“\(mac)” No Longer Lets This Mac In", bundle: .module)

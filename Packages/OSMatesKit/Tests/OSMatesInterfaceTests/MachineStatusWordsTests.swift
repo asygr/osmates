@@ -44,7 +44,7 @@ struct MachineStatusWordsTests {
         .map { $0.title() }
         #expect(
             words == [
-                "Creation Stopped", "Waiting to Start", "Starting", "Running", "Paused", "Shutting Down", "Stopped",
+                "Creation Stopped", "Waiting to Start", "Starting", "Running", "Paused", "Shutting Down", "Off",
                 "Failed", "Suspended",
             ])
     }
@@ -69,9 +69,9 @@ struct MachineStatusWordsTests {
         #expect(MachineStatus.Phase(MachineCondition.Phase(VirtualMachineState.stopping)).title() == "Shutting Down")
     }
 
-    // The window said Shut Down for a stopped machine and Stopped for a failed one.
-    @Test func theWindowSaysStoppedAndFailedAsTheLibraryDoes() {
-        #expect(status(.stopped).windowSubtitle == "Stopped")
+    // The window said Shut Down for a machine that is off and Stopped for a failed one.
+    @Test func theWindowSaysOffAndFailedAsTheLibraryDoes() {
+        #expect(status(.stopped).windowSubtitle == "Off")
         #expect(status(.failed).windowSubtitle == "Failed")
         #expect(status(.running).windowSubtitle == nil)
         #expect(status(.suspended).windowSubtitle == "Suspended")

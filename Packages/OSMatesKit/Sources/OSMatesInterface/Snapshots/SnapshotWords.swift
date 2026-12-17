@@ -165,7 +165,7 @@ public enum SnapshotWords {
             String(localized: "Reverting to it restarts the machine from the snapshot’s disk.", bundle: .module)
         case .staysStopped:
             String(
-                localized: "Reverting to it puts back the snapshot’s disk, and the machine stays stopped.",
+                localized: "Reverting to it puts back the snapshot’s disk, and the machine stays off.",
                 bundle: .module)
         }
     }

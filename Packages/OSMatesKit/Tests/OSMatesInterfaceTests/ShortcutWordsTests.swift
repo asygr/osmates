@@ -32,7 +32,7 @@ import Testing
         #expect(ShortcutSystem.allCases.map(\.title) == ["Linux", "macOS", "Windows", "FreeBSD", "Unknown system"])
         #expect(
             ShortcutState.allCases.map(\.title) == [
-                "Waiting to Start", "Starting", "Running", "Paused", "Shutting Down", "Stopped", "Failed", "Suspended",
+                "Waiting to Start", "Starting", "Running", "Paused", "Shutting Down", "Off", "Failed", "Suspended",
                 "Offline",
             ])
         #expect(ShortcutSystem(Self.machine(system: .linux)) == .linux)

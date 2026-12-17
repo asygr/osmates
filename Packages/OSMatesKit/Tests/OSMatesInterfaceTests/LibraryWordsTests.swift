@@ -31,7 +31,7 @@ import Testing
         #expect(words.system(ci.system) == "Unknown system")
         #expect(ci.matches("unknown", statusText: words.status, systemText: words.system))
         #expect(
-            try entry("Windows 11").matches("windows stopped", statusText: words.status, systemText: words.system))
+            try entry("Windows 11").matches("windows off", statusText: words.status, systemText: words.system))
         #expect(try entry("Ubuntu").matches("claude", statusText: words.status, systemText: words.system))
         // And the host name (ADR-0235).
         #expect(

@@ -26,6 +26,11 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
     private let sizer: DisplayWindowSizer
     // Paused, or stopped with the window kept: the state page in the display's place (ADR-0048).
     private var page: NSHostingView<MachineStatePage>?
+    // The machine's last screen, which the page waits for and shows behind it (ADR-0256).
+    private var lastScreen = LastScreen.unread
+    private var screenRead: Task<Void, Never>?
+    // The window's frame and the display's size as the page took their place.
+    private var displayUnderPage: (frame: NSRect, content: DisplayWindowSizing.Size)?
     private var displayTakesFocusBack = false
     private var isStopped = false
     private let toolbarDelegate: MachineToolbar
@@ -129,7 +134,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         // Naming the frame sets it to the saved one again, so it comes before the window takes its display's size.
         window.setFrameAutosaveName(frameName)
         sizer.open(fittingFirst: fits, keepingSavedSize: false)
-        sizer.showsDisplay = { [weak self] in self?.container != nil }
+        sizer.showsDisplay = { [weak self] in self?.container != nil && self?.page == nil }
         sizer.screensSettled = { [weak self] in self?.followAgentPointer() }
 
         let capture = InputCapture(
@@ -251,7 +256,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         if let display = report.display, display != shownDisplay {
             shownDisplay = display
             container?.displaySize = (display.width, display.height)
-            if container != nil {
+            if container != nil, page == nil {
                 sizer.shows(display)
             }
         }
@@ -616,7 +621,9 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
 
     // Full screen keeps its frame: the display letterboxes there.
     private func keepingContentSize(_ change: () -> Void) {
-        guard !machineWindow.styleMask.contains(.fullScreen), let content = machineWindow.contentView else {
+        guard !machineWindow.styleMask.contains(.fullScreen), !machineWindow.joinsToolbar,
+            let content = machineWindow.contentView
+        else {
             change()
             return
         }
@@ -721,6 +728,11 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
 
     // MARK: - The state page (ADR-0048)
 
+    private enum LastScreen {
+        case unread, reading
+        case read(CGImage?)
+    }
+
     // A paused machine's page takes the display's place and the focus, which goes back to the display with the
     // resume; a stopped machine's is the window's content.
     private func followPage() {
@@ -729,7 +741,8 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
                 model.report, traits: model.traits, machine: model.name, isStarting: model.isStarting,
                 wait: model.startWait)
         else { return hidePage() }
-        let shown = MachineStatePage(content) { [weak self] action in self?.perform(action) }
+        guard case .read(let screen) = lastScreen else { return readLastScreen() }
+        let shown = MachineStatePage(content, screen: screen) { [weak self] action in self?.perform(action) }
         if let page {
             page.rootView = shown
             return
@@ -743,16 +756,76 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         } else {
             machineWindow.contentView = page
         }
+        joinToolbar()
+    }
+
+    // Before the page covers the display, whose window is what Virtualization.framework's captures read.
+    private func readLastScreen() {
+        guard case .unread = lastScreen else { return }
+        lastScreen = .reading
+        let model = model
+        screenRead = Task { [weak self] in
+            let screen = await model.lastScreen()?.decoded()
+            guard let self, !Task.isCancelled else { return }
+            lastScreen = .read(screen)
+            followPage()
+        }
+    }
+
+    private func forgetLastScreen() {
+        screenRead?.cancel()
+        screenRead = nil
+        lastScreen = .unread
     }
 
     private func hidePage() {
+        forgetLastScreen()
         guard let container, page != nil else { return }
         container.page = nil
         page = nil
+        leaveToolbar()
         if displayTakesFocusBack {
             _ = machineWindow.makeFirstResponder(container.focusView)
         }
         displayTakesFocusBack = false
+    }
+
+    private func joinToolbar() {
+        guard !machineWindow.joinsToolbar else { return }
+        displayUnderPage = (machineWindow.frame, sizer.contentSize)
+        machineWindow.joinToolbar(true)
+    }
+
+    // A row that came or went under the toolbar meanwhile changes the window's height, not the display's.
+    private func leaveToolbar() {
+        guard machineWindow.joinsToolbar else { return }
+        machineWindow.joinToolbar(false)
+        machineWindow.layoutIfNeeded()
+        let shown = sizer.contentSize
+        if let (frame, content) = displayUnderPage, frame == machineWindow.frame, content != shown,
+            !machineWindow.styleMask.contains(.fullScreen)
+        {
+            sizer.keepsContent(content)
+            machineWindow.setFrame(
+                WindowFrames.keepingContent(
+                    of: frame, from: content.height, to: shown.height, within: machineWindow.screen?.visibleFrame),
+                display: true)
+        }
+        displayUnderPage = nil
+        if let shownDisplay {
+            sizer.shows(shownDisplay)
+        }
+        sizer.contentChanged()
+    }
+
+    private func perform(_ action: MachineStatePage.Action) {
+        switch action {
+        case .machine(let action): perform(action)
+        case .openStorageSettings:
+            if let pane = URL(string: "x-apple.systempreferences:com.apple.settings.Storage") {
+                NSWorkspace.shared.open(pane)
+            }
+        }
     }
 
     // The display's part of the screen, where the agent's pointer goes.
@@ -1478,6 +1551,10 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         agentPointer?.hide()
         if machineWindow.styleMask.contains(.fullScreen) {
             machineWindow.toggleFullScreen(nil)
+        }
+        // A paused machine's page keeps the screen it has.
+        if page == nil {
+            forgetLastScreen()
         }
         container?.page = nil
         page = nil

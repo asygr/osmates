@@ -84,6 +84,9 @@ design it gets: compose system controls with care, never re-create one. `make li
 - A floating bar goes in a `safeAreaBar`, with no divider and no background of its own. The scroll edge effect, left
   automatic, separates it from content, and at rest no content sits under it.
 - Status that isn't a control isn't glass: it is plain text and a system `ProgressView`.
+- A toolbar and the content below it are one surface: no background or separator of the toolbar's own at rest, a page
+  that runs up under it, and section headers that don't stick. A running machine's display stays below the toolbar
+  ([ADR-0256](../adr/0256-toolbar-and-content-are-one-surface.md)).
 
 ### Layout
 
@@ -148,9 +151,9 @@ as its fallback and the same layout. macOS 26 gets the same screen, never a seco
 - Machine and file names in curly double quotes in sentences and titles: “Build Server”.
 - Words name a machine by its name; commands, file names and ssh by its host name; clients address it by its
   identifier ([ADR-0235](../adr/0235-machine-names-and-host-names.md)).
-- One word per idea: Start a stopped machine, Resume a suspended or paused one, Shut Down asks the guest, Force Stop cuts
-  power, Restart. Stopped and Failed are states. "Machine", never "VM" or "guest" in the app's own words, but where
-  guest names the system inside.
+- One word per idea: Start a machine that is off, Resume a suspended or paused one, Open shows its window, Shut Down asks
+  the guest, Force Stop cuts power, Restart. Off and Failed are states; the `osmates` command and MCP say `stopped`.
+  "Machine", never "VM" or "guest" in the app's own words, but where guest names the system inside.
 - Name what happens, not the mechanism; no SHA-256, JSON-RPC or relay ratios in primary text.
 - A button says its action; never OK for a choice. Cancel cancels.
 - No em dash and no middle dot in any string.

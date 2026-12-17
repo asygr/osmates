@@ -37,7 +37,7 @@ RULES=(
     fixed-width all '\.frame\(width: *[0-9]'
     em-dash all "\"[^\"]*$DASH"
     middle-dot all "\"[^\"]*$DOT"
-    status-word targets '"(Running|Stopped|Suspended|Shutting Down|Waiting to Start|Creation Stopped|Starting|Paused|Failed)"'
+    status-word targets '"(Running|Off|Suspended|Shutting Down|Waiting to Start|Creation Stopped|Starting|Paused|Failed)"'
 )
 
 offenders() {

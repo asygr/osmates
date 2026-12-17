@@ -206,6 +206,9 @@
     "No cloud client is waiting" : {
 
     },
+    "Off" : {
+
+    },
     "OK" : {
 
     },
@@ -278,9 +281,6 @@
     "State" : {
 
     },
-    "Stopped" : {
-
-    },
     "Suspend Machine" : {
 
     },
@@ -323,9 +323,6 @@
     "The machine could not be opened" : {
 
     },
-    "The window of %@ could not be shown" : {
-
-    },
     "To run a copy of a machine, clone it in OSMates. You can delete this copy in Finder." : {
 
     },
@@ -351,6 +348,9 @@
 
     },
     "macOS" : {
+
+    },
+    "“%@” could not be opened" : {
 
     },
     "“%@” is a copy of a machine, and OSMates keeps copies out of the library." : {

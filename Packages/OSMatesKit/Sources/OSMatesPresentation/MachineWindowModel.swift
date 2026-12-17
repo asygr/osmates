@@ -14,15 +14,19 @@ public final class MachineWindowModel {
         // Windows' shut-down before Shut Down and Compact, read every `retry`.
         public var shutdownWait: Duration
         public var retry: Duration
+        // How long the page waits for the machine's last screen.
+        public var screenWait: Duration
 
         public init(
             eventWait: Duration = .seconds(30), startWait: Duration = .seconds(120),
-            shutdownWait: Duration = .seconds(600), retry: Duration = .seconds(2)
+            shutdownWait: Duration = .seconds(600), retry: Duration = .seconds(2),
+            screenWait: Duration = .seconds(1)
         ) {
             self.eventWait = eventWait
             self.startWait = startWait
             self.shutdownWait = shutdownWait
             self.retry = retry
+            self.screenWait = screenWait
         }
     }
 
@@ -198,6 +202,19 @@ public final class MachineWindowModel {
 
     public func pause() async throws {
         try await runner.pause()
+    }
+
+    // The machine's last screen, behind the window's page: the guest's own while it is paused, osmatesd's picture once
+    // the run ended (ADR-0256). Nil when none comes in time.
+    public func lastScreen() async -> MachineThumbnail? {
+        let (runner, service, machine) = (runner, service, spec.id)
+        let isPaused = report.state == .paused
+        return try? await withDeadline(timing.screenWait) {
+            if isPaused {
+                return await runner.holdScreen().map { MachineThumbnail(png: $0.png, takenAt: .now) }
+            }
+            return try await service.thumbnail(of: machine)
+        }
     }
 
     // A size the window asks for: nil when nothing changes or a later request replaced it.

@@ -252,7 +252,7 @@ final class MenuBarUITests: UITestCase {
         let worker = try XCTUnwrap(UITestSupport.status(of: name)?.workerProcessIdentifier)
         bringFinderForward()
 
-        choose("showWindow", "Show Window", on: name)
+        choose("showWindow", "Open", on: name)
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { UITestSupport.frontmostProcess() == worker })
         let display = UITestSupport.machineWindow(name, of: XCUIApplication(url: MachineWindowUITestCase.workerApp))
             .descendants(matching: .any)["machine-display"]
@@ -485,7 +485,7 @@ final class MenuBarUITests: UITestCase {
 
         XCTAssertTrue(offers("pause", "Pause", on: name))
         XCTAssertFalse(offers("suspend", "Suspend", on: name))
-        XCTAssertFalse(offers("showWindow", "Show Window", on: name))
+        XCTAssertFalse(offers("showWindow", "Open", on: name))
         choose("pause", "Pause", on: name)
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 2) { self.state(of: name) == .paused })
         choose("resume", "Resume", on: name)

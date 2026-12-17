@@ -412,7 +412,7 @@ extension LibraryModelTests {
         running.cancel()
     }
 
-    // A Show Window osmatesd refused comes back to the extra, which opens the library on its alert.
+    // An Open that osmatesd refused comes back to the extra, which opens the library on its alert.
     @Test func aRefusedShowWindowFromTheMenuIsItsFailure() async throws {
         _ = try await machine("lab")
         let desk = try await machine("desk", display: Self.desk)

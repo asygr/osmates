@@ -399,7 +399,7 @@ struct LibraryView: View {
         case .resumeMachine: String(localized: "\(name) could not resume")
         case .suspend: String(localized: "\(name) could not be suspended")
         case .disc: String(localized: "The disc of \(name) could not change")
-        case .showWindow: String(localized: "The window of \(name) could not be shown")
+        case .showWindow: String(localized: "“\(name)” could not be opened")
         case .makeTemplate: String(localized: "\(name) could not become a template")
         case .removeTemplate: String(localized: "\(name) could not become a machine again")
         case .rename: String(localized: "\(name) could not be renamed")
