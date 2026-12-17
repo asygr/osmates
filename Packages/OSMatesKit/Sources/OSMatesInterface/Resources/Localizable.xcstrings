@@ -173,6 +173,26 @@
         }
       }
     },
+    "%@ on %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ on %2$@"
+          }
+        }
+      }
+    },
+    "%@ on “%@”" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ on “%2$@”"
+          }
+        }
+      }
+    },
     "%@ query parameter" : {
 
     },
@@ -565,6 +585,16 @@
         }
       }
     },
+    "%lld steps, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld steps, %2$@"
+          }
+        }
+      }
+    },
     "%lld unchanged lines" : {
 
     },
@@ -586,7 +616,10 @@
     "24 Hours" : {
 
     },
-    "24 Hours counts from now. A session that runs keeps only what is ticked." : {
+    "24 hours" : {
+
+    },
+    "24 hours counts from when you save." : {
 
     },
     "30 Days" : {
@@ -777,9 +810,6 @@
 
     },
     "A temporary machine takes no automatic snapshots." : {
-
-    },
-    "A time counts from now." : {
 
     },
     "A year from OSMates %@" : {
@@ -1110,6 +1140,12 @@
     "Allow every port of %@?" : {
 
     },
+    "Allow more" : {
+
+    },
+    "Allow more, %lld on" : {
+
+    },
     "Allow on Another Machine…" : {
 
     },
@@ -1204,6 +1240,12 @@
     "Answer…" : {
 
     },
+    "Any copy from %@" : {
+
+    },
+    "Any copy into %@" : {
+
+    },
     "Apple Intelligence didn’t draft this. Describe the machine in other words." : {
 
     },
@@ -1243,10 +1285,16 @@
     "Apps Only" : {
       "comment" : "A toolbar item's label: the guest's apps in Mac windows of their own, without its desktop"
     },
+    "Ascending" : {
+
+    },
     "Ask" : {
 
     },
     "Ask Your Agent" : {
+
+    },
+    "Ask Your Own Agent" : {
 
     },
     "Ask an Administrator to Trust It…" : {
@@ -1479,6 +1527,12 @@
     "Call" : {
 
     },
+    "Calls Itself" : {
+
+    },
+    "Calls itself %@" : {
+
+    },
     "Camera" : {
 
     },
@@ -1666,6 +1720,9 @@
     "Checking the Code" : {
 
     },
+    "Checking the Trail" : {
+
+    },
     "Checking the file…" : {
 
     },
@@ -1679,9 +1736,6 @@
 
     },
     "Checksum" : {
-
-    },
-    "Choices" : {
 
     },
     "Choose Another System" : {
@@ -1703,9 +1757,6 @@
 
     },
     "Choose Program…" : {
-
-    },
-    "Choose Program… allows a program that hasn’t asked yet. OSMates reads its signature when you allow it." : {
 
     },
     "Choose Your Desktop" : {
@@ -1763,6 +1814,15 @@
 
     },
     "Choose the machine's folder, or one of its disk files." : {
+
+    },
+    "Choose the order of the recordings" : {
+
+    },
+    "Choose what a program may do on %@ before it asks." : {
+
+    },
+    "Choose what a program may do on a machine before it asks." : {
 
     },
     "Choose when OSMates takes snapshots by itself" : {
@@ -1824,7 +1884,7 @@
     "Cloned From" : {
 
     },
-    "Clones Keep It" : {
+    "Clones keep it" : {
 
     },
     "Close" : {
@@ -1973,9 +2033,6 @@
 
     },
     "Copied" : {
-
-    },
-    "Copies in “%@”" : {
 
     },
     "Copies on this Mac stay as they are." : {
@@ -2203,6 +2260,9 @@
     "Daily snapshot" : {
 
     },
+    "Date" : {
+
+    },
     "Date and Time" : {
 
     },
@@ -2249,6 +2309,9 @@
 
     },
     "Deleting It Frees" : {
+
+    },
+    "Descending" : {
 
     },
     "Describe It" : {
@@ -2488,9 +2551,6 @@
     "Earlier Conversations" : {
 
     },
-    "Edit What the Agent May Do" : {
-
-    },
     "Edition" : {
 
     },
@@ -2565,6 +2625,9 @@
 
     },
     "Every Hour" : {
+
+    },
+    "Every machine the trail knows, also deleted ones." : {
 
     },
     "Every packet of “%@” goes through OSMates, which is slower." : {
@@ -2675,19 +2738,30 @@
     "Folder" : {
 
     },
-    "Folders Whose Copies Don’t Ask" : {
+    "Folders whose copies don’t ask" : {
 
     },
     "Follow a job" : {
 
     },
-    "For 24 Hours" : {
+    "For" : {
 
+    },
+    "For %@" : {
+
+    },
+    "For %@, in %@" : {
+      "comment" : "The hosts a credential is for, and the environment variable that holds its placeholder",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "For %1$@, in %2$@"
+          }
+        }
+      }
     },
     "For 24 hours" : {
-
-    },
-    "For This Session" : {
 
     },
     "For Your Agents" : {
@@ -2696,7 +2770,10 @@
     "For its session" : {
 
     },
-    "For what you tick now. What it may do already keeps its own time." : {
+    "For this session" : {
+
+    },
+    "For what you turn on now. What it may do already keeps its own time." : {
 
     },
     "Force Quit Applications" : {
@@ -2774,9 +2851,6 @@
     "From Homebrew, which removes it with OSMates:" : {
 
     },
-    "From This Mac" : {
-
-    },
     "From its first launch, OSMates checks for updates once a day and downloads the systems you choose. Change these in Settings > Privacy and Settings > Updates." : {
 
     },
@@ -2790,6 +2864,9 @@
 
     },
     "From the next start: sound on, microphone on" : {
+
+    },
+    "From this Mac" : {
 
     },
     "From “%@”" : {
@@ -2885,6 +2962,9 @@
     "Grant “%@”" : {
 
     },
+    "Grant “%@” to a machine…" : {
+
+    },
     "Grant “%@” to “%@” Again" : {
       "localizations" : {
         "en" : {
@@ -2896,9 +2976,6 @@
       }
     },
     "Granting a credential to a machine requires OSMates Pro." : {
-
-    },
-    "Granting again keeps the placeholder the machine has." : {
 
     },
     "Grant…" : {
@@ -2953,9 +3030,6 @@
     "Hardware" : {
 
     },
-    "Has" : {
-
-    },
     "Header" : {
 
     },
@@ -3008,6 +3082,9 @@
 
     },
     "Host-Only Network" : {
+
+    },
+    "Hosts" : {
 
     },
     "Hourly" : {
@@ -3136,6 +3213,9 @@
     "Included in OSMates" : {
 
     },
+    "Info" : {
+
+    },
     "Input" : {
 
     },
@@ -3241,6 +3321,9 @@
     "It Didn’t" : {
 
     },
+    "It asks to" : {
+
+    },
     "It asks to install a machine from %@. The machine gets what the file holds." : {
 
     },
@@ -3254,6 +3337,12 @@
 
     },
     "It continues where it was when you resume it." : {
+
+    },
+    "It copies any file from %@ without asking again." : {
+
+    },
+    "It copies any file into %@, and from it, without asking again." : {
 
     },
     "It doesn’t answer on the network." : {
@@ -3293,6 +3382,9 @@
 
     },
     "It is this Mac’s name, or localhost." : {
+
+    },
+    "It keeps the placeholder the machine has." : {
 
     },
     "It may %@ with %@ while it may create machines." : {
@@ -3352,6 +3444,9 @@
 
     },
     "It runs as OSMates Free, without Pro’s features. Machines and their settings stay. A renewal gives Pro to releases dated from the day you pay." : {
+
+    },
+    "It runs as you, signed in its own way. OSMates gives it no key or password." : {
 
     },
     "It sends its codes only to a computer’s own address, which any program there can take. Allow it only if you started this on that computer." : {
@@ -3491,6 +3586,9 @@
 
     },
     "Its value is deleted from your Keychain. This can’t be undone." : {
+
+    },
+    "Its value stays in your Keychain. A machine you grant it to holds only a placeholder." : {
 
     },
     "Its volume isn’t attached." : {
@@ -3841,13 +3939,13 @@
     "Low priority" : {
 
     },
-    "Lower-case letters, digits, hyphens and underscores." : {
-
-    },
     "Lowercase letters, digits and hyphens" : {
 
     },
     "Lowercase letters, digits and hyphens." : {
+
+    },
+    "Lowercase letters, digits, hyphens and underscores." : {
 
     },
     "MAC Address" : {
@@ -3902,6 +4000,9 @@
 
     },
     "Machines for my AI agents" : {
+
+    },
+    "Machines made on that Mac show here." : {
 
     },
     "Machines on it lose their connection for a few seconds, and get new addresses, when OSMates’ background service restarts." : {
@@ -4194,6 +4295,9 @@
 
     },
     "Newer Release" : {
+
+    },
+    "Next Step" : {
 
     },
     "No Acknowledgments" : {
@@ -4674,6 +4778,9 @@
     "OSMates pastes text while the machine types through an input method." : {
 
     },
+    "OSMates reads its signature when you allow it." : {
+
+    },
     "OSMates rewrites the disk image in larger pieces, so snapshots and clones pause it for less time." : {
 
     },
@@ -4890,6 +4997,9 @@
     "Open the machine’s window" : {
 
     },
+    "Open “%@”" : {
+
+    },
     "OpenGL" : {
 
     },
@@ -4917,6 +5027,9 @@
     "Or set it up anew with cloud-init, as a Linux disk image is." : {
 
     },
+    "Order" : {
+
+    },
     "Organization" : {
 
     },
@@ -4936,6 +5049,9 @@
 
     },
     "Other Disks" : {
+
+    },
+    "Other Machines" : {
 
     },
     "Other Machine…" : {
@@ -5046,9 +5162,6 @@
     "Permissions May Be Out of Date" : {
 
     },
-    "Placeholder in %@" : {
-
-    },
     "Plan" : {
 
     },
@@ -5109,6 +5222,9 @@
       }
     },
     "Press ⌃⌥ to release the keyboard" : {
+
+    },
+    "Previous Step" : {
 
     },
     "Print Screen" : {
@@ -5240,9 +5356,6 @@
     "Read Only for “%@”" : {
       "comment" : "A shared folder's Read Only switch"
     },
-    "Read Only, %@" : {
-
-    },
     "Read a file" : {
 
     },
@@ -5262,6 +5375,12 @@
 
     },
     "Read logs" : {
+
+    },
+    "Read only" : {
+
+    },
+    "Read only, %@" : {
 
     },
     "Read the clipboard" : {
@@ -5334,9 +5453,6 @@
 
     },
     "Recorded" : {
-
-    },
-    "Recording" : {
 
     },
     "Recording ended" : {
@@ -5500,7 +5616,7 @@
     "Renewed late" : {
 
     },
-    "Replace the Value" : {
+    "Replace the value" : {
 
     },
     "Replace this form with the file’s" : {
@@ -5521,13 +5637,7 @@
     "Reports" : {
 
     },
-    "Reports Itself As" : {
-
-    },
     "Reports appear here before and after OSMates sends them." : {
-
-    },
-    "Reports itself as %@." : {
 
     },
     "Reports never name your machines, files or accounts, hold nothing from inside your machines, and carry no identifier." : {
@@ -5684,10 +5794,13 @@
     "Revoke on Every Machine…" : {
 
     },
+    "Revoke on “%@”" : {
+
+    },
     "Revoke the cloud client “%@”?" : {
 
     },
-    "Revoke the credential on the selected machine" : {
+    "Revoke the selected credential on a machine" : {
 
     },
     "Revoke the token “%@”?" : {
@@ -5977,6 +6090,9 @@
     "Send keys the Mac keeps for itself or lacks" : {
 
     },
+    "Send the request" : {
+
+    },
     "Send usage statistics" : {
 
     },
@@ -6052,6 +6168,9 @@
     "Shared folder not checked" : {
 
     },
+    "Shared folders" : {
+
+    },
     "Shared folders are for machines in the library." : {
 
     },
@@ -6073,9 +6192,6 @@
     "Show All Machines" : {
 
     },
-    "Show Another Machine’s Records" : {
-
-    },
     "Show Apps Only" : {
 
     },
@@ -6083,6 +6199,9 @@
 
     },
     "Show Desktop" : {
+
+    },
+    "Show Everything" : {
 
     },
     "Show Images" : {
@@ -6190,6 +6309,9 @@
     "Show what agents did on the machine" : {
 
     },
+    "Show which machine, agent and session it recorded" : {
+
+    },
     "Show “%@” in Library" : {
 
     },
@@ -6292,6 +6414,9 @@
     "Signed By" : {
 
     },
+    "Signed by %@" : {
+
+    },
     "Signed by Apple" : {
 
     },
@@ -6326,6 +6451,12 @@
 
     },
     "Someone at the machine’s screen approves it within 60 seconds" : {
+
+    },
+    "Sort" : {
+
+    },
+    "Sort By" : {
 
     },
     "Sound" : {
@@ -6415,9 +6546,6 @@
     "Start, stop, clone, rename and delete it, and grow its disk" : {
 
     },
-    "Started" : {
-
-    },
     "Started %@" : {
 
     },
@@ -6459,6 +6587,16 @@
     },
     "Step" : {
 
+    },
+    "Step %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Step %1$lld of %2$lld"
+          }
+        }
+      }
     },
     "Steps" : {
 
@@ -6656,9 +6794,6 @@
     "The Account’s Macs" : {
 
     },
-    "The Agent Says" : {
-
-    },
     "The Image's Language" : {
 
     },
@@ -6762,9 +6897,6 @@
 
     },
     "The agent refused to go on." : {
-
-    },
-    "The agent runs as you, signed in its own way. OSMates gives it no key or password." : {
 
     },
     "The agent says" : {
@@ -7202,10 +7334,7 @@
     "The update goes on in the machine if you close this." : {
 
     },
-    "The value goes only to these hosts, over HTTPS. A host is an exact name; add :port for a port other than 443." : {
-
-    },
-    "The value goes to your Keychain and is never shown again. A machine you grant it to holds only a placeholder." : {
+    "The value goes only to these, over HTTPS. Each is an exact name; add :port for a port other than 443." : {
 
     },
     "Then OSMates Runs" : {
@@ -7233,9 +7362,6 @@
 
     },
     "Thinking" : {
-
-    },
-    "This Copy Only" : {
 
     },
     "This ISO holds %@." : {
@@ -7443,6 +7569,9 @@
     "This build doesn’t update itself. Updates come to the copy of OSMates downloaded from osmates.com. Change these in Settings > Privacy and Settings > Updates." : {
 
     },
+    "This copy" : {
+
+    },
     "This copy has no account sign-in. The official app from osmates.com signs in." : {
 
     },
@@ -7540,6 +7669,9 @@
     "This run records silence" : {
 
     },
+    "This session" : {
+
+    },
     "This session is recorded" : {
 
     },
@@ -7579,13 +7711,13 @@
     "To Do" : {
 
     },
-    "To This Mac" : {
-
-    },
     "To pair, choose Pair a Mac… here. On the other Mac, choose Connect to a Mac… in Settings > Remote and pick this Mac, then type here the code it shows. Pair a Mac… needs This Network on." : {
 
     },
     "To sign in later, choose OSMates > Settings, then Account. A Mac without internet can be activated there too." : {
+
+    },
+    "To this Mac" : {
 
     },
     "To turn it off, choose OSMates > Settings, then General." : {
@@ -7630,9 +7762,6 @@
       }
     },
     "Tool" : {
-
-    },
-    "Tool or Event" : {
 
     },
     "Tools" : {
@@ -8005,7 +8134,7 @@
     "Uses" : {
 
     },
-    "Uses OSMates’ command line." : {
+    "Uses OSMates’ command line" : {
 
     },
     "Uses machines, and creates, clones, deletes and runs throwaway ones." : {
@@ -8159,9 +8288,6 @@
     "What Happens" : {
 
     },
-    "What It May Do" : {
-
-    },
     "What It Reaches" : {
 
     },
@@ -8205,6 +8331,9 @@
 
     },
     "What the snapshot’s files take on this Mac, blocks they share with the machine’s disk included." : {
+
+    },
+    "What you turn off stops at its next call." : {
 
     },
     "What “%@” wrote since %@ is lost." : {
@@ -8467,6 +8596,9 @@
 
     },
     "You, through Shortcuts" : {
+
+    },
+    "You: %@" : {
 
     },
     "Your Agents Are Ready" : {
@@ -9078,6 +9210,9 @@
 
     },
     "record" : {
+
+    },
+    "recording now" : {
 
     },
     "recordings" : {

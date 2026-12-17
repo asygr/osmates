@@ -5,9 +5,6 @@ import SwiftUI
 
 // The value goes from a secure field to osmatesd and is never shown or read back (ADR-0160 point 2).
 public struct CredentialEditorView: View {
-    public static let idealSize = CGSize(width: 540, height: 640)
-    public static let minimumSize = CGSize(width: 460, height: 420)
-
     private let model: CredentialsModel
     private let perform: @MainActor (RecoveryAction) -> Void
     private let done: @MainActor () -> Void
@@ -26,108 +23,89 @@ public struct CredentialEditorView: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
+        SheetPage {
+            PageTitle(
+                title: CredentialWords.editorTitle(editor),
+                lead: String(
+                    localized: "Its value stays in your Keychain. A machine you grant it to holds only a placeholder.",
+                    bundle: .module),
+                font: .title2)
             Form {
-                Section {
-                    if editor.isNew {
-                        TextField(text: $editor.name, prompt: Text(verbatim: "github")) {
-                            Text("Name", bundle: .module)
-                        }
-                        .accessibilityIdentifier("credential.name")
-                        FieldProblem(editor.problem(of: .name))
-                    } else {
-                        ReadableRow(Text("Name", bundle: .module)) {
-                            Text(verbatim: editor.name)
-                        }
+                if editor.isNew {
+                    TextField(text: $editor.name, prompt: Text(verbatim: "github")) {
+                        Text("Name", bundle: .module)
                     }
-                } header: {
-                    Text(verbatim: CredentialWords.editorTitle(editor))
-                        .font(.headline)
-                        .accessibilityAddTraits(.isHeader)
-                } footer: {
-                    if editor.isNew {
-                        Text("Lower-case letters, digits, hyphens and underscores.", bundle: .module)
-                    }
+                    .accessibilityIdentifier("credential.name")
+                    FormDetail(
+                        String(localized: "Lowercase letters, digits, hyphens and underscores.", bundle: .module))
+                    FieldProblem(editor.problem(of: .name))
                 }
+                TextField(text: $editor.variable, prompt: Text(verbatim: "GH_TOKEN")) {
+                    Text("Variable", bundle: .module)
+                }
+                .accessibilityIdentifier("credential.variable")
+                FormDetail(
+                    String(
+                        localized: "Programs OSMates starts in a machine find the placeholder in this variable.",
+                        bundle: .module))
+                FieldProblem(editor.problem(of: .variable))
+                valueFields
+            }
+            .formStyle(.columns)
+            .controlSize(.large)
+            PageSection(String(localized: "Hosts", bundle: .module)) {
+                Text(
+                    "The value goes only to these, over HTTPS. Each is an exact name; add :port for a port other than 443.",
+                    bundle: .module
+                )
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
                 ForEach($editor.uses) { $use in
-                    UseSection(use: $use, problem: editor.problem(of: .use(use.id)), removable: editor.uses.count > 1) {
+                    UseFields(use: $use, problem: editor.problem(of: .use(use.id)), removable: editor.uses.count > 1) {
                         editor.removeUse(use.id)
                     }
                 }
-                Section {
-                    Button(String(localized: "Add Host", bundle: .module)) { editor.addUse() }
-                        .disabled(!editor.canAddUse)
-                        .accessibilityIdentifier("credential.addHost")
-                } footer: {
-                    Text(
-                        "The value goes only to these hosts, over HTTPS. A host is an exact name; add :port for a port other than 443.",
-                        bundle: .module)
-                }
-                Section {
-                    TextField(text: $editor.variable, prompt: Text(verbatim: "GH_TOKEN")) {
-                        Text("Variable", bundle: .module)
-                    }
-                    .accessibilityIdentifier("credential.variable")
-                    FieldProblem(editor.problem(of: .variable))
-                } footer: {
-                    Text("Programs OSMates starts in a machine find the placeholder in this variable.", bundle: .module)
-                }
-                valueSection
+                Button(String(localized: "Add Host", bundle: .module)) { editor.addUse() }
+                    .controlSize(.large)
+                    .disabled(!editor.canAddUse)
+                    .accessibilityIdentifier("credential.addHost")
             }
-            .formStyle(.grouped)
-            Divider()
-            // Under the form and above the buttons, so it shows however far the form scrolled.
+        } notice: {
             if let problem = editor.problem {
                 ExplanationView(CredentialWords.performable(problem)) { perform($0) }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding([.horizontal, .top])
                     .accessibilityIdentifier("credential.problem")
             }
-            HStack {
-                Spacer()
-                Button(String(localized: "Cancel", bundle: .module), role: .cancel) { close() }
-                    .keyboardShortcut(.cancelAction)
-                Button(saveTitle) { save() }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(!editor.canSave(value: value) || isSaving)
-                    .accessibilityIdentifier("credential.save")
-            }
-            .padding()
+        } buttons: {
+            Button(String(localized: "Cancel", bundle: .module), role: .cancel) { close() }
+                .keyboardShortcut(.cancelAction)
+            Button(saveTitle) { save() }
+                .buttonStyle(.glassProminent)
+                .keyboardShortcut(.defaultAction)
+                .disabled(!editor.canSave(value: value) || isSaving)
+                .accessibilityIdentifier("credential.save")
         }
-        .frame(
-            minWidth: Self.minimumSize.width, idealWidth: Self.idealSize.width, maxWidth: .infinity,
-            minHeight: Self.minimumSize.height, idealHeight: Self.idealSize.height, maxHeight: .infinity
-        )
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("credential.sheet")
         // Nothing of the value outlives the sheet.
         .onDisappear { value = "" }
     }
 
-    @ViewBuilder private var valueSection: some View {
-        Section {
-            if !editor.isNew, !editor.changesUses {
-                Toggle(isOn: $editor.replacesValue) {
-                    Text("Replace the Value", bundle: .module)
-                }
-                .accessibilityIdentifier("credential.replaceValue")
+    @ViewBuilder private var valueFields: some View {
+        if !editor.isNew, !editor.changesUses {
+            Toggle(isOn: $editor.replacesValue) {
+                Text("Replace the value", bundle: .module)
             }
-            if editor.takesValue {
-                SecureField(text: $value, prompt: Text("Required", bundle: .module)) {
-                    Text("Value", bundle: .module)
-                }
-                .accessibilityIdentifier("credential.value")
-                FieldProblem(editor.problem(of: .value, value: value))
+            .accessibilityIdentifier("credential.replaceValue")
+        }
+        if editor.takesValue {
+            SecureField(text: $value, prompt: Text("Required", bundle: .module)) {
+                Text("Value", bundle: .module)
             }
-        } footer: {
-            VStack(alignment: .leading, spacing: 4) {
-                if !editor.isNew, editor.changesUses {
-                    Text("Changing where it goes takes its value again.", bundle: .module)
-                }
-                Text(
-                    "The value goes to your Keychain and is never shown again. A machine you grant it to holds only a placeholder.",
-                    bundle: .module)
+            .accessibilityIdentifier("credential.value")
+            if !editor.isNew, editor.changesUses {
+                FormDetail(String(localized: "Changing where it goes takes its value again.", bundle: .module))
             }
+            FieldProblem(editor.problem(of: .value, value: value))
         }
     }
 
@@ -155,14 +133,14 @@ public struct CredentialEditorView: View {
     }
 }
 
-private struct UseSection: View {
+private struct UseFields: View {
     @Binding var use: CredentialEditor.Use
     let problem: CredentialError?
     let removable: Bool
     let remove: () -> Void
 
     var body: some View {
-        Section {
+        Form {
             TextField(text: $use.host, prompt: Text(verbatim: "api.github.com")) {
                 Text("Host", bundle: .module)
             }
@@ -191,20 +169,20 @@ private struct UseSection: View {
                 }
                 .accessibilityIdentifier("credential.parameter")
             case .basic:
-                EmptyView()
+                FormDetail(
+                    String(
+                        localized:
+                            "The program in the machine names the user, and sends the placeholder as its password.",
+                        bundle: .module))
             }
             FieldProblem(problem)
             if removable {
                 Button(String(localized: "Remove Host", bundle: .module), action: remove)
                     .accessibilityIdentifier("credential.removeHost")
             }
-        } footer: {
-            if use.place == .basic {
-                Text(
-                    "The program in the machine names the user, and sends the placeholder as its password.",
-                    bundle: .module)
-            }
         }
+        .formStyle(.columns)
+        .controlSize(.large)
     }
 }
 

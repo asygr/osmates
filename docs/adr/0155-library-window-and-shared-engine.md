@@ -152,7 +152,8 @@ The design of 2026-11-06 defines the library, detail and windows; keeps the Dock
     The Agent Question window opens itself while OSMates is active, else the Dock bounces once and a notification
     posts; closing it leaves the question waiting, Escape is Don't Allow, Return allows nothing. Activity keeps the
     table with Range, Machine (every machine the trail knows), From, Problems Only, search and All Sessions while a
-    session filter is on. Recordings: a table, a pushed recording on a `NavigationStack`, Screen, Video and Output.
+    session filter is on. Recordings: a table, and a recording pushed on a `NavigationStack`, played step by step
+    (ADR-0259).
     The views in `OSMatesInterface/Agents`:
     - Permissions lists "Waiting for You" first, this Mac's questions then its paired Macs' ("On “Mac mini”"), each
       with Answer…, which opens the Agent Question window at it. A grant row says what the agent may do and until when,
@@ -162,12 +163,12 @@ The design of 2026-11-06 defines the library, detail and windows; keeps the Dock
       row's context menu and in the toolbar's Agent menu, beside the Machine picker, which takes the machine Machine
       Settings > Agents asks for. It reads again every 5 seconds while it shows and whenever a question comes or goes;
       a read that fails after the first keeps the rows under "Permissions May Be Out of Date" with Try Again.
-    - The grant editor is `.fitted` (ideal 520 x 620, at least 460 x 420). Save sends only what changed, reads the
+    - The grant editor is as tall as its content (ADR-0259). Save sends only what changed, reads the
       grants again before it replaces any, and on a change made meanwhile puts the person's edit on what is there now
       and asks to save again. While scopes end apart each shows its own end, and a duration chosen counts for what is
       ticked now. Choose Program… is cut; `osmates agents allow <path>` allows a program not yet seen. Revoking copies
       takes the grant's folders with them (`AgentAccess`), so copies allowed again reach only their own.
-    - The Agent Question window is a unique `Window`, 520 x 760 by default, `.contentMinSize`, centred, never
+    - The Agent Question window is a unique `Window`, as tall as what it asks (ADR-0259), centred, never
       restored. A link, Answer…, the menu bar extra and a notification's click open it at their question, which comes
       first, then this Mac's other questions, then its paired Macs'. Its title is the question. A Don't Allow from a
       notification that osmatesd or the paired Mac did not take opens the window at that question with why.

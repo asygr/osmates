@@ -16,17 +16,6 @@ public final class CredentialsModel {
         }
     }
 
-    public enum Selection: Hashable, Sendable {
-        case credential(CredentialID)
-        case grant(CredentialID, machine: VirtualMachineID)
-
-        public var credential: CredentialID {
-            switch self {
-            case .credential(let id), .grant(let id, _): id
-            }
-        }
-    }
-
     // A grant now: a timed grant past its end has expired, whatever the listing said when osmatesd made it.
     public enum GrantState: Hashable, Sendable {
         case until(Date)
@@ -41,9 +30,7 @@ public final class CredentialsModel {
         public var grant: CredentialGrantSummary
         public var state: GrantState
 
-        public var id: Selection {
-            .grant(credential.id, machine: grant.machineID)
-        }
+        public var id: [String] { ["\(credential.id)", "\(grant.machineID)"] }
 
         public var isActive: Bool {
             switch state {
@@ -121,13 +108,6 @@ public final class CredentialsModel {
 
     public func credential(_ id: CredentialID) -> CredentialSummary? {
         credentials.first { $0.id == id }
-    }
-
-    public func row(_ selection: Selection?) -> GrantRow? {
-        guard case .grant(let id, let machine)? = selection, let credential = credential(id),
-            let grant = credential.grants.first(where: { $0.machineID == machine })
-        else { return nil }
-        return GrantRow(credential: credential, grant: grant, state: state(of: grant))
     }
 
     public func state(of grant: CredentialGrantSummary) -> GrantState {

@@ -92,104 +92,195 @@ public struct RecordingsView: View {
 
 struct RecordingsList: View {
     @Environment(RecordingsModel.self) private var model
-    @Environment(AccountModel.self) private var account: AccountModel?
-    @State private var selection: RecordingID?
 
     var body: some View {
         Group {
-            if let problem = model.problem, !model.isLoaded {
+            if let problem = model.problem, !model.isLoaded || model.visible.isEmpty {
                 RecordingsProblem(problem: problem) { await model.load() }
-            } else {
-                VStack(spacing: 0) {
-                    table
-                        .overlay { empty }
-                    if let problem = model.problem {
-                        Label {
-                            Text(verbatim: Explanation(problem).description)
-                        } icon: {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .symbolRenderingMode(.multicolor)
-                        }
-                        .font(.callout)
-                        .lineLimit(1)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
+            } else if model.isLoaded, model.visible.isEmpty {
+                if !model.recordings.isEmpty, !model.search.isEmpty {
+                    ContentUnavailableView.search(text: model.search)
+                } else {
+                    RecordingsEmpty()
                 }
+            } else {
+                grid
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .plainToolbar()
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
+            ToolbarItemGroup(placement: .primaryAction) {
                 RecordingsMachinePicker()
+                RecordingsSortMenu()
             }
         }
     }
 
-    private var table: some View {
-        @Bindable var model = model
-        return Table(model.visible, selection: $selection, sortOrder: $model.sortOrder) {
-            TableColumn(Text("Machine", bundle: .module), value: \.name) { summary in
-                Text(verbatim: summary.name)
-            }
-            TableColumn(Text("Agent", bundle: .module), value: \.agent) { summary in
-                Text(verbatim: summary.agent)
-            }
-            TableColumn(Text("Started", bundle: .module), value: \.opened) { summary in
-                Text(verbatim: Formats.precise(summary.opened))
-            }
-            TableColumn(Text("Length", bundle: .module), value: \.length) { summary in
-                Text(verbatim: RecordingWords.length(summary))
-            }
-            TableColumn(Text("Steps", bundle: .module), value: \.steps) { summary in
-                Text(verbatim: summary.calls.map { $0.formatted() } ?? "")
-            }
-            .width(min: 50, ideal: 60)
-            TableColumn(Text("Size", bundle: .module), value: \.bytes) { summary in
-                Text(verbatim: Formats.fileSize(summary.bytes))
-            }
-            .width(min: 60, ideal: 80)
-        }
-        .contextMenu(forSelectionType: RecordingID.self) { ids in
-            if let id = ids.first {
-                Button {
-                    model.path = [RecordingsModel.Opened(id: id)]
-                } label: {
-                    Text("Open", bundle: .module)
-                }
-                Button {
-                    RecordingsView.export(id, with: model)
-                } label: {
-                    Text("Export…", bundle: .module)
-                }
-                .disabled(account?.requirement(for: .recordingExport, isOn: false) != nil)
-                Button {
-                    if let folder = model.recording(id)?.folder {
-                        NSWorkspace.shared.activateFileViewerSelecting([folder])
+    private var grid: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                if let problem = model.problem {
+                    Notice(
+                        warning: "exclamationmark.triangle.fill", text: Explanation(problem).description
+                    ) {
+                        Button(String(localized: "Try Again", bundle: .module)) { Task { await model.load() } }
                     }
-                } label: {
-                    Text("Show in Finder", bundle: .module)
                 }
-                .disabled(model.recording(id) == nil)
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: 240, maximum: 420), spacing: 24, alignment: .top)],
+                    alignment: .leading, spacing: 24
+                ) {
+                    ForEach(model.visible) { summary in
+                        RecordingCard(summary: summary)
+                    }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(LibraryWords.title(of: .recordings) ?? "")
+                .accessibilityIdentifier("agents.recordings.list")
             }
-        } primaryAction: { ids in
-            if let id = ids.first {
-                model.path = [RecordingsModel.Opened(id: id)]
+            .scenePadding()
+        }
+    }
+}
+
+// What was on the machine's screen, whose machine it is, and which agent, how long and when. A click opens it.
+private struct RecordingCard: View {
+    let summary: RecordingSummary
+    @Environment(RecordingsModel.self) private var model
+    @Environment(AccountModel.self) private var account: AccountModel?
+    @Environment(\.agentsHandlers) private var handlers
+    @State private var poster: CGImage?
+
+    var body: some View {
+        Button(action: open) {
+            VStack(alignment: .leading, spacing: 8) {
+                picture
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(verbatim: summary.name)
+                        .font(.headline)
+                    Text(verbatim: RecordingWords.line(of: summary))
+                        .foregroundStyle(.secondary)
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .help(RecordingWords.detail(of: summary))
+        .contextMenu {
+            Button(String(localized: "Open", bundle: .module), action: open)
+            Button(String(localized: "Export…", bundle: .module)) { RecordingsView.export(summary.id, with: model) }
+                .disabled(account?.requirement(for: .recordingExport, isOn: false) != nil)
+            Button(String(localized: "Show in Finder", bundle: .module)) {
+                NSWorkspace.shared.activateFileViewerSelecting([summary.folder])
             }
         }
-        .accessibilityLabel(LibraryWords.title(of: .recordings) ?? "")
-        .accessibilityIdentifier("agents.recordings.table")
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(.default, open)
+        .accessibilityLabel(Text(verbatim: summary.name))
+        .accessibilityValue(
+            Text(verbatim: "\(RecordingWords.line(of: summary)), \(RecordingWords.detail(of: summary))")
+        )
+        .accessibilityIdentifier("agents.recordings.card")
+        .task(id: summary.closed) { await loadPoster() }
     }
 
-    // None recorded yet, or none the machine and the search keep.
-    @ViewBuilder private var empty: some View {
-        if model.isLoaded, model.visible.isEmpty {
-            if !model.recordings.isEmpty, !model.search.isEmpty {
-                ContentUnavailableView.search(text: model.search)
-            } else {
-                RecordingsEmpty()
+    private var picture: some View {
+        Rectangle()
+            .fill(.quaternary)
+            .aspectRatio(16 / 10, contentMode: .fit)
+            .overlay {
+                if let poster {
+                    Image(decorative: poster, scale: 1)
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                } else {
+                    Image(systemName: "record.circle")
+                        .font(.largeTitle)
+                        .foregroundStyle(.secondary)
+                }
             }
+            .clipShape(.rect(corners: .concentric(minimum: 10), isUniform: true))
+    }
+
+    private func open() {
+        model.path = [RecordingsModel.Opened(id: summary.id)]
+    }
+
+    private func loadPoster() async {
+        if let kept = RecordingPosters.shared.image(of: summary) {
+            poster = kept
+            return
         }
+        guard let read = await handlers.recording(summary.id)?.poster() else { return }
+        let decode = handlers.screenImage
+        poster = await Task.detached { decode(read.data, read.width, read.height)?.poster }.value
+        if let poster {
+            RecordingPosters.shared.keep(poster, of: summary)
+        }
+    }
+}
+
+// Pictures already read, so that scrolling back shows them at once; an open recording's changes as it grows.
+@MainActor
+private final class RecordingPosters {
+    static let shared = RecordingPosters()
+
+    private let cache = NSCache<NSString, CGImage>()
+
+    func image(of summary: RecordingSummary) -> CGImage? {
+        cache.object(forKey: summary.id.description as NSString)
+    }
+
+    func keep(_ image: CGImage, of summary: RecordingSummary) {
+        guard !summary.isOpen else { return }
+        cache.setObject(image, forKey: summary.id.description as NSString)
+    }
+}
+
+extension CGImage {
+    // No larger than a card shows it on a Retina display.
+    fileprivate var poster: CGImage? {
+        let scale = min(840 / Double(max(width, 1)), 1)
+        let size = CGSize(width: (Double(width) * scale).rounded(), height: (Double(height) * scale).rounded())
+        guard scale < 1,
+            let context = CGContext(
+                data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        else { return self }
+        context.interpolationQuality = .high
+        context.draw(self, in: CGRect(origin: .zero, size: size))
+        return context.makeImage()
+    }
+}
+
+private struct RecordingsSortMenu: View {
+    @Environment(RecordingsModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        Menu {
+            Picker(String(localized: "Sort By", bundle: .module), selection: $model.sortKey) {
+                ForEach(RecordingsModel.SortKey.allCases, id: \.self) { key in
+                    Text(verbatim: RecordingWords.title(of: key)).tag(key)
+                }
+            }
+            .pickerStyle(.inline)
+            Picker(String(localized: "Order", bundle: .module), selection: $model.sortsAscending) {
+                Text("Ascending", bundle: .module).tag(true)
+                Text("Descending", bundle: .module).tag(false)
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } label: {
+            Label(String(localized: "Sort", bundle: .module), systemImage: "arrow.up.arrow.down")
+        }
+        .help(String(localized: "Choose the order of the recordings", bundle: .module))
+        .accessibilityIdentifier("agents.recordings.sort")
     }
 }
 
@@ -199,38 +290,26 @@ private struct RecordingsEmpty: View {
     @Environment(\.agentsHandlers) private var handlers
 
     var body: some View {
-        ContentUnavailableView {
-            Label {
-                Text("No Recordings", bundle: .module)
-            } icon: {
-                Image(systemName: "record.circle")
-            }
-        } description: {
-            Text("Turn on Record Agent Sessions in a machine’s settings.", bundle: .module)
-        } actions: {
+        MessagePage(
+            symbol: "record.circle", title: String(localized: "No Recordings", bundle: .module),
+            text: String(localized: "Turn on Record Agent Sessions in a machine’s settings.", bundle: .module)
+        ) {
             if let machine = model.machine, handlers.machines.contains(where: { $0.id == machine }) {
-                Button {
-                    handlers.openSettings(machine)
-                } label: {
-                    Text("Open Machine Settings…", bundle: .module)
-                }
+                Button(openSettings) { handlers.openSettings(machine) }
             } else if !handlers.machines.isEmpty {
-                Menu {
+                Menu(openSettings) {
                     ForEach(handlers.machines, id: \.id) { machine in
-                        Button {
-                            handlers.openSettings(machine.id)
-                        } label: {
-                            Text(verbatim: machine.name)
-                        }
+                        Button(machine.name) { handlers.openSettings(machine.id) }
                     }
-                } label: {
-                    Text("Open Machine Settings…", bundle: .module)
                 }
                 .fixedSize()
             }
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("agents.recordings.empty")
     }
+
+    private var openSettings: String { String(localized: "Open Machine Settings…", bundle: .module) }
 }
 
 private struct RecordingsProblem: View {
@@ -239,24 +318,12 @@ private struct RecordingsProblem: View {
 
     var body: some View {
         let explanation = Explanation(problem)
-        ContentUnavailableView {
-            Label {
-                Text("Recordings Can’t Be Read", bundle: .module)
-            } icon: {
-                Image(systemName: ExplanationView.symbolName(of: explanation.kind))
-                    .symbolRenderingMode(.multicolor)
-            }
-        } description: {
-            Text(verbatim: explanation.problem.description)
-            if let suggestion = explanation.suggestion {
-                Text(verbatim: suggestion)
-            }
-        } actions: {
-            Button {
-                Task { await retry() }
-            } label: {
-                Text("Try Again", bundle: .module)
-            }
+        MessagePage(
+            symbol: "exclamationmark.triangle", title: String(localized: "Recordings Can’t Be Read", bundle: .module),
+            text: [explanation.problem.description, explanation.suggestion].compactMap(\.self).joined(separator: " ")
+        ) {
+            Button(String(localized: "Try Again", bundle: .module)) { Task { await retry() } }
+                .buttonStyle(.glassProminent)
         }
     }
 }

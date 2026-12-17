@@ -32,11 +32,18 @@ public enum AgentWords {
     // A question's line beside the signature (ADR-0143 point 9).
     public static func claim(_ claim: ClientClaim) -> String {
         switch claim {
-        case .reported(let name):
-            String(localized: "Reports itself as \(GuestText.quoted(name)).", bundle: .module)
-        case .commands: String(localized: "Uses OSMates’ command line.", bundle: .module)
+        case .reported(let name): String(localized: "Calls itself \(GuestText.quoted(name))", bundle: .module)
+        case .commands: String(localized: "Uses OSMates’ command line", bundle: .module)
         }
     }
+
+    // The certificate's kind says nothing a person uses; any other kind than Developer ID stays.
+    public static func signed(by signer: String) -> String {
+        let name = signer.hasPrefix(developerID) ? String(signer.dropFirst(developerID.count)) : signer
+        return String(localized: "Signed by \(name)", bundle: .module)
+    }
+
+    private static let developerID = "Developer ID Application: "
 
     // Why a duration is missing.
     public static func limit(_ kind: AgentClient.Kind) -> String? {
@@ -78,10 +85,55 @@ public enum AgentWords {
 
     public static func duration(_ duration: GrantDuration) -> String {
         switch duration {
-        case .session: String(localized: "For This Session", bundle: .module)
-        case .day: String(localized: "For 24 Hours", bundle: .module)
+        case .session: String(localized: "This session", bundle: .module)
+        case .day: String(localized: "24 hours", bundle: .module)
         case .always: String(localized: "Always", bundle: .module)
         }
+    }
+
+    // The line in place of the picker, where there is one length alone.
+    public static func only(_ duration: GrantDuration) -> String {
+        switch duration {
+        case .session: String(localized: "For this session", bundle: .module)
+        case .day: String(localized: "For 24 hours", bundle: .module)
+        case .always: String(localized: "Always", bundle: .module)
+        }
+    }
+
+    public static func allowMore(count: Int) -> String {
+        count == 0
+            ? String(localized: "Allow more", bundle: .module)
+            : String(localized: "Allow more, \(count) on", bundle: .module)
+    }
+
+    public static func share(_ share: SharedFolder) -> String {
+        let folder = macPath(share.folder.path(percentEncoded: false))
+        return share.readOnly
+            ? String(localized: "“\(share.name)”: \(folder), read only", bundle: .module)
+            : String(localized: "“\(share.name)”: \(folder), read and write", bundle: .module)
+    }
+
+    // Any copy with a folder of the Mac: the folder's name in the choice, its whole path in the line under it. A folder
+    // it may write to is one it may read from.
+    public static func copies(_ direction: CopyQuestion.Direction, in folder: String) -> String {
+        let name = shortened(GuestText.escaped((folder as NSString).lastPathComponent))
+        return direction == .toGuest
+            ? String(localized: "Any copy from \(name)", bundle: .module)
+            : String(localized: "Any copy into \(name)", bundle: .module)
+    }
+
+    // A segment holds a folder's name up to 24 characters; the line under it has the whole path.
+    static func shortened(_ name: String, to length: Int = 24) -> String {
+        guard name.count > length else { return name }
+        return "\(name.prefix(length / 2))…\(name.suffix(length / 2 - 1))"
+    }
+
+    public static func copiesDetail(_ direction: CopyQuestion.Direction, in folder: String) -> String {
+        direction == .toGuest
+            ? String(localized: "It copies any file from \(macPath(folder)) without asking again.", bundle: .module)
+            : String(
+                localized: "It copies any file into \(macPath(folder)), and from it, without asking again.",
+                bundle: .module)
     }
 
     // What a question asks, for the notification and the questions that wait.
@@ -111,8 +163,19 @@ public enum AgentWords {
 
     // The Agent Question window's title, which VoiceOver reads and the Window menu lists.
     public static func question(_ subject: ApprovalSubject, client: AgentClient) -> String {
-        let client = name(client)
-        return switch subject {
+        question(subject, asking: name(client))
+    }
+
+    // The same at the top of the window, where the signature stands under it.
+    public static func heading(_ subject: ApprovalSubject, client: AgentClient) -> String {
+        switch client.kind {
+        case .team, .apple: question(subject, asking: shortName(client))
+        case .adHoc, .unsigned, .unidentified, .guest, .remote: question(subject, asking: name(client))
+        }
+    }
+
+    private static func question(_ subject: ApprovalSubject, asking client: String) -> String {
+        switch subject {
         case .grant(let grant):
             grant.machineName.map { String(localized: "Allow \(client) to use “\($0)”?", bundle: .module) }
                 ?? String(localized: "Allow \(client) to create machines?", bundle: .module)
@@ -174,6 +237,11 @@ public enum AgentWords {
         case .machine(let id): names[id].map { "“\($0)”" } ?? id.description
         case .newMachines: String(localized: "New Machines", bundle: .module)
         }
+    }
+
+    // The permission editor's title: who, with the organization that signed it, and where.
+    public static func editing(_ client: AgentClient, on target: String) -> String {
+        String(localized: "\(name(client)) on \(target)", bundle: .module)
     }
 
     // A target's Allow…, as VoiceOver names it, since every target with no grant has one.

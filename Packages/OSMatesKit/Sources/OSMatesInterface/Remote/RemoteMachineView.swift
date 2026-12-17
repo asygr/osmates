@@ -56,59 +56,52 @@ public struct RemoteMachineView<Display: View>: View {
             EmptyView()
         case .held:
             if let explanation = model.heldExplanation {
-                ContentUnavailableView {
-                    Label {
-                        Text(verbatim: explanation.problem.description)
-                    } icon: {
-                        Image(systemName: "pause.circle")
-                    }
-                } description: {
-                    if let suggestion = explanation.suggestion {
-                        Text(verbatim: suggestion)
-                    }
-                } actions: {
+                MessagePage(
+                    symbol: "pause.circle", title: explanation.problem.description, text: explanation.suggestion,
+                    isOverScreen: true
+                ) {
                     if model.heldOffersSignIn {
                         Button(RemoteMachineWords.signIn) {
                             Task { await model.signIn(assumingLocked: model.heldReason == .locked) }
                         }
+                        .buttonStyle(.glassProminent)
                         .disabled(model.isSigningIn)
                     }
                 }
                 .accessibilityIdentifier("remoteMachine.held")
             }
         case .ended(let end):
-            ContentUnavailableView {
-                Label(
-                    RemoteMachineWords.ended(end, machine: model.machine.name, mac: model.macName),
-                    systemImage: "rectangle.slash")
-            } description: {
-                Text(RemoteMachineWords.whatToDo(after: end, mac: model.macName))
-            } actions: {
+            MessagePage(
+                symbol: "rectangle.slash",
+                title: RemoteMachineWords.ended(end, machine: model.machine.name, mac: model.macName),
+                text: RemoteMachineWords.whatToDo(after: end, mac: model.macName)
+            ) {
                 if end == .machineStopped {
+                    openAgainButton
                     startButton
+                } else {
+                    openAgainButton.buttonStyle(.glassProminent)
                 }
-                Button(RemoteMachineWords.openAgain, action: openAgain)
             }
             .accessibilityIdentifier("remoteMachine.ended")
         case .refused(let explanation):
-            ContentUnavailableView {
-                Label {
-                    Text(verbatim: explanation.problem.description)
-                } icon: {
-                    Image(systemName: "exclamationmark.triangle")
-                }
-            } description: {
-                if let suggestion = explanation.suggestion {
-                    Text(verbatim: suggestion)
-                }
-            } actions: {
+            MessagePage(
+                symbol: "exclamationmark.triangle", title: explanation.problem.description,
+                text: explanation.suggestion
+            ) {
                 if model.isMachineOff {
+                    openAgainButton
                     startButton
+                } else {
+                    openAgainButton.buttonStyle(.glassProminent)
                 }
-                Button(RemoteMachineWords.openAgain, action: openAgain)
             }
             .accessibilityIdentifier("remoteMachine.refused")
         }
+    }
+
+    private var openAgainButton: some View {
+        Button(RemoteMachineWords.openAgain, action: openAgain)
     }
 
     // A start opens the view again once the other Mac runs the machine.
@@ -116,6 +109,7 @@ public struct RemoteMachineView<Display: View>: View {
         Button(model.startAction.title) {
             Task { await model.start() }
         }
+        .buttonStyle(.glassProminent)
         .help(model.startAction.help)
         .disabled(!model.canStart)
         .accessibilityIdentifier("remoteMachine.startAgain")

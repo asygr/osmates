@@ -4,8 +4,9 @@ import OSMatesDomain
 import OSMatesPresentation
 import SwiftUI
 
-// A recording pushed on Recordings: its header and problems, its steps, and the selected step's screen, video or
-// output. Quick Look's copies go when it closes (ADR-0107 points 10 and 13).
+// A recording pushed on Recordings, played step by step: the step's screen, video or output over the controls that move
+// between steps, and the steps at the trailing side. Quick Look's copies go when it closes (ADR-0107 points 10 and 13,
+// ADR-0259).
 public struct RecordingView: View {
     // The temporary folder is the person's, which other apps share.
     public static let quickLookFolder = URL.temporaryDirectory.appending(
@@ -18,6 +19,9 @@ public struct RecordingView: View {
     @Environment(\.agentsHandlers) private var handlers
     @State private var model: RecordingModel?
     @State private var selection: RecordingModel.Step.ID?
+    // What the person chose to see last, which every step that has it shows.
+    @State private var media: RecordingMedia?
+    @State private var showsInfo = false
 
     public init(opened: RecordingsModel.Opened) {
         self.opened = opened
@@ -27,21 +31,13 @@ public struct RecordingView: View {
         Group {
             if let model {
                 if let problem = model.problem, model.export == nil {
-                    ContentUnavailableView {
-                        Label {
-                            Text("The Recording Can’t Be Read", bundle: .module)
-                        } icon: {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .symbolRenderingMode(.multicolor)
-                        }
-                    } description: {
-                        Text(verbatim: Explanation(problem).description)
-                    } actions: {
-                        Button {
-                            Task { await model.load() }
-                        } label: {
-                            Text("Try Again", bundle: .module)
-                        }
+                    MessagePage(
+                        symbol: "exclamationmark.triangle",
+                        title: String(localized: "The Recording Can’t Be Read", bundle: .module),
+                        text: Explanation(problem).description
+                    ) {
+                        Button(String(localized: "Try Again", bundle: .module)) { Task { await model.load() } }
+                            .buttonStyle(.glassProminent)
                     }
                 } else if model.export == nil {
                     ProgressView {
@@ -56,7 +52,23 @@ public struct RecordingView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .plainToolbar()
         .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    showsInfo.toggle()
+                } label: {
+                    Label(String(localized: "Info", bundle: .module), systemImage: "info.circle")
+                }
+                .disabled(model?.export == nil)
+                .help(String(localized: "Show which machine, agent and session it recorded", bundle: .module))
+                .accessibilityIdentifier("agents.recording.info")
+                .popover(isPresented: $showsInfo, arrowEdge: .bottom) {
+                    if let model {
+                        RecordingInfo(model: model)
+                    }
+                }
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     RecordingsView.export(opened.id, with: recordings)
@@ -94,74 +106,183 @@ public struct RecordingView: View {
     }
 
     private func content(_ model: RecordingModel) -> some View {
-        VStack(spacing: 0) {
-            RecordingHeader(model: model)
-            HSplitView {
-                RecordingSteps(model: model, selection: $selection)
-                    .frame(minWidth: 260, idealWidth: 420)
-                Group {
-                    if let step = model.steps.first(where: { $0.id == selection }) {
-                        StepPane(model: model, step: step)
-                            .id(step.id)
-                    } else {
-                        ContentUnavailableView {
-                            Label {
-                                Text("No Step Selected", bundle: .module)
-                            } icon: {
-                                Image(systemName: "list.number")
-                            }
-                        }
+        HStack(alignment: .top, spacing: 20) {
+            VStack(alignment: .leading, spacing: 16) {
+                RecordingNotices(model: model)
+                if let step = model.steps.first(where: { $0.id == selection }) {
+                    StepPane(model: model, step: step, media: shown(of: step))
+                        .id(step.id)
+                    RecordingControls(steps: model.steps, selection: $selection)
+                    StepHeading(
+                        model: model, step: step,
+                        media: Binding {
+                            shown(of: step)
+                        } set: {
+                            media = $0
+                        })
+                } else {
+                    ContentUnavailableView {
+                        Label(String(localized: "No Step Selected", bundle: .module), systemImage: "list.number")
                     }
                 }
-                .frame(minWidth: 200, maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            RecordingSteps(model: model, selection: $selection)
+                .frame(minWidth: 200, idealWidth: 240, maxWidth: 280)
+        }
+        .scenePadding()
+    }
+
+    private func shown(of step: RecordingModel.Step) -> RecordingMedia? {
+        media.flatMap { step.media.contains($0) ? $0 : nil } ?? step.media.first
+    }
+}
+
+// What is missing from the recording, and that it still grows.
+private struct RecordingNotices: View {
+    let model: RecordingModel
+
+    var body: some View {
+        ForEach(model.export?.problems ?? [], id: \.self) { problem in
+            Notice(warning: "exclamationmark.triangle.fill", text: problem)
+        }
+        if model.isOpen {
+            Notice(symbol: "record.circle", text: RecordingWords.reason(nil)) {
+                Button(String(localized: "Reload", bundle: .module)) { Task { await model.load() } }
+                    .help(String(localized: "Read the steps recorded since it opened", bundle: .module))
             }
         }
     }
 }
 
-private struct RecordingHeader: View {
+// Previous, next and a slider over the steps, which the list's selection follows.
+private struct RecordingControls: View {
+    let steps: [RecordingModel.Step]
+    @Binding var selection: RecordingModel.Step.ID?
+
+    private var index: Int {
+        steps.firstIndex { $0.id == selection } ?? 0
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Group {
+                Button {
+                    select(index - 1)
+                } label: {
+                    Label(String(localized: "Previous Step", bundle: .module), systemImage: "backward.frame.fill")
+                }
+                .disabled(index == 0)
+                .accessibilityIdentifier("agents.recording.previous")
+                Button {
+                    select(index + 1)
+                } label: {
+                    Label(String(localized: "Next Step", bundle: .module), systemImage: "forward.frame.fill")
+                }
+                .disabled(index >= steps.count - 1)
+                .accessibilityIdentifier("agents.recording.next")
+            }
+            .labelStyle(.iconOnly)
+            if steps.count > 1 {
+                Slider(
+                    value: Binding {
+                        Double(index)
+                    } set: {
+                        select(Int($0.rounded()))
+                    },
+                    in: 0...Double(steps.count - 1)
+                ) {
+                    Text("Step", bundle: .module)
+                }
+                .labelsHidden()
+                .accessibilityValue(Text(verbatim: position))
+                .accessibilityIdentifier("agents.recording.slider")
+            }
+            Text(verbatim: position)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .fixedSize()
+        }
+        .controlSize(.large)
+    }
+
+    private var position: String {
+        String(localized: "Step \(index + 1) of \(steps.count)", bundle: .module)
+    }
+
+    private func select(_ index: Int) {
+        guard steps.indices.contains(index) else { return }
+        selection = steps[index].id
+    }
+}
+
+// What the step did, who did it where and when, and which of its media to show.
+private struct StepHeading: View {
+    let model: RecordingModel
+    let step: RecordingModel.Step
+    @Binding var media: RecordingMedia?
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 16) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: RecordingWords.action(step))
+                    .font(.title2.bold())
+                    .accessibilityAddTraits(.isHeader)
+                Text(
+                    verbatim: RecordingWords.line(
+                        of: step, agent: model.export?.document.agent, machine: model.machine?.name)
+                )
+                .font(.title3)
+                .foregroundStyle(.secondary)
+            }
+            .textSelection(.enabled)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if step.media.count > 1 {
+                Picker(selection: $media) {
+                    ForEach(step.media, id: \.self) { media in
+                        Text(verbatim: RecordingWords.media(media)).tag(RecordingMedia?.some(media))
+                    }
+                } label: {
+                    Text("Show", bundle: .module)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                .accessibilityIdentifier("agents.recording.media")
+            }
+        }
+    }
+}
+
+private struct RecordingInfo: View {
     let model: RecordingModel
 
     var body: some View {
         Form {
-            Section {
-                let problems = model.export?.problems ?? []
-                if !problems.isEmpty || model.isOpen {
-                    ForEach(problems, id: \.self) { problem in
-                        Label {
-                            Text(verbatim: problem)
-                        } icon: {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .symbolRenderingMode(.multicolor)
-                        }
-                    }
-                    if model.isOpen {
-                        Button {
-                            Task { await model.load() }
-                        } label: {
-                            Text("Reload", bundle: .module)
-                        }
-                        .help(String(localized: "Read the steps recorded since it opened", bundle: .module))
-                    }
-                }
-                if let machine = model.machine {
-                    ReadableRow(Text("Machine", bundle: .module), value: machine.name)
-                    ReadableRow(Text("System", bundle: .module), value: LibraryWords.system(machine.system))
-                    ReadableRow(Text("Engine", bundle: .module), value: LibraryWords.engine(machine.engine))
-                }
-                ReadableRow(
-                    Text("Agent", bundle: .module),
-                    value: model.export.map { RecordingWords.agent($0.document.agent) } ?? "")
-                ReadableRow(Text("Session", bundle: .module), value: model.export?.document.sessionID ?? "")
-                ReadableRow(Text("Span", bundle: .module), value: RecordingWords.span(model.opened, model.closed?.date))
-                ReadableRow(Text("Ended Because", bundle: .module), value: RecordingWords.reason(model.closed?.reason))
+            if let machine = model.machine {
+                row(Text("Machine", bundle: .module), machine.name)
+                row(Text("System", bundle: .module), LibraryWords.system(machine.system))
+                row(Text("Engine", bundle: .module), LibraryWords.engine(machine.engine))
             }
+            row(Text("Agent", bundle: .module), model.export.map { RecordingWords.agent($0.document.agent) } ?? "")
+            row(Text("Session", bundle: .module), model.export?.document.sessionID ?? "")
+            row(Text("Span", bundle: .module), RecordingWords.span(model.opened, model.closed?.date))
+            row(Text("Ended Because", bundle: .module), RecordingWords.reason(model.closed?.reason))
         }
-        .formStyle(.grouped)
-        .scrollDisabled(true)
-        .fixedSize(horizontal: false, vertical: true)
+        .formStyle(.columns)
         .textSelection(.enabled)
+        .scenePadding()
+        .frame(maxWidth: 420)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("agents.recording.header")
+    }
+
+    private func row(_ label: Text, _ value: String) -> some View {
+        ReadableRow(label) {
+            Text(verbatim: value)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 
@@ -170,41 +291,52 @@ private struct RecordingSteps: View {
     @Binding var selection: RecordingModel.Step.ID?
 
     var body: some View {
-        Table(model.steps, selection: $selection) {
-            TableColumn(Text("Step", bundle: .module)) { step in Text(verbatim: step.id.formatted()) }
-                .width(min: 30, ideal: 36)
-            TableColumn(Text("Time", bundle: .module)) { step in
-                Text(verbatim: step.time?.formatted(date: .omitted, time: .standard) ?? "")
+        ScrollViewReader { scroll in
+            List(model.steps, selection: $selection) { step in
+                StepRow(step: step)
             }
-            .width(min: 60, ideal: 70)
-            TableColumn(Text("Tool or Event", bundle: .module)) { step in
-                Text(verbatim: RecordingWords.action(step))
+            .pageList()
+            .onChange(of: selection) { _, step in
+                if let step { scroll.scrollTo(step) }
             }
-            TableColumn(Text("Outcome", bundle: .module)) { step in
-                if let result = step.result {
-                    Label(result.title, systemImage: result.symbolName)
-                }
-            }
-            .width(min: 50, ideal: 70)
-            TableColumn(Text("Has", bundle: .module)) { step in StepSymbols(step: step) }
-                .width(min: 40, ideal: 50)
         }
         .accessibilityLabel(Text("Steps", bundle: .module))
         .accessibilityIdentifier("agents.recording.steps")
     }
 }
 
-// What a step has, as symbols with their words.
-private struct StepSymbols: View {
+// A step, its time, and as symbols what went wrong and what it has to show.
+private struct StepRow: View {
     let step: RecordingModel.Step
 
     var body: some View {
-        HStack(spacing: 4) {
-            // Every step has its details.
-            ForEach(step.media.filter { $0 != .details }, id: \.self) { media in
-                Image(systemName: RecordingWords.symbolName(of: media, unchanged: step.unchanged))
-                    .accessibilityLabel(RecordingWords.mediaLabel(media, unchanged: step.unchanged))
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: RecordingWords.action(step))
+                if let time = step.time {
+                    Text(verbatim: time.formatted(date: .omitted, time: .standard))
+                        .font(.subheadline)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
             }
+            Spacer(minLength: 0)
+            HStack(spacing: 4) {
+                if let result = step.result, result != .ok {
+                    Image(systemName: result.symbolName)
+                        .help(result.title)
+                        .accessibilityLabel(Text(verbatim: result.title))
+                }
+                // Every step has its details.
+                ForEach(step.media.filter { $0 != .details }, id: \.self) { media in
+                    let words = RecordingWords.mediaLabel(media, unchanged: step.unchanged)
+                    Image(systemName: RecordingWords.symbolName(of: media, unchanged: step.unchanged))
+                        .help(words)
+                        .accessibilityLabel(Text(verbatim: words))
+                }
+            }
+            .foregroundStyle(.secondary)
         }
+        .padding(.vertical, 3)
     }
 }

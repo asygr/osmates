@@ -147,8 +147,9 @@ What the trail and recordings cost:
    (`--against`), which needs Full Disk Access to read Time Machine's.
 
 10. **Recordings.** A table of recordings, newest first: Machine, Agent, Started, Ended or Recording, Steps, Size, with
-    Export... and Show in Finder. One opens in place: its header and problems, its steps as a table, and the selected
-    step's Screen, Video, Output, Tree and Details. Space shows the screen in Quick Look from a copy named
+    Export... and Show in Finder. One opens in place and plays step by step
+    ([ADR-0259](0259-dialogs-and-agents-pages-are-plain-pages.md) point 5): its problems, the step's Screen, Video,
+    Output, Tree and Details, and its steps as a list. Space shows the screen in Quick Look from a copy named
     "<machine> step <n>.png" in a folder of the temporary folder named for the app's bundle identifier, written and
     removed through `HostFileSystem`, removed when the recording closes and at the next launch. Video plays the
     display's video from the step's time, seeking to the frame, once the whole file has the SHA-256 its end gives,

@@ -18,20 +18,20 @@ public struct ActivityTable: NSViewRepresentable {
     static var columns: [ListingTable.Column] {
         [
             ListingTable.Column(
-                id: ActivitySort.Key.time.rawValue, title: String(localized: "Time", bundle: .module),
-                minimumWidth: 70, width: 120, ascendingFirst: false, canHide: false),
-            ListingTable.Column(
-                id: ActivitySort.Key.machine.rawValue, title: String(localized: "Machine", bundle: .module),
-                minimumWidth: 70, width: 100),
+                id: ActivitySort.Key.action.rawValue, title: String(localized: "Action", bundle: .module),
+                minimumWidth: 120, width: 220, canHide: false),
             ListingTable.Column(
                 id: ActivitySort.Key.from.rawValue, title: String(localized: "From", bundle: .module),
                 minimumWidth: 100, width: 190),
             ListingTable.Column(
-                id: ActivitySort.Key.action.rawValue, title: String(localized: "Action", bundle: .module),
-                minimumWidth: 120, width: 200),
+                id: ActivitySort.Key.machine.rawValue, title: String(localized: "Machine", bundle: .module),
+                minimumWidth: 70, width: 110),
             ListingTable.Column(
                 id: ActivitySort.Key.outcome.rawValue, title: String(localized: "Outcome", bundle: .module),
                 minimumWidth: 80, width: 100),
+            ListingTable.Column(
+                id: ActivitySort.Key.time.rawValue, title: String(localized: "Time", bundle: .module),
+                minimumWidth: 70, width: 110, ascendingFirst: false, canHide: false),
         ]
     }
 
@@ -60,7 +60,7 @@ public struct ActivityTable: NSViewRepresentable {
         }
         let table = ListingTable(
             columns: Self.columns, sortedBy: sort.key.rawValue, ascending: sort.ascending,
-            autosaveName: "agents.activity.table")
+            autosaveName: "agents.activity.actionFirst")
         table.tableView.setAccessibilityLabel(LibraryWords.title(of: .activity))
         table.tableView.setAccessibilityIdentifier("agents.activity.table")
         return Coordinator(table, model: model)
@@ -115,15 +115,15 @@ public struct ActivityTable: NSViewRepresentable {
 
     private static func cell(_ row: ActivityRow, _ column: String, today: Date) -> ListingTable.Cell {
         switch ActivitySort.Key(rawValue: column) {
-        case .time: .text(ActivityWords.time(row.time, today: today))
+        case .time: .detail(ActivityWords.time(row.time, today: today))
         case .machine: .text(ActivityWords.machine(row.machine))
         case .from: .text(row.from)
-        case .action: .text(row.action)
+        case .action: .name(row.action)
         case .outcome:
-            if let outcome = row.outcome {
-                .symbol(outcome.symbolName, text: outcome.title, isProblem: row.isProblem)
+            if let outcome = row.outcome, row.isProblem {
+                .symbol(outcome.symbolName, text: outcome.title, isProblem: true)
             } else {
-                .text("")
+                .detail(row.outcome?.title ?? "")
             }
         case nil: .text("")
         }

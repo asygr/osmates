@@ -68,10 +68,34 @@ public enum RecordingWords {
         }
     }
 
-    // The list's Length column: how long it recorded, or that it still records.
-    public static func length(_ summary: RecordingSummary) -> String {
-        guard let closed = summary.closed else { return String(localized: "Recording", bundle: .module) }
-        return Formats.duration(.seconds(max(closed.timeIntervalSince(summary.opened), 0)))
+    // A card's line: who, how long, and which day.
+    public static func line(of summary: RecordingSummary) -> String {
+        let length =
+            summary.closed.map { Formats.length(.seconds(max($0.timeIntervalSince(summary.opened), 0))) }
+            ?? String(localized: "recording now", bundle: .module)
+        return [summary.agent, length, Formats.day(summary.opened)].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
+    // A card's help tag: when it started, its steps and its size.
+    public static func detail(of summary: RecordingSummary) -> String {
+        "\(Formats.precise(summary.opened)), \(extent(of: summary))"
+    }
+
+    public static func extent(of summary: RecordingSummary) -> String {
+        let size = Formats.fileSize(summary.bytes)
+        guard let calls = summary.calls else { return size }
+        return String(localized: "\(calls) steps, \(size)", bundle: .module)
+    }
+
+    public static func title(of key: RecordingsModel.SortKey) -> String {
+        switch key {
+        case .opened: String(localized: "Date", bundle: .module)
+        case .machine: String(localized: "Machine", bundle: .module)
+        case .agent: String(localized: "Agent", bundle: .module)
+        case .length: String(localized: "Length", bundle: .module)
+        case .steps: String(localized: "Steps", bundle: .module)
+        case .size: String(localized: "Size", bundle: .module)
+        }
     }
 
     // As Activity's From names the agent's client.
@@ -93,6 +117,15 @@ public enum RecordingWords {
         guard step.isSystem else { return AuditActionWords.tool(step.name) ?? step.name }
         return step.name.isEmpty
             ? String(localized: "Recording started", bundle: .module) : ActivityWords.operation(step.name)
+    }
+
+    // Under the step's title: who did it, where and when. OSMates' own steps name no one.
+    static func line(of step: RecordingModel.Step, agent: TrajectoryAgent?, machine: String?) -> String {
+        let who = step.isSystem ? "" : agent.map(self.agent) ?? ""
+        let time = step.time?.formatted(date: .omitted, time: .standard)
+        let place =
+            machine.map { who.isEmpty ? "“\($0)”" : String(localized: "\(who) on “\($0)”", bundle: .module) } ?? who
+        return [place, time ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     static func problem(_ error: any Error) -> String {

@@ -23,22 +23,24 @@ public struct OtherMachineView: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("Show Another Machine’s Records", bundle: .module)
-                .font(.headline)
-                .padding([.horizontal, .top])
+        VStack(alignment: .leading, spacing: 16) {
+            PageTitle(
+                title: String(localized: "Other Machines", bundle: .module),
+                lead: String(localized: "Every machine the trail knows, also deleted ones.", bundle: .module)
+            )
+            .scenePadding(.horizontal)
             if case .read(let machines)? = model.otherMachines, machines.count > OtherMachineList.searchedPast {
                 OtherMachineSearchField(
                     text: $search, prompt: String(localized: "Search Machines", bundle: .module)
                 )
-                .padding([.horizontal, .top])
+                .scenePadding(.horizontal)
             }
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.top, 8)
-            Divider()
-            HStack {
-                Spacer()
+        }
+        .scenePadding(.top)
+        .safeAreaBar(edge: .bottom) {
+            ActionBar {
                 Button(role: .cancel) {
                     done()
                 } label: {
@@ -50,11 +52,11 @@ public struct OtherMachineView: View {
                 } label: {
                     Text("Show", bundle: .module)
                 }
+                .buttonStyle(.glassProminent)
                 .keyboardShortcut(.defaultAction)
                 .disabled(chosen == nil)
                 .accessibilityIdentifier("agents.activity.otherMachines.show")
             }
-            .padding()
         }
         .frame(
             minWidth: Self.minimumSize.width, idealWidth: Self.idealSize.width, maxWidth: .infinity,

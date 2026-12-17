@@ -472,14 +472,13 @@ struct OSMatesApp: App {
         .commandsRemoved()
 
         // A waiting question in a window of its own, so the library stays usable while it waits. Opened by the
-        // question's link, the notification, the menu bar extra or Answer…, never at launch; sized for the nine scopes
-        // and three folders, and it scrolls past them (ADR-0155 point 11).
+        // question's link, the notification, the menu bar extra or Answer…, never at launch; as tall as what it asks
+        // (ADR-0155 point 11, ADR-0259).
         Window("Agent Question", id: AgentQuestionWindow.id) {
             AgentQuestionWindow()
                 .environment(questions)
         }
-        .defaultSize(width: AgentQuestionView.idealSize.width, height: AgentQuestionView.idealSize.height)
-        .windowResizability(.contentMinSize)
+        .windowResizability(.contentSize)
         .defaultPosition(.center)
         .restorationBehavior(.disabled)
         .defaultLaunchBehavior(.suppressed)

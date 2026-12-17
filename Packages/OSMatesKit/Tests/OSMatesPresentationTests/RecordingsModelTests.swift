@@ -83,13 +83,13 @@ import Testing
         let build = try seed(Self.build, client: "codex", at: 2_000, minutes: 5, calls: 40)
         let model = await model()
         #expect(model.visible.map(\.id) == [build, dev], "newest first")
-        model.sortOrder = [KeyPathComparator(\.name)]
+        (model.sortKey, model.sortsAscending) = (.machine, true)
         #expect(model.visible.map(\.id) == [build, dev])
-        model.sortOrder = [KeyPathComparator(\.agent, order: .reverse)]
+        (model.sortKey, model.sortsAscending) = (.agent, false)
         #expect(model.visible.map(\.id) == [build, dev])
-        model.sortOrder = [KeyPathComparator(\.length)]
+        (model.sortKey, model.sortsAscending) = (.length, true)
         #expect(model.visible.map(\.id) == [build, dev])
-        model.sortOrder = [KeyPathComparator(\.steps)]
+        (model.sortKey, model.sortsAscending) = (.steps, true)
         #expect(model.visible.map(\.id) == [dev, build])
     }
 

@@ -7,9 +7,6 @@ import SwiftUI
 // and names the file and line of each problem. A copy kept elsewhere stays the command line's: reading Time Machine's
 // needs Full Disk Access (ADR-0098 point 11).
 public struct VerifyTrailView: View {
-    public static let idealSize = CGSize(width: 560, height: 480)
-    public static let minimumSize = CGSize(width: 440, height: 320)
-
     private let model: ActivityModel
     private let done: @MainActor () -> Void
 
@@ -19,26 +16,24 @@ public struct VerifyTrailView: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
+        SheetPage {
             content
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            Divider()
-            HStack {
-                Spacer()
+        } buttons: {
+            if case .failed? = model.verification {
                 Button {
-                    done()
+                    Task { await model.verify() }
                 } label: {
-                    Text("Done", bundle: .module)
+                    Text("Try Again", bundle: .module)
                 }
-                .keyboardShortcut(.defaultAction)
-                .accessibilityIdentifier("agents.verify.done")
+                .accessibilityIdentifier("agents.verify.tryAgain")
             }
-            .padding()
+            Button(action: done) {
+                Text("Done", bundle: .module)
+            }
+            .buttonStyle(.glassProminent)
+            .keyboardShortcut(.defaultAction)
+            .accessibilityIdentifier("agents.verify.done")
         }
-        .frame(
-            minWidth: Self.minimumSize.width, idealWidth: Self.idealSize.width, maxWidth: .infinity,
-            minHeight: Self.minimumSize.height, idealHeight: Self.idealSize.height, maxHeight: .infinity
-        )
         .onExitCommand(perform: done)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("agents.verify")
@@ -49,113 +44,84 @@ public struct VerifyTrailView: View {
     @ViewBuilder private var content: some View {
         switch model.verification {
         case .checking?, nil:
+            PageTitle(title: String(localized: "Checking the Trail", bundle: .module))
             ProgressView {
                 Text("Checking every record of the trail…", bundle: .module)
             }
+            .progressViewStyle(.linear)
             .accessibilityIdentifier("agents.verify.checking")
         case .failed(let error)?:
-            ContentUnavailableView {
-                Label {
-                    Text("The Trail Can’t Be Checked", bundle: .module)
-                } icon: {
-                    Image(systemName: "exclamationmark.triangle")
-                }
-            } description: {
-                Text(verbatim: Explanation(error).description)
-            } actions: {
-                Button {
-                    Task { await model.verify() }
-                } label: {
-                    Text("Try Again", bundle: .module)
-                }
-                .accessibilityIdentifier("agents.verify.tryAgain")
-            }
+            PageTitle(
+                title: String(localized: "The Trail Can’t Be Checked", bundle: .module),
+                lead: Explanation(error).description)
         case .done(let verification)?:
-            VerificationForm(verification: verification)
+            VerificationResult(verification: verification)
         }
     }
 }
 
-private struct VerificationForm: View {
+private struct VerificationResult: View {
     let verification: AuditVerification
 
     var body: some View {
-        Form {
-            Section {
-                if verification.problems.isEmpty {
-                    Label {
-                        Text("No Problem Found", bundle: .module)
-                    } icon: {
-                        Image(systemName: "checkmark.shield")
-                    }
-                    .accessibilityIdentifier("agents.verify.noProblem")
-                } else {
-                    Label {
-                        Text(verbatim: ActivityWords.problemsFound(verification.problems.count))
-                    } icon: {
-                        Image(systemName: "xmark.octagon.fill")
-                            .symbolRenderingMode(.multicolor)
-                    }
-                    .accessibilityIdentifier("agents.verify.problemsFound")
-                }
-                ReadableRow(Text("Files", bundle: .module), value: verification.files.formatted())
-                ReadableRow(Text("Records", bundle: .module), value: ActivityWords.checkedRecords(verification))
+        VStack(alignment: .leading, spacing: 20) {
+            title
+            Form {
+                row(Text("Files", bundle: .module), verification.files.formatted())
+                row(Text("Records", bundle: .module), ActivityWords.checkedRecords(verification))
                 if let span = ActivityWords.checkedSpan(verification) {
-                    ReadableRow(Text("Span", bundle: .module), value: span)
+                    row(Text("Span", bundle: .module), span)
                 }
-                ReadableRow(Text("Heads Matched", bundle: .module), value: ActivityWords.matchedHeads(verification))
-            } footer: {
-                Text(
-                    "The command line can also check a copy of the trail kept elsewhere, such as in Time Machine.",
-                    bundle: .module
-                )
-                .foregroundStyle(.primary)
+                row(Text("Heads Matched", bundle: .module), ActivityWords.matchedHeads(verification))
             }
-            if !verification.problems.isEmpty {
-                Section {
-                    ForEach(Array(verification.problems.enumerated()), id: \.offset) { _, problem in
-                        Label {
-                            Text(verbatim: problem.description)
-                                .textSelection(.enabled)
-                        } icon: {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .symbolRenderingMode(.multicolor)
-                        }
-                    }
-                } header: {
-                    Text("Problems", bundle: .module)
-                }
+            .formStyle(.columns)
+            section(String(localized: "Problems", bundle: .module), verification.problems.map(\.description)) {
+                ProblemLabel($0, severity: .warning)
             }
-            if !verification.gaps.isEmpty {
-                Section {
-                    ForEach(Array(verification.gaps.enumerated()), id: \.offset) { _, gap in
-                        Text(verbatim: ActivityWords.gap(gap))
-                    }
-                } header: {
-                    Text("Records Not Written", bundle: .module)
-                }
-            }
-            if !verification.prunes.isEmpty {
-                Section {
-                    ForEach(Array(verification.prunes.enumerated()), id: \.offset) { _, prune in
-                        Text(verbatim: ActivityWords.prune(prune))
-                    }
-                } header: {
-                    Text("Removed by Retention", bundle: .module)
-                }
-            }
-            if !verification.notes.isEmpty {
-                Section {
-                    ForEach(verification.notes, id: \.self) { note in
-                        Text(verbatim: note)
-                    }
-                } header: {
-                    Text("Notes", bundle: .module)
+            section(
+                String(localized: "Records Not Written", bundle: .module), verification.gaps.map(ActivityWords.gap))
+            section(
+                String(localized: "Removed by Retention", bundle: .module),
+                verification.prunes.map(ActivityWords.prune))
+            section(String(localized: "Notes", bundle: .module), verification.notes)
+            Text(
+                "The command line can also check a copy of the trail kept elsewhere, such as in Time Machine.",
+                bundle: .module
+            )
+            .foregroundStyle(.secondary)
+        }
+        .textSelection(.enabled)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("agents.verify.result")
+    }
+
+    @ViewBuilder private var title: some View {
+        if verification.problems.isEmpty {
+            PageTitle(title: String(localized: "No Problem Found", bundle: .module))
+                .accessibilityIdentifier("agents.verify.noProblem")
+        } else {
+            PageTitle(title: ActivityWords.problemsFound(verification.problems.count))
+                .accessibilityIdentifier("agents.verify.problemsFound")
+        }
+    }
+
+    private func row(_ title: Text, _ value: String) -> some View {
+        LabeledContent {
+            Text(verbatim: value)
+        } label: {
+            title
+        }
+    }
+
+    @ViewBuilder private func section(
+        _ title: String, _ lines: [String], @ViewBuilder line: @escaping (String) -> some View = { Text(verbatim: $0) }
+    ) -> some View {
+        if !lines.isEmpty {
+            PageSection(title) {
+                ForEach(Array(lines.enumerated()), id: \.offset) { _, text in
+                    line(text)
                 }
             }
         }
-        .formStyle(.grouped)
-        .textSelection(.enabled)
-        .accessibilityIdentifier("agents.verify.result")
     }
 }

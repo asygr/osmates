@@ -10,44 +10,25 @@ import SwiftUI
 struct StepPane: View {
     let model: RecordingModel
     let step: RecordingModel.Step
-    @State private var media: RecordingMedia?
+    let media: RecordingMedia?
     @State private var quickLook: URL?
 
     var body: some View {
-        VStack(spacing: 0) {
-            if step.media.count > 1 {
-                Picker(selection: Binding(get: { media ?? step.media.first }, set: { media = $0 })) {
-                    ForEach(step.media, id: \.self) { media in
-                        Text(verbatim: RecordingWords.media(media)).tag(RecordingMedia?.some(media))
-                    }
-                } label: {
-                    Text("Show", bundle: .module)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .padding(8)
-                .accessibilityIdentifier("agents.recording.media")
-            }
-            Group {
-                switch media ?? step.media.first {
-                case .screen: ScreenView(model: model, step: step, quickLook: $quickLook)
-                case .video: VideoView(model: model, step: step)
-                case .output: OutputView(model: model, step: step)
-                case .tree: TreeView(model: model, step: step)
-                case .details: StepDetails(step: step)
-                case nil:
-                    ContentUnavailableView {
-                        Label {
-                            Text("Nothing to Show", bundle: .module)
-                        } icon: {
-                            Image(systemName: "list.bullet.rectangle")
-                        }
-                    } description: {
-                        Text("This step recorded no screen, video or output.", bundle: .module)
-                    }
+        Group {
+            switch media {
+            case .screen: ScreenView(model: model, step: step, quickLook: $quickLook)
+            case .video: VideoView(model: model, step: step)
+            case .output: OutputView(model: model, step: step)
+            case .tree: TreeView(model: model, step: step)
+            case .details: StepDetails(step: step)
+            case nil:
+                ContentUnavailableView {
+                    Label(
+                        String(localized: "Nothing to Show", bundle: .module), systemImage: "list.bullet.rectangle")
+                } description: {
+                    Text("This step recorded no screen, video or output.", bundle: .module)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .quickLookPreview($quickLook)
     }
@@ -70,7 +51,7 @@ private struct ScreenView: View {
                     Image(decorative: image, scale: 1)
                         .resizable()
                         .aspectRatio(contentMode: .fit)
-                        .padding(8)
+                        .clipShape(.rect(corners: .concentric(minimum: 12), isUniform: true))
                         .accessibilityElement()
                         .accessibilityLabel(RecordingWords.screenLabel(step, width: width, height: height))
                         .accessibilityAddTraits(.isImage)
@@ -279,48 +260,64 @@ private struct StepDetails: View {
     let step: RecordingModel.Step
 
     var body: some View {
-        Form {
-            Section {
-                if let time = step.time {
-                    ReadableRow(Text("Time", bundle: .module), value: ActivityWords.preciseTime(time))
-                }
-                if let callID = step.callID {
-                    ReadableRow(Text("JSON-RPC ID", bundle: .module), value: callID)
-                }
-                if let outcome = step.outcome {
-                    ReadableRow(Text("Outcome", bundle: .module), value: outcome)
-                } else if !step.message.isEmpty {
-                    Text(verbatim: step.message)
-                }
-            }
-            if !step.pointer.isEmpty {
-                Section {
-                    ForEach(Array(step.pointer.enumerated()), id: \.offset) { _, pointer in
-                        Text(verbatim: RecordingWords.pointer(pointer))
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                Form {
+                    if let time = step.time {
+                        row(Text("Time", bundle: .module), ActivityWords.preciseTime(time))
                     }
-                } header: {
-                    Text("Pointer, in Display Pixels", bundle: .module)
-                }
-            }
-            ForEach(step.requests, id: \.seq) { request in
-                Section {
-                    ReadableRow(Text("Operation", bundle: .module), value: request.op)
-                    ForEach(request.detail.keys.sorted(), id: \.self) { key in
-                        ReadableRow(Text(verbatim: key), value: request.detail[key].map(ActivityWords.value) ?? "")
+                    if let callID = step.callID {
+                        row(Text("JSON-RPC ID", bundle: .module), callID)
                     }
-                    if let outcome = request.outcome {
-                        ReadableRow(Text("Result", bundle: .module), value: outcome.result.title)
-                        if let error = outcome.error {
-                            ReadableRow(Text("Error", bundle: .module), value: error)
+                    if let outcome = step.outcome {
+                        row(Text("Outcome", bundle: .module), outcome)
+                    } else if !step.message.isEmpty {
+                        Text(verbatim: step.message)
+                    }
+                }
+                if !step.pointer.isEmpty {
+                    PageSection(String(localized: "Pointer, in Display Pixels", bundle: .module)) {
+                        ForEach(Array(step.pointer.enumerated()), id: \.offset) { _, pointer in
+                            Text(verbatim: RecordingWords.pointer(pointer))
                         }
                     }
-                } header: {
-                    Text("Request \(request.seq.formatted(.number.grouping(.never)))", bundle: .module)
+                }
+                ForEach(step.requests, id: \.seq) { request in
+                    PageSection(
+                        String(localized: "Request \(request.seq.formatted(.number.grouping(.never)))", bundle: .module)
+                    ) {
+                        fields(of: request)
+                    }
+                }
+            }
+            .formStyle(.columns)
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("agents.recording.details")
+    }
+
+    private func fields(of request: TrajectoryRequest) -> some View {
+        Form {
+            row(Text("Operation", bundle: .module), request.op)
+            ForEach(request.detail.keys.sorted(), id: \.self) { key in
+                row(Text(verbatim: key), request.detail[key].map(ActivityWords.value) ?? "")
+            }
+            if let outcome = request.outcome {
+                row(Text("Result", bundle: .module), outcome.result.title)
+                if let error = outcome.error {
+                    row(Text("Error", bundle: .module), error)
                 }
             }
         }
-        .formStyle(.grouped)
-        .textSelection(.enabled)
-        .accessibilityIdentifier("agents.recording.details")
+    }
+
+    private func row(_ label: Text, _ value: String) -> some View {
+        ReadableRow(label) {
+            Text(verbatim: value)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
