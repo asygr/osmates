@@ -18,6 +18,15 @@ import Testing
         #expect(CredentialWords.use(use) == "registry.example.com:8443, Basic authentication password")
     }
 
+    @Test func aRowSaysItsHostsAndItsVariable() {
+        let uses = ["api.github.com", "github.com"].map { CredentialUse(host: CredentialHost(name: $0), place: .basic) }
+        var definition = CredentialDefinition(name: "github", uses: uses)
+        let hosts = ["api.github.com", "github.com"].formatted(.list(type: .and))
+        #expect(CredentialWords.line(of: CredentialSummary(definition)) == "For \(hosts)")
+        definition.variable = "GH_TOKEN"
+        #expect(CredentialWords.line(of: CredentialSummary(definition)) == "For \(hosts), in GH_TOKEN")
+    }
+
     @Test func aGrantSaysUntilWhen() {
         #expect(CredentialWords.state(.until(Self.end), machine: "dev") == "Until \(Formats.precise(Self.end))")
         #expect(CredentialWords.state(.untilStop, machine: "dev") == "Until “dev” stops")

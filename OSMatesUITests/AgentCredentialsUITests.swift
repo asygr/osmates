@@ -128,10 +128,10 @@ final class AgentCredentialsUITests: UITestCase {
         sheet.buttons["credentialGrant.save"].click()
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 10) { (try? self.credentials())?.first?.grants.map(\.machine) == [name] })
-        let grant = window.descendants(matching: .any).matching(
-            NSPredicate(format: "identifier == %@ AND label == %@", "agents.credentials.grantRow", name)
+        let held = window.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier == %@ AND value CONTAINS %@", "agents.credentials.row", name)
         ).firstMatch
-        XCTAssertTrue(grant.waitForExistence(timeout: 10))
+        XCTAssertTrue(held.waitForExistence(timeout: 10), "the row says which machine holds it")
         let info = try UITestSupport.osmates("vm", "info", name, "--json")
         XCTAssertTrue(info.contains(credential) && !info.contains(value), "the machine holds the grant, not the value")
         try UITestSupport.audit(app)
@@ -147,7 +147,7 @@ final class AgentCredentialsUITests: UITestCase {
         settings.typeKey("w", modifierFlags: .command)
 
         let library = UITestSupport.library(of: app)
-        grant.click()
+        held.click()
         library.buttons["agents.credentials.revoke"].click()
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { (try? self.credentials())?.first?.grants.isEmpty == true })
 
@@ -182,14 +182,14 @@ final class AgentCredentialsUITests: UITestCase {
         app.launch()
 
         let window = UITestSupport.openAgents(app, section: "credentials")
-        let grant = window.descendants(matching: .any).matching(
-            NSPredicate(format: "identifier == %@ AND label == %@", "agents.credentials.grantRow", name)
+        let held = window.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier == %@ AND value CONTAINS %@", "agents.credentials.row", name)
         ).firstMatch
-        XCTAssertTrue(grant.waitForExistence(timeout: 15))
+        XCTAssertTrue(held.waitForExistence(timeout: 15))
         XCTAssertTrue(window.buttons["agents.credentials.add"].isEnabled)
         let requirement = window.descendants(matching: .any)["agents.credentials.requirement"].firstMatch
         XCTAssertEqual(UITestSupport.text(of: requirement), "Granting a credential to a machine requires OSMates Pro.")
-        grant.click()
+        held.click()
         XCTAssertFalse(window.buttons["agents.credentials.grant"].isEnabled)
         XCTAssertTrue(window.buttons["agents.credentials.revoke"].isEnabled)
         try UITestSupport.audit(app)

@@ -87,4 +87,26 @@ import Testing
         )
     }
 
+    // The heading names a signed agent by its name, with who signed it under it; an agent whose signature names nobody
+    // says so in the heading itself.
+    @Test func theHeadingNamesTheAgentAndTheLineUnderItItsSigner() {
+        let grant = ApprovalSubject.grant(
+            GrantQuestion(target: .machine(Self.dev), machineName: "dev", needed: [.observe], offered: [.observe]))
+        #expect(AgentWords.heading(grant, client: Self.claude) == "Allow “claude-code” to use “dev”?")
+        #expect(AgentWords.signed(by: Self.claude.signer ?? "") == "Signed by Anthropic PBC (Q6L2SF6YDW)")
+        #expect(AgentWords.signed(by: "Apple Development: A (B)") == "Signed by Apple Development: A (B)")
+        let adHoc = AgentClient(key: "a", kind: .adHoc, name: "runner")
+        #expect(AgentWords.heading(grant, client: adHoc) == AgentWords.question(grant, client: adHoc))
+        #expect(AgentWords.claim(.reported("claude\u{1B}[31m")).contains("\u{1B}") == false)
+    }
+
+    @Test func aCopySaysEveryFolderItOpens() {
+        #expect(AgentWords.copies(.toGuest, in: "/tmp/site") == "Any copy from site")
+        #expect(AgentWords.copies(.fromGuest, in: "/tmp/site") == "Any copy into site")
+        #expect(AgentWords.copiesDetail(.toGuest, in: "/tmp/site").contains("into") == false)
+        let written = AgentWords.copiesDetail(.fromGuest, in: "/tmp/site")
+        #expect(written.contains("into") && written.contains("from"), "a folder it may write to is one it may read from")
+        #expect(AgentWords.allowMore(count: 0) == "Allow more")
+        #expect(AgentWords.allowMore(count: 2) == "Allow more, 2 on")
+    }
 }

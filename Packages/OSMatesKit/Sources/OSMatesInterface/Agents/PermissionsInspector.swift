@@ -32,7 +32,7 @@ struct PermissionsInspector: View {
                         row(Text("Program", bundle: .module), AgentWords.macPath(program))
                     }
                     if let reported = client.reportedName {
-                        row(Text("Reports Itself As", bundle: .module), GuestText.quoted(reported))
+                        row(Text("Calls Itself", bundle: .module), GuestText.quoted(reported))
                     }
                 }
                 if let known, client.kind != .guest, client.kind != .unidentified {

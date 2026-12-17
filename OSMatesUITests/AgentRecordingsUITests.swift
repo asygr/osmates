@@ -73,12 +73,22 @@ final class AgentRecordingsUITests: UITestCase {
             XCTAssertTrue(steps.staticTexts[words].exists, words)
             XCTAssertTrue(shown.contains(tool), tool)
         }
-        let header = app.descendants(matching: .any)["agents.recording.header"]
-        XCTAssertTrue(header.exists)
+        let next = app.buttons["agents.recording.next"]
+        let slider = app.sliders["agents.recording.slider"]
+        let before = slider.value as? String
+        next.click()
+        XCTAssertTrue(
+            UITestSupport.waitUntil(timeout: 5) { slider.value as? String != before }, "the slider follows the step")
+        app.buttons["agents.recording.previous"].click()
+        app.buttons["agents.recording.info"].click()
+        let header = app.descendants(matching: .any)["agents.recording.header"].firstMatch
+        XCTAssertTrue(header.waitForExistence(timeout: 5))
         for words in [name, "Linux", "Apple Virtualization"] {
             XCTAssertTrue(
                 header.descendants(matching: .any).matching(UITestSupport.texts("==", words)).firstMatch.exists, words)
         }
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(header.waitForNonExistence(timeout: 5))
         // Every step has its details: the call and each request osmatesd ran for it.
         steps.staticTexts[Self.input].click()
         app.radioButtons["Details"].click()
