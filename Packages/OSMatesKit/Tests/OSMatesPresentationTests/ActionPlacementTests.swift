@@ -175,19 +175,24 @@ import Testing
         #expect(try actions(M(state: .paused, pause: MachineActionsParityTests.full), .menuBarExtra) == [[.showWindow]])
     }
 
-    // One lifecycle button: Shut Down while it can, Force Stop… for a machine the host holds, else Start or Resume.
+    // What runs a machine is on its page, so the toolbar keeps its settings alone (ADR-0257).
     @Test func theLibraryToolbar() throws {
-        #expect(try actions(M(state: .running), .libraryToolbar) == [[.shutDown, .showWindow, .openSettings]])
-        #expect(try enabled(M(state: .stopped), .libraryToolbar) == [.start, .openSettings])
-        #expect(try actions(M(state: .suspended), .libraryToolbar) == [[.resume, .showWindow, .openSettings]])
+        for state in [MachineState.running, .stopped, .suspended] {
+            #expect(try actions(M(state: state), .libraryToolbar) == [[.openSettings]], "\(state)")
+        }
+    }
+
+    // The next step comes last: Start, Resume, Show Window or Open in Terminal.
+    @Test func theOverviewsHeading() throws {
+        #expect(try actions(M(state: .running), .overviewHeading) == [[.shutDown, .showWindow]])
+        #expect(try actions(Self.driving, .overviewHeading) == [[.shutDown, .showWindow]])
+        #expect(try actions(M(state: .running, hasDisplay: false), .overviewHeading) == [[.shutDown, .openTerminal]])
+        #expect(try actions(M(state: .stopped), .overviewHeading).last?.last == .start)
+        #expect(try actions(M(state: .suspended), .overviewHeading).last?.last == .resume)
+        #expect(try actions(M(state: .paused, pause: .person), .overviewHeading).last?.last == .resume)
         let held = M(state: .paused, pause: MachineActionsParityTests.full)
-        #expect(try actions(held, .libraryToolbar) == [[.forceStop, .showWindow, .openSettings]])
-        #expect(
-            try actions(M(state: .stopped, hasDisplay: false), .libraryToolbar) == [
-                [.start, .openTerminal, .openSettings]
-            ])
-        #expect(
-            try actions(Self.driving, .libraryToolbar) == [[.shutDown, .showWindow, .takeControl, .openSettings]])
+        #expect(try actions(held, .overviewHeading) == [[.forceStop, .showWindow]])
+        #expect(try actions(M(state: .starting, waitsInLine: true), .overviewHeading).first?.first == .cancelStart)
     }
 
     // The window's one button: Start, Pause or Resume.
@@ -232,7 +237,7 @@ import Testing
             ])
         #expect(
             try actions(M(state: .starting, waitsInLine: true), .overview) == [
-                [.cancelStart], [.showActivity], [.openTerminal, .openVSCode], [.insertDisc, .ejectDisc],
+                [.showActivity], [.openTerminal, .openVSCode], [.insertDisc, .ejectDisc],
             ])
     }
 }

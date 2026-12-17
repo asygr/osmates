@@ -3,36 +3,76 @@ import OSMatesDomain
 import OSMatesPresentation
 import SwiftUI
 
-// What a library machine is doing now and how to reach it, each section shown only with content; its buttons are the
-// engine's overview placement (ADR-0155 point 8). The facts that rarely change are the Info inspector's.
+// A library machine led by its screen: the last screen, its name and state with what the person does next, what needs
+// them, the agent that uses it and how to reach it. What it takes on this Mac, its disc and the facts that rarely
+// change are the inspector's (ADR-0257).
 public struct MachineOverview: View {
     private let facts: MachineOverviewFacts
+    private let screen: CGImage?
 
     public init(_ facts: MachineOverviewFacts) {
         self.facts = facts
+        screen =
+            facts.entry.hasDisplay
+            ? facts.thumbnail.flatMap { ThumbnailImages.shared.image(of: facts.entry.id, $0) } : nil
     }
 
     public var body: some View {
-        Form {
-            if facts.entry.hasDisplay {
-                Section {
-                    MachinePreview(entry: facts.entry, thumbnail: facts.thumbnail)
-                }
-            }
-            OverviewStatus(facts: facts)
+        ScreenLedPage(screen: screen, name: facts.entry.name) {
+            MachineHeading(facts: facts)
+            MachineNotices(facts: facts)
+            OverviewJobs(entry: facts.entry)
             OverviewAgent(facts: facts)
             OverviewConnect(facts: facts)
-            OverviewUsage(facts: facts)
-            OverviewStorage(facts: facts)
-            OverviewDiscs(facts: facts)
         }
-        .formStyle(.grouped)
     }
 }
 
+// A column as wide as the machine's screen, which takes at most three fifths of the height.
+struct ScreenLedPage<Content: View>: View {
+    let screen: CGImage?
+    let name: String
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        // Measured with onGeometryChange, the width changed the inspector's column and that the width again, until
+        // AppKit stopped the app.
+        GeometryReader { room in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    if let screen {
+                        Image(decorative: screen, scale: 1)
+                            .resizable()
+                            .aspectRatio(contentMode: .fit)
+                            .clipShape(.rect(corners: .concentric(minimum: 12), isUniform: true))
+                            .accessibilityElement()
+                            .accessibilityLabel(Text("Screen of \(name)", bundle: .module))
+                            .accessibilityAddTraits(.isImage)
+                            .accessibilityIdentifier("overview.screen")
+                    }
+                    content()
+                }
+                .frame(maxWidth: column(in: room.size), alignment: .leading)
+                .frame(maxWidth: .infinity)
+                .scenePadding()
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+    }
+
+    private func column(in room: CGSize) -> CGFloat {
+        guard let screen, screen.height > 0 else { return Self.widest }
+        let picture = room.height * 0.6 * CGFloat(screen.width) / CGFloat(screen.height)
+        return max(Self.narrowest, picture).rounded()
+    }
+
+    private static var narrowest: CGFloat { 560 }
+    private static var widest: CGFloat { 760 }
+}
+
 extension MachineOverviewFacts {
-    // The engine's overview placement, in its order: an action it hides while off is left out, and so is one the app
-    // cannot offer, as Open in VS Code without VS Code.
+    // The engine's placement, in its order: an action it hides while off is left out, and so is one the app cannot
+    // offer, as Open in VS Code without VS Code.
     @MainActor
     func items(
         _ actions: Set<MachineAction>, offers: @MainActor (MachineAction, LibraryEntry) -> Bool
@@ -41,113 +81,195 @@ extension MachineOverviewFacts {
     }
 }
 
-struct OverviewStatus: View {
+// The machine's name and state, and what the person does next: one action prominent, at the trailing side.
+struct MachineHeading: View {
     @Environment(\.libraryHandlers) private var handlers
     @Environment(\.overviewHandlers) private var overview
     let facts: MachineOverviewFacts
 
     var body: some View {
         let entry = facts.entry
-        Section(String(localized: "Status", bundle: .module)) {
+        PageHeading(title: entry.name) {
+            MachineStateLine(entry: entry)
+        } detail: {
+            if case .suspended(let suspension?, _) = entry.state {
+                Text(verbatim: OverviewWords.saved(suspension))
+                    .accessibilityIdentifier("overview.saved")
+            }
+        } actions: {
+            let next = NextActions(facts, offers: handlers.offers)
+            if next.startsFromDisk {
+                Button(RecoveryAction.startFromDisk(machine: entry.name).title()) {
+                    overview.recover(.startFromDisk(machine: entry.name))
+                }
+                .disabled(!handlers.isAvailable)
+                .help(String(localized: "Discard its saved memory and start it from its disk", bundle: .module))
+                .accessibilityIdentifier("overview.startFromDisk")
+            }
+            ForEach(next.recoveries, id: \.self) { recovery in
+                recover(recovery)
+            }
+            ForEach(next.others) { item in
+                MachineActionButton(item: item, entry: entry)
+            }
+            switch next.prominent {
+            case .recovery(let recovery)?:
+                recover(recovery)
+                    .buttonStyle(.glassProminent)
+            case .action(let item)?:
+                MachineActionButton(item: item, entry: entry)
+                    .buttonStyle(.glassProminent)
+            case nil:
+                EmptyView()
+            }
+        }
+    }
+
+    private func recover(_ action: RecoveryAction) -> some View {
+        Button(action.title(needsFile: facts.entry.needsInstallationFile)) { overview.recover(action) }
+            .disabled(!handlers.isAvailable)
+            .accessibilityIdentifier("overview.recover.\(action.kind.rawValue)")
+    }
+}
+
+// What the heading's buttons are, the prominent one last: what a failure says to do, else the engine's next step.
+struct NextActions {
+    enum Prominent: Equatable {
+        case recovery(RecoveryAction)
+        case action(MachineActions.Item)
+    }
+
+    var startsFromDisk = false
+    var recoveries: [RecoveryAction] = []
+    var others: [MachineActions.Item] = []
+    var prominent: Prominent?
+
+    @MainActor
+    init(_ facts: MachineOverviewFacts, offers: @MainActor (MachineAction, LibraryEntry) -> Bool) {
+        let entry = facts.entry
+        var seen: Set<MachineAction> = []
+        others = facts.actions.items(in: .overviewHeading).joined().filter {
+            offers($0.action, entry) && seen.insert($0.action).inserted
+        }
+        recoveries = facts.failure?.actions ?? []
+        if case .suspended(_?, _) = entry.state, entry.canStart,
+            !recoveries.contains(.startFromDisk(machine: entry.name))
+        {
+            startsFromDisk = true
+        }
+        // A start that failed and has another way to start takes that one.
+        if let start = recoveries.firstIndex(where: { $0.kind == .start }), others.last?.action == .start {
+            prominent = .recovery(recoveries.remove(at: start))
+            others.removeLast()
+        } else if let last = others.last, Self.leads(last.action) {
+            prominent = .action(others.removeLast())
+        }
+    }
+
+    private static func leads(_ action: MachineAction) -> Bool {
+        switch action {
+        case .start, .resume, .showWindow, .openTerminal, .newFromTemplate: true
+        default: false
+        }
+    }
+}
+
+// The system and the state, as a word with its symbol.
+struct MachineStateLine: View {
+    let entry: LibraryEntry
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(verbatim: entry.systemTitle ?? LibraryWords.system(entry.system))
             MachineStatusLabel(entry.status, system: entry.system)
                 .accessibilityLabel(Text("Status", bundle: .module))
                 .accessibilityValue(Text(verbatim: LibraryWords.accessibilityStatus(of: entry)))
                 .accessibilityIdentifier("overview.status")
-            if let detail = pauseDetail {
-                Text(verbatim: detail)
-            }
-            if let failure = facts.failure {
-                ExplanationView(failure, needsFile: entry.needsInstallationFile) { overview.recover($0) }
-                    .disabled(!handlers.isAvailable)
-                    .accessibilityIdentifier("overview.failure")
-            } else if let detail = facts.failureDetail {
-                Label {
-                    Text(verbatim: detail)
-                        .fixedSize(horizontal: false, vertical: true)
-                } icon: {
-                    Image(systemName: ExplanationView.symbolName(of: .failed))
-                        .symbolRenderingMode(.multicolor)
-                        .accessibilityHidden(true)
-                }
+        }
+    }
+}
+
+// What the person needs to know or do about the machine now; nothing while it simply runs or is off.
+struct MachineNotices: View {
+    @Environment(\.libraryHandlers) private var handlers
+    @Environment(\.overviewHandlers) private var overview
+    let facts: MachineOverviewFacts
+
+    var body: some View {
+        let entry = facts.entry
+        if let detail = pauseDetail {
+            Notice(symbol: "pause.circle", text: detail)
+        }
+        if let failure = facts.failure {
+            ExplanationView(failure)
                 .accessibilityIdentifier("overview.failure")
+        } else if let detail = facts.failureDetail {
+            Notice(warning: ExplanationView.symbolName(of: .failed), text: detail, identifier: "overview.failure")
+        }
+        if let wait = entry.startWait {
+            Notice(symbol: "clock", text: wait.description)
+        }
+        // A template never runs (ADR-0161).
+        if entry.isTemplate, let words = OverviewWords.origin(entry) {
+            Notice(symbol: MachineAction.makeTemplate.symbolName, text: words, identifier: "overview.template")
+        }
+        if entry.isOffline {
+            Notice(warning: Self.warning, text: OverviewWords.offline(entry.volume), identifier: "overview.offline")
+        }
+        if let network = entry.shownNetwork {
+            let title = MachineStatus.Overlay.network(network).title
+            if network.warns, !Self.isNamed(network) {
+                Notice(
+                    symbol: "network.slash", title: title, text: network.description, identifier: "overview.network")
+            } else {
+                Notice(symbol: "network.slash", text: title, identifier: "overview.network")
             }
-            if let wait = entry.startWait {
-                Label {
-                    Text(verbatim: wait.description)
-                } icon: {
-                    Image(systemName: "clock")
-                }
-                ForEach(facts.items([.cancelStart], offers: handlers.offers)) { item in
-                    MachineActionButton(item: item, entry: entry)
-                }
-            }
-            // A template's own actions, which no other section offers (ADR-0161).
-            if entry.isTemplate {
-                if let words = OverviewWords.origin(entry) {
-                    Label {
-                        Text(verbatim: words)
-                    } icon: {
-                        Image(systemName: MachineAction.makeTemplate.symbolName)
-                    }
-                    .accessibilityIdentifier("overview.template")
-                }
-                ForEach(facts.items([.newFromTemplate, .removeTemplate], offers: handlers.offers)) { item in
-                    MachineActionButton(item: item, entry: entry)
-                }
-            }
-            if case .suspended(let suspension?, _) = entry.state {
-                ValueRow(Formats.precise(suspension.savedAt)) { Text("Saved", bundle: .module) }
-                ValueRow(Formats.size(suspension.bytes)) { Text("Saved Memory", bundle: .module) }
-                if entry.canStart, facts.failure?.actions.contains(.startFromDisk(machine: entry.name)) != true {
-                    Button(RecoveryAction.startFromDisk(machine: entry.name).title()) {
-                        overview.recover(.startFromDisk(machine: entry.name))
-                    }
+        }
+        if let reason = facts.keptReason {
+            Notice(
+                symbol: "tray.full", title: OverviewWords.kept(because: reason), text: OverviewWords.keptDetail,
+                identifier: "overview.kept")
+        }
+        // Over the budget, Shut Down gives the memory back (ADR-0149).
+        if entry.state == .running || entry.isPaused, facts.info?.memory?.isOverBudget == true {
+            Notice(
+                warning: Self.warning,
+                text: String(
+                    localized: "It passed its memory budget. Shut it down and start it again to give the memory back.",
+                    bundle: .module),
+                identifier: "overview.memory.over")
+        }
+        if entry.configuration != nil, entry.compaction == nil, facts.info?.disk?.isFragmented == true {
+            fragmented
+        }
+        if facts.infoIsStale {
+            Notice(
+                warning: Self.warning, text: String(localized: "Some details may be out of date", bundle: .module),
+                identifier: "overview.outOfDate"
+            ) {
+                Button(String(localized: "Try Again", bundle: .module)) { overview.refreshInfo() }
                     .disabled(!handlers.isAvailable)
-                    .help(String(localized: "Discard its saved memory and start it from its disk", bundle: .module))
-                    .accessibilityIdentifier("overview.startFromDisk")
-                }
-            }
-            if let network = entry.shownNetwork {
-                Label {
-                    VStack(alignment: .leading) {
-                        Text(verbatim: MachineStatus.Overlay.network(network).title)
-                        if network.warns, !Self.isNamed(network) {
-                            Text(verbatim: network.description)
-                        }
-                    }
-                } icon: {
-                    Image(systemName: "network.slash")
-                }
-                .accessibilityIdentifier("overview.network")
-            }
-            if let reason = facts.keptReason {
-                Label {
-                    VStack(alignment: .leading) {
-                        Text(verbatim: OverviewWords.kept(because: reason))
-                        Text(verbatim: OverviewWords.keptDetail)
-                    }
-                } icon: {
-                    Image(systemName: "tray.full")
-                }
-                .accessibilityIdentifier("overview.kept")
-            }
-            if facts.infoIsStale {
-                LabeledContent {
-                    Button(String(localized: "Try Again", bundle: .module)) { overview.refreshInfo() }
-                        .disabled(!handlers.isAvailable)
-                        .accessibilityIdentifier("overview.tryAgain")
-                } label: {
-                    Label {
-                        Text("Some details may be out of date", bundle: .module)
-                    } icon: {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .symbolRenderingMode(.multicolor)
-                    }
-                }
-                .accessibilityIdentifier("overview.outOfDate")
+                    .accessibilityIdentifier("overview.tryAgain")
             }
         }
     }
+
+    private var fragmented: some View {
+        Notice(
+            warning: Self.warning,
+            title: String(
+                localized: "Its disk is in many pieces, so snapshots and clones pause it longer.", bundle: .module),
+            text: facts.entry.condition.phase.isOff
+                ? nil : String(localized: "Shut it down to compact the disk.", bundle: .module),
+            identifier: "overview.fragmented"
+        ) {
+            ForEach(facts.items([.compactDisk], offers: handlers.offers)) { item in
+                MachineActionButton(item: item, entry: facts.entry)
+            }
+        }
+    }
+
+    private static let warning = "exclamationmark.triangle.fill"
 
     // What holds a paused machine and what it waits for; a pause of the person's needs no words.
     private var pauseDetail: String? {
@@ -164,245 +286,39 @@ struct OverviewStatus: View {
     }
 }
 
-// The agent that uses the machine, the person's way to take it and give it back, and the way back from its session,
-// which stays after the session ends (ADR-0077 points 9 and 10, ADR-0085).
-struct OverviewAgent: View {
-    @Environment(\.libraryHandlers) private var handlers
-    let facts: MachineOverviewFacts
-
-    var body: some View {
-        let lease = facts.info?.control
-        let snapshot = facts.info?.sessionSnapshot
-        if lease != nil || snapshot != nil {
-            Section(String(localized: "Agent", bundle: .module)) {
-                if let lease {
-                    let words = OverviewWords.agent(lease)
-                    LabeledContent {
-                        if isRecorded {
-                            Label {
-                                Text("Recorded", bundle: .module)
-                            } icon: {
-                                Image(systemName: "record.circle")
-                            }
-                            .foregroundStyle(.primary)
-                        }
-                    } label: {
-                        Text(verbatim: words.title)
-                        Text(verbatim: words.detail)
-                            .foregroundStyle(.primary)
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("overview.agent")
-                } else if let snapshot {
-                    Text(verbatim: OverviewWords.session(of: snapshot))
-                        .accessibilityIdentifier("overview.agent")
-                }
-                ButtonRow {
-                    ForEach(facts.items(Self.actions, offers: handlers.offers)) { item in
-                        MachineActionButton(item: item, entry: facts.entry)
-                    }
-                }
-            }
-        }
-    }
-
-    private static let actions: Set<MachineAction> = [
-        .takeControl, .resumeAgent, .endAgentSession, .undoAgentSession, .showActivity,
-    ]
-
-    // A machine that records agents' sessions says so while one uses it (ADR-0101).
-    private var isRecorded: Bool {
-        switch facts.entry.configuration?.recording {
-        case .on?, .video?, .trajectory?: true
-        case .off?, nil: false
-        }
-    }
-}
-
-// The guest's CPU, the Mac's and the power it draws for an engine machine (ADR-0076), and the memory the machine takes
-// on the Mac against its budget (ADR-0149), while it runs or is paused.
-struct OverviewUsage: View {
-    let facts: MachineOverviewFacts
-
-    var body: some View {
-        let activity = facts.entry.state == .running ? facts.info?.activity : nil
-        let memory = runsOrIsPaused ? facts.info?.memory : nil
-        if activity != nil || memory != nil {
-            Section(String(localized: "Usage", bundle: .module)) {
-                if let activity {
-                    ValueRow(
-                        activity.guestBusy.map { Formats.percent($0) }
-                            ?? String(localized: "Needs macOS 27 or later", bundle: .module)
-                    ) { Text("Guest CPU", bundle: .module) }
-                    .help(
-                        String(
-                            localized:
-                                "Share of the machine’s CPU time it did not spend waiting, over the last 5 seconds.",
-                            bundle: .module))
-                    ValueRow(Formats.percent(activity.macCPU)) { Text("Mac CPU", bundle: .module) }
-                        .help(
-                            String(
-                                localized:
-                                    "CPU time this machine takes on the Mac, as Activity Monitor counts it: a whole core is 100 percent.",
-                                bundle: .module))
-                    if let watts = activity.watts {
-                        ValueRow(Formats.power(watts), identifier: "overview.power") {
-                            Text("Power", bundle: .module)
-                        }
-                        .help(
-                            String(
-                                localized:
-                                    "Power the machine’s process draws on the Mac.",
-                                bundle: .module))
-                    }
-                }
-                if let memory {
-                    MemoryRows(memory: memory)
-                }
-            }
-        }
-    }
-
-    private var runsOrIsPaused: Bool {
-        switch facts.entry.state {
-        case .running, .paused: true
-        default: false
-        }
-    }
-}
-
-// Over the budget, Shut Down gives the memory back (ADR-0149).
-private struct MemoryRows: View {
-    let memory: MachineMemory
-
-    var body: some View {
-        let used = String(
-            localized: "\(MachineMemory.spoken(memory.footprint)) of \(MachineMemory.spoken(memory.budget.bytes))",
-            bundle: .module)
-        switch memory.budget.engine {
-        case .hypervisor:
-            ValueRow(used) { Text("Memory in Use", bundle: .module) }
-                .help(
-                    String(
-                        localized:
-                            "The machine’s memory and what OSMates needs beside it, as Activity Monitor counts them.",
-                        bundle: .module))
-        case .virtualization:
-            ValueRow(used) { Text("OSMates’ Process", bundle: .module) }
-                .help(
-                    String(
-                        localized:
-                            "Apple Virtualization holds the machine’s memory in a process of its own, which Activity Monitor lists by the machine’s name.",
-                        bundle: .module))
-        }
-        if memory.isOverBudget {
-            Label {
-                Text("It passed its budget. Shut it down and start it again to give the memory back.", bundle: .module)
-            } icon: {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .symbolRenderingMode(.multicolor)
-            }
-            .accessibilityIdentifier("overview.memory.over")
-        }
-    }
-}
-
-// What the machine takes on this Mac, in every state, and the compaction osmatesd offers for a fragmented disk while
-// the machine is off; a move, an export and a compaction each show their progress with Cancel in one kind of row
-// (ADR-0053, ADR-0124, ADR-0147 point 8, ADR-0159).
-struct OverviewStorage: View {
-    @Environment(\.libraryHandlers) private var handlers
+// What osmatesd does with the machine's files now, each with its progress and Cancel (ADR-0053, ADR-0124, ADR-0159).
+struct OverviewJobs: View {
     @Environment(\.overviewHandlers) private var overview
-    let facts: MachineOverviewFacts
+    let entry: LibraryEntry
 
     var body: some View {
-        let entry = facts.entry
-        if let configuration = entry.configuration {
-            Section(String(localized: "Storage", bundle: .module)) {
-                if let volume = entry.volume {
-                    ValueRow(volume, identifier: "overview.volume") { Text("Volume", bundle: .module) }
-                }
-                if entry.isOffline {
-                    Label {
-                        Text(verbatim: OverviewWords.offline(entry.volume))
-                    } icon: {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .symbolRenderingMode(.multicolor)
-                    }
-                    .accessibilityIdentifier("overview.offline")
-                }
-                ValueRow(
-                    OverviewWords.disk(size: configuration.diskSize, allocated: facts.info?.disk?.allocated),
-                    identifier: "overview.disk"
-                ) { Text("Disk", bundle: .module) }
-                if let space = facts.info?.space {
-                    ValueRow(Formats.fileSize(space.bundle.allocated)) { Text("Total on This Mac", bundle: .module) }
-                        .help(
-                            String(
-                                localized:
-                                    "The machine’s disk, snapshots, saved memory and firmware. Blocks a snapshot shares with the disk count in both; the Snapshots view says what deleting one frees.",
-                                bundle: .module))
-                }
-                if let snapshots = facts.info?.snapshots, !snapshots.isEmpty {
-                    LabeledContent {
-                        if let space = facts.info?.space {
-                            Text(verbatim: Formats.fileSize(space.snapshotsTotal.allocated))
-                                .foregroundStyle(.primary)
-                        }
-                    } label: {
-                        Text("Snapshots", bundle: .module)
-                        Text(verbatim: OverviewWords.snapshots(snapshots.count))
-                            .foregroundStyle(.primary)
-                    }
-                }
-                if let move = entry.move {
-                    JobProgressRow(
-                        title: Text("Moving to Another Volume", bundle: .module), fraction: move.fraction,
-                        message: move.message,
-                        cancelHelp: String(localized: "Stop moving; the machine stays where it is", bundle: .module),
-                        identifier: "overview.move"
-                    ) { overview.cancelMove(entry) }
-                }
-                if let export = entry.export {
-                    JobProgressRow(
-                        title: Text("Exporting the Disk", bundle: .module), fraction: export.fraction,
-                        message: export.message,
-                        cancelHelp: String(
-                            localized: "Stop exporting; a file the export made is removed", bundle: .module),
-                        identifier: "overview.export"
-                    ) { overview.cancelExport(entry) }
-                }
-                if let compaction = entry.compaction {
-                    JobProgressRow(
-                        title: Text("Compacting the Disk", bundle: .module), fraction: compaction.fraction,
-                        cancelHelp: String(localized: "Stop compacting; the disk stays as it was", bundle: .module),
-                        identifier: "overview.compaction"
-                    ) { overview.cancelCompaction(entry) }
-                } else if facts.info?.disk?.isFragmented == true {
-                    Label {
-                        VStack(alignment: .leading) {
-                            Text(
-                                "Its disk is in many pieces, so snapshots and clones pause it longer.", bundle: .module)
-                            if !entry.condition.phase.isOff {
-                                Text("Shut it down to compact the disk.", bundle: .module)
-                            }
-                        }
-                    } icon: {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .symbolRenderingMode(.multicolor)
-                    }
-                    .accessibilityIdentifier("overview.fragmented")
-                    ForEach(facts.items([.compactDisk], offers: handlers.offers)) { item in
-                        MachineActionButton(item: item, entry: entry)
-                    }
-                }
-            }
+        if let move = entry.move {
+            JobProgressRow(
+                title: Text("Moving to Another Volume", bundle: .module), fraction: move.fraction,
+                message: move.message,
+                cancelHelp: String(localized: "Stop moving; the machine stays where it is", bundle: .module),
+                identifier: "overview.move"
+            ) { overview.cancelMove(entry) }
+        }
+        if let export = entry.export {
+            JobProgressRow(
+                title: Text("Exporting the Disk", bundle: .module), fraction: export.fraction,
+                message: export.message,
+                cancelHelp: String(localized: "Stop exporting; a file the export made is removed", bundle: .module),
+                identifier: "overview.export"
+            ) { overview.cancelExport(entry) }
+        }
+        if let compaction = entry.compaction {
+            JobProgressRow(
+                title: Text("Compacting the Disk", bundle: .module), fraction: compaction.fraction,
+                cancelHelp: String(localized: "Stop compacting; the disk stays as it was", bundle: .module),
+                identifier: "overview.compaction"
+            ) { overview.cancelCompaction(entry) }
         }
     }
 }
 
-// A job osmatesd runs on the machine's files: its progress, osmatesd's words for its step when it gives them, and
-// Cancel.
+// osmatesd's words for the job's step show when it gives them.
 struct JobProgressRow: View {
     @Environment(\.libraryHandlers) private var handlers
     let title: Text
@@ -413,64 +329,73 @@ struct JobProgressRow: View {
     let cancel: @MainActor () -> Void
 
     var body: some View {
-        LabeledContent {
-            Button(String(localized: "Cancel", bundle: .module), action: cancel)
-                .disabled(!handlers.isAvailable)
-                .help(cancelHelp)
-                .accessibilityIdentifier("\(identifier).cancel")
-        } label: {
+        HStack(spacing: 16) {
             ProgressView(value: fraction) {
                 title
+                    .font(.headline)
             } currentValueLabel: {
                 Text(verbatim: message.isEmpty ? Formats.percent(fraction) : message)
             }
+            Button(String(localized: "Cancel", bundle: .module), action: cancel)
+                .controlSize(.large)
+                .disabled(!handlers.isAvailable)
+                .help(cancelHelp)
+                .accessibilityIdentifier("\(identifier).cancel")
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)
     }
 }
 
-// The disc in the machine's DVD drive, while it runs or is shut down; an ISO or CDR file dropped on it goes in, before
-// the library's own drop, which would open a creator (ADR-0122, ADR-0152).
-struct OverviewDiscs: View {
+// The agent that uses the machine, the person's way to take it and give it back, and the way back from its session,
+// which stays after the session ends (ADR-0077 points 9 and 10, ADR-0085).
+struct OverviewAgent: View {
     @Environment(\.libraryHandlers) private var handlers
-    @Environment(\.overviewHandlers) private var overview
     let facts: MachineOverviewFacts
 
     var body: some View {
-        let entry = facts.entry
-        if entry.isInLibrary, !entry.isCreation {
-            Section(String(localized: "Discs", bundle: .module)) {
-                ValueRow(
-                    entry.disc.map(DiscFile.name(of:)) ?? String(localized: "None", bundle: .module),
-                    identifier: "overview.disc.name"
-                ) { Text("Drive 1", bundle: .module) }
-                ButtonRow {
-                    ForEach(facts.items([.insertDisc, .ejectDisc], offers: handlers.offers)) { item in
-                        MachineActionButton(
-                            item: item, entry: entry,
-                            title: LibraryWords.title(of: item.action, hasDisc: entry.disc != nil))
-                    }
-                }
-                if let block = facts.discBlock {
-                    Text(verbatim: OverviewWords.disc(block))
-                        .accessibilityIdentifier("overview.disc.blocked")
+        let lease = facts.info?.control
+        let snapshot = facts.info?.sessionSnapshot
+        if lease != nil || snapshot != nil {
+            PageSection(String(localized: "Agent", bundle: .module)) {
+                Notice(
+                    symbol: "cursorarrow.rays", title: lease.map { OverviewWords.agent($0).title },
+                    text: lease.map(detail) ?? snapshot.map(OverviewWords.session), identifier: "overview.agent"
+                ) {
+                    buttons
                 }
             }
-            .dropDestination(for: URL.self, isEnabled: facts.discBlock == nil && handlers.isAvailable) { urls, _ in
-                overview.tookDrop(urls, "overview.discs")
-                guard let file = urls.first(where: { $0.isFileURL && Self.isDisc($0) }) else { return }
-                overview.insertDisc(file, entry)
-            }
-            .dropConfiguration { _ in .oneFile }
-            .accessibilityDropPoint(
-                .center, description: Text("Put a disc image in the machine’s drive", bundle: .module)
-            )
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("overview.discs")
         }
     }
 
-    static func isDisc(_ url: URL) -> Bool {
-        ["iso", "cdr"].contains(url.pathExtension.lowercased())
+    // Take Control or Resume Agent alone shows; what ends or undoes the session is in the menu.
+    @ViewBuilder private var buttons: some View {
+        let control = facts.items([.takeControl, .resumeAgent], offers: handlers.offers)
+        ForEach(control) { item in
+            MachineActionButton(item: item, entry: facts.entry)
+        }
+        let more = facts.items([.endAgentSession, .undoAgentSession, .showActivity], offers: handlers.offers)
+        if !more.isEmpty {
+            Menu(String(localized: "More", bundle: .module)) {
+                ForEach(more) { item in
+                    MachineActionButton(item: item, entry: facts.entry)
+                }
+            }
+            .fixedSize()
+            .accessibilityIdentifier("overview.agentMore")
+        }
+    }
+
+    // A machine that records agents' sessions says so while one uses it (ADR-0101).
+    private func detail(_ lease: MachineLease) -> String {
+        let detail = OverviewWords.agent(lease).detail
+        return isRecorded ? String(localized: "\(detail), recorded", bundle: .module) : detail
+    }
+
+    private var isRecorded: Bool {
+        switch facts.entry.configuration?.recording {
+        case .on?, .video?, .trajectory?: true
+        case .off?, nil: false
+        }
     }
 }

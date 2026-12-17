@@ -69,6 +69,14 @@ public enum OverviewWords {
             bundle: .module)
     }
 
+    // When a suspended machine's memory was saved, and what it takes.
+    public static func saved(_ suspension: Suspension) -> String {
+        String(
+            localized:
+                "Saved \(Formats.precise(suspension.savedAt)), with \(Formats.size(suspension.bytes)) of memory.",
+            bundle: .module)
+    }
+
     // Who has used the machine and since when, or since when the person has it back (ADR-0085).
     public static func agent(_ lease: MachineLease) -> (title: String, detail: String) {
         if let since = lease.pausedSince {

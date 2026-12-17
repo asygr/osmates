@@ -129,12 +129,12 @@ public enum LibraryWords {
         String(localized: "\(count) waiting", bundle: .module, comment: "Questions of agents that wait for an answer")
     }
 
-    public static var noMachines: String { String(localized: "No Machines", bundle: .module) }
+    public static var noMachines: String { String(localized: "Create Your First Machine", bundle: .module) }
     public static var noMachinesDescription: String {
-        String(
-            localized:
-                "Create a desktop for yourself or machines for your AI agents, or drop an ISO or IPSW file here.",
-            bundle: .module)
+        String(localized: "Make a desktop for yourself, or machines for your AI agents.", bundle: .module)
+    }
+    public static var dropHint: String {
+        String(localized: "You can also drop an ISO or IPSW file here.", bundle: .module)
     }
     public static var getStarted: String { String(localized: "Get Started…", bundle: .module) }
     public static var newMachine: String { String(localized: "New Machine…", bundle: .module) }

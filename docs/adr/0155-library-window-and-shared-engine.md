@@ -48,12 +48,12 @@ The design of 2026-11-06 defines the library, detail and windows; keeps the Dock
      "2 waiting". A paired Mac's row says how many machines it has or that it can't be reached.
    - **Detail**, first match: the update that waits (its pending view), the background service not answering ("OSMates
      Isn't Running" with the explanation and Register, Try Again or Open Login Items; also after a load, so stale
-     machines never show), loading ("Loading Machines"), the selection, an empty library ("No Machines", "Create a
-     machine, or drop an ISO or IPSW file here." and New Machine…), a search that hides every machine
+     machines never show), loading ("Loading Machines"), the selection, an empty library ("Create Your First
+     Machine", with New Machine… and Get Started…), a search that hides every machine
      (`ContentUnavailableView.search`), and "No Machine Selected". A machine has two views, Overview and Snapshots; a
      machine from a spec file has only Overview. A paired Mac shows its machines read only.
    - **Inspector**: `.inspector` on the destination's view, toggled by `InspectorCommands` (⌃⌘I) and the toolbar's
-     Inspector button, one visibility for the window, for Overview, Permissions and Activity. The Snapshots view has
+     Inspector button, one visibility for the window, for Overview, a creation, Permissions and Activity. The Snapshots view has
      an Inspector button of its own in its toolbar over the same visibility, and Recordings has none. Nothing the
      person needs to stay in control lives only there.
    - **Search**: one `.searchable` in the toolbar on the split view, its text and prompt following the selection:
@@ -68,10 +68,9 @@ The design of 2026-11-06 defines the library, detail and windows; keeps the Dock
      matches the name, the system word ("Unknown system" for a machine osmatesd does not describe), the phase word and
      the agent's name.
    - **Toolbar**: New Machine (+); for a machine, the view picker (segmented, principal, the first to go to overflow)
-     and the engine's `libraryToolbar` placement: Start or Resume, Shut Down, or Force Stop… for a machine the host
-     holds; Show Window, or Open in Terminal for a headless machine; Take Control or Resume Agent while an agent holds
-     it; Machine Settings. The lifecycle action and the agent's keep the highest visibility priority.
-   - **Title**: the selection's name, a machine's phase as its subtitle.
+     and the engine's `libraryToolbar` placement, which is Machine Settings. What runs the machine is on its page
+     ([ADR-0257](0257-the-machine-page-is-led-by-its-screen.md)).
+   - **Title**: the selection's name, a machine's phase as its subtitle; a machine's page draws both itself.
    - **State**: the selection, the machine's view and the inspector's visibility live in the user's defaults, as
      `@AppStorage`: `@SceneStorage` did not restore them after a quit. The app reads them once at launch, before
      anything asks, so a request made while the library is closed is not undone when it opens.
@@ -87,9 +86,9 @@ The design of 2026-11-06 defines the library, detail and windows; keeps the Dock
    precedence. The library, Machine Settings, Settings and the menu bar extra have it in their environment; a window
    other than the library calls it and then opens the library window. Destinations add their behavior without changing this API.
 4. **Where things live.** Machines and their state: the sidebar. Start, pause, suspend, shut down, restart, force stop:
-   the toolbar (one), the Machine menu (all), the context menu, the machine's window and the menu bar extra, from one
-   engine. Facts that rarely change: the Info inspector. Live status, the agent's session, how to connect, usage and
-   discs: Overview. Snapshots and their actions: the machine's Snapshots view. The automatic snapshot policy and the
+   the machine's page (one), the Machine menu (all), the context menu, the machine's window and the menu bar extra, from one
+   engine. Usage, storage, discs and facts that rarely change: the Info inspector. Live status, the agent's session and
+   how to connect: Overview. Snapshots and their actions: the machine's Snapshots view. The automatic snapshot policy and the
    configuration: Machine Settings. Who may use machines and the questions waiting: Permissions. Answering an
    agent: the Agent Question window. A machine's agent policy: Machine Settings > Agents, with Show Permissions for
    This Machine. What agents did: Activity. Replays: Recordings. Connecting agent apps: Settings > Agents. Live use:
@@ -114,18 +113,18 @@ The design of 2026-11-06 defines the library, detail and windows; keeps the Dock
    snapshot pending); Resume for suspended and paused, Start for stopped and failed; Start with Basic Display as the
    Option alternate of Start for Windows on the engine; clipboard choices while running or paused; Show Agent
    Activity and Show Recordings for any machine that is not a creation; remote questions counted with local ones;
-   Open in Terminal in menus for any machine ssh reaches and in the toolbar in Show Window's place for a headless one.
+   Open in Terminal in menus for any machine ssh reaches and on the page in Show Window's place for a headless one.
 7. **One wording.** `OSMatesInterface`, linked by the app and the worker, with its own String Catalog, holds the status
    words and symbols (creating with its step and percentage, Creation Stopped, Waiting to Start, Starting, Running,
    Paused, Shutting Down, Stopped, Failed, Suspended, and the agent and microphone overlays), action titles and help,
    shared confirmations, recovery titles, sound, clipboard and outcome words, the tools profiles in one order, the
    About version, and the views both processes show ([ADR-0047](0047-library-window-and-machine-creator.md) point 2).
    Symbols render in the system's colors; no state is told by color alone. Every view of the app and the worker moves there, so `make screenshots` draws it over fixtures.
-8. **Overview and the Info inspector.** Overview is a `Form` whose sections show only with content: the last screen
-   (not for a headless machine), Status with the explanation and its recovery buttons, Agent, Connect (addresses, the
-   SSH command with Copy, Open in Terminal and VS Code, ssh by name's Turn On…), Usage while it runs, Storage in every
-   state with compaction, and Discs. The inspector has the facts that rarely change, each `LabeledContent` selectable,
-   and Machine Settings…; while the machine runs its Language & Region rows are what the guest says. A failed refresh
+8. **Overview and the Info inspector.** Overview is led by the machine's screen, with its name, state and next step, the
+   notices that need the person, Agent and Connect (addresses, the SSH command with Copy, Open in Terminal and VS Code,
+   ssh by name's Turn On…), as [ADR-0257](0257-the-machine-page-is-led-by-its-screen.md) says. The inspector has Usage
+   while it runs, Storage, Disc and the facts that rarely change, each `LabeledContent` selectable, and Machine
+   Settings…; while the machine runs its Language & Region rows are what the guest says. A failed refresh
    says "Some details may be out of date" with Try Again. The views take values, `MachineOverviewFacts`
    (`LibraryModel.overviewFacts(of:)`) and `OverviewHandlers`, so they draw off screen. ssh by name's Turn On… opens
    Settings > Command Line at its switch, and Open in VS Code shows when VS Code is installed and stays disabled while
@@ -134,8 +133,8 @@ The design of 2026-11-06 defines the library, detail and windows; keeps the Dock
    the library keeps after its run says why, and starts and takes discs as a stopped library machine does; its
    workspace's changes come out when it next shuts down, which deletes it. Start at Login is in Machine Settings > Power
    only.
-9. **A creation** shows a `Form`: system, a determinate `ProgressView` with the step, the live screen while it
-   installs, its settings and its actions; a drop on the source row takes only the needed kind.
+9. **A creation** has the same page: the live screen while it installs, its name, a determinate `ProgressView` with the
+   step, and its actions, with what it was asked for in the inspector; a drop on the page takes only the needed kind.
 10. **Snapshots view.** `ListingTable` (a SwiftUI `Table` stalled on a reversing sort): Name, Created,
     Contents (with "Disk, as after a power cut" for a crash-consistent snapshot), Origin, Size and a Keep checkbox,
     single selection, a pending row first; the inspector with the screen and the caveat; Quick Look on Space through

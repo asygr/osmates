@@ -221,7 +221,7 @@ final class LibraryUITests: UITestCase {
         app.activate()
         select(name)
 
-        app.buttons["toolbar.showWindow"].click()
+        app.buttons["overview.showWindow"].click()
 
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { UITestSupport.frontmostProcess() == worker })
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { !UITestSupport.windowsOnScreen(of: worker).isEmpty })
@@ -241,7 +241,7 @@ final class LibraryUITests: UITestCase {
         let name = try machine()
         try UITestSupport.osmates("vm", "start", name, "--wait", "agent")
         select(name)
-        let openTerminal = app.buttons["toolbar.openTerminal"]
+        let openTerminal = app.buttons["overview.openTerminal"]
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 30) { openTerminal.exists && openTerminal.isEnabled })
 
         openTerminal.click()
@@ -354,7 +354,7 @@ final class LibraryUITests: UITestCase {
         app.launch()
         let window = app.windows["library"]
         XCTAssertTrue(window.buttons["library.emptyNewMachine"].waitForExistence(timeout: 30), "the empty library")
-        XCTAssertTrue(window.staticTexts["No Machines"].exists)
+        XCTAssertTrue(window.staticTexts["Create Your First Machine"].exists)
 
         try UITestSupport.audit(app, window: window)
     }

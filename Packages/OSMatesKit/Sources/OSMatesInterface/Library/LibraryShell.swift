@@ -46,6 +46,7 @@ public struct LibraryShell<Destination: View, UpdatePending: View>: View {
         }
         .navigationTitle(title)
         .navigationSubtitle(subtitle)
+        .toolbar(removing: titlesItself ? .title : nil)
         .searchable(
             text: $search, placement: .toolbar, prompt: Text(verbatim: LibraryWords.searchPrompt(scope))
         )
@@ -75,19 +76,20 @@ public struct LibraryShell<Destination: View, UpdatePending: View>: View {
         case .remoteMac(let mac):
             RemoteMacDetail(mac: mac)
         case .noMachines:
-            ContentUnavailableView {
-                Label(LibraryWords.noMachines, systemImage: "macwindow.on.rectangle")
-            } description: {
-                Text(verbatim: LibraryWords.noMachinesDescription)
-            } actions: {
+            MessagePage(
+                symbol: "macwindow.on.rectangle", title: LibraryWords.noMachines,
+                text: LibraryWords.noMachinesDescription
+            ) {
                 Button(LibraryWords.getStarted) { handlers.getStarted() }
-                    .buttonStyle(.glassProminent)
                     .accessibilityIdentifier("library.getStarted")
                 Button(LibraryWords.newMachine) { handlers.newMachine() }
-                    .buttonStyle(.glass)
+                    .buttonStyle(.glassProminent)
                     .accessibilityIdentifier("library.emptyNewMachine")
+            } footer: {
+                Text(verbatim: LibraryWords.dropHint)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
             }
-            .controlSize(.extraLarge)
         case .noResults:
             ContentUnavailableView.search(text: search)
         case .noSelection:
@@ -143,7 +145,15 @@ public struct LibraryShell<Destination: View, UpdatePending: View>: View {
     // The destinations that have an inspector, which ⌃⌘I and the toolbar's button show and hide.
     private var hasInspector: Bool {
         switch detail {
-        case .machine(_, .overview), .destination(.permissions), .destination(.activity): true
+        case .machine(_, .overview), .creation, .destination(.permissions), .destination(.activity): true
+        default: false
+        }
+    }
+
+    // A machine's page leads with its name and state.
+    private var titlesItself: Bool {
+        switch detail {
+        case .machine(_, .overview), .creation, .noMachines: true
         default: false
         }
     }
@@ -186,15 +196,7 @@ private struct LibraryToolbarActions: ToolbarContent {
                 .help(item.action.help)
                 .accessibilityIdentifier("toolbar.\(item.action.rawValue)")
             }
-            .visibilityPriority(Self.keeps(item.action) ? .high : .low)
-        }
-    }
-
-    // What stays out of the overflow when the toolbar is narrow.
-    private static func keeps(_ action: MachineAction) -> Bool {
-        switch action {
-        case .start, .resume, .shutDown, .forceStop, .takeControl, .resumeAgent: true
-        default: false
+            .visibilityPriority(.low)
         }
     }
 }
