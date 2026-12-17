@@ -927,7 +927,8 @@ check_app_profile() {
     done
 }
 
-# osmatesd claims its own group alone and no iCloud entitlement (ADR-0260 point 21).
+# osmatesd is signed for the App ID its profile is for, and claims its own group alone and no iCloud entitlement
+# (ADR-0260 point 21).
 check_daemon_profile() {
     local program="$1/Contents/$DAEMON_PROGRAM" embedded="$1/Contents/$DAEMON_BUNDLE/Contents/embedded.provisionprofile"
     local architectures arch entitlements claims icloud
@@ -939,8 +940,11 @@ check_daemon_profile() {
     for arch in $architectures; do
         entitlements="$(entitlements_of "$program" "$arch")" && [[ -n "$entitlements" ]] ||
             die "osmatesd's $arch slice has no entitlements"
-        claims="$(jq -c --arg key "$GROUPS_ENTITLEMENT" '.[$key]' <<<"$entitlements")" ||
+        claims="$(jq -c '.["com.apple.application-identifier"]' <<<"$entitlements")" ||
             die "osmatesd's $arch slice has entitlements jq cannot read"
+        [[ "$claims" == "\"$TEAM.$DAEMON_ID\"" ]] ||
+            die "osmatesd's $arch slice claims com.apple.application-identifier $claims, not \"$TEAM.$DAEMON_ID\""
+        claims="$(jq -c --arg key "$GROUPS_ENTITLEMENT" '.[$key]' <<<"$entitlements")"
         [[ "$claims" == "$DAEMON_GROUPS" ]] ||
             die "osmatesd's $arch slice claims $GROUPS_ENTITLEMENT $claims, not $DAEMON_GROUPS"
         icloud="$(jq -r 'keys[] | select(startswith("com.apple.developer.icloud")

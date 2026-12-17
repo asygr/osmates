@@ -927,12 +927,13 @@ signed_worker="$signed_app/Helpers/OSMatesWorker.app/Contents"
 signed_daemon="$signed_app/Helpers/osmatesd.app/Contents"
 mkdir -p "$signed_app/MacOS" "$signed_worker/MacOS" "$signed_daemon/MacOS"
 echo '{"com.apple.security.hardened-process": true}' >"$WORK/app.json"
-# daemon_claims [more entitlements, JSON]: osmatesd's group and Enhanced Security's.
+# daemon_claims [more entitlements, JSON]: osmatesd's App ID, its group and Enhanced Security's.
 daemon_claims() {
     local more="${1:-}"
     [[ -n "$more" ]] || more='{}'
-    jq -n --argjson groups "$daemon_groups" --argjson more "$more" \
-        '{"keychain-access-groups": $groups, "com.apple.security.hardened-process": true} + $more' >"$WORK/daemon.json"
+    jq -n --arg id "D7HJ5TFYCU.$DAEMON_ID" --argjson groups "$daemon_groups" --argjson more "$more" \
+        '{"com.apple.application-identifier": $id, "keychain-access-groups": $groups,
+        "com.apple.security.hardened-process": true} + $more' >"$WORK/daemon.json"
 }
 daemon_claims
 cp "$WORK/profiles/$DAEMON_UUID.provisionprofile" "$signed_daemon/embedded.provisionprofile"
@@ -960,14 +961,22 @@ refuses "OSMates App.app/Contents/embedded.provisionprofile is a provisioning pr
 rm "$signed_launcher/embedded.provisionprofile"
 takes "" beta exported
 
-# osmatesd embeds the installed profile and claims its own group alone, with no iCloud entitlement, on every release
-# (ADR-0260 point 21).
+# osmatesd embeds the installed profile, is signed for its App ID and claims its own group alone, with no iCloud
+# entitlement, on every release (ADR-0260 point 21).
 rm "$signed_daemon/embedded.provisionprofile"
 refuses "osmatesd has no embedded.provisionprofile, so macOS would not launch it with keychain-access-groups" "" beta \
     exported
 cp "$WORK/profiles/$WORKER_UUID.provisionprofile" "$signed_daemon/embedded.provisionprofile"
 refuses "osmatesd's embedded.provisionprofile is not the installed OSMates Daemon Developer ID" "" beta exported
 cp "$WORK/profiles/$DAEMON_UUID.provisionprofile" "$signed_daemon/embedded.provisionprofile"
+for id in null '"D7HJ5TFYCU.com.osmates.OSMates"' '"D7HJ5TFYCU.com.osmates.OSMates.Worker"' \
+    '"ABCDE12345.com.osmates.OSMates.Daemon"' '"D7HJ5TFYCU.*"'; do
+    daemon_claims "{\"com.apple.application-identifier\": $id}"
+    refuses "osmatesd's arm64 slice claims com.apple.application-identifier $id, not \"D7HJ5TFYCU.$DAEMON_ID\"" "" \
+        beta exported
+done
+daemon_claims
+takes "" beta exported
 for groups in null '["D7HJ5TFYCU.com.osmates.OSMates"]' '["D7HJ5TFYCU.*"]' \
     "$(jq -c '. + ["D7HJ5TFYCU.com.osmates.OSMates.Worker"]' <<<"$daemon_groups")"; do
     daemon_claims "{\"keychain-access-groups\": $groups}"
