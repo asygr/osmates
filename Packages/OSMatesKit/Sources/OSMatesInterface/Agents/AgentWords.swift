@@ -116,7 +116,7 @@ public enum AgentWords {
     // Any copy with a folder of the Mac: the folder's name in the choice, its whole path in the line under it. A folder
     // it may write to is one it may read from.
     public static func copies(_ direction: CopyQuestion.Direction, in folder: String) -> String {
-        let name = GuestText.escaped(shortened((folder as NSString).lastPathComponent))
+        let name = shortened(GuestText.escaped((folder as NSString).lastPathComponent))
         return direction == .toGuest
             ? String(localized: "Any copy from \(name)", bundle: .module)
             : String(localized: "Any copy into \(name)", bundle: .module)

@@ -170,7 +170,7 @@ public final class RecordingModel {
     public func poster() async -> (data: Data, width: Int, height: Int)? {
         var query = RecordingIndexQuery(id: id)
         var last: (line: RecordingIndexLine, folder: URL)?
-        for _ in 0..<Self.posterPages {
+        while true {
             guard let page = try? await recordings.recordingIndex(query) else { return nil }
             let screen = await Task.detached {
                 page.lines.lazy.reversed().compactMap { try? RecordingIndexLine.parse($0) }.first { $0.type == .screen }
@@ -178,7 +178,7 @@ public final class RecordingModel {
             if let screen {
                 last = (screen, page.folder)
             }
-            guard let next = page.next else { break }
+            guard let next = page.next, next > query.after else { break }
             query.after = next
         }
         guard let last, let width = last.line.width, let height = last.line.height else { return nil }
@@ -187,9 +187,6 @@ public final class RecordingModel {
             (try? reader.screen(last.line, in: last.folder)).map { ($0, width, height) }
         }.value
     }
-
-    // A recording rolls at 10,000 calls; past this many pages, the last screen read is the picture.
-    private static let posterPages = 12
 
     // Read and hashed off the main actor.
     public func screen(of step: Step) async -> ScreenState? {

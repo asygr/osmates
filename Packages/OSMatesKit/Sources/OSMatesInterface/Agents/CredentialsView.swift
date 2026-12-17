@@ -337,7 +337,9 @@ private struct CredentialRow: View {
 
     private var value: String {
         let held = holders.map { "\($0.machines), \($0.summary)" }
-        return (credential.uses.map(CredentialWords.use) + (held.isEmpty ? [CredentialWords.notGranted] : held))
+        return
+            ([CredentialWords.line(of: credential)] + credential.uses.map(CredentialWords.use)
+            + (held.isEmpty ? [CredentialWords.notGranted] : held))
             .joined(separator: ", ")
     }
 
