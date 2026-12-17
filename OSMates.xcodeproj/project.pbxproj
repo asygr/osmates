@@ -52,7 +52,7 @@
 		1B000000000000000000024A /* OSMatesSeamlessWire in Frameworks */ = {isa = PBXBuildFile; productRef = 1A000000000000000000024A /* OSMatesSeamlessWire */; };
 		1B000000000000000000024C /* OSMatesSeamlessHost in Frameworks */ = {isa = PBXBuildFile; productRef = 1A000000000000000000024C /* OSMatesSeamlessHost */; };
 		1B000000000000000000024D /* OSMatesSeamlessWire in Frameworks */ = {isa = PBXBuildFile; productRef = 1A000000000000000000024D /* OSMatesSeamlessWire */; };
-		1C0000000000000000000001 /* osmatesd in Embed Helpers */ = {isa = PBXBuildFile; fileRef = 0E0000000000000000000031 /* osmatesd */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		1C0000000000000000000001 /* osmatesd.app in Embed Helpers */ = {isa = PBXBuildFile; fileRef = 0E0000000000000000000031 /* osmatesd.app */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		1C0000000000000000000002 /* osmates in Embed Helpers */ = {isa = PBXBuildFile; fileRef = 0F0000000000000000000031 /* osmates */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		1C0000000000000000000003 /* OSMatesWorker.app in Embed Helpers */ = {isa = PBXBuildFile; fileRef = 0D0000000000000000000031 /* OSMatesWorker.app */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		1C0000000000000000000004 /* osmates-remoted in Embed Helpers */ = {isa = PBXBuildFile; fileRef = 120000000000000000000031 /* osmates-remoted */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
@@ -142,7 +142,7 @@
 			dstPath = Contents/Helpers;
 			dstSubfolderSpec = 1;
 			files = (
-				1C0000000000000000000001 /* osmatesd in Embed Helpers */,
+				1C0000000000000000000001 /* osmatesd.app in Embed Helpers */,
 				1C0000000000000000000002 /* osmates in Embed Helpers */,
 				1C0000000000000000000003 /* OSMatesWorker.app in Embed Helpers */,
 				1C0000000000000000000004 /* osmates-remoted in Embed Helpers */,
@@ -184,7 +184,7 @@
 		0A000000000000000000000E /* UITests.xctestplan */ = {isa = PBXFileReference; lastKnownFileType = text; path = UITests.xctestplan; sourceTree = "<group>"; };
 		0C0000000000000000000031 /* OSMates.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OSMates.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		0D0000000000000000000031 /* OSMatesWorker.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OSMatesWorker.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		0E0000000000000000000031 /* osmatesd */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = osmatesd; sourceTree = BUILT_PRODUCTS_DIR; };
+		0E0000000000000000000031 /* osmatesd.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = osmatesd.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		0F0000000000000000000031 /* osmates */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = osmates; sourceTree = BUILT_PRODUCTS_DIR; };
 		100000000000000000000031 /* OSMatesUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OSMatesUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		110000000000000000000031 /* osmates-sbom */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = "osmates-sbom"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -220,6 +220,14 @@
 				Info.plist,
 			);
 			target = 140000000000000000000001 /* OSMatesAppLauncher */;
+		};
+		0B0000000000000000000016 /* Exceptions for "OSMatesDaemon" folder in "OSMatesDaemon" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				com.osmates.OSMates.Daemon.plist,
+				com.osmates.OSMates.Login.plist,
+			);
+			target = 0E0000000000000000000001 /* OSMatesDaemon */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -261,6 +269,7 @@
 		0B0000000000000000000003 /* OSMatesDaemon */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
+				0B0000000000000000000016 /* Exceptions for "OSMatesDaemon" folder in "OSMatesDaemon" target */,
 				0B0000000000000000000011 /* Exceptions for "OSMatesDaemon" folder in "Embed LaunchAgents" phase from "OSMates" target */,
 			);
 			path = OSMatesDaemon;
@@ -433,7 +442,7 @@
 			children = (
 				0C0000000000000000000031 /* OSMates.app */,
 				0D0000000000000000000031 /* OSMatesWorker.app */,
-				0E0000000000000000000031 /* osmatesd */,
+				0E0000000000000000000031 /* osmatesd.app */,
 				0F0000000000000000000031 /* osmates */,
 				100000000000000000000031 /* OSMatesUITests.xctest */,
 				110000000000000000000031 /* osmates-sbom */,
@@ -586,8 +595,8 @@
 				1A0000000000000000000131 /* OSMatesEdition */,
 			);
 			productName = osmatesd;
-			productReference = 0E0000000000000000000031 /* osmatesd */;
-			productType = "com.apple.product-type.tool";
+			productReference = 0E0000000000000000000031 /* osmatesd.app */;
+			productType = "com.apple.product-type.application";
 		};
 		0F0000000000000000000001 /* OSMatesCLI */ = {
 			isa = PBXNativeTarget;
@@ -1241,12 +1250,14 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = OSMatesDaemon/OSMatesDaemon.entitlements;
-				CREATE_INFOPLIST_SECTION_IN_BINARY = YES;
+				ENABLE_DEBUG_DYLIB = NO;
 				ENABLE_ENHANCED_SECURITY = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSBackgroundOnly = YES;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "$(OSMATES_COPYRIGHT)";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
-					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.osmates.OSMates.Daemon;
 				PRODUCT_MODULE_NAME = OSMatesDaemon;
@@ -1260,12 +1271,14 @@
 			buildSettings = {
 				ARCHS = arm64e;
 				CODE_SIGN_ENTITLEMENTS = OSMatesDaemon/OSMatesDaemon.entitlements;
-				CREATE_INFOPLIST_SECTION_IN_BINARY = YES;
+				ENABLE_DEBUG_DYLIB = NO;
 				ENABLE_ENHANCED_SECURITY = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSBackgroundOnly = YES;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "$(OSMATES_COPYRIGHT)";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
-					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.osmates.OSMates.Daemon;
 				PRODUCT_MODULE_NAME = OSMatesDaemon;

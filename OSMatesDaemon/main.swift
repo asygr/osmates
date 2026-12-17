@@ -40,14 +40,16 @@ if CommandLine.arguments.dropFirst().first == MachineImportReader.argument {
     exit(MachineImportReader.answer(Array(CommandLine.arguments.dropFirst(2))))
 }
 
-// The daemon runs from OSMates.app/Contents/Helpers, next to the worker app.
-guard let executable = Bundle.main.executableURL?.resolvingSymlinksInPath() else {
+// The daemon runs from its own bundle in OSMates.app/Contents/Helpers, beside the worker's (ADR-0260 point 21).
+guard let executableURL = Bundle.main.executableURL else {
     logger.fault("osmatesd cannot locate its own executable")
     exit(EXIT_FAILURE)
 }
+let layout = DaemonLayout(executable: executableURL)
+let executable = layout.executable
 // The OSMates.app osmatesd runs from asks the person (ADR-0077) and holds its build; one replaced before osmatesd read
 // it starts nothing and answers restarting (ADR-0093 points 1 and 5).
-let application = AppSignature.launchPath(executable: executable)
+let application = layout.application
 let installed = AppSignature(launchPath: application)
 
 // The login job, which launchd runs each time it loads it: once per login session it asks osmatesd to start the
@@ -77,10 +79,10 @@ let gate = UpdateGate(check: { await installed.isReplaced() })
 if installed.own == .replaced {
     logger.notice("osmatesd's bundle was replaced before it started; it answers restarting")
 }
-let workerApplication = executable.deletingLastPathComponent().appending(path: "OSMatesWorker.app")
+let workerApplication = layout.workerApplication
 // A build without the agents or Windows' drivers still makes machines; they just lack them (ADR-0016, ADR-0028,
 // ADR-0030, ADR-0042, ADR-0043). GuestAgents.json names the agents (ADR-0040).
-let resources = executable.deletingLastPathComponent().deletingLastPathComponent().appending(path: "Resources")
+let resources = layout.resources
 var guestAgents: [GuestOperatingSystem: URL] = [:]
 do {
     for entry in try GuestAgentPackages.manifest(in: resources).agents {
@@ -155,7 +157,7 @@ let hostNetwork = SystemHostNetwork()
     let uplink: @Sendable () -> NetworkUplink = { hostNetwork.uplink() }
 #endif
 let networks = VmnetNetworkProvider(uplink: uplink)
-// ssh runs the CLI beside osmatesd as its ProxyCommand, with OSMates' file, which avoids the names the person's own
+// ssh runs the app's CLI as its ProxyCommand, with OSMates' file, which avoids the names the person's own
 // configuration and this Mac use (ADR-0056).
 let sshConfiguration = SSHConfigEditor.defaultIncludedFile
 // Debug defaults simulate a disk space shortfall without filling a disk (ADR-0104).
@@ -221,7 +223,7 @@ let library = MachineLibrary(
     macAccountPolicy: SystemMacAccountPolicy(),
     host: host,
     defaultUser: GuestUserName.suggested(from: NSUserName()),
-    sshCommand: executable.deletingLastPathComponent().appending(path: "osmates"),
+    sshCommand: layout.commandLineTool,
     personSSH: SSHUserConfiguration(
         home: FileManager.default.homeDirectoryForCurrentUser, excluding: sshConfiguration),
     macName: LocalHostName.current(),
@@ -577,11 +579,11 @@ Task { await teamReports.connect(teamReportInputs) }
 let loginStarts = LoginStarts(
     supervisor: supervisor, library: library, host: host, gate: gate, afterStartup: { await startup.value })
 Task { await automaticSnapshots.run() }
-// Each Windows app of a machine gets a launcher in ~/Applications/OSMates, from the template beside osmatesd, which
-// osmatesd signs ad hoc and knows by its code directory hash (ADR-0249 points 12 and 13).
+// Each Windows app of a machine gets a launcher in ~/Applications/OSMates, from the template in the app's Helpers,
+// which osmatesd signs ad hoc and knows by its code directory hash (ADR-0249 points 12 and 13).
 let launcherLogger = Logger(subsystem: "com.osmates.OSMates", category: "launchers")
 let launchers = Launchers(
-    files: LauncherStore.installed(helpers: executable.deletingLastPathComponent(), application: application),
+    files: LauncherStore.installed(helpers: layout.helpers, application: application),
     machines: LibraryLauncherMachines(library: library), build: installed.own.signature,
     log: { launcherLogger.notice("\($0, privacy: .public)") })
 Task { await supervisor.keepLaunchers(with: launchers) }

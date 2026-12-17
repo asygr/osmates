@@ -20,15 +20,15 @@ public struct AppSignature: InstalledApp {
         own = Self.ownBuild(launchedFrom: launchPath)
     }
 
-    // osmatesd and osmates are OSMates.app/Contents/Helpers/<executable>, links resolved.
+    // osmates and osmates-remoted are OSMates.app/Contents/Helpers/<executable>, links resolved.
     public static func launchPath(executable: URL) -> URL {
         executable.resolvingSymlinksInPath().deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
     }
 
-    // The worker is OSMates.app/Contents/Helpers/OSMatesWorker.app.
-    public static func launchPath(workerBundle: URL) -> URL {
-        workerBundle.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    // The worker and osmatesd are bundles in OSMates.app/Contents/Helpers (ADR-0260 point 21).
+    public static func launchPath(helperBundle: URL) -> URL {
+        helperBundle.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     }
 
     // The app at the path, then this process's code under it and valid, then the app again: a swap between the reads

@@ -8,9 +8,8 @@ import Testing
         "OSMatesDaemon/com.osmates.OSMates.Daemon.plist", "OSMatesDaemon/com.osmates.OSMates.Login.plist",
         "OSMatesRemoteHelper/com.osmates.OSMates.Remote.plist",
     ]
-    static let programs = [
-        "osmatesd": "com.osmates.OSMates.Daemon", "osmates-remoted": "com.osmates.OSMates.Remote",
-    ]
+    static let daemon = "osmatesd.app/Contents/MacOS/osmatesd"
+    static let programs = [daemon: "com.osmates.OSMates.Daemon", "osmates-remoted": "com.osmates.OSMates.Remote"]
 
     // The repository's property lists in a release folder's app, and a small program for each, signed ad hoc.
     static func app(signing identifiers: [String: String] = programs, leavingOut agent: String? = nil) throws -> URL {
@@ -27,6 +26,8 @@ import Testing
         }
         for (name, identifier) in identifiers {
             let program = helpers.appending(path: name)
+            try FileManager.default.createDirectory(
+                at: program.deletingLastPathComponent(), withIntermediateDirectories: true)
             try FileManager.default.copyItem(at: URL(filePath: "/usr/bin/true"), to: program)
             let codesign = Process()
             codesign.executableURL = URL(filePath: "/usr/bin/codesign")
@@ -63,7 +64,9 @@ import Testing
 
     // An agent that names another Label or BundleProgram than the bootstrap's, though each program is there.
     @Test func refusesAnAgentThatNamesAnotherLabelOrProgram() throws {
-        for (key, value) in [("BundleProgram", "Contents/Helpers/osmatesd"), ("Label", "com.osmates.OSMates.Login")] {
+        for (key, value) in [
+            ("BundleProgram", "Contents/Helpers/\(Self.daemon)"), ("Label", "com.osmates.OSMates.Login"),
+        ] {
             let folder = try Self.app()
             defer { try? FileManager.default.removeItem(at: folder) }
             let plist = folder.appending(
@@ -82,8 +85,41 @@ import Testing
         }
     }
 
+    // osmatesd's agents name its program in its bundle, which carries its profile; the earlier path is no program of
+    // the app's (ADR-0260 point 21).
+    @Test func refusesAnAgentThatNamesOsmatesdsEarlierProgram() throws {
+        let folder = try Self.app()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let plist = folder.appending(path: "OSMates.app/Contents/Library/LaunchAgents/com.osmates.OSMates.Daemon.plist")
+        var agent = try #require(
+            try PropertyListSerialization.propertyList(from: Data(contentsOf: plist), format: nil) as? [String: Any])
+        agent["BundleProgram"] = "Contents/Helpers/osmatesd"
+        try PropertyListSerialization.data(fromPropertyList: agent, format: .xml, options: 0).write(to: plist)
+        let outcome = try Self.check(folder)
+        #expect(outcome.status == 1, "\(outcome.error)")
+        #expect(
+            outcome.error.contains(
+                "com.osmates.OSMates.Daemon.plist's BundleProgram is 'Contents/Helpers/osmatesd', not"
+                    + " 'Contents/Helpers/\(Self.daemon)'"),
+            "\(outcome.error)")
+    }
+
+    // A release whose osmatesd is the bare program of earlier releases, outside its bundle.
+    @Test func refusesAnOsmatesdOutsideItsBundle() throws {
+        let folder = try Self.app(signing: [
+            "osmatesd": "com.osmates.OSMates.Daemon", "osmates-remoted": "com.osmates.OSMates.Remote",
+        ])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let outcome = try Self.check(folder)
+        #expect(outcome.status == 1, "\(outcome.error)")
+        #expect(
+            outcome.error.contains(
+                "com.osmates.OSMates.Daemon.plist names Contents/Helpers/\(Self.daemon), which the app does not carry"),
+            "\(outcome.error)")
+    }
+
     @Test func refusesAnAgentWhoseProgramIsMissing() throws {
-        let folder = try Self.app(signing: ["osmatesd": "com.osmates.OSMates.Daemon"])
+        let folder = try Self.app(signing: [Self.daemon: "com.osmates.OSMates.Daemon"])
         defer { try? FileManager.default.removeItem(at: folder) }
         let outcome = try Self.check(folder)
         #expect(outcome.status == 1, "\(outcome.error)")
@@ -95,7 +131,7 @@ import Testing
 
     @Test func refusesAHelperSignedAsAnotherProgram() throws {
         let folder = try Self.app(
-            signing: ["osmatesd": "com.osmates.OSMates.Daemon", "osmates-remoted": "com.osmates.OSMates.Daemon"])
+            signing: [Self.daemon: "com.osmates.OSMates.Daemon", "osmates-remoted": "com.osmates.OSMates.Daemon"])
         defer { try? FileManager.default.removeItem(at: folder) }
         let outcome = try Self.check(folder)
         #expect(outcome.status == 1, "\(outcome.error)")

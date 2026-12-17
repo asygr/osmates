@@ -29,6 +29,9 @@ SPARKLE_PUBLIC_ED_KEY=7aqOmDERrZqATEAhDdw0Y4jaxlfOCNY+agqU/E28h1E=
 WORKER_PROFILE="OSMates Worker Developer ID"
 WORKER_ID=com.osmates.OSMates.Worker
 USB_ENTITLEMENT=com.apple.developer.accessory-access.usb
+# osmatesd is an app of its own, which can carry a provisioning profile (ADR-0260 point 21).
+DAEMON_BUNDLE=Helpers/osmatesd.app
+DAEMON_PROGRAM=$DAEMON_BUNDLE/Contents/MacOS/osmatesd
 # The template osmatesd copies into a launcher for each of a guest's apps, signing the copy ad hoc with the template's
 # entitlements (ADR-0249 point 12).
 LAUNCHER_TEMPLATE="Helpers/OSMates App.app"
@@ -68,10 +71,11 @@ ENHANCED_SECURITY='{
 # The six programs, their slices and the rpaths they find the shared framework by, in order. The helpers run arm64e
 # alone, with pointer authentication; the app and the worker load Sparkle's and the renderer's libraries, which are
 # arm64 alone (ADR-0181, ADR-0220). The launcher template builds arm64 alone and has no rpath: its copies run outside
-# the app, so it loads no shared framework (ADR-0249).
+# the app, so it loads no shared framework (ADR-0249). osmatesd finds it from its bundle as the worker does (ADR-0260
+# point 21).
 PROGRAMS=(
     "MacOS/OSMates|arm64|@executable_path/../Frameworks"
-    "Helpers/osmatesd|arm64e|@executable_path/../Frameworks"
+    "$DAEMON_PROGRAM|arm64e|@executable_path/../../../../Frameworks"
     "Helpers/osmates|arm64e|@executable_path/../Frameworks"
     "Helpers/osmates-remoted|arm64e|@executable_path/../Frameworks"
     "Helpers/OSMatesWorker.app/Contents/MacOS/OSMatesWorker|arm64|@executable_path/../Frameworks @executable_path/../../../../Frameworks"
@@ -614,7 +618,7 @@ check_channel() {
 # Xcode caches a manifest by its text, so check osmatesd's 10OSMatesPro symbols; only Debug reads TestEdition,
 # TestAccount and TestMacOSVersion.
 check_edition_reach() {
-    local app="$1" daemon="$1/Contents/Helpers/osmatesd" file default carries=no declares=no
+    local app="$1" daemon="$1/Contents/$DAEMON_PROGRAM" file default carries=no declares=no
     local document="$1/Contents/Resources/Acknowledgments/OSMates.spdx.json"
     if official_app && ! grep -q 10OSMatesPro "$daemon"; then
         die "osmatesd does not carry OSMatesPro: Xcode built from a manifest it had read without the private package." \
@@ -963,7 +967,7 @@ check_reports_reach() {
     local app="$1" file
     grep -q 14OSMatesReports "$app/Contents/MacOS/OSMates" ||
         die "OSMates does not carry OSMatesReports, so its absence elsewhere proves nothing"
-    for file in "$app/Contents/Helpers/osmatesd" "$app/Contents/Helpers/osmates" \
+    for file in "$app/Contents/$DAEMON_PROGRAM" "$app/Contents/Helpers/osmates" \
         "$app/Contents/Helpers/osmates-remoted" "$app/Contents/Helpers/OSMatesWorker.app/Contents/MacOS/OSMatesWorker" \
         "$app/Contents/$LAUNCHER_PROGRAM" "$app/$CORE"; do
         if grep -q 14OSMatesReports "$file"; then
@@ -977,7 +981,7 @@ check_remote_reach() {
     local app="$1" helper="$1/Contents/Helpers/osmates-remoted" file
     grep -q 7NIOCore "$helper" || die "osmates-remoted does not carry NIOCore, so its absence elsewhere proves nothing"
     grep -q 4X509 "$helper" || die "osmates-remoted does not carry X509, so its absence elsewhere proves nothing"
-    for file in "$app/Contents/MacOS/OSMates" "$app/Contents/Helpers/osmatesd" "$app/Contents/Helpers/osmates" \
+    for file in "$app/Contents/MacOS/OSMates" "$app/Contents/$DAEMON_PROGRAM" "$app/Contents/Helpers/osmates" \
         "$app/Contents/Helpers/OSMatesWorker.app/Contents/MacOS/OSMatesWorker" "$app/Contents/$LAUNCHER_PROGRAM" \
         "$app/$CORE"; do
         if grep -q -e 7NIOCore -e 8NIOHTTP1 -e 12NIOWebSocket -e 20NIOTransportServices "$file"; then
@@ -993,8 +997,8 @@ check_remote_reach() {
         fi
     done
     # Debug builds alone read the test defaults that give the helper's dials a second identity (ADR-0151).
-    for file in "$helper" "$app/Contents/MacOS/OSMates" "$app/Contents/Helpers/osmatesd" "$app/Contents/Helpers/osmates" \
-        "$app/$CORE"; do
+    for file in "$helper" "$app/Contents/MacOS/OSMates" "$app/Contents/$DAEMON_PROGRAM" \
+        "$app/Contents/Helpers/osmates" "$app/$CORE"; do
         if grep -q OSMATES_REMOTE_TEST_ "$file"; then
             die "$file carries OSMATES_REMOTE_TEST_ defaults, which only a Debug build reads (ADR-0151)"
         fi
@@ -1005,7 +1009,7 @@ check_remote_reach() {
 # channel (ADR-0249 point 16).
 check_debug_switches() {
     local app="$1" file name
-    for file in "$app/Contents/MacOS/OSMates" "$app/Contents/Helpers/osmatesd" "$app/Contents/Helpers/osmates" \
+    for file in "$app/Contents/MacOS/OSMates" "$app/Contents/$DAEMON_PROGRAM" "$app/Contents/Helpers/osmates" \
         "$app/Contents/Helpers/osmates-remoted" "$app/Contents/Helpers/OSMatesWorker.app/Contents/MacOS/OSMatesWorker" \
         "$app/Contents/$LAUNCHER_PROGRAM" "$app/$CORE"; do
         for name in DeveloperSecureBoot AppsOnlyCheck; do

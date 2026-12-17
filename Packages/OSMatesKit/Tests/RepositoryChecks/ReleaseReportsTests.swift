@@ -5,7 +5,7 @@ import Testing
 @Suite(.timeLimit(.minutes(1))) struct ReleaseReportsTests {
     // The five programs, then the framework they all load, whose modules are in every process (ADR-0220).
     static let programs = [
-        "OSMates.app/Contents/MacOS/OSMates", "OSMates.app/Contents/Helpers/osmatesd",
+        "OSMates.app/Contents/MacOS/OSMates", "OSMates.app/Contents/Helpers/osmatesd.app/Contents/MacOS/osmatesd",
         "OSMates.app/Contents/Helpers/osmates", "OSMates.app/Contents/Helpers/osmates-remoted",
         "OSMates.app/Contents/Helpers/OSMatesWorker.app/Contents/MacOS/OSMatesWorker",
         "OSMates.app/Contents/Frameworks/OSMatesCore.framework/Versions/A/OSMatesCore",

@@ -37,8 +37,8 @@ public struct LauncherStore: LauncherFiles {
         self.codesign = codesign
     }
 
-    // osmatesd's: the template in its Helpers folder, OSMates' icon from its app, LaunchServices, and NSWorkspace,
-    // which opens a launcher without activating it.
+    // osmatesd's: the template in its app's Helpers folder, OSMates' icon from that app, LaunchServices, and
+    // NSWorkspace, which opens a launcher without activating it.
     public static func installed(helpers: URL, application: URL) -> LauncherStore {
         let icon = NSWorkspace.shared.icon(forFile: application.path(percentEncoded: false))
         var rect = CGRect(x: 0, y: 0, width: 512, height: 512)

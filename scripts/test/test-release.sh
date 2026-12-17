@@ -307,7 +307,8 @@ done
 printf '%s\n' "$manifest_modules" OSMatesDomain/Machine.swift >"$WORK/shared/core.strings"
 program app arm64 @executable_path/../Frameworks
 echo @rpath/Sparkle.framework/Versions/B/Sparkle >>"$WORK/shared/app.arm64.libraries"
-for role in daemon cli remote; do
+program daemon arm64e @executable_path/../../../../Frameworks
+for role in cli remote; do
     program "$role" arm64e @executable_path/../Frameworks
 done
 program worker arm64 @executable_path/../Frameworks @executable_path/../../../../Frameworks
@@ -336,11 +337,18 @@ rm "$WORK/shared/core.arm64.json"
 program worker arm64 @executable_path/../Frameworks
 refuses "OSMatesWorker's rpaths are @executable_path/../Frameworks, not" "" "" shared_of
 program worker arm64 @executable_path/../Frameworks @executable_path/../../../../Frameworks
-program daemon arm64e @executable_path/../Frameworks /Users/jane/OSMates/.build/xcode/Build/Products/Debug/PackageFrameworks
-refuses "Helpers/osmatesd's rpaths are @executable_path/../Frameworks /Users/jane/" "" "" shared_of
+daemon_program=Helpers/osmatesd.app/Contents/MacOS/osmatesd
+program daemon arm64e @executable_path/../../../../Frameworks \
+    /Users/jane/OSMates/.build/xcode/Build/Products/Debug/PackageFrameworks
+refuses "$daemon_program's rpaths are @executable_path/../../../../Frameworks /Users/jane/" "" "" shared_of
 program daemon arm64e
-refuses "Helpers/osmatesd's rpaths are none, not @executable_path/../Frameworks" "" "" shared_of
+refuses "$daemon_program's rpaths are none, not @executable_path/../../../../Frameworks" "" "" shared_of
+# The rpath osmatesd had outside its bundle finds no framework from it (ADR-0260 point 21).
 program daemon arm64e @executable_path/../Frameworks
+refuses "$daemon_program's rpaths are @executable_path/../Frameworks, not @executable_path/../../../../Frameworks" \
+    "" "" shared_of
+program daemon arm64e @executable_path/../../../../Frameworks
+takes "" "" shared_of
 sed -i '' '/OSMatesCore/d' "$WORK/shared/cli.arm64e.libraries"
 refuses "Helpers/osmates does not load @rpath/OSMatesCore.framework" "" "" shared_of
 program cli arm64e @executable_path/../Frameworks
@@ -401,7 +409,8 @@ floor="$(sed -n 's/^MACOSX_DEPLOYMENT_TARGET *= *//p' "$ROOT/Configs/Shared.xcco
 minimum="$WORK/Minimum.app"
 minimum_of() {
     host_programs_of() {
-        printf '%s\n' "$1/Contents/Helpers/osmatesd" "$1/Contents/Helpers/OSMatesWorker.app/Contents/MacOS/OSMatesWorker" \
+        printf '%s\n' "$1/Contents/Helpers/osmatesd.app/Contents/MacOS/osmatesd" \
+            "$1/Contents/Helpers/OSMatesWorker.app/Contents/MacOS/OSMatesWorker" \
             "$1/Contents/Helpers/OSMates App.app/Contents/MacOS/OSMates App" \
             "$1/Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle"
     }
@@ -411,7 +420,8 @@ minimum_of() {
     check_minimum_macos "$minimum"
 }
 floor_in() {
-    for plist in "$minimum/Contents/Info.plist" "$minimum/Contents/Helpers/OSMatesWorker.app/Contents/Info.plist" \
+    for plist in "$minimum/Contents/Info.plist" "$minimum/Contents/Helpers/osmatesd.app/Contents/Info.plist" \
+        "$minimum/Contents/Helpers/OSMatesWorker.app/Contents/Info.plist" \
         "$minimum/Contents/Helpers/OSMatesWorker.app/Contents/Helpers/RenderServer.app/Contents/Info.plist" \
         "$minimum/Contents/Helpers/OSMates App.app/Contents/Info.plist"; do
         mkdir -p "$(dirname "$plist")"
@@ -437,8 +447,12 @@ echo arm64 >"$WORK/minimum/OSMates App.archs"
 echo "LC_LOAD_DYLIB /usr/lib/libSystem.B.dylib" >"$WORK/minimum/OSMates App.loads"
 takes "" "" minimum_of
 printf '%s\n' "$floor" 27.0 >"$WORK/minimum/osmatesd.minos"
-refuses "Contents/Helpers/osmatesd needs macOS 27.0, a later macOS than the floor, $floor" "" "" minimum_of
+refuses "Contents/Helpers/osmatesd.app/Contents/MacOS/osmatesd needs macOS 27.0, a later macOS than the floor, $floor" \
+    "" "" minimum_of
 printf '%s\n' "$floor" "$floor" >"$WORK/minimum/osmatesd.minos"
+plutil -replace LSMinimumSystemVersion -string 27.0 "$minimum/Contents/Helpers/osmatesd.app/Contents/Info.plist"
+refuses "osmatesd.app/Contents/Info.plist's LSMinimumSystemVersion is '27.0', not '$floor'" "" "" minimum_of
+floor_in "$floor"
 echo "x86_64 arm64" >"$WORK/minimum/OSMatesWorker.archs"
 refuses "OSMatesWorker has an x86_64 slice" "" "" minimum_of
 echo arm64 >"$WORK/minimum/OSMatesWorker.archs"
@@ -1145,13 +1159,15 @@ reach_of() {
 reach="$WORK/Reach.app"
 spdx="$reach/Contents/Resources/Acknowledgments/OSMates.spdx.json"
 reach_core="$reach/Contents/Frameworks/OSMatesCore.framework/Versions/A/OSMatesCore"
+reach_daemon="$reach/Contents/Helpers/osmatesd.app/Contents/MacOS/osmatesd"
 mkdir -p "$reach/Contents/MacOS" "$reach/Contents/Helpers/OSMatesWorker.app/Contents/MacOS" \
-    "$reach/Contents/Helpers/OSMates App.app/Contents/MacOS" "$(dirname "$spdx")" "$(dirname "$reach_core")"
+    "$reach/Contents/Helpers/OSMates App.app/Contents/MacOS" "$(dirname "$spdx")" "$(dirname "$reach_core")" \
+    "$(dirname "$reach_daemon")"
 for file in MacOS/OSMates Helpers/osmates Helpers/osmates-remoted Helpers/OSMatesWorker.app/Contents/MacOS/OSMatesWorker \
     "Helpers/OSMates App.app/Contents/MacOS/OSMates App" Frameworks/OSMatesCore.framework/Versions/A/OSMatesCore; do
     echo program >"$reach/Contents/$file"
 done
-echo osmatesd >"$reach/Contents/Helpers/osmatesd"
+echo osmatesd >"$reach_daemon"
 echo '{"licenseDeclared": "MIT"}' >"$spdx"
 refuses "osmatesd does not carry OSMatesPro" "" "" reach_of 1.0.0 "$from_source"
 refuses "osmatesd does not carry OSMatesPro" "$DOWNLOADS" beta reach_of 1.2.0 "$from_source"
@@ -1160,7 +1176,7 @@ takes "$DOWNLOADS" beta reach_of 0.4.0 "$from_source"
 echo '{"licenseDeclared": "MIT AND LicenseRef-OSMates-License-Agreement"}' >"$spdx"
 refuses "declares the license agreement, but osmatesd does not carry" "$DOWNLOADS" beta \
     reach_of 0.4.0 "$from_source"
-echo '$s10OSMatesPro0B7EditionV' >"$reach/Contents/Helpers/osmatesd"
+echo '$s10OSMatesPro0B7EditionV' >"$reach_daemon"
 takes "" "" reach_of 1.0.0 "$official"
 takes "$DOWNLOADS" beta reach_of 1.2.0 "$official"
 takes "$DOWNLOADS" beta reach_of 0.4.0 "$official"
@@ -1180,21 +1196,21 @@ refuses "OSMatesCore carries OSMatesPro" "" "" reach_of 1.0.0 "$official"
 echo TestAccount >"$reach_core"
 refuses "OSMatesCore reads the TestAccount default" "" "" reach_of 1.0.0 "$official"
 echo program >"$reach_core"
-echo TestEdition >>"$reach/Contents/Helpers/osmatesd"
+echo TestEdition >>"$reach_daemon"
 refuses "reads the TestEdition default" "" "" reach_of 1.0.0 "$official"
-echo '$s10OSMatesPro0B7EditionV' >"$reach/Contents/Helpers/osmatesd"
-echo '$s13OSMatesDaemon11TestAccountV' >>"$reach/Contents/Helpers/osmatesd"
+echo '$s10OSMatesPro0B7EditionV' >"$reach_daemon"
+echo '$s13OSMatesDaemon11TestAccountV' >>"$reach_daemon"
 refuses "reads the TestAccount default" "" "" reach_of 1.0.0 "$official"
 refuses "reads the TestAccount default" "$DOWNLOADS" beta reach_of 1.2.0 "$official"
-echo osmatesd >"$reach/Contents/Helpers/osmatesd"
-echo TestAccount >>"$reach/Contents/Helpers/osmatesd"
+echo osmatesd >"$reach_daemon"
+echo TestAccount >>"$reach_daemon"
 echo '{"licenseDeclared": "MIT"}' >"$spdx"
 refuses "reads the TestAccount default" "$DOWNLOADS" beta reach_of 0.4.0 "$from_source"
-echo osmatesd >"$reach/Contents/Helpers/osmatesd"
+echo osmatesd >"$reach_daemon"
 takes "$DOWNLOADS" beta reach_of 0.4.0 "$from_source"
-echo TestMacOSVersion >>"$reach/Contents/Helpers/osmatesd"
+echo TestMacOSVersion >>"$reach_daemon"
 refuses "reads the TestMacOSVersion default" "$DOWNLOADS" beta reach_of 0.4.0 "$from_source"
-echo osmatesd >"$reach/Contents/Helpers/osmatesd"
+echo osmatesd >"$reach_daemon"
 
 # The notes link the SBOM and the source archive in the tag's release, and the release before in its own.
 notes_in() {

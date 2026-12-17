@@ -43,7 +43,7 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
     private let pasteboard = SystemPasteboard()
     // The worker's build, read from the app three folders above its bundle, which every message carries (ADR-0093).
     private let own = AppSignature.ownBuild(
-        launchedFrom: AppSignature.launchPath(workerBundle: Bundle.main.bundleURL))
+        launchedFrom: AppSignature.launchPath(helperBundle: Bundle.main.bundleURL))
     private lazy var connection = DaemonConnection.worker(build: own.signature)
     private var copiesOut = 0
     // A quit ends the machine: the window goes with it (ADR-0048).

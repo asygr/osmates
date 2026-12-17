@@ -165,15 +165,16 @@ import Testing
 
     @Test func findsTheAppThreeFoldersAboveItsHelpers() {
         let app = URL(filePath: "/Applications/OSMates.app")
-        #expect(
-            AppSignature.launchPath(executable: app.appending(path: "Contents/Helpers/osmatesd")).path == app.path)
-        #expect(
-            AppSignature.launchPath(workerBundle: app.appending(path: "Contents/Helpers/OSMatesWorker.app")).path
-                == app.path)
+        #expect(AppSignature.launchPath(executable: app.appending(path: "Contents/Helpers/osmates")).path == app.path)
+        for helper in ["OSMatesWorker.app", "osmatesd.app"] {
+            #expect(
+                AppSignature.launchPath(helperBundle: app.appending(path: "Contents/Helpers/\(helper)")).path
+                    == app.path)
+        }
     }
 }
 
-// OSMatesSignatureProbe run from an app's Contents/Helpers, as osmatesd runs, which says whether it is replaced.
+// OSMatesSignatureProbe run from an app's Contents/Helpers, as osmates runs, which says whether it is replaced.
 final class Probe {
     static var executable: URL {
         Bundle(for: Probe.self).bundleURL.deletingLastPathComponent().appending(path: "OSMatesSignatureProbe")

@@ -819,7 +819,7 @@ extension IntegrationEnvironment {
     // A daemon that was already running keeps the code it started with after the app is built again.
     func daemonPredatesBuild() throws -> Bool {
         guard let started = Self.started(try daemonProcessIdentifier()) else { return true }
-        return started < (try built(app.appending(path: "Contents/Helpers/osmatesd")))
+        return started < (try built(app.appending(path: "Contents/Helpers/osmatesd.app/Contents/MacOS/osmatesd")))
     }
 
     // So does a worker started before this date.

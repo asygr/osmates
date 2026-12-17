@@ -158,7 +158,9 @@ extension IntegrationTests {
             // The finish loaded B's job anew, so launchd counts its runs from 0.
             let login = try await environment.loginJobEnded(after: 0)
             #expect(login.parentBundleVersion == swap.nextVersion, "registered from B: \(login)")
-            #expect(login.programIdentifier?.hasPrefix("Contents/Helpers/osmatesd") == true, "\(login)")
+            #expect(
+                login.programIdentifier?.hasPrefix("Contents/Helpers/osmatesd.app/Contents/MacOS/osmatesd") == true,
+                "\(login)")
             #expect(login.lastExit == "0", "\(login)")
             #expect(
                 try await environment.eventually(timeout: .seconds(15)) {

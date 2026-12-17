@@ -3,7 +3,8 @@
     "plist": "com.osmates.OSMates.Daemon.plist",
     "folder": "Contents/Library/LaunchAgents",
     "label": "com.osmates.OSMates.Daemon",
-    "bundleProgram": "Contents/Helpers/osmatesd",
+    "bundleProgram": "Contents/Helpers/osmatesd.app/Contents/MacOS/osmatesd",
+    "earlierBundleProgram": "Contents/Helpers/osmatesd",
     "machServices": {
       "app": "com.osmates.OSMates.Daemon.app",
       "commandLine": "com.osmates.OSMates.Daemon.cli",
@@ -24,7 +25,7 @@
   "loginAgent": {
     "plist": "com.osmates.OSMates.Login.plist",
     "label": "com.osmates.OSMates.Login",
-    "bundleProgram": "Contents/Helpers/osmatesd",
+    "bundleProgram": "Contents/Helpers/osmatesd.app/Contents/MacOS/osmatesd",
     "programArguments": ["osmatesd", "--login"]
   },
   "remoteAgent": {

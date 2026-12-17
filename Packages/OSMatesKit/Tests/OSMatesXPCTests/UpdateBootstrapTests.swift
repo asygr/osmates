@@ -47,6 +47,7 @@ import XPC
         #expect(agent["folder"] as? String == UpdateBootstrap.launchAgentFolder)
         #expect(agent["label"] as? String == UpdateBootstrap.label)
         #expect(agent["bundleProgram"] as? String == UpdateBootstrap.bundleProgram)
+        #expect(agent["earlierBundleProgram"] as? String == UpdateBootstrap.earlierBundleProgram)
         for role in PeerRole.allCases {
             #expect(services[role.rawValue] == role.machServiceName)
             #expect(identifiers[role.rawValue] == role.signingIdentifier)

@@ -147,7 +147,8 @@ edition: ## Build the official app with its private package.
 	@test -n "$(PRIVATE_EDITION)" || { echo "make edition: Packages/OSMatesEdition/Pro holds no private package." \
 		"See docs/development/building.md#editions; make build builds the app from source." >&2; exit 1; }
 	$(MAKE) --no-print-directory build
-	@grep -q 10OSMatesPro "$(APP)/Contents/Helpers/osmatesd" || { echo "make edition: osmatesd does not carry" \
+	@grep -q 10OSMatesPro "$(APP)/Contents/Helpers/osmatesd.app/Contents/MacOS/osmatesd" || { \
+		echo "make edition: osmatesd does not carry" \
 		"OSMatesPro, as Xcode built from a manifest it had read without the private package. Run" \
 		"swift package purge-cache, then make edition again." >&2; exit 1; }
 	@echo "$(APP) is the official app."

@@ -50,8 +50,9 @@ The app, the worker, `osmatesd`, `osmates` and `osmates-remoted` run the modules
   The other four programs link it and embed nothing. The UI tests' bundle embeds a copy of its own the same way, as
   its runner has the hardened runtime and no other copy it may load.
 - Each program finds it through its own `@executable_path` rpaths: `@executable_path/../Frameworks` from
-  `Contents/MacOS` and `Contents/Helpers`, and the worker its own `Frameworks` first, then
-  `@executable_path/../../../../Frameworks`. A Debug build also gets `@loader_path` and
+  `Contents/MacOS` and `Contents/Helpers`, the worker its own `Frameworks` first, then
+  `@executable_path/../../../../Frameworks`, and `osmatesd`, whose bundle is `Contents/Helpers/osmatesd.app`, that one
+  alone. A Debug build also gets `@loader_path` and
   `$(BUILT_PRODUCTS_DIR)/PackageFrameworks` from Xcode ahead of them. The copy there is signed by the linker alone, so
   library validation refuses it in a program with the hardened runtime and dyld goes on to the app's copy.
 - `osmates-sbom` runs in the build from `$(BUILT_PRODUCTS_DIR)` and finds the framework in `PackageFrameworks` beside

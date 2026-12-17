@@ -254,7 +254,7 @@ After building, it checks the five programs and the framework they share:
 
 - Every executable Mach-O in the bundle, `OSMatesCore.framework` and Sparkle included, is signed with the Developer ID
   Application identity, a secure timestamp and the hardened runtime, without `get-task-allow`.
-- The floor ([ADR-0221](../adr/0221-current-and-previous-macos.md)): the app's and the worker's
+- The floor ([ADR-0221](../adr/0221-current-and-previous-macos.md)): the app's, `osmatesd`'s and the worker's
   `LSMinimumSystemVersion` are `MACOSX_DEPLOYMENT_TARGET` of `Configs/Shared.xcconfig`, no program or library in the
   app but the macOS guest's tools needs a later macOS, as `vtool -show-build` reads each slice, none but Sparkle's
   universal framework has an x86_64 slice, as macOS 26 also runs on Intel Macs, and every Mach-O that loads

@@ -4,7 +4,7 @@ import Testing
 // ADR-0150, ADR-0151, ADR-0160.
 @Suite(.timeLimit(.minutes(1))) struct ReleaseRemoteTests {
     static let helper = "OSMates.app/Contents/Helpers/osmates-remoted"
-    static let daemon = "OSMates.app/Contents/Helpers/osmatesd"
+    static let daemon = "OSMates.app/Contents/Helpers/osmatesd.app/Contents/MacOS/osmatesd"
     // The programs that link neither SwiftNIO nor swift-certificates, and the framework every program loads (ADR-0220).
     static let plain = [
         "OSMates.app/Contents/MacOS/OSMates", "OSMates.app/Contents/Helpers/osmates",

@@ -7,15 +7,16 @@
     helper, which osmatesd tells apart by them (ADR-0077, ADR-0123), and one for the launchers of guests' apps,
     each held to its own code directory hash (ADR-0249). The helper's refuses every request until the helper
     serves something. No RunAtLoad and no KeepAlive: a start on demand and after a crash never run the login
-    job. Label, BundleProgram and MachServices are part of the update's bootstrap and stay from the first
-    release on (ADR-0093).
+    job. Label and MachServices are part of the update's bootstrap and stay from the first release on
+    (ADR-0093). BundleProgram is osmatesd's program in its own bundle, which carries its provisioning profile;
+    it moved there once, from Contents/Helpers/osmatesd (ADR-0260 point 21).
 -->
 <plist version="1.0">
 <dict>
     <key>Label</key>
     <string>com.osmates.OSMates.Daemon</string>
     <key>BundleProgram</key>
-    <string>Contents/Helpers/osmatesd</string>
+    <string>Contents/Helpers/osmatesd.app/Contents/MacOS/osmatesd</string>
     <key>MachServices</key>
     <dict>
         <key>com.osmates.OSMates.Daemon.app</key>
