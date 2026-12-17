@@ -151,7 +151,7 @@ public struct AccountSettingsView: View {
                             .font(.headline)
                             .accessibilityIdentifier("settings.account.email")
                     }
-                    Text(verbatim: EditionWords.summary(entitlement))
+                    Text(verbatim: EditionWords.edition(entitlement.edition))
                         .accessibilityIdentifier("settings.account.edition")
                     if !status.teams.isEmpty {
                         Text(verbatim: AccountWords.seats(in: status.teams))

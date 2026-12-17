@@ -11,13 +11,6 @@ enum EditionWords {
         }
     }
 
-    // The edition, and until when its releases are covered.
-    static func summary(_ entitlement: Entitlement) -> String {
-        let name = edition(entitlement.edition)
-        guard entitlement.edition != .free, let through = entitlement.updatesThrough else { return name }
-        return String(localized: "\(name), updates through \(day(through))", bundle: .module)
-    }
-
     static func keepsOffline(_ edition: Edition, until date: Date) -> String {
         edition == .team
             ? String(localized: "This Mac keeps Team offline until \(day(date)).", bundle: .module)
