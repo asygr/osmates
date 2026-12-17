@@ -102,10 +102,11 @@ import Testing
 
     @Test func aCopySaysEveryFolderItOpens() {
         #expect(AgentWords.copies(.toGuest, in: "/tmp/site") == "Any copy from site")
-        #expect(AgentWords.copies(.fromGuest, in: "/tmp/site") == "Any copy into site")
+        #expect(AgentWords.copies(.toMac, in: "/tmp/site") == "Any copy into site")
         #expect(AgentWords.copiesDetail(.toGuest, in: "/tmp/site").contains("into") == false)
-        let written = AgentWords.copiesDetail(.fromGuest, in: "/tmp/site")
-        #expect(written.contains("into") && written.contains("from"), "a folder it may write to is one it may read from")
+        let written = AgentWords.copiesDetail(.toMac, in: "/tmp/site")
+        #expect(
+            written.contains("into") && written.contains("from"), "a folder it may write to is one it may read from")
         #expect(AgentWords.allowMore(count: 0) == "Allow more")
         #expect(AgentWords.allowMore(count: 2) == "Allow more, 2 on")
     }

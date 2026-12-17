@@ -171,7 +171,8 @@ private struct UseFields: View {
             case .basic:
                 FormDetail(
                     String(
-                        localized: "The program in the machine names the user, and sends the placeholder as its password.",
+                        localized:
+                            "The program in the machine names the user, and sends the placeholder as its password.",
                         bundle: .module))
             }
             FieldProblem(problem)

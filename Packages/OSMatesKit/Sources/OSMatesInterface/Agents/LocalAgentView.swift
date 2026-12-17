@@ -161,10 +161,12 @@ public struct LocalAgentView: View {
                             symbol: "bubble.left.and.text.bubble.right",
                             title: String(localized: "Ask “\(agent)”", bundle: .module),
                             text: model.machine.map {
-                                String(localized: "Your first request names “\($0.name)” to the agent.", bundle: .module)
-                            } ?? String(
-                                localized: "It drives your machines with the permissions you give it.",
-                                bundle: .module))
+                                String(
+                                    localized: "Your first request names “\($0.name)” to the agent.", bundle: .module)
+                            }
+                                ?? String(
+                                    localized: "It drives your machines with the permissions you give it.",
+                                    bundle: .module))
                     }
                     ForEach(model.entries) { entry in
                         LocalAgentEntryView(entry: entry, agent: agent)

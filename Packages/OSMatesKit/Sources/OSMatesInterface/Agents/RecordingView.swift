@@ -113,7 +113,13 @@ public struct RecordingView: View {
                     StepPane(model: model, step: step, media: shown(of: step))
                         .id(step.id)
                     RecordingControls(steps: model.steps, selection: $selection)
-                    StepHeading(model: model, step: step, media: Binding { shown(of: step) } set: { media = $0 })
+                    StepHeading(
+                        model: model, step: step,
+                        media: Binding {
+                            shown(of: step)
+                        } set: {
+                            media = $0
+                        })
                 } else {
                     ContentUnavailableView {
                         Label(String(localized: "No Step Selected", bundle: .module), systemImage: "list.number")
@@ -179,7 +185,11 @@ private struct RecordingControls: View {
             .labelStyle(.iconOnly)
             if steps.count > 1 {
                 Slider(
-                    value: Binding { Double(index) } set: { select(Int($0.rounded())) },
+                    value: Binding {
+                        Double(index)
+                    } set: {
+                        select(Int($0.rounded()))
+                    },
                     in: 0...Double(steps.count - 1)
                 ) {
                     Text("Step", bundle: .module)

@@ -182,7 +182,8 @@ private struct RecordingCard: View {
         .accessibilityAction(.default, open)
         .accessibilityLabel(Text(verbatim: summary.name))
         .accessibilityValue(
-            Text(verbatim: "\(RecordingWords.line(of: summary)), \(RecordingWords.extent(of: summary))"))
+            Text(verbatim: "\(RecordingWords.line(of: summary)), \(RecordingWords.extent(of: summary))")
+        )
         .accessibilityIdentifier("agents.recordings.card")
         .task(id: summary.closed) { await loadPoster() }
     }

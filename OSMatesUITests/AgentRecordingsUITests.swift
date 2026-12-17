@@ -191,7 +191,8 @@ final class AgentRecordingsUITests: UITestCase {
 
         showRecordings(of: other)
         XCTAssertTrue(
-            app.outlines["agents.recording.steps"].waitForNonExistence(timeout: 10), "the recording open before is left")
+            app.outlines["agents.recording.steps"].waitForNonExistence(timeout: 10), "the recording open before is left"
+        )
         XCTAssertEqual(app.popUpButtons["agents.recordings.machine"].value as? String, other)
         XCTAssertTrue(
             app.descendants(matching: .any)["agents.recordings.empty"].waitForExistence(timeout: 10),
