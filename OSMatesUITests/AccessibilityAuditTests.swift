@@ -130,7 +130,7 @@ final class AccessibilityAuditTests: UITestCase {
             ("OSMATES_REMOTE_TEST_OUTGOING_IDENTITY", "OSMates device (UI test)"),
             ("OSMATES_REMOTE_TEST_OUTGOING_NAME", "OSMates UI test"),
         ] {
-            try UITestSupport.run(URL(filePath: "/usr/bin/defaults"), ["write", helper, key, value])
+            try UITestSupport.run(URL(filePath: "/usr/bin/defaults"), ["write", helper, key, "-string", value])
         }
         addTeardownBlock {
             _ = try? UITestSupport.osmates("remote", "unpair", "OSMates UI test")

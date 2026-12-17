@@ -121,6 +121,7 @@ public struct MachineSidebarRow: View {
                 icon
             }
             .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isStaticText)
             .accessibilityLabel(Text(verbatim: entry.name))
             .accessibilityValue(Text(verbatim: LibraryWords.accessibilityStatus(of: entry)))
             .accessibilityIdentifier(identifier)

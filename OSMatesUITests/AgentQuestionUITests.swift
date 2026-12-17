@@ -147,7 +147,7 @@ final class AgentQuestionUITests: UITestCase {
             ("OSMATES_REMOTE_TEST_OUTGOING_NAME", "OSMates UI test"),
         ] {
             _ = try UITestSupport.run(
-                URL(filePath: "/usr/bin/defaults"), ["write", Self.helperDomain, key, value])
+                URL(filePath: "/usr/bin/defaults"), ["write", Self.helperDomain, key, "-string", value])
         }
         _ = try UITestSupport.osmates("remote", "set", "network", "on")
         paired = "OSMates UI test"
