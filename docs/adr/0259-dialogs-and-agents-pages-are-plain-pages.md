@@ -37,7 +37,13 @@ date: 2026-12-17
    are Previous, Next and a slider over the steps, then what the step did, who did it, where and when. The steps are a
    list at the trailing side. The machine, agent, session and span are behind Info in the toolbar. What is missing from
    the recording, and that it still records, are lines over the screen.
-6. **The person's own agent** has a conversation: their words at the trailing side on a tint, the agent's as plain text,
+6. **Recordings** are a grid of their last screens, each with its machine, when it was made and how long it is. One
+   click opens one. Sort is a menu, and Export… and Show in Finder are in a recording's own menu.
+7. **Activity** leads with the action, then who asked, the machine, the outcome and the time. It stays a table, as one
+   session is thousands of rows that a person sorts and scans by column.
+8. **A paired Mac's machines** are rows with a symbol, the state and one button, and a window that has no picture from
+   the other Mac says why with a machine's own message page.
+9. **The person's own agent** has a conversation: their words at the trailing side on a tint, the agent's as plain text,
    and the field to ask in floating over it.
 
 ## Consequences

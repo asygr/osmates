@@ -59,11 +59,10 @@ final class AgentRecordingsUITests: UITestCase {
     func testShowsStepsScreensAndOutput() throws {
         let name = try recordedSession()
         showRecordings(of: name)
-        // macOS 27 shows a SwiftUI Table as an outline.
-        let recordings = app.outlines["agents.recordings.table"]
+        let recordings = app.buttons["agents.recordings.card"].firstMatch
         XCTAssertTrue(recordings.waitForExistence(timeout: 10))
         try UITestSupport.audit(app)
-        recordings.outlineRows.firstMatch.doubleClick()
+        recordings.click()
 
         let steps = app.outlines["agents.recording.steps"]
         XCTAssertTrue(steps.waitForExistence(timeout: 20), "the recording is pushed on the list")
@@ -163,9 +162,9 @@ final class AgentRecordingsUITests: UITestCase {
         session.end()
 
         showRecordings(of: name)
-        let recordings = app.outlines["agents.recordings.table"]
+        let recordings = app.buttons["agents.recordings.card"].firstMatch
         XCTAssertTrue(recordings.waitForExistence(timeout: 10))
-        recordings.outlineRows.firstMatch.doubleClick()
+        recordings.click()
         let steps = app.outlines["agents.recording.steps"]
         XCTAssertTrue(steps.waitForExistence(timeout: 20))
         steps.staticTexts[Self.elements].click()
@@ -185,13 +184,14 @@ final class AgentRecordingsUITests: UITestCase {
         try UITestSupport.createMachine(other)
         try UITestSupport.osmates("vm", "stop", name)
         showRecordings(of: name)
-        let recordings = app.outlines["agents.recordings.table"]
+        let recordings = app.buttons["agents.recordings.card"].firstMatch
         XCTAssertTrue(recordings.waitForExistence(timeout: 10))
-        recordings.outlineRows.firstMatch.doubleClick()
+        recordings.click()
         XCTAssertTrue(app.outlines["agents.recording.steps"].waitForExistence(timeout: 20))
 
         showRecordings(of: other)
-        XCTAssertTrue(recordings.waitForExistence(timeout: 10), "the list, not the recording open before")
+        XCTAssertTrue(
+            app.outlines["agents.recording.steps"].waitForNonExistence(timeout: 10), "the recording open before is left")
         XCTAssertEqual(app.popUpButtons["agents.recordings.machine"].value as? String, other)
         XCTAssertTrue(
             app.descendants(matching: .any)["agents.recordings.empty"].waitForExistence(timeout: 10),

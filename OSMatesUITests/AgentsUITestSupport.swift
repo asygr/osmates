@@ -38,17 +38,16 @@ extension UITestSupport {
         try osmates("vm", "stop", machine)
     }
 
-    // Recordings filtered to `machine`: its picker names it, and its table lists that machine's and not `other`'s.
+    // Recordings filtered to `machine`: its picker names it, and its pictures are that machine's and not `other`'s.
     @MainActor
     static func expectRecordings(of machine: String, without other: String, in app: XCUIApplication) {
         let picker = app.popUpButtons["agents.recordings.machine"]
         XCTAssertTrue(picker.waitForExistence(timeout: 10))
         XCTAssertEqual(picker.value as? String, machine)
-        // macOS 27 shows a SwiftUI Table as an outline.
-        let table = app.outlines["agents.recordings.table"]
-        XCTAssertTrue(table.waitForExistence(timeout: 10))
-        XCTAssertTrue(table.staticTexts[machine].waitForExistence(timeout: 10))
-        XCTAssertFalse(table.staticTexts[other].exists)
+        let cards = app.buttons.matching(identifier: "agents.recordings.card")
+        XCTAssertTrue(
+            cards.matching(NSPredicate(format: "label == %@", machine)).firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(cards.matching(NSPredicate(format: "label == %@", other)).count, 0)
     }
 
     // The runner, which `osmates agents allow` names by its path.
