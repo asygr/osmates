@@ -84,12 +84,42 @@ public enum UpdateWords {
         )
     }
 
+    // The sheet's line under its title; a job or a creation does not come back.
+    static func lead(_ rows: [UpdateModel.Row]) -> String {
+        rows.allSatisfy { $0.kind == .machine || $0.kind == .foreignMachine }
+            ? String(
+                localized: "These machines still run on the earlier version. They come back after the update.",
+                bundle: .module)
+            : String(
+                localized: "These still run on the earlier version. Machines come back after the update.",
+                bundle: .module)
+    }
+
+    static func symbolName(of kind: UpdateItemKind) -> String {
+        switch kind {
+        case .machine, .foreignMachine: "macwindow"
+        case .job: "apple.terminal"
+        case .creation: "plus.circle"
+        case .other: "circle.dotted"
+        }
+    }
+
     public static func label(of choice: UpdateChoice) -> String {
         switch choice {
         case .suspend: String(localized: "Suspend", bundle: .module)
         case .shutDown: String(localized: "Shut Down", bundle: .module)
         case .wait: String(localized: "Wait", bundle: .module)
         case .cancel: String(localized: "Cancel", bundle: .module)
+        }
+    }
+
+    // What a choice means for its row.
+    static func outcome(of choice: UpdateChoice) -> String {
+        switch choice {
+        case .suspend: String(localized: "Suspended, then resumed", bundle: .module)
+        case .shutDown: String(localized: "Shut down, then started", bundle: .module)
+        case .wait: String(localized: "The update waits for it", bundle: .module)
+        case .cancel: String(localized: "Cancelled before the update", bundle: .module)
         }
     }
 

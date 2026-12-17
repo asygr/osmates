@@ -85,6 +85,7 @@ final class DiagnosticsUITests: UITestCase {
         XCTAssertEqual(element("diagnostics.part.audit").value as? Int, 0, "agent activity is off")
         XCTAssertEqual(revealed("diagnostics.part.logs").value as? Int, 1)
         XCTAssertEqual(revealed("diagnostics.hidePersonalDetails").value as? Int, 1)
+        UITestSupport.disclose(in: app.sheets.firstMatch)
         XCTAssertTrue(revealed("diagnostics.never").exists)
         XCTAssertTrue(app.sheets.firstMatch.frame.contains(element("diagnostics.save").frame), "below the form")
         app.typeKey(.escape, modifierFlags: [])
@@ -218,6 +219,7 @@ final class DiagnosticsUITests: UITestCase {
     func testSheetPassesTheAccessibilityAudit() throws {
         openSheet()
         try UITestSupport.audit(app)
+        UITestSupport.disclose(in: app.sheets.firstMatch)
         UITestSupport.reveal(element("diagnostics.never"), in: app.sheets.firstMatch)
         try UITestSupport.audit(app)
         app.typeKey(.escape, modifierFlags: [])

@@ -43,7 +43,7 @@ struct WelcomeWindow: View {
                 CreatorSettingsSheet(creator: creator, host: .app(for: creator)) { model.sheet = nil }
                     .presentationSizing(.fitted)
             case .diagnostics(let model):
-                DiagnosticsSheet(model: model)
+                DiagnosticsView(model: model)
             }
         }
         .background(WindowCloseReader { closed() })
