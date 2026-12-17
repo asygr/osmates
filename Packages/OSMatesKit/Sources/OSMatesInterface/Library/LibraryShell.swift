@@ -67,10 +67,13 @@ public struct LibraryShell<Destination: View, UpdatePending: View>: View {
             updatePending()
         case .unavailable:
             BackgroundServiceUnavailableView(
-                unavailable.state, note: unavailable.waitingFile.map(LibraryWords.waitingFile))
+                unavailable.state, note: unavailable.waitingFile.map(LibraryWords.waitingFile)
+            )
+            .plainToolbar()
         case .loading:
             ProgressView(LibraryWords.loading)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .plainToolbar()
         case .machine, .creation, .destination:
             destination(detail)
         case .remoteMac(let mac):
@@ -90,10 +93,13 @@ public struct LibraryShell<Destination: View, UpdatePending: View>: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
+            .plainToolbar()
         case .noResults:
             ContentUnavailableView.search(text: search)
+                .plainToolbar()
         case .noSelection:
             ContentUnavailableView(LibraryWords.noMachineSelected, systemImage: "sidebar.left")
+                .plainToolbar()
         }
     }
 

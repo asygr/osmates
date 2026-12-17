@@ -58,6 +58,7 @@ struct ScreenLedPage<Content: View>: View {
                 .scenePadding()
             }
             .scrollBounceBehavior(.basedOnSize)
+            .plainToolbar()
         }
     }
 

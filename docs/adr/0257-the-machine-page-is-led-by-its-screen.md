@@ -34,6 +34,7 @@ date: 2026-12-17
    the guest's host name and agent, then the facts it had.
 6. **The toolbar** keeps New Machine, the view picker, Machine Settings, the inspector's button and the search. On the
    page the title is not drawn, since the page has it; the window keeps it for the Window menu and VoiceOver.
+   An inactive window draws a line under the toolbar at all times; the page hides it until something scrolls there.
 7. **A creation** has the same page: the live screen while a system installs, its step and progress, and Stop
    Creating…, Resume or Delete. What it was asked for is in the inspector.
 8. **The empty library** and every other page with nothing to show but what it says are one view, `MessagePage`, which
