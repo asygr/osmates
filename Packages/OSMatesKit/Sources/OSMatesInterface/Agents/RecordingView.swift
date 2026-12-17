@@ -52,6 +52,7 @@ public struct RecordingView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .plainToolbar()
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {

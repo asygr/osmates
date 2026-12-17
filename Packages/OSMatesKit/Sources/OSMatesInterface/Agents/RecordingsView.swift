@@ -108,6 +108,7 @@ struct RecordingsList: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .plainToolbar()
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 RecordingsMachinePicker()

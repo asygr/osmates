@@ -40,6 +40,7 @@ public struct LocalAgentView: View {
             minWidth: Self.minimumSize.width, idealWidth: Self.idealSize.width, maxWidth: .infinity,
             minHeight: Self.minimumSize.height, idealHeight: Self.idealSize.height, maxHeight: .infinity
         )
+        .plainToolbar()
         .toolbar { toolbar }
         .navigationTitle(LocalAgentWords.windowTitle(machine: model.machine?.name))
         .navigationSubtitle(model.title.map(LocalAgentWords.agentText) ?? "")

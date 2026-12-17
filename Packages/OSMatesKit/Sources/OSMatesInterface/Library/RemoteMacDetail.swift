@@ -27,6 +27,7 @@ public struct RemoteMacDetail: View {
                 list
             }
         }
+        .plainToolbar()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("library.remoteMacDetail")
     }

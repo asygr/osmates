@@ -25,6 +25,7 @@ public struct CredentialsView: View {
 
     public var body: some View {
         content
+            .plainToolbar()
             .toolbar { toolbar }
             .sheet(item: $sheet) { sheet in
                 Group {

@@ -49,6 +49,7 @@ public struct PermissionsView: View {
 
     public var body: some View {
         content
+            .plainToolbar()
             .toolbar { toolbar }
             .inspector(isPresented: $isInspectorShown) {
                 let known = model.known(of: selection, among: questions)
