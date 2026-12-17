@@ -95,7 +95,7 @@ struct RecordingsList: View {
 
     var body: some View {
         Group {
-            if let problem = model.problem, !model.isLoaded {
+            if let problem = model.problem, !model.isLoaded || model.visible.isEmpty {
                 RecordingsProblem(problem: problem) { await model.load() }
             } else if model.isLoaded, model.visible.isEmpty {
                 if !model.recordings.isEmpty, !model.search.isEmpty {
@@ -168,7 +168,7 @@ private struct RecordingCard: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .help(RecordingWords.extent(of: summary))
+        .help(RecordingWords.detail(of: summary))
         .contextMenu {
             Button(String(localized: "Open", bundle: .module), action: open)
             Button(String(localized: "Export…", bundle: .module)) { RecordingsView.export(summary.id, with: model) }
@@ -182,7 +182,7 @@ private struct RecordingCard: View {
         .accessibilityAction(.default, open)
         .accessibilityLabel(Text(verbatim: summary.name))
         .accessibilityValue(
-            Text(verbatim: "\(RecordingWords.line(of: summary)), \(RecordingWords.extent(of: summary))")
+            Text(verbatim: "\(RecordingWords.line(of: summary)), \(RecordingWords.detail(of: summary))")
         )
         .accessibilityIdentifier("agents.recordings.card")
         .task(id: summary.closed) { await loadPoster() }

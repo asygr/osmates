@@ -116,10 +116,16 @@ public enum AgentWords {
     // Any copy with a folder of the Mac: the folder's name in the choice, its whole path in the line under it. A folder
     // it may write to is one it may read from.
     public static func copies(_ direction: CopyQuestion.Direction, in folder: String) -> String {
-        let name = GuestText.escaped((folder as NSString).lastPathComponent)
+        let name = GuestText.escaped(shortened((folder as NSString).lastPathComponent))
         return direction == .toGuest
             ? String(localized: "Any copy from \(name)", bundle: .module)
             : String(localized: "Any copy into \(name)", bundle: .module)
+    }
+
+    // A segment holds a folder's name up to 24 characters; the line under it has the whole path.
+    static func shortened(_ name: String, to length: Int = 24) -> String {
+        guard name.count > length else { return name }
+        return "\(name.prefix(length / 2))…\(name.suffix(length / 2 - 1))"
     }
 
     public static func copiesDetail(_ direction: CopyQuestion.Direction, in folder: String) -> String {
@@ -233,9 +239,9 @@ public enum AgentWords {
         }
     }
 
-    // The permission editor's title: who, and where.
+    // The permission editor's title: who, with the organization that signed it, and where.
     public static func editing(_ client: AgentClient, on target: String) -> String {
-        String(localized: "\(shortName(client)) on \(target)", bundle: .module)
+        String(localized: "\(name(client)) on \(target)", bundle: .module)
     }
 
     // A target's Allow…, as VoiceOver names it, since every target with no grant has one.

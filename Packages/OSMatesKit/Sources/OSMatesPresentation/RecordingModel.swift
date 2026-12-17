@@ -166,21 +166,30 @@ public final class RecordingModel {
 
     // MARK: - A step's media
 
-    // The list's picture of a recording, which has read nothing else of it: the last screen among its first lines.
+    // The list's picture of a recording, which has read nothing else of it: the last screen its index names.
     public func poster() async -> (data: Data, width: Int, height: Int)? {
-        guard let page = try? await recordings.recordingIndex(RecordingIndexQuery(id: id, limit: Self.posterLines))
-        else { return nil }
+        var query = RecordingIndexQuery(id: id)
+        var last: (line: RecordingIndexLine, folder: URL)?
+        for _ in 0..<Self.posterPages {
+            guard let page = try? await recordings.recordingIndex(query) else { return nil }
+            let screen = await Task.detached {
+                page.lines.lazy.reversed().compactMap { try? RecordingIndexLine.parse($0) }.first { $0.type == .screen }
+            }.value
+            if let screen {
+                last = (screen, page.folder)
+            }
+            guard let next = page.next else { break }
+            query.after = next
+        }
+        guard let last, let width = last.line.width, let height = last.line.height else { return nil }
         let reader = reader
         return await Task.detached {
-            let lines = page.lines.lazy.reversed().compactMap { try? RecordingIndexLine.parse($0) }
-            guard let line = lines.first(where: { $0.type == .screen }), let width = line.width,
-                let height = line.height, let data = try? reader.screen(line, in: page.folder)
-            else { return nil }
-            return (data, width, height)
+            (try? reader.screen(last.line, in: last.folder)).map { ($0, width, height) }
         }.value
     }
 
-    private static let posterLines = 200
+    // A recording rolls at 10,000 calls; past this many pages, the last screen read is the picture.
+    private static let posterPages = 12
 
     // Read and hashed off the main actor.
     public func screen(of step: Step) async -> ScreenState? {

@@ -100,9 +100,16 @@ import Testing
         #expect(AgentWords.claim(.reported("claude\u{1B}[31m")).contains("\u{1B}") == false)
     }
 
+    // Two programs of one name differ by who signed them, which the editor's title says.
+    @Test func theEditorNamesTheOrganization() {
+        #expect(AgentWords.editing(Self.claude, on: "“dev”").contains("Anthropic"))
+    }
+
     @Test func aCopySaysEveryFolderItOpens() {
         #expect(AgentWords.copies(.toGuest, in: "/tmp/site") == "Any copy from site")
         #expect(AgentWords.copies(.toMac, in: "/tmp/site") == "Any copy into site")
+        let long = AgentWords.copies(.toGuest, in: "/tmp/" + String(repeating: "W", count: 200))
+        #expect(long.count < 40 && long.contains("…"), "a segment keeps a long name short")
         #expect(AgentWords.copiesDetail(.toGuest, in: "/tmp/site").contains("into") == false)
         let written = AgentWords.copiesDetail(.toMac, in: "/tmp/site")
         #expect(

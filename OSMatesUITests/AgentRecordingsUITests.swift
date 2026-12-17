@@ -99,7 +99,10 @@ final class AgentRecordingsUITests: UITestCase {
             "the request's section")
         XCTAssertFalse(app.radioButtons["Tree"].exists, "a step without a tree has no Tree tab")
         try UITestSupport.audit(app)
+        // The chosen view stays from step to step.
         steps.staticTexts[Self.capture].click()
+        XCTAssertTrue(details.waitForExistence(timeout: 10))
+        app.radioButtons["Screen"].click()
         let screen = app.images["agents.recording.screen"]
         XCTAssertTrue(screen.waitForExistence(timeout: 10))
         screen.click()

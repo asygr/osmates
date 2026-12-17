@@ -76,6 +76,11 @@ public enum RecordingWords {
         return [summary.agent, length, Formats.day(summary.opened)].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
+    // A card's help tag: when it started, its steps and its size.
+    public static func detail(of summary: RecordingSummary) -> String {
+        "\(Formats.precise(summary.opened)), \(extent(of: summary))"
+    }
+
     public static func extent(of summary: RecordingSummary) -> String {
         let size = Formats.fileSize(summary.bytes)
         guard let calls = summary.calls else { return size }
@@ -114,11 +119,12 @@ public enum RecordingWords {
             ? String(localized: "Recording started", bundle: .module) : ActivityWords.operation(step.name)
     }
 
-    // Under the step's title: who did it, where and when.
+    // Under the step's title: who did it, where and when. OSMates' own steps name no one.
     static func line(of step: RecordingModel.Step, agent: TrajectoryAgent?, machine: String?) -> String {
-        let who = agent.map(self.agent) ?? ""
+        let who = step.isSystem ? "" : agent.map(self.agent) ?? ""
         let time = step.time?.formatted(date: .omitted, time: .standard)
-        let place = machine.map { String(localized: "\(who) on “\($0)”", bundle: .module) } ?? who
+        let place =
+            machine.map { who.isEmpty ? "“\($0)”" : String(localized: "\(who) on “\($0)”", bundle: .module) } ?? who
         return [place, time ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
