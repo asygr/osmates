@@ -141,7 +141,8 @@ public struct MachineStatePage: View {
                 if !lines.isEmpty {
                     Text(verbatim: lines.joined(separator: "\n"))
                         .font(.title3)
-                        .foregroundStyle(.secondary)
+                        // The secondary color is too faint over a dark screen in a light window.
+                        .foregroundStyle(screen == nil ? .secondary : .primary)
                         .textSelection(.enabled)
                 }
             }
