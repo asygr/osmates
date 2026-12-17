@@ -246,7 +246,6 @@ final class KeyboardAccessUITests: UITestCase {
     // zone and keyboard, each resource's control, up to Create; Escape leaves it before the download.
     @MainActor
     func testReachesTheMacOSFormByKeyboard() throws {
-        guard #available(macOS 27, *) else { throw XCTSkip("Setup Assistant asks for the account (ADR-0221).") }
         app.launch()
         _ = UITestSupport.library(of: app)
         chooseSystem("macos")
@@ -256,6 +255,13 @@ final class KeyboardAccessUITests: UITestCase {
         UITestSupport.tab(to: name, in: app)
         name.typeKey("a", modifierFlags: .command)
         app.typeText(UITestSupport.uniqueName())
+        // Below macOS 27, Setup Assistant asks for the account and the locale (ADR-0221).
+        guard #available(macOS 27, *) else {
+            customize { walkResources() }
+            app.typeKey(.escape, modifierFlags: [])
+            XCTAssertTrue(app.sheets.firstMatch.waitForNonExistence(timeout: 5))
+            return
+        }
         tab(to: "creator.user")
         for control in ["creator.password", "creator.confirmation"] {
             tab(to: control)

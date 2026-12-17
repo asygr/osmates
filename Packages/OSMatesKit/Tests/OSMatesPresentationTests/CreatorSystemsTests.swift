@@ -126,6 +126,47 @@ import Testing
         #expect(!model.isUntouched)
     }
 
+    // 4 GB is the server's own, and stays the person's on the way back.
+    @Test func anEditionsOwnSizeDoesNotEndAnEdit() async throws {
+        let model = try await makeModel()
+        model.choose(id: "ubuntu-26.04-desktop")
+        let server = try #require(model.choices.first { $0.id == "ubuntu-26.04" }?.template.defaults.memorySize)
+        #expect(model.memorySize != server)
+        model.memorySize = server
+
+        model.chooseVariant(id: "ubuntu-26.04")
+        model.chooseVariant(id: "ubuntu-26.04-desktop")
+
+        #expect(model.memorySize == server)
+    }
+
+    @Test func anotherEditionKeepsTheDisplayAndTheEngineItTakes() async throws {
+        let model = try await makeModel()
+        model.choose(id: "debian-13-desktop")
+        let display = DisplaySpec(width: 1920, height: 1200)
+        model.display = display
+        model.acceleratedGraphics = false
+        model.engine = .hypervisor
+
+        model.chooseVariant(id: "debian-13")
+        #expect(model.display == display && model.engine == .hypervisor && model.acceleratedGraphics == false)
+
+        model.display = nil
+        model.chooseVariant(id: "debian-13-desktop")
+        #expect(model.display == model.template?.display, "a desktop has a display")
+    }
+
+    // Each system's form keeps the user-data, so a file opened over it would lose it.
+    @Test func userDataIsAnEditInEveryEdition() async throws {
+        let model = try await makeModel()
+        model.choose(id: "debian-13-desktop")
+        model.chooseUserData(Data("#cloud-config\n".utf8), named: "setup.yaml")
+
+        model.chooseVariant(id: "debian-13")
+
+        #expect(model.userData != nil && !model.isUntouched)
+    }
+
     @Test func anotherEditionOfAnUntouchedFormIsUntouched() async throws {
         let model = try await makeModel()
         model.choose(id: "ubuntu-26.04-desktop")

@@ -519,6 +519,21 @@ extension MachineCreatorModelTests {
         #expect(!model.takes(dropped))
     }
 
+    // A second machine takes the place of one just read, and waits once the person changed its form.
+    @Test func aSecondMachineWaitsForAChangedImport() async throws {
+        let model = try await makeModel()
+        let location = URL(filePath: "/Users/me/VMs/Windows 11")
+        let dropped = OpenedFile(name: "Windows 11", content: .machine(try source(), location))
+        await model.open(dropped)
+        #expect(model.takes(dropped))
+
+        model.cpuCount += 1
+
+        #expect(!model.takes(dropped))
+        model.back()
+        #expect(model.takes(dropped), "Open Instead")
+    }
+
     // The preparation's notes for the machine read: its disk on another controller than NVMe, and BitLocker.
     @Test func thePreparationNotesFollowTheSurvey() async throws {
         var sata = ImportSurvey.sample()

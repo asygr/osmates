@@ -810,7 +810,7 @@ private struct StorageSection: View {
                     ProblemLabel(note, severity: .warning)
                 }
             }
-            if let estimate = creator.estimate {
+            if creator.isEstimateCurrent, let estimate = creator.estimate {
                 ReadableRow(Text("Saved In", bundle: .module)) {
                     Text("Machines on “\(estimate.volumeName)”", bundle: .module)
                 }
@@ -821,7 +821,7 @@ private struct StorageSection: View {
                     Text(verbatim: Formats.fileSize(estimate.available))
                 }
             }
-            if creator.estimate != nil || creator.estimateFailure != nil {
+            if creator.isEstimateCurrent || creator.estimateFailure != nil {
                 StorageProblem(creator: creator)
             } else {
                 ProgressView {

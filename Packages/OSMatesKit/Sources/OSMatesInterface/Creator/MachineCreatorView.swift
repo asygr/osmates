@@ -8,6 +8,8 @@ public struct MachineCreatorView: View {
     @Bindable var creator: MachineCreatorModel
     let host: CreatorHost
     let waitingFile: String?
+    // A file dropped on the list, which opens as one opened with OSMates does.
+    let dropped: (OpenedFile) -> Void
     let created: (JobStatus) -> Void
     let cancel: () -> Void
     // A template's clone, made at once without a job (ADR-0161).
@@ -16,20 +18,20 @@ public struct MachineCreatorView: View {
     let assistant: SetupAssistantModel?
     @State private var describes = false
     @State private var customizes = false
-    // Dropped on the list over a form the person changed, until they open it instead.
-    @State private var dropped: OpenedFile?
 
     public static let minimumSize = CGSize(width: 720, height: 500)
     public static let idealSize = CGSize(width: 780, height: 580)
 
     public init(
-        creator: MachineCreatorModel, host: CreatorHost, waitingFile: String?, assistant: SetupAssistantModel? = nil,
+        creator: MachineCreatorModel, host: CreatorHost, waitingFile: String?,
+        dropped: @escaping (OpenedFile) -> Void, assistant: SetupAssistantModel? = nil,
         created: @escaping (JobStatus) -> Void, cancel: @escaping () -> Void,
         madeFromTemplate: @escaping (MachineDetails) -> Void = { _ in }
     ) {
         self.creator = creator
         self.host = host
         self.waitingFile = waitingFile
+        self.dropped = dropped
         self.created = created
         self.cancel = cancel
         self.madeFromTemplate = madeFromTemplate
@@ -40,7 +42,7 @@ public struct MachineCreatorView: View {
         HStack(spacing: 0) {
             CreatorSystemList(
                 creator: creator, host: host, offersAssistant: assistant?.isShown == true, selection: selection,
-                dropped: take
+                dropped: dropped
             )
             .containerRelativeFrame(.horizontal) { width, _ in (width * 0.28).rounded() }
             .background(.background.secondary)
@@ -61,8 +63,8 @@ public struct MachineCreatorView: View {
             customizes = false
             if row != nil { describes = false }
         }
-        .onChange(of: creator.choice?.id) {
-            if let dropped, creator.asks(for: dropped) { take(dropped) }
+        .onChange(of: waitingFile) { _, file in
+            if file != nil { customizes = false }
         }
         .onChange(of: creator.openedFile) { _, state in
             if state != nil { describes = false }
@@ -71,16 +73,6 @@ public struct MachineCreatorView: View {
             }
         }
         .modifier(CreatorFailure(creator: creator))
-    }
-
-    private func take(_ file: OpenedFile) {
-        guard creator.takes(file) else {
-            dropped = file
-            customizes = false
-            return
-        }
-        dropped = nil
-        Task { await creator.open(file) }
     }
 
     private var selection: Binding<String?> {
@@ -149,14 +141,13 @@ public struct MachineCreatorView: View {
 
     private var bar: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if let waitingFile = dropped?.name ?? waitingFile {
+            if let waitingFile {
                 Notice(
                     symbol: "doc", text: String(localized: "“\(waitingFile)” waits to open.", bundle: .module),
                     identifier: "creator.nextFile"
                 ) {
                     Button {
                         creator.back()
-                        if let dropped { take(dropped) }
                     } label: {
                         Text("Open Instead", bundle: .module)
                     }
@@ -192,7 +183,7 @@ public struct MachineCreatorView: View {
     // While Create waits for osmatesd, its job may still start: the sheet stays until it answers.
     private var cancelButton: some View {
         Button(role: .cancel) {
-            if creator.pullProgress != nil {
+            if creator.isPulling {
                 Task { await creator.cancelPull() }
             } else {
                 cancel()
@@ -201,7 +192,7 @@ public struct MachineCreatorView: View {
             Text("Cancel", bundle: .module)
         }
         .keyboardShortcut(.cancelAction)
-        .disabled(creator.isCreating && creator.pullProgress == nil)
+        .disabled(creator.isCreating && !creator.isPulling)
         .accessibilityIdentifier("creator.cancel")
     }
 
@@ -254,6 +245,7 @@ public struct CreatorSettingsSheet: View {
     public var body: some View {
         CreatorSettings(creator: creator, host: host, isAlone: true)
             .modifier(CreatorFailure(creator: creator))
+            .task { await creator.loadSettings() }
             .safeAreaBar(edge: .bottom) {
                 ActionBar {
                     Button(action: done) {

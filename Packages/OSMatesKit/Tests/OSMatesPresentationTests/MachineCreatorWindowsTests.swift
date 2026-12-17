@@ -55,6 +55,20 @@ extension MachineCreatorModelTests {
         #expect(model.request?.locale?.keyboards == ["0000040C"])
     }
 
+    @Test func anotherISOKeepsWhatThePersonChose() async throws {
+        let model = try await windowsModel()
+        await model.chooseFile(try FakeHandedFiles.make(Data("ISO".utf8), named: "Win11_Arm64.iso"))
+        model.productKey = "abcde-fghij-klmno-pqrst-uvwxy"
+        model.region = "en-GB"
+        model.keyboard = .single("0000040C")
+
+        await model.chooseFile(try FakeHandedFiles.make(Data("ISO".utf8), named: "Win11_Arm64_2.iso"))
+
+        #expect(model.installationFile?.name == "Win11_Arm64_2.iso" && model.edition == "Professional")
+        #expect(model.productKey == "abcde-fghij-klmno-pqrst-uvwxy" && model.region == "en-GB")
+        #expect(model.keyboard == .single("0000040C") && model.timeZone == "SE Asia Standard Time")
+    }
+
     // A Mac zone CLDR does not map gives UTC, and the creator says why.
     @Test func saysWhenTheZoneFallsBackToUTC() async throws {
         let mac = FakeHostLocale(HostLocale(timeZone: "Mars/Base", language: "en", region: "US", keyboards: []))

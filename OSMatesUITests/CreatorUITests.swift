@@ -78,7 +78,7 @@ final class CreatorUITests: UITestCase {
     @MainActor
     func testShowsProblemsAsLabelsUnderTheirFields() throws {
         CreatorUITestSupport.open(app)
-        CreatorUITestSupport.choose("macos", in: app)
+        CreatorUITestSupport.choose("debian-13-desktop", in: app)
 
         CreatorUITestSupport.name("bad/name", in: app)
         XCTAssertTrue(
@@ -229,12 +229,16 @@ final class CreatorUITests: UITestCase {
 
     // A server's ISO and a disk image, as macOS and Windows, have one engine, so their forms have no Engine (ADR-0223).
     @MainActor
-    func testASystemWithOneEngineHasNoChoiceOfIt() throws {
-        for choice in ["ubuntu-26.04-server-iso", "linux", "macos", "windows"] {
+    func testOnlyASystemWithTwoEnginesOffersAChoice() throws {
+        let choices = [
+            ("debian-13-desktop", true), ("omarchy", true), ("ubuntu-26.04-server-iso", false), ("linux", false),
+            ("macos", false), ("windows", false),
+        ]
+        for (choice, offers) in choices {
             CreatorUITestSupport.open(app)
             CreatorUITestSupport.choose(choice, in: app)
             CreatorUITestSupport.customize(app) {
-                XCTAssertFalse(sheet.popUpButtons["creator.engine"].exists, choice)
+                XCTAssertEqual(sheet.popUpButtons["creator.engine"].exists, offers, choice)
             }
             app.typeKey(.escape, modifierFlags: [])
             XCTAssertTrue(sheet.waitForNonExistence(timeout: 5), choice)

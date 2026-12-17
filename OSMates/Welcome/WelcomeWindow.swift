@@ -102,12 +102,13 @@ private struct WelcomeCreatorSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var made: MachineCreatorModel?
     @State private var assistant: SetupAssistantModel?
+    @State private var waiting: OpenedFile?
 
     var body: some View {
         Group {
             if let shown = made {
                 MachineCreatorView(
-                    creator: shown, host: .app(for: shown), waitingFile: nil,
+                    creator: shown, host: .app(for: shown), waitingFile: waiting?.name, dropped: { waiting = $0 },
                     assistant: assistant
                 ) { job in
                     if let journey = model.journey {
@@ -124,6 +125,7 @@ private struct WelcomeCreatorSheet: View {
                     dismiss()
                 }
                 .interactiveDismissDisabled(shown.isCreating)
+                .opens(waiting, with: shown) { waiting = nil }
             } else {
                 ProgressView()
                     .accessibilityLabel(Text("Loading Systems"))
@@ -139,11 +141,9 @@ private struct WelcomeCreatorSheet: View {
                 let new = library.makeCreator(
                     defaultUser: GuestUserName.suggested(from: NSUserName()), availableKeys: PublicKeys.available())
             else { return }
+            waiting = file.map { ChosenFiles.opened($0) }
             made = new
             assistant = SetupAssistantModel(drafter: SystemLanguageModelDrafter())
-            if let file {
-                await new.open(ChosenFiles.opened(file))
-            }
             await new.load()
         }
         .onChange(of: library.nameIndex) { _, index in made?.taken = index }

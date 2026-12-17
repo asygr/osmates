@@ -40,6 +40,21 @@ extension MachineCreatorModelTests {
         #expect(!model.copiesDisc && model.estimate?.mediaCopy == 0)
     }
 
+    // Until the volumes are known the ISO counts as copied, so the estimate is asked again once they are.
+    @Test func measuresAgainOnceTheVolumesSayWhereTheISOIs() async throws {
+        let model = try await makeModel(discVolume: { _ in FakeMachineStore.startupVolume })
+        try choose(MachineTemplate.linuxISOID, in: model)
+        await model.chooseFile(
+            try FakeHandedFiles.make(
+                Data(count: 1024), named: Self.externalISO.lastPathComponent, opened: Self.externalISO))
+        model.engine = .virtualization
+        try await observing { model.estimate?.mediaCopy == 1024 && model.isEstimateCurrent }
+
+        await model.loadVolumes()
+
+        try await observing { model.estimate?.mediaCopy == 0 && model.isEstimateCurrent }
+    }
+
     @Test func createHandsTheISOThatOsmatesdCopiesForAppleVirtualization() async throws {
         await store.placeOnAnotherVolume(URL(filePath: "/Volumes/T7"))
         let model = try await externalISOModel()
