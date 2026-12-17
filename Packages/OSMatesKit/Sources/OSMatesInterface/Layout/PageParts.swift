@@ -53,6 +53,28 @@ struct PageHeading<Line: View, Detail: View, Actions: View>: View {
     }
 }
 
+// A sheet's or a pane's bold title and one line under it, leading.
+struct PageTitle: View {
+    let title: String
+    var lead: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(verbatim: title)
+                .font(.title.bold())
+                .accessibilityAddTraits(.isHeader)
+            if let lead {
+                Text(verbatim: lead)
+                    .font(.title3)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 struct PageSection<Content: View>: View {
     private let title: String
     private let content: Content

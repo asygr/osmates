@@ -3,16 +3,18 @@ import OSMatesApplication
 import OSMatesDomain
 import Observation
 
-// The creator sheet's model: a system to choose, then a form checked by the domain's rule as it is filled in, with
-// the space the machine needs, until Create hands the installation file over and starts the job (ADR-0047).
+// The creator sheet's model: a system chosen in its list and a form checked by the domain's rule as it is filled in,
+// with the space the machine needs, until Create hands the installation file over and starts the job (ADR-0047,
+// ADR-0258).
 @MainActor
 @Observable
 public final class MachineCreatorModel {
+    // Whether a system is chosen, and so has its form.
     public enum Step: Hashable, Sendable {
         case chooseSystem, configure
     }
 
-    // A row of the first step. macOS is there twice: from Apple, and from an IPSW file.
+    // A system the form makes. macOS is there twice: from Apple, and from an IPSW file.
     public struct Choice: Identifiable, Hashable, Sendable {
         public var template: MachineTemplate
         public var takesFile: Bool
@@ -37,7 +39,7 @@ public final class MachineCreatorModel {
         }
     }
 
-    // What the first step says of a file opened with OSMates or dropped on it (ADR-0122).
+    // What the sheet says of a file opened with OSMates or dropped on its list (ADR-0122).
     public enum OpenedFileState: Equatable, Sendable {
         case checking(String)
         case refused(Explanation)
@@ -121,17 +123,20 @@ public final class MachineCreatorModel {
     }
 
     public let choices: [Choice]
-    // The template for agents, which the first step leaves out and the welcome opens by its id (ADR-0162, ADR-0236).
+    public let systems: [CreatorSystem]
+    // The template for agents, which the list leaves out and the welcome opens by its id (ADR-0162, ADR-0236).
     private let unlistedChoices: [Choice]
-    // The library's templates, which the first step offers before the images; a clone of one is made at once, without
+    // The library's templates, which the list offers before the images; a clone of one is made at once, without
     // a job (ADR-0161).
     public let templateMachines: [TemplateMachine]
     // What each template was installed from, which says whether iCloud in its machines may ask (ADR-0132).
     private let templateSources: [VirtualMachineID: ImageSource]
     public private(set) var step = Step.chooseSystem
     public private(set) var choice: Choice?
+    // The request as the choice filled the form.
+    private var chosenRequest: MachineRequest?
     public private(set) var chosenTemplate: TemplateMachine?
-    // The organization's images, which the first step offers after the library's templates; one not pulled yet is
+    // The organization's images, which the list offers after the library's templates; one not pulled yet is
     // pulled by its digest, and its machine made once the pull is checked (ADR-0197).
     public private(set) var organizationImages: [OrganizationImage] = []
     public private(set) var organizationImageProblems: [ImageRepositoryProblem] = []
@@ -337,7 +342,7 @@ public final class MachineCreatorModel {
         unlistedChoices = templates.filter { $0.source == .cloudImage && $0.becomesTemplate }.map {
             Choice(template: $0, takesFile: false)
         }
-        choices = templates.flatMap { template -> [Choice] in
+        let choices = templates.flatMap { template -> [Choice] in
             switch template.source {
             // The template for agents is made where a request first needs it; once made, it is among the library's
             // templates (ADR-0162).
@@ -356,9 +361,11 @@ public final class MachineCreatorModel {
                 [Choice(template: template, takesFile: false), Choice(template: template, takesFile: true)]
             }
         }
+        self.choices = choices
+        systems = CreatorSystem.systems(of: choices)
     }
 
-    // What the first step shows beside each system, and the Mac's locale the macOS form starts at.
+    // What the form says of each system, and the Mac's locale the macOS form starts at.
     public func load() async {
         // The registries answer while the rest loads.
         async let organization: Void = loadOrganizationImages()
@@ -443,7 +450,7 @@ public final class MachineCreatorModel {
         importSurvey?.system == .linux && importSurvey?.layout == .disk && importSource?.file != nil
     }
 
-    // The first step's rows share one selection: an image's choice by its id, a template by `id(of:)`.
+    // The list's rows share one selection: a system by its id, a template or an image by `id(of:)`.
     public static func id(of template: TemplateMachine) -> String {
         "template:\(template.id)"
     }
@@ -644,7 +651,14 @@ public final class MachineCreatorModel {
         chosenKeys = template.takesAuthorizedKeys ? Set(keyChoices.map(\.id)) : []
         suggest(taken.suggestion(for: template))
         step = .configure
+        chosenRequest = request
         refresh()
+    }
+
+    // Whether the form is as the choice filled it, so that a file opened meanwhile loses nothing the person typed.
+    public var isUntouched: Bool {
+        guard step == .configure, let choice, !isInspecting, installationFile == nil else { return false }
+        return choice.isImport ? importSource == nil : request == chosenRequest && passwordConfirmation.isEmpty
     }
 
     // A request in flight keeps the form: its job may still start (ADR-0047).
@@ -906,7 +920,7 @@ public final class MachineCreatorModel {
     }
 
     // The form as the draft fills it, which the person changes and creates; the system's own choice for the rest, as
-    // choosing the system on the first step gives. macOS is Apple's newest, not an IPSW.
+    // choosing the system in the list gives. macOS is Apple's newest, not an IPSW.
     public func apply(_ fitted: FittedDraft) {
         guard !isCreating,
             let choice = choices.first(where: {
@@ -1379,7 +1393,7 @@ public final class MachineCreatorModel {
         }
     }
 
-    // What osmatesd read of the file, applied once, whether it was chosen on the form or opened on the first step.
+    // What osmatesd read of the file, applied once, whether it was chosen on the form or opened with OSMates.
     private func accept(_ result: Result<InstallationFileInfo, any Error>, inspection: Int) {
         guard inspection == inspections else { return }
         switch result {
@@ -1420,7 +1434,7 @@ public final class MachineCreatorModel {
         guard !isCreating else { return false }
         switch step {
         case .chooseSystem: return true
-        case .configure: return opened.installationKind.map { $0 == choice?.fileKind } ?? false
+        case .configure: return isUntouched || opened.installationKind.map { $0 == choice?.fileKind } ?? false
         }
     }
 
@@ -1432,10 +1446,11 @@ public final class MachineCreatorModel {
             await chooseImport(source, at: location)
             return
         }
-        if step == .configure, case .installationFile(let file, _) = opened.content {
+        if step == .configure, case .installationFile(let file, let kind) = opened.content, kind == choice?.fileKind {
             await chooseFile(file)
             return
         }
+        back()
         inspections += 1
         let inspection = inspections
         openedFile = nil

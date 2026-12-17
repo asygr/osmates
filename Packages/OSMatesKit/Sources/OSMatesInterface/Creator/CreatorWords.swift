@@ -4,28 +4,45 @@ import OSMatesPresentation
 
 // The creator's words for what its model gives as values (ADR-0047).
 public enum CreatorWords {
-    // No vendor's logo; an import is of any system until its survey (ADR-0136, ADR-0147).
-    static func symbol(_ choice: MachineCreatorModel.Choice) -> String {
-        if choice.isImport { return "rectangle.on.rectangle" }
-        if choice.template.isDesktop { return "macwindow" }
-        return switch choice.template.system {
-        case .linux, .freeBSD: "terminal"
-        case .macOS: "desktopcomputer"
-        case .windows: "display"
+    static func title(of group: CreatorSystem.Group) -> String {
+        switch group {
+        case .linux: String(localized: "Linux", bundle: .module)
+        case .windows: String(localized: "Windows", bundle: .module)
+        case .macOS: String(localized: "macOS", bundle: .module)
+        case .other: String(localized: "Other", bundle: .module)
         }
     }
 
-    // An ellipsis where a panel follows.
-    static func title(of choice: MachineCreatorModel.Choice) -> String {
-        switch (choice.template.source, choice.takesFile) {
-        case (.restoreImage, false): String(localized: "macOS from Apple", bundle: .module)
-        case (.restoreImage, true): String(localized: "macOS from an IPSW File…", bundle: .module)
-        case (.installationMedia, _): String(localized: "\(choice.template.title) from an ISO File…", bundle: .module)
-        case (.cloudImage, _): choice.template.title
-        case (.diskImage, _): String(localized: "Linux from a Disk Image…", bundle: .module)
-        case (.installerDisc, _): String(localized: "Linux from an ISO File…", bundle: .module)
-        case (.otherApp, _): String(localized: "From Another App…", bundle: .module)
+    static func title(of system: CreatorSystem) -> String {
+        guard let choice = system.choices.first else { return "" }
+        return switch (choice.template.source, choice.takesFile) {
+        case (.restoreImage, false): String(localized: "macOS", bundle: .module)
+        case (.restoreImage, true): String(localized: "IPSW File", bundle: .module)
+        case (.diskImage, _), (.installerDisc, _): String(localized: "Disk Image or ISO", bundle: .module)
+        case (.otherApp, _): String(localized: "From Another App", bundle: .module)
+        case (.cloudImage, _), (.installationMedia, _): choice.template.machineName
         }
+    }
+
+    // One of a distribution's, or of a file's kinds.
+    static func variant(_ choice: MachineCreatorModel.Choice) -> String {
+        switch choice.template.source {
+        case .diskImage: String(localized: "Disk Image", bundle: .module)
+        case .installerDisc: String(localized: "ISO File", bundle: .module)
+        default:
+            if choice.template.isDesktop {
+                String(localized: "Desktop", bundle: .module)
+            } else if choice.template.installer == nil {
+                String(localized: "Server", bundle: .module)
+            } else {
+                String(localized: "Server from Its ISO", bundle: .module)
+            }
+        }
+    }
+
+    static func variantLabel(_ choices: [MachineCreatorModel.Choice]) -> String {
+        choices.contains { $0.template.source == .diskImage }
+            ? String(localized: "From", bundle: .module) : String(localized: "Edition", bundle: .module)
     }
 
     // A template's system and disk, and how many machines were made from it (ADR-0161).
@@ -86,14 +103,6 @@ public enum CreatorWords {
         }
     }
 
-    static func formTitle(of image: OrganizationImage) -> String {
-        String(localized: "From Organization Image “\(title(of: image))”", bundle: .module)
-    }
-
-    static func formTitle(of template: TemplateMachine) -> String {
-        String(localized: "From Template “\(template.name)”", bundle: .module)
-    }
-
     static func formTitle(of choice: MachineCreatorModel.Choice) -> String {
         switch (choice.template.source, choice.takesFile) {
         case (.restoreImage, false): String(localized: "macOS from Apple", bundle: .module)
@@ -106,34 +115,58 @@ public enum CreatorWords {
         }
     }
 
-    static func detail(of choice: MachineCreatorModel.Choice, latest: RestoreImage?, latestFailed: Bool) -> String {
+    static func lead(of template: TemplateMachine) -> String {
+        String(
+            localized: "Your template, \(detail(of: template)). The new machine shares its disk until either writes.",
+            bundle: .module)
+    }
+
+    static func lead(of image: OrganizationImage) -> String {
+        [
+            detail(of: image), signature(of: image),
+            image.template == nil
+                ? String(localized: "Downloads \(Formats.size(image.size))", bundle: .module)
+                : String(localized: "In the library already", bundle: .module),
+        ].compactMap(\.self).map { "\($0)." }.joined(separator: " ")
+    }
+
+    // What the machine will be, and what making it downloads.
+    static func lead(of choice: MachineCreatorModel.Choice, in creator: MachineCreatorModel) -> String {
+        [
+            what(choice, latest: creator.latestRestoreImage, latestFailed: creator.latestRestoreImageProblem != nil),
+            download(of: choice, size: creator.downloadSizes[choice.template.id]).map { "\($0)." },
+        ].compactMap(\.self).joined(separator: " ")
+    }
+
+    private static func what(
+        _ choice: MachineCreatorModel.Choice, latest: RestoreImage?, latestFailed: Bool
+    ) -> String? {
         switch (choice.template.source, choice.takesFile) {
+        case (.cloudImage, _) where choice.template.system == .freeBSD:
+            return String(localized: "A server whose console shows in its window.", bundle: .module)
         case (.cloudImage, _):
             if let desktop = choice.template.desktopTitle {
-                return String(
-                    localized: "\(desktop) desktop that signs in by itself, for agents and you", bundle: .module)
+                return String(localized: "\(desktop) desktop that signs in by itself.", bundle: .module)
             }
-            return String(localized: "Headless server, reached over SSH", bundle: .module)
+            return String(localized: "A server without a screen, reached over SSH.", bundle: .module)
         case (.restoreImage, false):
             if let latest {
                 return String(
-                    localized: "The newest macOS this Mac runs: \(latest.version) (\(latest.build))", bundle: .module)
+                    localized: "The newest macOS this Mac runs, \(latest.version) (\(latest.build)), from Apple.",
+                    bundle: .module)
             }
-            return latestFailed
-                ? String(localized: "Apple did not answer", bundle: .module)
-                : String(localized: "Asking Apple for the newest macOS…", bundle: .module)
+            return latestFailed ? nil : String(localized: "Asking Apple for the newest macOS…", bundle: .module)
         case (.restoreImage, true):
-            return String(localized: "A restore image you downloaded", bundle: .module)
+            return String(localized: "Installs from a restore image you downloaded.", bundle: .module)
         case (.installationMedia, _):
-            return String(localized: "The ISO image of Windows 11 for Arm, from Microsoft", bundle: .module)
+            return String(localized: "Installs from Microsoft’s ISO file.", bundle: .module)
         case (.diskImage, _):
-            return String(localized: "An arm64 cloud image in qcow2, RAW or ASIF", bundle: .module)
+            return String(localized: "Starts an arm64 cloud image in qcow2, RAW or ASIF.", bundle: .module)
         case (.installerDisc, _):
-            return String(localized: "Any arm64 ISO, installed by you in the machine's window", bundle: .module)
-        case (.otherApp, _):
             return String(
-                localized: "A Windows, Linux or macOS machine another Mac app made, from its folder or a disk",
-                bundle: .module)
+                localized: "You install it in its window, and its installer makes the account.", bundle: .module)
+        case (.otherApp, _):
+            return String(localized: "A Windows, Linux or macOS machine that another Mac app made.", bundle: .module)
         }
     }
 
@@ -148,6 +181,82 @@ public enum CreatorWords {
         return size == 0
             ? String(localized: "Downloaded", bundle: .module)
             : String(localized: "Downloads \(Formats.fileSize(size))", bundle: .module)
+    }
+
+    static func uses(_ creator: MachineCreatorModel) -> String {
+        if let template = creator.chosenTemplate {
+            return String(
+                localized: "The template’s settings, with a disk of up to \(Formats.size(template.diskSize))",
+                bundle: .module)
+        }
+        if creator.chosenImage != nil {
+            return String(localized: "The image’s settings", bundle: .module)
+        }
+        if let survey = creator.importSurvey {
+            let disk = survey.disk.virtualSize.map(Formats.size)
+            return disk.map {
+                String(
+                    localized:
+                        "\(creator.cpuCount) CPUs, \(Formats.size(creator.memorySize)) memory, its \($0) disk",
+                    bundle: .module)
+            }
+                ?? String(
+                    localized: "\(creator.cpuCount) CPUs, \(Formats.size(creator.memorySize)) memory, its disk",
+                    bundle: .module)
+        }
+        return WelcomeWords.resources(
+            MachineResources(cpuCount: creator.cpuCount, memorySize: creator.memorySize, diskSize: creator.diskSize))
+    }
+
+    // What the person, or a draft, changed under Customize… that decides what the machine can reach or where it is.
+    static func customized(_ creator: MachineCreatorModel) -> [String] {
+        guard creator.chosenTemplate == nil, creator.chosenImage == nil, !creator.isImport else { return [] }
+        var lines: [String] = []
+        switch creator.egressMode {
+        case .open: break
+        case .allowlist:
+            lines.append(String(localized: "Reaches only the destinations you allowed", bundle: .module))
+        case .blocked: lines.append(String(localized: "Reaches no network", bundle: .module))
+        }
+        if !creator.shares.isEmpty {
+            lines.append(
+                String(
+                    localized: "Shares \(creator.shares.map(\.name).formatted(.list(type: .and)))", bundle: .module))
+        }
+        if let engine = creator.engine {
+            lines.append(String(localized: "Runs on \(LibraryWords.engine(engine))", bundle: .module))
+        }
+        if creator.volume != nil, let volume = creator.chosenVolume {
+            lines.append(String(localized: "Saved on “\(volume.name)”", bundle: .module))
+        }
+        if let userData = creator.userData {
+            lines.append(String(localized: "Applies “\(userData.name)” at its first start", bundle: .module))
+        }
+        return lines
+    }
+
+    // A Linux desktop still signs in by itself, and OSMates keeps no Linux password (ADR-0215).
+    static func passwordNote(_ template: MachineTemplate?) -> String? {
+        guard let template else { return nil }
+        return switch template.system {
+        case .windows:
+            String(localized: "OSMates keeps the password in your Keychain, and types it to sign in.", bundle: .module)
+        case .linux where template.needsPassword:
+            String(
+                localized:
+                    "The desktop signs in by itself at each start. The password unlocks its screen and answers admin prompts, and OSMates doesn’t keep it.",
+                bundle: .module)
+        case .linux, .freeBSD:
+            String(
+                localized:
+                    "The password signs in at the console and answers admin prompts, and OSMates doesn’t keep it.",
+                bundle: .module)
+        case .macOS:
+            String(
+                localized:
+                    "OSMates keeps it in your Keychain, creates your account with it and uses it once to install its guest agent. An IPSW older than macOS 27 runs Setup Assistant instead.",
+                bundle: .module)
+        }
     }
 
     // What this Mac's macOS lacks for a choice (ADR-0221).

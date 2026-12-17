@@ -111,36 +111,6 @@ struct WelcomeFooter: View {
     }
 }
 
-// A detail line in a columns form's value cell: its small ideal width keeps a long line from widening the form, and it
-// wraps to the value column at layout.
-struct WelcomeFormDetail: View {
-    let text: String
-
-    init(_ text: String) {
-        self.text = text
-    }
-
-    var body: some View {
-        Text(verbatim: text)
-            .font(.callout)
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(idealWidth: WelcomeWindowView.columnWidth / 2, maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-// A control and the line under it, in one value cell of a columns form.
-struct WelcomeValueStack<Content: View>: View {
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            content()
-        }
-        .padding(.bottom, 4)
-    }
-}
-
 // A state reached: its check mark draws on as the state is reached in front of the person, and shows at once on a
 // page that opens with it (visual-design §5.3).
 struct WelcomeReachedLabel: View {
