@@ -371,6 +371,9 @@
         }
       }
     },
+    "%@, recorded" : {
+
+    },
     "%@, to the Mac, %@" : {
       "localizations" : {
         "en" : {
@@ -935,6 +938,9 @@
 
     },
     "Agents" : {
+
+    },
+    "Agents can’t read its screen’s elements" : {
 
     },
     "Agents now start copies of Debian 13 for Agents." : {
@@ -2032,6 +2038,9 @@
     "Copy the Workspace" : {
 
     },
+    "Copy the address" : {
+
+    },
     "Copy the machine ID to paste it on your TablePro Account" : {
 
     },
@@ -2092,7 +2101,7 @@
     "Create Passkey" : {
 
     },
-    "Create a desktop for yourself or machines for your AI agents, or drop an ISO or IPSW file here." : {
+    "Create Your First Machine" : {
 
     },
     "Create a machine" : {
@@ -2289,6 +2298,9 @@
     "Digest" : {
 
     },
+    "Disc" : {
+
+    },
     "Discard its saved memory and start it from its disk" : {
 
     },
@@ -2309,9 +2321,6 @@
       }
     },
     "Disconnect…" : {
-
-    },
-    "Discs" : {
 
     },
     "Disk" : {
@@ -2909,6 +2918,9 @@
     "Growing the Disk…" : {
 
     },
+    "Guest" : {
+
+    },
     "Guest Agent" : {
 
     },
@@ -3298,7 +3310,7 @@
     "It needs %@ free while it works and takes several minutes." : {
 
     },
-    "It passed its budget. Shut it down and start it again to give the memory back." : {
+    "It passed its memory budget. Shut it down and start it again to give the memory back." : {
 
     },
     "It reached a day or 10,000 calls, and the next recording went on." : {
@@ -3914,6 +3926,9 @@
     "Make a Remote token" : {
 
     },
+    "Make a desktop for yourself, or machines for your AI agents." : {
+
+    },
     "Make a link that adds a passkey" : {
 
     },
@@ -3990,6 +4005,9 @@
 
     },
     "Model APIs" : {
+
+    },
+    "More" : {
 
     },
     "More input came than “%@” takes at once. Open the view again." : {
@@ -4409,9 +4427,6 @@
 
     },
     "OK" : {
-
-    },
-    "Open the machine’s window" : {
 
     },
     "OSMates" : {
@@ -4850,6 +4865,9 @@
 
     },
     "Open the machine in VS Code over SSH" : {
+
+    },
+    "Open the machine’s window" : {
 
     },
     "OpenGL" : {
@@ -5716,9 +5734,6 @@
     "SSH" : {
 
     },
-    "SSH Command" : {
-
-    },
     "SSH takes keys, never the password: these, and a key OSMates gives the machine for Open in Terminal and the command line." : {
 
     },
@@ -5746,13 +5761,17 @@
     "Save the recording as a folder others can read" : {
 
     },
-    "Saved" : {
-
+    "Saved %@, with %@ of memory." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Saved %1$@, with %2$@ of memory."
+          }
+        }
+      }
     },
     "Saved In" : {
-
-    },
-    "Saved Memory" : {
 
     },
     "Saved before OSMates %@ first started it" : {
@@ -6377,9 +6396,6 @@
 
     },
     "Starts the machine once it’s made, even if you quit OSMates." : {
-
-    },
-    "Starts when it’s ready, even if you quit OSMates." : {
 
     },
     "State" : {
@@ -8342,6 +8358,9 @@
 
     },
     "You added the Include to ~/.ssh/config yourself, so remove it there to turn this off." : {
+
+    },
+    "You can also drop an ISO or IPSW file here." : {
 
     },
     "You can close this window; creating goes on." : {

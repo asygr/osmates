@@ -9,14 +9,18 @@ import UniformTypeIdentifiers
 // A machine being made, over the library model; the app runs the panels its file needs (ADR-0122, ADR-0155).
 struct LibraryCreationDetail: View {
     @Environment(LibraryModel.self) private var model
+    @Environment(LibraryNavigation.self) private var navigation
     let item: LibraryEntry
     @State private var choosesFile = false
 
     var body: some View {
         CreationDetail(
-            item, thumbnail: model.thumbnails[item.id], refusal: model.droppedFileRefusal(of: item),
-            layoutNames: model.keyboardLayoutNames
+            item, thumbnail: model.thumbnails[item.id], refusal: model.droppedFileRefusal(of: item)
         )
+        .inspector(isPresented: Bindable(navigation).isInspectorShown) {
+            CreationInspector(item, layoutNames: model.keyboardLayoutNames)
+                .inspectorColumnWidth(min: 240, ideal: 300, max: 420)
+        }
         .environment(\.overviewHandlers, handlers)
         .task(id: item.id) { await model.loadKeyboardLayoutNames() }
         // A resume the library's alert asked for opens the panel here, and so does an import's without a source.

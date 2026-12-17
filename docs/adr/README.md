@@ -264,3 +264,4 @@ and 0137 to 0140 were never used.
 | 0254 | [The render server and its contexts' processes run in App Sandbox, from a bundle of their own, on shared memory the worker makes](0254-app-sandbox-for-the-render-server.md) | accepted |
 | 0255 | [Each machine's render server runs in a slot with a container of its own, and its contexts' files, disk and memory are bounded](0255-render-server-slots-and-limits.md) | accepted |
 | 0256 | [A toolbar and the content below it are one surface, and a machine's last screen lies behind its page](0256-toolbar-and-content-are-one-surface.md) | accepted |
+| 0257 | [The machine page is led by its screen, with the next step beside its name](0257-the-machine-page-is-led-by-its-screen.md) | accepted |

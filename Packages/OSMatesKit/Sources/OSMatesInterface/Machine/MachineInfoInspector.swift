@@ -3,8 +3,8 @@ import OSMatesDomain
 import OSMatesPresentation
 import SwiftUI
 
-// The facts of a machine that rarely change, each value selectable, with Machine Settings… where they change
-// (ADR-0155 point 8). Nothing the person needs to stay in control is only here.
+// What a machine takes on this Mac now, its disc, and the facts that rarely change, each value selectable, with Machine
+// Settings… where they change (ADR-0155 point 8, ADR-0257). Nothing the person needs to stay in control is only here.
 public struct MachineInfoInspector: View {
     private let facts: MachineOverviewFacts
 
@@ -15,7 +15,11 @@ public struct MachineInfoInspector: View {
     public var body: some View {
         let entry = facts.entry
         Form {
-            Section {
+            UsageSection(facts: facts)
+            MachineStorageSection(facts: facts)
+            DiscSection(facts: facts)
+            GuestSection(facts: facts)
+            Section(String(localized: "System", bundle: .module)) {
                 ValueRow(entry.systemTitle ?? LibraryWords.system(entry.system), identifier: "info.system") {
                     Text("System", bundle: .module)
                 }
@@ -30,9 +34,6 @@ public struct MachineInfoInspector: View {
                 if let configuration = entry.configuration {
                     ValueRow(configuration.cpuCount.formatted()) { Text("CPUs", bundle: .module) }
                     ValueRow(Formats.size(configuration.memorySize)) { Text("Memory", bundle: .module) }
-                    ValueRow(OverviewWords.disk(size: configuration.diskSize, allocated: facts.info?.disk?.allocated)) {
-                        Text("Disk", bundle: .module)
-                    }
                 }
                 ValueRow(CreatorWords.display(entry.display)) { Text("Display", bundle: .module) }
                 if let configuration = entry.configuration {

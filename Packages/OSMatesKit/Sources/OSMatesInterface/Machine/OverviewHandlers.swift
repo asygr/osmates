@@ -9,7 +9,7 @@ import SwiftUI
 // (ADR-0155).
 public struct OverviewHandlers {
     // A destructive one asks first (ADR-0104).
-    public var recover: @MainActor (RecoveryAction) -> Void
+    public var recover: @MainActor (RecoveryAction, LibraryEntry) -> Void
     public var cancelCompaction: @MainActor (LibraryEntry) -> Void
     public var cancelMove: @MainActor (LibraryEntry) -> Void
     public var cancelExport: @MainActor (LibraryEntry) -> Void
@@ -25,7 +25,7 @@ public struct OverviewHandlers {
     public var tookDrop: @MainActor ([URL], String) -> Void
 
     public init(
-        recover: @escaping @MainActor (RecoveryAction) -> Void = { _ in },
+        recover: @escaping @MainActor (RecoveryAction, LibraryEntry) -> Void = { _, _ in },
         cancelCompaction: @escaping @MainActor (LibraryEntry) -> Void = { _ in },
         cancelMove: @escaping @MainActor (LibraryEntry) -> Void = { _ in },
         cancelExport: @escaping @MainActor (LibraryEntry) -> Void = { _ in },

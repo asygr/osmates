@@ -50,7 +50,7 @@ final class MachineOverviewUITests: UITestCase {
         let name = try machine(display: true)
         select(name)
 
-        app.buttons["toolbar.start"].click()
+        app.buttons["overview.start"].click()
 
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 60) { UITestSupport.status(of: name)?.state == .running })
         XCTAssertTrue(app.images["Screen of \(name)"].firstMatch.waitForExistence(timeout: 30))
@@ -58,6 +58,7 @@ final class MachineOverviewUITests: UITestCase {
             UITestSupport.waitUntil(timeout: 10) {
                 UITestSupport.text(of: self.element("overview.status")) == "Running"
             })
+        _ = MachineOverviewUITestSupport.inspectorSystem(in: app)
         // VZ's guest runs outside the worker (ADR-0076); only the worker's memory shows (ADR-0149).
         XCTAssertFalse(app.staticTexts["Guest CPU"].waitForExistence(timeout: 6))
         XCTAssertTrue(
@@ -102,8 +103,11 @@ final class MachineOverviewUITests: UITestCase {
         XCTAssertTrue(take.waitForExistence(timeout: 10))
         UITestSupport.reveal(take, in: library)
         XCTAssertTrue(element("overview.agent").exists)
-        XCTAssertTrue(app.buttons["overview.endAgentSession"].exists)
-        XCTAssertTrue(app.buttons["overview.showActivity"].exists)
+        let more = element("overview.agentMore")
+        more.click()
+        XCTAssertTrue(app.menuItems["overview.endAgentSession"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.menuItems["overview.showActivity"].exists)
+        app.typeKey(.escape, modifierFlags: [])
         take.click()
 
         XCTAssertTrue(
@@ -141,6 +145,7 @@ final class MachineOverviewUITests: UITestCase {
 
         app.row(spec.name).click()
 
+        _ = MachineOverviewUITestSupport.inspectorSystem(in: app)
         try UITestSupport.require(app.staticTexts["Guest CPU"].waitForExistence(timeout: 15), "the usage")
         XCTAssertTrue(app.staticTexts["Mac CPU"].exists)
         let decoder = PublishedJSON.decoder()
@@ -170,11 +175,10 @@ final class MachineOverviewUITests: UITestCase {
         select(name)
 
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 60) { UITestSupport.status(of: name)?.state == .running })
-        XCTAssertTrue(app.buttons["toolbar.shutDown"].waitForExistence(timeout: 10))
-        let openTerminal = app.buttons["toolbar.openTerminal"]
+        XCTAssertTrue(app.buttons["overview.shutDown"].waitForExistence(timeout: 10))
+        let openTerminal = app.buttons["overview.openTerminal"]
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { openTerminal.exists && openTerminal.isEnabled })
-        XCTAssertFalse(app.buttons["toolbar.showWindow"].exists)
-        XCTAssertTrue(app.buttons["overview.openTerminal"].exists)
+        XCTAssertFalse(app.buttons["overview.showWindow"].exists)
         let address = element("overview.address")
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 60) { IPv4Address(UITestSupport.text(of: address)) != nil })
         let command = UITestSupport.text(of: element("overview.ssh.command"))
@@ -205,7 +209,7 @@ final class MachineOverviewUITests: UITestCase {
         select(name)
         XCTAssertTrue(app.images["Screen of \(name)"].firstMatch.waitForExistence(timeout: 60))
 
-        app.buttons["toolbar.shutDown"].click()
+        app.buttons["overview.shutDown"].click()
 
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 60) { UITestSupport.status(of: name)?.state == .stopped })
         XCTAssertTrue(app.images["Screen of \(name)"].firstMatch.waitForExistence(timeout: 10))
@@ -219,7 +223,7 @@ final class MachineOverviewUITests: UITestCase {
         XCTAssertTrue(app.images["Screen of \(name)"].firstMatch.waitForExistence(timeout: 30))
     }
 
-    // ADR-0152: Discs records a disc for a shut-down machine's next start, and Eject takes it out.
+    // ADR-0152: the inspector's Disc records a disc for a shut-down machine's next start, and Eject takes it out.
     @MainActor
     func testInsertsADiscIntoAShutDownMachine() throws {
         let name = try machine()
@@ -233,6 +237,7 @@ final class MachineOverviewUITests: UITestCase {
             (try? MachineOverviewUITestSupport.info(of: name))?.discDrives?.first?.disc
         }
 
+        _ = MachineOverviewUITestSupport.inspectorSystem(in: app)
         let insert = app.buttons["overview.insertDisc"]
         XCTAssertTrue(insert.waitForExistence(timeout: 5))
         UITestSupport.reveal(insert, in: library)
@@ -271,7 +276,7 @@ final class MachineOverviewUITests: UITestCase {
         XCTAssertTrue(try MachineOverviewUITestSupport.jobs(of: name).filter { $0.kind == .compactDisk }.isEmpty)
     }
 
-    // While the disk is compacted the Overview shows how far it is with Cancel, and Start is off; Cancel ends that job
+    // While the disk is compacted the Overview shows how far it is with Cancel, without Start; Cancel ends that job
     // and the disk stays in pieces (ADR-0053). The copy of fragmentDisk's 4 GiB outlasts the clicks: a job that ended
     // on its own fails the test.
     @MainActor
@@ -285,7 +290,7 @@ final class MachineOverviewUITests: UITestCase {
         XCTAssertTrue(progress.waitForExistence(timeout: 10), "the progress shows while the job runs")
         let cancel = app.buttons["overview.compaction.cancel"]
         try UITestSupport.require(cancel.exists && cancel.isEnabled, "Cancel beside the progress")
-        XCTAssertFalse(app.buttons["toolbar.start"].isEnabled, "a machine being compacted does not start")
+        XCTAssertFalse(app.buttons["overview.start"].exists, "a machine being compacted does not start")
         cancel.click()
 
         let job = try XCTUnwrap(try compaction(of: name), "the job Compact started")
@@ -313,7 +318,7 @@ final class MachineOverviewUITests: UITestCase {
         XCTAssertTrue(element("overview.compaction").waitForNonExistence(timeout: 10))
         XCTAssertTrue(element("overview.fragmented").waitForNonExistence(timeout: 30), "osmatesd counts the new disk")
         XCTAssertFalse(app.buttons["overview.compactDisk"].exists)
-        XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { self.app.buttons["toolbar.start"].isEnabled })
+        XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { self.app.buttons["overview.start"].exists })
     }
 
     // Compact Disk… of the selected machine, once osmatesd counted its disk, and the alert's Compact.
@@ -348,7 +353,7 @@ final class MachineOverviewUITests: UITestCase {
         }
         select(names[2])
 
-        app.buttons["toolbar.start"].click()
+        app.buttons["overview.start"].click()
 
         let alert = app.sheets.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 10))
@@ -371,6 +376,7 @@ final class MachineOverviewUITests: UITestCase {
         select(name)
 
         try UITestSupport.audit(app)
+        _ = MachineOverviewUITestSupport.inspectorSystem(in: app)
         UITestSupport.reveal(element("overview.discs"), in: library)
         try UITestSupport.audit(app)
     }

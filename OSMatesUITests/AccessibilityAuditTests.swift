@@ -60,7 +60,7 @@ final class AccessibilityAuditTests: UITestCase {
         app.buttons["toolbar.inspector"].click()
         XCTAssertTrue(element("info.system").waitForNonExistence(timeout: 5))
         try UITestSupport.audit(app, window: library, surface: "Overview")
-        UITestSupport.reveal(element("overview.discs"), in: library)
+        UITestSupport.reveal(element("overview.ssh.command"), in: library)
         try UITestSupport.audit(app, window: library, surface: "Overview, its last section")
 
         app.typeKey("2", modifierFlags: .command)

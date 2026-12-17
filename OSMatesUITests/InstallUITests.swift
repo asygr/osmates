@@ -67,7 +67,11 @@ final class InstallUITests: UITestCase {
         let progress = app.descendants(matching: .any)["creation.progress"].firstMatch
         XCTAssertTrue(progress.waitForExistence(timeout: 30), "the creation's detail")
         XCTAssertTrue(app.buttons["creation.stop"].exists)
-        XCTAssertTrue(app.descendants(matching: .any)["creation.file"].firstMatch.exists, "its installation file")
+        let file = app.descendants(matching: .any)["creation.file"].firstMatch
+        if !file.waitForExistence(timeout: 2) {
+            app.buttons["toolbar.inspector"].click()
+        }
+        XCTAssertTrue(file.waitForExistence(timeout: 5), "the inspector's installation file")
     }
 
     // Once made, the machine's Overview says it is off, and its inspector names its system.

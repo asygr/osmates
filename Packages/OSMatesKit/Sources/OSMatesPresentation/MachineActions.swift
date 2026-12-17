@@ -424,7 +424,9 @@ public struct MachineActions: Hashable, Sendable {
 public enum ActionPlacement: String, Hashable, Sendable, CaseIterable {
     case libraryToolbar, libraryContextMenu, machineMenu, menuBarExtra
     case machineWindowToolbar, machineWindowMenu, dockMenu
-    case overview, stoppedPage
+    // The overview's heading and the rest of it.
+    case overviewHeading, overview
+    case stoppedPage
 
     // One place in a surface, which may name one action of two by the machine's state.
     public enum Choice: Hashable, Sendable {
@@ -433,9 +435,9 @@ public enum ActionPlacement: String, Hashable, Sendable, CaseIterable {
         case startOrResume
         // The window's one button: Start, Pause or Resume.
         case primary
-        // The library toolbar's: Shut Down, Force Stop for a machine the host holds, else Start or Resume.
+        // The overview heading's: Shut Down, Force Stop for a machine the host holds, else Start or Resume.
         case lifecycle
-        // A toolbar's Open, or Open in Terminal in its place for a headless library machine (ADR-0056).
+        // The heading's Open, or Open in Terminal in its place for a headless library machine (ADR-0056).
         case window
         // Take Control, or Resume Agent while the agent's lease is paused (ADR-0085).
         case control
@@ -451,7 +453,7 @@ public enum ActionPlacement: String, Hashable, Sendable, CaseIterable {
     public var groups: [[Slot]] {
         switch self {
         case .libraryToolbar:
-            [shown(.lifecycle, .window) + hidden(.control) + shown(.action(.openSettings))]
+            [shown(.action(.openSettings))]
         case .libraryContextMenu:
             [
                 hidden(
@@ -503,13 +505,18 @@ public enum ActionPlacement: String, Hashable, Sendable, CaseIterable {
             ]
         case .dockMenu:
             [shown(.primary, .action(.suspend), .action(.shutDown), .action(.takeSnapshot))]
+        // The next step comes last, where the heading shows it prominent (ADR-0257).
+        case .overviewHeading:
+            [
+                hidden(
+                    .action(.cancelStart), .action(.removeTemplate), .lifecycle, .window, .action(.newFromTemplate),
+                    .startOrResume)
+            ]
         case .overview:
             [
-                hidden(.action(.cancelStart)),
                 hidden(.control, .action(.endAgentSession), .action(.undoAgentSession), .action(.showActivity)),
                 shown(.action(.openTerminal), .action(.openVSCode)), hidden(.action(.compactDisk)),
                 shown(.action(.insertDisc), .action(.ejectDisc)),
-                hidden(.action(.newFromTemplate), .action(.removeTemplate)),
                 hidden(.action(.stopCreating), .action(.resumeCreation), .action(.delete)),
             ]
         case .stoppedPage:

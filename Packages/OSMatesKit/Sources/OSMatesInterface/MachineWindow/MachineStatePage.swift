@@ -107,14 +107,21 @@ public struct MachineStatePage: View {
         self.perform = perform
     }
 
-    // In a window too short for it, down to the smallest a machine's window takes, the page scrolls.
     public var body: some View {
-        ViewThatFits(in: .vertical) {
-            page
-            // containerRelativeFrame here widens the scroll view on every layout pass while scroll bars always show.
-            ScrollView { page }
+        let lines = [content.description, content.wait].compactMap(\.self)
+        // The machine's own screen says which machine it is, in the symbol's place.
+        MessagePage(
+            symbol: screen == nil ? content.symbol : nil, title: content.title,
+            text: lines.isEmpty ? nil : lines.joined(separator: "\n"), isOverScreen: screen != nil
+        ) {
+            actions
+        } footer: {
+            if content.isStarting {
+                ProgressView()
+                    .controlSize(.small)
+                    .accessibilityLabel(Text("Starting", bundle: .module))
+            }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background {
             MachineBackdrop(screen: screen)
         }
@@ -122,77 +129,27 @@ public struct MachineStatePage: View {
         .accessibilityIdentifier("machine-page")
     }
 
-    private var page: some View {
-        VStack(spacing: 20) {
-            // The machine's own screen says which machine it is.
-            if screen == nil {
-                Image(systemName: content.symbol)
-                    .font(.largeTitle)
-                    .imageScale(.large)
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
+    @ViewBuilder private var actions: some View {
+        if content.wait != nil {
+            Button(MachineAction.cancelStart.title) { perform(.machine(.cancelStart)) }
+                .accessibilityIdentifier("page.cancelStart")
+        } else {
+            if let other = content.other {
+                Button(other.title) { perform(.machine(other)) }
+                    .disabled(content.isStarting)
+                    .accessibilityIdentifier("page.\(other.rawValue)")
             }
-            VStack(spacing: 6) {
-                Text(verbatim: content.title)
-                    .font(.largeTitle.bold())
-                    .accessibilityAddTraits(.isHeader)
-                let lines = [content.description, content.wait].compactMap(\.self)
-                if !lines.isEmpty {
-                    Text(verbatim: lines.joined(separator: "\n"))
-                        .font(.title3)
-                        // The secondary color is too faint over a dark screen in a light window.
-                        .foregroundStyle(screen == nil ? .secondary : .primary)
-                        .textSelection(.enabled)
-                }
+            if content.offersStorageSettings {
+                Button(String(localized: "Open Storage Settings", bundle: .module)) { perform(.openStorageSettings) }
+                    .accessibilityIdentifier("page.storageSettings")
             }
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: 520)
-            actions
-        }
-        .frame(maxWidth: .infinity)
-        .scenePadding()
-    }
-
-    @ViewBuilder
-    private var actions: some View {
-        if content.wait != nil || content.action != nil || content.other != nil || content.offersStorageSettings {
-            GlassEffectContainer {
-                ButtonRow(alignment: .center) {
-                    if content.wait != nil {
-                        Button(MachineAction.cancelStart.title) { perform(.machine(.cancelStart)) }
-                            .buttonStyle(.glass)
-                            .accessibilityIdentifier("page.cancelStart")
-                    } else {
-                        if let other = content.other {
-                            Button(other.title) { perform(.machine(other)) }
-                                .buttonStyle(.glass)
-                                .disabled(content.isStarting)
-                                .accessibilityIdentifier("page.\(other.rawValue)")
-                        }
-                        if content.offersStorageSettings {
-                            Button(String(localized: "Open Storage Settings", bundle: .module)) {
-                                perform(.openStorageSettings)
-                            }
-                            .buttonStyle(.glass)
-                            .accessibilityIdentifier("page.storageSettings")
-                        }
-                        if let action = content.action {
-                            Button(action.title) { perform(.machine(action)) }
-                                .buttonStyle(.glassProminent)
-                                .keyboardShortcut(.defaultAction)
-                                .disabled(content.isStarting)
-                                .accessibilityIdentifier("page.\(action.rawValue)")
-                        }
-                    }
-                }
+            if let action = content.action {
+                Button(action.title) { perform(.machine(action)) }
+                    .buttonStyle(.glassProminent)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(content.isStarting)
+                    .accessibilityIdentifier("page.\(action.rawValue)")
             }
-            .controlSize(.extraLarge)
-        }
-        if content.isStarting {
-            ProgressView()
-                .controlSize(.small)
-                .accessibilityLabel(Text("Starting", bundle: .module))
         }
     }
 
