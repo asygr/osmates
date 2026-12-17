@@ -8,7 +8,7 @@ public struct SecurityKeyQuestionView: View {
     let isVerifying: Bool
     let cancel: () -> Void
     let confirm: (Int?) -> Void
-    @State private var account = 0
+    @State private var account: Int? = 0
 
     public init(
         question: SecurityKeyQuestion, isVerifying: Bool, cancel: @escaping () -> Void,
@@ -25,58 +25,48 @@ public struct SecurityKeyQuestionView: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .top, spacing: 16) {
-                Image(systemName: "key.horizontal.fill")
-                    .font(.largeTitle)
-                    .foregroundStyle(.tint)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(verbatim: SecurityKeyWords.title(question.purpose))
-                        .font(.headline)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(verbatim: SecurityKeyWords.message(question))
-                        .fixedSize(horizontal: false, vertical: true)
-                    if !accounts.isEmpty {
-                        Picker(selection: $account) {
-                            ForEach(accounts.indices, id: \.self) { index in
-                                Text(verbatim: SecurityKeyWords.account(accounts[index])).tag(index)
-                            }
-                        } label: {
-                            Text("Account", bundle: .module)
-                        }
-                        .pickerStyle(.radioGroup)
-                        .labelsHidden()
-                        .accessibilityIdentifier("securityKey.account")
-                    }
-                    Text(verbatim: SecurityKeyWords.confirms)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+        SheetPage(width: SheetWidth.narrow) {
+            SymbolTitle(
+                symbol: "key.horizontal.fill", title: SecurityKeyWords.title(question.purpose),
+                lead: SecurityKeyWords.message(question))
+            if !accounts.isEmpty {
+                ChoiceList(
+                    label: String(localized: "Account", bundle: .module),
+                    choices: accounts.indices.map {
+                        ChoiceList.Choice(
+                            id: $0, title: SecurityKeyWords.account(accounts[$0]), symbol: "person.crop.circle",
+                            identifier: "securityKey.account.\($0)")
+                    },
+                    selection: $account
+                )
+                .disabled(isVerifying)
+                .accessibilityIdentifier("securityKey.account")
             }
-            HStack {
-                if isVerifying {
-                    ProgressView()
-                        .controlSize(.small)
-                        .accessibilityLabel(Text("Waiting for Touch ID or your password", bundle: .module))
-                }
-                Spacer()
-                Button(action: cancel) {
-                    Text("Cancel", bundle: .module)
-                }
-                .keyboardShortcut(.cancelAction)
-                .accessibilityIdentifier("securityKey.cancel")
-                Button(role: question.purpose == .erase ? .destructive : nil) {
-                    confirm(accounts.isEmpty ? nil : account)
-                } label: {
-                    Text(verbatim: SecurityKeyWords.action(question.purpose))
-                }
-                .keyboardShortcut(.defaultAction)
+            FormDetail(SecurityKeyWords.confirms)
+        } leading: {
+            if isVerifying {
+                WaitingSpinner(label: String(localized: "Waiting for Touch ID or your password", bundle: .module))
+            }
+        } buttons: {
+            Button(action: cancel) {
+                Text("Cancel", bundle: .module)
+            }
+            .keyboardShortcut(.cancelAction)
+            .accessibilityIdentifier("securityKey.cancel")
+            confirmButton
                 .disabled(isVerifying)
                 .accessibilityIdentifier("securityKey.confirm")
-            }
         }
-        .padding(20)
-        .frame(minWidth: 380, idealWidth: 420, maxWidth: 520)
+    }
+
+    // Return never starts an erase.
+    @ViewBuilder private var confirmButton: some View {
+        if question.purpose == .erase {
+            Button(SecurityKeyWords.action(question.purpose), role: .destructive) { confirm(nil) }
+        } else {
+            Button(SecurityKeyWords.action(question.purpose)) { confirm(accounts.isEmpty ? nil : account) }
+                .buttonStyle(.glassProminent)
+                .keyboardShortcut(.defaultAction)
+        }
     }
 }
