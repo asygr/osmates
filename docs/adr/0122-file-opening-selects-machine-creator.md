@@ -37,7 +37,7 @@ date: 2026-10-31
 ## Decision
 
 1. **Where.** The library window takes a drop anywhere: the sidebar, the detail, the empty state and No Machine
-   Selected, while `osmatesd` answers. The creator's first step takes one too, and its form takes one on the
+   Selected, while `osmatesd` answers. The creator's list takes one too, and its form takes one on the
    installation file row (ADR-0115). A creation waiting for its file takes one on its detail. One file per drop, with
    the copy cursor and a badge of 1. A border concentric with the window's corners shows while a drag is over the
    library. The empty state reads "Create a machine with Linux, macOS or Windows, or drop an ISO or IPSW file here."
@@ -59,21 +59,22 @@ date: 2026-10-31
    not marked shown, and it comes back after the creator. A welcome on screen goes before the creator opens, one sheet
    at a time; one that has not appeared yet only yields. New Machine… still closes it. While `osmatesd` does not
    answer, the library names the waiting file.
-5. **An open creator.** Its first step takes the file at once. A form takes a file of its kind and keeps what was typed,
-   as Choose… does. On a form of another kind, or while Create runs, the file waits, and the sheet says above its
-   buttons that it opens once the person goes back or closes the form. A form whose Create failed takes it; one that
-   created takes none, and the file opens a new creator once the sheet has gone. The form's file row refuses a file of
+5. **An open creator.** A form nobody changed gives way to the file at once. A form takes a file of its kind and keeps
+   what was typed, as Choose… does. On a changed form of another kind, or while Create runs, the file waits, and the
+   sheet says so above its buttons, with Open Instead ([ADR-0258](0258-new-machine-asks-only-what-a-system-needs.md)).
+   A form whose Create failed takes it; one that created takes none, and the file opens a new creator once the sheet
+   has gone. The form's file row refuses a file of
    another kind under the row and keeps its own file. The disk image row of Linux from a Disk Image takes any file, as
    its panel does ([ADR-0090](0090-linux-machines-from-arm-disk-images.md)).
-6. **What starts.** On the first step:
+6. **What starts.** In the creator:
    - An IPSW opens macOS from an IPSW File with it. Its version is checked after the copy, as before.
-   - An ISO: the first step shows "Checking <file>…" with the systems and Continue off, and `osmatesd` reads it through
+   - An ISO: "Checking <file>…" takes the form's place with the list off, and `osmatesd` reads it through
      `inspectInstallationFile` for Windows, the same read used for Choose…. Media with Windows opens the Windows form
      with the file and that reading, without a second read. A Windows ISO it cannot install, such as one for x64 PCs,
      an older build, a split image, an unreadable volume or one with no client edition, shows its reason under the
      file row with Microsoft's link (ADR-0115). `notUDF` and `noWindowsImage`, for which
-     `WindowsMediaProblem.holdsWindows` is false, mean no Windows: the first step stays, with the refusal.
-   - Any other file: the first step, with the refusal at once, without asking `osmatesd`.
+     `WindowsMediaProblem.holdsWindows` is false, mean no Windows: the refusal takes the form's place.
+   - Any other file: the refusal at once, without asking `osmatesd`.
    - A file the app could not open is the creator's alert. A later file wins over an earlier one's read, and choosing
      a system ends any read.
 7. **A creation waiting for its file.** A file of the type its panel takes (`LibraryEntry.neededFileKind`) resumes
@@ -169,5 +170,7 @@ date: 2026-10-31
 
 - Point 11 is amended by [ADR-0204](0204-more-linux-isos-and-installs-by-hand.md) (2026-11-13): an ISO without
   Windows is read again as Linux from an ISO, and one with an arm64 loader opens that form with the file; any other
-  stays on the first step with the reason a Linux machine would not start from it. The refusal of an ISO without
+  is refused with the reason a Linux machine would not start from it. The refusal of an ISO without
   Windows names Linux from an ISO File.
+- Points 1, 5 and 6 are rewritten in place by [ADR-0258](0258-new-machine-asks-only-what-a-system-needs.md) on
+  2026-12-17: the creator has no first step, so a file takes the place of a form nobody changed.

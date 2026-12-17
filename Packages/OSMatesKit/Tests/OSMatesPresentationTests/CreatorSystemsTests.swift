@@ -1,0 +1,99 @@
+import Foundation
+import OSMatesApplication
+import OSMatesDomain
+import OSMatesPresentation
+import OSMatesTesting
+import Testing
+
+// New Machine's list and what its page leaves to Customize… (ADR-0258).
+@MainActor
+@Suite(.timeLimit(.minutes(1))) struct CreatorSystemsTests {
+    private func makeModel() async throws -> MachineCreatorModel {
+        try await MachineCreatorModelTests().makeModel()
+    }
+
+    @Test func listsEachDistributionOnceWithItsDesktopFirst() async throws {
+        let model = try await makeModel()
+
+        #expect(
+            model.systems.map(\.id) == [
+                "Ubuntu", "Debian", "Fedora", "Omarchy", "CentOS Stream", "openSUSE Leap", "freebsd-15.1",
+                "linux-file", "macos", "macos-file", "windows", "import",
+            ])
+        let choices = Dictionary(uniqueKeysWithValues: model.systems.map { ($0.id, $0.choices.map(\.id)) })
+        #expect(choices["Ubuntu"] == ["ubuntu-26.04-desktop", "ubuntu-26.04", "ubuntu-26.04-server-iso"])
+        #expect(choices["Debian"] == ["debian-13-desktop", "debian-13"])
+        #expect(choices["linux-file"] == ["linux-iso", "linux"])
+        #expect(Set(model.systems.flatMap(\.choices)) == Set(model.choices), "no choice is lost")
+        #expect(
+            CreatorSystem.Group.allCases.map { group in model.systems.filter { $0.group == group }.map(\.id).count }
+                == [7, 1, 2, 2])
+    }
+
+    @Test func opensWithTheFirstSystemsForm() async throws {
+        let model = try await makeModel()
+        #expect(model.selectedRow == nil)
+
+        model.selectFirst()
+
+        #expect(model.step == .configure && model.selectedRow == "Ubuntu")
+        #expect(model.choice?.id == "ubuntu-26.04-desktop")
+        model.select(row: "windows")
+        model.selectFirst()
+        #expect(model.selectedRow == "windows", "a chosen system stays")
+    }
+
+    @Test func aChosenRowKeepsItsForm() async throws {
+        let model = try await makeModel()
+        model.select(row: "Debian")
+        model.choose(id: "debian-13")
+        model.name = "typed"
+
+        model.select(row: "Debian")
+
+        #expect(model.choice?.id == "debian-13" && model.name == "typed")
+        model.select(row: "Fedora")
+        #expect(model.selectedSystem?.id == "Fedora" && model.name != "typed")
+    }
+
+    // A desktop and Windows sign in with the password, and macOS takes it; a server's is under Customize….
+    @Test func asksForAPasswordOnlyWhereTheSystemTakesOne() async throws {
+        let model = try await makeModel()
+        for (id, asks) in [
+            ("ubuntu-26.04-desktop", true), ("omarchy", true), ("windows", true), ("debian-13", false),
+            ("linux", false), ("linux-iso", false), ("import", false),
+        ] {
+            model.choose(id: id)
+            #expect(model.asksPassword == asks, "\(id)")
+        }
+    }
+
+    @Test func thePageShowsTheProblemsOfWhatItDoesNotAsk() async throws {
+        let model = try await makeModel()
+        model.choose(id: "debian-13")
+        #expect(model.hiddenProblems.isEmpty)
+
+        model.name = ""
+        #expect(model.hiddenProblems.allSatisfy { $0.field != .name })
+        model.name = "server"
+        model.editHostName("Not A Host")
+        #expect(model.hiddenProblems.map(\.field) == [.hostName])
+        model.choose(id: "ubuntu-26.04-desktop")
+        #expect(model.problems.contains { $0.field == .password })
+        #expect(model.hiddenProblems.isEmpty, "the page has the password's own")
+    }
+
+    // A file opened over a form takes its place only while nothing is typed there.
+    @Test func onlyAFormAsItWasFilledIsUntouched() async throws {
+        let model = try await makeModel()
+        model.selectFirst()
+        #expect(model.isUntouched)
+
+        model.password = "secret"
+        #expect(!model.isUntouched)
+        model.password = ""
+        #expect(model.isUntouched)
+        model.name = "typed"
+        #expect(!model.isUntouched)
+    }
+}

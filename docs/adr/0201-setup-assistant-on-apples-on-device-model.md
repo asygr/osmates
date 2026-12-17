@@ -61,11 +61,11 @@ date: 2026-11-13
    - A macOS draft gets no fewer CPUs than its template's 4, as web pages stay blank in macOS 27 with fewer (WebKit
      bug 323881); the `limits` tool gives the model the same floor. The person can still lower them in the form.
 6. **The form.** `SetupAssistantModel` (Presentation) runs a draft and hands the fitted one to
-   `MachineCreatorModel.apply`, which chooses the system as the first step would and fills the form. The form shows
+   `MachineCreatorModel.apply`, which chooses the system as its list would and fills the form. The form shows
    the note, what fitting changed and that nothing is created until Create. A suggested share waits for the person
    to choose its folder, and blocks Create until then. A Windows draft still asks for Microsoft's ISO and a password.
-7. **Hidden when unavailable.** The first step shows the field only while the model is available, read again each
-   time the step shows. Otherwise the creator is as before.
+7. **Hidden when unavailable.** The list has Describe It only while the model is available, read again each time the
+   sheet opens. Otherwise the creator is as before.
 8. **The form gains what the draft sets.** 3D for a Linux machine with a display, network access with its presets,
    and shared folders. `MachineRequest.shares` records them at creation, checked as a machine's shares are, OSMates'
    own folders refused. An agent's request with shares is refused: a share is the person's, as it is later.
@@ -102,3 +102,5 @@ date: 2026-11-13
   since the edition sets no limit on machines.
 - Point 5 gains its macOS floor on 2026-12-09: a draft no longer gives macOS the restore image's 2 or 3 CPUs, which
   the person did not choose.
+- Points 6 and 7 are rewritten in place by [ADR-0258](0258-new-machine-asks-only-what-a-system-needs.md) on
+  2026-12-17: Describe It is a row of the creator's list.

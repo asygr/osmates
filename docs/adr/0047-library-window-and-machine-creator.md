@@ -154,11 +154,11 @@ The Human Interface Guidelines ask for:
      engine, and a disk of at most 2 TiB. It returns every problem with its field, as an error or a warning. A
      password a US keyboard layout cannot type is an error; memory that leaves the Mac less than 4 GiB is a warning.
    - The library refuses a request with the first error; the creator shows them all.
-10. **Creator.** New Machine… opens a sheet on the library window in two steps.
-    - First, choose a system.
-    - Then a form: the name, the installation file, CPUs, memory, disk, display, the account, and where the
-      machine is saved with the space it needs, or why it could not be measured, with Try Again. The account is a
-      password typed twice for Windows and, optionally, macOS, or SSH keys for Linux.
+10. **Creator.** New Machine… opens a sheet on the library window: the systems in a list, and beside it what the
+    chosen one needs, with the rest under Customize… ([ADR-0258](0258-new-machine-asks-only-what-a-system-needs.md)).
+    - The form has the name, the installation file, CPUs, memory, disk, display, the account, and where the machine is
+      saved with the space it needs, or why it could not be measured, with Try Again. The account is a password typed
+      twice for Windows and, optionally, macOS, or SSH keys for Linux.
     - Create starts the job and closes the sheet, and the new machine's row shows its progress.
 11. **Installation files.**
     - The client opens the ISO or IPSW it names and hands `osmatesd` the descriptor with the request, as an XPC
@@ -496,3 +496,5 @@ The Human Interface Guidelines ask for:
   navigation leads, a layout rule that can fail, and each search's index against what the panes show. The rest is
   checked on the build's running window in light and dark, where the title bar, toolbar, menus, sheet presentation and
   glass draw, and a pull request that changes what a person sees carries before and after captures of the whole window.
+- Point 10 is rewritten in place by [ADR-0258](0258-new-machine-asks-only-what-a-system-needs.md) on 2026-12-17: one
+  sheet with the systems' list and the chosen one's questions, in place of two steps.

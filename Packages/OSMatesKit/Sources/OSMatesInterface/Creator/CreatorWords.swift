@@ -131,6 +131,7 @@ public enum CreatorWords {
     }
 
     // What the machine will be, and what making it downloads.
+    @MainActor
     static func lead(of choice: MachineCreatorModel.Choice, in creator: MachineCreatorModel) -> String {
         [
             what(choice, latest: creator.latestRestoreImage, latestFailed: creator.latestRestoreImageProblem != nil),
@@ -183,6 +184,7 @@ public enum CreatorWords {
             : String(localized: "Downloads \(Formats.fileSize(size))", bundle: .module)
     }
 
+    @MainActor
     static func uses(_ creator: MachineCreatorModel) -> String {
         if let template = creator.chosenTemplate {
             return String(
@@ -193,7 +195,7 @@ public enum CreatorWords {
             return String(localized: "The image’s settings", bundle: .module)
         }
         if let survey = creator.importSurvey {
-            let disk = survey.disk.virtualSize.map(Formats.size)
+            let disk = survey.disk.virtualSize.map { Formats.size($0) }
             return disk.map {
                 String(
                     localized:
@@ -209,6 +211,7 @@ public enum CreatorWords {
     }
 
     // What the person, or a draft, changed under Customize… that decides what the machine can reach or where it is.
+    @MainActor
     static func customized(_ creator: MachineCreatorModel) -> [String] {
         guard creator.chosenTemplate == nil, creator.chosenImage == nil, !creator.isImport else { return [] }
         var lines: [String] = []
