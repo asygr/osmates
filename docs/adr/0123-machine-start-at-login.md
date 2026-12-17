@@ -228,3 +228,7 @@ date: 2026-10-30
 - Point 3 is amended by [ADR-0260](0260-one-machine-on-several-macs.md) on 2026-12-17: the login job's BundleProgram is
   `Contents/Helpers/osmatesd.app/Contents/MacOS/osmatesd`, osmatesd's program in its own bundle, as osmatesd's
   LaunchAgent's is.
+- Point 3 is amended by [ADR-0260](0260-one-machine-on-several-macs.md) on 2026-12-17: the login job of a build
+  before the move names `Contents/Helpers/osmatesd`, whose launcher runs `osmatesd --login` from osmatesd's bundle,
+  until the app's first check with nothing running registers the job again with this build's BundleProgram
+  ([ADR-0093](0093-daemon-updates-restore-running-machines.md) point 8).
