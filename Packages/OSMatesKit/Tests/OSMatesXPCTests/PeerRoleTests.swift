@@ -455,6 +455,10 @@ import Testing
             .openGuestStream(machine: "dev", port: 22),
             .editSnapshot(machine: "dev", snapshot: "x", SnapshotEdit(isKept: true)),
             .setClientProfile(ClientProfileRequest(client: "claude-code", profile: .full)),
+            .authorizeTPM(machine: "win", .newTPM, recoveryKey: nil),
+            .createRecoveryKey(
+                RecoveryRecipient(try #require(RecoveryKey(Data(repeating: 1, count: RecoveryKey.size))))),
+            .dismissRecoveryKeyOffer,
             .start(
                 VirtualMachineSpec(
                     name: "x", cpuCount: 1, memorySize: 512 << 20,

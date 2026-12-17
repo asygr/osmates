@@ -95,6 +95,8 @@ import Testing
         .daemonLog(since: Date(timeIntervalSince1970: 0), limit: 1024),
         .notices(after: nil, wait: .zero, delivering: true), .handleNotice(.room, sequence: 1),
         .setMachineBackups(included: true), .startAtLogin,
+        .authorizeTPM(machine: "win", .recoveryKey, recoveryKey: recoveryKey), .createRecoveryKey(recoveryRecipient),
+        .dismissRecoveryKeyOffer,
         .remoteHello(RemoteHelperHello(fingerprint: nil)), .remoteHelperState(after: nil, wait: .zero),
         .endRemoteSession(RemoteSessionID()), .checkRemoteToken(RemoteTokenDigest(of: "osm_x")),
         .openRemoteAgentSession(
@@ -171,6 +173,9 @@ import Testing
 
     static let fingerprint = DeviceFingerprint(spki: Data("laptop".utf8))
 
+    static let recoveryKey = Data(repeating: 0x5A, count: RecoveryKey.size)
+    static let recoveryRecipient = RecoveryRecipient(RecoveryKey(recoveryKey)!)
+
     static let guests: [GuestRequest] = [
         .startProcess(process, id: "ab", again: false),
         .writeInput(process: "ab", data: Data(), offset: 0, closing: true, wait: .zero),
@@ -204,7 +209,8 @@ import Testing
             .revokeCredential, .trustCredentialAuthority, .invitePasskey, .registerPasskey, .addPushSubscription,
             .removePushSubscription, .openRemoteView, .addCIRunner, .removeCIRunner, .requestCloudConsent,
             .answerCloudConsent, .revokeCloudGrant, .changeAuditExportSchedule, .setImageRepositories,
-            .finishBrowserSignIn, .beginDeviceCode, .signOutAccount, .removeAccountMac, .importAccountFile:
+            .finishBrowserSignIn, .beginDeviceCode, .signOutAccount, .removeAccountMac, .importAccountFile,
+            .authorizeTPM, .createRecoveryKey:
             .change
         case .info, .screenshot, .thumbnail, .listSnapshots, .snapshotScreen, .resourceLimits, .log, .usbDevices:
             .read
@@ -233,7 +239,7 @@ import Testing
             .reportCloud,
             .recordFunnel, .registerCloudClient, .cloudClient, .cloudToken, .checkCloudToken, .cloudGrants,
             .cloudConsents, .imageRepositories, .organizationImages, .account, .beginBrowserSignIn,
-            .deviceCodeOutcome, .cancelSignIn, .accountMacs, .refreshAccount, .teamReport:
+            .deviceCodeOutcome, .cancelSignIn, .accountMacs, .refreshAccount, .teamReport, .dismissRecoveryKeyOffer:
             .none
         }
     }
@@ -244,7 +250,7 @@ import Testing
 
     @Test func coversEveryRequest() {
         let names = Set(Self.samples.map { Mirror(reflecting: $0).children.first?.label ?? "\($0)" })
-        #expect(names.count == Self.samples.count && Self.samples.count == 176, "every request but guest, once")
+        #expect(names.count == Self.samples.count && Self.samples.count == 179, "every request but guest, once")
         #expect(Set(Self.guests.map(AuditDetail.guestOp)).count == 19)
     }
 
@@ -369,6 +375,19 @@ import Testing
         }
         let listing = try #require(Self.samples.first { $0.caseName == "organizationImages" })
         #expect(listing.isReadOnly && listing.auditCall(by: .person) == nil && listing.auditCall(by: .app) == nil)
+    }
+
+    // The recovery key never reaches the trail or a failure's text; a new one is named by its public key (ADR-0260
+    // point 24).
+    @Test func recordsTPMKeysWithoutTheRecoveryKey() throws {
+        let authorize = try #require(Self.samples.first { $0.caseName == "authorizeTPM" })
+        #expect(authorize.allowedCallers == [.app, .person] && !authorize.keepsErrorText)
+        let call = try #require(authorize.auditCall(by: .person))
+        #expect(call.machine == AuditMachine(name: "win") && call.detail == ["authorization": "recoveryKey"])
+        let create = try #require(Self.samples.first { $0.caseName == "createRecoveryKey" }?.auditCall(by: .app))
+        #expect(create.machine == nil && create.detail == ["recipient": AuditValue(Self.recoveryRecipient.kid)])
+        let dismiss = try #require(Self.samples.first { $0.caseName == "dismissRecoveryKeyOffer" })
+        #expect(dismiss.allowedCallers == [.app, .person] && dismiss.auditCall(by: .app) == nil)
     }
 
     // A credential's requests name it, its hosts and its machine, and never carry its value into the trail or a
@@ -536,6 +555,7 @@ import Testing
                 CloudTokenRequest(clientID: "c", secret: "oss_x", grant: .refresh(token: "osr_secret", scope: nil))),
             // The account's authorization code, and an activation file.
             .finishBrowserSignIn(flow: Self.flow, callback: Self.callback), .importAccountFile(Self.activationFile),
+            .authorizeTPM(machine: "win", .recoveryKey, recoveryKey: Self.recoveryKey),
         ]
         let secretGuests: [GuestRequest] = [
             .startProcess(Self.process, id: "ab", again: false),
@@ -548,7 +568,7 @@ import Testing
         let keeping = Self.everything.filter(\.keepsErrorText).count
         #expect(secret.allSatisfy { !$0.keepsErrorText })
         #expect(secretGuests.allSatisfy { !DaemonRequest.guest($0, machine: Self.id).keepsErrorText })
-        #expect(keeping == Self.everything.count - 9 - secretGuests.count, "only these drop their text")
+        #expect(keeping == Self.everything.count - 10 - secretGuests.count, "only these drop their text")
         #expect(DaemonRequest.setPassword("pw-7f3a", machine: "dev").auditCall(by: .app)?.detail.isEmpty == true)
     }
 

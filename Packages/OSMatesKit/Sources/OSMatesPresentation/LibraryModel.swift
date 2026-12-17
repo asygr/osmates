@@ -550,7 +550,12 @@ public final class LibraryModel {
                     lastSequence = last
                 }
                 // A daemon that restarted numbers its events from 1 again.
-                guard try await service.status().startedAt == status?.startedAt else { return }
+                let current = try await service.status()
+                guard current.startedAt == status?.startedAt else { return }
+                // A Windows machine's creation or first sealed start brings the recovery key's offer (ADR-0260 point 15).
+                if current.recoveryKey != status?.recoveryKey {
+                    status?.recoveryKey = current.recoveryKey
+                }
                 noteNetworks(in: events)
                 noteMicrophones(in: events)
                 noteStartsWhenReady(in: events)
@@ -1571,6 +1576,10 @@ public final class LibraryModel {
         else { return }
         items[index].configuration = configuration
     }
+
+    // MARK: - The recovery key (ADR-0260 point 15)
+
+    public var recoveryKeyOffer: RecoveryKeyOffer? { status?.recoveryKey?.offer }
 
     // MARK: - Backups (ADR-0124)
 

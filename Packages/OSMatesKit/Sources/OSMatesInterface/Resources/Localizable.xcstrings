@@ -664,6 +664,12 @@
     "A Windows machine to test my installer" : {
 
     },
+    "A Windows machine’s TPM opens on this Mac, and on another with this Mac’s recovery key. You have one; a new one replaces it." : {
+
+    },
+    "A Windows machine’s TPM opens only on this Mac. A recovery key lets another Mac start it, as after a restore from a backup." : {
+
+    },
     "A Windows machine’s host name has at most %lld characters." : {
 
     },
@@ -768,6 +774,9 @@
 
     },
     "A program in the machine, as “%@”" : {
+
+    },
+    "A recovery key lets another Mac start this Mac’s Windows machines, as after a restore from a backup." : {
 
     },
     "A release dated between the end of the year before, %@, and this day runs as Free. Renewing doesn’t change that." : {
@@ -2079,6 +2088,9 @@
     "Copy Records" : {
 
     },
+    "Copy Recovery Key" : {
+
+    },
     "Copy Token" : {
 
     },
@@ -2167,6 +2179,12 @@
 
     },
     "Create Passkey" : {
+
+    },
+    "Create Recovery Key" : {
+
+    },
+    "Create Recovery Key…" : {
 
     },
     "Create Your First Machine" : {
@@ -3446,6 +3464,9 @@
     "It reaches this Mac’s services at every address but loopback." : {
 
     },
+    "It replaces this Mac’s recovery key: the machines sealed again here no longer open with the one you have." : {
+
+    },
     "It runs as OSMates Free, without Pro’s features. Machines and their settings stay, and a later release dated within the current year of updates runs as Pro." : {
 
     },
@@ -4081,6 +4102,9 @@
     "Makes %@." : {
 
     },
+    "Making the recovery key" : {
+
+    },
     "Making the token" : {
 
     },
@@ -4464,6 +4488,9 @@
     "Not Found" : {
 
     },
+    "Not Now" : {
+
+    },
     "Not available: %@" : {
 
     },
@@ -4699,6 +4726,9 @@
     "OSMates can’t tell whether these apps are on this Mac until it can read their settings." : {
 
     },
+    "OSMates can’t tell whether this Mac has a recovery key, as while its keychain is locked. A new one replaces any it has." : {
+
+    },
     "OSMates can’t use the local network, so it can’t find Macs nearby. Turn on OSMates in System Settings > Privacy & Security > Local Network." : {
 
     },
@@ -4791,7 +4821,13 @@
     "OSMates keeps what agents see and do on this machine for 14 days, outside Time Machine: the screenshots they take, the screen after each of their steps, their programs’ output, the machine’s network log and, with video, the display without sound. With Trajectory, also every input the agent sends, its typed and pasted text included, and a tree after each step. OSMates takes screens and video of its own only while an agent holds the machine, never while you have it. Agents can’t read recordings through OSMates; programs that run as you, an agent’s shell included, can." : {
 
     },
+    "OSMates may have sealed some machines to this key already. Keep it, and try again." : {
+
+    },
     "OSMates never deletes it by itself" : {
+
+    },
+    "OSMates now seals the TPM of your Windows machines with keys that only this Mac opens. A recovery key opens them on another Mac too, as after a restore from a backup." : {
 
     },
     "OSMates pastes text while the machine types through an input method." : {
@@ -4837,6 +4873,9 @@
 
     },
     "OSMates sets no such layout on Linux." : {
+
+    },
+    "OSMates shows the key once and keeps no copy. Keep it off this Mac, where you keep passwords." : {
 
     },
     "OSMates stopped before it closed the recording." : {
@@ -5514,6 +5553,9 @@
     "Records could not be written" : {
 
     },
+    "Recovery Key" : {
+
+    },
     "Refused" : {
 
     },
@@ -5636,6 +5678,12 @@
 
     },
     "Renewed late" : {
+
+    },
+    "Replace Recovery Key" : {
+
+    },
+    "Replace Recovery Key…" : {
 
     },
     "Replace the value" : {
@@ -6710,6 +6758,9 @@
     "TCP and UDP" : {
 
     },
+    "TPM" : {
+
+    },
     "Tailnet Browser" : {
 
     },
@@ -6871,6 +6922,9 @@
 
     },
     "The TPM Cannot Save Its State" : {
+
+    },
+    "The TPM key of %@ keeps the recovery key it had: this Mac couldn’t open or write it." : {
 
     },
     "The Trail Can’t Be Checked" : {
@@ -8434,6 +8488,9 @@
     "Windows is installing updates. If the machine stops now, Windows may not start again. Force Stop only if Windows has stopped making progress." : {
 
     },
+    "Windows machines keep their TPM sealed with keys that only this Mac opens. A recovery key opens them on another Mac too, as after a restore from a backup." : {
+
+    },
     "Windows needs OpenSSH Server, which OSMates does not install." : {
 
     },
@@ -8519,6 +8576,9 @@
 
     },
     "Write a file" : {
+
+    },
+    "Write it down or keep it in a password manager now: OSMates can’t show it again." : {
 
     },
     "Write the clipboard" : {
@@ -9319,6 +9379,9 @@
 
     },
     "restart" : {
+
+    },
+    "restore" : {
 
     },
     "restore images" : {

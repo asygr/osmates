@@ -2,9 +2,11 @@ import Foundation
 
 // When the app offers this Mac's own recovery key, once each, until the person makes one or skips it (ADR-0260 point
 // 15). Settings > General offers it at any time.
-public enum RecoveryKeyOffer: String, Codable, Hashable, Sendable, CaseIterable {
+public enum RecoveryKeyOffer: String, Codable, Hashable, Sendable, CaseIterable, Identifiable {
     case firstWindowsMachine
     case firstSealing
+
+    public var id: Self { self }
 }
 
 // What a new recovery recipient reached: the key protectors this Mac sealed again with it, and the machines whose key

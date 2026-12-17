@@ -131,6 +131,10 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
     case deleteMachine(named: String)
     // The person's backup setting, for every machine bundle (ADR-0124).
     case setMachineBackups(included: Bool)
+    // The person's, with the recovery key's 32 bytes, which never reach the trail (ADR-0260 points 15 and 16).
+    case authorizeTPM(machine: String, TPMAuthorization, recoveryKey: Data?)
+    case createRecoveryKey(RecoveryRecipient)
+    case dismissRecoveryKeyOffer
     case createSnapshot(machine: String, name: String?, includingMemory: Bool, force: Bool = false)
     // The person's command line, as `osmates code` opens a session (ADR-0163).
     case snapshotCodeSession(machine: String, agent: CodingAgent)
@@ -396,6 +400,9 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
             .auditRecords, .auditMachines, .verifyAudit, .recordings, .recordingIndex, .daemonLog, .setMachineBackups,
             .makeTemplate, .removeTemplate, .auditExportSchedule, .changeAuditExportSchedule:
             [.app, .person]
+        // Never an agent's session, a paired Mac or a worker (ADR-0260 point 24).
+        case .authorizeTPM, .createRecoveryKey, .dismissRecoveryKeyOffer:
+            [.app, .person]
         case .snapshotCodeSession:
             [.person]
         case .openAgentSession:
@@ -557,6 +564,7 @@ public enum DaemonReply: Codable, Equatable, Sendable {
     // Its socket travels as the reply's attachment.
     case renderServer(RenderServerIdentifier)
     case tpmKey(Data)
+    case recoveryKeyResealing(RecoveryKeyResealing)
     case edition(Entitlement)
     case managedPolicy(ManagedPolicy)
     case account(AccountStatus)

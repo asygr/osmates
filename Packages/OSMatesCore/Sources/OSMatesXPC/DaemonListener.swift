@@ -130,6 +130,7 @@ public final class DaemonListener: Sendable {
         startAtLogin: LoginStart? = nil,
         remote: Remote? = nil,
         credentials: (any CredentialService)? = nil,
+        tpmKeys: (any TPMKeyService)? = nil,
         editions: (any EditionSource)? = nil,
         account: any AccountService = UnavailableAccount(),
         teamReports: (any TeamMacReportReading)? = nil,
@@ -147,7 +148,8 @@ public final class DaemonListener: Sendable {
             build: build, host: host, restart: restart, audit: audit, auditing: auditing,
             commandLineClient: commandLineClient, recording: recording, recordings: recordings, notices: notices,
             daemonLog: daemonLog, startAtLogin: startAtLogin, remote: remote, credentials: credentials,
-            editions: editions, account: account, teamReports: teamReports, policy: policy, ciRunners: ciRunners,
+            tpmKeys: tpmKeys, editions: editions, account: account, teamReports: teamReports, policy: policy,
+            ciRunners: ciRunners,
             auditExports: auditExports, images: images, launchers: launchers)
         // A session ends with its process, not with a connection (ADR-0143).
         whenAgentSessionsEnd { await router.agentSessionEnded($0) }
@@ -451,6 +453,8 @@ struct Router: Sendable {
     var remote: DaemonListener.Remote? = nil
     // The person's credentials, which only the app and the command line reach (ADR-0160).
     var credentials: (any CredentialService)? = nil
+    // The person's TPM keys and recovery key (ADR-0260 point 24).
+    var tpmKeys: (any TPMKeyService)? = nil
     // What this Mac may run, which osmatesd decides (ADR-0164).
     var editions: (any EditionSource)? = nil
     // This Mac's account; a build without the official app's client has none.
@@ -1124,6 +1128,14 @@ struct Router: Sendable {
                 }
                 guard let daemonLog else { throw ServiceError.invalidInput("This osmatesd serves no log of its own.") }
                 return (.log(try daemonLog(since, limit)), nil)
+            case .authorizeTPM(let machine, let authorization, let recoveryKey):
+                try await keyed().authorizeTPM(of: machine, with: authorization, recoveryKey: recoveryKey)
+                return (.done, nil)
+            case .createRecoveryKey(let recipient):
+                return (.recoveryKeyResealing(try await keyed().createRecoveryKey(recipient)), nil)
+            case .dismissRecoveryKeyOffer:
+                try await keyed().dismissRecoveryKeyOffer()
+                return (.done, nil)
             case .credentials:
                 return (.credentials(try await credentialed().credentials()), nil)
             case .addCredential(let request, let value):
@@ -1404,6 +1416,11 @@ extension Router {
         }
         peer.agent.withLock { $0 = services }
         return info
+    }
+
+    private func keyed() throws -> any TPMKeyService {
+        guard let tpmKeys else { throw ServiceError.invalidInput("This osmatesd keeps no TPM keys.") }
+        return tpmKeys
     }
 
     private func credentialed() throws -> any CredentialService {

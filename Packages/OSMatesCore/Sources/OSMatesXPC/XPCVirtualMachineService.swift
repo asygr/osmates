@@ -458,6 +458,25 @@ public struct XPCVirtualMachineService: VirtualMachineService, JobService, Agent
     }
 }
 
+extension XPCVirtualMachineService: TPMKeyService {
+    public func authorizeTPM(of machine: String, with authorization: TPMAuthorization, recoveryKey: Data?)
+        async throws
+    {
+        try await perform(
+            .authorizeTPM(machine: machine, authorization, recoveryKey: recoveryKey), "authorizeTPM")
+    }
+
+    public func createRecoveryKey(_ recipient: RecoveryRecipient) async throws -> RecoveryKeyResealing {
+        try await send(.createRecoveryKey(recipient), "createRecoveryKey") {
+            if case .recoveryKeyResealing(let resealing) = $0 { resealing } else { nil }
+        }
+    }
+
+    public func dismissRecoveryKeyOffer() async throws {
+        try await perform(.dismissRecoveryKeyOffer, "dismissRecoveryKeyOffer")
+    }
+}
+
 extension XPCVirtualMachineService: CredentialService {
     public func credentials() async throws -> [CredentialSummary] {
         try await send(.credentials, "credentials") { if case .credentials(let list) = $0 { list } else { nil } }

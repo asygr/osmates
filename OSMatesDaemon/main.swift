@@ -680,6 +680,7 @@ do {
             helperEnded: { await remote.helperEnded() }, passkeys: remote, passkeyHelper: remote,
             views: supervisor, cloud: remote, cloudHelper: remote),
         credentials: supervisor,
+        tpmKeys: supervisor,
         editions: editions,
         account: account,
         teamReports: teamReports,
