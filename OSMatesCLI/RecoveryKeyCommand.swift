@@ -29,8 +29,11 @@ struct RecoveryKeyCommand: AsyncParsableCommand {
         @Option(help: "The store whose recovery key to use.")
         var store: String
 
+        @Option(help: "The roster whose key `osmates status` offered: the key is used only while it is the newest's.")
+        var roster: UInt64?
+
         func run() async throws {
-            let reply = try await makeService().roaming(.useRecoveryKey(store: store))
+            let reply = try await makeService().roaming(.useRecoveryKey(store: store, roster: roster))
             guard case .rosterChanged(let change) = reply else { throw RoamCommand.unexpected(reply) }
             print(
                 "This Mac's machines that don't roam use the recovery key that \(change.store)'s roster "

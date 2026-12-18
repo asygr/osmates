@@ -58,7 +58,7 @@ struct StatusCommand: AsyncParsableCommand, JSONCommand {
                 print(
                     "Recovery key: \(offer.store)'s roster \(offer.roster) names one that another Mac chose. Seal "
                         + "this Mac's machines that don't roam to it with "
-                        + "`osmates recovery-key use --store \(offer.store)`.")
+                        + "`osmates recovery-key use --store \(offer.store) --roster \(offer.roster)`.")
             }
         } else {
             print(

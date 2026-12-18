@@ -345,7 +345,9 @@ import Testing
         _ = try await Self.made(fake, by: mac)
 
         #expect(try mac.keys.storeRecoveryRecipient() == nil && mac.library.storeRecoveries.isEmpty)
-        await #expect(throws: ServiceError.self) { try await mac.roaming.roaming(.useRecoveryKey(store: "home")) }
+        await #expect(throws: ServiceError.self) {
+            try await mac.roaming.roaming(.useRecoveryKey(store: "home", roster: nil))
+        }
     }
 
     @Test func aMacTakesTheKeyItJoinedWith() async throws {
@@ -374,7 +376,7 @@ import Testing
         #expect(second.settings.storeRecoveryOffer == StoreRecoveryOffer(store: "home", roster: 2))
         #expect(try second.keys.storeRecoveryRecipient() == nil && second.library.storeRecoveries.isEmpty)
 
-        let reply = try await second.roaming.roaming(.useRecoveryKey(store: "home"))
+        let reply = try await second.roaming.roaming(.useRecoveryKey(store: "home", roster: 2))
 
         guard case .rosterChanged(let change) = reply else { throw Unexpected(reply) }
         let recipient = RecoveryRecipient(try #require(RecoveryKey(secret)))
@@ -390,6 +392,13 @@ import Testing
         #expect(first.library.storeRecoveries.last == replaced && first.settings.storeRecoveryOffer == nil)
         #expect(second.settings.storeRecoveryOffer == StoreRecoveryOffer(store: "home", roster: 3))
         #expect(try second.keys.storeRecoveryRecipient()?.recipient == recipient)
+        let stale = ServiceError.invalidInput("home's roster 3 names another recovery key than roster 2 did.")
+        await #expect(throws: stale) {
+            try await second.roaming.roaming(.useRecoveryKey(store: "home", roster: 2))
+        }
+        #expect(try second.keys.storeRecoveryRecipient()?.recipient == recipient, "the key the person saw, or none")
+        _ = try await second.roaming.roaming(.useRecoveryKey(store: "home", roster: 3))
+        #expect(try second.keys.storeRecoveryRecipient()?.recipient == replaced)
     }
 
     // MARK: - Races

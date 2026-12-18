@@ -44,7 +44,8 @@ public enum RoamingRequest: Codable, Hashable, Sendable {
     case join(store: String, recoveryKey: Data?)
     case replaceRecoveryKey(store: String, recoveryKey: Data)
     // This Mac has no recovery key of its own: the store's newest roster's covers its machines that don't roam.
-    case useRecoveryKey(store: String)
+    // `roster` is the one whose key the person was shown, which the newest must still name.
+    case useRecoveryKey(store: String, roster: UInt64?)
     // The first checkpoint of a machine of this Mac's library, which then roams with this Mac as its Mac; or, after
     // `storeDamaged`, its pointer made again.
     case enable(machine: String, store: String)
@@ -87,7 +88,7 @@ public enum RoamingRequest: Codable, Hashable, Sendable {
         switch self {
         case .addStore(let addition, _, _): addition.name
         case .testStore(let name), .removeStore(let name), .join(let name, _), .replaceRecoveryKey(let name, _),
-            .useRecoveryKey(let name), .enable(_, let name):
+            .useRecoveryKey(let name, _), .enable(_, let name):
             name
         case .devices(let store), .approve(_, let store, _), .removeDevice(_, let store): store
         case .checkpoint, .park, .moveHere, .prefetch, .status, .disable, .setCheckpointAtShutdown: nil
@@ -367,8 +368,11 @@ extension AuditDetail {
             }
         case .setCheckpointAtShutdown(let on):
             detail["on"] = AuditValue(on)
-        case .testStore, .removeStore, .devices, .useRecoveryKey, .enable, .checkpoint, .park, .prefetch, .status,
-            .disable:
+        case .useRecoveryKey(_, let roster):
+            if let roster {
+                detail["roster"] = AuditValue(roster)
+            }
+        case .testStore, .removeStore, .devices, .enable, .checkpoint, .park, .prefetch, .status, .disable:
             break
         }
         if let machine = request.machine {

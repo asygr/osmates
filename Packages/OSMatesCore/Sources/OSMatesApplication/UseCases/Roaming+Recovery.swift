@@ -6,7 +6,8 @@ import OSMatesDomain
 // waits in osmatesd's status until `recovery-key use --store` takes it: the person decides whether that Mac's choice
 // opens this Mac's machines.
 extension Roaming {
-    func useRecoveryKey(_ name: String) async throws -> RoamingRosterChange {
+    // The key of `shown`, the roster whose key the person saw, only while the newest roster still names it.
+    func useRecoveryKey(_ name: String, shown: UInt64?) async throws -> RoamingRosterChange {
         try await editions.require(.machineRoaming, .keep)
         var session = try await open(name)
         try await refreshForChange(&session)
@@ -15,7 +16,12 @@ extension Roaming {
             throw ServiceError.invalidInput(
                 "This Mac has a recovery key of its own, which covers its machines that don't roam.")
         }
-        let newest = try session.chain().newest
+        let chain = try session.chain()
+        let newest = chain.newest
+        if let shown, chain.roster(shown)?.recovery != newest.recovery {
+            throw ServiceError.invalidInput(
+                "\(name)'s roster \(newest.number) names another recovery key than roster \(shown) did.")
+        }
         let resealing = try await useRecovery(StoreRecoveryRecipient(store: name, recipient: newest.recovery))
         return RoamingRosterChange(store: name, roster: newest.number, resealing: resealing)
     }
