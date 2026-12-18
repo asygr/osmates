@@ -788,6 +788,35 @@ import Testing
         #expect(puts.last?.headers["if-match"] != nil)
     }
 
+    // Anyone with the store's credential signs a key protector for any roster: one still past the newest once the
+    // rosters are read again gives way as one that doesn't verify (ADR-0260 point 14).
+    @Test func aKeyProtectorSealedForARosterNoMacMadeGivesWay() async throws {
+        let a = Mac("Studio")
+        let b = Mac("Air")
+        let fake = try await Self.store(a, b)
+        let id = Self.linux("box", on: a, chunks: [1])
+        let roamingID = try await a.enable("box").roamingID
+        await a.roaming.historiesEnded()
+        _ = try await a.remove(b)
+        let outsider = Mac("Outsider")
+        let newest = try RoamingTests.chain(fake).newest
+        let claimed = try Roster.sign(
+            Roster.Content(
+                store: newest.store, number: 99, previous: newest.sha256, recovery: newest.recovery,
+                macs: [try RoamingMac(outsider.device, approvedBy: nil)], names: [:]),
+            by: [try outsider.device.signingKey])
+        let next = RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: 2))
+        let sealed = try RoamingKeyProtector.seal(
+            MachineKey.make(), roamingID: roamingID, epoch: 2, began: 99, for: claimed,
+            signedBy: RoamingSigner(outsider.device))
+        fake.put(sealed.bytes, at: next)
+
+        let saved = try await a.checkpoint("box")
+
+        #expect(saved.sequence == 2 && a.library.machine(id)?.index?.epoch == 2)
+        #expect(try RoamingKeyProtector(json: #require(fake.object(at: next))).signer == (try a.me))
+    }
+
     // A roster that doesn't verify, or a newest one gone, leaves machines to go on under the chain this Mac verified
     // (ADR-0260 point 7).
     @Test func aMachineGoesOnPastARosterThatDoesntVerifyOrWent() async throws {

@@ -282,25 +282,30 @@ extension Roaming {
     }
 
     // An epoch's key protector, created once. One there that doesn't verify is replaced with If-Match, and read again
-    // after any answer but a 200 (ADR-0260 point 14); one sealed for a roster this Mac hasn't read stays. The key the
-    // store keeps for the epoch, `key` when this one landed.
+    // after any answer but a 200 (ADR-0260 point 14). One sealed for a roster after this Mac's newest has the rosters
+    // read again first: anyone with the store's credential can sign one for any number, so one still past the newest
+    // is replaced too. The key the store keeps for the epoch, `key` when this one landed.
     func putKeyProtector(_ protector: RoamingKeyProtector, key: Data, in context: inout MachineContext) async throws
         -> Data
     {
         let objectKey = RoamingObjectKey.keyProtector(context.roamingID, epoch: protector.epoch)
         if try await put(objectKey, protector.bytes, in: &context) { return key }
+        var followed = false
         for _ in 1...Self.attempts {
             guard let read = try await read(objectKey, in: context.session.store, name: context.store) else {
                 if try await put(objectKey, protector.bytes, in: &context) { return key }
                 continue
             }
-            let chain = try context.session.chain()
-            if let found = try? RoamingKeyProtector(json: read.data), found.roster > chain.newest.number {
-                throw ServiceError.roaming(
-                    .objectUnverified(
-                        store: context.store, key: objectKey, reason: "it is sealed for a roster this Mac doesn't hold")
-                )
+            if !followed, let found = try? RoamingKeyProtector(json: read.data),
+                found.roster > (try context.session.chain()).newest.number
+            {
+                followed = true
+                switch try await refresh(&context.session, forChange: false) {
+                case .rosterUnverified?, .rosterRollback?, .rosterMissing?, nil: break
+                case let problem?: throw ServiceError.roaming(problem)
+                }
             }
+            let chain = try context.session.chain()
             if let found = try? RoamingKeyProtector(json: read.data),
                 (try? found.accept(in: chain, at: context.roamingID, epoch: protector.epoch)) != nil
             {
