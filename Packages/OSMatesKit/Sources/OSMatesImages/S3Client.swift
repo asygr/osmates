@@ -19,7 +19,8 @@ final class S3Client: Sendable {
     private let backoff: Duration
     private let mostPages: Int
 
-    // `mostPages`: about four million keys at a thousand a page, past a machine's chunks on its largest disk.
+    // `mostPages` of one listing: about four million keys at a thousand a page, past the chunks of one machine on its
+    // largest disk. Listings that reach across machines list their prefixes instead.
     init(
         bucket: S3Bucket, credential: S3Credential, configuration: URLSessionConfiguration = .ephemeral,
         userAgent: String = "OSMates", backoff: Duration = .seconds(1), mostPages: Int = 4096
@@ -131,11 +132,17 @@ final class S3Client: Sendable {
 
     // MARK: - Listing
 
-    // One ListObjectsV2 page of the keys under `prefix`, in UTF-8 order, from the token of the page before.
-    func list(prefix: String, after token: String? = nil, maxKeys: Int? = nil) async throws -> S3ListPage {
+    // One ListObjectsV2 page of the keys under `prefix`, in UTF-8 order, from the token of the page before; with a
+    // `delimiter`, the keys past it under one common prefix each.
+    func list(prefix: String, after token: String? = nil, maxKeys: Int? = nil, delimiter: String? = nil) async throws
+        -> S3ListPage
+    {
         var query = [(name: "list-type", value: "2")]
         if !prefix.isEmpty {
             query.append((name: "prefix", value: prefix))
+        }
+        if let delimiter {
+            query.append((name: "delimiter", value: delimiter))
         }
         if let token {
             query.append((name: "continuation-token", value: token))
@@ -148,24 +155,36 @@ final class S3Client: Sendable {
         return try S3XML.listPage(body, prefix: prefix)
     }
 
-    // Every page, up to `mostPages`: a token the store already gave would go round for ever, and new ones without
-    // end would fill memory, so both are refused.
     func objects(prefix: String) async throws -> [S3ListedObject] {
-        var objects: [S3ListedObject] = []
+        try await pages(prefix: prefix, delimiter: nil).objects
+    }
+
+    // The prefixes one level below `prefix`, each ending in `/`.
+    func folders(prefix: String) async throws -> [String] {
+        try await pages(prefix: prefix, delimiter: "/").prefixes
+    }
+
+    // Every page, `mostPages` at most: a token the store already gave would go round for ever, and new ones without
+    // end would fill memory, so both are refused.
+    private func pages(prefix: String, delimiter: String?) async throws -> S3ListPage {
+        var all = S3ListPage(objects: [])
         var tokens: Set<String> = []
+        var pages = 0
         var token: String?
         repeat {
-            guard tokens.count < mostPages else {
+            guard pages < mostPages else {
                 throw S3Error.unexpectedAnswer(status: 200, reason: "its list went on past \(mostPages) pages")
             }
-            let page = try await list(prefix: prefix, after: token)
-            objects += page.objects
+            pages += 1
+            let page = try await list(prefix: prefix, after: token, delimiter: delimiter)
+            all.objects += page.objects
+            all.prefixes += page.prefixes
             token = page.next
             if let token, !tokens.insert(token).inserted {
                 throw S3Error.unexpectedAnswer(status: 200, reason: "its list gave the same continuation token twice")
             }
         } while token != nil
-        return objects
+        return all
     }
 
     // MARK: - Requests

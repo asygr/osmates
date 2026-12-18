@@ -351,6 +351,25 @@ import Testing
     }
 
     // A store that keeps giving new tokens is stopped, as one that gives a token twice is.
+    // A machine with any number of chunks is one entry: listings across machines don't page through their chunks.
+    @Test func listsEachFolderOnceAcrossPages() async throws {
+        let fake = FakeS3()
+        for machine in ["4f1c", "9b2e", "c0de"] {
+            for index in 1...3 {
+                fake.put(Data(), at: "machines/\(machine)/chunks/\(index)")
+            }
+            fake.put(Data(), at: "machines/\(machine)/pointer.json")
+        }
+        fake.put(Data(), at: "rosters/1.json")
+        fake.pageKeys(by: 2)
+
+        let folders = try await client(fake).folders(prefix: "machines/")
+
+        #expect(folders == ["machines/4f1c/", "machines/9b2e/", "machines/c0de/"])
+        #expect(fake.requests.count == 2)
+        #expect(fake.requests.allSatisfy { $0.query.contains("delimiter=%2F") })
+    }
+
     @Test func aListThatGoesOnPastItsPagesIsRefused() async throws {
         let fake = FakeS3()
         for index in 0...3 {

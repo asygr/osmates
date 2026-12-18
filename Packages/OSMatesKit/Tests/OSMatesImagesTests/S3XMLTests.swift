@@ -70,6 +70,24 @@ import Testing
         #expect(try S3XML.listPage(Data(body.utf8), prefix: "machines/") == S3ListPage(objects: [], next: nil))
     }
 
+    // With a delimiter, each common prefix once, under the prefix asked (ListObjectsV2's `CommonPrefixes`).
+    @Test func aPageListsItsCommonPrefixes() throws {
+        let body = """
+            <ListBucketResult><IsTruncated>false</IsTruncated><Delimiter>/</Delimiter>\
+            <CommonPrefixes><Prefix>machines/4f1c/</Prefix></CommonPrefixes>\
+            <CommonPrefixes><Prefix>machines/9b2e/</Prefix></CommonPrefixes></ListBucketResult>
+            """
+        let page = try S3XML.listPage(Data(body.utf8), prefix: "machines/")
+        #expect(page.prefixes == ["machines/4f1c/", "machines/9b2e/"] && page.objects.isEmpty)
+        for stray in ["other/4f1c/", "machines/"] {
+            let outside = """
+                <ListBucketResult><IsTruncated>false</IsTruncated>\
+                <CommonPrefixes><Prefix>\(stray)</Prefix></CommonPrefixes></ListBucketResult>
+                """
+            #expect(throws: S3Error.self, "\(stray)") { try S3XML.listPage(Data(outside.utf8), prefix: "machines/") }
+        }
+    }
+
     // A garbage collector deletes what a listing names, so a page that strays out of its prefix is refused.
     @Test func refusesAPageItCantTrust() {
         let outside = """

@@ -94,6 +94,14 @@ final class S3RoamingStore: RoamingStore {
         }
     }
 
+    func folders(_ relative: String) async throws -> [String] {
+        try await mapped {
+            try await client.folders(prefix: prefix + relative).compactMap { found in
+                found.hasPrefix(prefix) ? String(found.dropFirst(prefix.count)) : nil
+            }
+        }
+    }
+
     func isPublic(_ key: String) async throws -> Bool {
         try await mapped { try await client.isPublic(prefix + key) }
     }

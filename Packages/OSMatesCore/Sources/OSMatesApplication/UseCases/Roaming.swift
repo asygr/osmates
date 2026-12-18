@@ -453,9 +453,14 @@ public actor Roaming: RoamingService {
     private func signedObjects(of mac: RoamingMac, in session: Session) async throws -> [RoamingRemoval.Machine] {
         let chain = try session.chain()
         var machines: [String: RoamingRemoval.Machine] = [:]
-        for object in try await list(RoamingObjectKey.machines, in: session) {
-            if let roamingID = RoamingObjectKey.pointerOwner(object.key) {
-                guard let read = try await read(object.key, in: session.store, name: session.state.name),
+        var keys: [String] = []
+        for roamingID in try await machineIDs(in: session) {
+            keys.append(RoamingObjectKey.pointer(roamingID))
+            keys += try await list(RoamingObjectKey.keyProtectors(roamingID), in: session).map(\.key)
+        }
+        for key in keys {
+            if let roamingID = RoamingObjectKey.pointerOwner(key) {
+                guard let read = try await read(key, in: session.store, name: session.state.name),
                     let signed = try? SignedRoamingPointer(json: read.data), signed.signerKID == mac.signerKID,
                     let pointer = try? signed.accept(in: chain, roamingID: roamingID)
                 else { continue }
@@ -464,8 +469,8 @@ public actor Roaming: RoamingService {
                 machines[roamingID]?.manifest = pointer.manifest
                 continue
             }
-            guard let place = RoamingObjectKey.keyProtectorPlace(object.key),
-                let read = try await read(object.key, in: session.store, name: session.state.name),
+            guard let place = RoamingObjectKey.keyProtectorPlace(key),
+                let read = try await read(key, in: session.store, name: session.state.name),
                 let protector = try? RoamingKeyProtector(json: read.data), protector.signer == mac.device,
                 protector.signerKID == mac.signerKID,
                 (try? protector.accept(in: chain, at: place.roamingID, epoch: place.epoch)) != nil
@@ -821,7 +826,11 @@ public actor Roaming: RoamingService {
         let newest = chain.newest
         var resealed = 0
         var notResealed: [String] = []
-        for object in try await list(RoamingObjectKey.machines, in: session) {
+        var protectors: [RoamingListedObject] = []
+        for roamingID in try await machineIDs(in: session) {
+            protectors += try await list(RoamingObjectKey.keyProtectors(roamingID), in: session)
+        }
+        for object in protectors {
             guard let place = RoamingObjectKey.keyProtectorPlace(object.key) else { continue }
             var done = false
             for _ in 1...3 where !done {
@@ -1001,6 +1010,14 @@ public actor Roaming: RoamingService {
 
     func list(_ prefix: String, in session: Session) async throws -> [RoamingListedObject] {
         try await session.store.list(prefix)
+    }
+
+    // The machines with objects in the store, from one listing of their prefixes, however many chunks each holds.
+    func machineIDs(in session: Session) async throws -> [String] {
+        try await session.store.folders(RoamingObjectKey.machines).compactMap { folder in
+            let id = folder.dropFirst(RoamingObjectKey.machines.count).dropLast()
+            return RoamingIDs.isID(id) ? String(id) : nil
+        }
     }
 
     // A conditional write the store answers with a 400 or a 501 runs the probe at the next request (ADR-0260 point 4).

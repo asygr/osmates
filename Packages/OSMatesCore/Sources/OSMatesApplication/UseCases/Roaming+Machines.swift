@@ -987,9 +987,8 @@ extension Roaming {
         var session = try await open(store)
         _ = try await refresh(&session, forChange: false)
         var found: [Listed] = []
-        let ids = Set(
-            try await list(RoamingObjectKey.machines, in: session).compactMap { RoamingObjectKey.pointerOwner($0.key) })
-        for roamingID in ids.sorted() {
+        for roamingID in try await machineIDs(in: session).sorted() {
+            guard try await session.store.head(RoamingObjectKey.pointer(roamingID)) != nil else { continue }
             let bundle = await bundles?.machine(roamingID: roamingID)
             var context = MachineContext(
                 session: session, record: session.state.machine(roamingID) ?? RoamingMachineState(roamingID: roamingID),

@@ -10,7 +10,7 @@ enum S3XML {
 
     // Nil for a body that is not an error, as a HEAD's empty one.
     static func error(in data: Data) -> ErrorBody? {
-        guard let document = XMLFields(data, record: nil), document.root == "Error" else { return nil }
+        guard let document = XMLFields(data, records: []), document.root == "Error" else { return nil }
         return ErrorBody(
             code: (document.fields["Code"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
             message: String((document.fields["Message"] ?? "").prefix(512)))
@@ -19,10 +19,12 @@ enum S3XML {
     // Every key starts with `prefix`, and a truncated page names the next: a page that breaks either is refused, so a
     // listing never reaches past the prefix it asked for.
     static func listPage(_ data: Data, prefix: String) throws -> S3ListPage {
-        guard let document = XMLFields(data, record: "Contents"), document.root == "ListBucketResult" else {
+        guard let document = XMLFields(data, records: ["Contents", "CommonPrefixes"]),
+            document.root == "ListBucketResult"
+        else {
             throw S3Error.unexpectedAnswer(status: 200, reason: "its list is not a ListBucketResult")
         }
-        let objects = try document.records.map { fields in
+        let objects = try document.records.filter { $0.name == "Contents" }.map(\.fields).map { fields in
             guard let key = fields["Key"], key.hasPrefix(prefix), let etag = fields["ETag"],
                 let size = fields["Size"].flatMap({ UInt64($0.trimmingCharacters(in: .whitespacesAndNewlines)) }),
                 let modified = fields["LastModified"].flatMap(date)
@@ -31,12 +33,18 @@ enum S3XML {
             }
             return S3ListedObject(key: key, etag: etag, size: size, lastModified: modified)
         }
+        let prefixes = try document.records.filter { $0.name == "CommonPrefixes" }.map { record in
+            guard let found = record.fields["Prefix"], found.hasPrefix(prefix), found.count > prefix.count else {
+                throw S3Error.unexpectedAnswer(status: 200, reason: "its list holds a prefix outside the one asked")
+            }
+            return found
+        }
         let truncated = document.fields["IsTruncated"]?.trimmingCharacters(in: .whitespacesAndNewlines) == "true"
         let next = document.fields["NextContinuationToken"].flatMap { $0.isEmpty ? nil : $0 }
         guard !truncated || next != nil else {
             throw S3Error.unexpectedAnswer(status: 200, reason: "its list is cut short with no continuation token")
         }
-        return S3ListPage(objects: objects, next: truncated ? next : nil)
+        return S3ListPage(objects: objects, prefixes: prefixes, next: truncated ? next : nil)
     }
 
     // `2009-10-12T17:50:30.000Z`, with or without the fraction.
@@ -47,19 +55,19 @@ enum S3XML {
     }
 }
 
-// The root's name, the text of each element under the root, and that of each element under every `record` element
-// under the root; deeper elements are left out.
+// The root's name, the text of each element under the root, and that of each element under every element under the
+// root named in `records`, in order; deeper elements are left out.
 private final class XMLFields: NSObject, XMLParserDelegate {
     private(set) var root = ""
     private(set) var fields: [String: String] = [:]
-    private(set) var records: [[String: String]] = []
-    private let record: String?
+    private(set) var records: [(name: String, fields: [String: String])] = []
+    private let recordNames: Set<String>
     private var depth = 0
     private var text = ""
     private var current: [String: String]?
 
-    init?(_ data: Data, record: String?) {
-        self.record = record
+    init?(_ data: Data, records: Set<String>) {
+        recordNames = records
         super.init()
         let parser = XMLParser(data: data)
         parser.shouldResolveExternalEntities = false
@@ -74,7 +82,7 @@ private final class XMLFields: NSObject, XMLParserDelegate {
         depth += 1
         if depth == 1 {
             root = elementName
-        } else if depth == 2, elementName == record {
+        } else if depth == 2, recordNames.contains(elementName) {
             current = [:]
         }
         text = ""
@@ -89,8 +97,8 @@ private final class XMLFields: NSObject, XMLParserDelegate {
     }
 
     func parser(_ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName: String?) {
-        if depth == 2, elementName == record, let current {
-            records.append(current)
+        if depth == 2, recordNames.contains(elementName), let current {
+            records.append((elementName, current))
             self.current = nil
         } else if depth == 2 {
             fields[elementName] = text

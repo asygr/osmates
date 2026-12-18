@@ -39,6 +39,8 @@ struct S3ObjectInfo: Hashable, Sendable {
 
 struct S3ListPage: Hashable, Sendable {
     var objects: [S3ListedObject]
+    // With a delimiter, each key's part up to its first delimiter after the prefix, once.
+    var prefixes: [String] = []
     // The continuation token of the next page; nil on the last.
     var next: String?
 }

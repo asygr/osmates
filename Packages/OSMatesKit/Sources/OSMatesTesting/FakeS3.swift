@@ -316,29 +316,43 @@ public final class FakeS3: Sendable {
         }
     }
 
-    // UTF-8 order, `prefix`, `max-keys` and `continuation-token`, whose value here is the last key given, in base64.
+    // UTF-8 order, `prefix`, `delimiter`, `max-keys` and `continuation-token`, whose value here is the last key or
+    // common prefix given, in base64. A common prefix counts as one entry of a page.
     private static func list(_ state: State, items: [URLQueryItem]) -> Answer {
         func item(_ name: String) -> String? {
             items.first { $0.name == name }?.value
         }
         let prefix = item("prefix") ?? ""
+        let delimiter = item("delimiter").flatMap { $0.isEmpty ? nil : $0 }
         let after = item("continuation-token").flatMap { Data(base64Encoded: $0) }.map {
             String(decoding: $0, as: UTF8.self)
         }
         let count = min(item("max-keys").flatMap(Int.init) ?? 1000, state.pageSize)
-        let keys = state.objects.keys.sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }.filter { key in
-            key.hasPrefix(prefix) && (after.map { $0.utf8.lexicographicallyPrecedes(key.utf8) } ?? true)
+        var entries: [String] = []
+        for key in state.objects.keys.sorted(by: { $0.utf8.lexicographicallyPrecedes($1.utf8) })
+        where key.hasPrefix(prefix) {
+            var entry = key
+            if let delimiter, let cut = key.dropFirst(prefix.count).range(of: delimiter) {
+                entry = String(key[..<cut.upperBound])
+            }
+            if let after, !after.utf8.lexicographicallyPrecedes(entry.utf8) { continue }
+            if entries.last != entry {
+                entries.append(entry)
+            }
         }
-        let page = Array(keys.prefix(count))
-        let truncated = page.count < keys.count
+        let page = Array(entries.prefix(count))
+        let truncated = page.count < entries.count
         var xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
         xml += "<ListBucketResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\">"
         xml += "<Name>fake</Name><Prefix>\(escaped(prefix))</Prefix><KeyCount>\(page.count)</KeyCount>"
         xml += "<MaxKeys>\(count)</MaxKeys><IsTruncated>\(truncated)</IsTruncated>"
-        for key in page {
-            guard let object = state.objects[key] else { continue }
+        for entry in page {
+            guard let object = state.objects[entry] else {
+                xml += "<CommonPrefixes><Prefix>\(escaped(entry))</Prefix></CommonPrefixes>"
+                continue
+            }
             let modified = object.modified.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true))
-            xml += "<Contents><Key>\(escaped(key))</Key><LastModified>\(modified)</LastModified>"
+            xml += "<Contents><Key>\(escaped(entry))</Key><LastModified>\(modified)</LastModified>"
             xml += "<ETag>\(escaped(object.etag))</ETag><Size>\(object.data.count)</Size>"
             xml += "<StorageClass>STANDARD</StorageClass></Contents>"
         }

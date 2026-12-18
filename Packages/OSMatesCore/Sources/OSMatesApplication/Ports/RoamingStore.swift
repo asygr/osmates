@@ -13,6 +13,8 @@ public protocol RoamingStore: Sendable {
     func replace(_ key: String, _ data: Data, ifMatch etag: String) async throws -> RoamingReplace
     func delete(_ key: String) async throws
     func list(_ prefix: String) async throws -> [RoamingListedObject]
+    // The prefixes one level below `prefix`, each ending in `/`: one each, however many keys it holds.
+    func folders(_ prefix: String) async throws -> [String]
     // The unsigned GET of the write probe's step 10.
     func isPublic(_ key: String) async throws -> Bool
 }
