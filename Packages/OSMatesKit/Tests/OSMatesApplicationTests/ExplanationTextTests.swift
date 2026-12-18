@@ -76,7 +76,7 @@ import Testing
             "credentialNotGranted", "credentialNeedsAllowlist", "credentialHostNotAllowed", "openAccessWithCredentials",
             "credentialsStillGranted", "machineIsTemplate", "notATemplate", "noAgentTemplate",
             "secureBootNeedsSignedLoader", "identifierNotKept", "accountFileRefused", "nothingToStartFrom",
-            "machineExists", "invalidMachineName", "ambiguousMachine",
+            "machineExists", "invalidMachineName", "ambiguousMachine", "tpmChoiceRequired", "recoveryKeyRefused",
         ]
         for error in ServiceErrorSamples.all {
             let expected: ProblemKind =

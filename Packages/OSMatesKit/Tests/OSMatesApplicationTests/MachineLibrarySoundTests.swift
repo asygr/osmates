@@ -23,19 +23,20 @@ extension MachineLibraryTests {
         try await store.update(source)
 
         let persons = try await library.clone(
-            source, files: nil, snapshot: nil, as: "win-copy", isEphemeral: false, owner: nil)
+            source, files: nil, snapshot: nil, as: "win-copy", isEphemeral: false, owner: nil, tpm: .copy)
         #expect(persons.sound == .standard)
         let agents = try await library.clone(
-            source, files: nil, snapshot: nil, as: "win-agent", isEphemeral: false, owner: nil, creator: "claude")
+            source, files: nil, snapshot: nil, as: "win-agent", isEphemeral: false, owner: nil, creator: "claude",
+            tpm: .copy)
         #expect(agents.sound == .quiet)
         let run = try await library.clone(
-            source, files: nil, snapshot: nil, as: "win-run", isEphemeral: true, owner: nil, muted: true)
+            source, files: nil, snapshot: nil, as: "win-run", isEphemeral: true, owner: nil, muted: true, tpm: .copy)
         #expect(run.sound == .quiet)
 
         let older = try await windowsMachine("win-older")
         #expect(older.sound == nil)
         let ofOlder = try await library.clone(
-            older, files: nil, snapshot: nil, as: "win-older-copy", isEphemeral: false, owner: nil)
+            older, files: nil, snapshot: nil, as: "win-older-copy", isEphemeral: false, owner: nil, tpm: .copy)
         #expect(ofOlder.sound == .quiet, "a machine from before sound clones muted")
 
         let linux = try await create(request("deb"))

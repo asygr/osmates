@@ -364,7 +364,7 @@ public struct HypervisorEngine: VirtualMachineEngine {
     // descriptor as the runner opened it (ADR-0152).
     public func makeMachine(
         for spec: VirtualMachineSpec, sharedNetwork: NetworkLease?, networkPath: EgressPath, discs: MachineDiscs,
-        macOS: HostMacOS
+        macOS: HostMacOS, tpm: TPMSeal?
     ) async throws -> any RunningMachine {
         guard case .firmware(let boot) = spec.boot else {
             throw HypervisorError.unsupported("boot methods other than firmware")
@@ -383,7 +383,7 @@ public struct HypervisorEngine: VirtualMachineEngine {
             engineRevision: engineRevision, discs: discs.discs,
             openUSB: macOS.has(.usbPassthrough) ? openUSB : nil, camera: camera,
             makeSecurityKey: makeSecurityKey, nestedVirtualization: nestedVirtualization,
-            linearTextures: linearTextures, fastestScreenRate: fastestScreenRate, macOS: macOS)
+            linearTextures: linearTextures, fastestScreenRate: fastestScreenRate, macOS: macOS, tpmSeal: tpm)
         if let display = machine.display, spec.display != nil {
             let isWindows = spec.guestSystem == .windows
             let (dropFiles, dragOut) = (isWindows ? dropFiles : nil, isWindows ? dragOut : nil)

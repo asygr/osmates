@@ -1,8 +1,11 @@
 import Foundation
 
 public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, ConfiguredMachine {
-    // Version 2 gave a machine a host name apart from its name (ADR-0235).
-    public static let currentVersion = 2
+    // Version 2 gave a machine a host name apart from its name (ADR-0235). Version 3 is a machine whose TPM state is
+    // sealed, which an earlier release leaves out of its library; every other machine stays version 2 (ADR-0260 point
+    // 16).
+    public static let currentVersion = 3
+    public static let unsealedVersion = 2
 
     public var version: Int
     public var id: VirtualMachineID
@@ -128,6 +131,15 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
     // When it became a template: it never starts or changes, and new machines are clones of it; absent is a machine
     // (ADR-0161).
     public var templateSince: Date?
+    // The TPM has a key protector, so its state is sealed whenever it is saved (ADR-0260 point 16). True once a state
+    // is there, which is never made anew: a start that finds it missing is refused. False until then, when a start
+    // makes a new TPM. Either is version 3, which an earlier release skips rather than read a sealed state as damaged.
+    public var sealedTPM: Bool? {
+        didSet { version = sealedTPM == nil ? Self.unsealedVersion : Self.currentVersion }
+    }
+
+    // Every Windows machine's spec has a TPM.
+    public var hasTPM: Bool { operatingSystem == .windows }
     // A library macOS machine's system as its agent last reported it and what Software Update last offered it; a
     // revert forgets it and a snapshot's clone has none (ADR-0133).
     public var macOS: MacOSRecord?
@@ -198,7 +210,7 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
         templateSince: Date? = nil,
         usbDevices: [USBDeviceKey]? = nil
     ) {
-        version = Self.currentVersion
+        version = Self.unsealedVersion
         self.id = id
         self.name = name
         self.hostName = hostName ?? HostName.base(from: name, system: operatingSystem)
@@ -631,13 +643,23 @@ public struct MachineBundle: Hashable, Sendable {
     public static let pathExtension = "osmate"
 
     public let url: URL
+    // A spec file's TPM folder, which holds its key protector and has no snapshots or saved memory beside it.
+    public let tpmFolder: URL?
 
     public init(library: URL, id: VirtualMachineID) {
         url = library.appending(path: "\(id).\(Self.pathExtension)", directoryHint: .isDirectory)
+        tpmFolder = nil
     }
 
     public init(url: URL) {
         self.url = url
+        tpmFolder = nil
+    }
+
+    // A TPM that a spec file names, in any folder: two in one parent keep a key protector each (ADR-0260 point 16).
+    public init(tpmFolder: URL) {
+        url = tpmFolder
+        self.tpmFolder = tpmFolder
     }
 
     public var configuration: URL { url.appending(path: "config.json") }
@@ -650,7 +672,11 @@ public struct MachineBundle: Hashable, Sendable {
     public var auxiliaryStorage: URL { url.appending(path: "auxiliary-storage.bin") }
     // A Windows machine keeps the firmware it was installed with, whose measurements its TPM has taken.
     public var firmwareCode: URL { url.appending(path: "firmware.fd") }
-    public var tpmState: URL { url.appending(path: "tpm", directoryHint: .isDirectory) }
+    public var tpmState: URL { tpmFolder ?? url.appending(path: "tpm", directoryHint: .isDirectory) }
+    // The machine key of the TPM's state, sealed to this Mac and its recovery recipient (ADR-0260 point 16).
+    public var keyProtector: URL { url.appending(path: "key-protector.json") }
+    // The one a new TPM replaced on a Mac that couldn't open it, which its recovery key may still open.
+    public var replacedKeyProtector: URL { url.appending(path: "key-protector.replaced.json") }
     // A Windows machine's real-time clock, as its offset from the Mac's UTC clock (ADR-0065).
     public var realTimeClock: URL { url.appending(path: "clock") }
     // An imported machine's OSMATES disc, written once at its import and never changed (ADR-0117, ADR-0147).
@@ -764,7 +790,11 @@ public enum MachineConfigurationMigration {
             throw MachineConfigurationError.unreadable(String(describing: error))
         }
         guard var object = parsed as? [String: Any] else { throw MachineConfigurationError.unreadable("not an object") }
-        if object["version"] as? Int == MachineConfiguration.currentVersion { return data }
+        if let version = object["version"] as? Int, version >= MachineConfiguration.unsealedVersion,
+            version <= MachineConfiguration.currentVersion
+        {
+            return data
+        }
         try migrate(&object)
         return try JSONSerialization.data(withJSONObject: object)
     }

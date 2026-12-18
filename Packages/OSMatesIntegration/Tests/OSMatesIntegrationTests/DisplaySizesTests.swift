@@ -26,7 +26,9 @@ extension IntegrationTests {
                     DisplaySizeCheck.Machine(engine: details.engine, system: details.operatingSystem),
                     "\(source) is no Windows on the engine and no Linux")
                 let clone = "it-display-\(id)-\(machine.rawValue)"
-                try environment.run(environment.cli, "vm", "clone", source, clone, timeout: .seconds(600))
+                let tpm = details.operatingSystem == .windows ? ["--tpm", "copy"] : []
+                try IntegrationEnvironment.run(
+                    environment.cli, ["vm", "clone", source, clone] + tpm, timeout: .seconds(600))
                 defer { environment.remove(clone) }
                 if let windowScale {
                     try run.feignsTheWindowScale(windowScale, of: clone)

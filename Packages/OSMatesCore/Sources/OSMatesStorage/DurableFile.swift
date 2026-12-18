@@ -13,9 +13,11 @@ enum DurableFile {
         }
     }
 
-    // Through a file beside it and a rename, so that a reader finds the old data or the new.
-    static func replace(_ file: URL, with data: Data) throws {
-        let staged = file.deletingLastPathComponent().appending(path: ".\(file.lastPathComponent).writing")
+    // Through a file beside it and a rename, so that a reader finds the old data or the new. A TPM state file's is
+    // `<name>.new`, which the TPM removes as a save a crash cut short (ADR-0051 point 4).
+    static func replace(_ file: URL, with data: Data, through staged: URL? = nil) throws {
+        let staged =
+            staged ?? file.deletingLastPathComponent().appending(path: ".\(file.lastPathComponent).writing")
         unlink(staged.path)
         do {
             try create(data, at: staged)
@@ -27,6 +29,19 @@ enum DurableFile {
             throw StorageError.writeFailed(file.path, reason)
         }
         synchronize(file.deletingLastPathComponent())
+    }
+
+    // Whole as `replace` writes it, and only where no file is: false when one is there already.
+    static func createWhole(_ data: Data, at file: URL) throws -> Bool {
+        let staged = file.deletingLastPathComponent().appending(path: ".\(file.lastPathComponent).\(UUID()).writing")
+        defer { unlink(staged.path) }
+        try create(data, at: staged)
+        guard renamex_np(staged.path, file.path, UInt32(RENAME_EXCL)) == 0 else {
+            if errno == EEXIST { return false }
+            throw StorageError.writeFailed(file.path, String(cString: strerror(errno)))
+        }
+        synchronize(file.deletingLastPathComponent())
+        return true
     }
 
     static func synchronize(_ folder: URL) {

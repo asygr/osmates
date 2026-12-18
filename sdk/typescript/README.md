@@ -51,7 +51,7 @@ await web.delete();
 ```
 
 - `create(name, { template })` clones a template. `create(name, { image, options })` runs `vm_create` with its arguments, such as `cpus` or `user_data`.
-- `clone(source, name, { ephemeral: true, bindToSession: true })` makes a clone that goes away with your program.
+- `clone(source, name, { ephemeral: true, bindToSession: true })` makes a clone that goes away with your program. A Windows machine's clone takes `tpm: 'copy'` or `tpm: 'replace'`.
 - `run(argv, { source, copyIn: [[host, guest]], copyOut: [[guest, host]] })` runs one command in a throwaway clone.
 - `exec(argv, { timeout: null })` runs without a time limit as a background job and follows it. Output past the first 16 KiB is read from the job.
 - `call(tool, args)` runs any tool with its MCP arguments.

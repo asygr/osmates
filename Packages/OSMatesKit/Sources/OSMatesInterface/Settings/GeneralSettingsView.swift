@@ -3,8 +3,8 @@ import OSMatesDomain
 import OSMatesPresentation
 import SwiftUI
 
-// How OSMates runs on this Mac: the menu bar extra, a machine's Quit, notifications macOS turned off, and the background
-// service that runs the machines, in the library's words and with its buttons (ADR-0232).
+// How OSMates runs on this Mac: the menu bar extra, a machine's Quit, this Mac's recovery key, notifications macOS turned
+// off, and the background service that runs the machines, in the library's words and with its buttons (ADR-0232).
 public struct GeneralSettingsView: View {
     @Environment(ServiceRegistration.self) private var registration
     @Environment(LibraryModel.self) private var library
@@ -21,6 +21,7 @@ public struct GeneralSettingsView: View {
         Form {
             MenuBarSection()
             QuitSection()
+            RecoveryKeySection()
             if notificationsAreOff {
                 Section {
                     Label {
@@ -127,6 +128,56 @@ private struct MenuBarSection: View {
             .settingsItem(.menuBarExtra)
         } header: {
             Text("Menu Bar", bundle: .module)
+        }
+    }
+}
+
+// This Mac's own recovery key, of which osmatesd keeps only the public halves (ADR-0260 point 15).
+private struct RecoveryKeySection: View {
+    @Environment(LibraryModel.self) private var library
+    @State private var showsSheet = false
+
+    // Nil while osmatesd can't read its keychain.
+    private var made: Bool? {
+        guard let recoveryKey = library.status?.recoveryKey else { return false }
+        return recoveryKey.made
+    }
+
+    var body: some View {
+        Section {
+            ButtonRow(alignment: .trailing) {
+                Button {
+                    showsSheet = true
+                } label: {
+                    made == false
+                        ? Text("Create Recovery Key…", bundle: .module) : Text("Replace Recovery Key…", bundle: .module)
+                }
+                .accessibilityIdentifier("settings.recoveryKey.create")
+            }
+        } header: {
+            Text(SettingsItem.recoveryKey.title)
+        } footer: {
+            Group {
+                switch made {
+                case true?:
+                    Text(
+                        "A Windows machine’s TPM opens on this Mac, and on another with this Mac’s recovery key. You have one; a new one replaces it.",
+                        bundle: .module)
+                case false?:
+                    Text(
+                        "A Windows machine’s TPM opens only on this Mac. A recovery key lets another Mac start it, as after a restore from a backup.",
+                        bundle: .module)
+                case nil:
+                    Text(
+                        "OSMates can’t tell whether this Mac has a recovery key, as while its keychain is locked. A new one replaces any it has.",
+                        bundle: .module)
+                }
+            }
+            .foregroundStyle(.primary)
+        }
+        .settingsItem(.recoveryKey)
+        .sheet(isPresented: $showsSheet) {
+            RecoveryKeySheet()
         }
     }
 }

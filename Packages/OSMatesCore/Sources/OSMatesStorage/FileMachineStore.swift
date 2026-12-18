@@ -255,11 +255,12 @@ public struct FileMachineStore: MachineStore {
         }
     }
 
-    // Every file but the machine identifier, which the engine makes anew unless the clone keeps it (ADR-0176), and the
-    // snapshots, logs, seed and user-data, which a new instance does not run again (ADR-0090).
+    // Every file but the machine identifier, which the engine makes anew unless the clone keeps it (ADR-0176), the
+    // snapshots, logs, seed and user-data, which a new instance does not run again (ADR-0090), and the TPM's state and
+    // key protector, which only `tpm` copies (ADR-0260 point 17).
     public func clone(
         _ configuration: MachineConfiguration, from source: VirtualMachineID, files: SnapshotFiles?,
-        seed: MachineSeed?, outOfBackups: Bool
+        seed: MachineSeed?, outOfBackups: Bool, tpm: TPMCopy?
     ) async throws -> MachineBundle {
         let original = bundle(for: source)
         // Beside its source, where its files clone (ADR-0159).
@@ -290,9 +291,9 @@ public struct FileMachineStore: MachineStore {
             for (file, copy) in copies + dataDisks where FileManager.default.fileExists(atPath: file.path) {
                 try DiskImageFile.copy(file, to: copy)
             }
-            let tpm = files?.tpmState ?? original.tpmState
-            if FileManager.default.fileExists(atPath: tpm.path) {
-                try FileManager.default.copyItem(at: tpm, to: staging.tpmState)
+            if let tpm {
+                try Self.copyTPMState(from: files?.tpmState ?? original.tpmState, to: staging.tpmState, tpm)
+                try DurableFile.create(tpm.keyProtector, at: staging.keyProtector)
             }
             let clock = files?.realTimeClock ?? original.realTimeClock
             if FileManager.default.fileExists(atPath: clock.path) {
@@ -973,7 +974,7 @@ public struct FileMachineStore: MachineStore {
         return nil
     }
 
-    private func exists(_ url: URL) -> Bool {
+    func exists(_ url: URL) -> Bool {
         FileManager.default.fileExists(atPath: url.path)
     }
 

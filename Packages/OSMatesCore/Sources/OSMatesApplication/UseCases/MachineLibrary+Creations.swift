@@ -736,6 +736,7 @@ extension MachineLibrary {
     public func stageWindows(_ creation: MachineCreation) async throws
         -> (MachineCreation, MachineConfiguration, VirtualMachineSpec)
     {
+        offerRecoveryKey(.firstWindowsMachine)
         let template = try template(named: creation.request.image)
         guard creation.mediaStaged else {
             throw ServiceError.installationFileNeeded(
@@ -820,11 +821,14 @@ extension MachineLibrary {
         }
     }
 
-    public func commitStaged(_ machine: MachineConfiguration) async throws {
+    @discardableResult
+    public func commitStaged(_ machine: MachineConfiguration) async throws -> MachineConfiguration {
+        let machine = try await markSealedTPM(of: machine)
         try await storing { try await store.commitStaged(machine.id) }
         try? secrets.removeSecret(for: Self.productKeyItem(of: machine.id))
         await dropPasswordHash(of: machine)
         await joinedLibrary(machine)
+        return machine
     }
 
     // A template's creation joins the library as a template once its set-up boot has sealed it (ADR-0162).
@@ -835,12 +839,29 @@ extension MachineLibrary {
         machine.templateSince = MachineConfiguration.wholeSeconds(date)
         try await storing { [machine] in try await store.updateStaged(machine) }
         try await storing { try await store.commitStaged(id) }
+        machine = try await dropTPM(of: machine)
         await joinedLibrary(machine)
         return machine
     }
 
+    // A Windows creation's state, which its installation sealed, is never made anew; one with a key protector and no
+    // state yet is version 3 all the same (ADR-0260 point 16).
+    private func markSealedTPM(of machine: MachineConfiguration) async throws -> MachineConfiguration {
+        guard machine.hasTPM else { return machine }
+        let bundle = store.stagingBundle(for: machine.id)
+        let hasState = try await storing { try await store.tpmFiles(in: bundle) }.hasPermanentState
+        if !hasState, try await storing({ try await store.keyProtector(in: bundle) }) == nil { return machine }
+        var staged = try await storing { try await store.stagedConfiguration(of: machine.id) }
+        staged.sealedTPM = hasState
+        try await storing { [staged] in try await store.updateStaged(staged) }
+        return staged
+    }
+
     // The machine an installation a previous osmatesd started made.
     public func commitCreation(_ id: VirtualMachineID) async throws -> MachineConfiguration {
+        if let staged = try? await store.stagedConfiguration(of: id) {
+            _ = try await markSealedTPM(of: staged)
+        }
         try await storing { try await store.commitStaged(id) }
         try? secrets.removeSecret(for: Self.productKeyItem(of: id))
         guard let machine = try await machines().first(where: { $0.id == id }) else {

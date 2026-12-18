@@ -75,6 +75,9 @@ vulnerability.
   - Code that runs in a worker runs as the person, with the worker's entitlements and its microphone grant: it reads
     and writes the person's files and other machines' bundles, and reaches the network and the Mac's loopback. App
     Sandbox for the worker is left to a change of its own (ADR-0103).
+  - A worker can check in as another machine and be handed that machine's `tpmKey`. osmatesd hands a machine's key only
+    to the connection that checked in or rejoined for it, which stops a confused worker, not a compromised one, until
+    workers are sandboxed and authenticated ([ADR-0260](adr/0260-one-machine-on-several-macs.md) point 16).
   - C and C++ that read a guest's bytes in the worker and the render server: libtpms, libcrypto, virglrenderer,
     libepoxy, ANGLE, Venus' decoder and KosmicKrisp's compiler, and, for a Windows guest with 3D, the Direct3D
     renderer's decoder and DXMT. Upstream fuzzes some of them, not as OSMates builds them;
@@ -1350,7 +1353,8 @@ output, events, the trail or a log; a line of output that holds it is left out
 | Debian's InRelease and Packages | `OSMatesImages/DebianArchive.swift`, through `ImageCache` | a download | `osmatesd` | the creation | none: bytes authenticated before they are read; InRelease after its signature, Packages after the SHA-256 InRelease gives |
 | The person's agent's lines: ACP's JSON-RPC responses, requests and notifications, session updates, tool calls with their content and diffs, permission questions | `OSMatesACP/ACPConnection.swift`, `ACPMessages.swift`, `OSMatesMCP/JSONRPC.swift`, `OSMatesDomain/LocalAgentSession.swift` | the person's own agent | app | the app's windows | `acp-messages` |
 | Port forwards, tunnels, process output and file reads | `OSMatesMCP/GuestTools.swift`, the worker's tunnels | the guest | worker, `osmatesd` | nothing: they are not parsed | none: bytes passed on unread |
-| TPM state files and a snapshot's volatile TPM state | `OSMatesTPM/TPM.swift`, `TPMStateFile.swift` | the machine's bundle | worker | the machine's start | none: a format only libtpms writes, the guest choosing values inside it, not its layout; OSMates' header and SHA-256 are checked before libtpms reads it |
+| TPM state files and a snapshot's volatile TPM state | `OSMatesTPM/TPM.swift`, `OSMatesDomain/TPMStateFile.swift` | the machine's bundle | worker | the machine's start | none: a format only libtpms writes, the guest choosing values inside it, not its layout; each file is opened with `AES.GCM` under the machine's `tpmKey`, its header and the machine's identifier as associated data, before libtpms reads it ([ADR-0260](adr/0260-one-machine-on-several-macs.md) point 16) |
+| A machine's key protector, `key-protector.json`: a JWS over a JWE, with HPKE recipients ([ADR-0260](adr/0260-one-machine-on-several-macs.md) point 16) | `OSMatesDomain/KeyProtector.swift`, `JOSE.swift`, `JWS.swift`, `JWE.swift` | the machine's bundle | `osmatesd` | that machine's start, clone or `vm authorize` | none: at most 1 MiB, duplicate names refused; its signature is checked against a key this Mac trusts before its JWE is read, except by `vm authorize --recovery-key`, whose Mac that signed it may be gone: it takes any signer, opens the JWE with the recovery key and keeps the keys only when they open the machine's state |
 | A snapshot's saved device state | `OSMatesHypervisor/DeviceState.swift` and each device's `restore` | the machine's bundle | worker | the restore | none: a format only OSMates writes, the guest choosing values inside it, not its layout; each device checks every value on restore |
 | An audit export read back: its header, the trail's lines, its end ([ADR-0196](adr/0196-audit-export-for-organizations.md)) | `OSMatesDomain/AuditExportReading.swift`, `AuditChainCheck.swift`, `AuditLine.swift` | whoever can write the folder the export is kept in | `osmates audit verify --against` | that check | `audit-export` |
 

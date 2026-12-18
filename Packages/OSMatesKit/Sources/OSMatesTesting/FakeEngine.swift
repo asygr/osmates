@@ -185,11 +185,19 @@ public final class FakeEngine: VirtualMachineEngine {
         madeOn.withLock { $0 }
     }
 
+    private let tpmSeals = Mutex<[TPMSeal?]>([])
+
+    // The TPM's seal each run was made with, as osmatesd handed its worker the key.
+    public var tpmSealsOfRuns: [TPMSeal?] {
+        tpmSeals.withLock { $0 }
+    }
+
     public func makeMachine(
         for spec: VirtualMachineSpec, sharedNetwork: NetworkLease?, networkPath: EgressPath, discs: MachineDiscs,
-        macOS: HostMacOS
+        macOS: HostMacOS, tpm: TPMSeal?
     ) async throws -> any RunningMachine {
         madeOn.withLock { $0.append(macOS) }
+        tpmSeals.withLock { $0.append(tpm) }
         making.withLock { $0 += 1 }
         await pass { $0.machines }
         making.withLock { $0 -= 1 }

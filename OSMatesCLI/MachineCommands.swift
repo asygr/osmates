@@ -765,10 +765,13 @@ extension VirtualMachineCommand {
                 --preset agent-sandbox makes an ephemeral clone for an agent to work in, on a copy of a folder. Start \
                 it, then run `osmates workspace push`. Its stop takes the workspace's diff.
 
+                A clone of a Windows machine names what it gets of the source's TPM with --tpm.
+
                 Clones, templates and sandboxes: https://osmates.com/docs/clone
 
                 Examples:
                 $ osmates vm clone dev "Dev Test"
+                $ osmates vm clone win win-test --tpm copy
                 $ osmates vm clone dev scratch --ephemeral --owner-pid $$
                 $ osmates vm clone dev sandbox --preset agent-sandbox
                 """)
@@ -824,6 +827,28 @@ extension VirtualMachineCommand {
         @Option(name: .customLong("owner-pid"), help: "Stop the clone once this process exits.")
         var owner: Int32?
 
+        enum TPMArgument: String, ExpressibleByArgument, CaseIterable {
+            case copy, replace
+
+            var choice: TPMChoice {
+                switch self {
+                case .copy: .copy
+                case .replace: .replace
+                }
+            }
+        }
+
+        @Option(
+            help: ArgumentHelp(
+                "What a Windows clone gets of the source's TPM: copy or replace. A Windows source needs it.",
+                discussion: """
+                    copy gives the clone the source's TPM, sealed with a key of its own: BitLocker and Windows Hello \
+                    keep working, and the clone holds every secret of the source's TPM. replace gives it a new TPM at \
+                    its first start: BitLocker asks for its recovery key where it is on, and Windows Hello is set up \
+                    again. A template keeps no TPM, so its clones get a new one.
+                    """))
+        var tpm: TPMArgument?
+
         @Option(help: "How the clipboard meets the Mac's: off, to-guest, to-mac or both. Default: the source's.")
         var clipboard: SharingArgument?
 
@@ -858,7 +883,7 @@ extension VirtualMachineCommand {
                 ownerProcess: owner,
                 clipboard: clipboard?.sharing, preset: preset?.preset,
                 egress: try EgressRules.policy(mode: egress, allow: allow), keepsIdentifier: keepsIdentifier,
-                force: force)
+                force: force, tpm: tpm?.choice)
             let clone: MachineDetails
             if sourceMachine != nil {
                 clone = try await service.cloneMachine(request)
@@ -1081,4 +1106,61 @@ struct EngineArgument: ExpressibleByArgument {
     }
 
     static var allValueStrings: [String] { VirtualMachineEngineKind.allCases.map(\.rawValue) }
+}
+
+extension VirtualMachineCommand {
+    // A machine whose key protector this Mac can't open, as on a Mac it was copied or restored to (ADR-0260 point 16).
+    struct Authorize: AsyncParsableCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "Let a Windows machine whose TPM key this Mac can't open start here.",
+            discussion: """
+                A Windows machine's TPM keeps its state sealed with a key that only the Macs its key protector names \
+                and its recovery key open. The machine is shut down.
+
+                --recovery-key seals the machine's key protector again to this Mac and its recovery key. The key is \
+                read from standard input, or from the terminal without echo, never from an argument.
+
+                --new-tpm gives the machine a new TPM at its next start. Windows loses what it kept in its TPM: \
+                BitLocker asks for its recovery key where it is on, and Windows Hello is set up again. Its snapshots \
+                keep their TPM while this Mac opens the key protector. Otherwise the old key protector stays in the \
+                machine's bundle as key-protector.replaced.json, and a later --recovery-key with the recovery key \
+                that covers it seals the snapshots' TPM state again with the new key.
+
+                Examples:
+                $ osmates vm authorize win --recovery-key
+                $ pbpaste | osmates vm authorize win --recovery-key
+                $ osmates vm authorize win --new-tpm
+                """)
+
+        @Argument(help: MachineArgument.help)
+        var machine: String
+
+        @Flag(name: .customLong("recovery-key"), help: "Read the recovery key that covers the machine.")
+        var recoveryKey = false
+
+        @Flag(name: .customLong("new-tpm"), help: "Give the machine a new TPM, without what Windows kept in it.")
+        var newTPM = false
+
+        func validate() throws {
+            guard recoveryKey != newTPM else { throw ValidationError("Give --recovery-key or --new-tpm.") }
+        }
+
+        func run() async throws {
+            let service = makeService()
+            if recoveryKey {
+                var typed = try SecretInput.read(prompt: "Recovery key: ")
+                defer { typed.resetBytes(in: typed.indices) }
+                guard let secret = RecoveryKey.secret(fromText: String(decoding: typed, as: UTF8.self)) else {
+                    throw ValidationError(
+                        "That is not a recovery key: it is 56 letters and digits in groups of four, as "
+                            + "`osmates recovery-key create` showed it.")
+                }
+                try await service.authorizeTPM(of: machine, with: .recoveryKey, recoveryKey: secret)
+                print("This Mac opens \(machine)'s TPM key. Start it with `osmates vm start \(machine)`.")
+            } else {
+                try await service.authorizeTPM(of: machine, with: .newTPM, recoveryKey: nil)
+                print("\(machine) gets a new TPM at its next start.")
+            }
+        }
+    }
 }

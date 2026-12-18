@@ -20,6 +20,7 @@ struct SettingsFixtures {
     let registration: ServiceRegistration
     let library: LibraryModel
     let commandLineModel: CommandLineModel
+    let recoveryKey: RecoveryKeyModel
 
     // `answers` false: osmatesd is on and doesn't answer the library.
     init(
@@ -43,6 +44,7 @@ struct SettingsFixtures {
                 MachineRequest(
                     name: name, image: "debian-13", cpuCount: 2, memorySize: 4 * Self.gib, diskSize: 32 * Self.gib))
         }
+        recoveryKey = RecoveryKeyModel(service: supervisor)
         let (reconnections, _) = AsyncStream.makeStream(of: Void.self)
         let traced = TracedService(supervisor)
         if !answers {
@@ -62,6 +64,7 @@ struct SettingsFixtures {
         GeneralSettingsView(notificationsAreOff: notificationsAreOff, showsDetails: showsDetails)
             .environment(registration)
             .environment(library)
+            .environment(recoveryKey)
     }
 
     func storage() -> some View {

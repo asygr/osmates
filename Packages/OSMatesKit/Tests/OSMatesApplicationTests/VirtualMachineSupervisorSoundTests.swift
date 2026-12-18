@@ -62,7 +62,7 @@ extension VirtualMachineSupervisorTests {
         let supervisor = makeSupervisor()
         _ = try await windowsMachine(supervisor)
         let clone = try await supervisor.clone(
-            CloneRequest(source: "win", name: "win-sandbox", preset: .agentSandbox))
+            CloneRequest(source: "win", name: "win-sandbox", preset: .agentSandbox, tpm: .copy))
         #expect(clone.sound == .quiet)
     }
 }

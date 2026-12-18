@@ -612,8 +612,9 @@ and writes. The engine's `USBSecurityKey` reaches it through the `SecurityKeyLin
 
 ### `OSMatesTPM`
 
-TPM wraps libtpms in `TPM` and validates persisted state with `TPMStateFile`. Its only package dependency is the
-`CLibTPMS` binary target, which supplies libtpms and libcrypto. The module manages the TPM's state and command
+TPM wraps libtpms in `TPM`, which opens and seals its persisted state with Domain's `TPMStateFile` under the machine's
+`tpmKey` ([ADR-0260](adr/0260-one-machine-on-several-macs.md) point 16). It depends on Domain and on the `CLibTPMS`
+binary target, which supplies libtpms and libcrypto. The module manages the TPM's state and command
 interface; the Hypervisor module exposes it as a guest device. TPM state must remain consistent with snapshots and saved
 memory, so it is part of the machine's persistence boundary ([ADR-0022](adr/0022-hypervisor-tpm.md),
 [ADR-0051](adr/0051-firmware-trust-setup-and-tpm-state.md), [ADR-0064](adr/0064-hypervisor-memory-and-suspend.md)).

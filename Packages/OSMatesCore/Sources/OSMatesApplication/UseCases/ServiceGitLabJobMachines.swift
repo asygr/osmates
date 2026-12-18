@@ -26,12 +26,13 @@ public struct ServiceGitLabJobMachines: GitLabJobMachines {
         return CIRunnerSource(system: machine.operatingSystem, user: machine.account.user)
     }
 
-    // As a throwaway run's clone: no shares, the clipboard off, muted and without a disc (ADR-0033).
+    // As a throwaway run's clone: no shares, the clipboard off, muted, without a disc, and with a copy of its source's
+    // TPM (ADR-0033, ADR-0260 point 17).
     public func clone(_ source: String, as name: String, owner: Int32) async throws {
         _ = try await service.cloneMachine(
             CloneRequest(
                 source: source, name: name, isEphemeral: true, ownerProcess: owner, clipboard: .off, shares: [],
-                muted: true, keepsDisc: false))
+                muted: true, keepsDisc: false, tpm: .copy))
     }
 
     public func start(_ machine: String, progress: @escaping @Sendable (String) async -> Void) async throws {

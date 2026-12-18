@@ -103,6 +103,8 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     private var cameraDevice: USBVideoDevice?
     // The security key on port 12 while its setting is on, which the worker opens at each build (ADR-0199).
     private let makeSecurityKey: HypervisorEngine.SecurityKeyMaker?
+    // What the TPM seals its state with, which osmatesd handed the worker (ADR-0260 point 16).
+    private let tpmSeal: TPMSeal?
     private var securityKey: USBSecurityKey?
     private let makeVideo: HypervisorEngine.VideoMaker?
     private let makeViewSource: HypervisorEngine.ViewSourceMaker?
@@ -150,9 +152,10 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         camera: HypervisorEngine.CameraHost? = nil, makeSecurityKey: HypervisorEngine.SecurityKeyMaker? = nil,
         nestedVirtualization: (any NestedVirtualizationSupport)? = nil,
         linearTextures: (any LinearTextureSupport)? = nil, fastestScreenRate: HypervisorEngine.ScreenRate? = nil,
-        macOS: HostMacOS = .everyFeature
+        macOS: HostMacOS = .everyFeature, tpmSeal: TPMSeal? = nil
     ) throws {
         self.spec = spec
+        self.tpmSeal = tpmSeal
         self.macOS = macOS
         self.linearTextures = linearTextures
         self.fastestScreenRate = fastestScreenRate
@@ -273,7 +276,10 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         // A TPM whose state is damaged stops the start before any VM exists (ADR-0051).
         let tpmInterface = TPMInterfaceKind(guestSystem: spec.guestSystem)
         let trustedPlatformModule = try boot.tpmState.map { state in
-            try TPM(state: state, bufferSize: tpmInterface.bufferSize, restoring: volatileState) { [weak self] in
+            guard let tpmSeal else { throw HypervisorError.unsupported("a TPM without its machine's key") }
+            return try TPM(
+                state: state, seal: tpmSeal, bufferSize: tpmInterface.bufferSize, restoring: volatileState
+            ) { [weak self] in
                 self?.tpmStalled($0)
             }
         }

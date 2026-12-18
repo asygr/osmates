@@ -60,7 +60,7 @@ import Testing
         let machine = try await template()
         let opened = try await files.open(machine.id, job: JobID())
 
-        #expect(opened.files.map(\.path) == ["disk.img", "nvram.bin", "tpm/tpm2-00.permall"], "never its SSH key")
+        #expect(opened.files.map(\.path) == ["disk.img", "nvram.bin"], "never its SSH key or its TPM's state")
         #expect(opened.files.first?.size == 8 << 30)
         let first = try #require(try await opened.read("disk.img", at: 0, length: Self.mebibyte))
         #expect(first.prefix(4096) == Data(repeating: 0x11, count: 4096) && first.count == Int(Self.mebibyte))

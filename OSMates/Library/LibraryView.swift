@@ -38,6 +38,8 @@ struct LibraryView: View {
     // A question's link that came before the library met osmatesd, for the copy that runs it.
     @State private var unshownQuestion: URL?
     @State private var unopenedBundle: URL?
+    // The recovery key's offer, once the creator it may come with has closed (ADR-0260 point 15).
+    @State private var recoveryKeyOffer: RecoveryKeyOffer?
 
     var body: some View {
         LibraryShell(
@@ -96,6 +98,11 @@ struct LibraryView: View {
                 DiagnosticsView(model: diagnostics)
             }
         }
+        .sheet(item: $recoveryKeyOffer) { offer in
+            RecoveryKeySheet(offer: offer)
+        }
+        .onChange(of: model.recoveryKeyOffer, initial: true) { offerRecoveryKey() }
+        .onChange(of: showsCreator) { offerRecoveryKey() }
         // Help > Collect Diagnostics…, with the selected machine (ADR-0100 point 14).
         .onChange(of: requests.diagnostics, initial: true) { _, asked in
             if asked {
@@ -365,6 +372,11 @@ struct LibraryView: View {
             let selected = model.selectedItem.flatMap { $0.isCreation ? nil : $0.name }
             diagnostics = diagnosticsFactory.model(machine: selected)
         }
+    }
+
+    private func offerRecoveryKey() {
+        guard !showsCreator, recoveryKeyOffer == nil, let offer = model.recoveryKeyOffer else { return }
+        recoveryKeyOffer = offer
     }
 
     private func needsFile(_ action: RecoveryAction) -> Bool {

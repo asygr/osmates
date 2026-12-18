@@ -131,6 +131,10 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
     case deleteMachine(named: String)
     // The person's backup setting, for every machine bundle (ADR-0124).
     case setMachineBackups(included: Bool)
+    // The person's, with the recovery key's 32 bytes, which never reach the trail (ADR-0260 points 15 and 16).
+    case authorizeTPM(machine: String, TPMAuthorization, recoveryKey: Data?)
+    case createRecoveryKey(RecoveryRecipient)
+    case dismissRecoveryKeyOffer
     case createSnapshot(machine: String, name: String?, includingMemory: Bool, force: Bool = false)
     // The person's command line, as `osmates code` opens a session (ADR-0163).
     case snapshotCodeSession(machine: String, agent: CodingAgent)
@@ -170,6 +174,8 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
     case admitCredentialFlow(sourcePort: UInt16, host: CredentialHost, worker: Int32, machine: VirtualMachineID)
     // The render server of the machine's run, which osmatesd starts (ADR-0254).
     case startRenderServer(worker: Int32, machine: VirtualMachineID)
+    // The key the machine's TPM seals its state with, in a message of its own (ADR-0260 point 16).
+    case tpmKey(worker: Int32, machine: VirtualMachineID)
     // A view osmatesd opened ended in the worker, which the trail records by its device (ADR-0174).
     case remoteViewEnded(UUID, RemoteViewEnd, worker: Int32, machine: VirtualMachineID)
     // The guest's apps, an icon osmatesd asked for, and a launcher to open, from the machine's worker (ADR-0249 points
@@ -360,7 +366,7 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
     public var allowedCallers: Set<DaemonCaller> {
         switch self {
         case .checkIn, .rejoin, .report, .reportProgress, .reportStep, .reportSetUp, .record, .guestAsks,
-            .credentialRoutes, .admitCredentialFlow, .startRenderServer, .remoteViewEnded, .launcherApps,
+            .credentialRoutes, .admitCredentialFlow, .startRenderServer, .tpmKey, .remoteViewEnded, .launcherApps,
             .launcherIcon, .openLauncher:
             [.worker]
         // Only through the helper, as the device it names (ADR-0174).
@@ -393,6 +399,9 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
             .bringBackStatus,
             .auditRecords, .auditMachines, .verifyAudit, .recordings, .recordingIndex, .daemonLog, .setMachineBackups,
             .makeTemplate, .removeTemplate, .auditExportSchedule, .changeAuditExportSchedule:
+            [.app, .person]
+        // Never an agent's session, a paired Mac or a worker (ADR-0260 point 24).
+        case .authorizeTPM, .createRecoveryKey, .dismissRecoveryKeyOffer:
             [.app, .person]
         case .snapshotCodeSession:
             [.person]
@@ -554,6 +563,8 @@ public enum DaemonReply: Codable, Equatable, Sendable {
     case credentialRoutes(CredentialRoutes?)
     // Its socket travels as the reply's attachment.
     case renderServer(RenderServerIdentifier)
+    case tpmKey(Data)
+    case recoveryKeyResealing(RecoveryKeyResealing)
     case edition(Entitlement)
     case managedPolicy(ManagedPolicy)
     case account(AccountStatus)

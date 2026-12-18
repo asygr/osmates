@@ -1,5 +1,6 @@
 import Foundation
 import OSMatesApplication
+import OSMatesDomain
 
 // In osmatesd's own defaults, nil suite, or a test's suite: UserDefaults isn't Sendable, so it keeps the name
 // (ADR-0124).
@@ -23,6 +24,22 @@ public struct DefaultsLibrarySettings: LibrarySettings {
 
     public func setBacksUpMachines(_ on: Bool) {
         defaults?.set(on, forKey: Self.backsUpMachinesKey)
+    }
+
+    public static let recoveryKeyOfferKey = "RecoveryKeyOffer"
+    public static let madeRecoveryKeyOffersKey = "MadeRecoveryKeyOffers"
+
+    public var recoveryKeyOffer: RecoveryKeyOffer? {
+        defaults?.string(forKey: Self.recoveryKeyOfferKey).flatMap(RecoveryKeyOffer.init(rawValue:))
+    }
+
+    public var madeRecoveryKeyOffers: Set<RecoveryKeyOffer> {
+        Set((defaults?.stringArray(forKey: Self.madeRecoveryKeyOffersKey) ?? []).compactMap(RecoveryKeyOffer.init))
+    }
+
+    public func setRecoveryKeyOffer(_ offer: RecoveryKeyOffer?, made: Set<RecoveryKeyOffer>) {
+        defaults?.set(offer?.rawValue, forKey: Self.recoveryKeyOfferKey)
+        defaults?.set(made.map(\.rawValue).sorted(), forKey: Self.madeRecoveryKeyOffersKey)
     }
 }
 

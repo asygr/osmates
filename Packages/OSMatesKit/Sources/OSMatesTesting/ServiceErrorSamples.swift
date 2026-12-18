@@ -369,6 +369,10 @@ public enum ServiceErrorSamples {
                         reason: "the clone of firmware.fd failed")),
             ]
         case .identifierNotKept: IdentifierRefusal.allCases.map { .identifierNotKept(machine, reason: $0) }
+        case .tpmKeyUnavailable: [.tpmKeyUnavailable(machine: machine)]
+        case .tpmStateMissing: [.tpmStateMissing(machine: machine)]
+        case .tpmChoiceRequired: [.tpmChoiceRequired(machine: machine, clone: "\(machine) copy")]
+        case .recoveryKeyRefused: [.recoveryKeyRefused(machine: machine)]
         case .machineIdentifierInUse: [.machineIdentifierInUse(machine: machine, running: "mac3-copy")]
         case .imageTransfer:
             [
@@ -446,7 +450,8 @@ public enum ServiceErrorSamples {
             [
                 .fragmentedDiskWhileRunning(
                     machine: "win", extents: 812_345, step: .snapshot(name: "before", memory: true)),
-                .fragmentedDiskWhileRunning(machine: "win", extents: 812_345, step: .clone(name: "win copy")),
+                .fragmentedDiskWhileRunning(
+                    machine: "win", extents: 812_345, step: .clone(name: "win copy", tpm: .copy)),
                 .fragmentedDiskWhileRunning(machine: "win", extents: 812_345, step: .deleteSnapshot("before")),
             ]
         case .diskBeingCompacted: [.diskBeingCompacted(machine, job: job)]
@@ -664,6 +669,8 @@ public enum RecoveryActionSamples {
         case .revert: .revert(machine: "win", snapshot: ServiceErrorSamples.firmwareSnapshot)
         case .compactDisk: .compactDisk(machine: "win")
         case .goAheadWhileRunning: .goAheadWhileRunning(machine: "win", .snapshot(name: "before", memory: true))
+        case .authorize: .authorize(machine: "win", .recoveryKey)
+        case .cloneWithTPM: .cloneWithTPM(machine: "win", clone: "win copy", .copy)
         }
     }
 
@@ -677,7 +684,9 @@ public enum RecoveryActionSamples {
         .changeDiscAnyway(machine: "debian", .insert(URL(filePath: "/Users/me/osmdisc2.iso"), drive: 2, force: true)),
         .openPage(.plans),
         .goAheadWhileRunning(machine: "win", .snapshot(name: nil, memory: false)),
-        .goAheadWhileRunning(machine: "win", .clone(name: "win copy")),
+        .goAheadWhileRunning(machine: "win", .clone(name: "win copy", tpm: .copy)),
         .goAheadWhileRunning(machine: "win", .deleteSnapshot("before")),
+        .authorize(machine: "win", .newTPM),
+        .cloneWithTPM(machine: "win", clone: "win copy", .replace),
     ]
 }

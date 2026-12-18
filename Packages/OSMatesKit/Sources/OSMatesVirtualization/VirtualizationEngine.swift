@@ -191,7 +191,7 @@ public final class VirtualizationEngine: VirtualMachineEngine {
 
     public func makeMachine(
         for spec: VirtualMachineSpec, sharedNetwork: NetworkLease?, networkPath: EgressPath, discs: MachineDiscs,
-        macOS: HostMacOS
+        macOS: HostMacOS, tpm: TPMSeal?
     ) async throws -> any RunningMachine {
         await diskImages.separateDisks(of: spec)
         // osmatesd makes a set-up boot only where the Mac has it (ADR-0221).

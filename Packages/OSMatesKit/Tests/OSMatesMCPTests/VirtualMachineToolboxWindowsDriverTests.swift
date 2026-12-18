@@ -93,7 +93,9 @@ import Testing
         source.operatingSystem = .windows
         source.processor = .standard
         try await store.update(source)
-        let clone = try await harness.callTool("vm_clone", ["source": "dev", "name": "scratch"])
+        let refused = try await harness.callTool("vm_clone", ["source": "dev", "name": "scratch"])
+        #expect(refused["structuredContent"]?["error"]?["code"] == "tpmChoiceRequired", "\(text(refused))")
+        let clone = try await harness.callTool("vm_clone", ["source": "dev", "name": "scratch", "tpm": "copy"])
         #expect(text(clone).contains("Windows sees the clone as another PC, which needs a license of its own."))
     }
 

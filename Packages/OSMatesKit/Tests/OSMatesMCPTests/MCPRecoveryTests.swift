@@ -19,8 +19,13 @@ import Testing
             case .goAheadWhileRunning(_, .clone):
                 let again = "To \(action.purpose), call vm_clone again with the same arguments and force true."
                 #expect(calls.isEmpty && sentence == again)
+            case .cloneWithTPM(_, _, let choice):
+                let again =
+                    "To \(action.purpose), call vm_clone again with the same arguments and tpm \"\(choice.rawValue)\"."
+                #expect(calls.isEmpty && sentence == again)
             case .setPassword, .renewHostKey, .openPage, .openLoginItems, .changeDiscAnyway, .insertDisc,
-                .accountSettings, .updateFirmwareWithoutAgent, .compactDisk, .goAheadWhileRunning(_, .deleteSnapshot):
+                .accountSettings, .updateFirmwareWithoutAgent, .compactDisk, .goAheadWhileRunning(_, .deleteSnapshot),
+                .authorize:
                 #expect(calls.isEmpty && sentence?.hasPrefix("Ask the person to ") == true, "\(action)")
             default:
                 #expect(!calls.isEmpty && sentence?.hasPrefix("To \(action.purpose), call ") == true, "\(action)")

@@ -1098,7 +1098,7 @@ extension AgentGateTests {
         try await world.grant([.lifecycle], on: .newMachines)
 
         let clone = try await world.gate(try await world.session()).cloneMachine(
-            CloneRequest(source: "dev", name: "copy", muted: false))
+            CloneRequest(source: "dev", name: "copy", muted: false, tpm: .copy))
 
         #expect(clone.sound == .quiet)
     }

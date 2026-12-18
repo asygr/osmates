@@ -3,7 +3,7 @@ import SwiftUI
 
 // What the Settings window's search finds: a setting, or a section of them, in its pane's order (ADR-0217).
 public enum SettingsItem: String, SettingsIndexEntry {
-    case menuBarExtra, quitChoice, backgroundService
+    case menuBarExtra, quitChoice, recoveryKey, backgroundService
     case edition, signIn, coverage, editionFeatures
     case agentApps
     case commandLineLink, commandLinePath, sshByName, sshQualifiedNames
@@ -14,7 +14,7 @@ public enum SettingsItem: String, SettingsIndexEntry {
 
     public var pane: SettingsPane {
         switch self {
-        case .menuBarExtra, .quitChoice, .backgroundService: .general
+        case .menuBarExtra, .quitChoice, .recoveryKey, .backgroundService: .general
         case .edition, .signIn, .coverage, .editionFeatures: .account
         case .agentApps: .agents
         case .commandLineLink, .commandLinePath, .sshByName, .sshQualifiedNames: .commandLine
@@ -30,7 +30,8 @@ public enum SettingsItem: String, SettingsIndexEntry {
         case .menuBarExtra, .quitChoice, .commandLineLink, .commandLinePath, .sshByName, .backUpMachines, .version,
             .automaticChecks, .automaticDownloads, .betaVersions, .crashReports, .usageStatistics:
             .row
-        case .backgroundService, .edition, .signIn, .coverage, .editionFeatures, .agentApps, .sshQualifiedNames,
+        case .recoveryKey, .backgroundService, .edition, .signIn, .coverage, .editionFeatures, .agentApps,
+            .sshQualifiedNames,
             .remoteThisMac, .remoteThisNetwork, .pairedMacs, .tailnetBrowser, .cloudClients, .remoteTokens,
             .downloadedImages, .newerRelease, .checkNow, .sentReports:
             .section
@@ -43,6 +44,7 @@ public enum SettingsItem: String, SettingsIndexEntry {
         switch self {
         case .menuBarExtra: LocalizedStringResource("Show OSMates in the menu bar", bundle: Self.bundle)
         case .quitChoice: LocalizedStringResource("When you quit a machine", bundle: Self.bundle)
+        case .recoveryKey: LocalizedStringResource("Recovery Key", bundle: Self.bundle)
         case .backgroundService: LocalizedStringResource("Background Service", bundle: Self.bundle)
         case .edition: LocalizedStringResource("Edition", bundle: Self.bundle)
         case .signIn: LocalizedStringResource("Account", bundle: Self.bundle)
@@ -92,6 +94,13 @@ public enum SettingsItem: String, SettingsIndexEntry {
                 LocalizedStringResource("Shut Down", bundle: Self.bundle),
                 LocalizedStringResource("log out", bundle: Self.bundle),
                 LocalizedStringResource("restart", bundle: Self.bundle),
+            ]
+        case .recoveryKey:
+            [
+                LocalizedStringResource("TPM", bundle: Self.bundle),
+                LocalizedStringResource("Windows", bundle: Self.bundle),
+                LocalizedStringResource("BitLocker", bundle: Self.bundle),
+                LocalizedStringResource("restore", bundle: Self.bundle),
             ]
         case .backgroundService:
             [

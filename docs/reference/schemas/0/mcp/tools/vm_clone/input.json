@@ -45,6 +45,14 @@
     "source": {
       "description": "The machine to clone; default the template for agents.",
       "type": "string"
+    },
+    "tpm": {
+      "description": "For a Windows source.",
+      "enum": [
+        "copy",
+        "replace"
+      ],
+      "type": "string"
     }
   },
   "required": [

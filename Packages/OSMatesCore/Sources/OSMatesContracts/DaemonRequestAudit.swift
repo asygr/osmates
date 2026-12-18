@@ -30,7 +30,8 @@ extension DaemonRequest {
             .revokeCredential, .trustCredentialAuthority, .invitePasskey, .registerPasskey, .addPushSubscription,
             .removePushSubscription, .openRemoteView, .addCIRunner, .removeCIRunner, .requestCloudConsent,
             .answerCloudConsent, .revokeCloudGrant, .changeAuditExportSchedule, .setImageRepositories,
-            .finishBrowserSignIn, .beginDeviceCode, .signOutAccount, .removeAccountMac, .importAccountFile:
+            .finishBrowserSignIn, .beginDeviceCode, .signOutAccount, .removeAccountMac, .importAccountFile,
+            .authorizeTPM, .createRecoveryKey:
             .change
         case .info, .screenshot, .thumbnail, .listSnapshots, .snapshotScreen, .resourceLimits, .log, .usbDevices:
             .read
@@ -47,7 +48,7 @@ extension DaemonRequest {
             .surveyImport, .writePreparationDisc, .offeredChecksum, .storageEstimate, .events, .job, .jobOutput,
             .listJobs, .checkIn, .rejoin, .report,
             .reportProgress, .reportStep, .reportSetUp, .record, .guestAsks, .credentialRoutes, .admitCredentialFlow,
-            .startRenderServer, .launcherApps, .launcherIcon, .openLauncher, .openAgentSession, .machineAccess,
+            .startRenderServer, .tpmKey, .launcherApps, .launcherIcon, .openLauncher, .openAgentSession, .machineAccess,
             .approvals,
             .waitForApproval,
             .permissions, .bringBackStatus, .auditRecords, .auditMachines, .verifyAudit, .auditExportSchedule,
@@ -58,7 +59,7 @@ extension DaemonRequest {
             .passkeySignedIn, .remoteViewEnded, .sessionUndo, .remoteViewers, .ciRunners, .reportCloud,
             .recordFunnel, .registerCloudClient, .cloudClient, .cloudToken, .checkCloudToken, .cloudGrants,
             .cloudConsents, .imageRepositories, .organizationImages, .account, .beginBrowserSignIn,
-            .deviceCodeOutcome, .cancelSignIn, .accountMacs, .refreshAccount, .teamReport:
+            .deviceCodeOutcome, .cancelSignIn, .accountMacs, .refreshAccount, .teamReport, .dismissRecoveryKeyOffer:
             .none
         // The router records a paired Mac's request as its own, by the Mac (ADR-0151 point 7).
         case .asDevice:
@@ -107,7 +108,8 @@ extension DaemonRequest {
             .waitForGuestAgent(let id, _), .thumbnail(let id), .checkIn(let id, _), .report(_, let id),
             .reportProgress(_, let id), .reportStep(_, _, let id), .reportSetUp(_, _, let id), .record(_, let id),
             .guestAsks(_, _, let id), .credentialRoutes(_, _, let id), .admitCredentialFlow(_, _, _, let id),
-            .startRenderServer(_, let id), .remoteViewEnded(_, _, _, let id), .launcherApps(let id, _, _),
+            .startRenderServer(_, let id), .tpmKey(_, let id), .remoteViewEnded(_, _, _, let id),
+            .launcherApps(let id, _, _),
             .launcherIcon(let id, _, _),
             .openLauncher(let id, _):
             AuditMachine(id: id)
@@ -123,7 +125,7 @@ extension DaemonRequest {
             .editSnapshot(let name, _, _), .snapshotScreen(let name, _), .resourceLimits(let name),
             .log(_, let name, _), .acquireControl(let name, _, _), .releaseControl(let name),
             .personControl(_, let name), .undoAgentSession(let name, _), .makeTemplate(let name),
-            .removeTemplate(let name), .openRemoteView(let name), .sessionUndo(let name):
+            .removeTemplate(let name), .openRemoteView(let name), .sessionUndo(let name), .authorizeTPM(let name, _, _):
             AuditMachine(name: name)
         case .events(_, let name, _): name.map { AuditMachine(name: $0) }
         case .cloneMachine(let request): AuditMachine(name: request.name)
@@ -154,7 +156,8 @@ extension DaemonRequest {
             .cloudToken, .checkCloudToken, .cloudGrants, .revokeCloudGrant, .cloudConsents, .answerCloudConsent,
             .imageRepositories, .setImageRepositories, .organizationImages, .account, .beginBrowserSignIn,
             .finishBrowserSignIn, .beginDeviceCode, .deviceCodeOutcome, .cancelSignIn, .signOutAccount, .accountMacs,
-            .removeAccountMac, .refreshAccount, .importAccountFile, .teamReport:
+            .removeAccountMac, .refreshAccount, .importAccountFile, .teamReport, .createRecoveryKey,
+            .dismissRecoveryKeyOffer:
             nil
         }
     }
@@ -295,6 +298,9 @@ extension DaemonRequest {
         // Never the browser's answer, which carries the code, nor an activation file; the router adds the account ID.
         case .signOutAccount(let removeThisMac): ["removeThisMac": AuditValue(removeThisMac)]
         case .removeAccountMac(let id): ["mac": AuditValue(id.rawValue)]
+        // Never the recovery key; a new one by the fingerprint of its public key (ADR-0260 point 22).
+        case .authorizeTPM(_, let authorization, _): ["authorization": AuditValue(authorization.rawValue)]
+        case .createRecoveryKey(let recipient): ["recipient": AuditValue(recipient.kid)]
         case .suspendMachine, .pause, .resume, .listVirtualMachines, .info, .remountShares, .usbDevices, .screenshot,
             .displayState, .waitForDisplay, .showWindow, .waitForGuestAgent, .setPassword, .listTemplates,
             .latestRestoreImage, .library, .thumbnail, .inspectInstallationFile, .inspectDiskImage, .surveyImport,
@@ -303,8 +309,9 @@ extension DaemonRequest {
             .resourceLimits, .events, .job,
             .jobOutput, .listJobs,
             .checkIn, .rejoin, .report, .reportProgress, .reportStep, .reportSetUp, .record, .guestAsks,
-            .credentialRoutes, .admitCredentialFlow, .startRenderServer, .launcherApps, .launcherIcon, .openLauncher,
-            .openAgentSession, .machineAccess, .releaseControl, .approvals, .waitForApproval, .permissions,
+            .credentialRoutes, .admitCredentialFlow, .startRenderServer, .tpmKey, .launcherApps, .launcherIcon,
+            .openLauncher, .openAgentSession, .machineAccess, .releaseControl, .approvals, .waitForApproval,
+            .permissions,
             .bringBackStatus,
             .auditRecords, .auditMachines, .verifyAudit, .auditExportSchedule, .recordings, .recordingIndex, .daemonLog,
             .status, .notices,
@@ -318,7 +325,7 @@ extension DaemonRequest {
             .recordFunnel, .registerCloudClient, .cloudClient, .cloudToken, .checkCloudToken, .cloudGrants,
             .cloudConsents, .imageRepositories, .organizationImages, .account, .beginBrowserSignIn,
             .finishBrowserSignIn, .beginDeviceCode, .deviceCodeOutcome, .cancelSignIn, .accountMacs, .refreshAccount,
-            .importAccountFile, .teamReport:
+            .importAccountFile, .teamReport, .dismissRecoveryKeyOffer:
             [:]
         }
     }
@@ -352,7 +359,7 @@ extension DaemonRequest {
         switch self {
         case .startJob(let request, _): AuditDetail.keepsErrorText(of: request.kind)
         case .perform, .setPassword, .signIn, .addCredential, .changeCredential, .registerPasskey, .cloudToken,
-            .finishBrowserSignIn, .importAccountFile:
+            .finishBrowserSignIn, .importAccountFile, .authorizeTPM:
             false
         case .guest(let request, _):
             switch request {

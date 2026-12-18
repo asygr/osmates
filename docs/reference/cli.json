@@ -1311,6 +1311,38 @@
                 "valueName": "owner-pid"
               },
               {
+                "abstract": "What a Windows clone gets of the source's TPM: copy or replace. A Windows source needs it.",
+                "allValues": [
+                  "copy",
+                  "replace"
+                ],
+                "completionKind": {
+                  "list": {
+                    "values": [
+                      "copy",
+                      "replace"
+                    ]
+                  }
+                },
+                "discussion": "copy gives the clone the source's TPM, sealed with a key of its own: BitLocker and Windows Hello keep working, and the clone holds every secret of the source's TPM. replace gives it a new TPM at its first start: BitLocker asks for its recovery key where it is on, and Windows Hello is set up again. A template keeps no TPM, so its clones get a new one.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "tpm"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "tpm"
+                },
+                "shouldDisplay": true,
+                "valueName": "tpm"
+              },
+              {
                 "abstract": "How the clipboard meets the Mac's: off, to-guest, to-mac or both. Default: the source's.",
                 "allValues": [
                   "off",
@@ -1442,7 +1474,7 @@
               }
             ],
             "commandName": "clone",
-            "discussion": "The clone gets a new name, MAC address and identity. A running source is cloned as it is now, and keeps running.\n\nWith the name alone, the clone is of the template for agents. The first clone that needs the template makes it, a minute or two more.\n\n--ephemeral and --owner-pid together make a machine for the life of a shell. The clone gets none of the source's port forwards.\n\n--preset agent-sandbox makes an ephemeral clone for an agent to work in, on a copy of a folder. Start it, then run `osmates workspace push`. Its stop takes the workspace's diff.\n\nClones, templates and sandboxes: https://osmates.com/docs/clone\n\nExamples:\n$ osmates vm clone dev \"Dev Test\"\n$ osmates vm clone dev scratch --ephemeral --owner-pid $$\n$ osmates vm clone dev sandbox --preset agent-sandbox",
+            "discussion": "The clone gets a new name, MAC address and identity. A running source is cloned as it is now, and keeps running.\n\nWith the name alone, the clone is of the template for agents. The first clone that needs the template makes it, a minute or two more.\n\n--ephemeral and --owner-pid together make a machine for the life of a shell. The clone gets none of the source's port forwards.\n\n--preset agent-sandbox makes an ephemeral clone for an agent to work in, on a copy of a folder. Start it, then run `osmates workspace push`. Its stop takes the workspace's diff.\n\nA clone of a Windows machine names what it gets of the source's TPM with --tpm.\n\nClones, templates and sandboxes: https://osmates.com/docs/clone\n\nExamples:\n$ osmates vm clone dev \"Dev Test\"\n$ osmates vm clone win win-test --tpm copy\n$ osmates vm clone dev scratch --ephemeral --owner-pid $$\n$ osmates vm clone dev sandbox --preset agent-sandbox",
             "shouldDisplay": true,
             "superCommands": [
               "osmates",
@@ -3674,6 +3706,65 @@
             ],
             "commandName": "update-firmware",
             "discussion": "OSMates gets the EDK2 a new machine gets, Debian trixie's newest, or the newest one it has offline. When the machine has that build already, nothing changes. Otherwise OSMates saves the machine as a snapshot named \"Before firmware <version>\", starts Windows without a window and has the guest agent suspend BitLocker for one start, shuts Windows down, replaces the firmware, starts Windows again to resume BitLocker, and shuts it down: about 5 minutes. Until BitLocker resumes, the drive's key is unprotected on its disk. The machine must be shut down first. If the agent does not answer or BitLocker waits for a PIN, nothing changes. --without-agent replaces the firmware without starting Windows: BitLocker asks for its recovery key at the next start unless you suspended it in Windows first. To go back, revert to the snapshot it names.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "osmates",
+              "vm"
+            ]
+          },
+          {
+            "abstract": "Let a Windows machine whose TPM key this Mac can't open start here.",
+            "arguments": [
+              {
+                "abstract": "The machine's name, host name or identifier.",
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "machine"
+              },
+              {
+                "abstract": "Read the recovery key that covers the machine.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "recovery-key"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "recovery-key"
+                },
+                "shouldDisplay": true,
+                "valueName": "recovery-key"
+              },
+              {
+                "abstract": "Give the machine a new TPM, without what Windows kept in it.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "new-tpm"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "new-tpm"
+                },
+                "shouldDisplay": true,
+                "valueName": "new-tpm"
+              }
+            ],
+            "commandName": "authorize",
+            "discussion": "A Windows machine's TPM keeps its state sealed with a key that only the Macs its key protector names and its recovery key open. The machine is shut down.\n\n--recovery-key seals the machine's key protector again to this Mac and its recovery key. The key is read from standard input, or from the terminal without echo, never from an argument.\n\n--new-tpm gives the machine a new TPM at its next start. Windows loses what it kept in its TPM: BitLocker asks for its recovery key where it is on, and Windows Hello is set up again. Its snapshots keep their TPM while this Mac opens the key protector. Otherwise the old key protector stays in the machine's bundle as key-protector.replaced.json, and a later --recovery-key with the recovery key that covers it seals the snapshots' TPM state again with the new key.\n\nExamples:\n$ osmates vm authorize win --recovery-key\n$ pbpaste | osmates vm authorize win --recovery-key\n$ osmates vm authorize win --new-tpm",
             "shouldDisplay": true,
             "superCommands": [
               "osmates",
@@ -13958,6 +14049,49 @@
             "superCommands": [
               "osmates",
               "credential"
+            ]
+          }
+        ],
+        "superCommands": [
+          "osmates"
+        ]
+      },
+      {
+        "abstract": "Make the recovery key that lets another Mac start this Mac's Windows machines.",
+        "arguments": [],
+        "commandName": "recovery-key",
+        "discussion": "A Windows machine's TPM keeps its state sealed with a key of the machine's own, which only this Mac and the recovery key open. A machine copied or restored to another Mac starts there once `osmates vm authorize <machine> --recovery-key` is given the key.",
+        "shouldDisplay": true,
+        "subcommands": [
+          {
+            "abstract": "Make this Mac's recovery key and show it once.",
+            "arguments": [
+              {
+                "abstract": "Replace the recovery key this Mac has.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "replace"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "replace"
+                },
+                "shouldDisplay": true,
+                "valueName": "replace"
+              }
+            ],
+            "commandName": "create",
+            "discussion": "Write the key down and keep it off this Mac, where you keep passwords: OSMates keeps no copy of it. Every machine's key protector on this Mac is sealed again to it, and the next machines are sealed to it as they are made.\n\nA new key replaces the one this Mac had, which then opens no key protector sealed again here. --replace says you mean that.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "osmates",
+              "recovery-key"
             ]
           }
         ],

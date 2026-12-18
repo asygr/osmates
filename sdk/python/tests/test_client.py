@@ -85,6 +85,11 @@ class MachineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             client(FakeTransport()).create("web", image="debian-13", template="base")
 
+    def test_a_windows_clone_names_its_tpm(self) -> None:
+        fake = FakeTransport().answer("vm_clone", {"name": "win-2"})
+        client(fake).machine("win").clone("win-2", tpm="copy")
+        self.assertEqual(fake.arguments("vm_clone"), [{"source": "win", "name": "win-2", "tpm": "copy"}])
+
     def test_clone_without_a_source_takes_the_template_for_agents(self) -> None:
         fake = FakeTransport().answer("vm_clone", {"name": "scratch"})
         client(fake).clone(None, "scratch", preset="agent-sandbox")

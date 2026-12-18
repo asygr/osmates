@@ -17,6 +17,62 @@ final class LibraryFolders: Sendable {
         // Where it was last attached.
         var path: String
         var machines: [MachineConfiguration]
+
+        // A machine of a newer configuration version goes under `newerMachines`, which an earlier release skips
+        // where it would refuse the whole file, and which this one reads each of that it can (ADR-0260 point 16).
+        private enum CodingKeys: String, CodingKey {
+            case volume, name, canLeaveTheMac, bookmark, path, machines, newerMachines
+        }
+
+        private struct Newer: Decodable {
+            var machine: MachineConfiguration?
+
+            init(from decoder: any Decoder) throws {
+                machine = try? MachineConfiguration(from: decoder)
+                if let version = machine?.version, version > MachineConfiguration.currentVersion {
+                    machine = nil
+                }
+            }
+        }
+
+        init(
+            volume: String, name: String, canLeaveTheMac: Bool, bookmark: Data, path: String,
+            machines: [MachineConfiguration]
+        ) {
+            self.volume = volume
+            self.name = name
+            self.canLeaveTheMac = canLeaveTheMac
+            self.bookmark = bookmark
+            self.path = path
+            self.machines = machines
+        }
+
+        init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            volume = try container.decode(String.self, forKey: .volume)
+            name = try container.decode(String.self, forKey: .name)
+            canLeaveTheMac = try container.decode(Bool.self, forKey: .canLeaveTheMac)
+            bookmark = try container.decode(Data.self, forKey: .bookmark)
+            path = try container.decode(String.self, forKey: .path)
+            let newer = try container.decodeIfPresent([Newer].self, forKey: .newerMachines) ?? []
+            machines =
+                try container.decode([MachineConfiguration].self, forKey: .machines) + newer.compactMap(\.machine)
+        }
+
+        func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(volume, forKey: .volume)
+            try container.encode(name, forKey: .name)
+            try container.encode(canLeaveTheMac, forKey: .canLeaveTheMac)
+            try container.encode(bookmark, forKey: .bookmark)
+            try container.encode(path, forKey: .path)
+            let newer = machines.filter { $0.version > MachineConfiguration.unsealedVersion }
+            try container.encode(
+                machines.filter { $0.version <= MachineConfiguration.unsealedVersion }, forKey: .machines)
+            if !newer.isEmpty {
+                try container.encode(newer, forKey: .newerMachines)
+            }
+        }
     }
 
     struct Registry: Codable, Hashable, Sendable {

@@ -578,7 +578,7 @@ enum UITestSupport {
     // A clone of the stopped Windows machine `source`, started, signed in and with the input recorder in its desktop;
     // returns the recorder's job. The test deletes the clone.
     static func windowsClone(of source: String, named name: String) throws -> String {
-        try osmates("vm", "clone", source, name)
+        try osmates("vm", "clone", source, name, "--tpm", "copy")
         try osmates("vm", "start", name, "--wait", "agent")
         try signIn(name)
         let script = FileManager.default.temporaryDirectory.appending(path: "\(name)-recorder.ps1")

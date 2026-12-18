@@ -4,10 +4,11 @@ import OSMatesDomain
 public protocol VirtualMachineEngine: Sendable {
     // `networkPath` is the run's for its whole life: the framework's own attachment or the worker's filter, which an
     // engine run always takes (ADR-0086). `discs` are the discs in the spec's drives as the runner opened them.
-    // `macOS` is this Mac's as osmatesd read it, which the engine's gates follow with `#available` (ADR-0221).
+    // `macOS` is this Mac's as osmatesd read it, which the engine's gates follow with `#available` (ADR-0221). `tpm`
+    // seals the state of a spec's TPM, from the key osmatesd handed the worker (ADR-0260 point 16).
     func makeMachine(
         for spec: VirtualMachineSpec, sharedNetwork: NetworkLease?, networkPath: EgressPath, discs: MachineDiscs,
-        macOS: HostMacOS
+        macOS: HostMacOS, tpm: TPMSeal?
     ) async throws -> any RunningMachine
     // Installs macOS from the spec's restore image into its empty disk and auxiliary storage. `progress` receives the
     // fraction done.
@@ -16,12 +17,12 @@ public protocol VirtualMachineEngine: Sendable {
 
 extension VirtualMachineEngine {
     // With every drive empty, on a Mac with every feature.
-    public func makeMachine(for spec: VirtualMachineSpec, sharedNetwork: NetworkLease?, networkPath: EgressPath)
-        async throws -> any RunningMachine
-    {
+    public func makeMachine(
+        for spec: VirtualMachineSpec, sharedNetwork: NetworkLease?, networkPath: EgressPath, tpm: TPMSeal? = nil
+    ) async throws -> any RunningMachine {
         try await makeMachine(
             for: spec, sharedNetwork: sharedNetwork, networkPath: networkPath, discs: MachineDiscs(),
-            macOS: .everyFeature)
+            macOS: .everyFeature, tpm: tpm)
     }
 }
 

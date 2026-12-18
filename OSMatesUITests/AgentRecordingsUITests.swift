@@ -156,7 +156,7 @@ final class AgentRecordingsUITests: UITestCase {
         try XCTSkipIf(source.isEmpty, "OSMATES_UITEST_WINDOWS_MACHINE names a stopped Windows machine to clone")
         let name = UITestSupport.uniqueName()
         made.append(name)
-        try UITestSupport.osmates("vm", "clone", source, name)
+        try UITestSupport.osmates("vm", "clone", source, name, "--tpm", "copy")
         try UITestSupport.osmates("vm", "set", name, "--record", "on")
         try UITestSupport.osmates("vm", "start", name, "--wait", "agent")
         try UITestSupport.signIn(name)

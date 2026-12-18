@@ -165,6 +165,9 @@ public enum AuditDetail {
         if request.force {
             detail["force"] = true
         }
+        if let tpm = request.tpm {
+            detail["tpm"] = AuditValue(tpm.rawValue)
+        }
         if let clipboard = request.clipboard {
             detail["clipboard"] = AuditValue(clipboard.rawValue)
         }

@@ -125,7 +125,7 @@ extension VirtualMachineToolboxTests {
         source.clipboard = .both
         try await store.update(source)
 
-        let clone = try await harness.callTool("vm_clone", ["source": "dev", "name": "scratch"])
+        let clone = try await harness.callTool("vm_clone", ["source": "dev", "name": "scratch", "tpm": "copy"])
 
         #expect(clone["structuredContent"]?["clipboard"] == "off")
         #expect(try await harness.supervisor.info(of: "scratch").configuration?.clipboard == .off)

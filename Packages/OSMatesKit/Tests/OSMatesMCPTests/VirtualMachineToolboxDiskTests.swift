@@ -74,12 +74,13 @@ import Testing
         let taken = try await harness.callTool("vm_snapshot", ["vm": "windev", "name": "before", "force": true])
         #expect(taken["isError"] != true, "\(text(taken))")
 
-        let clone = try await harness.callTool("vm_clone", ["source": "windev", "name": "copy"])
+        let clone = try await harness.callTool("vm_clone", ["source": "windev", "name": "copy", "tpm": "copy"])
         #expect(clone["structuredContent"]?["error"]?["code"] == "fragmentedDiskWhileRunning")
         #expect(
             text(clone).contains("To clone windev anyway, call vm_clone again with the same arguments and force true."),
             "\(text(clone))")
-        let cloned = try await harness.callTool("vm_clone", ["source": "windev", "name": "copy", "force": true])
+        let cloned = try await harness.callTool(
+            "vm_clone", ["source": "windev", "name": "copy", "tpm": "copy", "force": true])
         #expect(cloned["isError"] != true, "\(text(cloned))")
     }
 

@@ -35,6 +35,8 @@ import Testing
         "OSMatesSecurityKey": ["OSMatesApplication", "OSMatesDomain"],
         "OSMatesSignatureProbe": ["OSMatesPlatform"],
         "OSMatesStateProbe": ["OSMatesDomain"],
+        // Domain for TPMStateFile, which osmatesd's library reads too (ADR-0260 point 16).
+        "OSMatesTPM": ["OSMatesDomain"],
         // Process for HostTool's ChildProcess, Storage for PrivateMountPoint, which AttachedVolume mounts its image on.
         "OSMatesTesting": ["OSMatesAPI", "OSMatesApplication", "OSMatesDomain", "OSMatesProcess", "OSMatesStorage"],
         "OSMatesThirdParty": ["OSMatesDomain"],

@@ -102,6 +102,34 @@ import Testing
         #expect(try server.read(upToCount: 1)?.isEmpty != false, "the worker's was the last copy")
     }
 
+    // A guest may run code in its worker, which can name another machine's worker pid: the key goes only on the
+    // connection that checked in as the machine's worker (ADR-0260 point 16).
+    @Test func aMachinesTPMKeyGoesOnlyOnItsWorkersConnection() async throws {
+        let machine = MachineConfiguration(
+            name: "win", operatingSystem: .windows, cpuCount: 4, memorySize: 8 << 30, diskSize: 64 << 30,
+            network: .nat(macAddress: MACAddress.randomLocallyAdministered()), account: GuestAccount(user: "me"),
+            windowsDrivers: .setup())
+        try await store.update(machine)
+        _ = try await supervisor.startMachine(named: "win")
+        let worker = FakeWorkerLauncher.firstWorker
+        _ = try await supervisor.checkIn(machine.id, worker: worker, control: FakeMachineControl())
+        let router = router
+        let (own, other) = (peer(.worker), peer(.worker))
+        router.workerConnections.bind(machine.id, to: own)
+        func key(from peer: Peer) async -> DaemonReply {
+            await router.respond(
+                to: .success((.tpmKey(worker: worker, machine: machine.id), nil)), from: peer, isFirst: peer.receive()
+            ).0
+        }
+
+        #expect(Self.refusal(await key(from: other)) == .unknownMachine(machine.id))
+        guard case .tpmKey(let key) = await key(from: own) else {
+            Issue.record("the worker's own connection got no key")
+            return
+        }
+        #expect(key.count == 32)
+    }
+
     static func refusal(_ reply: DaemonReply) -> ServiceError? {
         if case .failure(let error) = reply { error } else { nil }
     }
@@ -116,7 +144,7 @@ import Testing
             .credentialRoutes(gateway: try #require(IPAddress("fd00::1")), worker: 7, machine: VirtualMachineID()),
             .admitCredentialFlow(
                 sourcePort: 1, host: CredentialHost(name: "api.github.com"), worker: 7, machine: VirtualMachineID()),
-            .startRenderServer(worker: 7, machine: VirtualMachineID()),
+            .startRenderServer(worker: 7, machine: VirtualMachineID()), .tpmKey(worker: 7, machine: VirtualMachineID()),
             .launcherApps(machine: VirtualMachineID(), apps: [], digest: "d"),
             .launcherIcon(machine: VirtualMachineID(), icon: "i", pixels: Data()),
             .openLauncher(machine: VirtualMachineID(), app: "a"),
@@ -427,6 +455,10 @@ import Testing
             .openGuestStream(machine: "dev", port: 22),
             .editSnapshot(machine: "dev", snapshot: "x", SnapshotEdit(isKept: true)),
             .setClientProfile(ClientProfileRequest(client: "claude-code", profile: .full)),
+            .authorizeTPM(machine: "win", .newTPM, recoveryKey: nil),
+            .createRecoveryKey(
+                RecoveryRecipient(try #require(RecoveryKey(Data(repeating: 1, count: RecoveryKey.size))))),
+            .dismissRecoveryKeyOffer,
             .start(
                 VirtualMachineSpec(
                     name: "x", cpuCount: 1, memorySize: 512 << 20,

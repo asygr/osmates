@@ -31,9 +31,8 @@ public struct FileMachineImageFiles: MachineImageFiles {
         let bundle = store.bundle(for: machine)
         var paths = [bundle.rootDisk.lastPathComponent]
         paths += FileMachineStore.dataDiskNumbers.map(MachineBundle.dataDiskName)
+        // Never its TPM's state, which a template doesn't keep (ADR-0260 point 17).
         paths += Self.fixedFiles
-        let tpm = (try? FileManager.default.contentsOfDirectory(atPath: bundle.tpmState.path)) ?? []
-        paths += tpm.sorted().map { "tpm/\($0)" }
         var files: [MachineImageFile] = []
         var handles: [String: FileHandle] = [:]
         for path in paths {

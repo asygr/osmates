@@ -278,7 +278,7 @@ final class WindowsRun {
     private func clone(_ base: WindowsBase, _ manifest: WindowsBaseManifest) throws {
         let started = ContinuousClock.now
         let output = try environment.run(
-            environment.cli, "vm", "clone", base.name, name, "--clipboard", "off", "--json")
+            environment.cli, "vm", "clone", base.name, name, "--clipboard", "off", "--tpm", "copy", "--json")
         cloneSeconds = (ContinuousClock.now - started).seconds
         _ = try environment.run(environment.cli, "vm", "set", name, "--no-3d")
         var machine = try decoder.decode(MachineDetails.self, from: Data(output.utf8))

@@ -145,10 +145,10 @@ extension VirtualMachineSupervisorTests {
         let machine = try await windowsMachine(supervisor)
         _ = try await supervisor.change(.share(Self.work), of: machine.name)
 
-        let clone = try await supervisor.clone(CloneRequest(source: machine.name, name: "copy"))
+        let clone = try await supervisor.clone(CloneRequest(source: machine.name, name: "copy", tpm: .copy))
         #expect(clone.shares == [Self.work])
         let throwaway = try await supervisor.clone(
-            CloneRequest(source: machine.name, name: "run", isEphemeral: true, clipboard: .off, shares: []))
+            CloneRequest(source: machine.name, name: "run", isEphemeral: true, clipboard: .off, shares: [], tpm: .copy))
         #expect(throwaway.shares.isEmpty)
     }
 }

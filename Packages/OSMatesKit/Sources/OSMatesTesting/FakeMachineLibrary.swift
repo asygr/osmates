@@ -87,10 +87,12 @@ public actor FakeMachineStore: MachineStore {
     }
 
     public private(set) var clones: [(clone: VirtualMachineID, source: VirtualMachineID, files: SnapshotFiles?)] = []
+    // What each clone's TPM got: its copy, or nil for none.
+    public private(set) var tpmCopies: [VirtualMachineID: TPMCopy] = [:]
 
     public func clone(
         _ configuration: MachineConfiguration, from source: VirtualMachineID, files: SnapshotFiles?,
-        seed: MachineSeed?, outOfBackups: Bool
+        seed: MachineSeed?, outOfBackups: Bool, tpm: TPMCopy?
     ) async throws -> MachineBundle {
         if heldClones != nil {
             await withCheckedContinuation { heldClones?.append($0) }
@@ -105,10 +107,143 @@ public actor FakeMachineStore: MachineStore {
         case nil: seeds[configuration.id] = nil
         }
         clones.append((configuration.id, source, files))
+        if let tpm {
+            tpmCopies[configuration.id] = tpm
+            let clone = bundle(for: configuration.id)
+            tpmState[clone.url] = tpmState[bundle(for: source).url].map { files in
+                TPMFiles(hasPermanentState: files.hasPermanentState, hasSealedState: files.hasPermanentState)
+            }
+            keyProtectors[clone.url] = tpm.keyProtector
+        }
         if configuration.origin?.keptIdentifier == true {
             identifiers.withLock { $0[configuration.id] = $0[source] }
         }
         return bundle(for: configuration.id)
+    }
+
+    // Each bundle's or staging bundle's key-protector.json and what its TPM state holds, by its folder (ADR-0260).
+    public private(set) var keyProtectors: [URL: Data] = [:]
+    public private(set) var tpmState: [URL: TPMFiles] = [:]
+    // The seals each bundle's plain state was sealed with, and the bundles whose state went.
+    public private(set) var sealings: [URL: [TPMSeal]] = [:]
+    public private(set) var tpmRemovals: [(bundle: URL, everything: Bool)] = []
+
+    public func setTPMState(_ files: TPMFiles?, in bundle: MachineBundle) {
+        tpmState[bundle.url] = files
+    }
+
+    public func setKeyProtector(_ json: Data?, in bundle: MachineBundle) {
+        keyProtectors[bundle.url] = json
+    }
+
+    public func keyProtector(in bundle: MachineBundle) async throws -> Data? {
+        if let failure { throw failure }
+        return keyProtectors[bundle.url]
+    }
+
+    public func writeKeyProtector(_ json: Data, in bundle: MachineBundle) async throws {
+        if let failure { throw failure }
+        if unwritable.contains(bundle.url) { throw CocoaError(.fileWriteVolumeReadOnly) }
+        keyProtectors[bundle.url] = json
+    }
+
+    // Bundles whose key protector can't be written, as on a read-only or full volume.
+    public private(set) var unwritable: Set<URL> = []
+    // What another start writes first, so that the next create finds it there.
+    public private(set) var racingKeyProtector: Data?
+    // What runs during the next create, as a `recovery-key create` between a start's read of the recipient and its
+    // write would.
+    public private(set) var duringCreate: (@Sendable () -> Void)?
+
+    public func setUnwritable(_ bundle: MachineBundle) {
+        unwritable.insert(bundle.url)
+    }
+
+    public func setRacingKeyProtector(_ json: Data?) {
+        racingKeyProtector = json
+    }
+
+    public func whileKeyProtectorIsCreated(_ action: (@Sendable () -> Void)?) {
+        duringCreate = action
+    }
+
+    public func createKeyProtector(_ json: Data, in bundle: MachineBundle) async throws -> Bool {
+        if let failure { throw failure }
+        duringCreate?()
+        duringCreate = nil
+        if let racing = racingKeyProtector {
+            keyProtectors[bundle.url] = racing
+            racingKeyProtector = nil
+        }
+        guard keyProtectors[bundle.url] == nil else { return false }
+        keyProtectors[bundle.url] = json
+        return true
+    }
+
+    public private(set) var replacedKeyProtectors: [URL: Data] = [:]
+    // The seals each bundle's sealed state went from and to.
+    public private(set) var resealings: [URL: [(old: TPMSeal, new: TPMSeal)]] = [:]
+
+    public func replacedKeyProtector(in bundle: MachineBundle) async throws -> Data? {
+        if let failure { throw failure }
+        return replacedKeyProtectors[bundle.url]
+    }
+
+    public func keepReplacedKeyProtector(_ json: Data, in bundle: MachineBundle) async throws {
+        if let failure { throw failure }
+        if replacedKeyProtectors[bundle.url] == nil {
+            replacedKeyProtectors[bundle.url] = json
+        }
+    }
+
+    public func removeReplacedKeyProtector(in bundle: MachineBundle) async throws {
+        if let failure { throw failure }
+        replacedKeyProtectors[bundle.url] = nil
+    }
+
+    public func resealTPMState(in bundle: MachineBundle, from old: TPMSeal, to new: TPMSeal) async throws -> Int {
+        if let failure { throw failure }
+        resealings[bundle.url, default: []].append((old, new))
+        return tpmState[bundle.url]?.hasSealedState == true ? 1 : 0
+    }
+
+    // The fake's permanent state opens with any seal of the bundle's key; a test sets the bytes to refuse.
+    public private(set) var permanentStates: [URL: Data] = [:]
+
+    public func setPermanentTPMState(_ state: Data?, in bundle: MachineBundle) {
+        permanentStates[bundle.url] = state
+    }
+
+    public func permanentTPMState(in bundle: MachineBundle) async throws -> Data? {
+        if let failure { throw failure }
+        return permanentStates[bundle.url]
+    }
+
+    public func tpmFiles(in bundle: MachineBundle) async throws -> TPMFiles {
+        if let failure { throw failure }
+        return tpmState[bundle.url] ?? TPMFiles()
+    }
+
+    public func sealPlainTPMState(in bundle: MachineBundle, with seal: TPMSeal) async throws {
+        if let failure { throw failure }
+        sealings[bundle.url, default: []].append(seal)
+        if var files = tpmState[bundle.url], files.plain > 0 {
+            files.plain = 0
+            files.hasSealedState = true
+            tpmState[bundle.url] = files
+        }
+    }
+
+    public func removeTPMState(in bundle: MachineBundle, everything: Bool) async throws {
+        if let failure { throw failure }
+        tpmRemovals.append((bundle.url, everything))
+        tpmState[bundle.url] =
+            everything ? nil : tpmState[bundle.url].map { TPMFiles(hasSealedState: $0.hasSealedState) }
+        permanentStates[bundle.url] = nil
+        if everything {
+            keyProtectors[bundle.url] = nil
+            replacedKeyProtectors[bundle.url] = nil
+        }
     }
 
     // Each bundle's machine-identifier.bin, which a first start writes.
@@ -1968,6 +2103,7 @@ extension MachineLibrary {
         importer: FakeMachineImporter = FakeMachineImporter(),
         exporter: FakeDiskExporter = FakeDiskExporter(),
         hostXcode: FakeHostXcode = FakeHostXcode(),
+        deviceKeys: FakeDeviceKeyStore = FakeDeviceKeyStore(),
         log: @escaping @Sendable (String) -> Void = { _ in },
         egressFolder: URL? = nil, discClones: URL = URL(filePath: "/fake/Discs", directoryHint: .isDirectory),
         imageCache: ImageCacheLocation? = nil
@@ -1975,7 +2111,7 @@ extension MachineLibrary {
         MachineLibrary(
             store: store, images: images, restoreImages: restoreImages, secrets: secrets, hostNetwork: hostNetwork,
             bundleLock: bundleLock, settings: settings, hostLocale: hostLocale, importer: importer,
-            exporter: exporter, hostXcode: hostXcode, host: host,
+            exporter: exporter, hostXcode: hostXcode, deviceKeys: deviceKeys, host: host,
             defaultUser: defaultUser,
             sshCommand: FakeSSHKeys.command,
             personSSH: personSSH, macName: macName, hostBuild: hostBuild, appBuild: appBuild, gate: gate,

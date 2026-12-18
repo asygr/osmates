@@ -40,11 +40,11 @@ extension MachineLibraryTests {
         let source = try await library.record(.processorName("Renamed CPU"), for: original)
 
         let clone = try await library.clone(
-            source, files: nil, snapshot: nil, as: "win-copy", isEphemeral: false, owner: nil)
+            source, files: nil, snapshot: nil, as: "win-copy", isEphemeral: false, owner: nil, tpm: .copy)
         let run = try await library.clone(
-            source, files: nil, snapshot: nil, as: "win-run", isEphemeral: true, owner: nil)
+            source, files: nil, snapshot: nil, as: "win-run", isEphemeral: true, owner: nil, tpm: .copy)
         let atSnapshot = try await library.clone(
-            source, files: nil, snapshot: snapshot, as: "win-before", isEphemeral: false, owner: nil)
+            source, files: nil, snapshot: snapshot, as: "win-before", isEphemeral: false, owner: nil, tpm: .copy)
 
         for copy in [clone, run, atSnapshot] {
             #expect(copy.processor == source.processor, "\(copy.name)")

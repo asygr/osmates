@@ -130,6 +130,7 @@ public final class DaemonListener: Sendable {
         startAtLogin: LoginStart? = nil,
         remote: Remote? = nil,
         credentials: (any CredentialService)? = nil,
+        tpmKeys: (any TPMKeyService)? = nil,
         editions: (any EditionSource)? = nil,
         account: any AccountService = UnavailableAccount(),
         teamReports: (any TeamMacReportReading)? = nil,
@@ -147,7 +148,8 @@ public final class DaemonListener: Sendable {
             build: build, host: host, restart: restart, audit: audit, auditing: auditing,
             commandLineClient: commandLineClient, recording: recording, recordings: recordings, notices: notices,
             daemonLog: daemonLog, startAtLogin: startAtLogin, remote: remote, credentials: credentials,
-            editions: editions, account: account, teamReports: teamReports, policy: policy, ciRunners: ciRunners,
+            tpmKeys: tpmKeys, editions: editions, account: account, teamReports: teamReports, policy: policy,
+            ciRunners: ciRunners,
             auditExports: auditExports, images: images, launchers: launchers)
         // A session ends with its process, not with a connection (ADR-0143).
         whenAgentSessionsEnd { await router.agentSessionEnded($0) }
@@ -235,6 +237,7 @@ final class Restart: Sendable {
 
 final class Peer: Sendable {
     let role: PeerRole
+    let id = UUID()
     let session = Mutex<XPCSession?>(nil)
     private let received = Mutex(false)
     private let ended = Mutex(false)
@@ -415,6 +418,20 @@ final class DeviceSignIns: Sendable {
     }
 }
 
+// The connection that checked in, or rejoined, as each machine's worker. The XPC session gives no peer's pid, and a
+// worker's guest may run code in it, so a request for its machine's TPM key counts only on that connection.
+final class WorkerConnections: Sendable {
+    private let peers = Mutex<[VirtualMachineID: UUID]>([:])
+
+    func bind(_ machine: VirtualMachineID, to peer: Peer) {
+        peers.withLock { $0[machine] = peer.id }
+    }
+
+    func isBound(_ machine: VirtualMachineID, to peer: Peer) -> Bool {
+        peers.withLock { $0[machine] == peer.id }
+    }
+}
+
 struct Router: Sendable {
     let person: DaemonListener.Services
     let coordinator: any WorkerCoordinator
@@ -436,6 +453,8 @@ struct Router: Sendable {
     var remote: DaemonListener.Remote? = nil
     // The person's credentials, which only the app and the command line reach (ADR-0160).
     var credentials: (any CredentialService)? = nil
+    // The person's TPM keys and recovery key (ADR-0260 point 24).
+    var tpmKeys: (any TPMKeyService)? = nil
     // What this Mac may run, which osmatesd decides (ADR-0164).
     var editions: (any EditionSource)? = nil
     // This Mac's account; a build without the official app's client has none.
@@ -454,6 +473,7 @@ struct Router: Sendable {
     var launchers: (any LauncherCatalog)? = nil
     let agentInputs = AgentInputs()
     let deviceSignIns = DeviceSignIns()
+    let workerConnections = WorkerConnections()
 
     private static let logger = Logger(subsystem: "com.osmates.OSMates", category: "xpc")
 
@@ -864,10 +884,12 @@ struct Router: Sendable {
                 return (.jobs(try await jobs.jobs()), nil)
             case .checkIn(let id, let worker):
                 let assignment = try await coordinator.checkIn(id, worker: worker, control: try control(of: peer))
+                workerConnections.bind(id, to: peer)
                 return (.assignment(assignment), assignment.sharedNetwork.flatMap(networkObject))
             case .rejoin(let assignment, let state, let worker):
                 let renewed = try await coordinator.rejoin(
                     assignment, state: state, worker: worker, control: try control(of: peer))
+                workerConnections.bind(renewed.spec.id, to: peer)
                 return (.assignment(renewed), renewed.sharedNetwork.flatMap(networkObject))
             case .report(let report, let id):
                 try await coordinator.report(report, for: id)
@@ -895,6 +917,10 @@ struct Router: Sendable {
             case .startRenderServer(let worker, let id):
                 let launched = try await coordinator.startRenderServer(worker: worker, for: id)
                 return (.renderServer(launched.identifier), try MessageEnvelope.attachment(for: launched.socket))
+            case .tpmKey(let worker, let id):
+                // The pid is the caller's word; the connection is the one that checked in (ADR-0260 point 16).
+                guard workerConnections.isBound(id, to: peer) else { throw ServiceError.unknownMachine(id) }
+                return (.tpmKey(try await coordinator.tpmKey(worker: worker, for: id)), nil)
             case .remoteViewEnded(let view, let end, let worker, let id):
                 try await coordinator.remoteViewEnded(view, end, worker: worker, for: id)
                 return (.done, nil)
@@ -1102,6 +1128,14 @@ struct Router: Sendable {
                 }
                 guard let daemonLog else { throw ServiceError.invalidInput("This osmatesd serves no log of its own.") }
                 return (.log(try daemonLog(since, limit)), nil)
+            case .authorizeTPM(let machine, let authorization, let recoveryKey):
+                try await keyed().authorizeTPM(of: machine, with: authorization, recoveryKey: recoveryKey)
+                return (.done, nil)
+            case .createRecoveryKey(let recipient):
+                return (.recoveryKeyResealing(try await keyed().createRecoveryKey(recipient)), nil)
+            case .dismissRecoveryKeyOffer:
+                try await keyed().dismissRecoveryKeyOffer()
+                return (.done, nil)
             case .credentials:
                 return (.credentials(try await credentialed().credentials()), nil)
             case .addCredential(let request, let value):
@@ -1382,6 +1416,11 @@ extension Router {
         }
         peer.agent.withLock { $0 = services }
         return info
+    }
+
+    private func keyed() throws -> any TPMKeyService {
+        guard let tpmKeys else { throw ServiceError.invalidInput("This osmatesd keeps no TPM keys.") }
+        return tpmKeys
     }
 
     private func credentialed() throws -> any CredentialService {

@@ -1,8 +1,8 @@
 #!/bin/sh
 # The engine's revision: the SHA-256 over the sorted paths and contents of the engine's sources, the domain files whose
-# types its saved state holds, and the script that builds libtpms (ADR-0093 point 12). Before 1.0 a saved state of
-# another revision is another format. `engine-revision.sh [root]` prints it; `--write <Info.plist> [root]` writes it
-# into a built Info.plist as OSMatesEngineRevision.
+# types its saved state holds or that seal its TPM's state, and the script that builds libtpms (ADR-0093 point 12).
+# Before 1.0 a saved state of another revision is another format. `engine-revision.sh [root]` prints it;
+# `--write <Info.plist> [root]` writes it into a built Info.plist as OSMatesEngineRevision.
 set -eu
 
 write=
@@ -16,8 +16,10 @@ cd "$root"
 inputs="Packages/OSMatesKit/Sources/OSMatesHypervisor
 Packages/OSMatesKit/Sources/OSMatesTPM
 Packages/OSMatesKit/Sources/OSMatesFUSE
+Packages/OSMatesCore/Sources/OSMatesDomain/AssociatedData.swift
 Packages/OSMatesCore/Sources/OSMatesDomain/Display.swift
 Packages/OSMatesCore/Sources/OSMatesDomain/MachineGeneration.swift
+Packages/OSMatesCore/Sources/OSMatesDomain/TPMStateFile.swift
 scripts/build/build-libtpms.sh"
 
 # A file's path and its own SHA-256 on one line each, in an order that does not depend on the locale.

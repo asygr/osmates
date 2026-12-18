@@ -62,10 +62,11 @@ public struct DisposableRun: Sendable {
         let name = given ?? "\(sourceHostName.prefix(40))-run-\(UUID().uuidString.prefix(8).lowercased())"
         await steps.begin(.clone)
         await progress(JobProgress(message: "Cloning \(host: source) as \(host: name)"))
+        // No one is asked about its TPM, which it copies as BitLocker and Hello expect (ADR-0260 point 17).
         let clone = try await service.cloneMachine(
             CloneRequest(
                 source: source, snapshot: request.snapshot, name: name, isEphemeral: true, clipboard: .off,
-                shares: [], muted: true, keepsDisc: false),
+                shares: [], muted: true, keepsDisc: false, tpm: .copy),
             ownedByRun: true)
         do {
             let result = try await run(

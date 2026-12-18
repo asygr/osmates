@@ -108,6 +108,14 @@ public final class XPCWorkerCoordinator: WorkerCoordinator, ForeignWorkerLink, L
             identifier: server, socket: try MessageEnvelope.socket(from: response.attachment?.object))
     }
 
+    public func tpmKey(worker: Int32, for id: VirtualMachineID) async throws -> Data {
+        switch try await connection.send(.tpmKey(worker: worker, machine: id)).reply {
+        case .tpmKey(let key): return key
+        case .failure(let error): throw error
+        default: throw XPCTransportError.unexpectedReply("tpmKey")
+        }
+    }
+
     // Announces the machine to osmatesd of another build every 10 seconds and once more when it ended, and serves its
     // `end`, until the machine ends or osmatesd is of this worker's build again (ADR-0093 point 14).
     public func serveAsForeign(

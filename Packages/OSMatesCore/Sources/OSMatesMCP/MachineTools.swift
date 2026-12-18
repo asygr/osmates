@@ -1659,6 +1659,10 @@ extension VirtualMachineToolbox {
             boundToSession: arguments["bind_to_session"]?.boolValue ?? false, clipboard: .off, preset: preset,
             keepsIdentifier: arguments["keep_identifier"]?.boolValue ?? false,
             force: arguments["force"]?.boolValue ?? false)
+        if let text = arguments["tpm"]?.stringValue {
+            guard let choice = TPMChoice(rawValue: text) else { throw ToolError("tpm is copy or replace.") }
+            request.tpm = choice
+        }
         request.name = MachineName.normalized(request.name)
         try MachineName.validate(request.name)
         var source: MachineInfo?

@@ -4,7 +4,7 @@ import Foundation
 // force (ADR-0053).
 public enum FragmentedDiskStep: Codable, Hashable, Sendable {
     case snapshot(name: String?, memory: Bool)
-    case clone(name: String)
+    case clone(name: String, tpm: TPMChoice? = nil)
     case deleteSnapshot(String)
 
     enum DeleteSnapshotCodingKeys: String, CodingKey { case _0 = "snapshot" }

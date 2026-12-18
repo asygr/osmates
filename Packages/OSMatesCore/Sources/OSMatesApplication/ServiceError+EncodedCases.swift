@@ -48,6 +48,7 @@ extension ServiceError: EncodedCases {
         case credentialTrustUnavailable
         case machineIsTemplate, templateRefused, notATemplate, noAgentTemplate, macOSUpdate, firmwareUpdate
         case identifierNotKept, machineIdentifierInUse
+        case tpmKeyUnavailable, tpmStateMissing, tpmChoiceRequired, recoveryKeyRefused
         case imageTransfer
         case accountUnavailable, accountSignInFailed, accountUnreachable, accountKeychainUnavailable, accountMacLimit
         case accountMacHeldOffline, accountSignInRequired, accountFileRefused
@@ -229,6 +230,10 @@ extension ServiceError: EncodedCases {
         case .firmwareUpdate: .firmwareUpdate
         case .identifierNotKept: .identifierNotKept
         case .machineIdentifierInUse: .machineIdentifierInUse
+        case .tpmKeyUnavailable: .tpmKeyUnavailable
+        case .tpmStateMissing: .tpmStateMissing
+        case .tpmChoiceRequired: .tpmChoiceRequired
+        case .recoveryKeyRefused: .recoveryKeyRefused
         case .imageTransfer: .imageTransfer
         case .accountUnavailable: .accountUnavailable
         case .accountSignInFailed: .accountSignInFailed

@@ -26,6 +26,7 @@ import Testing
         #expect(found("token") == [.remoteTokens])
         #expect(found("ssh") == [.sshByName])
         #expect(found("downloaded") == [.downloadedImages])
+        #expect(found("bitlocker") == [.recoveryKey])
     }
 
     @Test func aPaneNameListsAllItHolds() {
@@ -33,7 +34,7 @@ import Testing
             found("remote") == [
                 .remoteThisMac, .remoteThisNetwork, .pairedMacs, .tailnetBrowser, .cloudClients, .remoteTokens,
             ])
-        #expect(found("general") == [.menuBarExtra, .quitChoice, .backgroundService])
+        #expect(found("general") == [.menuBarExtra, .quitChoice, .recoveryKey, .backgroundService])
         #expect(found("privacy") == [.crashReports, .usageStatistics, .sentReports])
         #expect(
             search.results(for: "updates").first { $0.pane == .updates }?.items == [

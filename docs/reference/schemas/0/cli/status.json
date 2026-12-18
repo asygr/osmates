@@ -233,6 +233,24 @@
       ],
       "type": "string"
     },
+    "RecoveryKeyOffer": {
+      "enum": [
+        "firstWindowsMachine",
+        "firstSealing"
+      ],
+      "type": "string"
+    },
+    "RecoveryKeyStatus": {
+      "properties": {
+        "made": {
+          "type": "boolean"
+        },
+        "offer": {
+          "$ref": "#/$defs/RecoveryKeyOffer"
+        }
+      },
+      "type": "object"
+    },
     "ReleaseOffer": {
       "properties": {
         "build": {
@@ -294,6 +312,9 @@
         },
         "processIdentifier": {
           "type": "integer"
+        },
+        "recoveryKey": {
+          "$ref": "#/$defs/RecoveryKeyStatus"
         },
         "runningNetworks": {
           "items": {
