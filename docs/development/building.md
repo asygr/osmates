@@ -50,8 +50,9 @@ The app, the worker, `osmatesd`, `osmates` and `osmates-remoted` run the modules
   The other four programs link it and embed nothing. The UI tests' bundle embeds a copy of its own the same way, as
   its runner has the hardened runtime and no other copy it may load.
 - Each program finds it through its own `@executable_path` rpaths: `@executable_path/../Frameworks` from
-  `Contents/MacOS` and `Contents/Helpers`, and the worker its own `Frameworks` first, then
-  `@executable_path/../../../../Frameworks`. A Debug build also gets `@loader_path` and
+  `Contents/MacOS` and `Contents/Helpers`, the worker its own `Frameworks` first, then
+  `@executable_path/../../../../Frameworks`, and `osmatesd`, whose bundle is `Contents/Helpers/osmatesd.app`, that one
+  alone. A Debug build also gets `@loader_path` and
   `$(BUILT_PRODUCTS_DIR)/PackageFrameworks` from Xcode ahead of them. The copy there is signed by the linker alone, so
   library validation refuses it in a program with the hardened runtime and dyld goes on to the app's copy.
 - `osmates-sbom` runs in the build from `$(BUILT_PRODUCTS_DIR)` and finds the framework in `PackageFrameworks` beside
@@ -126,6 +127,23 @@ The release stops if `osmatesd` reads `TestEdition` or `TestAccount`.
 
 `make build` and `make edition` sign automatically. Only the worker gets a profile there, which Xcode makes for its USB
 entitlement ([ADR-0191](../adr/0191-usb-devices-of-the-mac-in-virtualization-machines.md)).
+
+`osmatesd` is a bundle of its own, `Contents/Helpers/osmatesd.app` with the bundle ID `com.osmates.OSMates.Daemon`, so
+that it can carry a profile. It gets one in every release, on either channel
+([ADR-0260](../adr/0260-one-machine-on-several-macs.md) point 21):
+
+- `Configs/Shared.xcconfig` leaves `OSMATES_DAEMON_PROFILE` empty and sets `OSMATES_DAEMON_ENTITLEMENTS` to
+  `OSMatesDaemon/OSMatesDaemon.entitlements`.
+- The release sets them to the Developer ID profile `OSMates Daemon Developer ID` and
+  `OSMatesDaemon/OSMatesDaemonRelease.entitlements`, which adds `keychain-access-groups` with `osmatesd`'s own group,
+  `D7HJ5TFYCU.com.osmates.OSMates.Daemon`, and no iCloud entitlement.
+- macOS refuses to launch a program that claims an access group no profile allows, so leave both settings as they are
+  in any other build.
+- `Contents/Helpers/osmatesd` is `OSMatesDaemonLauncher`, a C program signed with osmatesd's identifier that `execv`s
+  `osmatesd.app`'s program beside it. The LaunchAgents of builds before osmatesd's bundle name it until the app
+  registers them again.
+- The launcher has no Info.plist, so that the export gives osmatesd's profile to its bundle alone. Its target passes the
+  identifier to codesign in `OTHER_CODE_SIGN_FLAGS`.
 
 The app gets a profile only in the official app's release
 ([ADR-0212](../adr/0212-account-sign-in-and-entitlements.md)):

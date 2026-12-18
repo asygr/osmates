@@ -65,7 +65,9 @@ extension IntegrationTests {
                     "--user", "osmates")
             }
             let registered = try #require(environment.loginJob, "the login job is registered")
-            #expect(registered.programIdentifier?.hasPrefix("Contents/Helpers/osmatesd") == true, "\(registered)")
+            #expect(
+                registered.programIdentifier?.hasPrefix("Contents/Helpers/osmatesd.app/Contents/MacOS/osmatesd")
+                    == true, "\(registered)")
             #expect(registered.parentBundle == "com.osmates.OSMates", "\(registered)")
 
             // vm set, vm info and its JSON say it; the other machine says nothing.
@@ -97,7 +99,8 @@ extension IntegrationTests {
             #expect(Self.windows(of: worker) == 0, "it started without a window")
             #expect(try environment.info(of: off).status.state == .stopped)
             #expect(try await logs("Asked osmatesd to start \(on) at login", since: loggedIn, in: environment))
-            let program = environment.app.appending(path: "Contents/Helpers/osmatesd").resolvingSymlinksInPath()
+            let program = environment.app.appending(path: "Contents/Helpers/osmatesd.app/Contents/MacOS/osmatesd")
+                .resolvingSymlinksInPath()
             #expect(
                 try await logs("(\(program.path(percentEncoded: false)))", since: loggedIn, in: environment),
                 "launchd ran the build's osmatesd")

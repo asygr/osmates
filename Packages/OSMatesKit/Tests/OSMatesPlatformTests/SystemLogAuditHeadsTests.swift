@@ -9,10 +9,13 @@ import Testing
 @Suite struct SystemLogAuditHeadsTests {
     static let hash = String(repeating: "ab", count: 32)
     static let file = "000000000001-2026-10-28T07-03-12Z.jsonl"
-    static let osmatesd = "/Contents/Helpers/osmatesd"
+    // osmatesd's program in its bundle, then the earlier one, whose heads a trail written before the move has
+    // (ADR-0260 point 21).
+    static let osmatesd = ["/Contents/Helpers/osmatesd.app/Contents/MacOS/osmatesd", "/Contents/Helpers/osmatesd"]
 
     static func entry(
-        user: Int = 501, image: String = "/Applications/OSMates.app/Contents/Helpers/osmatesd",
+        user: Int = 501,
+        image: String = "/Applications/OSMates.app/Contents/Helpers/osmatesd.app/Contents/MacOS/osmatesd",
         message: String = "audit head 12 \(hash) \(file)"
     ) -> String {
         #"{"timestamp":"2026-10-28 14:03:12.123456+0700","processImagePath":"\#(image)","processID":812,"#
@@ -28,7 +31,7 @@ import Testing
                 Self.entry(),
                 #"{"count":4,"finished":1}"#,
             ].joined(separator: "\n") + "\n"
-        let heads = try SystemLogAuditHeads(imagePathSuffix: Self.osmatesd, userID: 501).heads(in: Data(output.utf8))
+        let heads = try SystemLogAuditHeads(imagePathSuffixes: Self.osmatesd, userID: 501).heads(in: Data(output.utf8))
         #expect(heads.count == 1)
         let head = try #require(heads.first)
         #expect(head.seq == 12 && head.hash == Self.hash && head.file == Self.file)
@@ -40,9 +43,24 @@ import Testing
         #expect(abs(date.timeIntervalSince1970 - 1_793_170_992.123) < 0.01)
     }
 
+    // Heads logged before osmatesd moved into its bundle name its earlier program, and verify reads them with the
+    // later ones; another program that ends in osmatesd is not osmatesd.
+    @Test func takesHeadsLoggedFromEitherProgram() throws {
+        let earlier = Self.entry(
+            image: "/Applications/OSMates.app/Contents/Helpers/osmatesd",
+            message: "audit head 11 \(Self.hash) \(Self.file)")
+        let output =
+            [
+                earlier, Self.entry(), Self.entry(image: "/Applications/Other.app/Contents/MacOS/osmatesd"),
+                #"{"count":3,"finished":1}"#,
+            ].joined(separator: "\n") + "\n"
+        let heads = try SystemLogAuditHeads(imagePathSuffixes: Self.osmatesd, userID: 501).heads(in: Data(output.utf8))
+        #expect(heads.map(\.seq) == [11, 12])
+    }
+
     // When log(1) prints entries none of whose keys are those read, its output changed: verify says so.
     @Test func callsEntriesWithoutItsKeysUnreadable() throws {
-        let heads = SystemLogAuditHeads(imagePathSuffix: Self.osmatesd, userID: 501)
+        let heads = SystemLogAuditHeads(imagePathSuffixes: Self.osmatesd, userID: 501)
         let renamed = Self.entry().replacingOccurrences(of: "\"processID\"", with: "\"pid\"")
         #expect(throws: AuditHeadsError.self) {
             try heads.heads(in: Data((renamed + "\n" + #"{"count":1,"finished":1}"# + "\n").utf8))
@@ -53,7 +71,7 @@ import Testing
 
     @Test func asksLogShowForOSMatesAuditCategoryAndImageUpToTheEnd() throws {
         let start = Date(timeIntervalSince1970: 1_793_170_992.5)
-        let arguments = SystemLogAuditHeads(imagePathSuffix: Self.osmatesd, category: "audit").arguments(
+        let arguments = SystemLogAuditHeads(imagePathSuffixes: Self.osmatesd, category: "audit").arguments(
             from: start, to: start.addingTimeInterval(60))
         #expect(arguments.prefix(3) == ["show", "--style", "ndjson"])
         let at = { (option: String) in arguments.firstIndex(of: option).map { arguments[$0 + 1] } }
@@ -66,7 +84,7 @@ import Testing
         #expect(format.date(from: ends)?.timeIntervalSince1970 == 1_793_171_053, "the second after the end")
         #expect(
             arguments.last
-                == #"subsystem == "com.osmates.OSMates" AND category == "audit" AND processImagePath ENDSWITH "/Contents/Helpers/osmatesd""#
+                == #"subsystem == "com.osmates.OSMates" AND category == "audit" AND (processImagePath ENDSWITH "/Contents/Helpers/osmatesd.app/Contents/MacOS/osmatesd" OR processImagePath ENDSWITH "/Contents/Helpers/osmatesd")"#
         )
     }
 
@@ -76,7 +94,7 @@ import Testing
         try Data("#!/bin/sh\necho 'log: Must be admin to run show command' >&2\nexit 64\n".utf8).write(to: tool)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: tool.path)
         defer { try? FileManager.default.removeItem(at: tool) }
-        let heads = SystemLogAuditHeads(imagePathSuffix: Self.osmatesd, tool: tool)
+        let heads = SystemLogAuditHeads(imagePathSuffixes: Self.osmatesd, tool: tool)
         await #expect {
             _ = try await heads.published(from: .now - 60, to: .now)
         } throws: { error in
@@ -95,7 +113,7 @@ import Testing
 
     @Test(.enabled(if: isAdministrator), .timeLimit(.minutes(1))) func readsAHeadItPublished() async throws {
         let runner = "/" + ((Bundle.main.executablePath ?? CommandLine.arguments[0]) as NSString).lastPathComponent
-        let heads = SystemLogAuditHeads(imagePathSuffix: runner, category: "audit-test")
+        let heads = SystemLogAuditHeads(imagePathSuffixes: [runner], category: "audit-test")
         let seq = UInt64.random(in: 1...1_000_000_000)
         let head = AuditHead(seq: seq, hash: Self.hash, file: Self.file)
         let start = Date.now.addingTimeInterval(-5)

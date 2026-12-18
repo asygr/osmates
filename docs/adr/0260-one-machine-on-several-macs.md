@@ -636,9 +636,11 @@ date: 2026-12-17
     - **The wrapper:** `Contents/Helpers/osmatesd.app`, its program `Contents/MacOS/osmatesd`, its bundle ID
       `com.osmates.OSMates.Daemon`, the signing identifier osmatesd has today, so the requirement each XPC peer makes
       of it stays.
-    - **The App ID** `com.osmates.OSMates.Daemon` has Enhanced Security and Keychain Sharing, and its Developer ID
-      profile is `OSMates Daemon Developer ID`. osmatesd claims `keychain-access-groups` with its own group alone, and
-      no iCloud entitlement. The profile is for that group, which TN3137 says a provisioning profile must authorize.
+    - **The App ID** `com.osmates.OSMates.Daemon` has the Virtualization and Enhanced Security capabilities, as Xcode
+      refuses a profile without the entitlements of each that osmatesd claims, and its Developer ID profile is
+      `OSMates Daemon Developer ID`. osmatesd claims `keychain-access-groups` with its own group alone, and no iCloud
+      entitlement. TN3137 says a provisioning profile must authorize the group. The group needs no capability: every
+      profile of an explicit App ID allows `D7HJ5TFYCU.*`, which covers it (TN3125).
     - **Its paths:**
       - The BundleProgram of `com.osmates.OSMates.Daemon` and `com.osmates.OSMates.Login` becomes
         `Contents/Helpers/osmatesd.app/Contents/MacOS/osmatesd` (ADR-0093 point 4, ADR-0123 point 3), and its rpath
@@ -651,13 +653,47 @@ date: 2026-12-17
         log predicate follow the new path. The audit trail's `verify` takes heads logged under either path, since those
         logged before the move name the old one ([ADR-0098](0098-persistent-audit-trail-with-hash-chains.md) point 9).
       - An update from `v0.7.0-beta.1` is measured (measurement 10).
+    - **The earlier path keeps a launcher.** launchd keeps the program of the build that registered a job, and starts it
+      only if it meets a launch constraint made from that program's signature: identifier `com.osmates.OSMates.Daemon`,
+      team D7HJ5TFYCU and Developer ID, as `launchctl print` shows for a job of `v0.7.0-beta.1`. After an update from a
+      build before the move, its agent and login job name `Contents/Helpers/osmatesd` until the app registers them
+      again, which it does at its first check with nothing running (ADR-0093 point 8). A request to a job whose program
+      does not start waits with no answer, and the app's request for osmatesd's identity has no deadline. So every
+      release has, at `Contents/Helpers/osmatesd`:
+      - `OSMatesDaemonLauncher`, a C program that finds its own file with `proc_pidpath`, never from the working
+        directory or the environment, and `execv`s `osmatesd.app/Contents/MacOS/osmatesd` beside it with the same
+        arguments and environment. The process launchd started becomes osmatesd, with the job's Mach services, and
+        osmatesd's program meets the same constraint. Without that program it says which path is missing on standard
+        error and exits 72, `EX_OSFILE`.
+      - It is signed as osmatesd, with identifier `com.osmates.OSMates.Daemon`, the hardened runtime and arm64e alone,
+        and claims Enhanced Security's entitlements and nothing else: no profile goes with a program outside a bundle,
+        and macOS refuses one that claims the group without it.
+      - It has no Info.plist. The export gives `com.osmates.OSMates.Daemon`'s profile to every program whose Info.plist
+        names that bundle ID, and refuses one outside a bundle. Its target passes the identifier to codesign with
+        `--identifier`, as
+        [Creating distribution-signed code for macOS](https://developer.apple.com/documentation/xcode/creating-distribution-signed-code-for-the-mac)
+        signs code outside a bundle, and the export keeps a program's identifier.
+      - Not a symbolic link: macOS finds the profile that authorizes osmatesd's group from the bundle its program runs
+        in, and a launch through a link leaves which bundle that is to the path launchd used. The `execv` runs the
+        program by its path inside the bundle.
+      - `release.sh` stops unless it is there, signed as osmatesd, arm64e alone, loading the system's libraries alone and
+        claiming Enhanced Security's entitlements alone.
+      - Through it, this build's osmatesd answers the app, which moves osmatesd's agent, the login job and Remote's
+        helper to this build's definitions at the first check with nothing running, and records this build in
+        `RegisteredDaemonBuild`. launchd then runs the program in the bundle.
+      - **When it goes.** ADR-0093's bootstrap has to be in every release Sparkle updates from (its consequences), and
+        Sparkle offers the newest release to every earlier one: the appcast sets no minimum version (ADR-0216 point 11),
+        and every release stays downloadable (ADR-0094 point 8). The launcher is part of that bootstrap, so every
+        release keeps it. It goes only with a later decision, in an ADR of its own, that stops releases before the move
+        from updating to the release without it.
     - **Releases:** every release `make release` builds embeds the profile, on either channel. Before building, it stops
       unless exactly one installed profile has that name and it is a Developer ID profile of team D7HJ5TFYCU for that
-      App ID, not expired, allowing Enhanced Security's entitlements and the access group, with the certificate of the
-      keychain's Developer ID Application identity. After the export it stops unless osmatesd embeds it and claims the
-      group. No bundle other than the app, the worker and osmatesd carries a profile. The release job installs it from
-      the secret `DAEMON_PROVISIONING_PROFILE` ([ADR-0230](0230-releases-built-and-hosted-on-github.md) point 3), beside
-      the two profiles of [ADR-0083](0083-notarized-releases-and-sparkle-updates.md) point 8.
+      App ID, not expired, allowing Enhanced Security's entitlements, `com.apple.security.virtualization` and the
+      access group, with the certificate of the keychain's Developer ID Application identity. After the export it stops
+      unless osmatesd embeds it and claims the group. No bundle other than the app, the worker and osmatesd carries a
+      profile. The release job installs it from the secret `DAEMON_PROVISIONING_PROFILE`
+      ([ADR-0230](0230-releases-built-and-hosted-on-github.md) point 3), beside the two profiles of
+      [ADR-0083](0083-notarized-releases-and-sparkle-updates.md) point 8.
     - **Debug builds and builds from source** carry no entitlement that needs a profile, as macOS refuses to launch them
       otherwise, and keep software keys (point 15).
     - **The Secure Enclave.** Measurement 10 records whether osmatesd makes and uses a Secure Enclave key from its
@@ -768,8 +804,13 @@ date: 2026-12-17
     10. **osmatesd's wrapper,** on macOS 26.4 and 27, from the LaunchAgent with no app running: a Secure Enclave key
         made and used with the profile and without one; a data protection keychain item in osmatesd's group; which
         accessibility reads with the screen locked, at login after a restart with FileVault on and with automatic
-        login, and for the start at login of ADR-0123; whether the old login keychain items read from the new path; an
-        update from `v0.7.0-beta.1` through the new bootstrap.
+        login, and for the start at login of ADR-0123; whether the login keychain items osmatesd reads, written by
+        `v0.7.0-beta.1`'s, read from the new path, through the launcher and after the agents move: the account's
+        refresh token and DPoP key, machines' guest passwords and Windows product keys (`KeychainSecretStore`), and the
+        credential proxy's authority key (`KeychainAuthority`). An update from `v0.7.0-beta.1` through the launcher:
+        with nothing running; with a machine running and the command line's request during the drain; with the app
+        quit during the finish; with a restart before the app opens; and with the start at login of ADR-0123. Then the
+        way back to it of ADR-0094 point 8.
     11. **The sealed TPM state:** a version 1 machine converted, started and stopped 100 times; a backup restored on
         another Mac with and without the recovery key; a switch between the official app and a build from source.
 
@@ -787,11 +828,12 @@ date: 2026-12-17
     - ADR-0064 point 13: every machine on the engine gets a new generation at each move here.
     - ADR-0079 points 1, 2 and 3: the origins `checkpoint` and `received`, and the save before a move's revert.
     - ADR-0083 point 8: the release job installs three profiles.
-    - ADR-0093 points 1 and 4: the build six folders above osmatesd's executable, and its BundleProgram.
+    - ADR-0093 points 1, 4 and 8: the build six folders above osmatesd's executable, its BundleProgram, and the
+      launcher at the earlier one that an update from a build before the move runs until the app registers again.
     - ADR-0098 points 2 and 9: roaming's events and its security events, and `verify` on either path.
     - [ADR-0114](0114-windows-driver-updates-and-display-recovery.md) point 14: a clone's TPM, and a move to another
       Mac.
-    - ADR-0123 point 3: the login job's BundleProgram.
+    - ADR-0123 point 3: the login job's BundleProgram, and the launcher an earlier build's login job runs.
     - ADR-0159 point 2: `.volumes.json` keeps version 3 machines apart.
     - ADR-0161 points 2, 4 and 5: a template has no TPM state and is never made of a roaming machine, and a machine
       made from one, or one turned back, gets a new TPM.
@@ -857,7 +899,8 @@ date: 2026-12-17
 - Activation, Hello, BitLocker where on and Entra are not promised. Microsoft's support article for Windows 11 on
   Apple silicon Macs authorizes another product on M1 to M3 only.
 - osmatesd moves once. The bootstrap of ADR-0093 changes once, and the account may need a new sign-in if its old items
-  don't read.
+  don't read. Every release carries the launcher at the earlier path until a decision ends updates from releases
+  before the move.
 - Removing a Mac, or replacing a store's recovery key, sends every disk whole at each machine's next checkpoint.
 - A Mac outside a roaming machine's roster has to join before it can move it here.
 
@@ -930,6 +973,11 @@ date: 2026-12-17
 - **An ASIF overlay per checkpoint:** ADR-0053 turned overlays down.
 - **`F_LOG2PHYS_EXT` to find changed extents:** its meaning isn't documented.
 - **aws-sdk-swift:** aws-crt-swift's C runtime and smithy-swift in osmatesd, for five requests.
+- **A symbolic link at osmatesd's earlier path:** a program whose entitlement needs a profile has to run from inside
+  its bundle, and launchd would start it by the link's path.
+- **Registering the agents again when osmatesd doesn't answer:** a request to a job whose program does not start never
+  answers, so the app would need deadlines around each request of the update, and the command line, the login job and
+  Remote's helper would still reach no osmatesd until the app runs.
 - **The TPM's sealing and the clone's choice in ADRs of their own:** the maintainer chose one decision, since the same
   key protector serves the TPM at rest, backups and roaming.
 - **Azure Blob or Google Cloud Storage's own API:** a second protocol, for later if someone asks.

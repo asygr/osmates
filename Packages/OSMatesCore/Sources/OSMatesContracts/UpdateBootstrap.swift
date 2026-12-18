@@ -6,7 +6,10 @@ public enum UpdateBootstrap {
     public static let launchAgentPlist = "com.osmates.OSMates.Daemon.plist"
     public static let launchAgentFolder = "Contents/Library/LaunchAgents"
     public static let label = "com.osmates.OSMates.Daemon"
-    public static let bundleProgram = "Contents/Helpers/osmatesd"
+    // osmatesd's program in a bundle of its own, which carries its provisioning profile. The agents of builds before it
+    // name the earlier program, where every later build keeps a launcher that runs osmatesd's (ADR-0260 point 21).
+    public static let bundleProgram = "Contents/Helpers/osmatesd.app/Contents/MacOS/osmatesd"
+    public static let earlierBundleProgram = "Contents/Helpers/osmatesd"
     public static let appService = "com.osmates.OSMates.Daemon.app"
     public static let commandLineService = "com.osmates.OSMates.Daemon.cli"
     public static let workerService = "com.osmates.OSMates.Daemon.worker"

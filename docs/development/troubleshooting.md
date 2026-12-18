@@ -77,7 +77,7 @@ runs from ([ADR-0077](../adr/0077-agent-permissions-approvals-and-leases.md) poi
 service:
 
 ```sh
-lsof -p "$(pgrep -x osmatesd)" | grep 'Helpers/osmatesd'
+lsof -p "$(pgrep -x osmatesd)" | grep 'Helpers/osmatesd.app/Contents/MacOS/osmatesd'
 ```
 
 See also: [Development docs](index.md), [Building](building.md), [Guest tests](guest-tests.md).

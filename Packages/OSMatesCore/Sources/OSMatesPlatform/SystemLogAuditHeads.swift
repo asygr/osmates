@@ -10,19 +10,19 @@ import OSMatesProcess
 public struct SystemLogAuditHeads: AuditHeads {
     private let subsystem: String
     private let category: String
-    private let imagePathSuffix: String
+    private let imagePathSuffixes: [String]
     private let userID: UInt32
     private let bound: Duration
     private let tool: URL
     private let logger: Logger
 
     public init(
-        imagePathSuffix: String, subsystem: String = "com.osmates.OSMates", category: String = "audit",
+        imagePathSuffixes: [String], subsystem: String = "com.osmates.OSMates", category: String = "audit",
         userID: UInt32 = getuid(), bound: Duration = .seconds(120), tool: URL = LogShow.tool
     ) {
         self.subsystem = subsystem
         self.category = category
-        self.imagePathSuffix = imagePathSuffix
+        self.imagePathSuffixes = imagePathSuffixes
         self.userID = userID
         self.bound = bound
         self.tool = tool
@@ -44,11 +44,10 @@ public struct SystemLogAuditHeads: AuditHeads {
     }
 
     func arguments(from start: Date, to end: Date) -> [String] {
-        LogShow.arguments(
+        let images = imagePathSuffixes.map { "processImagePath ENDSWITH \"\($0)\"" }.joined(separator: " OR ")
+        return LogShow.arguments(
             start: start, end: end,
-            predicate:
-                "subsystem == \"\(subsystem)\" AND category == \"\(category)\" AND processImagePath ENDSWITH \"\(imagePathSuffix)\""
-        )
+            predicate: "subsystem == \"\(subsystem)\" AND category == \"\(category)\" AND (\(images))")
     }
 
     // Entries that all lack log(1)'s keys mean they changed, which verify says.
@@ -60,7 +59,8 @@ public struct SystemLogAuditHeads: AuditHeads {
             throw AuditHeadsError.unreadable(changed.description)
         }
         return entries.compactMap { entry in
-            guard entry.userID == userID, entry.processImagePath.hasSuffix(imagePathSuffix), let date = entry.date
+            guard entry.userID == userID, imagePathSuffixes.contains(where: { entry.processImagePath.hasSuffix($0) }),
+                let date = entry.date
             else { return nil }
             return AuditHead(message: entry.eventMessage, source: .systemLog(date: date, pid: entry.processID))
         }

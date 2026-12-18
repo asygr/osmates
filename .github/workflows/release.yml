@@ -52,11 +52,13 @@ jobs:
           NOTARY_API_ISSUER_ID: ${{ secrets.NOTARY_API_ISSUER_ID != '' }}
           APP_PROVISIONING_PROFILE: ${{ secrets.APP_PROVISIONING_PROFILE != '' }}
           WORKER_PROVISIONING_PROFILE: ${{ secrets.WORKER_PROVISIONING_PROFILE != '' }}
+          DAEMON_PROVISIONING_PROFILE: ${{ secrets.DAEMON_PROVISIONING_PROFILE != '' }}
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY != '' }}
         run: |
           missing=""
           for name in PRO_DEPLOY_KEY DEVELOPER_ID_P12 DEVELOPER_ID_P12_PASSWORD NOTARY_API_KEY_P8 NOTARY_API_KEY_ID \
-            NOTARY_API_ISSUER_ID APP_PROVISIONING_PROFILE WORKER_PROVISIONING_PROFILE SPARKLE_PRIVATE_KEY; do
+            NOTARY_API_ISSUER_ID APP_PROVISIONING_PROFILE WORKER_PROVISIONING_PROFILE DAEMON_PROVISIONING_PROFILE \
+            SPARKLE_PRIVATE_KEY; do
             [[ "${!name}" == true ]] || missing+=" $name"
           done
           [[ -z "$missing" ]] || { echo "::error::The environment release lacks$missing"; exit 1; }
@@ -104,10 +106,11 @@ jobs:
         env:
           APP_PROVISIONING_PROFILE: ${{ secrets.APP_PROVISIONING_PROFILE }}
           WORKER_PROVISIONING_PROFILE: ${{ secrets.WORKER_PROVISIONING_PROFILE }}
+          DAEMON_PROVISIONING_PROFILE: ${{ secrets.DAEMON_PROVISIONING_PROFILE }}
         run: |
           folder="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
           mkdir -p "$folder"
-          for name in APP_PROVISIONING_PROFILE WORKER_PROVISIONING_PROFILE; do
+          for name in APP_PROVISIONING_PROFILE WORKER_PROVISIONING_PROFILE DAEMON_PROVISIONING_PROFILE; do
             file="$RUNNER_TEMP/$name.provisionprofile"
             printf '%s' "${!name}" | base64 --decode > "$file"
             uuid="$(security cms -D -i "$file" | plutil -extract UUID raw -o - -)"

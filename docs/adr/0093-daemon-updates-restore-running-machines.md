@@ -395,3 +395,9 @@ engine machine whose engine stays the same.
   [ADR-0249](0249-windows-apps-in-mac-windows.md)'s launcher template from the app's `Contents`.
   `update-bootstrap.json` and `release.sh`'s check of the LaunchAgents follow it, and an update from `v0.7.0-beta.1`
   through the new path is measured before it ships.
+- Points 4 and 8 are amended by [ADR-0260](0260-one-machine-on-several-macs.md) on 2026-12-17: every release keeps a
+  launcher at the earlier BundleProgram, `Contents/Helpers/osmatesd`, signed as osmatesd, that runs the program in
+  osmatesd's bundle. A drained osmatesd of a build before the move restarts as this build's under its own
+  registration, so points 5, 9, 15 and 16 hold through it, and the app's first check with nothing running registers
+  osmatesd's agent, the login job and Remote's helper again with this build's definitions. The launcher stays until
+  a decision ends updates from the releases before the move.

@@ -2,14 +2,16 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
     The login job. launchd runs it each time it loads it, at each login and at each registration, and it acts
-    once per login session; part of the update's bootstrap (ADR-0123).
+    once per login session; part of the update's bootstrap (ADR-0123). Its program is osmatesd's, in its own
+    bundle, and an earlier build's login job runs it through the launcher at Contents/Helpers/osmatesd (ADR-0260
+    point 21).
 -->
 <plist version="1.0">
 <dict>
     <key>Label</key>
     <string>com.osmates.OSMates.Login</string>
     <key>BundleProgram</key>
-    <string>Contents/Helpers/osmatesd</string>
+    <string>Contents/Helpers/osmatesd.app/Contents/MacOS/osmatesd</string>
     <key>ProgramArguments</key>
     <array>
         <string>osmatesd</string>

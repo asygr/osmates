@@ -15,7 +15,8 @@ Find the app targets, shared modules, tests and supporting files here. Use [Wher
 | `OSMatesUITests/` | the app's UI tests |
 | `OSMatesWorker/` | the worker app; one instance runs one machine |
 | `OSMatesAppLauncher/` | `OSMates App.app`, the template osmatesd copies into a launcher for each app of a Windows machine |
-| `OSMatesDaemon/` | `osmatesd`, the per-user LaunchAgent, and the login job's property list |
+| `OSMatesDaemon/` | `osmatesd`, the per-user LaunchAgent, built as `Contents/Helpers/osmatesd.app`, and the login job's property list |
+| `OSMatesDaemonLauncher/` | `Contents/Helpers/osmatesd`, a C program that runs osmatesd's for the LaunchAgents of builds before osmatesd's bundle |
 | `OSMatesCLI/` | `osmates`, the command-line tool |
 | `OSMatesRemoteHelper/` | `osmates-remoted`, Remote's helper, which serves MCP over HTTP on loopback port 7330 while Local is on, and its LaunchAgent's property list |
 | `OSMatesSBOMTool/` | `osmates-sbom`, the build tool that writes the SPDX document of the app and of a release |
@@ -35,7 +36,8 @@ Find the app targets, shared modules, tests and supporting files here. Use [Wher
 ## Target metadata
 
 Each target folder is named after its target. Its entitlements are in `<Target>.entitlements`.
-The official app's release signs the app with `OSMates/OSMatesOfficial.entitlements` instead (see
+The official app's release signs the app with `OSMates/OSMatesOfficial.entitlements` instead, and every release signs
+`osmatesd` with `OSMatesDaemon/OSMatesDaemonRelease.entitlements` (see
 [Provisioning profiles](building.md#provisioning-profiles)).
 Most Info.plist values come from `INFOPLIST_KEY_*` build settings. These entries use explicit plist files:
 

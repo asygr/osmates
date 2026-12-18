@@ -49,7 +49,8 @@ enum MacOSBase {
                 throw BaseRefused(description: String(describing: error))
             }
         }
-        let images = RestoreImages(executable: environment.app.appending(path: "Contents/Helpers/osmatesd"))
+        let images = RestoreImages(
+            executable: environment.app.appending(path: "Contents/Helpers/osmatesd.app/Contents/MacOS/osmatesd"))
         do {
             let image = try await withThrowingTaskGroup(of: RestoreImage.self) { group in
                 group.addTask { try await images.latest() }

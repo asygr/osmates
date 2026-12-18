@@ -1,7 +1,7 @@
 import Foundation
 import OSMatesPlatform
 
-// AppSignatureTests run it where osmatesd runs; each line in gets whether its app was replaced (ADR-0093 point 2).
+// AppSignatureTests run it where osmates runs; each line in gets whether its app was replaced (ADR-0093 point 2).
 let executable = Bundle.main.executableURL ?? URL(filePath: CommandLine.arguments[0])
 let signature = AppSignature(launchPath: AppSignature.launchPath(executable: executable))
 func answer(_ line: String) {

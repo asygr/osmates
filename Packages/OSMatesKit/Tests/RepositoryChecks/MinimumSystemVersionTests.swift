@@ -26,6 +26,19 @@ import Testing
             "\(outcome.error)")
     }
 
+    // osmatesd's bundle has an Info.plist of its own, which LaunchServices reads too (ADR-0260 point 21).
+    @Test func refusesAnotherMacOSInOsmatesd() throws {
+        let folder = try Self.app(minimum: "26.4", workerMinimum: "26.4", daemonMinimum: "27.0")
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        let outcome = try ReleaseNotesTests.release("check_minimum_macos \"$OUT/OSMates.app\"", in: folder)
+
+        #expect(outcome.status == 1, "\(outcome.error)")
+        #expect(
+            outcome.error.contains("osmatesd.app/Contents/Info.plist's LSMinimumSystemVersion is '27.0', not '26.4'"),
+            "\(outcome.error)")
+    }
+
     @Test func refusesAnAppWithoutTheKey() throws {
         let folder = try Self.app(minimum: nil, workerMinimum: "26.4")
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -62,10 +75,11 @@ import Testing
     }
 
     // The app's Info.plist files, which is all check_minimum_macos reads; the render server's is the worker's.
-    static func app(minimum: String?, workerMinimum: String?) throws -> URL {
+    static func app(minimum: String?, workerMinimum: String?, daemonMinimum: String? = "26.4") throws -> URL {
         let folder = try ReleaseNotesTests.folder()
         for (path, value) in [
             ("OSMates.app/Contents", minimum),
+            ("OSMates.app/Contents/Helpers/osmatesd.app/Contents", daemonMinimum),
             ("OSMates.app/Contents/Helpers/OSMatesWorker.app/Contents", workerMinimum),
             (
                 "OSMates.app/Contents/Helpers/OSMatesWorker.app/Contents/Helpers/RenderServer.app/Contents",

@@ -385,7 +385,8 @@ extension IntegrationTests.MacOS {
         let copy = MachineBundle(library: library, id: try #require(try environment.info(of: clone).configuration?.id))
         #expect(try Data(contentsOf: copy.hardwareModel) == Data(contentsOf: source.hardwareModel))
         // A start passes on no answer too, so osmatesd's answer for a model this Mac made is checked here.
-        let images = RestoreImages(executable: environment.app.appending(path: "Contents/Helpers/osmatesd"))
+        let images = RestoreImages(
+            executable: environment.app.appending(path: "Contents/Helpers/osmatesd.app/Contents/MacOS/osmatesd"))
         #expect(await images.runs(hardwareModelAt: source.hardwareModel) == true, "the source's model runs here")
         #expect(await images.runs(hardwareModelAt: copy.hardwareModel) == true, "the clone's model runs here")
         try environment.run(environment.cli, "vm", "start", clone, "--wait", "agent")

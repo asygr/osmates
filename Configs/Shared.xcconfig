@@ -29,6 +29,10 @@ OSMATES_APP_PROFILE =
 OSMATES_APP_ENTITLEMENTS = OSMates/OSMates.entitlements
 // Its USB entitlement needs a profile only the OSMates team can make (ADR-0191).
 OSMATES_WORKER_ENTITLEMENTS = OSMatesWorker/OSMatesWorker.entitlements
+// A release's archive sets these on either channel: osmatesd's keychain access group needs its Developer ID profile, and
+// macOS won't launch a build that claims it without one (ADR-0260 point 21).
+OSMATES_DAEMON_PROFILE =
+OSMATES_DAEMON_ENTITLEMENTS = OSMatesDaemon/OSMatesDaemon.entitlements
 // The app's and the worker's About panels show it.
 OSMATES_COPYRIGHT = Copyright © 2026 TablePro. Released under the MIT License.
 

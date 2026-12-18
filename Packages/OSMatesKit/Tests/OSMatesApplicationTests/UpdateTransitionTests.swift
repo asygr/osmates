@@ -12,6 +12,9 @@ import Testing
     static let path = "/Applications/OSMates.app"
     static let a = FakeInstalledApp.a
     static let b = FakeInstalledApp.b
+    // The last release whose agents name osmatesd's earlier program, Contents/Helpers/osmatesd, which launchd runs as
+    // the launcher that starts this build's osmatesd (ADR-0260 point 21).
+    static let beforeTheBundle = AppBuild(version: "0.7.0-beta.1", signature: "07070001", engine: "e1")
 
     let app = FakeInstalledApp(own: .build(FakeInstalledApp.b))
     let agent = FakeLaunchAgentControl(registeredBuild: FakeInstalledApp.a.signature)
@@ -361,6 +364,53 @@ import Testing
 
         #expect(await transition().check() == .current)
         #expect(agent.calls.isEmpty)
+    }
+
+    // This build's osmatesd answers under v0.7.0-beta.1's registration: each check while something runs leaves the
+    // agents, the first idle one moves all three to this build's definitions, and the next has nothing to do.
+    @Test func movesTheAgentsOfABuildBeforeOsmatesdsBundleOnceIdle() async throws {
+        agent.recordRegistration(by: Self.beforeTheBundle.signature)
+        service.set(identity: Self.identity(Self.b, phase: .serving))
+        idle.withLock { $0 = false }
+
+        #expect(await transition().check() == .current)
+        #expect(agent.calls.isEmpty && loginJob.calls.isEmpty && remoteHelper.calls.isEmpty)
+
+        idle.withLock { $0 = true }
+        #expect(await transition().check() == .current)
+        #expect(agent.calls == ["unregister", "register"] && agent.registeredBuild == Self.b.signature)
+        #expect(loginJob.calls == ["unregister", "register"] && remoteHelper.calls == ["unregister", "register"])
+
+        #expect(await transition().check() == .current)
+        #expect(agent.calls == ["unregister", "register"], "registered once")
+    }
+
+    // A client of this build made v0.7.0-beta.1's drained osmatesd restart during the finish, and launchd ran the
+    // launcher at the earlier path: the finish follows this build's bring back, and the next idle check moves the
+    // agents.
+    @Test func aFinishFromABuildBeforeOsmatesdsBundleLeavesTheMoveToAnIdleCheck() async throws {
+        agent.recordRegistration(by: Self.beforeTheBundle.signature)
+        service.set(identity: Self.identity(Self.beforeTheBundle, phase: .outdated))
+        service.set(plan: UpdatePlan(phase: .outdated, room: 100 << 30, items: [Self.machine]))
+        service.onDrain { plan in
+            var draining = plan
+            draining.phase = .draining
+            return draining
+        }
+        service.set(bringBack: [BringBack(name: "debian", step: .started)])
+        let transition = transition()
+
+        let finishing = Task { try await transition.finish(choices: [:]) { _ in } }
+        try await eventually(every: .milliseconds(10)) { !service.drains.isEmpty }
+        service.set(identity: Self.identity(Self.b, phase: .serving))
+
+        #expect(try await finishing.value == .current)
+        #expect(agent.calls.isEmpty && agent.registeredBuild == Self.beforeTheBundle.signature)
+
+        service.set(plan: UpdatePlan(phase: .serving, room: 100 << 30, items: []))
+        #expect(await transition.check() == .current)
+        #expect(agent.calls == ["unregister", "register"] && agent.registeredBuild == Self.b.signature)
+        #expect(loginJob.calls == ["unregister", "register"] && remoteHelper.calls == ["unregister", "register"])
     }
 
     @Test func aCurrentDaemonWithForeignMachinesDrainsWithoutRegistering() async throws {

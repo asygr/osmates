@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- How scripts/release/release.sh exports the archive: signed with Developer ID, outside the App Store (ADR-0083), the
-     worker with the profile that authorizes its USB entitlement (ADR-0191). release.sh adds the official app's profile
-     (ADR-0212). -->
+     worker with the profile that authorizes its USB entitlement (ADR-0191) and osmatesd with the one that authorizes
+     its keychain access group (ADR-0260 point 21). release.sh adds the official app's profile (ADR-0212). -->
 <plist version="1.0">
 <dict>
     <key>method</key>
@@ -15,6 +15,8 @@
     <string>D7HJ5TFYCU</string>
     <key>provisioningProfiles</key>
     <dict>
+        <key>com.osmates.OSMates.Daemon</key>
+        <string>OSMates Daemon Developer ID</string>
         <key>com.osmates.OSMates.Worker</key>
         <string>OSMates Worker Developer ID</string>
     </dict>

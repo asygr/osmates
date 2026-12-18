@@ -29,6 +29,19 @@ SPARKLE_PUBLIC_ED_KEY=7aqOmDERrZqATEAhDdw0Y4jaxlfOCNY+agqU/E28h1E=
 WORKER_PROFILE="OSMates Worker Developer ID"
 WORKER_ID=com.osmates.OSMates.Worker
 USB_ENTITLEMENT=com.apple.developer.accessory-access.usb
+VIRTUALIZATION_ENTITLEMENT=com.apple.security.virtualization
+# osmatesd's keychain access group needs a profile, which only a bundle embeds, so osmatesd is an app of its own with
+# its own group alone and no iCloud entitlement (ADR-0260 point 21).
+DAEMON_PROFILE="OSMates Daemon Developer ID"
+DAEMON_ID=com.osmates.OSMates.Daemon
+DAEMON_ENTITLEMENTS=OSMatesDaemon/OSMatesDaemonRelease.entitlements
+GROUPS_ENTITLEMENT=keychain-access-groups
+DAEMON_GROUPS='["D7HJ5TFYCU.com.osmates.OSMates.Daemon"]'
+DAEMON_BUNDLE=Helpers/osmatesd.app
+DAEMON_PROGRAM=$DAEMON_BUNDLE/Contents/MacOS/osmatesd
+# osmatesd's program before its bundle, which agents that an earlier build registered still name: a program signed as
+# osmatesd, as launchd requires of the job, that runs osmatesd's (ADR-0260 point 21).
+DAEMON_LAUNCHER=Helpers/osmatesd
 # The template osmatesd copies into a launcher for each of a guest's apps, signing the copy ad hoc with the template's
 # entitlements (ADR-0249 point 12).
 LAUNCHER_TEMPLATE="Helpers/OSMates App.app"
@@ -68,10 +81,11 @@ ENHANCED_SECURITY='{
 # The six programs, their slices and the rpaths they find the shared framework by, in order. The helpers run arm64e
 # alone, with pointer authentication; the app and the worker load Sparkle's and the renderer's libraries, which are
 # arm64 alone (ADR-0181, ADR-0220). The launcher template builds arm64 alone and has no rpath: its copies run outside
-# the app, so it loads no shared framework (ADR-0249).
+# the app, so it loads no shared framework (ADR-0249). osmatesd finds it from its bundle as the worker does (ADR-0260
+# point 21).
 PROGRAMS=(
     "MacOS/OSMates|arm64|@executable_path/../Frameworks"
-    "Helpers/osmatesd|arm64e|@executable_path/../Frameworks"
+    "$DAEMON_PROGRAM|arm64e|@executable_path/../../../../Frameworks"
     "Helpers/osmates|arm64e|@executable_path/../Frameworks"
     "Helpers/osmates-remoted|arm64e|@executable_path/../Frameworks"
     "Helpers/OSMatesWorker.app/Contents/MacOS/OSMatesWorker|arm64|@executable_path/../Frameworks @executable_path/../../../../Frameworks"
@@ -94,8 +108,8 @@ WINDOWS_AGENT_GUIDE=$GUIDES/windows-guest-agent
 DOCS_REPOSITORY=osmates/docs
 # What the archive and the notes read, which a release takes from the commit alone; other files at the root are left
 # alone. The code inputs are what a soak's record vouches for; the soak never runs the release scripts (ADR-0118).
-CODE_INPUTS=(OSMates OSMatesWorker OSMatesDaemon OSMatesCLI OSMatesRemoteHelper OSMatesAppLauncher OSMatesSBOMTool Icon
-    OSMates.xcodeproj Packages osmates-agent Configs scripts ThirdParty ':(exclude)scripts/release')
+CODE_INPUTS=(OSMates OSMatesWorker OSMatesDaemon OSMatesDaemonLauncher OSMatesCLI OSMatesRemoteHelper OSMatesAppLauncher
+    OSMatesSBOMTool Icon OSMates.xcodeproj Packages osmates-agent Configs scripts ThirdParty ':(exclude)scripts/release')
 BUILD_INPUTS=("${CODE_INPUTS[@]}" docs/releases)
 # The official app's private package, which only the official build's checkout has (ADR-0164). A build with it keeps
 # derived data of its own, as Xcode keeps a package graph per folder.
@@ -143,12 +157,18 @@ profile_entitlement() {
     plutil -extract Entitlements json -o - - <<<"$1" 2>/dev/null | jq -c --arg key "$2" '.[$key]'
 }
 
-# The portal writes "*" for an entitlement that takes any string or list.
+# The portal writes "*" for an entitlement that takes any string or list, and a list's entry that ends in "*", such as
+# the keychain access groups' "D7HJ5TFYCU.*", allows each string it starts (TN3125).
 unauthorized() {
-    plutil -extract Entitlements json -o - - <<<"$1" 2>/dev/null | jq -r --argjson want "$2" '. as $profile
+    plutil -extract Entitlements json -o - - <<<"$1" 2>/dev/null | jq -r --argjson want "$2" '
+        def allows($claim): . as $allowed | $allowed == $claim
+            or (($allowed | type == "string" and endswith("*"))
+                and ($claim | type == "string" and startswith($allowed[:-1])));
+        . as $profile
         | $want | to_entries[] | .key as $key | .value as $value | $profile[$key] as $have
         | select(($have == $value or ($have == "*" and ($value | type | . == "string" or . == "array"))
-            or (($value | type) == "array" and ($have | type) == "array" and ($value - $have | length) == 0)) | not)
+            or (($value | type) == "array" and ($have | type) == "array"
+                and all($value[]; . as $claim | any($have[]; allows($claim))))) | not)
         | $key'
 }
 
@@ -176,9 +196,10 @@ profile_has_identity() {
     return 1
 }
 
-# Xcode refuses a profile without Enhanced Security's entitlements for a target that claims them.
+# missing_profile <whose> <name> <App ID> <what it must allow beside Enhanced Security's, JSON> <capabilities>:
+# Xcode refuses a profile that lacks an entitlement of a capability its target claims.
 missing_profile() {
-    local whose="$1" name="$2" id="$3" entitlement="$4" value="$5" capability="$6" file profile expires lacking
+    local whose="$1" name="$2" id="$3" entitlements="$4" capabilities="$5" file profile expires lacking
     local problem=""
     find_profiles "$name"
     if [[ ${#FOUND_PROFILES[@]} -eq 0 ]]; then
@@ -197,8 +218,8 @@ missing_profile() {
             problem="$file is not for the App ID $id"
         elif [[ ! "$expires" > "$(date -u +%Y-%m-%dT%H:%M:%SZ)" ]]; then
             problem="$file expired on ${expires:-no date}"
-        elif ! lacking="$(unauthorized "$profile" "$(jq -cn --arg key "$entitlement" --argjson value "$value" \
-            --argjson secure "$ENHANCED_SECURITY" '{($key): $value} + $secure')")"; then
+        elif ! lacking="$(unauthorized "$profile" "$(jq -cn --argjson want "$entitlements" \
+            --argjson secure "$ENHANCED_SECURITY" '$want + $secure')")"; then
             problem="$file has entitlements jq cannot read"
         elif [[ -n "$lacking" ]]; then
             problem="$file lacks $(tr '\n' ' ' <<<"$lacking" | sed 's/ $//')"
@@ -208,17 +229,23 @@ missing_profile() {
     fi
     if [[ -n "$problem" ]]; then
         echo "$whose provisioning profile ($problem): on the developer portal's Profiles page, make a" \
-            "Developer ID profile named $name for the App ID $id, with its $capability and Enhanced Security" \
-            "capabilities and the Developer ID Application certificate whose private key is in the keychain, and" \
-            "put it in $PROFILES"
+            "Developer ID profile named $name for the App ID $id, with its $capabilities and the Developer ID" \
+            "Application certificate whose private key is in the keychain, and put it in $PROFILES"
     fi
 }
 
 missing_profiles() {
-    missing_profile "the worker's" "$WORKER_PROFILE" "$WORKER_ID" "$USB_ENTITLEMENT" true "USB accessory"
+    missing_profile "the worker's" "$WORKER_PROFILE" "$WORKER_ID" \
+        "{\"$USB_ENTITLEMENT\": true, \"$VIRTUALIZATION_ENTITLEMENT\": true}" \
+        "USB accessory, Virtualization and Enhanced Security capabilities"
+    # The App ID editor has no Keychain Sharing capability, and the group needs none: a profile of an explicit App ID
+    # allows "D7HJ5TFYCU.*" (TN3125).
+    missing_profile "osmatesd's" "$DAEMON_PROFILE" "$DAEMON_ID" \
+        "{\"$GROUPS_ENTITLEMENT\": $DAEMON_GROUPS, \"$VIRTUALIZATION_ENTITLEMENT\": true}" \
+        "Virtualization and Enhanced Security capabilities"
     if official_app; then
-        missing_profile "the official app's" "$APP_PROFILE" "$APP_ID" "$DOMAINS_ENTITLEMENT" "$APP_DOMAINS" \
-            "Associated Domains"
+        missing_profile "the official app's" "$APP_PROFILE" "$APP_ID" "{\"$DOMAINS_ENTITLEMENT\": $APP_DOMAINS}" \
+            "Associated Domains and Enhanced Security capabilities"
     fi
 }
 
@@ -545,7 +572,8 @@ archive() {
         signing=(CODE_SIGNING_ALLOWED=NO)
     else
         signing=(CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="$APPLICATION" DEVELOPMENT_TEAM="$TEAM"
-            OSMATES_INSTALLER_IDENTITY="$INSTALLER" OSMATES_WORKER_PROFILE="$WORKER_PROFILE")
+            OSMATES_INSTALLER_IDENTITY="$INSTALLER" OSMATES_WORKER_PROFILE="$WORKER_PROFILE"
+            OSMATES_DAEMON_PROFILE="$DAEMON_PROFILE" OSMATES_DAEMON_ENTITLEMENTS="$DAEMON_ENTITLEMENTS")
         if official_app; then
             signing+=(OSMATES_APP_PROFILE="$APP_PROFILE" OSMATES_APP_ENTITLEMENTS="$APP_ENTITLEMENTS")
         fi
@@ -614,7 +642,7 @@ check_channel() {
 # Xcode caches a manifest by its text, so check osmatesd's 10OSMatesPro symbols; only Debug reads TestEdition,
 # TestAccount and TestMacOSVersion.
 check_edition_reach() {
-    local app="$1" daemon="$1/Contents/Helpers/osmatesd" file default carries=no declares=no
+    local app="$1" daemon="$1/Contents/$DAEMON_PROGRAM" file default carries=no declares=no
     local document="$1/Contents/Resources/Acknowledgments/OSMates.spdx.json"
     if official_app && ! grep -q 10OSMatesPro "$daemon"; then
         die "osmatesd does not carry OSMatesPro: Xcode built from a manifest it had read without the private package." \
@@ -907,14 +935,44 @@ check_app_profile() {
     done
 }
 
+# osmatesd is signed for the App ID its profile is for, and claims its own group alone and no iCloud entitlement
+# (ADR-0260 point 21).
+check_daemon_profile() {
+    local program="$1/Contents/$DAEMON_PROGRAM" embedded="$1/Contents/$DAEMON_BUNDLE/Contents/embedded.provisionprofile"
+    local architectures arch entitlements claims icloud
+    [[ -f "$embedded" ]] ||
+        die "osmatesd has no embedded.provisionprofile, so macOS would not launch it with $GROUPS_ENTITLEMENT"
+    embeds_installed "osmatesd's" "$embedded" "$DAEMON_PROFILE"
+    architectures="$(architectures_of "$program")" && [[ -n "$architectures" ]] ||
+        die "$program is not a program lipo reads"
+    for arch in $architectures; do
+        entitlements="$(entitlements_of "$program" "$arch")" && [[ -n "$entitlements" ]] ||
+            die "osmatesd's $arch slice has no entitlements"
+        claims="$(jq -c '.["com.apple.application-identifier"]' <<<"$entitlements")" ||
+            die "osmatesd's $arch slice has entitlements jq cannot read"
+        [[ "$claims" == "\"$TEAM.$DAEMON_ID\"" ]] ||
+            die "osmatesd's $arch slice claims com.apple.application-identifier $claims, not \"$TEAM.$DAEMON_ID\""
+        claims="$(jq -c --arg key "$GROUPS_ENTITLEMENT" '.[$key]' <<<"$entitlements")"
+        [[ "$claims" == "$DAEMON_GROUPS" ]] ||
+            die "osmatesd's $arch slice claims $GROUPS_ENTITLEMENT $claims, not $DAEMON_GROUPS"
+        icloud="$(jq -r 'keys[] | select(startswith("com.apple.developer.icloud")
+            or startswith("com.apple.developer.ubiquity"))' <<<"$entitlements")"
+        [[ -z "$icloud" ]] || die "osmatesd's $arch slice claims $(tr '\n' ' ' <<<"$icloud" | sed 's/ $//')," \
+            "which its profile does not allow (ADR-0260 point 21)"
+    done
+}
+
 check_profiles() {
     local app="$1" others
     check_worker_profile "$app"
+    check_daemon_profile "$app"
     check_app_profile "$app"
     others="$(find "$app" -name embedded.provisionprofile \
         ! -path "$app/Contents/Helpers/OSMatesWorker.app/Contents/embedded.provisionprofile" \
+        ! -path "$app/Contents/$DAEMON_BUNDLE/Contents/embedded.provisionprofile" \
         ! -path "$app/Contents/embedded.provisionprofile")"
-    [[ -z "$others" ]] || die "$(head -1 <<<"$others") is a provisioning profile outside the worker's and the app's"
+    [[ -z "$others" ]] ||
+        die "$(head -1 <<<"$others") is a provisioning profile outside the app's, the worker's and osmatesd's"
 }
 
 # A launcher holds osmatesd and the worker to the team its Info.plist names, and takes any program for them when it
@@ -936,6 +994,26 @@ check_launcher_template() {
             die "the launcher template's $arch slice claims $(tr '\n' ' ' <<<"$others" | sed 's/ $//') beyond" \
                 "Enhanced Security's, and osmatesd signs its copies ad hoc (ADR-0249)"
     done
+}
+
+# osmatesd's launcher runs arm64e alone, as the helpers do, loads the system's libraries alone, and claims Enhanced
+# Security's entitlements alone, since no profile goes with a program outside a bundle (ADR-0181, ADR-0260 point 21).
+check_daemon_launcher() {
+    local program="$1/Contents/$DAEMON_LAUNCHER" found others
+    found="$(architectures_of "$program")" || die "$program is not a program lipo reads"
+    [[ "$found" == arm64e ]] || die "$DAEMON_LAUNCHER's slices are ${found:-none}, not arm64e (ADR-0181)"
+    found="$(rpaths_of "$program" arm64e | tr '\n' ' ' | sed 's/ $//')"
+    [[ -z "$found" ]] || die "$DAEMON_LAUNCHER has the rpaths $found, though it loads no framework"
+    others="$(libraries_of "$program" arm64e | grep -v -e '^/System/' -e '^/usr/lib/' || true)"
+    [[ -z "$others" ]] || die "$DAEMON_LAUNCHER loads $(head -1 <<<"$others"), outside the system"
+    [[ -z "$DRY_RUN" ]] || return 0
+    check_hardened_process "$program"
+    others="$(entitlements_of "$program" arm64e |
+        jq -r --argjson want "$ENHANCED_SECURITY" 'keys - ($want | keys) | .[]')" ||
+        die "$DAEMON_LAUNCHER's arm64e slice has entitlements jq cannot read"
+    [[ -z "$others" ]] ||
+        die "$DAEMON_LAUNCHER claims $(tr '\n' ' ' <<<"$others" | sed 's/ $//') beyond Enhanced Security's, which no" \
+            "profile allows a program outside a bundle (ADR-0260 point 21)"
 }
 
 # macOS confines each of the render server's programs by its own signature: one without the entitlement starts
@@ -963,7 +1041,7 @@ check_reports_reach() {
     local app="$1" file
     grep -q 14OSMatesReports "$app/Contents/MacOS/OSMates" ||
         die "OSMates does not carry OSMatesReports, so its absence elsewhere proves nothing"
-    for file in "$app/Contents/Helpers/osmatesd" "$app/Contents/Helpers/osmates" \
+    for file in "$app/Contents/$DAEMON_PROGRAM" "$app/Contents/Helpers/osmates" \
         "$app/Contents/Helpers/osmates-remoted" "$app/Contents/Helpers/OSMatesWorker.app/Contents/MacOS/OSMatesWorker" \
         "$app/Contents/$LAUNCHER_PROGRAM" "$app/$CORE"; do
         if grep -q 14OSMatesReports "$file"; then
@@ -977,7 +1055,7 @@ check_remote_reach() {
     local app="$1" helper="$1/Contents/Helpers/osmates-remoted" file
     grep -q 7NIOCore "$helper" || die "osmates-remoted does not carry NIOCore, so its absence elsewhere proves nothing"
     grep -q 4X509 "$helper" || die "osmates-remoted does not carry X509, so its absence elsewhere proves nothing"
-    for file in "$app/Contents/MacOS/OSMates" "$app/Contents/Helpers/osmatesd" "$app/Contents/Helpers/osmates" \
+    for file in "$app/Contents/MacOS/OSMates" "$app/Contents/$DAEMON_PROGRAM" "$app/Contents/Helpers/osmates" \
         "$app/Contents/Helpers/OSMatesWorker.app/Contents/MacOS/OSMatesWorker" "$app/Contents/$LAUNCHER_PROGRAM" \
         "$app/$CORE"; do
         if grep -q -e 7NIOCore -e 8NIOHTTP1 -e 12NIOWebSocket -e 20NIOTransportServices "$file"; then
@@ -993,8 +1071,8 @@ check_remote_reach() {
         fi
     done
     # Debug builds alone read the test defaults that give the helper's dials a second identity (ADR-0151).
-    for file in "$helper" "$app/Contents/MacOS/OSMates" "$app/Contents/Helpers/osmatesd" "$app/Contents/Helpers/osmates" \
-        "$app/$CORE"; do
+    for file in "$helper" "$app/Contents/MacOS/OSMates" "$app/Contents/$DAEMON_PROGRAM" \
+        "$app/Contents/Helpers/osmates" "$app/$CORE"; do
         if grep -q OSMATES_REMOTE_TEST_ "$file"; then
             die "$file carries OSMATES_REMOTE_TEST_ defaults, which only a Debug build reads (ADR-0151)"
         fi
@@ -1005,7 +1083,7 @@ check_remote_reach() {
 # channel (ADR-0249 point 16).
 check_debug_switches() {
     local app="$1" file name
-    for file in "$app/Contents/MacOS/OSMates" "$app/Contents/Helpers/osmatesd" "$app/Contents/Helpers/osmates" \
+    for file in "$app/Contents/MacOS/OSMates" "$app/Contents/$DAEMON_PROGRAM" "$app/Contents/Helpers/osmates" \
         "$app/Contents/Helpers/osmates-remoted" "$app/Contents/Helpers/OSMatesWorker.app/Contents/MacOS/OSMatesWorker" \
         "$app/Contents/$LAUNCHER_PROGRAM" "$app/$CORE"; do
         for name in DeveloperSecureBoot AppsOnlyCheck; do
@@ -1017,7 +1095,8 @@ check_debug_switches() {
 }
 
 # The LaunchAgents of the update's bootstrap as update-bootstrap.json has them, each program signed with the identifier
-# osmatesd requires of it, which every later release keeps (ADR-0093 point 4).
+# osmatesd requires of it, which every later release keeps, and the program that the earlier releases' osmatesd agents
+# name (ADR-0093 point 4, ADR-0260 point 21).
 check_bootstrap() {
     local app="$1" fixture="$ROOT/Packages/OSMatesKit/Tests/OSMatesXPCTests/Fixtures/update-bootstrap.json"
     local folder entry agent plist label program identifier signed
@@ -1035,6 +1114,14 @@ check_bootstrap() {
         signed="$(codesign -dv "$app/$program" 2>&1 | sed -n 's/^Identifier=//p')"
         [[ "$signed" == "$identifier" ]] || die "$program is signed as '$signed', not $identifier"
     done
+    program="$(jq -r .launchAgent.earlierBundleProgram "$fixture")"
+    identifier="$(jq -r .launchAgent.signingIdentifiers.daemon "$fixture")"
+    [[ -f "$app/$program" && -x "$app/$program" ]] ||
+        die "the app does not carry $program, which agents that a build before osmatesd's bundle registered name" \
+            "(ADR-0260 point 21)"
+    signed="$(codesign -dv "$app/$program" 2>&1 | sed -n 's/^Identifier=//p')"
+    [[ "$signed" == "$identifier" ]] ||
+        die "$program is signed as '$signed', not $identifier, so launchd would not run it for osmatesd's agents"
 }
 
 # Sparkle's key, which only a release's build carries, its checks, and the one feed of both channels (ADR-0083,
@@ -1073,6 +1160,7 @@ verify_app() {
     check_shared_framework "$app"
     [[ -n "$DRY_RUN" ]] || check_profiles "$app"
     check_launcher_template "$app"
+    check_daemon_launcher "$app"
     [[ -n "$DRY_RUN" ]] || check_render_server "$app"
     check_reports_reach "$app"
     check_remote_reach "$app"
