@@ -464,6 +464,11 @@ extension Roaming {
         }
         try await checkpoint(bundle, in: &context, progress: progress)
         guard let kept = context.record.pointer else { throw ServiceError.roaming(.parked(machine: bundle.name)) }
+        // A start, a growth or a revert counted since the first read would fail the park after its pointer.
+        let now = try await library.machine(named: name)
+        guard !now.isRunning, !now.isSuspended else {
+            throw ServiceError.invalidInput("Shut down \(bundle.name) before parking it.")
+        }
         let parked = RoamingPointer(
             roamingID: context.roamingID, sequence: kept.sequence + 1, mac: nil, manifest: kept.manifest,
             checkpointAt: kept.checkpointAt)

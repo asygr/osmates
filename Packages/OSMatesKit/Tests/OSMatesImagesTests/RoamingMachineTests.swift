@@ -864,6 +864,25 @@ import Testing
         #expect(try RoamingKeyProtector(json: #require(fake.object(at: next))).signer == (try a.me))
     }
 
+    // A disk growth or a revert changes the disks as a run does, and a fork's is refused as its start is (ADR-0260
+    // point 12).
+    @Test func aForkNotesNoRunOfItsDisks() async throws {
+        let a = Mac("Studio")
+        let b = Mac("Air")
+        _ = try await Self.store(a, b)
+        let id = Self.linux("box", on: a, chunks: [1])
+        let roamingID = try await a.enable("box").roamingID
+        await a.roaming.historiesEnded()
+        _ = try await b.moveHere(roamingID, force: RoamingPointer.Force(mac: try a.me, sequence: 1))
+        _ = await Self.problem { try await a.checkpoint("box") }
+        let configuration = try #require(a.library.machine(id)?.configuration)
+
+        await #expect(throws: ServiceError.roaming(.movedAway(store: "home", machine: "box", to: nil))) {
+            try await a.roaming.noteRun(of: configuration)
+        }
+        #expect(a.library.machine(id)?.ranSinceIndex == false)
+    }
+
     // A roster that doesn't verify, or a newest one gone, leaves machines to go on under the chain this Mac verified
     // (ADR-0260 point 7).
     @Test func aMachineGoesOnPastARosterThatDoesntVerifyOrWent() async throws {

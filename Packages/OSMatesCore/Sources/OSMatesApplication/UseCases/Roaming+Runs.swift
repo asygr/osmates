@@ -9,10 +9,7 @@ extension Roaming: RoamingRuns, MachineEventSink {
 
     public func allowStart(_ machine: MachineConfiguration) async throws {
         guard let roaming = machine.roaming else { return }
-        let me = try keys().deviceID.hexText
-        guard roaming.mac == me, !holding.contains(roaming.roamingID) else {
-            throw ServiceError.roaming(.parked(machine: machine.name))
-        }
+        try refuseHeld(machine, roaming)
         if machineWork == 0 {
             do {
                 try await onMachineTail { try await self.readPointer(of: roaming, name: machine.name) }
@@ -20,6 +17,27 @@ extension Roaming: RoamingRuns, MachineEventSink {
                 log("\(machine.name)'s pointer wasn't read before its start: \(error)")
             }
         }
+        try refuseElsewhere(machine, roaming)
+    }
+
+    // A run, a disk growth or a revert changes the disks, and is refused where a start is, the pointer left unread: a
+    // park that holds the machine, or wrote its pointer and then stopped, leaves them as its checkpoint took them.
+    public func noteRun(of machine: MachineConfiguration) async throws {
+        if let roaming = machine.roaming {
+            try refuseHeld(machine, roaming)
+            try refuseElsewhere(machine, roaming)
+        }
+        try await bundles?.noteRun(machine.id)
+    }
+
+    private func refuseHeld(_ machine: MachineConfiguration, _ roaming: MachineRoaming) throws {
+        guard roaming.mac == (try keys().deviceID.hexText), !holding.contains(roaming.roamingID) else {
+            throw ServiceError.roaming(.parked(machine: machine.name))
+        }
+    }
+
+    private func refuseElsewhere(_ machine: MachineConfiguration, _ roaming: MachineRoaming) throws {
+        let me = try keys().deviceID.hexText
         let record = try stores().first { $0.name == roaming.store }?.machine(roaming.roamingID)
         if let unresolved = record?.unresolved.first, [.park, .moveHere, .forcedMove].contains(unresolved.kind) {
             throw ServiceError.roaming(.writeUnresolved(store: roaming.store, machine: machine.name))
@@ -28,10 +46,6 @@ extension Roaming: RoamingRuns, MachineEventSink {
         guard pointer.mac == me else {
             throw ServiceError.roaming(.movedAway(store: roaming.store, machine: machine.name, to: nil))
         }
-    }
-
-    public func noteRun(of machine: MachineConfiguration) async throws {
-        try await bundles?.noteRun(machine.id)
     }
 
     public func kept(_ machine: MachineConfiguration) async -> RoamingMachineStatus? {
