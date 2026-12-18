@@ -145,3 +145,55 @@ extension JWS {
         }
     }
 }
+
+extension JWS {
+    // What a JWS of a newer build shows before this build reads it: its payload, and whether a key signed it with
+    // ES256, whatever other headers and members it carries. The General and the Flattened JSON Serialization alike.
+    struct Lenient: Sendable {
+        struct Entry: Decodable {
+            var protected: String
+            var signature: String
+        }
+
+        struct Serialized: Decodable {
+            var payload: String
+            var protected: String?
+            var signature: String?
+            var signatures: [Entry]?
+        }
+
+        struct Header: Decodable {
+            var alg: String?
+            var kid: String?
+        }
+
+        let payload: Data
+        let encodedPayload: String
+        let entries: [Entry]
+
+        init?(json: Data) {
+            guard let serialized = try? JSONDecoder().decode(Serialized.self, from: json),
+                let payload = Base64URL.decode(serialized.payload)
+            else { return nil }
+            var entries = serialized.signatures ?? []
+            if let protected = serialized.protected, let signature = serialized.signature {
+                entries.append(Entry(protected: protected, signature: signature))
+            }
+            self.payload = payload
+            encodedPayload = serialized.payload
+            self.entries = entries
+        }
+
+        // Whether one of its signatures is ES256, by the key its `kid` names in `keys`.
+        func isSigned(byOneOf keys: [String: P256.Signing.PublicKey]) -> Bool {
+            entries.contains { entry in
+                guard let header = Base64URL.decode(entry.protected),
+                    let decoded = try? JSONDecoder().decode(Header.self, from: header), decoded.alg == JOSE.es256,
+                    let kid = decoded.kid, let key = keys[kid], let raw = Base64URL.decode(entry.signature),
+                    raw.count == 64, let signature = try? P256.Signing.ECDSASignature(rawRepresentation: raw)
+                else { return false }
+                return key.isValidSignature(signature, for: Data((entry.protected + "." + encodedPayload).utf8))
+            }
+        }
+    }
+}

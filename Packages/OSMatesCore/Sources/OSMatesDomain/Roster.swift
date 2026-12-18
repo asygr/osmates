@@ -84,6 +84,14 @@ public struct Roster: Sendable {
         var format: Int
     }
 
+    // Where a roster of any format says it stands.
+    struct Place: Decodable {
+        var format: Int
+        var store: String
+        var number: UInt64
+        var previous: String?
+    }
+
     struct Payload: Codable {
         var format: Int
         var store: String
@@ -254,21 +262,25 @@ public struct Roster: Sendable {
         }
     }
 
-    // A roster of a later format than this build reads that a Mac or the recovery key of `previous` signed: a newer
-    // build's. Anything else that doesn't parse is unverified.
+    // A roster of a later format than this build reads, in `previous`'s store right after it, that a Mac or the
+    // recovery key of `previous` signed: a newer build's. It is read leniently, since a newer build may add headers and
+    // members. Anything else that doesn't parse is unverified.
     public static func isNewerFormat(_ json: Data, after previous: Roster) -> Bool {
-        guard let jws = try? JWS.General(json: json), let payload = try? jws.unverifiedPayload(),
-            let format = try? JOSE.decode(Format.self, from: payload, "the roster").format, format > Self.format
+        guard let jws = JWS.Lenient(json: json),
+            let place = try? JSONDecoder().decode(Place.self, from: jws.payload), place.format > format,
+            place.store == previous.store, place.number == previous.number + 1, place.previous == previous.sha256
         else { return false }
-        let signers = Dictionary(
-            previous.macs.map { ($0.signerKID, $0.signingKey) } + [
-                (previous.recovery.signerKID, previous.recovery.signingKey)
-            ],
-            uniquingKeysWith: { first, _ in first })
-        return jws.kids.contains { kid in
-            guard let key = try? signers[kid]?.signingKey() else { return false }
-            return (try? jws.verify(kid: kid, with: key)) != nil
+        return jws.isSigned(byOneOf: previous.signingKeys)
+    }
+
+    // The signing keys of its Macs and its recovery key, by `kid`.
+    var signingKeys: [String: P256.Signing.PublicKey] {
+        var keys: [String: P256.Signing.PublicKey] = [:]
+        for mac in macs {
+            keys[mac.signerKID] = try? mac.signingKey.signingKey()
         }
+        keys[recovery.signerKID] = try? recovery.signingKey.signingKey()
+        return keys
     }
 
     private func verifySignatures(allowed: [String: P256.Signing.PublicKey]) throws(JOSE.Problem) {

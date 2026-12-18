@@ -357,6 +357,53 @@ import Testing
         #expect(
             !Roster.isNewerFormat(try JWS.General.sign(later, by: [P256.Signing.PrivateKey()]).encoded(), after: one))
         #expect(!Roster.isNewerFormat(one.bytes, after: one))
+        let elsewhere: [(String, Any)] = [
+            ("store", Self.roamingID), ("number", 3), ("previous", String(repeating: "0", count: 64)),
+        ]
+        for (member, value) in elsewhere {
+            var moved = payload
+            moved[member] = value
+            let replayed = try JWS.General.sign(JSONSerialization.data(withJSONObject: moved), by: [mac.signingKey])
+            #expect(!Roster.isNewerFormat(try replayed.encoded(), after: one), "\(member)")
+        }
+        #expect(Roster.isNewerFormat(try Self.signedWithHeaders(later, by: mac.signingKey), after: one))
+    }
+
+    // A General JWS whose protected header carries what a later build may add, which this build's parse refuses.
+    static func signedWithHeaders(_ payload: Data, by key: any JOSESigningKey, general: Bool = true) throws -> Data {
+        let header: [String: Any] = [
+            "alg": JOSE.es256, "kid": JWK(key.publicKey).thumbprint, "crit": ["later"], "later": true,
+        ]
+        let protected = Base64URL.encode(try JSONSerialization.data(withJSONObject: header))
+        let encoded = Base64URL.encode(payload)
+        let signature = Base64URL.encode(
+            try key.signature(for: Data((protected + "." + encoded).utf8)).rawRepresentation)
+        let json: [String: Any] =
+            general
+            ? ["payload": encoded, "signatures": [["protected": protected, "signature": signature]]]
+            : ["payload": encoded, "protected": protected, "signature": signature]
+        return try JSONSerialization.data(withJSONObject: json)
+    }
+
+    // A key protector of a later format that a Mac of the newest roster signed, at its place, is a newer build's.
+    @Test func aKeyProtectorOfALaterFormatIsANewerBuildsOnlyAtItsPlaceAndSignedByTheChain() throws {
+        let mac = Self.keys()
+        let roster = try Self.first(mac, try Self.recovery())
+        let chain = try RosterChain(first: roster)
+        let protector = try RoamingKeyProtector.seal(
+            MachineKey.make(), roamingID: Self.roamingID, epoch: 3, began: 1, for: roster, signedBy: RoamingSigner(mac))
+        var payload = try Self.decoded(Self.object(protector.bytes)["payload"])
+        payload["format"] = 2
+        payload["jwe"] = "kept another way"
+        let later = try JSONSerialization.data(withJSONObject: payload)
+        let signed = try Self.signedWithHeaders(later, by: mac.signingKey, general: false)
+        #expect(throws: JOSE.Problem.self) { try RoamingKeyProtector(json: signed) }
+        #expect(RoamingKeyProtector.isNewerFormat(signed, in: chain, at: Self.roamingID, epoch: 3))
+        #expect(!RoamingKeyProtector.isNewerFormat(signed, in: chain, at: Self.roamingID, epoch: 2))
+        #expect(!RoamingKeyProtector.isNewerFormat(signed, in: chain, at: Self.store, epoch: 3))
+        let outsider = try Self.signedWithHeaders(later, by: P256.Signing.PrivateKey(), general: false)
+        #expect(!RoamingKeyProtector.isNewerFormat(outsider, in: chain, at: Self.roamingID, epoch: 3))
+        #expect(!RoamingKeyProtector.isNewerFormat(protector.bytes, in: chain, at: Self.roamingID, epoch: 3))
     }
 
     // MARK: - Stores

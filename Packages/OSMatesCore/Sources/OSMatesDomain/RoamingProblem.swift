@@ -38,6 +38,8 @@ public enum RoamingProblem: Error, Codable, Hashable, Sendable, CustomStringConv
     // A roster in a format a newer build writes, which this one leaves in place.
     case rosterTooNew(store: String, number: UInt64)
     case objectUnverified(store: String, key: String, reason: String)
+    // A key protector in a format a newer build writes, which this one leaves in place.
+    case keyProtectorTooNew(store: String, machine: String)
     case notARecipient(store: String, key: String)
     // The recovery key typed is not the one the store's newest roster names.
     case recoveryKeyInvalid(store: String)
@@ -152,6 +154,10 @@ public enum RoamingProblem: Error, Codable, Hashable, Sendable, CustomStringConv
         case .rosterTooNew(let store, let number):
             Explanation(
                 problem: "Roster \(number) of \(host: store) is in a format a newer OSMates writes.",
+                suggestion: "Update OSMates on this Mac, then try again.", kind: .failed)
+        case .keyProtectorTooNew(let store, let machine):
+            Explanation(
+                problem: "\(host: machine)'s key in \(host: store) is in a format a newer OSMates writes.",
                 suggestion: "Update OSMates on this Mac, then try again.", kind: .failed)
         case .objectUnverified(let store, let key, let reason):
             Explanation(

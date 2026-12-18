@@ -423,6 +423,7 @@ public enum ServiceErrorSamples {
                         store: "home", key: "machines/0123456789abcdef0123456789abcdef/keys/1.json",
                         reason: "no Mac of the roster signed it")),
                 .roaming(.notARecipient(store: "home", key: "machines/0123456789abcdef0123456789abcdef/keys/1.json")),
+                .roaming(.keyProtectorTooNew(store: "home", machine: "win")),
                 .roaming(.recoveryKeyInvalid(store: "home")),
                 .roaming(
                     .onAnotherMac(

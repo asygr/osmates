@@ -87,6 +87,23 @@ public struct RoamingKeyProtector: Sendable {
         recipients = payload.recipients
     }
 
+    // Where a key protector of any format says it is.
+    struct Place: Decodable {
+        var format: Int
+        var roamingID: String
+        var epoch: UInt64
+    }
+
+    // A key protector of a later format than this build reads, at its place, that a Mac or the recovery key of the
+    // newest roster signed: a newer build's, which this build leaves where it is. Read leniently, as a roster is.
+    public static func isNewerFormat(_ json: Data, in chain: RosterChain, at roamingID: String, epoch: UInt64) -> Bool {
+        guard let jws = JWS.Lenient(json: json),
+            let place = try? JSONDecoder().decode(Place.self, from: jws.payload), place.format > format,
+            place.roamingID == roamingID, place.epoch == epoch
+        else { return false }
+        return jws.isSigned(byOneOf: chain.newest.signingKeys)
+    }
+
     // Whether a Mac opens or adopts it: sealed for a roster of the chain, to exactly that roster's Macs and recovery
     // recipient, at the place it is kept, and signed by a Mac or the recovery key of the newest roster or by a removed
     // Mac whose removal records it.

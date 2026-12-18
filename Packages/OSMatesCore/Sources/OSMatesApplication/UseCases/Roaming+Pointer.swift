@@ -311,6 +311,9 @@ extension Roaming {
             {
                 return try await storeKeyData(context, epoch: protector.epoch)
             }
+            if RoamingKeyProtector.isNewerFormat(read.data, in: chain, at: context.roamingID, epoch: protector.epoch) {
+                throw ServiceError.roaming(.keyProtectorTooNew(store: context.store, machine: context.name))
+            }
             log("\(objectKey) doesn't verify: this Mac puts its own in its place")
             switch try await replace(objectKey, protector.bytes, ifMatch: read.etag, in: &context.session) {
             case .replaced: return key

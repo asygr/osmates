@@ -250,7 +250,8 @@ import Testing
                     case .storeRefused(_, let status, let code, _):
                         status == nil || code == "RequestTimeTooSkewed" ? .wrongInput : .failed
                     case .storeDamaged, .rosterRollback, .rosterMissing, .rosterUnverified, .rosterReplaced,
-                        .rosterTooNew, .objectUnverified, .notARecipient, .rollbackRefused, .manifestTooNew:
+                        .rosterTooNew, .objectUnverified, .notARecipient, .keyProtectorTooNew, .rollbackRefused,
+                        .manifestTooNew:
                         .failed
                     }
                 #expect(error.explanation.kind == kind, "\(problem)")

@@ -864,6 +864,30 @@ import Testing
         #expect(try RoamingKeyProtector(json: #require(fake.object(at: next))).signer == (try a.me))
     }
 
+    // A newer build's key protector stays where it is, and this build waits for an update (ADR-0260 point 14).
+    @Test func aKeyProtectorOfANewerBuildStays() async throws {
+        let a = Mac("Studio")
+        let b = Mac("Air")
+        let fake = try await Self.store(a, b)
+        Self.linux("box", on: a, chunks: [1])
+        let roamingID = try await a.enable("box").roamingID
+        await a.roaming.historiesEnded()
+        _ = try await a.remove(b)
+        let payload = try JSONSerialization.data(withJSONObject: [
+            "format": 2, "roamingID": roamingID, "epoch": 2, "sealed": "another way",
+        ])
+        let signing = try a.device.signingKey
+        let jwk = JWK(signing.publicKey)
+        let newer = try JWS.sign(payload, header: JOSEHeader(kid: jwk.thumbprint, jwk: jwk), with: signing).encoded()
+        let next = RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: 2))
+        fake.put(newer, at: next)
+
+        let refused = await Self.problem { try await a.checkpoint("box") }
+
+        #expect(refused == .keyProtectorTooNew(store: "home", machine: "box"))
+        #expect(fake.object(at: next) == newer)
+    }
+
     // A disk growth or a revert changes the disks as a run does, and a fork's is refused as its start is (ADR-0260
     // point 12).
     @Test func aForkNotesNoRunOfItsDisks() async throws {
