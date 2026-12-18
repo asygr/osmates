@@ -278,10 +278,26 @@ import Testing
         #expect(desktop.sound && !desktop.takesSecureBoot)
         let framework = try #require(desktop.on(.virtualization))
         #expect(framework.engine == .virtualization)
-        #expect(framework.acceleratedGraphics == desktop.acceleratedGraphics)
+        #expect(desktop.acceleratedGraphics)
+        #expect(framework.acceleratedGraphics == (desktop.source != .installerDisc))
         // virtio-snd for a desktop whose kernel loads it; Linux from an ISO is any system (ADR-0144 point 10).
         #expect(framework.sound == desktop.isDesktop)
         #expect(framework.engines == [.virtualization, .hypervisor])
+    }
+
+    // A by-hand install has no guest agent, which gives a 3D run on Apple Virtualization its keys and pointer; the
+    // engine's USB keyboard and tablet work from the firmware on (ADR-0175, ADR-0204).
+    @Test func linuxFromAnISOHas3DOnTheEngineOnly() throws {
+        let iso = try #require(MachineTemplate.named(MachineTemplate.linuxISOID))
+        #expect(iso.engine == .hypervisor && iso.acceleratedGraphics)
+        #expect(iso.on(.hypervisor)?.acceleratedGraphics == true)
+        let framework = try #require(iso.on(.virtualization))
+        #expect(!framework.acceleratedGraphics)
+        var request = MachineRequest(template: iso, name: "mine")
+        request.engine = .virtualization
+        #expect(!request.template(from: iso).acceleratedGraphics)
+        request.engine = .hypervisor
+        #expect(request.template(from: iso).acceleratedGraphics)
     }
 
     @Test func debianDesktopOnAppleVirtualizationTakesSecureBootAgain() throws {

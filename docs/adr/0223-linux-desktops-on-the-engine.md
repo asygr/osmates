@@ -155,3 +155,6 @@ date: 2026-12-04
   The pages cost a start of Debian 13 Desktop about 0.4 s, 7.5 s where it took 7.1 s on the same Mac, and a few
   percent of work on the guest's processors. A desktop on Linux 7.2 or later, as Omarchy's 7.3, keeps the Mac's 16 KiB
   pages and pays none of it (ADR-0193 point 7).
+- The first consequence is amended on 2026-12-18 by ADR-0204's amendment of that date: Linux from an ISO starts with
+  3D on too, on the engine, and with it off on Apple Virtualization, where a system installed by hand has no agent to
+  give a 3D run its keys.

@@ -86,6 +86,7 @@ extension MachineLibraryTests {
         #expect(await store.seeds[machine.id] == nil)
         // On the engine, its default, the bundle keeps EDK2, and the OSMATES disc is a second drive (ADR-0223).
         #expect(machine.engine == .hypervisor)
+        #expect(machine.acceleratedGraphics == true, "a desktop installed by hand draws on the Mac's GPU")
         #expect(await images.requests == [FirmwarePackage.edk2.id])
         #expect(await store.stagedFirmware[machine.id] != nil)
         let bundle = store.bundle(for: machine.id)
@@ -162,6 +163,7 @@ extension MachineLibraryTests {
 
         let copy = store.bundle(for: machine.id).copiedDisc(named: Self.external.lastPathComponent)
         #expect(machine.disc == copy && machine.engine == .virtualization)
+        #expect(machine.acceleratedGraphics == nil, "its installer has no agent to take keys with 3D on")
         #expect(machine.source?.location == Self.external.lastPathComponent)
         #expect(await store.received[copy] == Data("ISO".utf8), "the copy joins the library with the bundle")
         #expect(library.copiedDisc(in: library.spec(for: machine)) == copy)

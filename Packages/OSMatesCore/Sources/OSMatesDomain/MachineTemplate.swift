@@ -185,7 +185,11 @@ public struct MachineTemplate: Codable, Hashable, Sendable, Identifiable {
         var template = self
         template.engine = engine
         template.sound = engine.takesSound(system) || (sound && isDesktop)
-        template.acceleratedGraphics = acceleratedGraphics && engine.has(.acceleratedGraphics, for: system)
+        // A 3D run on Apple Virtualization takes keys and the pointer from the guest agent, which a system installed by
+        // hand lacks until the person types its command (ADR-0175, ADR-0204).
+        template.acceleratedGraphics =
+            acceleratedGraphics && engine.has(.acceleratedGraphics, for: system)
+            && !(engine == .virtualization && source == .installerDisc)
         if let display, (try? display.validate(engine: engine, system: system)) == nil {
             template.display = DisplaySpec(width: display.width, height: display.height)
         }
@@ -438,15 +442,16 @@ public struct MachineTemplate: Codable, Hashable, Sendable, Identifiable {
     public static let linuxISOID = "linux-iso"
 
     // Any arm64 ISO the person installs by hand in the window, with Debian 13 Desktop's display; most such installs are
-    // desktops, so it has their defaults, the engine among them. Nothing is downloaded or copied: the ISO stays where
-    // it is (ADR-0204, ADR-0223).
+    // desktops, so it has their defaults, the engine and 3D among them. Nothing is downloaded or copied: the ISO stays
+    // where it is (ADR-0204, ADR-0223).
     public static let linuxISO = MachineTemplate(
         id: linuxISOID, title: "Linux from an ISO", system: .linux, engine: .hypervisor, source: .installerDisc,
         defaults: MachineResources(cpuCount: 4, memorySize: 8 << 30, diskSize: 64 << 30),
         minimums: MachineResources(
             cpuCount: MachineRequirements.linux.cpuCount, memorySize: MachineRequirements.linux.memorySize,
             diskSize: MachineConfiguration.minimumDiskSize),
-        display: DisplaySpec(width: 1280, height: 800), downloadSize: 0, unpackedSize: 0, installedSize: 8 << 30)
+        display: DisplaySpec(width: 1280, height: 800), downloadSize: 0, unpackedSize: 0, installedSize: 8 << 30,
+        acceleratedGraphics: true)
 
     // A Retina window of 1440 x 900 points at 160 pixels per inch; the restore image says the minimums (ADR-0048).
     public static let macOS = MachineTemplate(
