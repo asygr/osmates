@@ -296,8 +296,9 @@ macOS would not launch a build that claims one without the profile.
 `Contents/Helpers/osmatesd`, the program the LaunchAgents of builds before osmatesd's bundle name, must be the
 launcher `OSMatesDaemonLauncher` builds: signed as `com.osmates.OSMates.Daemon`, which launchd requires of those jobs,
 `arm64e` alone, loading the system's libraries alone, and claiming Enhanced Security's entitlements and nothing else,
-since no profile goes with it. The export maps the bundle ID to osmatesd's profile, so a release whose launcher came out
-with the profile's entitlements stops here.
+since no profile goes with it. It has no Info.plist: the export gives `com.osmates.OSMates.Daemon`'s profile to every
+program whose Info.plist names that bundle ID, and refuses one outside a bundle with `does not support provisioning
+profiles`. Its target passes the identifier to codesign in `OTHER_CODE_SIGN_FLAGS`, and the export keeps it.
 
 The official app must embed the installed `OSMates Developer ID` profile and claim exactly
 `webcredentials:account.tablepro.app`, `applinks:account.tablepro.app` and `applinks:osmates.com` in

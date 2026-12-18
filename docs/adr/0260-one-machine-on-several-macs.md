@@ -668,6 +668,11 @@ date: 2026-12-17
       - It is signed as osmatesd, with identifier `com.osmates.OSMates.Daemon`, the hardened runtime and arm64e alone,
         and claims Enhanced Security's entitlements and nothing else: no profile goes with a program outside a bundle,
         and macOS refuses one that claims the group without it.
+      - It has no Info.plist. The export gives `com.osmates.OSMates.Daemon`'s profile to every program whose Info.plist
+        names that bundle ID, and refuses one outside a bundle. Its target passes the identifier to codesign with
+        `--identifier`, as
+        [Creating distribution-signed code for macOS](https://developer.apple.com/documentation/xcode/creating-distribution-signed-code-for-the-mac)
+        signs code outside a bundle, and the export keeps a program's identifier.
       - Not a symbolic link: macOS finds the profile that authorizes osmatesd's group from the bundle its program runs
         in, and a launch through a link leaves which bundle that is to the path launchd used. The `execv` runs the
         program by its path inside the bundle.

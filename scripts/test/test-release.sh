@@ -534,6 +534,19 @@ grep -q 'OSMATES_WORKER_PROFILE="$WORKER_PROFILE"' "$SCRIPTS/../release/release.
 [[ "$(plutil -extract provisioningProfiles json -o - "$ROOT/Configs/ExportOptions.plist" | jq -cS .)" == \
     "{\"com.osmates.OSMates.Daemon\":\"$daemon_profile\",\"com.osmates.OSMates.Worker\":\"$worker_profile\"}" ]] ||
     fail "ExportOptions.plist does not map the worker alone to $worker_profile and osmatesd alone to $daemon_profile"
+# The export gives osmatesd's profile to each program whose Info.plist names its bundle ID, and refuses one outside a
+# bundle, so osmatesd's launcher embeds none and gets osmatesd's identifier from codesign's flag, which the export keeps
+# (ADR-0260 point 21).
+[[ "$(awk '/buildSettings = \{/ { block = "" } { block = block $0 "\n" } /name = (Debug|Release);/ {
+    if (block ~ /CODE_SIGN_ENTITLEMENTS = OSMatesDaemonLauncher\/OSMatesDaemonLauncher\.entitlements;/) {
+        if (block ~ /PRODUCT_BUNDLE_IDENTIFIER = com\.osmates\.OSMates\.Daemon;/ &&
+            block ~ /OTHER_CODE_SIGN_FLAGS = "--identifier \$\(PRODUCT_BUNDLE_IDENTIFIER\)";/ &&
+            block !~ /INFOPLIST/) print "launcher"
+        else print "other"
+    }
+}' "$ROOT/OSMates.xcodeproj/project.pbxproj" | tr '\n' ' ')" == "launcher launcher " ]] ||
+    fail "the project does not sign osmatesd's launcher, in both configurations, as com.osmates.OSMates.Daemon with" \
+        "--identifier and without an Info.plist"
 
 # The official file must hold the domains release.sh checks in the signature.
 official_entitlements="$(sed -n 's/^APP_ENTITLEMENTS=//p' "$SCRIPTS/../release/release.sh")"
