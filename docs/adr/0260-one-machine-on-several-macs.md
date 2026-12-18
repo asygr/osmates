@@ -636,10 +636,11 @@ date: 2026-12-17
     - **The wrapper:** `Contents/Helpers/osmatesd.app`, its program `Contents/MacOS/osmatesd`, its bundle ID
       `com.osmates.OSMates.Daemon`, the signing identifier osmatesd has today, so the requirement each XPC peer makes
       of it stays.
-    - **The App ID** `com.osmates.OSMates.Daemon` has Enhanced Security, and its Developer ID profile is
+    - **The App ID** `com.osmates.OSMates.Daemon` has the Virtualization and Enhanced Security capabilities, as Xcode
+      refuses a profile without the entitlements of each that osmatesd claims, and its Developer ID profile is
       `OSMates Daemon Developer ID`. osmatesd claims `keychain-access-groups` with its own group alone, and no iCloud
-      entitlement. TN3137 says a provisioning profile must authorize the group. The App ID needs no capability for it:
-      every profile of an explicit App ID allows `D7HJ5TFYCU.*`, which covers it (TN3125).
+      entitlement. TN3137 says a provisioning profile must authorize the group. The group needs no capability: every
+      profile of an explicit App ID allows `D7HJ5TFYCU.*`, which covers it (TN3125).
     - **Its paths:**
       - The BundleProgram of `com.osmates.OSMates.Daemon` and `com.osmates.OSMates.Login` becomes
         `Contents/Helpers/osmatesd.app/Contents/MacOS/osmatesd` (ADR-0093 point 4, ADR-0123 point 3), and its rpath
@@ -682,11 +683,12 @@ date: 2026-12-17
         from updating to the release without it.
     - **Releases:** every release `make release` builds embeds the profile, on either channel. Before building, it stops
       unless exactly one installed profile has that name and it is a Developer ID profile of team D7HJ5TFYCU for that
-      App ID, not expired, allowing Enhanced Security's entitlements and the access group, with the certificate of the
-      keychain's Developer ID Application identity. After the export it stops unless osmatesd embeds it and claims the
-      group. No bundle other than the app, the worker and osmatesd carries a profile. The release job installs it from
-      the secret `DAEMON_PROVISIONING_PROFILE` ([ADR-0230](0230-releases-built-and-hosted-on-github.md) point 3), beside
-      the two profiles of [ADR-0083](0083-notarized-releases-and-sparkle-updates.md) point 8.
+      App ID, not expired, allowing Enhanced Security's entitlements, `com.apple.security.virtualization` and the
+      access group, with the certificate of the keychain's Developer ID Application identity. After the export it stops
+      unless osmatesd embeds it and claims the group. No bundle other than the app, the worker and osmatesd carries a
+      profile. The release job installs it from the secret `DAEMON_PROVISIONING_PROFILE`
+      ([ADR-0230](0230-releases-built-and-hosted-on-github.md) point 3), beside the two profiles of
+      [ADR-0083](0083-notarized-releases-and-sparkle-updates.md) point 8.
     - **Debug builds and builds from source** carry no entitlement that needs a profile, as macOS refuses to launch them
       otherwise, and keep software keys (point 15).
     - **The Secure Enclave.** Measurement 10 records whether osmatesd makes and uses a Secure Enclave key from its

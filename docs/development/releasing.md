@@ -376,22 +376,24 @@ What they hold, and the same credentials on a Mac that runs `make release`:
   `xcrun notarytool store-credentials osmates-notary --key AuthKey_<id>.p8 --key-id <id> --issuer <issuer>`.
 - The worker's Developer ID provisioning profile `OSMates Worker Developer ID`, which authorizes its USB entitlement
   ([ADR-0191](../adr/0191-usb-devices-of-the-mac-in-virtualization-machines.md)). Make it on the developer portal's
-  Profiles page as a Developer ID profile for the App ID `com.osmates.OSMates.Worker`, with its USB accessory and
-  Enhanced Security capabilities and the Developer ID Application certificate of the `.p12`. The release stops when it
-  is missing, expired or for another team, App ID or certificate, when it lacks the entitlement or Enhanced
-  Security's, which Xcode asks of a profile for a target that claims them, or when two installed profiles have the name.
+  Profiles page as a Developer ID profile for the App ID `com.osmates.OSMates.Worker`, with its USB accessory,
+  Virtualization and Enhanced Security capabilities and the Developer ID Application certificate of the `.p12`. The
+  release stops when it is missing, expired or for another team, App ID or certificate, when it lacks the USB
+  entitlement, `com.apple.security.virtualization` or Enhanced Security's, which Xcode asks of a profile for a target
+  that claims them, or when two installed profiles have the name.
 - `osmatesd`'s Developer ID provisioning profile `OSMates Daemon Developer ID`, which authorizes its keychain access
   group ([ADR-0260](../adr/0260-one-machine-on-several-macs.md) point 21). On the developer portal's Identifiers page,
-  register the explicit App ID `com.osmates.OSMates.Daemon` with the Enhanced Security capability, then make the profile
-  the same way for it. The App ID editor has no Keychain Sharing capability: every profile of an explicit App ID allows
-  `D7HJ5TFYCU.*` in `keychain-access-groups`. Every release checks it as it checks the worker's, with
-  `D7HJ5TFYCU.com.osmates.OSMates.Daemon` in `keychain-access-groups` in place of the USB entitlement.
+  register the explicit App ID `com.osmates.OSMates.Daemon` with the Virtualization and Enhanced Security capabilities,
+  then make the profile the same way for it. The group needs no capability, and the App ID editor has no Keychain
+  Sharing one: every profile of an explicit App ID allows `D7HJ5TFYCU.*` in `keychain-access-groups`. Every release
+  checks it as it checks the worker's, with `D7HJ5TFYCU.com.osmates.OSMates.Daemon` in `keychain-access-groups` in place
+  of the USB entitlement.
 - The official app's Developer ID provisioning profile `OSMates Developer ID`, which authorizes its associated domains
   ([ADR-0212](../adr/0212-account-sign-in-and-entitlements.md)). Make it the same way for the App ID
   `com.osmates.OSMates`, with its Associated Domains and Enhanced Security capabilities. The release checks it as it
-  checks the worker's, with the domains in place of the USB entitlement. On a Mac, the three profiles are in
-  `~/Library/Developer/Xcode/UserData/Provisioning Profiles`, which the job fills from the three secrets. Keep them out
-  of the repository.
+  checks the worker's, with the domains in place of the USB and Virtualization entitlements. On a Mac, the three
+  profiles are in `~/Library/Developer/Xcode/UserData/Provisioning Profiles`, which the job fills from the three
+  secrets. Keep them out of the repository.
 - Sparkle's EdDSA key, whose public key `scripts/release/release.sh` holds and passes to the release's archive alone.
   On a Mac it is in the login keychain under the account `osmates`; Sparkle's tools are in
   `.build/xcode/SourcePackages/artifacts/sparkle/Sparkle/bin` after a build, where `generate_keys --account osmates -p`

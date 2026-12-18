@@ -733,6 +733,7 @@ SIGNER_SHA1="$(shasum -a 1 "$WORK/signer.cer" | cut -d ' ' -f 1 | tr '[:lower:]'
 mkdir -p "$WORK/profiles"
 # Enhanced Security's entitlements as the developer portal writes them in a profile of an App ID with the capability.
 portal_secure="$(step "" "" security_value | jq -c 'map_values(if type == "string" then "*" else . end)')"
+portal_virtualization='{"com.apple.security.virtualization": true}'
 # profile <name> <uuid> [one plutil edit]
 profile() {
     local name="$1" uuid="$2" plist="$WORK/profile.plist"
@@ -752,6 +753,8 @@ profile() {
         <true/>
         <key>com.apple.developer.team-identifier</key>
         <string>D7HJ5TFYCU</string>
+        <key>com.apple.security.virtualization</key>
+        <true/>
     </dict>
     <key>ExpirationDate</key>
     <date>2099-01-01T00:00:00Z</date>
@@ -793,12 +796,13 @@ WORKER_UUID=11111111-1111-4111-8111-111111111111
 WORKER_ID=com.osmates.OSMates.Worker
 DAEMON_UUID=66666666-6666-4666-8666-666666666666
 DAEMON_ID=com.osmates.OSMates.Daemon
-# daemon_profile_for <App ID> [the keychain access groups the profile allows, JSON] [Enhanced Security's entitlements]
+daemon_capabilities="$(jq -c --argjson secure "$portal_secure" '. + $secure' <<<"$portal_virtualization")"
+# daemon_profile_for <App ID> [the keychain access groups the profile allows, JSON] [its capabilities' entitlements]
 daemon_profile_for() {
     profile "$daemon_profile" "$DAEMON_UUID" -replace Entitlements -json "$(jq -cn --arg id "D7HJ5TFYCU.$1" \
-        --argjson groups "${2:-null}" --argjson secure "${3:-$portal_secure}" \
+        --argjson groups "${2:-null}" --argjson capabilities "${3:-$daemon_capabilities}" \
         '{"com.apple.application-identifier": $id}
-        + if $groups == null then {} else {"keychain-access-groups": $groups} end + $secure')"
+        + if $groups == null then {} else {"keychain-access-groups": $groups} end + $capabilities')"
 }
 # The portal gives every profile of an explicit App ID the team's wildcard group.
 daemon_profile_for "$DAEMON_ID" '["D7HJ5TFYCU.*"]'
@@ -823,11 +827,12 @@ expect_profile() {
     refuses "$WORKER_UUID.provisionprofile $reason" "" beta profile_preflight
 }
 expect_profile "is not a Developer ID profile" -remove ProvisionsAllDevices
-# entitlements <App ID> [the USB entitlement's value], with Enhanced Security's
+# entitlements <App ID> [the USB entitlement's value], with Virtualization's and Enhanced Security's
 entitlements() {
-    jq -cn --arg id "$1" --argjson usb "${2:-null}" --argjson secure "$portal_secure" \
-        '{"com.apple.application-identifier": $id}
-        + if $usb == null then {} else {"com.apple.developer.accessory-access.usb": $usb} end + $secure'
+    jq -cn --arg id "$1" --argjson usb "${2:-null}" --argjson virtualization "$portal_virtualization" \
+        --argjson secure "$portal_secure" '{"com.apple.application-identifier": $id}
+        + if $usb == null then {} else {"com.apple.developer.accessory-access.usb": $usb} end + $virtualization
+        + $secure'
 }
 expect_profile "is not team D7HJ5TFYCU's" -replace TeamIdentifier -json '["ABCDE12345"]'
 expect_profile "is not for the App ID $WORKER_ID" -replace Entitlements -json \
@@ -840,9 +845,15 @@ expect_profile "lacks com.apple.developer.accessory-access.usb" -replace Entitle
     "$(entitlements "D7HJ5TFYCU.$WORKER_ID" false)"
 expect_profile "lacks com.apple.developer.accessory-access.usb" -replace Entitlements -json \
     "$(entitlements "D7HJ5TFYCU.$WORKER_ID" '"*"')"
+# The App ID without Virtualization, which Xcode refuses for the worker's entitlements.
+expect_profile "lacks com.apple.security.virtualization" -replace Entitlements -json \
+    "$(entitlements "D7HJ5TFYCU.$WORKER_ID" true | jq -c 'del(.["com.apple.security.virtualization"])')"
+refuses "for the App ID $WORKER_ID, with its USB accessory, Virtualization and Enhanced Security capabilities" "" \
+    beta profile_preflight
 expect_profile "lacks com.apple.security.hardened-process com.apple.security.hardened-process.checked-allocations" \
-    -replace Entitlements -json "$(jq -cn --arg id "D7HJ5TFYCU.$WORKER_ID" \
-        '{"com.apple.application-identifier": $id, "com.apple.developer.accessory-access.usb": true}')"
+    -replace Entitlements -json "$(jq -cn --arg id "D7HJ5TFYCU.$WORKER_ID" --argjson virtualization \
+        "$portal_virtualization" '{"com.apple.application-identifier": $id,
+        "com.apple.developer.accessory-access.usb": true} + $virtualization')"
 expect_profile "lacks com.apple.security.hardened-process.enhanced-security-version-string" \
     -replace Entitlements -json "$(entitlements "D7HJ5TFYCU.$WORKER_ID" true |
         jq -c '.["com.apple.security.hardened-process.enhanced-security-version-string"] = "1"')"
@@ -860,8 +871,8 @@ refuses "osmatesd's provisioning profile (no profile in $WORK/profiles is named 
     profile_preflight
 refuses "make a Developer ID profile named OSMates Daemon Developer ID for the App ID $DAEMON_ID" "" beta \
     profile_preflight
-refuses "for the App ID $DAEMON_ID, with its Enhanced Security capability and the Developer ID Application" "" beta \
-    profile_preflight
+refuses "for the App ID $DAEMON_ID, with its Virtualization and Enhanced Security capabilities and the Developer ID" \
+    "" beta profile_preflight
 daemon_profile_for "$DAEMON_ID" '["D7HJ5TFYCU.*"]'
 takes "" beta profile_preflight
 daemon_profile_for "$DAEMON_ID" '["D7HJ5TFYCU.com.osmates.OSMates.Daemon", "com.apple.token"]'
@@ -875,8 +886,13 @@ daemon_profile_for "$DAEMON_ID"
 refuses "$DAEMON_UUID.provisionprofile lacks keychain-access-groups" "" beta profile_preflight
 daemon_profile_for "$WORKER_ID" '["D7HJ5TFYCU.*"]'
 refuses "$DAEMON_UUID.provisionprofile is not for the App ID $DAEMON_ID" "" beta profile_preflight
-daemon_profile_for "$DAEMON_ID" '["D7HJ5TFYCU.*"]' '{}'
+daemon_profile_for "$DAEMON_ID" '["D7HJ5TFYCU.*"]' "$portal_virtualization"
 refuses "$DAEMON_UUID.provisionprofile lacks com.apple.security.hardened-process" "" beta profile_preflight
+# The App ID with Enhanced Security alone, which Xcode refuses for osmatesd's entitlements.
+daemon_profile_for "$DAEMON_ID" '["D7HJ5TFYCU.*"]' "$portal_secure"
+refuses "$DAEMON_UUID.provisionprofile lacks com.apple.security.virtualization" "" beta profile_preflight
+refuses "for the App ID $DAEMON_ID, with its Virtualization and Enhanced Security capabilities" "" beta \
+    profile_preflight
 daemon_profile_for "$DAEMON_ID" '["D7HJ5TFYCU.*"]'
 takes "" beta profile_preflight
 

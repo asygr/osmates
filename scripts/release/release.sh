@@ -29,6 +29,7 @@ SPARKLE_PUBLIC_ED_KEY=7aqOmDERrZqATEAhDdw0Y4jaxlfOCNY+agqU/E28h1E=
 WORKER_PROFILE="OSMates Worker Developer ID"
 WORKER_ID=com.osmates.OSMates.Worker
 USB_ENTITLEMENT=com.apple.developer.accessory-access.usb
+VIRTUALIZATION_ENTITLEMENT=com.apple.security.virtualization
 # osmatesd's keychain access group needs a profile, which only a bundle embeds, so osmatesd is an app of its own with
 # its own group alone and no iCloud entitlement (ADR-0260 point 21).
 DAEMON_PROFILE="OSMates Daemon Developer ID"
@@ -195,9 +196,10 @@ profile_has_identity() {
     return 1
 }
 
-# Xcode refuses a profile without Enhanced Security's entitlements for a target that claims them.
+# missing_profile <whose> <name> <App ID> <what it must allow beside Enhanced Security's, JSON> <capabilities>:
+# Xcode refuses a profile that lacks an entitlement of a capability its target claims.
 missing_profile() {
-    local whose="$1" name="$2" id="$3" entitlement="$4" value="$5" capabilities="$6" file profile expires lacking
+    local whose="$1" name="$2" id="$3" entitlements="$4" capabilities="$5" file profile expires lacking
     local problem=""
     find_profiles "$name"
     if [[ ${#FOUND_PROFILES[@]} -eq 0 ]]; then
@@ -216,8 +218,8 @@ missing_profile() {
             problem="$file is not for the App ID $id"
         elif [[ ! "$expires" > "$(date -u +%Y-%m-%dT%H:%M:%SZ)" ]]; then
             problem="$file expired on ${expires:-no date}"
-        elif ! lacking="$(unauthorized "$profile" "$(jq -cn --arg key "$entitlement" --argjson value "$value" \
-            --argjson secure "$ENHANCED_SECURITY" '{($key): $value} + $secure')")"; then
+        elif ! lacking="$(unauthorized "$profile" "$(jq -cn --argjson want "$entitlements" \
+            --argjson secure "$ENHANCED_SECURITY" '$want + $secure')")"; then
             problem="$file has entitlements jq cannot read"
         elif [[ -n "$lacking" ]]; then
             problem="$file lacks $(tr '\n' ' ' <<<"$lacking" | sed 's/ $//')"
@@ -233,13 +235,16 @@ missing_profile() {
 }
 
 missing_profiles() {
-    missing_profile "the worker's" "$WORKER_PROFILE" "$WORKER_ID" "$USB_ENTITLEMENT" true \
-        "USB accessory and Enhanced Security capabilities"
-    # The App ID editor has no Keychain Sharing switch: a profile of an explicit App ID allows "D7HJ5TFYCU.*".
-    missing_profile "osmatesd's" "$DAEMON_PROFILE" "$DAEMON_ID" "$GROUPS_ENTITLEMENT" "$DAEMON_GROUPS" \
-        "Enhanced Security capability"
+    missing_profile "the worker's" "$WORKER_PROFILE" "$WORKER_ID" \
+        "{\"$USB_ENTITLEMENT\": true, \"$VIRTUALIZATION_ENTITLEMENT\": true}" \
+        "USB accessory, Virtualization and Enhanced Security capabilities"
+    # The App ID editor has no Keychain Sharing capability, and the group needs none: a profile of an explicit App ID
+    # allows "D7HJ5TFYCU.*" (TN3125).
+    missing_profile "osmatesd's" "$DAEMON_PROFILE" "$DAEMON_ID" \
+        "{\"$GROUPS_ENTITLEMENT\": $DAEMON_GROUPS, \"$VIRTUALIZATION_ENTITLEMENT\": true}" \
+        "Virtualization and Enhanced Security capabilities"
     if official_app; then
-        missing_profile "the official app's" "$APP_PROFILE" "$APP_ID" "$DOMAINS_ENTITLEMENT" "$APP_DOMAINS" \
+        missing_profile "the official app's" "$APP_PROFILE" "$APP_ID" "{\"$DOMAINS_ENTITLEMENT\": $APP_DOMAINS}" \
             "Associated Domains and Enhanced Security capabilities"
     fi
 }
