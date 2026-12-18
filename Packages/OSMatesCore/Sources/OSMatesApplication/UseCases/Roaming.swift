@@ -251,8 +251,27 @@ public actor Roaming: RoamingService {
 
     private func removeStore(_ name: String) async throws -> RoamingReply {
         var recorded = try stores()
-        guard recorded.contains(where: { $0.name == name }) else { throw ServiceError.roaming(.unknownStore(name)) }
+        guard let state = recorded.first(where: { $0.name == name }) else {
+            throw ServiceError.roaming(.unknownStore(name))
+        }
         try await editions.require(.machineRoaming, .remove)
+        // Without its record a machine here, or one whose enable or last write didn't end, would start nowhere.
+        let me = try keys().deviceID.hexText
+        var here: [String] = []
+        for record in state.machines
+        where (record.pointer?.mac == me && record.pointer?.written == true) || record.enabling
+            || !record.unresolved.isEmpty
+        {
+            if let bundle = await bundles?.machine(roamingID: record.roamingID),
+                bundle.configuration.roaming?.store == name
+            {
+                here.append(bundle.name)
+            }
+        }
+        guard here.isEmpty else {
+            throw ServiceError.invalidInput(
+                "Park or disable \(here.sorted().joined(separator: ", ")) before removing \(name) from this Mac.")
+        }
         try credentials.removeCredential(store: name)
         for machine in recorded.first(where: { $0.name == name })?.machines ?? [] {
             try? chunkCache?.discardAll(of: machine.roamingID)
@@ -460,6 +479,9 @@ public actor Roaming: RoamingService {
     private func join(_ name: String, recoveryKey: Data?) async throws -> RoamingJoin {
         try await editions.require(.machineRoaming, .add)
         var session = try await open(name)
+        if case .rosterReplaced(_, let number)? = try await refresh(&session, forChange: false) {
+            try await rejoin(&session, from: number)
+        }
         if let recoveryKey {
             guard let recovery = RecoveryKey(recoveryKey) else {
                 throw ServiceError.roaming(.recoveryKeyInvalid(store: name))
@@ -492,7 +514,6 @@ public actor Roaming: RoamingService {
             await followRecovery(session.state, me: me.device, chosenHere: true)
             return .joined(RoamingRosterChange(store: name, roster: roster.number, resealing: resealing))
         }
-        _ = try await refresh(&session, forChange: false)
         let chain = try session.chain()
         if chain.newest.mac(session.keys.deviceID.hexText) != nil {
             return .joined(
@@ -518,6 +539,19 @@ public actor Roaming: RoamingService {
                 device: request.mac.device, name: macName, fingerprint: try session.fingerprint(of: request.mac),
                 keyKind: request.mac.keyKind),
             storeFingerprint: chain.fingerprint)
+    }
+
+    // Joining again after a replaced roster takes the store's rosters from that one on, as a new Mac's join pins
+    // them, once the person compared the store's Macs. This Mac's records of its machines stay (ADR-0260 point 7).
+    private func rejoin(_ session: inout Session, from number: UInt64) async throws {
+        let name = session.state.name
+        guard number > 1 else {
+            throw ServiceError.roaming(.storeDamaged(store: name, reason: "another roster 1 took this store's place"))
+        }
+        session.state.rosters = Array(session.state.rosters.prefix(Int(number - 1)))
+        session.state.noted = []
+        try save(session.state)
+        _ = try await refresh(&session, forChange: false)
     }
 
     // A roster that names the new recovery recipient, signed by this Mac and the new key, and every key protector of

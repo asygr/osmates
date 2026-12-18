@@ -558,6 +558,53 @@ import Testing
         #expect(a.library.machine(id)?.configuration.roaming != nil)
     }
 
+    // Without the store's records a machine here would start nowhere: removing the store waits for its park
+    // (ADR-0260 point 22).
+    @Test func aStoreWithAMachineHereIsRemovedOnlyOnceItIsParked() async throws {
+        let a = Mac("Studio")
+        let fake = try await Self.store(a)
+        Self.linux("box", on: a, chunks: [1])
+        _ = try await a.enable("box")
+        await a.roaming.historiesEnded()
+
+        await #expect(throws: ServiceError.invalidInput("Park or disable box before removing home from this Mac.")) {
+            try await a.roaming.roaming(.removeStore("home"))
+        }
+
+        #expect(try await a.status().map(\.place) == [.thisMac])
+        _ = try await a.park("box")
+        _ = try await a.roaming.roaming(.removeStore("home"))
+        #expect(a.records.all.isEmpty)
+        #expect(fake.keys.contains { $0.hasSuffix("/pointer.json") }, "the machine stays in the store")
+    }
+
+    // A Mac that joins again after a replaced roster takes the store's rosters, and goes on with the machines it has
+    // (ADR-0260 point 7).
+    @Test func aMacThatJoinsAgainAfterAReplacedRosterKeepsItsMachines() async throws {
+        let a = Mac("Studio")
+        let b = Mac("Air")
+        let fake = try await Self.store(a, b)
+        let id = Self.linux("box", on: b, chunks: [1])
+        let roamingID = try await b.enable("box").roamingID
+        await b.roaming.historiesEnded()
+        let chain = try RoamingTests.chain(fake)
+        let one = try #require(chain.roster(1))
+        let fork = try Roster.sign(
+            Roster.Content(
+                store: one.store, number: 2, previous: one.sha256, recovery: one.recovery, macs: chain.newest.macs,
+                names: [:]),
+            by: [try a.device.signingKey])
+        fake.put(fork.bytes, at: RoamingTests.key("rosters/2.json"))
+        let replaced = RoamingProblem.rosterReplaced(store: "home", number: 2)
+        #expect(await Self.problem { try await b.checkpoint("box") } == replaced)
+
+        _ = try await b.join()
+
+        b.library.change(id) { $0.disks["disk.img"] = Self.disk([2]) }
+        #expect(try await b.checkpoint("box").sequence == 2)
+        #expect(try Self.pointer(fake, roamingID).mac == (try b.me))
+    }
+
     @Test func anEnableThatStoppedIsDisabledOnItsMac() async throws {
         let a = Mac("Studio")
         let fake = try await Self.store(a)

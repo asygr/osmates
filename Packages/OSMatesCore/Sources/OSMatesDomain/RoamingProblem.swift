@@ -146,7 +146,9 @@ public enum RoamingProblem: Error, Codable, Hashable, Sendable, CustomStringConv
             Explanation(
                 problem: "Roster \(number) of \(host: store) isn't the one this Mac verified. Someone with the store's "
                     + "credential deleted it, and a Mac of the store or its recovery key signed another in its place.",
-                suggestion: "Compare the store's Macs on each of them, and remove any you don't know.", kind: .failed)
+                suggestion:
+                    "Compare the store's Macs on each of them and remove any you don't know, then join the store again "
+                    + "on this Mac.", kind: .failed)
         case .rosterTooNew(let store, let number):
             Explanation(
                 problem: "Roster \(number) of \(host: store) is in a format a newer OSMates writes.",
