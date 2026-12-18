@@ -335,6 +335,27 @@ import Testing
         #expect(b.chunks.objects(of: roamingID).isEmpty)
     }
 
+    // A fork's bundle names this Mac, and its prefetch fetches what moving back takes (ADR-0260 point 8).
+    @Test func aForkPrefetchesTheCheckpointItWouldMoveBackTo() async throws {
+        let a = Mac("Studio")
+        let b = Mac("Air")
+        let fake = try await Self.store(a, b)
+        let id = Self.linux("box", on: a, chunks: [1])
+        let roamingID = try await a.enable("box").roamingID
+        await a.roaming.historiesEnded()
+        _ = try await b.moveHere(roamingID, force: RoamingPointer.Force(mac: try a.me, sequence: 1))
+        await b.roaming.historiesEnded()
+        b.library.change(id) { $0.disks["disk.img"] = Self.disk([2]) }
+        _ = try await b.checkpoint("box")
+        _ = await Self.problem { try await a.checkpoint("box") }
+
+        let prefetched = try await a.prefetch("box")
+
+        #expect(prefetched.place == .fork && prefetched.prefetched != nil)
+        #expect(a.chunks.objects(of: roamingID).count == 1)
+        #expect(try Self.pointer(fake, roamingID).mac == (try b.me), "a prefetch writes nothing")
+    }
+
     // Only what differs from the checkpoint this Mac last had, and only the newest checkpoint's.
     @Test func aPrefetchTakesWhatThisMacsCopyLacks() async throws {
         let a = Mac("Studio")
@@ -511,6 +532,30 @@ import Testing
 
         #expect(refused == .parked(machine: "box"))
         #expect(fake.object(at: Self.pointerKey(roamingID)) == nil)
+    }
+
+    // A fork whose bundle still names it learned of the forced move: a pointer gone since is the store's damage. Its
+    // enable makes no pointer, and its disable deletes nothing of the machine the other Mac runs (ADR-0260 point 6).
+    @Test func aForkNeitherMakesALostPointerAgainNorDeletesTheMachine() async throws {
+        let a = Mac("Studio")
+        let b = Mac("Air")
+        let fake = try await Self.store(a, b)
+        let id = Self.linux("box", on: a, chunks: [1])
+        let roamingID = try await a.enable("box").roamingID
+        await a.roaming.historiesEnded()
+        _ = try await b.moveHere(roamingID, force: RoamingPointer.Force(mac: try a.me, sequence: 1))
+        await b.roaming.historiesEnded()
+        let movedAway = RoamingProblem.movedAway(store: "home", machine: "box", to: "Air")
+        #expect(await Self.problem { try await a.checkpoint("box") } == movedAway)
+        let kept = fake.keys.filter { $0.contains("/machines/\(roamingID)/") && !$0.hasSuffix("/pointer.json") }
+        fake.delete(at: Self.pointerKey(roamingID))
+
+        #expect(await Self.problem { try await a.enable("box") } == .parked(machine: "box"))
+        #expect(await Self.problem { try await a.machine(.disable(machine: "box")) } == .parked(machine: "box"))
+
+        #expect(fake.object(at: Self.pointerKey(roamingID)) == nil)
+        #expect(fake.keys.filter { $0.contains("/machines/\(roamingID)/") } == kept)
+        #expect(a.library.machine(id)?.configuration.roaming != nil)
     }
 
     @Test func anEnableThatStoppedIsDisabledOnItsMac() async throws {

@@ -72,8 +72,9 @@ extension Roaming {
                 }
                 try ended(&context)
                 return try await status(of: context, bundle: try await library.machine(named: name))
-            // Only the machine's Mac, or the one whose enable didn't end: a copy of the bundle stays parked.
-            case .missing where roaming.mac == me || context.record.enabling:
+            // Only the Mac whose newest kept pointer is its own write naming it, or the one whose enable didn't end:
+            // a copy of the bundle, or a fork that learned of a forced move, stays parked.
+            case .missing where context.isMachinesMac || context.record.enabling:
                 break
             case .missing:
                 throw ServiceError.roaming(.parked(machine: machine.name))
@@ -1067,7 +1068,8 @@ extension Roaming {
         holding.insert(roaming.roamingID)
         defer { holding.remove(roaming.roamingID) }
         var context = try await context(roaming.store, roamingID: roaming.roamingID, name: bundle.name)
-        guard roaming.mac == context.me || context.record.enabling else {
+        // A fork's bundle names this Mac too: only its newest kept pointer tells it the machine went.
+        guard context.isMachinesMac || context.record.enabling else {
             throw ServiceError.roaming(.parked(machine: bundle.name))
         }
         await endHistory(roaming.roamingID)

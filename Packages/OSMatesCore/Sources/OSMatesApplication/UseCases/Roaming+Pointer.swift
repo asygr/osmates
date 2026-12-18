@@ -17,6 +17,8 @@ extension Roaming {
         var me: String { session.keys.deviceID.hexText }
         var pointerKey: String { RoamingObjectKey.pointer(roamingID) }
         var signer: RoamingSigner { RoamingSigner(session.keys) }
+        // The newest pointer this Mac kept is its own write and names it.
+        var isMachinesMac: Bool { record.pointer?.mac == me && record.pointer?.written == true }
     }
 
     enum PointerRead {
