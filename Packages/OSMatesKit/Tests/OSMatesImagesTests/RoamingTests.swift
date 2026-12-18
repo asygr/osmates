@@ -524,6 +524,52 @@ import Testing
         #expect(first.securityEvents.contains(.rosterDeleted))
     }
 
+    @Test func aForgedRosterServedAgainIsRecordedOnce() async throws {
+        let fake = FakeS3()
+        let first = Mac("Studio")
+        _ = try await Self.made(fake, by: first)
+        let one = try Self.chain(fake).newest
+        let outsider = try Roster.sign(
+            Roster.Content(
+                store: one.store, number: 2, previous: one.sha256,
+                recovery: RecoveryRecipient(try #require(RecoveryKey(RecoveryKey.makeSecret()))), macs: [], names: [:]),
+            by: [P256.Signing.PrivateKey()])
+        fake.put(outsider.bytes, at: Self.key("rosters/2.json"))
+        _ = try await first.devices()
+        fake.put(try Self.reserialized(outsider.bytes), at: Self.key("rosters/2.json"))
+
+        _ = try await first.devices()
+
+        #expect(first.securityEvents == [.rosterUnverified])
+    }
+
+    // A roster that doesn't verify is deleted only while it reads the same: another Mac's created since stays.
+    @Test func aRosterAnotherMacCreatedSinceTheReadStays() async throws {
+        let fake = FakeS3()
+        let first = Mac("Studio")
+        _ = try await Self.made(fake, by: first)
+        let second = Mac("Laptop")
+        try await Self.joined(second, fake, approvedBy: first)
+        let third = Mac("Mini")
+        _ = try await third.add(fake)
+        _ = try await third.join()
+        let two = try Self.chain(fake).newest
+        let theirs = try Roster.sign(
+            Roster.Content(
+                store: two.store, number: 3, previous: two.sha256, recovery: two.recovery, macs: two.macs, names: [:]),
+            by: [try second.device.signingKey])
+        let three = Self.key("rosters/3.json")
+        fake.put(Data("{}".utf8), at: three)
+        fake.before("GET", at: three) {
+            fake.before("GET", at: three) { fake.put(theirs.bytes, at: three) }
+        }
+
+        #expect(try await first.approve(third).roster == 4)
+
+        #expect(fake.object(at: three) == theirs.bytes)
+        #expect(!first.securityEvents.contains(.rosterDeleted))
+    }
+
     @Test func aRollbackIsRecordedOnceHoweverOftenTheMacsAreListed() async throws {
         let fake = FakeS3()
         let first = Mac("Studio")
@@ -654,6 +700,40 @@ import Testing
             try await second.approve(third)
         }
         #expect(fake.object(at: Self.key("rosters/2.json")) == fork.bytes, "nothing after it is deleted")
+    }
+
+    // A roster gone from the middle of the chain is a deletion, never its end: a Mac behind it changes nothing, and the
+    // next change on a Mac that holds it puts it back (ADR-0260 point 7).
+    @Test func aRosterDeletedInTheMiddleStopsTheMacsBehindItUntilAMacThatHoldsItPutsItBack() async throws {
+        let fake = FakeS3()
+        let first = Mac("Studio")
+        _ = try await Self.made(fake, by: first)
+        let second = Mac("Laptop")
+        try await Self.joined(second, fake, approvedBy: first)
+        for name in ["Mini", "Pro"] {
+            let other = Mac(name)
+            _ = try await other.add(fake)
+            _ = try await other.join()
+            _ = try await first.approve(other)
+        }
+        let fifth = Mac("Air")
+        _ = try await fifth.add(fake)
+        _ = try await fifth.join()
+        let three = try #require(fake.object(at: Self.key("rosters/3.json")))
+        fake.delete(at: Self.key("rosters/3.json"))
+
+        let listed = try await second.devices()
+
+        let missing = ServiceError.roaming(.rosterMissing(store: "home", number: 3))
+        #expect(listed.problem == missing.explanation)
+        #expect(listed.roster == 2)
+        await #expect(throws: missing) { try await second.approve(fifth) }
+        #expect(fake.object(at: Self.key("rosters/3.json")) == nil, "the Mac behind it makes no roster 3 of its own")
+        #expect(try await first.approve(fifth).roster == 5)
+        #expect(fake.object(at: Self.key("rosters/3.json")) == three)
+        #expect(first.securityEvents.contains(.rostersRestored))
+        let after = try await second.devices()
+        #expect(after.problem == nil && after.roster == 5)
     }
 
     // MARK: - Approving

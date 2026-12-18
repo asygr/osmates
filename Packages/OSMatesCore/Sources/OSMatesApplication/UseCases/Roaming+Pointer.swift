@@ -43,7 +43,7 @@ extension Roaming {
     func context(_ store: String, roamingID: String, name: String) async throws -> MachineContext {
         var session = try await open(store)
         switch try await refresh(&session, forChange: false) {
-        case .rosterUnverified?, .rosterRollback?, nil: break
+        case .rosterUnverified?, .rosterRollback?, .rosterMissing?, nil: break
         case let problem?: throw ServiceError.roaming(problem)
         }
         _ = try session.member()

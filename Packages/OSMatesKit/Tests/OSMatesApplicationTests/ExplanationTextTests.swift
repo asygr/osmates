@@ -249,8 +249,8 @@ import Testing
                         .wrongInput
                     case .storeRefused(_, let status, let code, _):
                         status == nil || code == "RequestTimeTooSkewed" ? .wrongInput : .failed
-                    case .storeDamaged, .rosterRollback, .rosterUnverified, .rosterReplaced, .rosterTooNew,
-                        .objectUnverified, .notARecipient, .rollbackRefused, .manifestTooNew:
+                    case .storeDamaged, .rosterRollback, .rosterMissing, .rosterUnverified, .rosterReplaced,
+                        .rosterTooNew, .objectUnverified, .notARecipient, .rollbackRefused, .manifestTooNew:
                         .failed
                     }
                 #expect(error.explanation.kind == kind, "\(problem)")

@@ -30,6 +30,8 @@ public enum RoamingProblem: Error, Codable, Hashable, Sendable, CustomStringConv
     case deviceNotApproved(store: String)
     // The store holds no roster as new as the one this Mac verified.
     case rosterRollback(store: String, held: UInt64)
+    // A roster after this Mac's newest is missing, and a later one is there.
+    case rosterMissing(store: String, number: UInt64)
     case rosterUnverified(store: String, number: UInt64, reason: String)
     // A roster at a number this Mac verified, with other bytes, that the roster before it signs.
     case rosterReplaced(store: String, number: UInt64)
@@ -129,6 +131,12 @@ public enum RoamingProblem: Error, Codable, Hashable, Sendable, CustomStringConv
                     "\(host: store) holds no roster as new as roster \(held), which this Mac verified: someone with the "
                     + "store's credential deleted rosters.",
                 suggestion: "A change of the store's Macs on this Mac puts back the rosters it keeps.", kind: .failed)
+        case .rosterMissing(let store, let number):
+            Explanation(
+                problem:
+                    "Roster \(number) of \(host: store) is missing, and a later one is there: someone with the store's "
+                    + "credential deleted it.",
+                suggestion: "A change of the store's Macs on a Mac that holds it puts it back.", kind: .failed)
         case .rosterUnverified(let store, let number, let reason):
             Explanation(
                 problem: "Roster \(number) of \(host: store) doesn't verify: \(guest: reason). Only someone with the "

@@ -414,6 +414,7 @@ public enum ServiceErrorSamples {
                 .roaming(.storeDamaged(store: "home", reason: "store.json is missing")),
                 .roaming(.deviceNotApproved(store: "home")),
                 .roaming(.rosterRollback(store: "home", held: 4)),
+                .roaming(.rosterMissing(store: "home", number: 4)),
                 .roaming(.rosterUnverified(store: "home", number: 5, reason: "no Mac of roster 4 signed it")),
                 .roaming(.rosterReplaced(store: "home", number: 4)),
                 .roaming(.rosterTooNew(store: "home", number: 5)),
