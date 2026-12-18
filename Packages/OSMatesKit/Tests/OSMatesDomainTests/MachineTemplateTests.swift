@@ -107,6 +107,7 @@ struct MachineTemplateTests {
         #expect(
             MachineTemplate.catalog().filter(\.acceleratedGraphics).map(\.id) == [
                 MachineTemplate.ubuntuDesktopID, "debian-13-desktop", "omarchy", MachineTemplate.fedoraWorkstationISOID,
+                MachineTemplate.linuxISOID,
             ])
         #expect(!GuestImage.catalog.contains { $0.id == desktop.id })
         #expect(GuestImage.defaultID == "debian-13")
@@ -353,7 +354,7 @@ struct MachineTemplateTests {
         #expect(linux.title == "Linux from an ISO" && linux.system == .linux && linux.source == .installerDisc)
         #expect(linux.needsDisc && !linux.needsInstallationFile && linux.installer == nil && !linux.isDesktop)
         #expect(!linux.takesUserData && !linux.takesLocale && !linux.takesSecureBoot && linux.takesEngineChoice)
-        #expect(!linux.takesPassword && !linux.acceleratedGraphics && linux.sound && linux.engine == .hypervisor)
+        #expect(!linux.takesPassword && linux.acceleratedGraphics && linux.sound && linux.engine == .hypervisor)
         #expect(linux.on(.virtualization)?.sound == false, "an unknown system's kernel on Apple Virtualization")
         #expect(!linux.takesAuthorizedKeys && MachineTemplate.linuxImage.takesAuthorizedKeys, "its installer's account")
         #expect(linux.display == DisplaySpec(width: 1280, height: 800), "a window to install in")

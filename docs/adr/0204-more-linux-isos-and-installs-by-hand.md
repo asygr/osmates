@@ -272,3 +272,12 @@ date: 2026-11-13
   desktop ISO stays out of the catalog for the reason given, and Ubuntu's desktop comes from its cloud image with
   `ubuntu-desktop-minimal`, as `ubuntu-26.04-desktop`. Fedora Workstation's dconf defaults are the constant that
   desktop's set-up writes too.
+- Point 7 is amended on 2026-12-18: Linux from an ISO starts with 3D on, on the OSMates engine, as the desktops do.
+  A person reported Debian 13 with GNOME, installed from an ISO, lagging. Without 3D, GNOME draws with llvmpipe on
+  the Mac's processors, and the template left 3D off. GNOME on Wayland drew with virgl on the engine in point 2's
+  amended check, and the engine's USB keyboard and tablet take input from the firmware on, so the installer gets its
+  keys with 3D on. On Apple Virtualization the machine starts with 3D off: a 3D run there takes its keys and pointer
+  from the guest agent ([ADR-0175](0175-accelerated-linux-input-through-the-agent.md)), which a system installed by
+  hand lacks until the person types the agent's command. A machine already made keeps its setting, which Machine
+  Settings > Display changes while it is shut down. A server installed by hand has 3D on too, and so suspends and
+  keeps memory in snapshots only once 3D is turned off.

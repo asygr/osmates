@@ -41,6 +41,18 @@ extension MachineCreatorModelTests {
         }
     }
 
+    // Linux from an ISO starts with 3D on the engine; on Apple Virtualization its installer has no agent to give a 3D
+    // run its keys, so the switch starts off there (ADR-0175, ADR-0204).
+    @Test func linuxFromAnISOStartsWith3DOnTheEngine() async throws {
+        let model = try await makeModel()
+        try choose(MachineTemplate.linuxISOID, in: model)
+        #expect(model.takesAcceleratedGraphics && model.hasAcceleratedGraphics)
+        model.engine = .virtualization
+        #expect(model.takesAcceleratedGraphics && !model.hasAcceleratedGraphics)
+        model.engine = .hypervisor
+        #expect(model.hasAcceleratedGraphics)
+    }
+
     // Memory snapshots and 3D acceleration are on both engines, so the footnote leaves them out.
     @Test func theFootnoteSaysWhatTheEngineChanges() async throws {
         let model = try await makeModel()

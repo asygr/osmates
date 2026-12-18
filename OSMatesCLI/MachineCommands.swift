@@ -88,7 +88,7 @@ extension VirtualMachineCommand {
             help: ArgumentHelp(
                 "Draw the display with the Mac's GPU: OpenGL ES 3.0 and Vulkan on Linux, Direct3D 9 to 12 and Vulkan "
                     + "on Windows. Default: on for Windows, ubuntu-26.04-desktop, debian-13-desktop, omarchy and "
-                    + "fedora-44-workstation-iso.",
+                    + "fedora-44-workstation-iso, and for linux-iso on the hypervisor engine.",
                 discussion: """
                     A Linux machine with 3D can't be suspended or keep its memory in a snapshot. On Windows, a suspend \
                     or a snapshot with memory restarts the GPU, and most open apps quit, as Windows' own apps draw \
@@ -383,7 +383,7 @@ extension VirtualMachineCommand {
             guard let requested, requested.acceleratedGraphics == nil, machine.engine == .virtualization,
                 machine.acceleratedGraphics != true,
                 let template = try? await service.templates().first(where: { $0.id == requested.image }),
-                template.acceleratedGraphics,
+                template.on(machine.engine)?.acceleratedGraphics == true,
                 let limits = try? await service.resourceLimits(of: machine.id.description),
                 !limits.macOS.has(.linuxGraphicsOnVirtualization)
             else { return nil }
