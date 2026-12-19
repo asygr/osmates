@@ -121,6 +121,42 @@ import Testing
         await RoamingMachineTests.problem(body)
     }
 
+    static func eventually(_ condition: () -> Bool) async throws {
+        for _ in 0..<500 where !condition() {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(condition())
+    }
+
+    // The machine's events once one is `kind`, or after five seconds.
+    static func events(of name: String, on place: Place, until kind: VirtualMachineEvent.Kind) async throws
+        -> [VirtualMachineEvent.Kind]
+    {
+        var kinds: [VirtualMachineEvent.Kind] = []
+        for _ in 0..<500 {
+            kinds = try await place.supervisor.events(after: nil, of: name, waiting: .zero).map(\.kind)
+            if kinds.contains(kind) { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        return kinds
+    }
+
+    func following(_ place: Place) -> Task<Void, Never> {
+        let jobs = JobQueue(
+            service: place.supervisor, output: FakeJobOutputStore(), host: FakeHostFileSystem(),
+            roaming: place.roaming)
+        return Task { await place.roaming.followRuns(jobs: jobs) }
+    }
+
+    static func state(
+        _ state: VirtualMachineState, _ detail: String? = nil, of machine: MachineConfiguration, on place: Place,
+        _ sequence: UInt64
+    ) {
+        place.roaming.note(
+            VirtualMachineEvent(
+                sequence: sequence, machine: machine.id, name: machine.name, kind: .state(state, detail: detail)))
+    }
+
     // Roaming's gate, with a start held after it noted its run until `release`, where the start's awaits before its
     // record can leave it.
     final class HeldStart: RoamingRuns {
@@ -456,33 +492,81 @@ import Testing
         #expect(try RoamingMachineTests.pointer(fake, roamingID).mac == nil, "parked again")
     }
 
+    // The checkpoint is a roam job of the machine, which the library lists as one the person started (ADR-0260 point 9).
     @Test func aShutdownTakesACheckpointAndAForcedTurnOffNone() async throws {
         let a = await place("Studio")
         let fake = try await RoamingMachineTests.store(a.mac)
         let machine = try await windows("win", on: a)
         let roamingID = try await a.mac.enable("win").roamingID
         await a.roaming.historiesEnded()
-        let following = Task { await a.roaming.followRuns() }
+        let following = following(a)
         defer { following.cancel() }
-        func state(_ state: VirtualMachineState, _ detail: String?, _ sequence: UInt64) {
-            a.roaming.note(
-                VirtualMachineEvent(
-                    sequence: sequence, machine: machine.id, name: "win", kind: .state(state, detail: detail)))
-        }
 
-        state(.running, nil, 1)
-        state(.stopped, "Turned off by force.", 2)
-        state(.running, nil, 3)
-        state(.stopped, nil, 4)
+        Self.state(.running, of: machine, on: a, 1)
+        Self.state(.stopped, "Turned off by force.", of: machine, on: a, 2)
+        Self.state(.running, of: machine, on: a, 3)
+        Self.state(.stopped, of: machine, on: a, 4)
 
         #expect(await fake.answers.until { _ in (try? RoamingMachineTests.pointer(fake, roamingID).sequence) == 2 })
         #expect(try await a.library.snapshots(of: try await a.machine("win")).count == 2)
+        let kinds = try await Self.events(of: "win", on: a, until: .roamEnded)
+        #expect(kinds.contains { if case .roamStarted = $0 { true } else { false } } && kinds.contains(.roamEnded))
         a.mac.settings.setCheckpointsAtShutdown(false)
-        state(.running, nil, 5)
-        state(.stopped, nil, 6)
+        Self.state(.running, of: machine, on: a, 5)
+        Self.state(.stopped, of: machine, on: a, 6)
         // Its look at the setting, off, decides that no checkpoint starts.
         #expect(await a.mac.settings.shutdownReads.until { $0 == 2 })
         #expect(try RoamingMachineTests.pointer(fake, roamingID).sequence == 2)
+    }
+
+    @Test func aCheckpointAtShutdownThatFailsIsTheMachinesEvent() async throws {
+        let a = await place("Studio")
+        let fake = try await RoamingMachineTests.store(a.mac)
+        let machine = try await windows("win", on: a)
+        let roamingID = try await a.mac.enable("win").roamingID
+        await a.roaming.historiesEnded()
+        let following = following(a)
+        defer { following.cancel() }
+        fake.failNext(
+            Array(repeating: .status(403), count: 10), method: "GET", at: RoamingMachineTests.pointerKey(roamingID))
+
+        Self.state(.running, of: machine, on: a, 1)
+        Self.state(.stopped, of: machine, on: a, 2)
+
+        var failure: Explanation?
+        for _ in 0..<500 where failure == nil {
+            let kinds = try await a.supervisor.events(after: nil, of: "win", waiting: .zero).map(\.kind)
+            failure =
+                kinds.lazy.compactMap { if case .roamingCheckpointFailed(let why) = $0 { why } else { nil } }.first
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(failure?.code == "roaming", "\(String(describing: failure))")
+    }
+
+    // A read while it runs finds the forced move, and the machine's events tell the fork once (ADR-0260 point 11).
+    @Test func aReadWhileItRunsTellsTheForkOnce() async throws {
+        let a = await place("Studio")
+        let b = await place("Air")
+        _ = try await RoamingMachineTests.store(a.mac, b.mac)
+        let machine = try await windows("win", on: a)
+        let roamingID = try await a.mac.enable("win").roamingID
+        await a.roaming.historiesEnded()
+        let following = following(a)
+        defer { following.cancel() }
+        let read = a.mac.clock.now.advanced(by: .seconds(15 * 60))
+        Self.state(.running, of: machine, on: a, 1)
+        #expect(await a.mac.clock.untilSleeper(dueAt: read))
+
+        _ = try await b.mac.moveHere(roamingID, force: RoamingPointer.Force(mac: try a.mac.me, sequence: 1))
+        a.mac.clock.advance(by: .seconds(15 * 60))
+
+        let kinds = try await Self.events(of: "win", on: a, until: .roamingMovedAway(to: "Air"))
+        #expect(kinds.filter { $0 == .roamingMovedAway(to: "Air") }.count == 1)
+        #expect(await a.roaming.kept(try await a.machine("win"))?.place == .fork)
+        Self.state(.stopped, of: machine, on: a, 2)
+        try await Task.sleep(for: .milliseconds(200))
+        let after = try await a.supervisor.events(after: nil, of: "win", waiting: .zero).map(\.kind)
+        #expect(!after.contains { if case .roamStarted = $0 { true } else { false } }, "no checkpoint of a fork")
     }
 
     @Test func historyKeepsTheNewestCheckpointsOfARealDisk() async throws {

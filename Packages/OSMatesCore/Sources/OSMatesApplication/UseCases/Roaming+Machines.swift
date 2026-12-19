@@ -233,6 +233,9 @@ extension Roaming {
                 store: context.store, kind: .rollbackAnswered, roster: try context.session.chain().newest.number,
                 reason: "pointer \(rolled.sequence) replaced", roamingID: context.roamingID, sequence: answer.sequence),
             in: &context.session)
+        await noteMachine(
+            .roamingRollback(store: context.store, held: kept.sequence, found: rolled.sequence, answered: true),
+            roamingID: context.roamingID)
     }
 
     // ADR-0260 point 9's steps, on the machine's Mac.

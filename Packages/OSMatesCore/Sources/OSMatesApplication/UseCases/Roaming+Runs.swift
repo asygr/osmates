@@ -88,28 +88,52 @@ extension Roaming: RoamingRuns, MachineEventSink {
         }
     }
 
-    public func followRuns() async {
+    public func followRuns(jobs: any JobService) async {
         for await event in stateEvents {
             guard case .state(let state, let detail) = event.kind else { continue }
             let before = runStates.updateValue(state, forKey: event.machine)
-            if state.isFinal {
-                runReads.removeValue(forKey: event.machine)?.cancel()
-            } else if runReads[event.machine] == nil, let roaming = await roamingHere(event.name) {
-                let name = event.name
-                runReads[event.machine] = Task { await self.readWhileRunning(roaming, name: name) }
-            }
-            guard state == .stopped, detail == nil, let before, !before.isFinal,
-                settings?.checkpointsAtShutdown == true, await roamingHere(event.name) != nil
-            else { continue }
             let name = event.name
-            Task {
-                do {
-                    _ = try await self.roaming(.checkpoint(machine: name)) { _ in }
-                } catch {
-                    self.log("\(name)'s checkpoint at shutdown failed: \(error)")
-                }
+            let machine = event.machine
+            if state.isFinal {
+                runReads.removeValue(forKey: machine)?.cancel()
+            } else if runReads[machine] == nil, let roaming = await roamingHere(name) {
+                runReads[machine] = Task { await self.readWhileRunning(roaming, name: name, machine: machine) }
             }
+            // A fork's notice came from the read that found it, and its checkpoint would only fail.
+            guard state == .stopped, detail == nil, let before, !before.isFinal,
+                settings?.checkpointsAtShutdown == true, let roaming = await roamingHere(name),
+                (try? standing(roaming)) != .fork
+            else { continue }
+            Task { await self.checkpointAtShutdown(name, machine: machine, jobs: jobs) }
         }
+    }
+
+    // A job, which the library shows as it shows one the person started; a failure is a notice, a cancel none
+    // (ADR-0260 point 9).
+    private func checkpointAtShutdown(_ name: String, machine: VirtualMachineID, jobs: any JobService) async {
+        let failure: Explanation
+        do {
+            var status = try await jobs.startJob(.roam(.checkpoint(machine: name)), media: nil)
+            while !status.state.isFinal {
+                status = try await jobs.job(status.id, waiting: JobQueue.maximumWait)
+            }
+            guard status.state == .failed else { return }
+            failure = status.failure?.explanation ?? Explanation(problem: "\(name)'s checkpoint failed.")
+        } catch {
+            failure = Explanation(error)
+        }
+        log("\(name)'s checkpoint at shutdown failed: \(failure)")
+        await bundles?.note(.roamingCheckpointFailed(failure), of: machine)
+    }
+
+    // The Mac the kept pointer names, where this Mac opens its name.
+    private func macName(_ roaming: MachineRoaming) -> String? {
+        guard let keys = try? keys(), let state = try? stores().first(where: { $0.name == roaming.store }),
+            let mac = state.machine(roaming.roamingID)?.pointer?.mac
+        else { return nil }
+        let names = try? chains.chain(of: state.rosters, store: state.name).newest.names(
+            kid: keys.recipient.kid, key: keys.agreementKey)
+        return names?[mac]
     }
 
     private func roamingHere(_ name: String) async -> MachineRoaming? {
@@ -122,8 +146,9 @@ extension Roaming: RoamingRuns, MachineEventSink {
         }
     }
 
-    // A read that finds another Mac named makes this copy a fork, which status shows and no checkpoint or start takes.
-    private func readWhileRunning(_ roaming: MachineRoaming, name: String) async {
+    // A read that finds another Mac named makes this copy a fork, which status shows, a notice tells, and no checkpoint
+    // or start takes (ADR-0260 point 11).
+    private func readWhileRunning(_ roaming: MachineRoaming, name: String, machine: VirtualMachineID) async {
         while true {
             do {
                 try await clock.sleep(until: clock.now + Self.runningRead)
@@ -140,6 +165,8 @@ extension Roaming: RoamingRuns, MachineEventSink {
             }
             if (try? standing(roaming)) == .fork {
                 log("\(name) moved to another Mac while it runs here: this copy is a fork.")
+                await bundles?.note(.roamingMovedAway(to: macName(roaming)), of: machine)
+                return
             }
         }
     }

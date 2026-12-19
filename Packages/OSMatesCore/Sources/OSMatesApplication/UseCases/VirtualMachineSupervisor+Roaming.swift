@@ -34,6 +34,11 @@ extension VirtualMachineSupervisor {
         return try await work()
     }
 
+    func noteRoaming(_ event: VirtualMachineEvent.Kind, of id: VirtualMachineID) async {
+        guard let machine = await library.machine(id: id) else { return }
+        append(event, for: id, name: machine.name)
+    }
+
     func beginRoamingChange(_ id: VirtualMachineID) {
         roamingChanges[id, default: 0] += 1
     }

@@ -42,6 +42,14 @@ public struct VirtualMachineEvent: Codable, Hashable, Sendable, Identifiable {
         // A roam job of the machine: an enable, a checkpoint, a park, a move here or a disable (ADR-0260 point 23).
         case roamStarted(job: JobID)
         case roamEnded
+        // A read while it ran, or its checkpoint at shutdown, found that a forced move took it to another Mac, named by
+        // its name or device ID: this copy is a fork (ADR-0260 point 11).
+        case roamingMovedAway(to: String?)
+        // Someone with the store's credential put back checkpoint `found` over `held`: this Mac, the machine's, wrote its
+        // own again when `answered`, else it refused it (ADR-0260 point 6).
+        case roamingRollback(store: String, held: UInt64, found: UInt64, answered: Bool)
+        // Its checkpoint at shutdown failed (ADR-0260 point 9).
+        case roamingCheckpointFailed(Explanation)
         // The person's firmware update of a Windows machine, and the build it put in firmware.fd (ADR-0172).
         case firmwareUpdateStarted(job: JobID)
         case firmwareUpdated(from: String?, to: String, bitLocker: BitLockerStep)
@@ -233,6 +241,7 @@ extension VirtualMachineEvent.Kind: CustomStringConvertible, HostTextConvertible
         case .notStartedAtLogin(let explanation): "not started at login: \(explanation)"
         case .notStartedWhenReady(let explanation): "not started once created: \(explanation)"
         case .watchdogLeftStopped(let explanation): "its watchdog left it stopped: \(explanation)"
+        case .roamingCheckpointFailed(let explanation): "its checkpoint at shutdown failed: \(explanation)"
         case .watchdogRefused(let explanation):
             "its guest agent did not answer for 3 minutes; its watchdog could not act and tries again in 3 minutes: "
                 + "\(explanation)"
@@ -293,7 +302,8 @@ extension VirtualMachineEvent.Kind: CustomStringConvertible, HostTextConvertible
             .workspaceKept, .workspaceForgotten, .stopCodeShown, .guestKernelFault, .notStartedAtLogin,
             .notStartedWhenReady,
             .watchdogLeftStopped, .watchdogRefused, .windowsDriversInstalled, .windowsDriversNotInstalled,
-            .rosettaNotRegistered, .screenNotKeptOn, .screenKeptOn(account: .some), .returnPathsChanged:
+            .rosettaNotRegistered, .screenNotKeptOn, .screenKeptOn(account: .some), .returnPathsChanged,
+            .roamingCheckpointFailed:
             text.description
         case .screenKeptOn(account: nil): "the guest's display stays on and its screen unlocked while idle"
         case .guestRequest(let action, let snapshot, let outcome):
@@ -331,6 +341,12 @@ extension VirtualMachineEvent.Kind: CustomStringConvertible, HostTextConvertible
         case .moveEnded(nil): "no longer moving"
         case .roamStarted(let job): "roaming (job \(job))"
         case .roamEnded: "no longer roaming"
+        case .roamingMovedAway(let to):
+            "a forced move took it to \(to ?? "another Mac"): this copy no longer starts as the machine"
+        case .roamingRollback(let store, let held, let found, true):
+            "\(store) went back to checkpoint \(found) from \(held): this Mac wrote its own pointer again"
+        case .roamingRollback(let store, let held, let found, false):
+            "\(store) went back to checkpoint \(found) from \(held): this Mac refused it"
         case .diskGrown(let size): "its disk grew to \(DiskGrowth.spoken(size))"
         case .firmwareUpdateStarted(let job): "updating its firmware (job \(job))"
         case .firmwareUpdated(let from, let to, let bitLocker):
@@ -747,7 +763,7 @@ extension VirtualMachineEvent.Kind {
         case .agentConnected, .agentUpdating, .agentUpdateFailed, .agentLost, .guestUnresponsive, .loginScreen,
             .signedIn, .locked, .unlocked, .dialogShown, .dialogClosed, .displayChanged, .shareUnavailable,
             .compactionStarted, .compactionEnded, .diskGrowthStarted, .diskGrowthEnded, .moveStarted, .moveEnded,
-            .roamStarted, .roamEnded,
+            .roamStarted, .roamEnded, .roamingMovedAway, .roamingRollback, .roamingCheckpointFailed,
             .firmwareUpdateStarted, .firmwareUpdateEnded, .diskGrown, .partitionGrown, .partitionGrowthWaits,
             .partitionGrowthFailed, .diskCounted, .snapshotsChanged,
             .settingsChanged,
@@ -806,7 +822,7 @@ extension VirtualMachineEvent.Kind: EncodedCases {
         case screenKeptOn, screenNotKeptOn
         case watchdogRestarting, watchdogLeftStopped, watchdogRefused
         case moveStarted, moveEnded
-        case roamStarted, roamEnded
+        case roamStarted, roamEnded, roamingMovedAway, roamingRollback, roamingCheckpointFailed
         case firmwareUpdateStarted, firmwareUpdated, firmwareUpdateEnded
         case credential
         case macOSChanged, macOSUpdateNotSaved, macOSMemoryShort
@@ -841,6 +857,9 @@ extension VirtualMachineEvent.Kind: EncodedCases {
         case .moveEnded: .moveEnded
         case .roamStarted: .roamStarted
         case .roamEnded: .roamEnded
+        case .roamingMovedAway: .roamingMovedAway
+        case .roamingRollback: .roamingRollback
+        case .roamingCheckpointFailed: .roamingCheckpointFailed
         case .diskGrown: .diskGrown
         case .partitionGrown: .partitionGrown
         case .partitionGrowthWaits: .partitionGrowthWaits
@@ -953,6 +972,12 @@ extension VirtualMachineEvent.Kind {
         case .moveEnded: self = .moveEnded(to: try coded.optional("to"))
         case .roamStarted: self = .roamStarted(job: try coded.value("job"))
         case .roamEnded: self = .roamEnded
+        case .roamingMovedAway: self = .roamingMovedAway(to: try coded.optional("to"))
+        case .roamingRollback:
+            self = .roamingRollback(
+                store: try coded.value("store"), held: try coded.value("held"), found: try coded.value("found"),
+                answered: try coded.value("answered"))
+        case .roamingCheckpointFailed: self = .roamingCheckpointFailed(try coded.value("error"))
         case .diskGrown: self = .diskGrown(size: try coded.value("size"))
         case .partitionGrown:
             self = .partitionGrown(
@@ -1319,9 +1344,18 @@ extension VirtualMachineEvent.Kind {
         case .watchdogRefused(let error):
             var values = CaseEncoder.values(encodedCase, to: encoder)
             try values.encode(error, "error")
-        case .watchdogLeftStopped(let error):
+        case .watchdogLeftStopped(let error), .roamingCheckpointFailed(let error):
             var values = CaseEncoder.values(encodedCase, to: encoder)
             try values.encode(error, "error")
+        case .roamingMovedAway(let to):
+            var values = CaseEncoder.values(encodedCase, to: encoder)
+            try values.encodeIfPresent(to, "to")
+        case .roamingRollback(let store, let held, let found, let answered):
+            var values = CaseEncoder.values(encodedCase, to: encoder)
+            try values.encode(store, "store")
+            try values.encode(held, "held")
+            try values.encode(found, "found")
+            try values.encode(answered, "answered")
         case .credential(let event):
             var values = CaseEncoder.values(encodedCase, to: encoder)
             try values.encode(event, "event")

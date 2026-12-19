@@ -1124,6 +1124,11 @@ import Testing
 
         #expect(saved.sequence == 4)
         #expect(a.securityEvents == [.pointerRollback, .rollbackAnswered])
+        #expect(
+            a.library.events.map { $0.1 } == [
+                .roamingRollback(store: "home", held: 2, found: 1, answered: false),
+                .roamingRollback(store: "home", held: 2, found: 1, answered: true),
+            ])
         #expect(fake.object(at: gone) != nil)
         let statuses = try await a.status()
         #expect(statuses.map(\.place) == [.thisMac] && statuses.first?.problem == nil)

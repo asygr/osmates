@@ -114,13 +114,19 @@ extension Roaming {
                         || (pointer.sequence == kept.sequence && signed.sha256 != kept.sha256)
                 {
                     try keep(context)
-                    try noteNow(
+                    let isNew = try noteNow(
                         RoamingSecurityEvent(
                             store: context.store, kind: .pointerRollback,
                             roster: try context.session.chain().newest.number,
                             reason: "sequence \(pointer.sequence) after \(kept.sequence)", roamingID: context.roamingID,
                             sequence: pointer.sequence),
                         once: "pointer \(context.roamingID) \(signed.sha256)", in: &context.session)
+                    if isNew {
+                        await noteMachine(
+                            .roamingRollback(
+                                store: context.store, held: kept.sequence, found: pointer.sequence, answered: false),
+                            roamingID: context.roamingID)
+                    }
                     return .rolledBack(pointer, signed, etag: etag)
                 }
                 let kept = Self.kept(pointer, signed, etag: etag)

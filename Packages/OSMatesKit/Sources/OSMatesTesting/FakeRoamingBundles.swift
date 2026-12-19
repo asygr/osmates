@@ -57,6 +57,7 @@ public final class FakeRoamingBundles: RoamingBundles {
         var failsPark = false
         var storeRecoveries: [RecoveryRecipient] = []
         var lookup: (@Sendable () -> Void)?
+        var events: [(VirtualMachineID, VirtualMachineEvent.Kind)] = []
     }
 
     final class Shared: Sendable {
@@ -136,6 +137,7 @@ public final class FakeRoamingBundles: RoamingBundles {
     public var seedReads: Int { state.withLock { $0.seedReads } }
     // Each store's recovery recipient the machines that don't roam were sealed to again.
     public var storeRecoveries: [RecoveryRecipient] { state.withLock { $0.storeRecoveries } }
+    public var events: [(VirtualMachineID, VirtualMachineEvent.Kind)] { state.withLock { $0.events } }
 
     // A reception whose volume fills after this many chunk writes.
     public func failReceive(afterWrites count: Int?) {
@@ -274,6 +276,10 @@ public final class FakeRoamingBundles: RoamingBundles {
             let local = state.machines.values.filter { $0.configuration.roaming == nil }
             return RecoveryKeyResealing(resealed: local.count, notResealed: [])
         }
+    }
+
+    public func note(_ event: VirtualMachineEvent.Kind, of machine: VirtualMachineID) async {
+        state.withLock { $0.events.append((machine, event)) }
     }
 
     func changing<T: Sendable>(_ id: VirtualMachineID, _ body: (inout Machine) throws -> T) throws -> T {

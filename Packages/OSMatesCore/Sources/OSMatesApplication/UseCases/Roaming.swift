@@ -1141,19 +1141,30 @@ public actor Roaming: RoamingService {
 
     // An event noted on the store's record as it is now, which the session then takes: a request that ran meanwhile
     // may have saved rosters or noted keys since this one read it.
-    func noteNow(_ event: RoamingSecurityEvent, once key: String? = nil, in session: inout Session) throws {
-        if let state = try changeRecord(session.state.name, { note(event, once: key, in: &$0) }) {
+    @discardableResult
+    func noteNow(_ event: RoamingSecurityEvent, once key: String? = nil, in session: inout Session) throws -> Bool {
+        var isNew = false
+        if let state = try changeRecord(session.state.name, { isNew = note(event, once: key, in: &$0) }) {
             session.state = state
         }
+        return isNew
     }
 
     // An event that lasts, such as a roster that doesn't verify, is recorded once until the store is as this Mac
     // verified it again; what this Mac did about it is recorded each time.
-    func note(_ event: RoamingSecurityEvent, once key: String? = nil, in state: inout RoamingStoreState) {
+    @discardableResult
+    func note(_ event: RoamingSecurityEvent, once key: String? = nil, in state: inout RoamingStoreState) -> Bool {
         if let key {
-            guard state.noted.insert(key).inserted else { return }
+            guard state.noted.insert(key).inserted else { return false }
         }
         audit?.note(.roamingSecurity(event))
+        return true
+    }
+
+    // An event of the library's machine that roams as `roamingID`, which the listing and the notices take.
+    func noteMachine(_ event: VirtualMachineEvent.Kind, roamingID: String) async {
+        guard let bundles, let bundle = await bundles.machine(roamingID: roamingID) else { return }
+        await bundles.note(event, of: bundle.configuration.id)
     }
 
     // MARK: - Key protectors
