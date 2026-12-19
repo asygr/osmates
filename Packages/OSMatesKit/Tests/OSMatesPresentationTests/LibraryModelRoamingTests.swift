@@ -48,6 +48,25 @@ extension LibraryModelTests {
         running.cancel()
     }
 
+    // Machine Settings > General says these failures in place, so the library's alert doesn't.
+    @Test func roamingStartsAndStopsAsJobsWhoseFailureMachineSettingsSays() async throws {
+        _ = try await machine("dev")
+        let jobs = RoamJobs(ending: .failed, times: 1)
+        let model = roamingModel(ScriptedRoamingService(), jobs: jobs)
+        let running = try await run(model)
+        let entry = try #require(item(model, "dev"))
+
+        let refused = await model.roam(entry, through: "home")
+        let stopped = await model.stopRoaming(entry, local: true)
+
+        #expect(
+            jobs.started == [
+                .roam(.enable(machine: "dev", store: "home")), .roam(.disable(machine: "dev", local: true)),
+            ])
+        #expect(refused != nil && stopped == nil && model.failure == nil)
+        running.cancel()
+    }
+
     @Test func aFailedParkIsReported() async throws {
         try await roamingMachine(.thisMac)
         let jobs = RoamJobs(ending: .failed)
@@ -68,7 +87,10 @@ extension LibraryModelTests {
         let entry = try #require(item(model, "dev"))
         #expect(entry.status.phase == .away(.parked) && !entry.actions.allows(.start))
 
-        await model.moveHere(entry) { _ in Issue.record("no question for a parked machine"); return false }
+        await model.moveHere(entry) { _ in
+            Issue.record("no question for a parked machine")
+            return false
+        }
 
         #expect(jobs.started == [.roam(.moveHere(machine: "r1", name: nil, volume: nil, force: nil))])
         running.cancel()
@@ -115,7 +137,10 @@ extension LibraryModelTests {
         }
 
         #expect(asked.withLock { $0 } == [9])
-        guard case .moved = outcome else { Issue.record("\(outcome)"); return }
+        guard case .moved = outcome else {
+            Issue.record("\(outcome)")
+            return
+        }
         let force = RoamingPointer.Force(mac: "ab12", sequence: 9)
         #expect(jobs.started.last == .roam(.moveHere(machine: "r1", name: nil, volume: nil, force: force)))
         #expect(model.failure == nil)
@@ -204,9 +229,10 @@ extension LibraryModelTests {
         #expect(try await model.useStoreRecoveryKey(offer) == resealing)
         await model.putOff(offer)
 
-        #expect(roaming.requests.suffix(2) == [
-            .useRecoveryKey(store: "home", roster: 4), .dismissRecoveryOffer(store: "home", roster: 4),
-        ])
+        #expect(
+            roaming.requests.suffix(2) == [
+                .useRecoveryKey(store: "home", roster: 4), .dismissRecoveryOffer(store: "home", roster: 4),
+            ])
     }
 }
 

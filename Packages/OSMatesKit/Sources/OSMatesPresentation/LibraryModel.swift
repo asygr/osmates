@@ -75,7 +75,7 @@ public final class LibraryModel {
         // What a machine reaches cut, a part that stayed on said with why (ADR-0243).
         case isolate
         // A roaming machine's jobs, and a read of where the machines of this Mac's stores are (ADR-0260 point 23).
-        case checkpoint, park, moveHere, prefetch
+        case checkpoint, park, moveHere, prefetch, roam, stopRoaming
         // Not Now to a store's recovery key (ADR-0260 point 15).
         case putOffStoreKey
     }

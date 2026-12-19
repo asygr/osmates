@@ -51,7 +51,9 @@ extension LibraryModel {
                 }
                 known = fresh
                 if fresh.place == .anotherMac || fresh.place == .fork {
-                    guard let mac = fresh.mac, let sequence = fresh.sequence, await asking(fresh) else { return .stopped }
+                    guard let mac = fresh.mac, let sequence = fresh.sequence, await asking(fresh) else {
+                        return .stopped
+                    }
                     force = RoamingPointer.Force(mac: mac, sequence: sequence)
                 }
             }
@@ -74,6 +76,28 @@ extension LibraryModel {
             }
         }
         return .stopped
+    }
+
+    // The machine's first checkpoint, after which it roams with this Mac as its Mac; and its way back to a machine that
+    // doesn't roam, `local` leaving the store as it is. Machine Settings says the failure in place.
+    public func roam(_ item: LibraryEntry, through store: String) async -> (any Error)? {
+        await runFollowed(.enable(machine: item.name, store: store), kind: .enable, of: item)
+    }
+
+    public func stopRoaming(_ item: LibraryEntry, local: Bool) async -> (any Error)? {
+        await runFollowed(.disable(machine: item.name, local: local), kind: .disable, of: item)
+    }
+
+    private func runFollowed(_ request: RoamingRequest, kind: LibraryEntry.RoamJob.Kind, of item: LibraryEntry) async
+        -> (any Error)?
+    {
+        do {
+            let started = try await jobs.startJob(.roam(request), media: nil)
+            let end = await followRoam(started.id, kind: kind, of: item.id, roamingID: nil, report: nil).value
+            return end?.state == .failed ? end?.failure : nil
+        } catch {
+            return error
+        }
     }
 
     // Reads ahead the chunks a move here would fetch, for a machine another Mac has. The caller says its failure.

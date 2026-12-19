@@ -425,6 +425,8 @@ struct LibraryView: View {
         case .park: String(localized: "\(name) could not be parked")
         case .moveHere: String(localized: "\(name) could not move here")
         case .prefetch: String(localized: "\(name) could not be downloaded ahead")
+        case .roam: String(localized: "\(name) could not start roaming")
+        case .stopRoaming: String(localized: "\(name) could not stop roaming")
         case .putOffStoreKey: String(localized: "The store’s recovery key could not be put off")
         }
     }

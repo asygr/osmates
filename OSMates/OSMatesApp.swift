@@ -520,6 +520,8 @@ struct OSMatesApp: App {
         WindowGroup("Machine Settings", id: MachineSettingsWindow.id, for: VirtualMachineID.self) { $machine in
             if let machine {
                 MachineSettingsWindow(machine: machine)
+                    .environment(library)
+                    .environment(roaming)
                     .environment(navigation)
                     .environment(settings)
                     .environment(requests)

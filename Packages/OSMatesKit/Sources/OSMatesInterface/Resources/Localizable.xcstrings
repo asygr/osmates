@@ -764,6 +764,9 @@
     "A machine that roams can’t be a template." : {
 
     },
+    "A machine that roams sends checkpoints to a store, and any Mac of the store can move it. One Mac runs it at a time." : {
+
+    },
     "A machine’s own logs" : {
 
     },
@@ -981,6 +984,9 @@
 
     },
     "Add a store in Roaming settings to move machines between your Macs." : {
+
+    },
+    "Add a store in Settings > Roaming first." : {
 
     },
     "Add a token or password for a service. A machine you grant it to holds only a placeholder." : {
@@ -2965,6 +2971,9 @@
     "For Your Agents" : {
 
     },
+    "For a store this Mac can’t reach" : {
+
+    },
     "For its session" : {
 
     },
@@ -3687,6 +3696,9 @@
 
     },
     "Its checkpoint or move isn’t done yet." : {
+
+    },
+    "Its checkpoints leave “%@”, and it stays on this Mac as a machine that doesn’t roam." : {
 
     },
     "Its clients’ sessions end now, with their hold on machines. A client needs a new token to connect again." : {
@@ -5173,6 +5185,9 @@
     "OSMates sees this machine’s traffic only while its network access is limited." : {
 
     },
+    "OSMates sends its first checkpoint, the whole machine, to the store. It stays on this Mac." : {
+
+    },
     "OSMates sends its last checkpoint to “%@”. Then any Mac of the store can move it, and it doesn’t start here until it comes back." : {
 
     },
@@ -6328,6 +6343,15 @@
     "Revoke…" : {
 
     },
+    "Roam" : {
+
+    },
+    "Roam Through…" : {
+
+    },
+    "Roam “%@” Through a Store" : {
+
+    },
     "Roaming" : {
 
     },
@@ -7168,6 +7192,18 @@
     "Stop Creating…" : {
 
     },
+    "Stop Roaming" : {
+
+    },
+    "Stop Roaming Here" : {
+
+    },
+    "Stop Roaming on This Mac Only…" : {
+
+    },
+    "Stop Roaming…" : {
+
+    },
     "Stop compacting; the disk stays as it was" : {
 
     },
@@ -7190,6 +7226,12 @@
 
     },
     "Stop roaming a machine" : {
+
+    },
+    "Stop roaming “%@” on this Mac only?" : {
+
+    },
+    "Stop roaming “%@”?" : {
 
     },
     "Stop sending; the machine doesn’t start until you roam it again or stop roaming" : {
@@ -7220,6 +7262,9 @@
 
     },
     "Storage" : {
+
+    },
+    "Store" : {
 
     },
     "Stores" : {
@@ -7895,6 +7940,16 @@
     },
     "The snapshot’s screen could not be shown" : {
 
+    },
+    "The store keeps “%@”’s checkpoints and pointer. Another Mac of “%@” can still force its move, and then two copies run: this one, and that Mac’s from the last checkpoint." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The store keeps “%1$@”’s checkpoints and pointer. Another Mac of “%2$@” can still force its move, and then two copies run: this one, and that Mac’s from the last checkpoint."
+          }
+        }
+      }
     },
     "The store may have been made with this key. Keep it until you know." : {
 
@@ -9044,6 +9099,9 @@
     "When you quit a machine" : {
 
     },
+    "Where" : {
+
+    },
     "Which agents may use “%@”, and what each may do, are in the library’s Permissions." : {
 
     },
@@ -10165,6 +10223,12 @@
       "comment" : "After a creation's step that can't tell how far it is, as started 4 minutes ago"
     },
     "status" : {
+
+    },
+    "stop roaming" : {
+
+    },
+    "store" : {
 
     },
     "studio.local or 100.64.0.2" : {

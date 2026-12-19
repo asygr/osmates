@@ -71,6 +71,12 @@
     "%@ could not start" : {
 
     },
+    "%@ could not start roaming" : {
+
+    },
+    "%@ could not stop roaming" : {
+
+    },
     "%@ could not take a checkpoint" : {
 
     },
