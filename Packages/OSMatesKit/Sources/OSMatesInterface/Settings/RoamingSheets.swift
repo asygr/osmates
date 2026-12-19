@@ -47,6 +47,8 @@ struct AddStoreSheet: View {
         } buttons: {
             buttons
         }
+        // Done is the default once it ended; Cancel answers Escape before.
+        .onExitCommand(perform: isDone ? { dismiss() } : nil)
         .onAppear { focus = .name }
         .onDisappear { model.close() }
         // Joined with the key, Add Store is done; Cancel comes back to its choices.
@@ -266,6 +268,13 @@ struct AddStoreSheet: View {
         }
     }
 
+    private var isDone: Bool {
+        switch model.step {
+        case .created, .requested: true
+        case .store, .needsRecoveryKey, .existing: false
+        }
+    }
+
     private func closeIfJoined() {
         guard case .existing(let summary) = model.step, settings.store(summary.name)?.summary.joined == true else {
             return
@@ -393,6 +402,8 @@ struct StoreKeySheet: View {
                 send
             }
         }
+        // Done is the default once it ended; Cancel answers Escape before.
+        .onExitCommand(perform: isDone ? { dismiss() } : nil)
         .onAppear {
             if case .replace = purpose, made == nil { made = RecoveryKey.makeSecret() }
         }
