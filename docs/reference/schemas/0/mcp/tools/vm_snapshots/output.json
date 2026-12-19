@@ -114,6 +114,15 @@
       ],
       "type": "object"
     },
+    "GuestOperatingSystem": {
+      "enum": [
+        "linux",
+        "macOS",
+        "windows",
+        "freeBSD"
+      ],
+      "type": "string"
+    },
     "JSONValue": {
       "anyOf": [
         {
@@ -335,6 +344,12 @@
         },
         "store": {
           "type": "string"
+        },
+        "storedName": {
+          "type": "string"
+        },
+        "system": {
+          "$ref": "#/$defs/GuestOperatingSystem"
         },
         "unverified": {
           "$ref": "#/$defs/RoamingMachineStatus.Checkpoint"

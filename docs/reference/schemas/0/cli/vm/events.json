@@ -2503,6 +2503,31 @@
         },
         {
           "properties": {
+            "roamStarted": {
+              "properties": {
+                "job": {
+                  "$ref": "#/$defs/JobID"
+                }
+              },
+              "required": [
+                "job"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "roamStarted"
+          ],
+          "type": "object"
+        },
+        {
+          "enum": [
+            "roamEnded"
+          ],
+          "type": "string"
+        },
+        {
+          "properties": {
             "firmwareUpdateStarted": {
               "properties": {
                 "job": {

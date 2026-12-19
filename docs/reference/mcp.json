@@ -3041,6 +3041,12 @@
               "store": {
                 "type": "string"
               },
+              "storedName": {
+                "type": "string"
+              },
+              "system": {
+                "$ref": "#/$defs/GuestOperatingSystem"
+              },
               "unverified": {
                 "$ref": "#/$defs/RoamingMachineStatus.Checkpoint"
               }
@@ -6372,6 +6378,12 @@
               "store": {
                 "type": "string"
               },
+              "storedName": {
+                "type": "string"
+              },
+              "system": {
+                "$ref": "#/$defs/GuestOperatingSystem"
+              },
               "unverified": {
                 "$ref": "#/$defs/RoamingMachineStatus.Checkpoint"
               }
@@ -8611,6 +8623,12 @@
               "store": {
                 "type": "string"
               },
+              "storedName": {
+                "type": "string"
+              },
+              "system": {
+                "$ref": "#/$defs/GuestOperatingSystem"
+              },
               "unverified": {
                 "$ref": "#/$defs/RoamingMachineStatus.Checkpoint"
               }
@@ -10577,6 +10595,12 @@
               },
               "store": {
                 "type": "string"
+              },
+              "storedName": {
+                "type": "string"
+              },
+              "system": {
+                "$ref": "#/$defs/GuestOperatingSystem"
               },
               "unverified": {
                 "$ref": "#/$defs/RoamingMachineStatus.Checkpoint"
@@ -14445,6 +14469,31 @@
                     },
                     {
                       "properties": {
+                        "roamStarted": {
+                          "properties": {
+                            "job": {
+                              "$ref": "#/$defs/JobID"
+                            }
+                          },
+                          "required": [
+                            "job"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "roamStarted"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "enum": [
+                        "roamEnded"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "properties": {
                         "firmwareUpdateStarted": {
                           "properties": {
                             "job": {
@@ -16598,6 +16647,12 @@
               },
               "store": {
                 "type": "string"
+              },
+              "storedName": {
+                "type": "string"
+              },
+              "system": {
+                "$ref": "#/$defs/GuestOperatingSystem"
               },
               "unverified": {
                 "$ref": "#/$defs/RoamingMachineStatus.Checkpoint"
@@ -20046,6 +20101,12 @@
               },
               "store": {
                 "type": "string"
+              },
+              "storedName": {
+                "type": "string"
+              },
+              "system": {
+                "$ref": "#/$defs/GuestOperatingSystem"
               },
               "unverified": {
                 "$ref": "#/$defs/RoamingMachineStatus.Checkpoint"
@@ -26227,6 +26288,12 @@
               "store": {
                 "type": "string"
               },
+              "storedName": {
+                "type": "string"
+              },
+              "system": {
+                "$ref": "#/$defs/GuestOperatingSystem"
+              },
               "unverified": {
                 "$ref": "#/$defs/RoamingMachineStatus.Checkpoint"
               }
@@ -30182,6 +30249,15 @@
             ],
             "type": "object"
           },
+          "GuestOperatingSystem": {
+            "enum": [
+              "linux",
+              "macOS",
+              "windows",
+              "freeBSD"
+            ],
+            "type": "string"
+          },
           "JSONValue": {
             "anyOf": [
               {
@@ -30403,6 +30479,12 @@
               },
               "store": {
                 "type": "string"
+              },
+              "storedName": {
+                "type": "string"
+              },
+              "system": {
+                "$ref": "#/$defs/GuestOperatingSystem"
               },
               "unverified": {
                 "$ref": "#/$defs/RoamingMachineStatus.Checkpoint"

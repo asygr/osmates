@@ -49,6 +49,15 @@
     "Explanation": {
       "$ref": "#/$defs/CommandLineError.Body"
     },
+    "GuestOperatingSystem": {
+      "enum": [
+        "linux",
+        "macOS",
+        "windows",
+        "freeBSD"
+      ],
+      "type": "string"
+    },
     "ProblemKind": {
       "enum": [
         "failed",
@@ -122,6 +131,12 @@
     },
     "store": {
       "type": "string"
+    },
+    "storedName": {
+      "type": "string"
+    },
+    "system": {
+      "$ref": "#/$defs/GuestOperatingSystem"
     },
     "unverified": {
       "$ref": "#/$defs/RoamingMachineStatus.Checkpoint"
