@@ -16,8 +16,11 @@ public struct RoamingSettingsView: View {
     @State private var approving: Approval?
     @State private var keySheet: StoreKeySheet.Purpose?
     @State private var replacingAccessKey: String?
+    // Kept once the dialog closes, so that its title doesn't empty as it goes.
     @State private var removingMac: Approval?
+    @State private var isRemovingMac = false
     @State private var removingStore: String?
+    @State private var isRemovingStore = false
 
     struct Approval: Identifiable {
         let store: String
@@ -74,34 +77,28 @@ public struct RoamingSettingsView: View {
         }
         .confirmationDialog(
             Text("Remove “\(removingMac.map(Self.name) ?? "")” from “\(removingMac?.store ?? "")”?", bundle: .module),
-            isPresented: Binding(get: { removingMac != nil }, set: { if !$0 { removingMac = nil } }),
-            titleVisibility: .visible
-        ) {
+            isPresented: $isRemovingMac, titleVisibility: .visible, presenting: removingMac
+        ) { removal in
             Button(role: .destructive) {
-                if let removal = removingMac {
-                    Task { await model.remove(removal.device, from: removal.store) }
-                }
+                Task { await model.remove(removal.device, from: removal.store) }
             } label: {
                 Text("Remove", bundle: .module)
             }
-        } message: {
+        } message: { _ in
             Text(
                 "Delete its access key at your storage provider first. With it, a removed Mac can still read and delete the store’s objects.",
                 bundle: .module)
         }
         .confirmationDialog(
             Text("Remove “\(removingStore ?? "")” from this Mac?", bundle: .module),
-            isPresented: Binding(get: { removingStore != nil }, set: { if !$0 { removingStore = nil } }),
-            titleVisibility: .visible
-        ) {
+            isPresented: $isRemovingStore, titleVisibility: .visible, presenting: removingStore
+        ) { store in
             Button(role: .destructive) {
-                if let store = removingStore {
-                    Task { await model.removeStore(store) }
-                }
+                Task { await model.removeStore(store) }
             } label: {
                 Text("Remove", bundle: .module)
             }
-        } message: {
+        } message: { _ in
             Text("Its objects stay at the provider, and its other Macs keep using it.", bundle: .module)
         }
         .alert(
@@ -221,9 +218,12 @@ public struct RoamingSettingsView: View {
                     }
                     .accessibilityLabel(Text("Replace the recovery key of “\(summary.name)”…", bundle: .module))
                 }
-                Button(String(localized: "Remove Store…", bundle: .module)) { removingStore = summary.name }
-                    .accessibilityLabel(Text("Remove “\(summary.name)”…", bundle: .module))
-                    .accessibilityIdentifier("settings.roaming.\(summary.name).remove")
+                Button(String(localized: "Remove Store…", bundle: .module)) {
+                    removingStore = summary.name
+                    isRemovingStore = true
+                }
+                .accessibilityLabel(Text("Remove “\(summary.name)”…", bundle: .module))
+                .accessibilityIdentifier("settings.roaming.\(summary.name).remove")
             }
         } header: {
             Text(verbatim: summary.name)
@@ -267,6 +267,7 @@ public struct RoamingSettingsView: View {
                 if mac.device != devices.thisMac {
                     Button(String(localized: "Remove…", bundle: .module)) {
                         removingMac = Approval(store: devices.store, device: mac, storeFingerprint: devices.fingerprint)
+                        isRemovingMac = true
                     }
                     .accessibilityLabel(Text(verbatim: RemoteWords.remove(Self.name(mac))))
                 }
