@@ -2528,6 +2528,74 @@
         },
         {
           "properties": {
+            "roamingMovedAway": {
+              "properties": {
+                "to": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "roamingMovedAway"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "roamingRollback": {
+              "properties": {
+                "answered": {
+                  "type": "boolean"
+                },
+                "found": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "held": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "store": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "answered",
+                "found",
+                "held",
+                "store"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "roamingRollback"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "roamingCheckpointFailed": {
+              "properties": {
+                "error": {
+                  "$ref": "#/$defs/Explanation"
+                }
+              },
+              "required": [
+                "error"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "roamingCheckpointFailed"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
             "firmwareUpdateStarted": {
               "properties": {
                 "job": {
