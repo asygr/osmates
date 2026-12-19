@@ -49,7 +49,8 @@ struct AddStoreSheet: View {
         }
         .onAppear { focus = .name }
         .onDisappear { model.close() }
-        .sheet(item: $keySheet, onDismiss: { dismiss() }) {
+        // Joined with the key, Add Store is done; Cancel comes back to its choices.
+        .sheet(item: $keySheet, onDismiss: closeIfJoined) {
             StoreKeySheet(purpose: $0)
                 .environment(settings)
         }
@@ -261,6 +262,13 @@ struct AddStoreSheet: View {
                 .keyboardShortcut(.defaultAction)
                 .accessibilityIdentifier("roaming.addStore.done")
         }
+    }
+
+    private func closeIfJoined() {
+        guard case .existing(let summary) = model.step, settings.store(summary.name)?.summary.joined == true else {
+            return
+        }
+        dismiss()
     }
 
     private func perform(_ action: RecoveryAction) {
