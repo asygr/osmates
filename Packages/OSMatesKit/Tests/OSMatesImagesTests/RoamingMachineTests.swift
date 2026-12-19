@@ -600,6 +600,22 @@ import Testing
         #expect(try await a.moveHere(roamingID).place == .thisMac)
     }
 
+    // The Mac that took the machine from this one was removed since: its checkpoint stays verified, but no Mac can make
+    // the pointer again, so the copy here names no Mac and offers only deleting or cloning it (ADR-0260 point 6).
+    @Test func aLostPointerWhoseNewestCheckpointARemovedMacTookNamesNoMac() async throws {
+        let a = Mac("Studio")
+        let b = Mac("Air")
+        let (fake, _, roamingID) = try await Self.missedForcedMove(a, b)
+        _ = try await a.remove(b)
+        fake.delete(at: Self.pointerKey(roamingID))
+
+        let lost = RoamingProblem.pointerLost(store: "home", machine: "box", mac: nil, sequence: 3)
+        #expect(await Self.problem { try await a.enable("box") } == lost)
+        let explanation = ServiceError.roaming(lost).explanation
+        #expect(explanation.actions == [.delete(name: "box")])
+        #expect(explanation.suggestion?.contains("on that Mac") == false)
+    }
+
     // A checkpoint above this Mac's that it can't open and verify counts for nothing once the pointer is gone: anyone
     // with the store's credential can put such an object there, or take away the key protectors that open one. The
     // machine's Mac makes the pointer again, and the Mac that took the machine answers it as a rollback (ADR-0260

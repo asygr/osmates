@@ -269,7 +269,9 @@ date: 2026-12-17
        and verifies above its kept pointer's sequence, signed by another Mac of the store with an epoch's key, means
        the machine went on there: `pointerLost` names that Mac and its newest checkpoint, a security event records
        it, and the copy stays `parked`. That Mac's own `roam enable` creates the pointer again, since only checkpoints
-       above its kept pointer count, and this copy then reads it as moved away. One this Mac can't open and verify,
+       above its kept pointer count, and this copy then reads it as moved away. When a roster removed that Mac since,
+       its removal keeps the checkpoint verified but nothing can make the pointer again: `pointerLost` says the Mac
+       is no longer in the store, and offers deleting this copy or cloning it into a machine of its own. One this Mac can't open and verify,
        a newer build's included, counts for nothing: anyone with the store's credential can put an object there, or
        delete the key protector that opens one.
      - `roam disable` deletes the machine's objects only after a read of the pointer that names this Mac as its own

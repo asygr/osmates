@@ -128,7 +128,8 @@ extension Roaming {
     // A pointer gone from the store: a Mac that missed a forced move still keeps its own write as the newest pointer,
     // and only another Mac's checkpoint above it says the machine went on there. Only one this Mac opens and verifies
     // counts, signed by a Mac of the store with an epoch's key: anyone with the store's credential can put any other
-    // object there. The newest such checkpoint names the Mac that has the machine, and a security event records it.
+    // object there. The newest such checkpoint names the Mac that has the machine, unless a roster removed it since,
+    // and a security event records it.
     private func checkLostPointer(in context: inout MachineContext) async throws {
         let kept = context.record.pointer?.sequence ?? 0
         let chain = try context.session.chain()
@@ -172,10 +173,9 @@ extension Roaming {
             try save(state)
             context.session.state = state
         }
+        let mac = chain.newest.mac(newest.signer) == nil ? nil : macName(newest.signer, context)
         throw ServiceError.roaming(
-            .pointerLost(
-                store: context.store, machine: context.name, mac: macName(newest.signer, context),
-                sequence: newest.sequence))
+            .pointerLost(store: context.store, machine: context.name, mac: mac, sequence: newest.sequence))
     }
 
     private func ended(_ context: inout MachineContext) throws {

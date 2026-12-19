@@ -22,8 +22,8 @@ public enum RoamingProblem: Error, Codable, Hashable, Sendable, CustomStringConv
     // Another Mac of the store has the machine, or none does and it waits in the store: this bundle is its seed.
     case parked(machine: String)
     // The store holds no pointer for the machine, and `mac`, by its name or device ID, signed checkpoint `sequence`
-    // above this Mac's newest: the machine went on there.
-    case pointerLost(store: String, machine: String, mac: String, sequence: UInt64)
+    // above this Mac's newest: the machine went on there. Nil when a roster removed that Mac since.
+    case pointerLost(store: String, machine: String, mac: String?, sequence: UInt64)
     // A write of the machine's pointer has no answer yet; the next request that reaches the store sends it again.
     case writeUnresolved(store: String, machine: String)
     // The store holds an older pointer or manifest than this Mac kept, at `found`.
@@ -112,12 +112,18 @@ public enum RoamingProblem: Error, Codable, Hashable, Sendable, CustomStringConv
             Explanation(
                 problem: "\(host: machine) is parked on this Mac: its disks wait here for its next move.",
                 suggestion: "Move the machine here first.", kind: .wrongInput)
-        case .pointerLost(let store, let machine, let mac, let sequence):
+        case .pointerLost(let store, let machine, let mac?, let sequence):
             Explanation(
                 problem: "\(host: store) holds no pointer for \(host: machine), and \(host: mac) took checkpoint "
                     + "\(sequence) of it after this Mac's newest.",
                 suggestion: "Enable roaming for it again on that Mac, which has the machine, then move it here if you "
                     + "want it on this Mac. Or delete this copy, or clone it into a machine of its own to keep it.",
+                actions: [.delete(name: machine)], kind: .wrongInput)
+        case .pointerLost(let store, let machine, nil, let sequence):
+            Explanation(
+                problem: "\(host: store) holds no pointer for \(host: machine), and the Mac that took checkpoint "
+                    + "\(sequence) of it after this Mac's newest is no longer in the store.",
+                suggestion: "Delete this copy, or clone it into a machine of its own to keep it.",
                 actions: [.delete(name: machine)], kind: .wrongInput)
         case .writeUnresolved(let store, let machine):
             Explanation(
