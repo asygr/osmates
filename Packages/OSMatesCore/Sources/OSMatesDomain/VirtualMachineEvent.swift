@@ -42,8 +42,8 @@ public struct VirtualMachineEvent: Codable, Hashable, Sendable, Identifiable {
         // A roam job of the machine: an enable, a checkpoint, a park, a move here or a disable (ADR-0260 point 23).
         case roamStarted(job: JobID)
         case roamEnded
-        // A read while it ran, or its checkpoint at shutdown, found that a forced move took it to another Mac, named by
-        // its name or device ID: this copy is a fork (ADR-0260 point 11).
+        // A read of its pointer while it ran found that a forced move took it to another Mac, named by its name or
+        // device ID: this copy is a fork (ADR-0260 point 11).
         case roamingMovedAway(to: String?)
         // Someone with the store's credential put back checkpoint `found` over `held`: this Mac, the machine's, wrote its
         // own again when `answered`, else it refused it (ADR-0260 point 6).
