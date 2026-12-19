@@ -244,11 +244,14 @@ public struct RoamingStoreState: Codable, Hashable, Sendable {
     // The security events recorded while the store isn't as this Mac verified it, each once.
     public var noted: Set<String>
     public var machines: [RoamingMachineState]
+    // The rosters this Mac held before a join took a chain that replaced them, until their key protectors are sealed
+    // again for the new one.
+    public var replaced: RoamingReplacedChain?
 
     public init(
         name: String, location: RoamingStoreLocation, store: String? = nil, rosters: [Data] = [],
         requested: Bool = false, probedBuild: String? = nil, needsProbe: Bool = false, noted: Set<String> = [],
-        machines: [RoamingMachineState] = []
+        machines: [RoamingMachineState] = [], replaced: RoamingReplacedChain? = nil
     ) {
         self.name = name
         self.location = location
@@ -259,10 +262,11 @@ public struct RoamingStoreState: Codable, Hashable, Sendable {
         self.needsProbe = needsProbe
         self.noted = noted
         self.machines = machines
+        self.replaced = replaced
     }
 
     enum CodingKeys: String, CodingKey {
-        case name, location, store, rosters, requested, probedBuild, needsProbe, noted, machines
+        case name, location, store, rosters, requested, probedBuild, needsProbe, noted, machines, replaced
     }
 
     public init(from decoder: any Decoder) throws {
@@ -276,10 +280,22 @@ public struct RoamingStoreState: Codable, Hashable, Sendable {
         needsProbe = try container.decode(Bool.self, forKey: .needsProbe)
         noted = try container.decodeIfPresent(Set<String>.self, forKey: .noted) ?? []
         machines = try container.decodeIfPresent([RoamingMachineState].self, forKey: .machines) ?? []
+        replaced = try container.decodeIfPresent(RoamingReplacedChain.self, forKey: .replaced)
     }
 
     public func machine(_ roamingID: String) -> RoamingMachineState? {
         machines.first { $0.roamingID == roamingID }
+    }
+}
+
+// The rosters a Mac held, from roster 1 on, when a join took a chain whose roster `number` replaced its own.
+public struct RoamingReplacedChain: Codable, Hashable, Sendable {
+    public var number: UInt64
+    public var rosters: [Data]
+
+    public init(number: UInt64, rosters: [Data]) {
+        self.number = number
+        self.rosters = rosters
     }
 }
 

@@ -386,8 +386,13 @@ date: 2026-12-17
      with its old keys or new ones it approves. Older rosters of the new chain may still name it: the person removes
      it there, as `rosterReplaced` asks, and the join then takes the chain. It keeps this
      Mac's records of its machines, whose pointers and key protectors are verified again against the new chain at
-     each read, and seals again for the new chain each key protector it verified under the replaced one and opens:
-     the epochs it sent since stay its own to open. A new epoch is never one this Mac holds a key of.
+     each read. Each key protector the replaced chain accepted, that this Mac opens and that a Mac or the recovery
+     key of the new newest roster signed, is sealed again for that roster, so the epochs this Mac sent since stay its
+     own to open. One whose epoch began from the replaced roster on begins at the roster before, the last both chains
+     hold, so a removal the new chain made starts a new epoch. When the replaced rosters named a Mac the newest one
+     doesn't, which may hold the key of any machine's epoch, the join also starts a new epoch for each machine, which
+     its Mac takes at its next checkpoint. The record keeps the replaced rosters until both end, so the next join or
+     machine request after a failure ends them. A new epoch is never one this Mac holds a key of.
    - **Machines go on** under the chain this Mac verified while a roster after it doesn't verify, or one after it or
      the newest one is gone: a checkpoint, a park or a move is signed for, and checked against, the rosters this Mac
      holds. A newer
@@ -683,7 +688,8 @@ date: 2026-12-17
       - A checkpoint starts a new epoch when a roster newer than the one the current epoch began under removed a Mac
         or named another recovery recipient: a new machine key, sealed to the newest roster in
         `keys/<epoch + 1>.json`, created once. Chunk IDs change with it, so that checkpoint sends each disk whole once
-        and seals the TPM's state with the new key.
+        and seals the TPM's state with the new key. A join that took a replacing chain may start the next epoch
+        itself (point 7): the machine's Mac takes it at its next checkpoint.
       - A local key protector keeps the key of every epoch a snapshot on this Mac uses, so a revert to an older
         snapshot opens.
       - A removed Mac, or a replaced recovery key, still opens the objects of the epochs it was a recipient of until

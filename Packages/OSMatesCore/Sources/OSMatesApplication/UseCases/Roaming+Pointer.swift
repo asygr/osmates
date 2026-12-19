@@ -39,7 +39,8 @@ extension Roaming {
     // MARK: - Records
 
     // A roster that doesn't verify or went missing leaves a machine to go on under the chain this Mac verified, which
-    // a listing reports and the next change puts right; a newer build's roster or a fork stops it.
+    // a listing reports and the next change puts right; a newer build's roster or a fork stops it. What a join that
+    // took a replacing chain left to do ends first.
     func context(_ store: String, roamingID: String, name: String) async throws -> MachineContext {
         var session = try await open(store)
         switch try await refresh(&session, forChange: false) {
@@ -47,6 +48,7 @@ extension Roaming {
         case let problem?: throw ServiceError.roaming(problem)
         }
         _ = try session.member()
+        try await finishRejoin(&session)
         return MachineContext(
             session: session, record: session.state.machine(roamingID) ?? RoamingMachineState(roamingID: roamingID),
             name: name)
