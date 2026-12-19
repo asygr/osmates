@@ -27,6 +27,15 @@ public enum SnapshotWords {
         .compactMap(\.self).joined(separator: ", ")
     }
 
+    // A snapshot without a screen: a roaming machine's checkpoint shows which way it went (ADR-0260 point 23).
+    static func symbolName(of origin: SnapshotOrigin) -> String {
+        switch origin {
+        case .checkpoint: "arrow.up.circle"
+        case .received: "arrow.down.circle"
+        default: "power"
+        }
+    }
+
     private static func occasion(_ origin: SnapshotOrigin) -> String? {
         switch origin {
         case .manual: nil
