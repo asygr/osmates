@@ -2,6 +2,7 @@ import Foundation
 import OSMatesApplication
 import OSMatesDomain
 import OSMatesPresentation
+import OSMatesTesting
 import Testing
 
 @testable import OSMatesInterface
@@ -129,6 +130,18 @@ import Testing
         let fingerprint = try #require(DeviceFingerprint(hex: String(repeating: "ab", count: 32)))
         let unnamed = RoamingDevice(device: "d", name: nil, fingerprint: fingerprint, keyKind: .software)
         #expect(RoamingSettingsView.name(unnamed) == "Unknown Mac")
+    }
+
+    // Ask to Join and Check Again send one request, and each failure says which failed.
+    @Test func aFailedJoinSaysWhatThePersonAsked() async throws {
+        let service = ScriptedRoamingService()
+        service.fail(.join(store: "lab", recoveryKey: nil), with: ServiceError.invalidInput("no"))
+        let model = RoamingSettingsModel(service: service) { nil }
+
+        await model.askToJoin("lab")
+        #expect(RoamingWords.failure(try #require(model.failure)) == "This Mac could not ask to join “lab”")
+        await model.checkJoin("lab")
+        #expect(RoamingWords.failure(try #require(model.failure)) == "This Mac’s request could not be read")
     }
 
     // Settings offers what it can take itself, and Roaming Settings… only from Machine Settings.

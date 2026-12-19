@@ -12,7 +12,7 @@ public final class RoamingSettingsModel {
     // A change that failed, which the pane's alert words as a RecoverableFailure (ADR-0104).
     public struct Failure: Identifiable, Sendable {
         public enum Action: Hashable, Sendable {
-            case test, approve, removeMac, removeStore, checkJoin, checkpointAtShutdown
+            case test, approve, removeMac, removeStore, askToJoin, checkJoin, checkpointAtShutdown
         }
 
         public let id = UUID()
@@ -33,13 +33,25 @@ public final class RoamingSettingsModel {
     }
 
     public struct Store: Identifiable, Sendable {
+        // Where this Mac stands with a store it hasn't joined.
+        public enum Joining: Hashable, Sendable {
+            case notAsked, waiting
+        }
+
         public var summary: RoamingStoreSummary
         public var devices: RoamingDevices?
         public var request: JoinRequest?
         // Why its Macs couldn't be read.
         public var problem: (any Error)?
+        // What osmatesd found wrong with a store this Mac waits to join, such as a roster replaced meanwhile.
+        public var waitingProblem: Explanation?
 
         public var id: String { summary.name }
+
+        public var joining: Joining? {
+            guard !summary.joined else { return nil }
+            return summary.requested ? .waiting : .notAsked
+        }
     }
 
     // Nil until the first read answers.
@@ -63,7 +75,8 @@ public final class RoamingSettingsModel {
         stores?.first { $0.id == name }
     }
 
-    // The kept stores first, without the network; then each one's Macs, or this Mac's request where it waits.
+    // The kept stores first, without the network; then each one's Macs, or this Mac's request where it waits, read
+    // with no edition: only Check Again sends the request again (ADR-0260 point 20).
     public func reload() async {
         passed = nil
         do {
@@ -80,22 +93,22 @@ public final class RoamingSettingsModel {
         checkpointsAtShutdown = await status()?.checkpointsAtShutdown ?? checkpointsAtShutdown
     }
 
+    // A Mac that waits finds itself in the newest roster once approved, else its request among the store's.
     private func read(_ summary: RoamingStoreSummary) async -> Store {
         var store = Store(summary: summary)
+        guard summary.joined || summary.requested else { return store }
         do {
-            if !summary.joined, summary.requested {
-                switch try await service.roaming(.join(store: summary.name, recoveryKey: nil)) {
-                case .join(.requested(_, let thisMac, let fingerprint)):
-                    store.request = JoinRequest(thisMac: thisMac, storeFingerprint: fingerprint)
-                    return store
-                case .join(.joined):
-                    store.summary.joined = true
-                default: return store
+            guard case .devices(let listed) = try await service.roaming(.devices(store: summary.name)),
+                let devices = listed.first
+            else { return store }
+            if summary.joined || devices.macs.contains(where: { $0.device == devices.thisMac }) {
+                store.summary.joined = true
+                store.devices = devices
+            } else {
+                store.waitingProblem = devices.problem
+                store.request = devices.requests.first { $0.device == devices.thisMac }.map {
+                    JoinRequest(thisMac: $0, storeFingerprint: devices.fingerprint)
                 }
-            }
-            guard store.summary.joined else { return store }
-            if case .devices(let devices) = try await service.roaming(.devices(store: summary.name)) {
-                store.devices = devices.first
             }
         } catch {
             store.problem = error
@@ -120,6 +133,10 @@ public final class RoamingSettingsModel {
 
     public func close() {
         passed = nil
+    }
+
+    public func askToJoin(_ store: String) async {
+        await change(.askToJoin, store, .join(store: store, recoveryKey: nil))
     }
 
     public func checkJoin(_ store: String) async {

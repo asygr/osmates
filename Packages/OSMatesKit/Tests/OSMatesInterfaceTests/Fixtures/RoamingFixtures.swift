@@ -45,9 +45,11 @@ struct RoamingFixtures {
             service.answer(.devices(store: store.name), with: .devices([devices]))
         }
         for store in stores where !store.joined && store.requested {
-            service.answer(
-                .join(store: store.name, recoveryKey: nil),
-                with: .join(.requested(store: store.name, thisMac: Self.thisMac, storeFingerprint: Self.storeKey)))
+            let devices = RoamingDevices(
+                store: store.name, fingerprint: Self.storeKey, roster: 2, thisMac: "me",
+                macs: [RoamingDevice(device: "s", name: "Studio", fingerprint: Self.requestKey, keyKind: .software)],
+                requests: [Self.thisMac])
+            service.answer(.devices(store: store.name), with: .devices([devices]))
         }
     }
 

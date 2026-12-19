@@ -188,10 +188,12 @@ public struct RoamingSettingsView: View {
             if let fingerprint = summary.fingerprint {
                 fingerprintRow(fingerprint)
             }
-            if let request = store.request, !summary.joined {
-                waiting(request, in: summary.name)
+            if let joining = store.joining {
+                join(store, joining, in: summary.name)
             }
-            if let problem = store.problem.map({ RoamingRecovery.explanation($0) }) ?? store.devices?.problem {
+            if let problem = store.problem.map({ RoamingRecovery.explanation($0) }) ?? store.devices?.problem
+                ?? store.waitingProblem
+            {
                 ExplanationView(problem, perform: perform)
                     .accessibilityIdentifier("settings.roaming.\(summary.name).problem")
             }
@@ -298,20 +300,56 @@ public struct RoamingSettingsView: View {
         }
     }
 
-    @ViewBuilder private func waiting(_ request: RoamingSettingsModel.JoinRequest, in store: String) -> some View {
+    // A store this Mac hasn't joined: Ask to Join, or the keys both Macs show once the store's request of this Mac was
+    // read, and Join with Recovery Key….
+    @ViewBuilder private func join(
+        _ waiting: RoamingSettingsModel.Store, _ joining: RoamingSettingsModel.Store.Joining, in store: String
+    ) -> some View {
         LabeledContent {
             EmptyView()
         } label: {
-            Text("Waiting for Approval", bundle: .module)
-            Text(
-                "On a Mac of the store, approve this Mac. Both show this Mac’s key \(request.thisMac.fingerprint.short) and the store’s \(request.storeFingerprint.short).",
-                bundle: .module)
+            switch joining {
+            case .notAsked:
+                Text("Not Joined", bundle: .module)
+                Text(
+                    "This store has Macs already. One of them approves this Mac, or you join with the store’s recovery key.",
+                    bundle: .module
+                )
+                .foregroundStyle(.primary)
+            case .waiting:
+                Text("Waiting for Approval", bundle: .module)
+                // The store's problem, said under the row, comes before the keys of a roster it may no longer have.
+                if let request = waiting.request, waiting.waitingProblem == nil {
+                    Text(
+                        "On a Mac of the store, approve this Mac. Both show this Mac’s key \(request.thisMac.fingerprint.short) and the store’s \(request.storeFingerprint.short).",
+                        bundle: .module
+                    )
+                    .foregroundStyle(.primary)
+                } else if waiting.problem == nil, waiting.waitingProblem == nil {
+                    Text("This Mac’s request isn’t in the store. Check Again sends it again.", bundle: .module)
+                        .foregroundStyle(.primary)
+                }
+            }
         }
-        .accessibilityIdentifier("settings.roaming.\(store).waiting")
+        .accessibilityIdentifier("settings.roaming.\(store).\(joining == .waiting ? "waiting" : "notJoined")")
         ButtonRow(alignment: .trailing) {
-            Button(String(localized: "Check Again", bundle: .module)) { Task { await model.checkJoin(store) } }
+            switch joining {
+            case .notAsked:
+                Button(String(localized: "Ask to Join", bundle: .module)) { Task { await model.askToJoin(store) } }
+                    .disabled(requirement != nil)
+                    .accessibilityLabel(Text("Ask to join “\(store)”", bundle: .module))
+                    .accessibilityIdentifier("settings.roaming.\(store).askToJoin")
+            case .waiting:
+                Button(String(localized: "Check Again", bundle: .module)) { Task { await model.checkJoin(store) } }
+                    .disabled(requirement != nil)
+                    .accessibilityLabel(Text("Check again whether “\(store)” approved this Mac", bundle: .module))
+            }
             Button(String(localized: "Join with Recovery Key…", bundle: .module)) { keySheet = .join(store: store) }
                 .disabled(requirement != nil)
+                .accessibilityLabel(Text("Join “\(store)” with its recovery key…", bundle: .module))
+        }
+        if let requirement {
+            EditionRequirementView(requirement, identifier: "settings.roaming.\(store)")
         }
     }
 
@@ -391,6 +429,7 @@ enum RoamingWords {
         case .approve: String(localized: "The Mac could not be approved", bundle: .module)
         case .removeMac: String(localized: "The Mac could not be removed", bundle: .module)
         case .removeStore: String(localized: "“\(store)” could not be removed", bundle: .module)
+        case .askToJoin: String(localized: "This Mac could not ask to join “\(store)”", bundle: .module)
         case .checkJoin: String(localized: "This Mac’s request could not be read", bundle: .module)
         case .checkpointAtShutdown: String(localized: "Roaming could not change", bundle: .module)
         }

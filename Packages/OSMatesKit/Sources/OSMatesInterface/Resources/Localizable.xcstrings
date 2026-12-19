@@ -1426,6 +1426,9 @@
     "Ask to Join" : {
 
     },
+    "Ask to join “%@”" : {
+
+    },
     "Ask your own coding agent to work on the machine" : {
 
     },
@@ -1829,6 +1832,9 @@
 
     },
     "Check a file" : {
+
+    },
+    "Check again whether “%@” approved this Mac" : {
 
     },
     "Check each setting. Nothing is created until you click Create." : {
@@ -3902,6 +3908,9 @@
     "Join “%@” with Its Recovery Key" : {
 
     },
+    "Join “%@” with its recovery key…" : {
+
+    },
     "KVM" : {
 
     },
@@ -4796,6 +4805,9 @@
 
     },
     "Not Found" : {
+
+    },
+    "Not Joined" : {
 
     },
     "Not Now" : {
@@ -8050,6 +8062,9 @@
     "This Mac connects to it at %@" : {
 
     },
+    "This Mac could not ask to join “%@”" : {
+
+    },
     "This Mac couldn’t sign out." : {
 
     },
@@ -8248,6 +8263,9 @@
 
     },
     "This Mac’s request could not be read" : {
+
+    },
+    "This Mac’s request isn’t in the store. Check Again sends it again." : {
 
     },
     "This Network" : {

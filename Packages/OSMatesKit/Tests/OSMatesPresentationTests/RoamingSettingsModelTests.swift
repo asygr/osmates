@@ -35,12 +35,16 @@ import Testing
                     store: "home", fingerprint: key, roster: 3, thisMac: "me", macs: [mac], requests: [asking])
             ]))
         service.answer(
-            .join(store: "lab", recoveryKey: nil),
-            with: .join(.requested(store: "lab", thisMac: mac, storeFingerprint: key)))
+            .devices(store: "lab"),
+            with: .devices([
+                RoamingDevices(
+                    store: "lab", fingerprint: key, roster: 2, thisMac: "me", macs: [asking], requests: [mac])
+            ]))
         let model = model()
 
         await model.reload()
 
+        #expect(!service.requests.contains { if case .join = $0 { true } else { false } }, "a join needs Pro")
         #expect(model.stores?.map(\.id) == ["home", "lab"])
         #expect(model.store("home")?.devices?.requests == [asking])
         #expect(model.store("lab")?.request?.thisMac == mac && model.store("lab")?.devices == nil)
@@ -48,6 +52,26 @@ import Testing
 
         await model.approve(asking, in: "home")
         #expect(service.requests.contains(.approve(device: "new", store: "home", fingerprint: key.hex)))
+    }
+
+    // A roster replaced while this Mac waits is the waiting row's problem, which a read without Pro still finds.
+    @Test func aStoreThisMacWaitsForKeepsItsProblem() async throws {
+        let mac = RoamingDevice(device: "me", name: "Air", fingerprint: key, keyKind: .software)
+        let replaced = ServiceError.roaming(.rosterReplaced(store: "lab", number: 3)).explanation
+        service.answer(.stores, with: .stores([try summary("lab", joined: false, requested: true)]))
+        service.answer(
+            .devices(store: "lab"),
+            with: .devices([
+                RoamingDevices(
+                    store: "lab", fingerprint: key, roster: 2, thisMac: "me", macs: [], requests: [mac],
+                    problem: replaced)
+            ]))
+        let model = model()
+
+        await model.reload()
+
+        #expect(model.store("lab")?.waitingProblem == replaced && model.store("lab")?.request?.thisMac == mac)
+        #expect(model.store("lab")?.devices == nil)
     }
 
     @Test func aFailedChangeIsTheAlertsAndAStoreThatDoesntReadKeepsItsProblem() async throws {
@@ -83,6 +107,32 @@ import Testing
         service.fail(.testStore("home"), with: offline)
         await model.test("home")
         #expect(model.passed == nil && model.failure?.action == .test)
+    }
+
+    // A store this Mac added without joining offers Ask to Join, and one it asked to join waits for approval.
+    @Test func aStoreThisMacHasntJoinedOffersToJoin() async throws {
+        service.answer(
+            .stores,
+            with: .stores([
+                try summary("home"), try summary("lab", joined: false),
+                try summary("team", joined: false, requested: true),
+            ]))
+        let model = model()
+
+        await model.reload()
+
+        #expect(model.store("home")?.joining == nil)
+        #expect(model.store("lab")?.joining == .notAsked)
+        #expect(model.store("team")?.joining == .waiting)
+        await model.askToJoin("lab")
+        #expect(service.requests.contains(.join(store: "lab", recoveryKey: nil)) && model.failure == nil)
+
+        let offline = ServiceError.roaming(.storeUnavailable(store: "lab", reason: "offline"))
+        service.fail(.join(store: "lab", recoveryKey: nil), with: offline)
+        await model.askToJoin("lab")
+        #expect(model.failure?.action == .askToJoin && model.failure?.store == "lab")
+        await model.checkJoin("lab")
+        #expect(model.failure?.action == .checkJoin)
     }
 
     // A key made for an empty store is shown before it's sent, and Try Again sends the same one.
