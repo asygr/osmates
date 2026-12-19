@@ -873,8 +873,8 @@ import Testing
     }
 
     // A roster deleted from the middle: a Mac behind it takes the one after for junk, deletes it and signs its own in
-    // the deleted one's place. A Mac that held both finds its own replaced, so the two chains never go on side by
-    // side, each deleting the other's rosters (ADR-0260 point 7).
+    // the deleted one's place. A Mac that held both finds its own replaced, and puts back nothing of its chain over
+    // the other's (ADR-0260 point 7).
     @Test func aMacWhoseRostersAnotherChainTookFindsItsOwnReplaced() async throws {
         let fake = FakeS3()
         let first = Mac("Studio")
@@ -898,6 +898,66 @@ import Testing
         #expect(try await first.devices().problem == replaced.explanation)
         await #expect(throws: replaced) { try await first.remove(fourth) }
         #expect(fake.object(at: Self.key("rosters/4.json")) == nil, "nothing of the held chain is put back")
+        #expect(first.securityEvents.contains(.rosterReplaced))
+    }
+
+    // A removed Mac signs a roster over its removal while this Mac's next one is still there, and a Mac behind takes
+    // it, deleting this Mac's next one as junk and signing its own: a slot that doesn't follow is read past, down to
+    // the replaced one (ADR-0260 point 7).
+    @Test func aRosterReplacedBelowOneThatDoesntFollowIsFound() async throws {
+        let fake = FakeS3()
+        let first = Mac("Studio")
+        _ = try await Self.made(fake, by: first)
+        let removed = Mac("Laptop")
+        try await Self.joined(removed, fake, approvedBy: first)
+        let behind = Mac("Mini")
+        try await Self.joined(behind, fake, approvedBy: first)
+        let three = try Self.chain(fake).newest
+        _ = try await first.remove(removed)
+        try await Self.joined(Mac("Pro"), fake, approvedBy: first)
+        let over = try Roster.sign(
+            Roster.Content(
+                store: three.store, number: 4, previous: three.sha256, recovery: three.recovery, macs: three.macs,
+                names: [:]),
+            by: [try removed.device.signingKey])
+        fake.put(over.bytes, at: Self.key("rosters/4.json"))
+        #expect(try await behind.remove(removed).roster == 5)
+        let five = try #require(fake.object(at: Self.key("rosters/5.json")))
+
+        let replaced = ServiceError.roaming(.rosterReplaced(store: "home", number: 4))
+        #expect(try await first.devices().problem == replaced.explanation)
+        await #expect(throws: replaced) { try await first.remove(behind) }
+
+        #expect(fake.object(at: Self.key("rosters/5.json")) == five, "the other chain's roster stays")
+        #expect(fake.object(at: Self.key("rosters/4.json")) == over.bytes)
+    }
+
+    // A change puts back the newest roster this Mac holds while a Mac behind it signs another in that slot: the slot
+    // read again is `rosterReplaced`, and nothing goes on from this Mac's own (ADR-0260 point 7).
+    @Test func aRestoreThatMeetsAnotherMacsRosterFindsItsOwnReplaced() async throws {
+        let fake = FakeS3()
+        let first = Mac("Studio")
+        _ = try await Self.made(fake, by: first)
+        let behind = Mac("Laptop")
+        try await Self.joined(behind, fake, approvedBy: first)
+        try await Self.joined(Mac("Mini"), fake, approvedBy: first)
+        let two = try #require(try Self.chain(fake).roster(2))
+        let key = Self.key("rosters/3.json")
+        fake.delete(at: key)
+        let other = try Roster.sign(
+            Roster.Content(
+                store: two.store, number: 3, previous: two.sha256, recovery: two.recovery,
+                macs: two.macs + [RoamingMac(try Mac("Air").device, approvedBy: try behind.device.deviceID.hexText)],
+                names: [:]),
+            by: [try behind.device.signingKey])
+        fake.before("PUT", at: key) { fake.put(other.bytes, at: key) }
+
+        await #expect(throws: ServiceError.roaming(.rosterReplaced(store: "home", number: 3))) {
+            try await first.remove(behind)
+        }
+
+        #expect(fake.object(at: key) == other.bytes)
+        #expect(fake.object(at: Self.key("rosters/4.json")) == nil, "nothing goes on from this Mac's roster 3")
         #expect(first.securityEvents.contains(.rosterReplaced))
     }
 

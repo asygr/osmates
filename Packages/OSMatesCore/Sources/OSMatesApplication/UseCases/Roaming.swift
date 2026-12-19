@@ -811,8 +811,8 @@ public actor Roaming: RoamingService {
         if !heldChecked, let problem = try await checkHeld(chain, state: &state, store: store, forChange: forChange) {
             return problem
         }
-        if forChange {
-            try await restore(chain, store: store, state: &state)
+        if forChange, let problem = try await restore(chain, store: store, state: &state) {
+            return problem
         }
         if !junk {
             state.noted = []
@@ -868,57 +868,66 @@ public actor Roaming: RoamingService {
         return found
     }
 
-    // The newest roster this Mac holds as the store has it, and below a missing one each it holds down to the first
-    // there: another roster that verifies in a slot this Mac holds is `rosterReplaced`, so that two chains never go on
-    // side by side, each deleting the other's rosters. Nil when the store has the ones this Mac verified, or for a
-    // change when they are missing or don't verify: one that doesn't is deleted, and the change puts back the ones
-    // verified.
+    // The rosters this Mac holds as the store has them, read from the newest down until one is in place: another
+    // roster that verifies in a slot this Mac holds is `rosterReplaced`, whatever stands above it. Nil when the newest
+    // is in place, or for a change when those above the first in place are missing or don't verify: once no slot
+    // below is replaced, the ones that don't verify are deleted, and the change puts back the ones verified.
     private func checkHeld(
         _ chain: RosterChain, state: inout RoamingStoreState, store: any RoamingStore, forChange: Bool
     ) async throws -> RoamingProblem? {
         let name = state.name
         let newest = chain.newest.number
         var number = newest
+        var newestMissing = false
+        var unverified: [(number: UInt64, read: RoamingObject)] = []
         while let held = chain.roster(number) {
             let key = RoamingObjectKey.roster(number)
             let found = try await read(key, in: store, name: name)
             if Self.isSame(found, as: held, after: chain.roster(number - 1)) { break }
-            guard let found else {
-                number -= 1
-                continue
-            }
-            let replacing = try? Roster(json: found.data)
-            let verifies =
-                if let replacing, let before = chain.roster(number - 1) {
-                    (try? replacing.verify(after: before)) != nil
-                } else {
-                    (try? replacing?.verifyFirst()) != nil
+            if let found {
+                if Self.replaces(found, held, in: chain) {
+                    note(
+                        .init(store: name, kind: .rosterReplaced, roster: number, reason: "another roster verifies"),
+                        once: "replaced \(number) \(Self.digest(ofRoster: found.data))", in: &state)
+                    return .rosterReplaced(store: name, number: number)
                 }
-            if verifies {
                 note(
-                    .init(store: name, kind: .rosterReplaced, roster: number, reason: "another roster verifies"),
-                    once: "replaced \(number) \(Self.digest(ofRoster: found.data))", in: &state)
-                return .rosterReplaced(store: name, number: number)
+                    .init(store: name, kind: .rosterUnverified, roster: number, reason: "it isn't the one verified"),
+                    once: "unverified \(number) \(Self.digest(ofRoster: found.data))", in: &state)
+                unverified.append((number, found))
+            } else if number == newest {
+                newestMissing = true
             }
-            note(
-                .init(store: name, kind: .rosterUnverified, roster: number, reason: "it isn't the one verified"),
-                once: "unverified \(number) \(Self.digest(ofRoster: found.data))", in: &state)
+            number -= 1
+        }
+        if let top = unverified.first {
             guard forChange else {
-                return number == newest
-                    ? .rosterUnverified(store: name, number: number, reason: "it isn't the roster this Mac verified")
+                return top.number == newest
+                    ? .rosterUnverified(store: name, number: newest, reason: "it isn't the roster this Mac verified")
                     : .rosterRollback(store: name, held: newest)
             }
-            guard try await deleteRoster(key, read: found, store: store, name: name) else {
-                throw ServiceError.roaming(
-                    .storeUnavailable(store: name, reason: "other Macs kept changing its roster"))
+            for (number, read) in unverified {
+                guard try await deleteRoster(RoamingObjectKey.roster(number), read: read, store: store, name: name)
+                else {
+                    throw ServiceError.roaming(
+                        .storeUnavailable(store: name, reason: "other Macs kept changing its roster"))
+                }
             }
-            break
         }
-        guard number < newest else { return nil }
+        guard newestMissing else { return nil }
         note(
             .init(store: name, kind: .rosterRollback, roster: newest, reason: "the newest roster is missing"),
             once: "rollback \(newest)", in: &state)
         return forChange ? nil : .rosterRollback(store: name, held: newest)
+    }
+
+    // Another roster than `held` in its slot, that verifies there.
+    static func replaces(_ found: RoamingObject, _ held: Roster, in chain: RosterChain) -> Bool {
+        guard let other = try? Roster(json: found.data), other.sha256 != held.sha256 else { return false }
+        if let before = chain.roster(held.number - 1) {
+            return (try? other.verify(after: before)) != nil
+        }
+        return (try? other.verifyFirst()) != nil
     }
 
     // Deleted only while it is still the roster this Mac read: one another Mac created since stays.
@@ -948,23 +957,35 @@ public actor Roaming: RoamingService {
         return (try? read.verifyFirst()) != nil
     }
 
-    // Every roster this Mac holds that the store lacks, wherever it was in the chain, put back before a change.
-    private func restore(_ chain: RosterChain, store: any RoamingStore, state: inout RoamingStoreState) async throws {
+    // Every roster this Mac holds that the store lacks, wherever it was in the chain, put back before a change. A slot
+    // that another Mac's roster took meanwhile, one that verifies there, is `rosterReplaced`.
+    private func restore(_ chain: RosterChain, store: any RoamingStore, state: inout RoamingStoreState) async throws
+        -> RoamingProblem?
+    {
+        let name = state.name
         let there = Set(
             try await store.list(RoamingObjectKey.rosters).compactMap { RoamingObjectKey.rosterNumber($0.key) })
         var restored = 0
         for roster in chain.rosters where !there.contains(roster.number) {
-            if case .created = try await create(
-                RoamingObjectKey.roster(roster.number), roster.bytes, in: store, state: &state)
-            {
+            let key = RoamingObjectKey.roster(roster.number)
+            switch try await create(key, roster.bytes, in: store, state: &state) {
+            case .created:
                 restored += 1
+            case .exists:
+                guard let found = try await read(key, in: store, name: name), Self.replaces(found, roster, in: chain)
+                else { continue }
+                note(
+                    .init(store: name, kind: .rosterReplaced, roster: roster.number, reason: "another roster verifies"),
+                    once: "replaced \(roster.number) \(Self.digest(ofRoster: found.data))", in: &state)
+                return .rosterReplaced(store: name, number: roster.number)
             }
         }
-        guard restored > 0 else { return }
-        note(
-            .init(
-                store: state.name, kind: .rostersRestored, roster: chain.newest.number,
-                reason: "\(restored) put back"), in: &state)
+        if restored > 0 {
+            note(
+                .init(store: name, kind: .rostersRestored, roster: chain.newest.number, reason: "\(restored) put back"),
+                in: &state)
+        }
+        return nil
     }
 
     // An event that lasts, such as a roster that doesn't verify, is recorded once until the store is as this Mac
