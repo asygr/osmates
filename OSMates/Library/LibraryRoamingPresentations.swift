@@ -3,11 +3,14 @@ import OSMatesInterface
 import OSMatesPresentation
 import SwiftUI
 
-// What roaming shows over the library window: File > Move Machine Here…, and a store's recovery key offered once this
-// Mac's own offer and the creator are gone (ADR-0260 points 15 and 23).
+// What roaming shows over the library window: File > Move Machine Here…, a store's recovery key offered once this Mac's
+// own offer and the creator are gone, and a store's rollback told while the app is in front (ADR-0260 points 6, 15
+// and 23).
 struct LibraryRoamingPresentations: ViewModifier {
     @Environment(LibraryModel.self) private var model
     @Environment(WindowRequests.self) private var requests
+    @Environment(SettingsNavigation.self) private var settings
+    @Environment(\.openWindow) private var openWindow
     // The creator or this Mac's own recovery key offer shows.
     let asksElsewhere: Bool
     let perform: (RecoveryAction) -> Void
@@ -36,6 +39,17 @@ struct LibraryRoamingPresentations: ViewModifier {
             }
             .sheet(isPresented: $createsOwnKey) {
                 RecoveryKeySheet()
+            }
+            .alert(
+                model.rollback?.title ?? "",
+                isPresented: Binding(get: { model.rollback != nil }, set: { if !$0 { model.rollback = nil } }),
+                presenting: model.rollback
+            ) { _ in
+                Button("OK", role: .cancel) {}
+                    .keyboardShortcut(.defaultAction)
+                Button(RecoveryAction.roamingSettings(store: nil).title()) { settings.show(.roaming, with: openWindow) }
+            } message: { notice in
+                Text(verbatim: notice.body)
             }
             .onChange(of: model.storeRecoveryOffer, initial: true) { offerStoreKey() }
             .onChange(of: asksElsewhere) { offerStoreKey() }

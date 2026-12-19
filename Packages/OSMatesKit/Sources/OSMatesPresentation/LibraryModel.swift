@@ -263,6 +263,8 @@ public final class LibraryModel {
     // The machines of this Mac's stores, as osmatesd last read them, and why the last read failed.
     public internal(set) var roamingMachines: [RoamingMachineStatus]?
     public internal(set) var roamingProblem: (any Error)?
+    // A store's rollback that osmatesd told while the app was in front, which the library's alert says.
+    public var rollback: Notice?
     @ObservationIgnored var roamingRead: ContinuousClock.Instant?
     // Hidden at once: osmatesd may answer Not Now minutes later.
     var putOffOffer: StoreRecoveryOffer?
