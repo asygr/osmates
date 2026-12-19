@@ -20,7 +20,7 @@ extension Roaming {
         case .disable(let machine, true): .machine(try await disableHere(machine))
         case .setCheckpointAtShutdown(let on): try setCheckpointAtShutdown(on)
         case .addStore, .testStore, .removeStore, .replaceCredential, .stores, .devices, .approve, .removeDevice,
-            .join, .replaceRecoveryKey, .useRecoveryKey:
+            .join, .replaceRecoveryKey, .useRecoveryKey, .dismissRecoveryOffer:
             try await serve(request)
         }
     }

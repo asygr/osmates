@@ -301,10 +301,15 @@ import Testing
         let sealed = try await windows("sealed")
         _ = try await seal(of: sealed)
         let (_, storeRecipient) = try recoveryKey()
-        try deviceKeys.setStoreRecoveryRecipient(StoreRecoveryRecipient(store: "home", recipient: storeRecipient))
+        let used = StoreRecoveryRecipient(store: "home", recipient: storeRecipient)
+        try deviceKeys.setStoreRecoveryRecipient(used)
+        settings.setStoreRecoveryOffer(StoreRecoveryOffer(store: "home", roster: 3))
+        #expect(library.recoveryKeyStatus.storeKey == "home", "read from the keychain")
+        settings.setStoreRecoveryOffer(StoreRecoveryOffer(store: "work", roster: 2, isDismissed: true))
+        #expect(library.recoveryKeyStatus.storeOffer == nil, "put off")
         settings.setStoreRecoveryOffer(StoreRecoveryOffer(store: "home", roster: 3))
 
-        let resealing = try await library.resealToStoreRecovery(storeRecipient)
+        let resealing = try await library.resealToStoreRecovery(used)
         let later = try await windows("later")
         _ = try await seal(of: later)
 
@@ -320,7 +325,7 @@ import Testing
 
         let recipients = try await protector(of: sealed).recipients
         #expect(recipients.contains(own.kid) && !recipients.contains(storeRecipient.kid))
-        #expect(library.recoveryKeyStatus.storeOffer == nil)
+        #expect(library.recoveryKeyStatus.storeOffer == nil && library.recoveryKeyStatus.storeKey == nil)
     }
 
     @Test func aRecoveryKeyTheKeychainRefusesChangesNothing() async throws {

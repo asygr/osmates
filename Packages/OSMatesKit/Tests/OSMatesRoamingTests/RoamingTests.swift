@@ -407,6 +407,29 @@ import Testing
         #expect(second.settings.storeRecoveryOffer == nil)
     }
 
+    // An offer the person put off stays off while the store's rosters name the same key, and comes back for another.
+    @Test func aStoresKeyThePersonPutOffIsOfferedAgainOnlyForAnotherKey() async throws {
+        let fake = FakeS3()
+        let first = Mac("Studio")
+        let second = Mac("Laptop")
+        let third = Mac("Mini")
+        _ = try await Self.made(fake, by: first)
+        try await Self.joined(second, fake, approvedBy: first)
+
+        _ = try await second.roaming.roaming(.dismissRecoveryOffer(store: "home", roster: 1))
+        #expect(second.settings.storeRecoveryOffer?.isDismissed == false, "only the offer shown")
+        _ = try await second.roaming.roaming(.dismissRecoveryOffer(store: "home", roster: 2))
+        #expect(second.settings.storeRecoveryOffer == StoreRecoveryOffer(store: "home", roster: 2, isDismissed: true))
+
+        try await Self.joined(third, fake, approvedBy: first)
+        _ = try await second.devices()
+        #expect(second.settings.storeRecoveryOffer?.isDismissed == true, "roster 3 names the same key")
+
+        _ = try await first.roaming.roaming(.replaceRecoveryKey(store: "home", recoveryKey: RecoveryKey.makeSecret()))
+        _ = try await second.devices()
+        #expect(second.settings.storeRecoveryOffer == StoreRecoveryOffer(store: "home", roster: 4))
+    }
+
     // Each store as this Mac keeps it, without a request to the store, one this Mac only asked to join included.
     @Test func theStoresAreListedFromWhatThisMacKeeps() async throws {
         let fake = FakeS3()

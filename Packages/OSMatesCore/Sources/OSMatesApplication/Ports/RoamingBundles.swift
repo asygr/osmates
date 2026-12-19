@@ -28,7 +28,7 @@ public protocol RoamingBundles: Sendable {
     func noteRun(_ machine: VirtualMachineID) async throws
     // Each local key protector of a machine that doesn't roam, a creation's included, sealed again to a store's recovery
     // recipient, which the keychain names already.
-    func resealToStoreRecovery(_ recipient: RecoveryRecipient) async throws -> RecoveryKeyResealing
+    func resealToStoreRecovery(_ used: StoreRecoveryRecipient) async throws -> RecoveryKeyResealing
 }
 
 // A machine of the library, as roaming needs it.

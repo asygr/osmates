@@ -155,6 +155,7 @@ public actor Roaming: RoamingService {
         case .join(let store, let recoveryKey): .join(try await join(store, recoveryKey: recoveryKey))
         case .replaceRecoveryKey(let store, let secret): .rosterChanged(try await replaceRecoveryKey(store, secret))
         case .useRecoveryKey(let store, let roster): .rosterChanged(try await useRecoveryKey(store, shown: roster))
+        case .dismissRecoveryOffer(let store, let roster): try dismissRecoveryOffer(store, roster: roster)
         case .enable, .checkpoint, .park, .moveHere, .prefetch, .status, .disable, .setCheckpointAtShutdown:
             try await serveMachines(request) { _ in }
         }

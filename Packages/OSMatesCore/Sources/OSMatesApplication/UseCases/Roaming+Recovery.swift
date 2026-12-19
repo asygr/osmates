@@ -26,12 +26,23 @@ extension Roaming {
         return RoamingRosterChange(store: name, roster: newest.number, resealing: resealing)
     }
 
+    // The offer the person put off, while it is still the one osmatesd shows.
+    func dismissRecoveryOffer(_ name: String, roster: UInt64) throws -> RoamingReply {
+        guard let settings, var offer = settings.storeRecoveryOffer, offer.store == name, offer.roster == roster else {
+            return .done
+        }
+        offer.isDismissed = true
+        settings.setStoreRecoveryOffer(offer)
+        return .done
+    }
+
     // After a roster this Mac verified or signed. Only the store whose key this Mac uses, or any while it uses none,
-    // and one offer at a time.
+    // and one offer at a time. One the person put off stays off until a roster names another key.
     func followRecovery(_ state: RoamingStoreState, me: String, chosenHere: Bool) async {
-        guard bundles != nil, let settings, let newest = try? chains.chain(of: state.rosters, store: state.name).newest,
-            newest.mac(me) != nil
+        guard bundles != nil, let settings, let chain = try? chains.chain(of: state.rosters, store: state.name),
+            chain.newest.mac(me) != nil
         else { return }
+        let newest = chain.newest
         let used: StoreRecoveryRecipient?
         do {
             guard try deviceKeys.recoveryRecipient() == nil else { return }
@@ -48,7 +59,10 @@ extension Roaming {
             return
         }
         guard chosenHere else {
-            if settings.storeRecoveryOffer.map({ $0.store == name }) ?? true {
+            let offered = settings.storeRecoveryOffer
+            if offered.map({ $0.store == name }) ?? true,
+                offered.map({ !$0.isDismissed || chain.roster($0.roster)?.recovery != newest.recovery }) ?? true
+            {
                 settings.setStoreRecoveryOffer(StoreRecoveryOffer(store: name, roster: newest.number))
             }
             return
@@ -67,6 +81,6 @@ extension Roaming {
         if settings?.storeRecoveryOffer?.store == used.store {
             settings?.setStoreRecoveryOffer(nil)
         }
-        return try await library.resealToStoreRecovery(used.recipient)
+        return try await library.resealToStoreRecovery(used)
     }
 }

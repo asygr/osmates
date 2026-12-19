@@ -755,7 +755,9 @@ date: 2026-12-17
           it, `osmates status` shows it, and `recovery-key use --store <store> --roster <n>` takes that roster's key,
           only while the newest roster still names it, and seals the machines that don't roam to it: a key another Mac
           chose after the person read the offer waits for its own. Without `--roster` it takes the newest roster's.
-          Making the Mac's own key, or removing the store, ends the offer.
+          Making the Mac's own key, or removing the store, ends the offer. The app's Not Now puts it off: osmatesd
+          keeps it, out of its status, until a newer roster names another key.
+        - osmatesd's status names the store whose key this Mac uses, while it has none of its own.
       - **Making one.** The command line and the app make the key and show it before osmatesd keeps its recipient, so no
         key is kept that the person never saw, whatever fails after. osmatesd keeps it in the keychain first, a failure
         leaving the Mac as it was, then puts it in each local key protector this Mac opens, a creation's included, and

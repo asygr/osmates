@@ -220,7 +220,7 @@ public struct LibraryRoamingBundles: RoamingBundles {
         try await indexes.noteChange(of: machine)
     }
 
-    public func resealToStoreRecovery(_ recipient: RecoveryRecipient) async throws -> RecoveryKeyResealing {
-        try await library.resealToStoreRecovery(recipient)
+    public func resealToStoreRecovery(_ used: StoreRecoveryRecipient) async throws -> RecoveryKeyResealing {
+        try await library.resealToStoreRecovery(used)
     }
 }

@@ -268,9 +268,9 @@ public final class FakeRoamingBundles: RoamingBundles {
         try await indexes.noteChange(of: machine)
     }
 
-    public func resealToStoreRecovery(_ recipient: RecoveryRecipient) async throws -> RecoveryKeyResealing {
+    public func resealToStoreRecovery(_ used: StoreRecoveryRecipient) async throws -> RecoveryKeyResealing {
         state.withLock { state in
-            state.storeRecoveries.append(recipient)
+            state.storeRecoveries.append(used.recipient)
             let local = state.machines.values.filter { $0.configuration.roaming == nil }
             return RecoveryKeyResealing(resealed: local.count, notResealed: [])
         }
