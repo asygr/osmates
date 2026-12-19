@@ -1086,16 +1086,36 @@ date: 2026-12-17
       `osmates vm clone <machine> <name> --tpm copy|replace`.
     - A recovery key is read from standard input, or the terminal without echo, never from an argument.
     - The trail records the store's name, the `roamingID`, the sequence and the manifest's digest, never a secret.
-23. **The app.** In the second pull request.
-    - **The library:** "On this Mac", "On <Mac> since <time>" or "Parked" beside a roaming machine. Start is disabled on
-      a Mac that doesn't have it, and its help names the Mac that does.
-    - **The Machine menu:** Checkpoint Now and Park…. **The File menu:** Move Machine Here….
-    - **The forced move's alert** names the last checkpoint, its time and the fork it makes. **The rollback's alert**
-      says that someone with the store's credential put back an older pointer, and what this Mac did about it.
-    - **Settings > Roaming:** the stores, their tiers and fingerprints, the approved Macs with their fingerprints, the
-      requests to join with their names, and "Checkpoint when the machine shuts down". **Settings > General:** the
-      recovery key, in every edition: Create Recovery Key…, or Replace Recovery Key… once the Mac has one.
-    - **The Snapshots view** shows the origins `checkpoint` and `received`.
+23. **The app.** Each request and job of points 21 and 22 has its place, and each failure shows where it was asked, with
+    its next step (point 26).
+    - **The library:** a roaming machine's row says "Parked", "On <Mac> since <time>", "Moved to <Mac>" or "<state> on
+      this Mac", and a roam job's step while one runs. A machine away from this Mac doesn't start, change or become a
+      template, and each refused action's help names the Mac that has it, in the Machine menu as the item's tooltip too.
+    - **The Overview:** where the machine is, with Delete… for the copy a forced move left here, osmatesd's problem with
+      the pointer, and the roam job's progress with Cancel. Move Here… heads it for a machine away.
+    - **The Machine menu:** Checkpoint Now and Park…, which the library's context menu shows too when they apply, with
+      Move Here…. **The File menu:** Move Machine Here…, a sheet of the stores' machines that aren't on this Mac, by
+      store, with Download Ahead, a name and a volume for a machine new to this Mac, and the job's progress with Stop.
+    - **The alerts:** Park… names the store. The forced move's alert names the Mac, the last checkpoint, its time, the
+      copy it leaves there and a pointer that doesn't verify. The rollback's alert says that someone with the store's
+      credential put back an older checkpoint, and what this Mac did about it: on the library window while the app is in
+      front, a notification otherwise. A fork found while the machine runs is a notification and the Overview's notice.
+    - **Settings > Roaming:** each store with its provider, location, fingerprint and problem, and Test Store, Replace
+      Access Key…, Replace Recovery Key… and Remove Store…; its approved Macs with their fingerprints and Remove…; its
+      requests to join with Approve…, whose sheet shows both fingerprints to compare; this Mac's own waiting request.
+      Add Store… shows a new store's recovery key before it sends it, asks to join a store with Macs, or joins with the
+      store's recovery key. Then "Checkpoint when the machine shuts down".
+    - **Recovery keys:** **Settings > General** has Create Recovery Key…, or Replace Recovery Key… once the Mac has one,
+      in every edition, and names the store whose key the Mac uses. The library offers a store's key once for each
+      roster, with Use Store's Key, Create My Own… and Not Now.
+    - **The Snapshots view** marks the origins `checkpoint` and `received` by their way, and doesn't revert a machine
+      away from this Mac.
+    - **Machine Settings > General:** Roam Through… a joined store, for a Windows or Linux machine. For a roaming
+      machine, its store and Stop Roaming…, whose alert says that its checkpoints leave the store, and Stop Roaming on
+      This Mac Only…, whose alert says that the store keeps its checkpoints and pointer, and that another Mac's forced
+      move then runs a second copy.
+    - **Editions (point 20):** Add Store…, Ask to Join, Join with Recovery Key…, Approve… and Roam Through… need Pro and
+      say so under them. Every other control stays on, and osmatesd's refusal of a move offers See Plans.
 24. **Agents.**
     - `vm_list`, `vm_info` and `vm_snapshots` give a roaming machine's `roaming`, read-only, and `roamingStatus`: the
       store, where the machine is, the Mac that has it with its name and the sequence, as this Mac last read the
