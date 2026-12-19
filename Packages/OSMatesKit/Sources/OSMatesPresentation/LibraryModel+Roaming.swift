@@ -116,17 +116,34 @@ extension LibraryModel {
     }
 
     public func cancelRoam(_ item: LibraryEntry) async {
-        guard let job = roams[item.id]?.job else { return }
+        guard let roam = roams[item.id] else { return }
         do {
-            try await jobs.cancelJob(job)
+            try await jobs.cancelJob(roam.job)
         } catch {
-            report(.checkpoint, machine: item.name, error: error)
+            report(Self.action(of: roam.kind), machine: item.name, error: error)
+        }
+    }
+
+    // A job another app started names no kind: its failure is told as the checkpoint, the job osmatesd starts itself.
+    static func action(of kind: LibraryEntry.RoamJob.Kind?) -> Action {
+        switch kind {
+        case .enable: .roam
+        case .checkpoint, nil: .checkpoint
+        case .park: .park
+        case .moveHere: .moveHere
+        case .prefetch: .prefetch
+        case .disable: .stopRoaming
         }
     }
 
     public func cancelArrival(_ roamingID: String) async {
-        guard let job = arrivals[roamingID]?.job else { return }
-        try? await jobs.cancelJob(job)
+        guard let arrival = arrivals[roamingID] else { return }
+        do {
+            try await jobs.cancelJob(arrival.job)
+        } catch {
+            let name = roamingMachines?.first { $0.roamingID == roamingID }?.name
+            report(Self.action(of: arrival.kind), machine: name, error: error)
+        }
     }
 
     // Where every machine of this Mac's stores is, read at most once a minute unless asked now. Reading a pointer

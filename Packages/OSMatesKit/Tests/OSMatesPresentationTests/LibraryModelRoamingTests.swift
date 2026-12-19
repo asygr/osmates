@@ -260,6 +260,46 @@ extension LibraryModelTests {
         running.cancel()
     }
 
+    // A stop osmatesd refuses is told as the job it would have stopped.
+    @Test func aRefusedStopIsToldAsItsJob() async throws {
+        try await roamingMachine(.thisMac)
+        let jobs = RoamJobs(holding: true, refusesCancel: true)
+        let model = roamingModel(ScriptedRoamingService(), jobs: jobs)
+        let running = try await run(model)
+        let entry = try #require(item(model, "dev"))
+        let parking = Task { await model.park(entry) }
+        try await eventually { item(model, "dev")?.roam?.kind == .park }
+
+        await model.cancelRoam(try #require(item(model, "dev")))
+
+        #expect(model.failure?.action == .park && model.failure?.machine == "dev")
+        jobs.endHeld()
+        await parking.value
+        running.cancel()
+    }
+
+    // The Move Here sheet's Stop too.
+    @Test func aRefusedStopOfAMoveFromTheSheetIsToldAsTheMove() async throws {
+        try await roamingMachine(.parked)
+        let roaming = ScriptedRoamingService()
+        roaming.answer(.status(machine: nil), with: .machines([Self.away(.parked)]))
+        let jobs = RoamJobs(holding: true, refusesCancel: true)
+        let model = roamingModel(roaming, jobs: jobs)
+        let running = try await run(model)
+        let sheet = MoveHereModel(library: model)
+        await sheet.load()
+        sheet.selection = "r1"
+        let move = Task { await sheet.moveHere { _ in true } }
+        try await observing { model.roamJob(roamingID: "r1") != nil }
+
+        await model.cancelArrival("r1")
+
+        #expect(model.failure?.action == .moveHere && model.failure?.machine == "dev")
+        jobs.endHeld()
+        await move.value
+        running.cancel()
+    }
+
     // What osmatesd knows is wrong with the pointer reaches the Overview, with Roaming Settings… to fix it.
     @Test func theOverviewSaysThePointersProblem() async throws {
         let refused = ServiceError.roaming(.rollbackRefused(store: "home", machine: "dev", held: 4, found: 2))
@@ -357,7 +397,7 @@ struct KeptPlace: RoamingRuns {
 }
 
 // Roam jobs that end at their first read, `times` of them as scripted and the rest succeeded; or, `holding`, that run
-// halfway until they're cancelled.
+// halfway until they're cancelled, unless `refusesCancel`.
 final class RoamJobs: JobService {
     private struct State {
         var started: [JobRequest] = []
@@ -369,16 +409,25 @@ final class RoamJobs: JobService {
     private let ending: JobState
     private let failure: Explanation?
     private let holding: Bool
+    private let refusesCancel: Bool
 
-    init(ending: JobState = .succeeded, failure: Explanation? = nil, times: Int = .max, holding: Bool = false) {
+    init(
+        ending: JobState = .succeeded, failure: Explanation? = nil, times: Int = .max, holding: Bool = false,
+        refusesCancel: Bool = false
+    ) {
         state = Mutex(State(left: times))
         self.ending = ending
         self.failure = failure ?? (ending == .failed ? Explanation(problem: "The store refused it.") : nil)
         self.holding = holding
+        self.refusesCancel = refusesCancel
     }
 
     var started: [JobRequest] { state.withLock { $0.started } }
     var cancelled: [JobID] { state.withLock { $0.cancelled } }
+
+    func endHeld() {
+        ends.withLock { $0 = $0.mapValues { $0 == .running ? .succeeded : $0 } }
+    }
 
     func startJob(_ request: JobRequest, media: HandedSource?) async throws -> JobStatus {
         let id = JobID()
@@ -413,6 +462,7 @@ final class RoamJobs: JobService {
     }
 
     func cancelJob(_ id: JobID) async throws {
+        if refusesCancel { throw ServiceError.noSuchJob(id.description) }
         state.withLock { $0.cancelled.append(id) }
         ends.withLock { $0[id] = .cancelled }
     }
