@@ -93,6 +93,11 @@ struct LibraryView: View {
                     account: entry.configuration?.account.user)
             }
         }
+        .sheet(isPresented: Bindable(requests).showsMoveHereSheet) {
+            MoveHereSheet(
+                model: MoveHereModel(library: model), ask: { await Confirmation.forcedMove($0) },
+                perform: { perform($0, for: nil) })
+        }
         .sheet(isPresented: Binding(get: { diagnostics != nil }, set: { if !$0 { diagnostics = nil } })) {
             if let diagnostics {
                 DiagnosticsView(model: diagnostics)
@@ -143,7 +148,8 @@ struct LibraryView: View {
         .focusedSceneValue(
             \.library,
             LibraryFocus(
-                model: model, navigation: navigation, handlers: handlers, newMachine: newMachine, open: chooseFile)
+                model: model, navigation: navigation, handlers: handlers, newMachine: newMachine, open: chooseFile,
+                moveHere: { requests.showsMoveHereSheet = true })
         )
         .focusedSceneValue(\.sidebarVisibility, $columns)
         .onOpenURL { open($0) }
@@ -420,7 +426,6 @@ struct LibraryView: View {
         case .park: String(localized: "\(name) could not be parked")
         case .moveHere: String(localized: "\(name) could not move here")
         case .prefetch: String(localized: "\(name) could not be downloaded ahead")
-        case .readRoaming: String(localized: "Your stores could not be read")
         }
     }
 }

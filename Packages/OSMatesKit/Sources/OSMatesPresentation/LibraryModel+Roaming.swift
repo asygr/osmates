@@ -10,58 +10,82 @@ extension LibraryModel {
 
     public func checkpoint(_ item: LibraryEntry) async {
         guard actions(of: item).allows(.checkpoint) else { return }
-        await runRoam(.checkpoint(machine: item.name), kind: .checkpoint, of: item.id, failing: .checkpoint, machine: item.name)
+        await runRoam(.checkpoint(machine: item.name), kind: .checkpoint, of: item, failing: .checkpoint)
     }
 
     public func park(_ item: LibraryEntry) async {
         guard actions(of: item).allows(.park) else { return }
-        await runRoam(.park(machine: item.name), kind: .park, of: item.id, failing: .park, machine: item.name)
+        await runRoam(.park(machine: item.name), kind: .park, of: item, failing: .park)
+    }
+
+    public enum MoveHereOutcome {
+        case moved
+        // The person said no, the job was cancelled, or osmatesd lost it.
+        case stopped
+        case failed(any Error)
     }
 
     public func moveHere(_ item: LibraryEntry, asking: ForcedMoveQuestion) async {
         guard actions(of: item).allows(.moveHere), let status = item.configuration?.roamingStatus else { return }
-        await moveHere(status, name: nil, volume: nil, of: item.id, asking: asking)
+        if case .failed(let error) = await moveHere(status, name: nil, volume: nil, of: item.id, asking: asking) {
+            report(.moveHere, machine: item.name, error: error)
+        }
     }
 
     // A parked machine moves at once. One that another Mac has, or took from this copy, is read again first, so that
     // the question names the pointer as it is; a pointer that changed between that read and the write asks once more.
-    @discardableResult
     public func moveHere(
         _ status: RoamingMachineStatus, name: String?, volume: String?, of id: VirtualMachineID? = nil,
         asking: ForcedMoveQuestion
-    ) async -> Bool {
+    ) async -> MoveHereOutcome {
         var known = status
         for _ in 0..<2 {
             var force: RoamingPointer.Force?
             if known.place != .parked {
-                guard let fresh = await readRoaming(known.roamingID) else { return false }
+                let fresh: RoamingMachineStatus
+                do {
+                    guard let read = try await readRoaming(known.roamingID) else { return .stopped }
+                    fresh = read
+                } catch {
+                    return .failed(error)
+                }
                 known = fresh
                 if fresh.place == .anotherMac || fresh.place == .fork {
-                    guard let mac = fresh.mac, let sequence = fresh.sequence, await asking(fresh) else { return false }
+                    guard let mac = fresh.mac, let sequence = fresh.sequence, await asking(fresh) else { return .stopped }
                     force = RoamingPointer.Force(mac: mac, sequence: sequence)
                 }
             }
             let request = RoamingRequest.moveHere(machine: known.roamingID, name: name, volume: volume, force: force)
-            guard
-                let end = await runRoam(
-                    request, kind: .moveHere, of: id, roamingID: known.roamingID, failing: .moveHere,
-                    machine: known.name, reportsFailure: false)
-            else { return false }
-            guard end.state == .failed, let failure = end.failure else { return end.state == .succeeded }
-            guard Self.isTakenMeanwhile(failure.explanation) else {
-                report(.moveHere, machine: known.name, error: failure)
-                return false
+            let started: JobStatus
+            do {
+                started = try await jobs.startJob(.roam(request), media: nil)
+            } catch {
+                return .failed(error)
             }
-            known.place = .anotherMac
+            let end = await followRoam(started.id, kind: .moveHere, of: id, roamingID: known.roamingID, report: nil)
+                .value
+            switch end?.state {
+            case .succeeded: return .moved
+            case .failed:
+                guard let failure = end?.failure else { return .stopped }
+                guard Self.isTakenMeanwhile(failure.explanation) else { return .failed(failure) }
+                known.place = .anotherMac
+            default: return .stopped
+            }
         }
-        return false
+        return .stopped
     }
 
-    // Reads ahead the chunks a move here would fetch, for a machine another Mac has.
-    public func prefetch(_ status: RoamingMachineStatus) async {
-        await runRoam(
-            .prefetch(machine: status.roamingID), kind: .prefetch, of: nil, roamingID: status.roamingID,
-            failing: .prefetch, machine: status.name)
+    // Reads ahead the chunks a move here would fetch, for a machine another Mac has. The caller says its failure.
+    public func prefetch(_ status: RoamingMachineStatus) async -> (any Error)? {
+        do {
+            let started = try await jobs.startJob(.roam(.prefetch(machine: status.roamingID)), media: nil)
+            let end = await followRoam(started.id, kind: .prefetch, of: nil, roamingID: status.roamingID, report: nil)
+                .value
+            return end?.state == .failed ? end?.failure : nil
+        } catch {
+            return error
+        }
     }
 
     public func cancelRoam(_ item: LibraryEntry) async {
@@ -99,17 +123,11 @@ extension LibraryModel {
         (roamingMachines ?? []).filter { $0.place != .thisMac && $0.place != .missing }
     }
 
-    private func readRoaming(_ roamingID: String) async -> RoamingMachineStatus? {
-        guard let roaming else { return nil }
-        do {
-            guard case .machines(let machines) = try await roaming.roaming(.status(machine: roamingID)) else {
-                return nil
-            }
-            return machines.first
-        } catch {
-            report(.readRoaming, machine: nil, error: error)
+    private func readRoaming(_ roamingID: String) async throws -> RoamingMachineStatus? {
+        guard let roaming, case .machines(let machines) = try await roaming.roaming(.status(machine: roamingID)) else {
             return nil
         }
+        return machines.first
     }
 
     // osmatesd's `onAnotherMac` offers the forced move: another Mac wrote the pointer since it was read.
@@ -117,19 +135,14 @@ extension LibraryModel {
         explanation.actions.contains { if case .moveHere(_, true) = $0 { true } else { false } }
     }
 
-    @discardableResult
-    func runRoam(
-        _ request: RoamingRequest, kind: LibraryEntry.RoamJob.Kind, of id: VirtualMachineID?, roamingID: String? = nil,
-        failing action: Action, machine: String, reportsFailure: Bool = true
-    ) async -> JobStatus? {
+    private func runRoam(
+        _ request: RoamingRequest, kind: LibraryEntry.RoamJob.Kind, of item: LibraryEntry, failing action: Action
+    ) async {
         do {
             let started = try await jobs.startJob(.roam(request), media: nil)
-            return await followRoam(
-                started.id, kind: kind, of: id, roamingID: roamingID, report: reportsFailure ? action : nil
-            ).value
+            _ = await followRoam(started.id, kind: kind, of: item.id, roamingID: nil, report: action).value
         } catch {
-            report(action, machine: machine, error: error)
-            return nil
+            report(action, machine: item.name, error: error)
         }
     }
 

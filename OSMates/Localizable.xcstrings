@@ -23,6 +23,9 @@
     "%@ could not be deleted" : {
 
     },
+    "%@ could not be downloaded ahead" : {
+
+    },
     "%@ could not be forced to stop" : {
 
     },
@@ -30,6 +33,9 @@
 
     },
     "%@ could not be moved" : {
+
+    },
+    "%@ could not be parked" : {
 
     },
     "%@ could not be reached with ssh" : {
@@ -47,6 +53,9 @@
     "%@ could not become a template" : {
 
     },
+    "%@ could not move here" : {
+
+    },
     "%@ could not pause" : {
 
     },
@@ -60,6 +69,9 @@
 
     },
     "%@ could not start" : {
+
+    },
+    "%@ could not take a checkpoint" : {
 
     },
     "%lld machines" : {
@@ -198,6 +210,9 @@
 
     },
     "Machines or jobs still run in the earlier OSMates. Choose what happens to them." : {
+
+    },
+    "Move Machine Here…" : {
 
     },
     "Name" : {

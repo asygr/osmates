@@ -109,12 +109,13 @@ extension LibraryModelTests {
         let running = try await run(model)
 
         let asked = Mutex<[UInt64?]>([])
-        let moved = await model.moveHere(Self.away(.parked), name: nil, volume: nil) { status in
+        let outcome = await model.moveHere(Self.away(.parked), name: nil, volume: nil) { status in
             asked.withLock { $0.append(status.sequence) }
             return true
         }
 
-        #expect(moved && asked.withLock { $0 } == [9])
+        #expect(asked.withLock { $0 } == [9])
+        guard case .moved = outcome else { Issue.record("\(outcome)"); return }
         let force = RoamingPointer.Force(mac: "ab12", sequence: 9)
         #expect(jobs.started.last == .roam(.moveHere(machine: "r1", name: nil, volume: nil, force: force)))
         #expect(model.failure == nil)
@@ -136,6 +137,30 @@ extension LibraryModelTests {
         await model.refreshRoaming(now: true)
         #expect(model.awayMachines.map(\.roamingID) == ["r1"], "a failed read keeps the last answer")
         #expect(model.roamingProblem != nil)
+        running.cancel()
+    }
+
+    // A machine the library doesn't have takes the checkpoint's name; a failure shows in the sheet while it's open, and
+    // in the library's alert once it closed.
+    @Test func theMoveHereSheetNamesANewMachineAndSaysItsFailure() async throws {
+        let roaming = ScriptedRoamingService()
+        var parked = Self.away(.parked)
+        parked.machine = nil
+        parked.storedName = "Windows 11"
+        roaming.answer(.status(machine: nil), with: .machines([parked]))
+        let model = roamingModel(roaming, jobs: RoamJobs(ending: .failed))
+        let running = try await run(model)
+        let sheet = MoveHereModel(library: model)
+        await sheet.load()
+
+        sheet.selection = "r1"
+        #expect(sheet.needsBundle && sheet.name == "Windows 11" && !sheet.isElsewhere && sheet.canMove)
+        await sheet.moveHere { _ in true }
+        #expect(sheet.problem != nil && model.failure == nil && !sheet.isDone)
+
+        sheet.isShown = false
+        await sheet.moveHere { _ in true }
+        #expect(model.failure?.action == .moveHere && model.failure?.machine == "Windows 11")
         running.cancel()
     }
 }

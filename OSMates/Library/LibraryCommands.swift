@@ -10,6 +10,7 @@ struct LibraryFocus {
     var handlers: LibraryHandlers
     var newMachine: () -> Void
     var open: () -> Void
+    var moveHere: () -> Void
 }
 
 extension FocusedValues {
@@ -31,6 +32,9 @@ struct LibraryCommands: Commands {
             Button(LibraryWords.open) { library?.open() }
                 .keyboardShortcut("o")
                 .disabled(library?.handlers.isAvailable != true)
+            Button("Move Machine Here…") { library?.moveHere() }
+                .disabled(library?.handlers.isAvailable != true)
+                .accessibilityIdentifier("file.moveMachineHere")
         }
         CommandGroup(after: .textEditing) {
             Button("Find") { find?() }

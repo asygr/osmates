@@ -88,6 +88,9 @@
     "%@ doesn’t take reports from its Macs." : {
 
     },
+    "%@ downloaded" : {
+
+    },
     "%@ downloaded while “%@” was away is on your startup disk." : {
       "localizations" : {
         "en" : {
@@ -183,6 +186,9 @@
         }
       }
     },
+    "%@ on this Mac" : {
+      "comment" : "A roaming machine's phase on its Mac, as Running on this Mac"
+    },
     "%@ on “%@”" : {
       "localizations" : {
         "en" : {
@@ -218,6 +224,12 @@
           }
         }
       }
+    },
+    "%@ runs it now. This copy keeps what it had, but it no longer starts as the machine." : {
+
+    },
+    "%@ runs it now. This copy stops sending checkpoints. Shut it down, then delete it or move the machine back." : {
+
     },
     "%@ runs this copy. If you move OSMates, open it once and it fixes the link." : {
 
@@ -713,6 +725,15 @@
     "A file changed meanwhile, so nothing was written to it. This is the change now." : {
 
     },
+    "A forced move took it to another Mac. This copy no longer starts." : {
+
+    },
+    "A forced move took it to “%@”. This copy no longer starts." : {
+
+    },
+    "A forced move took this machine" : {
+
+    },
     "A host name has 1 to 63 lowercase letters, digits and hyphens, and doesn’t start or end with a hyphen." : {
 
     },
@@ -726,6 +747,12 @@
 
     },
     "A machine made with the agent sandbox preset never keeps it." : {
+
+    },
+    "A machine of this Mac has this name." : {
+
+    },
+    "A machine that roams can’t be a template." : {
 
     },
     "A machine’s own logs" : {
@@ -924,6 +951,9 @@
 
     },
     "Add a runner pool" : {
+
+    },
+    "Add a store in Roaming settings to move machines between your Macs." : {
 
     },
     "Add a token or password for a service. A machine you grant it to holds only a placeholder." : {
@@ -1227,6 +1257,9 @@
     "An unidentified program" : {
 
     },
+    "Another Mac" : {
+
+    },
     "Another OSMates Runs the Service" : {
 
     },
@@ -1502,6 +1535,9 @@
     "Bring Its Other Disks" : {
 
     },
+    "Bring the machine to this Mac from its store" : {
+
+    },
     "Build" : {
 
     },
@@ -1723,6 +1759,9 @@
     "Check each setting. Nothing is created until you click Create." : {
 
     },
+    "Check for Updates…" : {
+
+    },
     "Check for updates automatically" : {
 
     },
@@ -1766,6 +1805,9 @@
 
     },
     "Checkpoint %llu, sent to the machine’s store" : {
+
+    },
+    "Checkpoint Now" : {
 
     },
     "Checkpoint a roaming machine" : {
@@ -2490,6 +2532,9 @@
     "Download" : {
 
     },
+    "Download Ahead" : {
+
+    },
     "Download OSMates again." : {
 
     },
@@ -2500,6 +2545,9 @@
 
     },
     "Download from Microsoft…" : {
+
+    },
+    "Download what a move would, so the move takes less time" : {
 
     },
     "Downloaded" : {
@@ -2515,6 +2563,9 @@
 
     },
     "Downloading" : {
+
+    },
+    "Downloading Ahead" : {
 
     },
     "Downloading the iOS Simulator" : {
@@ -2673,6 +2724,9 @@
 
     },
     "Every Hour" : {
+
+    },
+    "Every machine in your stores is on this Mac." : {
 
     },
     "Every machine the trail knows, also deleted ones." : {
@@ -3533,6 +3587,9 @@
     "Its browsers are signed out now and get no more notifications. Add it again to sign in." : {
 
     },
+    "Its checkpoint or move isn’t done yet." : {
+
+    },
     "Its clients’ sessions end now, with their hold on machines. A client needs a new token to connect again." : {
 
     },
@@ -3569,6 +3626,9 @@
     "Its disk, its snapshots and its saved password are deleted. You can’t undo this." : {
 
     },
+    "Its disks wait here. Any Mac of the store can move it, and this one can move it back." : {
+
+    },
     "Its drive is empty." : {
 
     },
@@ -3584,6 +3644,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Its key is %1$@. “%2$@” shows this Mac’s key beside the code."
+          }
+        }
+      }
+    },
+    "Its last checkpoint is %llu, from %@. Move it here to start it on this Mac." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Its last checkpoint is %1$llu, from %2$@. Move it here to start it on this Mac."
           }
         }
       }
@@ -3671,6 +3741,18 @@
 
     },
     "It’s copied and checked before it leaves this disk." : {
+
+    },
+    "It’s moving here." : {
+
+    },
+    "It’s on another Mac. Move it here first." : {
+
+    },
+    "It’s on “%@”. Move it here first." : {
+
+    },
+    "It’s parked. Move it here first." : {
 
     },
     "It’s saved as a snapshot first. Nothing is installed if that fails." : {
@@ -4078,6 +4160,9 @@
     "Machines for my AI agents" : {
 
     },
+    "Machines in your stores that aren’t on this Mac." : {
+
+    },
     "Machines made on that Mac show here." : {
 
     },
@@ -4213,10 +4298,16 @@
     "Move Here" : {
 
     },
+    "Move Here…" : {
+
+    },
     "Move OSMates to Applications" : {
 
     },
     "Move Them to “%@”" : {
+
+    },
+    "Move a Machine Here" : {
 
     },
     "Move a machine through a roaming store" : {
@@ -4226,6 +4317,9 @@
 
     },
     "Move downloaded images" : {
+
+    },
+    "Move it here to start it on this Mac." : {
 
     },
     "Move the machine to another volume" : {
@@ -4248,6 +4342,15 @@
 
     },
     "Move “%@”" : {
+
+    },
+    "Moved to Another Mac" : {
+
+    },
+    "Moved to “%@”" : {
+
+    },
+    "Moving Here" : {
 
     },
     "Moving images" : {
@@ -4430,6 +4533,9 @@
     "No Machines Running" : {
 
     },
+    "No Machines to Move" : {
+
+    },
     "No Network" : {
 
     },
@@ -4437,6 +4543,9 @@
 
     },
     "No Output" : {
+
+    },
+    "No Pointer in Its Store" : {
 
     },
     "No Problem Found" : {
@@ -4473,6 +4582,9 @@
 
     },
     "No Step Selected" : {
+
+    },
+    "No Stores" : {
 
     },
     "No Traffic Yet" : {
@@ -4917,6 +5029,9 @@
     "OSMates sees this machine’s traffic only while its network access is limited." : {
 
     },
+    "OSMates sends its last checkpoint to “%@”. Then any Mac of the store can move it, and it doesn’t start here until it comes back." : {
+
+    },
     "OSMates sends reports only if you turn them on." : {
 
     },
@@ -4980,6 +5095,12 @@
     "On" : {
 
     },
+    "On %@" : {
+
+    },
+    "On Another Mac" : {
+
+    },
     "On This Mac" : {
 
     },
@@ -4988,6 +5109,12 @@
     },
     "On a computer or phone with internet, sign in to your TablePro Account, then choose Devices > Create offline file. Enter this Mac’s machine ID there, then import the file it makes." : {
 
+    },
+    "On another Mac" : {
+
+    },
+    "On another Mac since %@" : {
+      "comment" : "A roaming machine on a Mac whose name doesn't open here"
     },
     "On new machines it may only create, clone and run throwaway machines." : {
 
@@ -4998,11 +5125,25 @@
     "On the other Mac, choose Connect to a Mac… in Settings > Remote and pick this Mac." : {
 
     },
+    "On this Mac" : {
+
+    },
     "On this network" : {
 
     },
     "On “%@”" : {
 
+    },
+    "On “%@” since %@" : {
+      "comment" : "A roaming machine on another Mac, and the time of its last checkpoint",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "On “%1$@” since %2$@"
+          }
+        }
+      }
     },
     "Once a day: versions, the Mac’s model and memory, and counts of machines, starts and crashes." : {
 
@@ -5051,6 +5192,9 @@
     },
     "Open App" : {
       "comment" : "A Dock menu's submenu of the apps in the machine, which opens the one chosen"
+    },
+    "Open Date & Time Settings" : {
+
     },
     "Open Desktop & Dock Settings" : {
 
@@ -5226,7 +5370,25 @@
     "Parameter" : {
 
     },
+    "Park" : {
+
+    },
     "Park a roaming machine" : {
+
+    },
+    "Park “%@”?" : {
+
+    },
+    "Parked" : {
+
+    },
+    "Parked in “%@”" : {
+
+    },
+    "Parking" : {
+
+    },
+    "Park…" : {
 
     },
     "Partly for its session" : {
@@ -5553,6 +5715,9 @@
 
     },
     "Reading the trail’s machines…" : {
+
+    },
+    "Reading your stores…" : {
 
     },
     "Ready for %@" : {
@@ -5954,6 +6119,9 @@
     "Revoke…" : {
 
     },
+    "Roaming Settings…" : {
+
+    },
     "Root and administrators in “%@” run osmates-agent host, and so can agents allowed to run programs as an administrator in it. A revert saves “%@” first as its snapshot policy says." : {
       "localizations" : {
         "en" : {
@@ -6223,6 +6391,9 @@
     "Send Keys" : {
 
     },
+    "Send a last checkpoint and leave the machine for any of the store’s Macs" : {
+
+    },
     "Send crash reports" : {
 
     },
@@ -6233,6 +6404,9 @@
 
     },
     "Send usage statistics" : {
+
+    },
+    "Send what changed to the machine’s store" : {
 
     },
     "Sent" : {
@@ -6712,6 +6886,9 @@
     "Starting macOS for the first time" : {
 
     },
+    "Starting to Roam" : {
+
+    },
     "Starting “%@”…" : {
 
     },
@@ -6788,6 +6965,9 @@
     "Stop sending; the machine doesn’t start until you roam it again or stop roaming" : {
 
     },
+    "Stop sending; the next checkpoint sends what this one didn’t" : {
+
+    },
     "Stop setting up “%@”?" : {
 
     },
@@ -6800,7 +6980,13 @@
     "Stop waiting to start" : {
 
     },
+    "Stop; the machine stays where it is" : {
+
+    },
     "Stopping" : {
+
+    },
+    "Stopping Roaming" : {
 
     },
     "Storage" : {
@@ -6857,6 +7043,12 @@
     "Take Control" : {
 
     },
+    "Take Here…" : {
+
+    },
+    "Take Machine" : {
+
+    },
     "Take Snapshot" : {
 
     },
@@ -6896,6 +7088,19 @@
     "Take the workspace’s changes" : {
 
     },
+    "Take “%@” from another Mac?" : {
+
+    },
+    "Take “%@” from “%@”?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Take “%1$@” from “%2$@”?"
+          }
+        }
+      }
+    },
     "Taken as you opened %@ at %@" : {
       "localizations" : {
         "en" : {
@@ -6916,6 +7121,9 @@
 
     },
     "Taking Snapshot" : {
+
+    },
+    "Taking a Checkpoint" : {
 
     },
     "Target of “%@”" : {
@@ -7148,6 +7356,9 @@
     "The display language's region, as this Mac's region has no format in Windows." : {
 
     },
+    "The download goes on if you close this." : {
+
+    },
     "The draft failed: %@" : {
 
     },
@@ -7343,6 +7554,9 @@
     "The memory “%@” saved is left out. Reverting to the snapshot starts it again from its disks." : {
 
     },
+    "The move goes on if you close this." : {
+
+    },
     "The name is what the client calls itself. Allow it only if you just added OSMates as a connector there and its codes go where you expect. It asks you again before it uses a machine." : {
 
     },
@@ -7423,6 +7637,9 @@
 
     },
     "The snapshot’s screen could not be shown" : {
+
+    },
+    "The store’s pointer doesn’t verify: someone may have changed it. This Mac takes the newest checkpoint it can verify." : {
 
     },
     "The system volume didn’t grow yet: %@. It tries again at the next start." : {
@@ -7605,6 +7822,16 @@
     },
     "This Mac signs out, and its place is free for another Mac. It runs OSMates Free until it signs in again, and machines that run keep running." : {
 
+    },
+    "This Mac takes it as of checkpoint %llu, from %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This Mac takes it as of checkpoint %1$llu, from %2$@."
+          }
+        }
+      }
     },
     "This Mac waits until %@." : {
 
@@ -8460,6 +8687,9 @@
     "What it may do here lasts for its session; Save keeps it for the time chosen." : {
 
     },
+    "What that Mac did since is lost to this copy. If it runs there, it goes on until that Mac reads the store, and then it’s a copy that no longer starts as the machine." : {
+
+    },
     "What the agent may do did not change" : {
 
     },
@@ -8642,6 +8872,9 @@
 
     },
     "Working" : {
+
+    },
+    "Working with Its Store" : {
 
     },
     "Workspace changes taken" : {

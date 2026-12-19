@@ -1450,6 +1450,9 @@ public final class WindowRequests {
         updateMacOSSheet = nil
     }
 
+    // File > Move Machine Here…, which the library window takes as its sheet (ADR-0260 point 23).
+    public var showsMoveHereSheet = false
+
     public func takeSnapshotSheet(of machine: VirtualMachineID) -> Bool {
         snapshotSheets.remove(machine) != nil
     }
