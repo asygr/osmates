@@ -93,11 +93,6 @@ struct LibraryView: View {
                     account: entry.configuration?.account.user)
             }
         }
-        .sheet(isPresented: Bindable(requests).showsMoveHereSheet) {
-            MoveHereSheet(
-                model: MoveHereModel(library: model), ask: { await Confirmation.forcedMove($0) },
-                perform: { perform($0, for: nil) })
-        }
         .sheet(isPresented: Binding(get: { diagnostics != nil }, set: { if !$0 { diagnostics = nil } })) {
             if let diagnostics {
                 DiagnosticsView(model: diagnostics)
@@ -106,6 +101,10 @@ struct LibraryView: View {
         .sheet(item: $recoveryKeyOffer) { offer in
             RecoveryKeySheet(offer: offer)
         }
+        .modifier(
+            LibraryRoamingPresentations(
+                asksElsewhere: showsCreator || recoveryKeyOffer != nil, perform: { perform($0, for: nil) })
+        )
         .onChange(of: model.recoveryKeyOffer, initial: true) { offerRecoveryKey() }
         .onChange(of: showsCreator) { offerRecoveryKey() }
         // Help > Collect Diagnostics…, with the selected machine (ADR-0100 point 14).
@@ -426,6 +425,7 @@ struct LibraryView: View {
         case .park: String(localized: "\(name) could not be parked")
         case .moveHere: String(localized: "\(name) could not move here")
         case .prefetch: String(localized: "\(name) could not be downloaded ahead")
+        case .putOffStoreKey: String(localized: "The store’s recovery key could not be put off")
         }
     }
 }

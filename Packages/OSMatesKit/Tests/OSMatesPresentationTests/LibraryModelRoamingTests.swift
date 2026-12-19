@@ -163,6 +163,68 @@ extension LibraryModelTests {
         #expect(model.failure?.action == .moveHere && model.failure?.machine == "Windows 11")
         running.cancel()
     }
+
+    // Not Now hides the offer before osmatesd answers, which it may take minutes to, and the library's alert says why
+    // a put-off failed. A newer roster's key is another offer.
+    @Test func notNowHidesTheOfferAtOnceAndTheLibrarySaysItsFailure() async throws {
+        let offer = StoreRecoveryOffer(store: "home", roster: 4)
+        settings.setStoreRecoveryOffer(offer)
+        let roaming = HeldPutOff()
+        let model = LibraryModel(
+            service: service, jobs: RoamJobs(), reconnections: reconnections, ssh: ssh.setup(),
+            timing: Self.modelTiming, activation: activation.activation, roaming: roaming)
+        let running = try await run(model)
+        try await observing { model.storeRecoveryOffer == offer }
+
+        let putOff = Task { await model.putOff(offer) }
+        try await observing { model.storeRecoveryOffer == nil }
+        #expect(await roaming.asked.until { $0 == 1 })
+        #expect(model.failure == nil)
+        roaming.refuse()
+        await putOff.value
+
+        #expect(model.failure?.action == .putOffStoreKey && model.storeRecoveryOffer == nil)
+        let newer = StoreRecoveryOffer(store: "home", roster: 5)
+        settings.setStoreRecoveryOffer(newer)
+        await model.refreshStatus()
+        #expect(model.storeRecoveryOffer == newer)
+        running.cancel()
+    }
+
+    // The roster the person was shown goes with the answer, either way.
+    @Test func aStoresRecoveryKeyIsTakenOrPutOffByItsRoster() async throws {
+        let roaming = ScriptedRoamingService()
+        let offer = StoreRecoveryOffer(store: "home", roster: 4)
+        let resealing = RecoveryKeyResealing(resealed: 2, notResealed: ["win"])
+        roaming.answer(
+            .useRecoveryKey(store: "home", roster: 4),
+            with: .rosterChanged(RoamingRosterChange(store: "home", roster: 4, resealing: resealing)))
+        let model = roamingModel(roaming, jobs: RoamJobs())
+
+        #expect(try await model.useStoreRecoveryKey(offer) == resealing)
+        await model.putOff(offer)
+
+        #expect(roaming.requests.suffix(2) == [
+            .useRecoveryKey(store: "home", roster: 4), .dismissRecoveryOffer(store: "home", roster: 4),
+        ])
+    }
+}
+
+// osmatesd serving other store requests before a put-off, which then fails.
+final class HeldPutOff: RoamingService {
+    let asked = CountWatch()
+    private let refused = CountWatch()
+
+    func refuse() {
+        refused.add()
+    }
+
+    func roaming(_ request: RoamingRequest) async throws -> RoamingReply {
+        guard case .dismissRecoveryOffer = request else { return .done }
+        asked.add()
+        _ = await refused.until { $0 == 1 }
+        throw ServiceError.invalidInput("no")
+    }
 }
 
 // The pointer this Mac kept, as osmatesd's roaming gives it to the listing.

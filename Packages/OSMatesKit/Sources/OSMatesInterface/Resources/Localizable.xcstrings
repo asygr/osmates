@@ -1296,6 +1296,9 @@
     "Another Mac made “%@” meanwhile. Your new key isn’t used." : {
 
     },
+    "Another Mac of the store chose it, in roster %llu. This Mac has no key of its own, so its machines that don’t roam would open with that one too." : {
+
+    },
     "Another OSMates Runs the Service" : {
 
     },
@@ -2317,6 +2320,9 @@
 
     },
     "Create Machines" : {
+
+    },
+    "Create My Own…" : {
 
     },
     "Create Passkey" : {
@@ -6549,6 +6555,9 @@
         }
       }
     },
+    "Sealing the machines to the store’s key" : {
+
+    },
     "Search" : {
 
     },
@@ -8090,6 +8099,9 @@
         }
       }
     },
+    "This Mac uses “%@”’s recovery key for its machines that don’t roam. A key of its own replaces it." : {
+
+    },
     "This Mac waits until %@." : {
 
     },
@@ -8703,6 +8715,9 @@
     "Use Recovery Key…" : {
 
     },
+    "Use Store’s Key" : {
+
+    },
     "Use a password without a line break." : {
 
     },
@@ -8758,6 +8773,9 @@
 
     },
     "Use “%@” again" : {
+
+    },
+    "Use “%@”’s recovery key on this Mac?" : {
 
     },
     "Used In" : {

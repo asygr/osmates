@@ -12,6 +12,7 @@ import Testing
     let store = FakeMachineStore()
     let images = FakeImageProvider()
     let control = FakeMachineControl(display: DisplaySpec(width: 1280, height: 800))
+    let settings = FakeLibrarySettings()
     let library: MachineLibrary
     let supervisor: VirtualMachineSupervisor
     let jobs: JobQueue
@@ -29,7 +30,7 @@ import Testing
         workerExit: .milliseconds(200), powerOffTimeout: .milliseconds(100), forceQuitTimeout: .milliseconds(100))
 
     init() {
-        library = .fake(store: store, images: images, personSSH: person, exporter: exporter)
+        library = .fake(store: store, images: images, personSSH: person, settings: settings, exporter: exporter)
         supervisor = VirtualMachineSupervisor(
             networks: FakeNetworkProvider(), launcher: launcher, library: library, hostNetwork: FakeHostNetwork(),
             processes: processes,

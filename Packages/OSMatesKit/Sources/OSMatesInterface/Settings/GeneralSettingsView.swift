@@ -164,9 +164,15 @@ private struct RecoveryKeySection: View {
                         "A Windows machine’s TPM opens on this Mac, and on another with this Mac’s recovery key. You have one; a new one replaces it.",
                         bundle: .module)
                 case false?:
-                    Text(
-                        "A Windows machine’s TPM opens only on this Mac. A recovery key lets another Mac start it, as after a restore from a backup.",
-                        bundle: .module)
+                    if let store = library.status?.recoveryKey?.storeKey {
+                        Text(
+                            "This Mac uses “\(store)”’s recovery key for its machines that don’t roam. A key of its own replaces it.",
+                            bundle: .module)
+                    } else {
+                        Text(
+                            "A Windows machine’s TPM opens only on this Mac. A recovery key lets another Mac start it, as after a restore from a backup.",
+                            bundle: .module)
+                    }
                 case nil:
                     Text(
                         "OSMates can’t tell whether this Mac has a recovery key, as while its keychain is locked. A new one replaces any it has.",

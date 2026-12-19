@@ -118,6 +118,34 @@ extension LibraryModel {
         }
     }
 
+    // A store's recovery key another Mac chose, offered while this Mac has none of its own, but one put off here
+    // (ADR-0260 point 15).
+    public var storeRecoveryOffer: StoreRecoveryOffer? {
+        guard let offer = status?.recoveryKey?.storeOffer, offer != putOffOffer else { return nil }
+        return offer
+    }
+
+    // The roster the person was shown: osmatesd takes its key only while the newest roster still names it.
+    public func useStoreRecoveryKey(_ offer: StoreRecoveryOffer) async throws -> RecoveryKeyResealing {
+        guard let roaming else { throw ServiceError.roaming(.unknownStore(offer.store)) }
+        let reply = try await roaming.roaming(.useRecoveryKey(store: offer.store, roster: offer.roster))
+        await refreshStatus()
+        guard case .rosterChanged(let change) = reply else { return RecoveryKeyResealing(resealed: 0, notResealed: []) }
+        return change.resealing
+    }
+
+    // Not Now: osmatesd offers it again once a newer roster names another key. It answers after the store requests
+    // before this one, so the offer's sheet doesn't wait for it.
+    public func putOff(_ offer: StoreRecoveryOffer) async {
+        putOffOffer = offer
+        do {
+            _ = try await roaming?.roaming(.dismissRecoveryOffer(store: offer.store, roster: offer.roster))
+            await refreshStatus()
+        } catch {
+            report(.putOffStoreKey, machine: nil, error: error)
+        }
+    }
+
     // The machines a move here can bring: in a store, and not on this Mac.
     public var awayMachines: [RoamingMachineStatus] {
         (roamingMachines ?? []).filter { $0.place != .thisMac && $0.place != .missing }

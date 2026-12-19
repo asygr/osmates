@@ -338,6 +338,9 @@
     "The machine could not be opened" : {
 
     },
+    "The store’s recovery key could not be put off" : {
+
+    },
     "To run a copy of a machine, clone it in OSMates. You can delete this copy in Finder." : {
 
     },

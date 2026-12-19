@@ -76,6 +76,8 @@ public final class LibraryModel {
         case isolate
         // A roaming machine's jobs, and a read of where the machines of this Mac's stores are (ADR-0260 point 23).
         case checkpoint, park, moveHere, prefetch
+        // Not Now to a store's recovery key (ADR-0260 point 15).
+        case putOffStoreKey
     }
 
     // The room a compaction needs, once the disk is counted, what the old blocks keep when snapshots or clones share
@@ -262,6 +264,8 @@ public final class LibraryModel {
     public internal(set) var roamingMachines: [RoamingMachineStatus]?
     public internal(set) var roamingProblem: (any Error)?
     @ObservationIgnored var roamingRead: ContinuousClock.Instant?
+    // Hidden at once: osmatesd may answer Not Now minutes later.
+    var putOffOffer: StoreRecoveryOffer?
     let roaming: (any RoamingService)?
     // The volumes osmatesd lists, attached or not.
     public private(set) var volumes: [MachineVolume] = []
