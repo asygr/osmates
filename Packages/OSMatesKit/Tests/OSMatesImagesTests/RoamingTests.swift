@@ -886,6 +886,40 @@ import Testing
         #expect(try await first.devices().problem == replaced.explanation)
     }
 
+    // A removed Mac comes back under a new device ID, with its old keys or new ones it approves: the store's recovery
+    // key takes no chain that names a key of a Mac this Mac removed there, or that one of its keys signed (ADR-0260
+    // point 7).
+    @Test func aRemovedMacUnderANewDeviceIDIsNeverJoined() async throws {
+        let fake = FakeS3()
+        let first = Mac("Studio")
+        let secret = try await Self.made(fake, by: first)
+        let second = Mac("Laptop")
+        try await Self.joined(second, fake, approvedBy: first)
+        let two = try Self.chain(fake).newest
+        _ = try await first.remove(second)
+        let held = try #require(fake.object(at: Self.key("rosters/3.json")))
+        let removed = try #require(two.mac(try second.device.deviceID.hexText))
+        let stays = two.macs.filter { $0.device != removed.device }
+        let sameKeys = RoamingMac(
+            device: RoamingIDs.make(), keyKind: removed.keyKind, agreementKey: removed.agreementKey,
+            signingKey: removed.signingKey, approvedBy: removed.device)
+        let newKeys = RoamingMac(try Mac("Spare").device, approvedBy: removed.device)
+
+        for comeback in [sameKeys, newKeys] {
+            let back = try Roster.sign(
+                Roster.Content(
+                    store: two.store, number: 3, previous: two.sha256, recovery: two.recovery, macs: stays + [comeback],
+                    names: [:], removed: RoamingRemoval(device: removed.device, machines: [])),
+                by: [try second.device.signingKey])
+            fake.put(back.bytes, at: Self.key("rosters/3.json"))
+
+            await #expect(throws: ServiceError.roaming(.rosterReadmits(store: "home", number: 3))) {
+                try await first.join(recoveryKey: secret)
+            }
+        }
+        #expect(first.records.all.first?.rosters.last == held, "this Mac keeps the rosters it verified")
+    }
+
     // A store whose access key stopped working takes a new one, once it passes the probe and opens the store this Mac
     // pinned; a key that opens another store is refused, and the old one stays (ADR-0260 point 5).
     @Test func aStoreTakesANewAccessKeyOnlyForItself() async throws {

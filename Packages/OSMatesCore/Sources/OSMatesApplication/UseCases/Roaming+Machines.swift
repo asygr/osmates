@@ -290,7 +290,8 @@ extension Roaming {
             }
             return (current.epoch, currentKey)
         }
-        let next = current.epoch + 1
+        // Never an epoch this Mac holds a key of, whose checkpoints that key opens.
+        let next = max(current.epoch, local.epochs.keys.max() ?? 0) + 1
         let made = MachineKey.make()
         let protector = try RoamingKeyProtector.seal(
             made, roamingID: context.roamingID, epoch: next, began: chain.newest.number, for: chain.newest,

@@ -369,9 +369,12 @@ date: 2026-12-17
      with `rosterReplaced`: a Mac of the roster before, a removed one whose access key still works included, can sign
      the replacement, and nothing else tells this Mac which chain is the person's. The join checks the store's chain
      from roster 1, as a new Mac's join with the recovery key does, and takes it only when its newest roster names
-     the key's recipient and names no Mac that this Mac's own rosters removed from the replaced one on, which is
-     `rosterReadmits`. It keeps this Mac's records of its machines, whose pointers and key protectors are verified
-     again against the new chain at each read.
+     the key's recipient and lets back in no Mac that this Mac's own rosters removed from the replaced one on, which is
+     `rosterReadmits`: no roster from there names its device ID or a key it held, nor carries a signature of one, so
+     a removed Mac can't come back under a new device ID, with its old keys or new ones it approves. It keeps this
+     Mac's records of its machines, whose pointers and key protectors are verified again against the new chain at
+     each read, and seals again for the new chain each key protector it verified under the replaced one and opens:
+     the epochs it sent since stay its own to open. A new epoch is never one this Mac holds a key of.
    - **Machines go on** under the chain this Mac verified while a roster after it doesn't verify, or one after it or
      the newest one is gone: a checkpoint, a park or a move is signed for, and checked against, the rosters this Mac
      holds. A newer

@@ -758,6 +758,50 @@ import Testing
         #expect(statuses.map(\.place) == [.thisMac] && statuses.first?.problem == nil)
     }
 
+    // A Mac that joins again after a replaced roster keeps the epochs it sent since: their key protectors are sealed
+    // again for the new chain, and no new epoch takes their number (ADR-0260 points 7 and 15).
+    @Test func aJoinAfterAReplacedRosterKeepsTheEpochsThisMacSent() async throws {
+        let a = Mac("Studio")
+        let b = Mac("Air")
+        let c = Mac("Mini")
+        let fake = FakeS3()
+        let secret = try await RoamingTests.made(fake, by: a)
+        try await RoamingTests.joined(b, fake, approvedBy: a)
+        try await RoamingTests.joined(c, fake, approvedBy: a)
+        let id = Self.linux("box", on: a, chunks: [1])
+        let roamingID = try await a.enable("box").roamingID
+        _ = try await a.remove(c)
+        a.library.change(id) { $0.disks["disk.img"] = Self.disk([2]) }
+        _ = try await a.checkpoint("box")
+        await a.roaming.historiesEnded()
+        let sent = try #require(a.library.machine(id)?.keys?.epochs)
+        #expect(sent.count == 2, "the removal began an epoch")
+        let three = try #require(try RoamingTests.chain(fake).roster(3))
+        let four = try RoamingTests.chain(fake).newest
+        // Another Mac in it, so that what this Mac sealed for its own roster 4 has other recipients.
+        let spare = RoamingMac(try Mac("Spare").device, approvedBy: try b.me)
+        let replacing = try Roster.sign(
+            Roster.Content(
+                store: four.store, number: 4, previous: three.sha256, recovery: four.recovery,
+                macs: four.macs + [spare], names: [:], removed: four.removed),
+            by: [try b.device.signingKey])
+        fake.put(replacing.bytes, at: RoamingTests.key("rosters/4.json"))
+        let replaced = ServiceError.roaming(.rosterReplaced(store: "home", number: 4))
+        #expect(try await a.devices().problem == replaced.explanation)
+
+        _ = try await a.join(recoveryKey: secret)
+        a.library.change(id) { $0.disks["disk.img"] = Self.disk([3]) }
+        _ = try await a.checkpoint("box")
+        await a.roaming.historiesEnded()
+
+        let kept = try #require(a.library.machine(id)?.keys?.epochs)
+        for (epoch, key) in sent {
+            #expect(kept[epoch] == key, "epoch \(epoch)")
+        }
+        _ = try await a.park("box")
+        #expect(try await b.moveHere(roamingID).place == .thisMac)
+    }
+
     // A copy that read the pointer another Mac forced is a fork: its own older pointer put back takes nothing from the
     // machine's Mac (ADR-0260 point 6).
     @Test func aForkDoesntAnswerARollbackToItsOwnOlderPointer() async throws {
