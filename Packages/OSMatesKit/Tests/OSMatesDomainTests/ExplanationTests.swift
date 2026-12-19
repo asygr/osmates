@@ -41,6 +41,9 @@ import Testing
             #expect(action.isDestructive == discards, "\(action)")
             #expect((action.discards != nil) == discards)
         }
+        // A forced move here drops what the other Mac did since its newest checkpoint (ADR-0260 point 11).
+        let forced = RecoveryAction.moveHere(machine: "win", force: true)
+        #expect(forced.isDestructive && forced.discards != nil)
     }
 
     // ADR-0152: a forced eject throws nothing away.

@@ -803,12 +803,14 @@ public final class LibraryModel {
             }
         case .openPage(let link):
             return link.url
+        case .openDateAndTime:
+            return URL(string: "x-apple.systempreferences:com.apple.Date-Time-Settings.extension")
         case .changeDiscAnyway(_, let change):
             if let item { await changeDisc(change, of: item) }
         // The view chooses the disc for Insert Disc….
         case .shutDown, .signIn, .setPassword, .snapshotWithoutMemory, .pushWorkspace, .listImages, .openLoginItems,
             .captureScreen, .insertDisc, .accountSettings, .updateFirmwareWithoutAgent, .revert, .compactDisk,
-            .goAheadWhileRunning, .authorize, .cloneWithTPM:
+            .goAheadWhileRunning, .authorize, .cloneWithTPM, .moveHere, .roamingSettings, .checkForUpdates:
             break
         }
         return nil

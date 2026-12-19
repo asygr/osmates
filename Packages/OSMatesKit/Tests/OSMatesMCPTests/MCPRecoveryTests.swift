@@ -25,7 +25,7 @@ import Testing
                 #expect(calls.isEmpty && sentence == again)
             case .setPassword, .renewHostKey, .openPage, .openLoginItems, .changeDiscAnyway, .insertDisc,
                 .accountSettings, .updateFirmwareWithoutAgent, .compactDisk, .goAheadWhileRunning(_, .deleteSnapshot),
-                .authorize:
+                .authorize, .moveHere, .roamingSettings, .openDateAndTime, .checkForUpdates:
                 #expect(calls.isEmpty && sentence?.hasPrefix("Ask the person to ") == true, "\(action)")
             default:
                 #expect(!calls.isEmpty && sentence?.hasPrefix("To \(action.purpose), call ") == true, "\(action)")

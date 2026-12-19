@@ -140,6 +140,15 @@ public enum RecoveryAction: Codable, Hashable, Sendable {
     case authorize(machine: String, TPMAuthorization)
     // The same clone, with what its TPM gets (ADR-0260 point 17).
     case cloneWithTPM(machine: String, clone: String, TPMChoice)
+    // A roaming machine moved to this Mac; `force` takes it from the Mac that has it, as of its newest checkpoint
+    // (ADR-0260 points 10 and 11).
+    case moveHere(machine: String, force: Bool)
+    // This Mac's stores and their Macs, in Settings > Roaming, or one store's (ADR-0260 point 23).
+    case roamingSettings(store: String?)
+    // System Settings > General > Date & Time, where the person sets the clock automatically.
+    case openDateAndTime
+    // A newer OSMates, which the app's updater installs (ADR-0240).
+    case checkForUpdates
 
     enum OpenPageCodingKeys: String, CodingKey { case _0 = "link" }
     enum ChangeDiscAnywayCodingKeys: String, CodingKey {
@@ -163,7 +172,8 @@ public enum RecoveryAction: Codable, Hashable, Sendable {
         case start, startFromDisk, shutDown, resumeCreation, delete, signIn, setPassword, renewHostKey
         case snapshotWithoutMemory, pushWorkspace, listImages, openPage, openLoginItems, captureScreen
         case changeDiscAnyway, insertDisc, accountSettings, updateFirmwareWithoutAgent, revert
-        case compactDisk, goAheadWhileRunning, authorize, cloneWithTPM
+        case compactDisk, goAheadWhileRunning, authorize, cloneWithTPM, moveHere, roamingSettings, openDateAndTime
+        case checkForUpdates
     }
 
     public var kind: Kind {
@@ -191,6 +201,10 @@ public enum RecoveryAction: Codable, Hashable, Sendable {
         case .goAheadWhileRunning: .goAheadWhileRunning
         case .authorize: .authorize
         case .cloneWithTPM: .cloneWithTPM
+        case .moveHere: .moveHere
+        case .roamingSettings: .roamingSettings
+        case .openDateAndTime: .openDateAndTime
+        case .checkForUpdates: .checkForUpdates
         }
     }
 
@@ -201,9 +215,10 @@ public enum RecoveryAction: Codable, Hashable, Sendable {
             .pushWorkspace(let name), .resumeCreation(let name, _), .delete(let name), .captureScreen(let name),
             .changeDiscAnyway(let name, _), .insertDisc(let name), .updateFirmwareWithoutAgent(let name),
             .revert(let name, _), .compactDisk(let name), .goAheadWhileRunning(let name, _),
-            .authorize(let name, _), .cloneWithTPM(let name, _, _):
+            .authorize(let name, _), .cloneWithTPM(let name, _, _), .moveHere(let name, _):
             name
-        case .listImages, .openPage, .openLoginItems, .accountSettings:
+        case .listImages, .openPage, .openLoginItems, .accountSettings, .roamingSettings, .openDateAndTime,
+            .checkForUpdates:
             nil
         }
     }
@@ -212,7 +227,7 @@ public enum RecoveryAction: Codable, Hashable, Sendable {
     // and a revert saves the machine first as its policy says.
     public var isDestructive: Bool {
         switch self {
-        case .startFromDisk, .delete, .authorize(_, .newTPM): true
+        case .startFromDisk, .delete, .authorize(_, .newTPM), .moveHere(_, true): true
         default: false
         }
     }
@@ -254,6 +269,12 @@ public enum RecoveryAction: Codable, Hashable, Sendable {
         case .authorize(let machine, .newTPM): "give \(machine) a new TPM"
         case .cloneWithTPM(let machine, _, .copy): "clone \(machine) with a copy of its TPM"
         case .cloneWithTPM(let machine, _, .replace): "clone \(machine) with a new TPM"
+        case .moveHere(let machine, false): "move \(machine) to this Mac"
+        case .moveHere(let machine, true): "take \(machine) to this Mac from the Mac that has it"
+        case .roamingSettings(nil): "see this Mac's stores and their Macs"
+        case .roamingSettings(let store?): "see \(store)'s Macs and the requests to join it"
+        case .openDateAndTime: "set this Mac's date and time automatically"
+        case .checkForUpdates: "update OSMates"
         }
     }
 
@@ -262,6 +283,7 @@ public enum RecoveryAction: Codable, Hashable, Sendable {
         case .startFromDisk(let machine, _): "\(machine)'s saved memory"
         case .delete(let name): "\(name) and everything it has"
         case .authorize(let machine, .newTPM): "\(machine)'s TPM and the keys Windows keeps in it"
+        case .moveHere(let machine, true): "what \(machine) did since its newest checkpoint"
         default: nil
         }
     }

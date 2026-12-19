@@ -50,7 +50,7 @@ public enum CommandLineRecovery {
         case .openPage(let link):
             CommandLineError.Action(
                 purpose: action.purpose, destructive: action.isDestructive, url: link.url.absoluteString)
-        case .openLoginItems:
+        case .openLoginItems, .openDateAndTime, .checkForUpdates:
             CommandLineError.Action(purpose: action.purpose, destructive: action.isDestructive)
         default:
             CommandLineError.Action(
@@ -118,6 +118,10 @@ public enum CommandLineRecovery {
         case .authorize(let machine, .newTPM): "osmates vm authorize \(word(machine)) --new-tpm"
         case .cloneWithTPM(let machine, let clone, let choice):
             "osmates vm clone \(word(machine)) \(word(clone)) --tpm \(choice.rawValue)"
+        case .moveHere(let machine, let force): "osmates roam move-here \(word(machine))" + (force ? " --force" : "")
+        case .roamingSettings(let store): "osmates roam devices list" + (store.map { " --store \(word($0))" } ?? "")
+        case .openDateAndTime: "turn on Set time and date automatically in System Settings > General > Date & Time."
+        case .checkForUpdates: "choose Check for Updates… in the OSMates menu."
         }
     }
 

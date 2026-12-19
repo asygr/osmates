@@ -162,7 +162,7 @@ public struct LibraryEntry: Identifiable, Hashable, Sendable {
     // What the library does of a failure's actions; the others are words (ADR-0104).
     public static let libraryActions: Set<RecoveryAction.Kind> = [
         .start, .startFromDisk, .resumeCreation, .delete, .renewHostKey, .openPage, .changeDiscAnyway, .insertDisc,
-        .accountSettings,
+        .accountSettings, .moveHere, .roamingSettings, .openDateAndTime, .checkForUpdates,
     ]
 
     public var failureActions: [RecoveryAction] {

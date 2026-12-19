@@ -11,7 +11,7 @@ import Testing
 @Suite(.timeLimit(.minutes(1))) struct RecoveryReferenceTests {
     static let actions = RecoveryActionSamples.all + RecoveryActionSamples.variants
 
-    // A page's URL and the Login Items path are no commands of OSMates (ADR-0106).
+    // A page's URL, the Login Items and Date & Time paths and the app's updater are no commands of OSMates (ADR-0106).
     @Test func everyCommandIsOneTheCommandLineTakes() throws {
         let root = try ReferenceTests.cli()
         var unchecked = Set<RecoveryAction.Kind>()
@@ -25,7 +25,7 @@ import Testing
                 #expect(ReferenceTests.problem(with: words, in: root) == nil, "\(part)")
             }
         }
-        #expect(unchecked == [.openPage, .openLoginItems])
+        #expect(unchecked == [.openPage, .openLoginItems, .openDateAndTime, .checkForUpdates])
     }
 
     @Test func everyCallIsAToolWithArgumentsItTakes() throws {

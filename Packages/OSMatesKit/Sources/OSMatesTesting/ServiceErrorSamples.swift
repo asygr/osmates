@@ -717,6 +717,10 @@ public enum RecoveryActionSamples {
         case .goAheadWhileRunning: .goAheadWhileRunning(machine: "win", .snapshot(name: "before", memory: true))
         case .authorize: .authorize(machine: "win", .recoveryKey)
         case .cloneWithTPM: .cloneWithTPM(machine: "win", clone: "win copy", .copy)
+        case .moveHere: .moveHere(machine: "win", force: false)
+        case .roamingSettings: .roamingSettings(store: "home")
+        case .openDateAndTime: .openDateAndTime
+        case .checkForUpdates: .checkForUpdates
         }
     }
 
@@ -734,5 +738,7 @@ public enum RecoveryActionSamples {
         .goAheadWhileRunning(machine: "win", .deleteSnapshot("before")),
         .authorize(machine: "win", .newTPM),
         .cloneWithTPM(machine: "win", clone: "win copy", .replace),
+        .moveHere(machine: "win", force: true),
+        .roamingSettings(store: nil),
     ]
 }

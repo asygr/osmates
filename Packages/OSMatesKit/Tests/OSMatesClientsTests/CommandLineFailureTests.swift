@@ -98,7 +98,7 @@ import Testing
             switch action {
             case .openPage(let link):
                 #expect(step.url == link.url.absoluteString && step.command == nil)
-            case .openLoginItems:
+            case .openLoginItems, .openDateAndTime, .checkForUpdates:
                 #expect(step.url == nil && step.command == nil)
             default:
                 #expect(step.command?.hasPrefix("osmates ") == true && step.url == nil, "\(action)")

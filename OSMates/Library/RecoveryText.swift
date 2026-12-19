@@ -33,6 +33,8 @@ enum LibraryActions {
         switch action {
         case .accountSettings:
             settings.show(.account, with: openWindow)
+        case .checkForUpdates:
+            OSMatesApp.updater.checkForUpdates()
         case .delete:
             guard let item else { return }
             Task { await Confirmation.delete(item, in: model) }
