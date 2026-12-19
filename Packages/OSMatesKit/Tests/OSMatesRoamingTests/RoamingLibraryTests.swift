@@ -155,6 +155,10 @@ import Testing
         func kept(_ machine: MachineConfiguration) async -> RoamingMachineStatus? {
             await roaming.kept(machine)
         }
+
+        func serviceStatus() async -> RoamingServiceStatus {
+            await roaming.serviceStatus()
+        }
     }
 
     func held(_ place: Place, starting name: String) async throws -> (HeldStart, Task<VirtualMachineStatus, any Error>)
@@ -164,6 +168,18 @@ import Testing
         let start = Task { try await place.supervisor.startMachine(named: name) }
         #expect(await held.reached.until { $0 > 0 })
         return (held, start)
+    }
+
+    // The app reads the shutdown checkpoint's setting and whether this Mac has a store from osmatesd's status.
+    @Test func osmatesdsStatusSaysHowRoamingIsSetUp() async throws {
+        let a = await place("Studio")
+        #expect(try await a.supervisor.status().roaming == RoamingServiceStatus(checkpointsAtShutdown: true, stores: 0))
+
+        _ = try await RoamingMachineTests.store(a.mac)
+        _ = try await a.roaming.roaming(.setCheckpointAtShutdown(false))
+
+        let status = try await a.supervisor.status()
+        #expect(status.roaming == RoamingServiceStatus(checkpointsAtShutdown: false, stores: 1))
     }
 
     @Test func aWindowsMachineMovesWithItsSealedTPMAndItsParkedCopyIsRefused() async throws {

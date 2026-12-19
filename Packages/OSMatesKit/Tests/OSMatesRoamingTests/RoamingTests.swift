@@ -407,6 +407,28 @@ import Testing
         #expect(second.settings.storeRecoveryOffer == nil)
     }
 
+    // Each store as this Mac keeps it, without a request to the store, one this Mac only asked to join included.
+    @Test func theStoresAreListedFromWhatThisMacKeeps() async throws {
+        let fake = FakeS3()
+        let first = Mac("Studio")
+        let second = Mac("Laptop")
+        _ = try await Self.made(fake, by: first)
+        _ = try await second.add(fake)
+        _ = try await second.join()
+        let requests = fake.requests.count
+
+        let reply = try await second.roaming.roaming(.stores)
+
+        guard case .stores(let stores) = reply, let only = stores.first, stores.count == 1 else {
+            throw Unexpected(reply)
+        }
+        #expect(fake.requests.count == requests)
+        #expect(only.name == "home" && only.requested && !only.joined)
+        #expect(only.fingerprint == (try Self.chain(fake)).fingerprint)
+        let devices = try await second.roaming.roaming(.devices(store: nil))
+        guard case .devices = devices else { throw Unexpected(devices) }
+    }
+
     // Another Mac's choice waits for the person, the Mac that chose it takes it at once.
     @Test func aKeyAnotherMacChoseWaitsForThePerson() async throws {
         let fake = FakeS3()

@@ -19,8 +19,8 @@ extension Roaming {
         case .disable(let machine, false): .machine(try await disable(machine))
         case .disable(let machine, true): .machine(try await disableHere(machine))
         case .setCheckpointAtShutdown(let on): try setCheckpointAtShutdown(on)
-        case .addStore, .testStore, .removeStore, .replaceCredential, .devices, .approve, .removeDevice, .join,
-            .replaceRecoveryKey, .useRecoveryKey:
+        case .addStore, .testStore, .removeStore, .replaceCredential, .stores, .devices, .approve, .removeDevice,
+            .join, .replaceRecoveryKey, .useRecoveryKey:
             try await serve(request)
         }
     }

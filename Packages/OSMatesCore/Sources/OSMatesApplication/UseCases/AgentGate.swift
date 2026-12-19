@@ -77,6 +77,7 @@ extension AgentGate: VirtualMachineService {
         var status = try await supervisor.status()
         status.imageCache = nil
         status.recoveryKey = nil
+        status.roaming = nil
         return status
     }
 

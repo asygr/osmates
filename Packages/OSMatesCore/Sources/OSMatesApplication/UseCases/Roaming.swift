@@ -146,6 +146,8 @@ public actor Roaming: RoamingService {
         case .removeStore(let name): try await removeStore(name)
         case .replaceCredential(let name, let accessKeyID, let secret):
             .store(try await replaceCredential(name, accessKeyID: accessKeyID, secret: secret))
+        case .stores:
+            .stores(try stores().map { summary($0, keys: try keys()) })
         case .devices(let store): .devices(try await devices(store: store))
         case .approve(let device, let store, let fingerprint):
             .rosterChanged(try await approve(device, store: store, fingerprint: fingerprint))

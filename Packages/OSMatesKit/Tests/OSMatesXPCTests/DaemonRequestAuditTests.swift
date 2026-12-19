@@ -412,7 +412,7 @@ import Testing
             .status(machine: "win"), .disable(machine: "win", local: false), .setCheckpointAtShutdown(false),
             .useRecoveryKey(store: "home", roster: nil), .prefetch(machine: "win"),
             .replaceCredential(store: "home", accessKeyID: "AKIDNEW", secret: Self.secret),
-            .disable(machine: "win", local: true),
+            .disable(machine: "win", local: true), .stores,
         ]
         for request in requests {
             let sent = DaemonRequest.roaming(request)

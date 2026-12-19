@@ -11,4 +11,6 @@ public protocol RoamingRuns: Sendable {
     func refuseElsewhere(_ machine: MachineConfiguration) async throws
     // Its pointer as this Mac last read it, without asking the store.
     func kept(_ machine: MachineConfiguration) async -> RoamingMachineStatus?
+    // What osmatesd's status says of roaming, from what this Mac keeps.
+    func serviceStatus() async -> RoamingServiceStatus
 }

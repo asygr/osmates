@@ -998,7 +998,8 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             backsUpMachines: library.backsUpMachines,
             imageCache: library.imageCacheStatus(movingJob: imageCacheMove),
             update: await releases?.status(),
-            recoveryKey: library.recoveryKeyStatus
+            recoveryKey: library.recoveryKeyStatus,
+            roaming: await roamingRuns?.serviceStatus()
         )
     }
 

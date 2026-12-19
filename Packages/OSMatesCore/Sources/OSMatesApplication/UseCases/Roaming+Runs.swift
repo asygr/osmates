@@ -72,6 +72,11 @@ extension Roaming: RoamingRuns, MachineEventSink {
             checkpointAt: record.pointer?.checkpointAt)
     }
 
+    public func serviceStatus() async -> RoamingServiceStatus {
+        RoamingServiceStatus(
+            checkpointsAtShutdown: settings?.checkpointsAtShutdown ?? false, stores: (try? stores().count) ?? 0)
+    }
+
     private func readPointer(of roaming: MachineRoaming, name: String) async throws {
         var context = try await context(roaming.store, roamingID: roaming.roamingID, name: name)
         _ = try await readPointer(&context)

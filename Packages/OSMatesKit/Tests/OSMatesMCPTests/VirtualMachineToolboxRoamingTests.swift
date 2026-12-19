@@ -24,6 +24,9 @@ import Testing
         func noteRun(of machine: MachineConfiguration) async throws {}
         func refuseElsewhere(_ machine: MachineConfiguration) async throws {}
         func kept(_ machine: MachineConfiguration) async -> RoamingMachineStatus? { statuses[machine.name] }
+        func serviceStatus() async -> RoamingServiceStatus {
+            RoamingServiceStatus(checkpointsAtShutdown: true, stores: 1)
+        }
     }
 
     static func machine(_ name: String, roaming: MachineRoaming) -> MachineConfiguration {

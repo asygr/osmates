@@ -245,11 +245,13 @@ public struct ServiceStatus: Codable, Hashable, Sendable {
     public var update: UpdateStatus?
     // This Mac's recovery key; nil for an agent, whose it isn't (ADR-0260 point 15).
     public var recoveryKey: RecoveryKeyStatus?
+    // Roaming on this Mac; nil for an agent, and where osmatesd has no roaming (ADR-0260 point 23).
+    public var roaming: RoamingServiceStatus?
 
     public init(
         processIdentifier: Int32, startedAt: Date, version: String, runningNetworks: [NetworkSpec], host: HostCapacity,
         build: AppBuild? = nil, backsUpMachines: Bool = false, imageCache: ImageCacheStatus? = nil,
-        update: UpdateStatus? = nil, recoveryKey: RecoveryKeyStatus? = nil
+        update: UpdateStatus? = nil, recoveryKey: RecoveryKeyStatus? = nil, roaming: RoamingServiceStatus? = nil
     ) {
         self.processIdentifier = processIdentifier
         self.startedAt = startedAt
@@ -261,5 +263,6 @@ public struct ServiceStatus: Codable, Hashable, Sendable {
         self.imageCache = imageCache
         self.update = update
         self.recoveryKey = recoveryKey
+        self.roaming = roaming
     }
 }

@@ -117,7 +117,7 @@ import Testing
         .moveHere(machine: roamingID, name: nil, volume: nil, force: nil), .status(machine: nil),
         .disable(machine: "win", local: false), .disable(machine: "win", local: true), .setCheckpointAtShutdown(false),
         .useRecoveryKey(store: "home", roster: 2), .prefetch(machine: "win"),
-        .replaceCredential(store: "home", accessKeyID: "AKIDNEW", secret: "s3cr3t"),
+        .replaceCredential(store: "home", accessKeyID: "AKIDNEW", secret: "s3cr3t"), .stores,
     ]
 
     static let roamingID = String(repeating: "cd", count: 16)
@@ -237,7 +237,8 @@ import Testing
                         virtualization: EngineLimits(cpuCounts: 1...8, memorySizes: (1 << 30)...(16 << 30))),
                     backsUpMachines: true,
                     recoveryKey: RecoveryKeyStatus(
-                        made: false, storeOffer: StoreRecoveryOffer(store: "home", roster: 5)))),
+                        made: false, storeOffer: StoreRecoveryOffer(store: "home", roster: 5)),
+                    roaming: RoamingServiceStatus(checkpointsAtShutdown: false, stores: 2))),
             .assignment(installation), .assignment(setUp), .failure(.installationEnded("win's creation ended")),
             .bringBack([BringBack(name: "debian", step: .started, detail: "Resumed from memory.")]),
             .virtualMachines([VirtualMachineStatus(id: id, name: "win", state: .stopping, shutdownWait: shutdownWait)]),
