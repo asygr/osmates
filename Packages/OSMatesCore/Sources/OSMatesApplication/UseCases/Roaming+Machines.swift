@@ -161,13 +161,17 @@ extension Roaming {
             newest = (found.signer, found.manifest.sequence)
         }
         guard let newest else { return }
-        note(
-            RoamingSecurityEvent(
-                store: context.store, kind: .pointerMissing, roster: chain.newest.number,
-                reason: "checkpoint \(newest.sequence) of \(newest.signer) is above this Mac's",
-                roamingID: context.roamingID, sequence: newest.sequence),
-            once: "lost \(context.roamingID) \(newest.sequence)", in: &context.session.state)
-        try save(context.session.state)
+        // On the record as it is now: a roster change may have saved it while the manifests were read.
+        if var state = try stores().first(where: { $0.name == context.store }) {
+            note(
+                RoamingSecurityEvent(
+                    store: context.store, kind: .pointerMissing, roster: chain.newest.number,
+                    reason: "checkpoint \(newest.sequence) of \(newest.signer) is above this Mac's",
+                    roamingID: context.roamingID, sequence: newest.sequence),
+                once: "lost \(context.roamingID) \(newest.sequence)", in: &state)
+            try save(state)
+            context.session.state = state
+        }
         throw ServiceError.roaming(
             .pointerLost(
                 store: context.store, machine: context.name, mac: macName(newest.signer, context),

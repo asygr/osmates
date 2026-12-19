@@ -572,8 +572,18 @@ import Testing
         fake.delete(at: Self.pointerKey(roamingID))
         #expect(a.record(roamingID)?.pointer?.mac == (try a.me), "this Mac read nothing since its own write")
 
+        // What a roster change saves while the enable reads the manifests stays.
+        let records = a.records
+        let device = try a.me
+        fake.before("GET", at: Self.pointerKey(roamingID)) {
+            var stores = (try? records.stores(device: device)) ?? []
+            stores[0].noted.insert("saved meanwhile")
+            try? records.save(stores, device: device)
+        }
+
         let lost = RoamingProblem.pointerLost(store: "home", machine: "box", mac: "Air", sequence: 3)
         #expect(await Self.problem { try await a.enable("box") } == lost)
+        #expect(a.records.all.first?.noted.contains("saved meanwhile") == true)
         let disabling = await Self.problem { try await a.machine(.disable(machine: "box", local: false)) }
         #expect(disabling == lost)
         #expect(ServiceError.roaming(lost).explanation.actions == [.delete(name: "box")])
