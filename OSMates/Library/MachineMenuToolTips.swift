@@ -7,6 +7,9 @@ import OSMatesPresentation
 // AppKit's own `toolTip` each time the menu bar starts tracking.
 @MainActor
 enum MachineMenuToolTips {
+    // The items given a tooltip, whose tooltip goes when the menu is another window's.
+    private static let tipped = NSHashTable<NSMenuItem>.weakObjects()
+
     static func follow(_ library: LibraryModel) -> any NSObjectProtocol {
         NotificationCenter.default.addObserver(
             forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main
@@ -19,21 +22,25 @@ enum MachineMenuToolTips {
         }
     }
 
+    // The menu holds the library's items only while the library window is main: a paired Mac's machine window has
+    // its own, and another window's are placeholders.
     private static func set(in mainMenu: NSMenu, for entry: LibraryEntry?) {
-        guard let machine = mainMenu.items.first(where: { $0.title == String(localized: "Machine") })?.submenu else {
-            return
+        for item in tipped.allObjects {
+            item.toolTip = nil
         }
+        tipped.removeAllObjects()
+        guard let entry, NSApp.mainWindow?.identifier?.rawValue == OSMatesApp.libraryWindow,
+            let machine = mainMenu.items.first(where: { $0.title == String(localized: "Machine") })?.submenu
+        else { return }
         var reasons: [String: String] = [:]
-        if let entry {
-            for item in entry.actions.items(in: .machineMenu).joined() {
-                guard let refusal = item.refusal, let reason = OverviewWords.reason(refusal, of: entry) else {
-                    continue
-                }
-                reasons[LibraryWords.title(of: item.action, hasDisc: entry.disc != nil)] = reason
-            }
+        for item in entry.actions.items(in: .machineMenu).joined() {
+            guard let refusal = item.refusal, let reason = OverviewWords.reason(refusal, of: entry) else { continue }
+            reasons[LibraryWords.title(of: item.action, hasDisc: entry.disc != nil)] = reason
         }
         for item in machine.items {
-            item.toolTip = reasons[item.title]
+            guard let reason = reasons[item.title] else { continue }
+            item.toolTip = reason
+            tipped.add(item)
         }
     }
 }
