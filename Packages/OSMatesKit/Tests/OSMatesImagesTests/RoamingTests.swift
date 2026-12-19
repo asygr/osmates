@@ -766,6 +766,39 @@ import Testing
         #expect(second.securityEvents.last == .rosterDeleted)
     }
 
+    // A Mac removed earlier and a replaced recovery key sign no roster after the newest: one of theirs listed past the
+    // next is no deletion, and the next change deletes it (ADR-0260 point 7).
+    @Test func aLaterRosterOfARemovedMacOrAnOldRecoveryKeyStopsNoChange() async throws {
+        let fake = FakeS3()
+        let first = Mac("Studio")
+        let secret = try await Self.made(fake, by: first)
+        let second = Mac("Laptop")
+        try await Self.joined(second, fake, approvedBy: first)
+        _ = try await first.remove(second)
+        _ = try await first.roaming.roaming(
+            .replaceRecoveryKey(store: "home", recoveryKey: RecoveryKey.makeSecret()))
+        let newest = try Self.chain(fake).newest
+        let old = try #require(RecoveryKey(secret))
+        let planted: [(Int, any JOSESigningKey)] = [(6, try second.device.signingKey), (7, old.signingKey)]
+        for (number, key) in planted {
+            let later = try Roster.sign(
+                Roster.Content(
+                    store: newest.store, number: UInt64(number), previous: newest.sha256, recovery: newest.recovery,
+                    macs: newest.macs, names: [:]),
+                by: [key])
+            fake.put(later.bytes, at: Self.key("rosters/\(number).json"))
+        }
+        let third = Mac("Mini")
+        _ = try await third.add(fake)
+        _ = try await third.join()
+
+        #expect(try await first.devices().problem == nil)
+        #expect(try await first.approve(third).roster == 5)
+
+        #expect(fake.object(at: Self.key("rosters/6.json")) == nil)
+        #expect(fake.object(at: Self.key("rosters/7.json")) == nil)
+    }
+
     // A roster another Mac created between this Mac's read and its listing is read again, not taken for a deletion
     // (ADR-0260 point 7).
     @Test func aRosterCreatedBetweenTheReadAndTheListingIsReadAgain() async throws {

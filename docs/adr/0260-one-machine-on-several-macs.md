@@ -345,7 +345,8 @@ date: 2026-12-17
      - The newest roster this Mac holds is read again first, so a replaced one is `rosterReplaced` whatever is listed
        after it.
      - A later object counts as the store's roster only when it names this store and its own number and a Mac or the
-       recovery key of a roster this Mac holds signed it, read leniently as a newer build's would be. Anything else
+       recovery key of the newest roster this Mac holds signed it, read leniently as a newer build's would be. A Mac
+       an earlier roster removed and a recovery key one replaced sign nothing after it. Anything else
        there is `rosterUnverified` and a security event: a listing goes past it, and a change deletes it as it deletes
        a roster that doesn't verify. Without that, any bytes at a number past the next would stop every change.
      - One that a Mac added by the missing roster signed doesn't count either, since nothing this Mac holds names that

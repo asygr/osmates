@@ -274,17 +274,14 @@ public struct Roster: Sendable {
     }
 
     // A roster listed past the next one, at `number`: the store's only when it names this store and that number, and
-    // a Mac or the recovery key of a roster of `chain` signed it. Read leniently, as a newer build's.
+    // a Mac or the recovery key of the newest roster of `chain` signed it. A Mac it removed and a recovery key it
+    // replaced sign nothing after it. Read leniently, as a newer build's.
     public static func isLater(_ json: Data, at number: UInt64, in chain: RosterChain) -> Bool {
         guard let jws = JWS.Lenient(json: json),
             let place = try? JSONDecoder().decode(Place.self, from: jws.payload), place.store == chain.newest.store,
             place.number == number
         else { return false }
-        var keys: [String: P256.Signing.PublicKey] = [:]
-        for roster in chain.rosters {
-            keys.merge(roster.signingKeys) { kept, _ in kept }
-        }
-        return jws.isSigned(byOneOf: keys)
+        return jws.isSigned(byOneOf: chain.newest.signingKeys)
     }
 
     // The signing keys of its Macs and its recovery key, by `kid`.
