@@ -13,6 +13,7 @@ public struct RoamingSettingsView: View {
     @Environment(SettingsNavigation.self) private var navigation: SettingsNavigation?
     @Environment(\.openWindow) private var openWindow
     @State private var isAdding = false
+    @Environment(SoftwareUpdater.self) private var updater: SoftwareUpdater?
     @State private var approving: Approval?
     @State private var keySheet: StoreKeySheet.Purpose?
     @State private var replacingAccessKey: String?
@@ -139,7 +140,8 @@ public struct RoamingSettingsView: View {
     }
 
     private func perform(_ action: RecoveryAction) {
-        RoamingRecovery.perform(action, openURL: openURL, settings: navigation, openWindow: openWindow)
+        RoamingRecovery.perform(
+            action, openURL: openURL, settings: navigation, openWindow: openWindow, updater: updater)
     }
 
     private var empty: some View {

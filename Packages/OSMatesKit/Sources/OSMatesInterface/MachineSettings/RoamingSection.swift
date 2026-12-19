@@ -11,6 +11,7 @@ struct RoamingSection: View {
     @Environment(AccountModel.self) private var account: AccountModel?
     @Environment(SettingsNavigation.self) private var settingsNavigation: SettingsNavigation?
     @Environment(\.openWindow) private var openWindow
+    @Environment(SoftwareUpdater.self) private var updater: SoftwareUpdater?
     @Environment(\.openURL) private var openURL
     let configuration: MachineDetails
     @State private var isChoosingStore = false
@@ -82,7 +83,8 @@ struct RoamingSection: View {
                         problem, performing: RoamingRecovery.performed.union([.roamingSettings])),
                     perform: {
                         RoamingRecovery.perform(
-                            $0, openURL: openURL, settings: settingsNavigation, openWindow: openWindow)
+                            $0, openURL: openURL, settings: settingsNavigation, openWindow: openWindow,
+                            updater: updater)
                     }
                 )
                 .accessibilityIdentifier("settings.roaming.problem")

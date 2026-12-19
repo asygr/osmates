@@ -12,6 +12,7 @@ struct AddStoreSheet: View {
     @Environment(\.openURL) private var openURL
     @Environment(SettingsNavigation.self) private var navigation: SettingsNavigation?
     @Environment(\.openWindow) private var openWindow
+    @Environment(SoftwareUpdater.self) private var updater: SoftwareUpdater?
     @FocusState private var isNameFocused: Bool
     @State private var keySheet: StoreKeySheet.Purpose?
 
@@ -279,7 +280,8 @@ struct AddStoreSheet: View {
 
     private func perform(_ action: RecoveryAction) {
         RoamingRecovery.perform(
-            action, openURL: openURL, settings: navigation, openWindow: openWindow, dismiss: dismiss)
+            action, openURL: openURL, settings: navigation, openWindow: openWindow, updater: updater,
+            dismiss: dismiss)
     }
 }
 
@@ -344,6 +346,7 @@ struct StoreKeySheet: View {
     @Environment(\.openURL) private var openURL
     @Environment(SettingsNavigation.self) private var navigation: SettingsNavigation?
     @Environment(\.openWindow) private var openWindow
+    @Environment(SoftwareUpdater.self) private var updater: SoftwareUpdater?
     let purpose: Purpose
     @State private var typed = ""
     @State private var made: Data?
@@ -447,7 +450,8 @@ struct StoreKeySheet: View {
 
     private func perform(_ action: RecoveryAction) {
         RoamingRecovery.perform(
-            action, openURL: openURL, settings: navigation, openWindow: openWindow, dismiss: dismiss)
+            action, openURL: openURL, settings: navigation, openWindow: openWindow, updater: updater,
+            dismiss: dismiss)
     }
 }
 
@@ -458,6 +462,7 @@ struct AccessKeySheet: View {
     @Environment(\.openURL) private var openURL
     @Environment(SettingsNavigation.self) private var navigation: SettingsNavigation?
     @Environment(\.openWindow) private var openWindow
+    @Environment(SoftwareUpdater.self) private var updater: SoftwareUpdater?
     let store: String
     @State private var accessKeyID = ""
     @State private var secret = ""
@@ -527,7 +532,8 @@ struct AccessKeySheet: View {
 
     private func perform(_ action: RecoveryAction) {
         RoamingRecovery.perform(
-            action, openURL: openURL, settings: navigation, openWindow: openWindow, dismiss: dismiss)
+            action, openURL: openURL, settings: navigation, openWindow: openWindow, updater: updater,
+            dismiss: dismiss)
     }
 }
 

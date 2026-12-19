@@ -522,6 +522,7 @@ struct OSMatesApp: App {
                 MachineSettingsWindow(machine: machine)
                     .environment(library)
                     .environment(roaming)
+                    .environment(Self.updater)
                     .environment(navigation)
                     .environment(settings)
                     .environment(requests)

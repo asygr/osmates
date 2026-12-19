@@ -4,8 +4,8 @@ import OSMatesPresentation
 import SwiftUI
 
 // The next steps of a roaming failure that Settings, Machine Settings and their sheets take themselves: a page, Account
-// Settings…, Date & Time Settings…, Check for Updates…, which opens Settings > Updates, and from Machine Settings,
-// Roaming Settings… (ADR-0260 point 26).
+// Settings…, Date & Time Settings…, Check for Updates…, which checks as the app menu's item does, and from Machine
+// Settings, Roaming Settings… (ADR-0260 point 26).
 @MainActor
 enum RoamingRecovery {
     static let performed: Set<RecoveryAction.Kind> = [.openPage, .accountSettings, .openDateAndTime, .checkForUpdates]
@@ -19,7 +19,7 @@ enum RoamingRecovery {
     // A sheet closes before another pane of Settings shows under it.
     static func perform(
         _ action: RecoveryAction, openURL: OpenURLAction, settings: SettingsNavigation?, openWindow: OpenWindowAction,
-        dismiss: DismissAction? = nil
+        updater: SoftwareUpdater?, dismiss: DismissAction? = nil
     ) {
         switch action {
         case .openPage(let link): openURL(link.url)
@@ -31,8 +31,7 @@ enum RoamingRecovery {
             dismiss?()
             SettingsNavigation.show(.account, in: settings, with: openWindow)
         case .checkForUpdates:
-            dismiss?()
-            SettingsNavigation.show(.updates, in: settings, with: openWindow)
+            updater?.checkForUpdates()
         case .roamingSettings:
             dismiss?()
             SettingsNavigation.show(.roaming, in: settings, with: openWindow)
