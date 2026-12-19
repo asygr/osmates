@@ -15033,7 +15033,7 @@
               }
             ],
             "commandName": "disable",
-            "discussion": "Run it on the machine's Mac. The machine's pointer and objects leave the store. With its pointer gone it refuses, until `osmates roam enable` makes the pointer again.\n\n--local touches nothing in the store, for one this Mac can't reach or whose access key stopped working. The store keeps the machine's checkpoints and pointer, and another Mac of the store can still move them. Without --yes, it asks first.",
+            "discussion": "Run it on the machine's Mac. The machine's pointer and objects leave the store. With its pointer gone it refuses, until `osmates roam enable` makes the pointer again.\n\n--local touches nothing in the store, for one this Mac can't reach or whose access key stopped working. The store keeps the machine's checkpoints and pointer. Another Mac of the store can still force its move, and then two copies run: this one, and that Mac's from the last checkpoint. Without --yes, it asks first.",
             "shouldDisplay": true,
             "superCommands": [
               "osmates",
