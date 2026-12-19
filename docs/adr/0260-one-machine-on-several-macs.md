@@ -215,7 +215,9 @@ date: 2026-12-17
      never falls back to the last writer winning.
 5. **Credentials.**
    - Each Mac has its own access key, typed on that Mac. `roam store add` reads the secret from standard input, or the
-     terminal without echo.
+     terminal without echo, and `roam store credential` reads a new one the same way, for a key that stopped working
+     or leaked: osmatesd keeps it only once it passes the probe and reads `store.json` with the store ID this Mac
+     pinned, so a key to another store never takes the place of this one's.
    - The official app keeps it in the data protection keychain, in osmatesd's access group,
      `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`. A build without osmatesd's profile keeps it in the login
      keychain with osmatesd on the item's access list. Never synchronizable.
@@ -784,9 +786,9 @@ date: 2026-12-17
       - A checkpoint and a store's new recovery key are `keep`, and `machineRoaming` keeps what is set
         (`keepsWhatIsSet`), as `proxyCredentials` does: a Mac whose Pro lapsed still checkpoints the machines it has,
         so none is stranded on it.
-      - Testing a store and listing its Macs need no edition.
-      - A park, `roam disable`, removing a Mac and removing a store are `remove`, so a lapsed Mac can always hand a
-        machine back or leave.
+      - Testing a store, replacing this Mac's access key to it and listing its Macs need no edition.
+      - A park, `roam disable` with or without `--local`, removing a Mac and removing a store are `remove`, so a lapsed
+        Mac can always hand a machine back or leave.
     - `docs/reference/edition-features.json` lists the code, and the service's Pro price list names it before a
       release carries it, as `release.sh`'s pricing check requires.
     - The TPM's sealing, the recovery key, `vm authorize` and the clone's choice are in every edition, a build from
@@ -871,17 +873,27 @@ date: 2026-12-17
         [--path-style] --access-key-id <id> [--recovery-key]`, which makes the store when the prefix holds none, with
         a new recovery key it shows first or the one `--recovery-key` reads (point 15), and joins a store that is
         there with it;
-      - `roam store test <name>` and `roam store remove <name>`, which refuses while a machine of this Mac's library
-        roams through the store from this Mac, its kept pointer this Mac's own write, or its enable or last write
-        unfinished, and names each: without the store's records it would start nowhere, so `roam park` or
-        `roam disable` comes first. A parked copy stays parked.
+      - `roam store test <name>`;
+      - `roam store credential <name> --access-key-id <id>`, which replaces this Mac's access key to the store, its
+        secret read as `store add` reads it, once the new key passes the probe and opens the store this Mac pinned
+        (point 5);
+      - `roam store remove <name>`, which refuses while a machine of this Mac's library roams through the store from
+        this Mac, its kept pointer this Mac's own write, or its enable or last write unfinished, and names each:
+        without the store's records it would start nowhere, so `roam park` or `roam disable` comes first, or
+        `roam disable --local` for a store this Mac can't reach. A parked copy stays parked.
     - **Machines:**
       - `roam enable <machine> <store>`: the first checkpoint, with this Mac as the machine's Mac, or the pointer made
         again after `storeDamaged` (point 6);
       - `roam checkpoint <machine>`, `roam park <machine>`, `roam prefetch <roamingID|name>` (point 8 step 1), and
         `roam move-here <roamingID|name> [<name>] [--volume <volume>] [--force]`;
       - `roam status [<machine>] [--json]`: this Mac's roaming machines, and the machines of its stores it can open;
-      - `roam disable <machine>`: the machine leaves the store and stays here as a machine that doesn't roam;
+      - `roam disable <machine>`: the machine leaves the store and stays here as a machine that doesn't roam. Without
+        its pointer it refuses (point 6).
+      - `roam disable <machine> --local [--yes]`, for a store this Mac can't reach or whose access key stopped working:
+        it sends no request. On the Mac whose kept records make it the machine's Mac, or whose enable didn't end, the
+        machine stays here as a machine that doesn't roam, and the store keeps its checkpoints and pointer, which
+        another Mac of the store can still move. It asks first unless given `--yes`, and says where the objects stay;
+        a fork stays `parked`;
       - `roam checkpoint-at-shutdown on|off`.
     - **Macs:** `roam devices [--store <store>] [--json]`, with the store's fingerprint,
       `roam devices approve <id> [--store <store>] [--fingerprint <digits>]`, which asks unless given the fingerprint
@@ -939,6 +951,8 @@ date: 2026-12-17
       - A refusal and an endpoint or bucket the client won't use are `storeRefused`, with the provider's error code.
         For `RequestTimeTooSkewed` it says that this Mac's clock is off.
       - A failed connection, and a 429 or 5xx at the last attempt, are `storeUnavailable`.
+      - An access key that stopped working gives `storeRefused` at every request. `roam store credential` replaces
+        it, and `roam disable --local` ends roaming here without the store, after which `roam store remove` goes on.
     - **The machine's Mac:** `onAnotherMac(mac:since:)`, `movedAway`, `parked`, `writeUnresolved`, `rollbackRefused`
       and `manifestTooNew`.
     - **Macs and keys:** `deviceNotApproved`, `rosterRollback`, `rosterMissing`, `rosterUnverified`, `rosterReplaced`,

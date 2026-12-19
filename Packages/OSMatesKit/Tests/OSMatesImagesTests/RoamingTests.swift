@@ -745,6 +745,33 @@ import Testing
         #expect(after.problem == nil && after.roster == 5)
     }
 
+    // A store whose access key stopped working takes a new one, once it passes the probe and opens the store this Mac
+    // pinned; a key that opens another store is refused, and the old one stays (ADR-0260 point 5).
+    @Test func aStoreTakesANewAccessKeyOnlyForItself() async throws {
+        let fake = FakeS3()
+        let first = Mac("Studio")
+        _ = try await Self.made(fake, by: first)
+        let replace = RoamingRequest.replaceCredential(store: "home", accessKeyID: "AKIDNEW", secret: "new secret")
+
+        guard case .store(let store) = try await first.roaming.roaming(replace) else { throw Unexpected(.done) }
+
+        #expect(store.name == "home")
+        #expect(
+            try first.credentials.credential(store: "home")
+                == RoamingCredential(accessKeyID: "AKIDNEW", secret: "new secret"))
+        let other = try RoamingStoreFile().encoded()
+        fake.put(other, at: Self.key(RoamingObjectKey.store))
+        let elsewhere = RoamingRequest.replaceCredential(store: "home", accessKeyID: "AKIDOTHER", secret: "other")
+        await #expect(
+            throws: ServiceError.roaming(
+                .storeRefused(store: "home", status: nil, code: "", reason: "that access key opens another store"))
+        ) { try await first.roaming.roaming(elsewhere) }
+        #expect(try first.credentials.credential(store: "home")?.accessKeyID == "AKIDNEW")
+        await #expect(throws: ServiceError.roaming(.unknownStore("work"))) {
+            try await first.roaming.roaming(.replaceCredential(store: "work", accessKeyID: "AKID", secret: "s"))
+        }
+    }
+
     // MARK: - Approving
 
     // A request replaced between the listing the person read and the approve names other keys under the same device

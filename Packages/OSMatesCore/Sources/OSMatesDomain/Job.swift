@@ -160,7 +160,8 @@ public enum JobRequest: Codable, Hashable, Sendable {
         case .roam(.moveHere(let machine, _, _, nil)): "Move \(machine) here"
         case .roam(.moveHere(let machine, _, _, _?)): "Force \(machine)'s move here"
         case .roam(.prefetch(let machine)): "Prefetch \(machine)"
-        case .roam(.disable(let machine)): "Take \(machine) out of its store"
+        case .roam(.disable(let machine, false)): "Take \(machine) out of its store"
+        case .roam(.disable(let machine, true)): "Stop roaming \(machine) on this Mac"
         case .roam(let request): "Roaming \(request.machine ?? "")"
         }
     }

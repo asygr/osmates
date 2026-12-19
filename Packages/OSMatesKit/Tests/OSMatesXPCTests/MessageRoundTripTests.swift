@@ -115,8 +115,9 @@ import Testing
         .enable(machine: "win", store: "home"), .checkpoint(machine: "win"), .park(machine: "win"),
         .moveHere(machine: "win", name: "win-2", volume: "Data", force: .init(mac: device, sequence: 7)),
         .moveHere(machine: roamingID, name: nil, volume: nil, force: nil), .status(machine: nil),
-        .disable(machine: "win"), .setCheckpointAtShutdown(false), .useRecoveryKey(store: "home", roster: 2),
-        .prefetch(machine: "win"),
+        .disable(machine: "win", local: false), .disable(machine: "win", local: true), .setCheckpointAtShutdown(false),
+        .useRecoveryKey(store: "home", roster: 2), .prefetch(machine: "win"),
+        .replaceCredential(store: "home", accessKeyID: "AKIDNEW", secret: "s3cr3t"),
     ]
 
     static let roamingID = String(repeating: "cd", count: 16)

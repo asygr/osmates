@@ -16,10 +16,11 @@ extension Roaming {
             .machine(try await moveHere(machine, name: name, volume: volume, force: force, progress: progress))
         case .prefetch(let machine): .machine(try await prefetch(machine, progress: progress))
         case .status(let machine): .machines(try await status(machine))
-        case .disable(let machine): .machine(try await disable(machine))
+        case .disable(let machine, false): .machine(try await disable(machine))
+        case .disable(let machine, true): .machine(try await disableHere(machine))
         case .setCheckpointAtShutdown(let on): try setCheckpointAtShutdown(on)
-        case .addStore, .testStore, .removeStore, .devices, .approve, .removeDevice, .join, .replaceRecoveryKey,
-            .useRecoveryKey:
+        case .addStore, .testStore, .removeStore, .replaceCredential, .devices, .approve, .removeDevice, .join,
+            .replaceRecoveryKey, .useRecoveryKey:
             try await serve(request)
         }
     }
@@ -1101,6 +1102,35 @@ extension Roaming {
         try? chunkCache?.discardAll(of: context.roamingID)
         return RoamingMachineStatus(
             store: context.store, roamingID: context.roamingID, machine: bundle.name, place: .missing)
+    }
+
+    // Without the store, for one this Mac can't reach or whose access key stopped working: on the Mac whose kept
+    // records make it the machine's Mac, or whose enable didn't end, the machine stays here as a machine that doesn't
+    // roam. The store keeps its checkpoints and pointer, which another Mac of the store can still move.
+    private func disableHere(_ name: String) async throws -> RoamingMachineStatus {
+        try await editions.require(.machineRoaming, .remove)
+        let library = try library
+        let bundle = try await library.machine(named: name)
+        guard let roaming = bundle.configuration.roaming else {
+            throw ServiceError.invalidInput("\(name) doesn't roam.")
+        }
+        holding.insert(roaming.roamingID)
+        defer { holding.remove(roaming.roamingID) }
+        let me = try keys().deviceID.hexText
+        let record = try stores().first { $0.name == roaming.store }?.machine(roaming.roamingID)
+        let isMachinesMac = roaming.mac == me && record?.pointer?.mac == me && record?.pointer?.written == true
+        guard isMachinesMac || record?.enabling == true else {
+            throw ServiceError.roaming(.parked(machine: bundle.name))
+        }
+        await endHistory(roaming.roamingID)
+        try await library.sealKeys(try await library.machineKeys(of: bundle.id), of: bundle.id, to: [])
+        try await library.setIndex(nil, of: bundle.id)
+        try await library.setRoaming(nil, of: bundle.id)
+        try forget(roaming.roamingID, in: roaming.store)
+        try? chunkCache?.discardAll(of: roaming.roamingID)
+        log("\(roaming.roamingID) no longer roams through \(roaming.store) on this Mac; the store keeps its objects")
+        return RoamingMachineStatus(
+            store: roaming.store, roamingID: roaming.roamingID, machine: bundle.name, place: .missing)
     }
 
     // MARK: - Words

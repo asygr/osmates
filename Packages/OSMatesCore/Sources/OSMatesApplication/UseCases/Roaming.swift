@@ -139,6 +139,8 @@ public actor Roaming: RoamingService {
             .storeAdded(try await addStore(addition, secret: secret, recoveryKey: recoveryKey))
         case .testStore(let name): .store(try await testStore(name))
         case .removeStore(let name): try await removeStore(name)
+        case .replaceCredential(let name, let accessKeyID, let secret):
+            .store(try await replaceCredential(name, accessKeyID: accessKeyID, secret: secret))
         case .devices(let store): .devices(try await devices(store: store))
         case .approve(let device, let store, let fingerprint):
             .rosterChanged(try await approve(device, store: store, fingerprint: fingerprint))
@@ -247,6 +249,28 @@ public actor Roaming: RoamingService {
             _ = try await refresh(&session, forChange: false)
         }
         return summary(session.state, keys: session.keys)
+    }
+
+    // A store whose access key stopped working keeps its machines: the new key passes the probe and opens the store
+    // this Mac pinned before it replaces the old one. It opens nothing new, so it needs no edition.
+    private func replaceCredential(_ name: String, accessKeyID: String, secret: String) async throws
+        -> RoamingStoreSummary
+    {
+        guard var state = try stores().first(where: { $0.name == name }) else {
+            throw ServiceError.roaming(.unknownStore(name))
+        }
+        let credential = RoamingCredential(accessKeyID: accessKeyID, secret: secret)
+        let store = try connector.store(at: state.location, name: name, credential: credential)
+        try await RoamingProbe(store: store, name: name).run()
+        let found = try await read(RoamingObjectKey.store, in: store, name: name)
+        guard let pinned = state.store, let found, (try? RoamingStoreFile(json: found.data))?.store == pinned else {
+            throw ServiceError.roaming(
+                .storeRefused(store: name, status: nil, code: "", reason: "that access key opens another store"))
+        }
+        state.probedBuild = build
+        state.needsProbe = false
+        try keep(state, credential: credential)
+        return summary(state, keys: try keys())
     }
 
     private func removeStore(_ name: String) async throws -> RoamingReply {

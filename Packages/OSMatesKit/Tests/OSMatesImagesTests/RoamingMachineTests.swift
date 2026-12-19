@@ -551,11 +551,44 @@ import Testing
         fake.delete(at: Self.pointerKey(roamingID))
 
         #expect(await Self.problem { try await a.enable("box") } == .parked(machine: "box"))
-        #expect(await Self.problem { try await a.machine(.disable(machine: "box")) } == .parked(machine: "box"))
+        let disabling = await Self.problem { try await a.machine(.disable(machine: "box", local: false)) }
+        #expect(disabling == .parked(machine: "box"))
 
         #expect(fake.object(at: Self.pointerKey(roamingID)) == nil)
         #expect(fake.keys.filter { $0.contains("/machines/\(roamingID)/") } == kept)
         #expect(a.library.machine(id)?.configuration.roaming != nil)
+    }
+
+    // A store out of reach can still be left: on the machine's Mac the machine stops roaming without a request to the
+    // store, which keeps its checkpoints and pointer, and the store can then be removed. A fork can't (ADR-0260
+    // point 22).
+    @Test func aMachineStopsRoamingHereWithoutItsStore() async throws {
+        let a = Mac("Studio")
+        let b = Mac("Air")
+        let fake = try await Self.store(a, b)
+        let id = Self.linux("box", on: a, chunks: [1])
+        let roamingID = try await a.enable("box").roamingID
+        await a.roaming.historiesEnded()
+        _ = try await b.moveHere(roamingID, force: RoamingPointer.Force(mac: try a.me, sequence: 1))
+        await b.roaming.historiesEnded()
+        #expect(await Self.problem { try await a.checkpoint("box") } != nil, "this Mac reads the forced move")
+        let stored = fake.keys
+        let asked = fake.requests.count
+        try a.credentials.removeCredential(store: "home")
+        try b.credentials.removeCredential(store: "home")
+
+        let fork = await Self.problem { try await a.machine(.disable(machine: "box", local: true)) }
+        let local = try await b.machine(.disable(machine: "box", local: true))
+
+        #expect(fork == .parked(machine: "box"))
+        #expect(a.library.machine(id)?.configuration.roaming != nil)
+        #expect(local.place == .missing && local.roamingID == roamingID)
+        #expect(fake.requests.count == asked, "no request reaches the store")
+        #expect(fake.keys == stored)
+        #expect(b.library.machine(id)?.configuration.roaming == nil)
+        #expect(b.record(roamingID) == nil)
+        _ = try await b.roaming.roaming(.removeStore("home"))
+        #expect(b.records.all.isEmpty)
     }
 
     // Without the store's records a machine here would start nowhere: removing the store waits for its park
@@ -621,7 +654,7 @@ import Testing
         #expect(a.library.machine(id)?.configuration.roaming?.mac == nil)
         #expect(fake.object(at: Self.pointerKey(roamingID)) == nil)
 
-        let disabled = try await a.machine(.disable(machine: "box"))
+        let disabled = try await a.machine(.disable(machine: "box", local: false))
 
         #expect(disabled.place == .missing)
         #expect(a.library.machine(id)?.configuration.roaming == nil)

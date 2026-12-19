@@ -409,8 +409,10 @@ import Testing
             .join(store: "home", recoveryKey: nil), .replaceRecoveryKey(store: "home", recoveryKey: Self.recoveryKey),
             .enable(machine: "win", store: "home"), .checkpoint(machine: "win"), .park(machine: "win"),
             .moveHere(machine: "win", name: nil, volume: nil, force: .init(mac: device, sequence: 7)),
-            .status(machine: "win"), .disable(machine: "win"), .setCheckpointAtShutdown(false),
+            .status(machine: "win"), .disable(machine: "win", local: false), .setCheckpointAtShutdown(false),
             .useRecoveryKey(store: "home", roster: nil), .prefetch(machine: "win"),
+            .replaceCredential(store: "home", accessKeyID: "AKIDNEW", secret: Self.secret),
+            .disable(machine: "win", local: true),
         ]
         for request in requests {
             let sent = DaemonRequest.roaming(request)
@@ -441,6 +443,10 @@ import Testing
             forced.detail == [
                 "machine": "win", "forcedFrom": AuditValue(device), "forcedSequence": AuditValue(UInt64(7)),
             ])
+        let credential = try #require(DaemonRequest.roaming(requests[18]).auditCall(by: .person))
+        #expect(credential.op == "roam.replaceCredential" && credential.detail == ["store": "home"])
+        let local = try #require(DaemonRequest.roaming(requests[19]).auditCall(by: .person))
+        #expect(local.op == "roam.disable" && local.detail == ["machine": "win", "local": true])
     }
 
     // A credential's requests name it, its hosts and its machine, and never carry its value into the trail or a

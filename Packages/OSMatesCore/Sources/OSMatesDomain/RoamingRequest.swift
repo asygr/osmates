@@ -36,6 +36,8 @@ public enum RoamingRequest: Codable, Hashable, Sendable {
     case addStore(RoamingStoreAddition, secret: String, recoveryKey: Data?)
     case testStore(String)
     case removeStore(String)
+    // This Mac's new access key to a store it has, which must open the same store.
+    case replaceCredential(store: String, accessKeyID: String, secret: String)
     // A store is named when this Mac has more than one.
     case devices(store: String?)
     // The fingerprint the person confirmed, 16 digits at least: the request is approved only while it shows it.
@@ -58,13 +60,14 @@ public enum RoamingRequest: Codable, Hashable, Sendable {
     case prefetch(machine: String)
     // Every machine of this Mac's stores, or the one named.
     case status(machine: String?)
-    // The machine leaves its store and stays here as a machine that doesn't roam.
-    case disable(machine: String)
+    // The machine leaves its store and stays here as a machine that doesn't roam. `local` touches nothing in the store,
+    // for one this Mac can't reach: the store keeps the machine's checkpoints and pointer.
+    case disable(machine: String, local: Bool)
     case setCheckpointAtShutdown(Bool)
 
     public var carriesSecret: Bool {
         switch self {
-        case .addStore, .replaceRecoveryKey: true
+        case .addStore, .replaceRecoveryKey, .replaceCredential: true
         case .join(_, let recoveryKey): recoveryKey != nil
         case .testStore, .removeStore, .devices, .approve, .removeDevice, .useRecoveryKey, .enable, .checkpoint, .park,
             .moveHere, .prefetch, .status, .disable, .setCheckpointAtShutdown:
@@ -87,8 +90,8 @@ public enum RoamingRequest: Codable, Hashable, Sendable {
     public var store: String? {
         switch self {
         case .addStore(let addition, _, _): addition.name
-        case .testStore(let name), .removeStore(let name), .join(let name, _), .replaceRecoveryKey(let name, _),
-            .useRecoveryKey(let name, _), .enable(_, let name):
+        case .testStore(let name), .removeStore(let name), .replaceCredential(let name, _, _), .join(let name, _),
+            .replaceRecoveryKey(let name, _), .useRecoveryKey(let name, _), .enable(_, let name):
             name
         case .devices(let store), .approve(_, let store, _), .removeDevice(_, let store): store
         case .checkpoint, .park, .moveHere, .prefetch, .status, .disable, .setCheckpointAtShutdown: nil
@@ -106,11 +109,11 @@ public enum RoamingRequest: Codable, Hashable, Sendable {
     public var machine: String? {
         switch self {
         case .enable(let machine, _), .checkpoint(let machine), .park(let machine), .moveHere(let machine, _, _, _),
-            .prefetch(let machine), .disable(let machine):
+            .prefetch(let machine), .disable(let machine, _):
             machine
         case .status(let machine): machine
-        case .addStore, .testStore, .removeStore, .devices, .approve, .removeDevice, .join, .replaceRecoveryKey,
-            .useRecoveryKey, .setCheckpointAtShutdown:
+        case .addStore, .testStore, .removeStore, .replaceCredential, .devices, .approve, .removeDevice, .join,
+            .replaceRecoveryKey, .useRecoveryKey, .setCheckpointAtShutdown:
             nil
         }
     }
@@ -372,7 +375,11 @@ extension AuditDetail {
             if let roster {
                 detail["roster"] = AuditValue(roster)
             }
-        case .testStore, .removeStore, .devices, .enable, .checkpoint, .park, .prefetch, .status, .disable:
+        case .disable(_, let local):
+            if local {
+                detail["local"] = AuditValue(true)
+            }
+        case .testStore, .removeStore, .replaceCredential, .devices, .enable, .checkpoint, .park, .prefetch, .status:
             break
         }
         if let machine = request.machine {

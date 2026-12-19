@@ -130,6 +130,7 @@ public enum AuditActionWords {
         case "roam.addStore": String(localized: "Add a roaming store", bundle: .module)
         case "roam.testStore": String(localized: "Test a roaming store", bundle: .module)
         case "roam.removeStore": String(localized: "Forget a roaming store", bundle: .module)
+        case "roam.replaceCredential": String(localized: "Replace a roaming store’s access key", bundle: .module)
         case "roam.approve": String(localized: "Approve a Mac for a roaming store", bundle: .module)
         case "roam.removeDevice": String(localized: "Remove a Mac from a roaming store", bundle: .module)
         case "roam.join": String(localized: "Join a roaming store", bundle: .module)

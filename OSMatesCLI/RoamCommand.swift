@@ -18,8 +18,8 @@ struct RoamCommand: AsyncParsableCommand {
 
     struct StoreCommand: AsyncParsableCommand {
         static let configuration = CommandConfiguration(
-            commandName: "store", abstract: "Add, test and remove this Mac's stores.",
-            subcommands: [Add.self, Test.self, Remove.self])
+            commandName: "store", abstract: "Add, test and remove this Mac's stores, and replace its access keys.",
+            subcommands: [Add.self, Test.self, Credential.self, Remove.self])
     }
 }
 
@@ -150,12 +150,38 @@ extension RoamCommand.StoreCommand {
         }
     }
 
+    struct Credential: AsyncParsableCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "Replace this Mac's access key to a store.",
+            discussion: """
+                The secret access key is read from standard input, or typed at the terminal without echo. The new key \
+                must pass the store's test and open the store this Mac has. Delete the old one at the provider.
+                """)
+
+        @Argument(help: "The store.")
+        var name: String
+
+        @Option(help: "This Mac's new access key ID.")
+        var accessKeyID: String
+
+        func run() async throws {
+            var typed = try SecretInput.read(prompt: "Secret access key: ")
+            defer { typed.resetBytes(in: typed.indices) }
+            let request = RoamingRequest.replaceCredential(
+                store: name, accessKeyID: accessKeyID, secret: String(decoding: typed, as: UTF8.self))
+            let reply = try await makeService().roaming(request)
+            guard case .store(let store) = reply else { throw RoamCommand.unexpected(reply) }
+            print("\(store.name) takes the new access key: \(RoamCommand.describe(store.tier)).")
+        }
+    }
+
     struct Remove: AsyncParsableCommand {
         static let configuration = CommandConfiguration(
             abstract: "Forget a store and this Mac's access key to it.",
             discussion: """
                 The store and its objects stay at the provider, and this Mac stays in its roster until a Mac of the \
-                store runs `osmates roam devices remove`.
+                store runs `osmates roam devices remove`. A machine that roams through it from this Mac is parked or \
+                disabled first, or with `osmates roam disable --local` when the store is out of reach.
                 """)
 
         @Argument(help: "The store.")
@@ -589,16 +615,46 @@ extension RoamCommand {
     struct Disable: AsyncParsableCommand, JSONCommand {
         static let configuration = CommandConfiguration(
             abstract: "Take a machine out of its store; it stays on this Mac as a machine that doesn't roam.",
-            discussion: "Run it on the machine's Mac. The machine's pointer and objects leave the store.")
+            discussion: """
+                Run it on the machine's Mac. The machine's pointer and objects leave the store. With its pointer gone \
+                it refuses, until `osmates roam enable` makes the pointer again.
+
+                --local touches nothing in the store, for one this Mac can't reach or whose access key stopped \
+                working. The store keeps the machine's checkpoints and pointer, and another Mac of the store can still \
+                move them. Without --yes, it asks first.
+                """)
 
         @Argument(help: "The machine.")
         var machine: String
 
+        @Flag(help: "Stop roaming on this Mac alone, without the store.")
+        var local = false
+
+        @Flag(help: "Do not ask first.")
+        var yes = false
+
         @OptionGroup var output: OutputOptions<RoamingMachineStatus>
 
+        func validate() throws {
+            if yes, !local {
+                throw ValidationError("--yes goes with --local.")
+            }
+        }
+
         func run() async throws {
-            try await RoamCommand.runJob(.disable(machine: machine), output: output) { _ in
-                "\(machine) no longer roams."
+            if local, !yes {
+                try RoamCommand.ask(
+                    """
+                    The store keeps \(machine)'s checkpoints and pointer, and another Mac of the store can still move \
+                    them. Stop roaming \(machine) on this Mac alone?
+                    """)
+            }
+            try await RoamCommand.runJob(.disable(machine: machine, local: local), output: output) { status in
+                guard local else { return "\(machine) no longer roams." }
+                return """
+                    \(machine) no longer roams on this Mac. \(status.store) still holds its checkpoints and pointer, \
+                    under machines/\(status.roamingID)/: delete them at the provider once no Mac needs them.
+                    """
             }
         }
     }
