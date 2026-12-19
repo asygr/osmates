@@ -624,8 +624,8 @@ extension RoamCommand {
 
                 --local touches nothing in the store, for one this Mac can't reach or whose access key stopped \
                 working. The store keeps the machine's checkpoints and pointer. Another Mac of the store can still \
-                force its move, and then two copies run: this one, and that Mac's from the last checkpoint. Without \
-                --yes, it asks first.
+                move it, by force, or plainly when a park of it here may have landed, and then two copies run: this \
+                one, and that Mac's from the last checkpoint. Without --yes, it asks first.
                 """)
 
         @Argument(help: "The machine.")
@@ -649,9 +649,9 @@ extension RoamCommand {
             if local, !yes {
                 try RoamCommand.ask(
                     """
-                    The store keeps \(machine)'s checkpoints and pointer. Another Mac of the store can still force its \
-                    move, and then two copies of \(machine) run: this one, and that Mac's from the last checkpoint. \
-                    Stop roaming \(machine) on this Mac alone?
+                    The store keeps \(machine)'s checkpoints and pointer. Another Mac of the store can still move \
+                    \(machine), by force, or plainly when a park of it here may have landed, and then two copies run: \
+                    this one, and that Mac's from the last checkpoint. Stop roaming \(machine) on this Mac alone?
                     """)
             }
             try await RoamCommand.runJob(.disable(machine: machine, local: local), output: output) { status in

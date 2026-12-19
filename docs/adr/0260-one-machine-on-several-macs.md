@@ -949,9 +949,9 @@ date: 2026-12-17
       - `roam disable <machine> --local [--yes]`, for a store this Mac can't reach or whose access key stopped working:
         it sends no request. On the Mac whose kept records make it the machine's Mac, or whose enable didn't end, the
         machine stays here as a machine that doesn't roam, and the store keeps its checkpoints and pointer, which
-        another Mac of the store can still move: a Mac that forces its move runs a second copy from its last
-        checkpoint beside this one, with the same identifiers. It asks first unless given `--yes`, says so, and says
-        where the objects stay. A copy whose kept records don't make this Mac the
+        another Mac of the store can still move: a Mac that forces its move, or that moves it plainly when a park of
+        it here whose answer was lost landed, runs a second copy from its last checkpoint beside this one, with the
+        same identifiers. It asks first unless given `--yes`, says so, and says where the objects stay. A copy whose kept records don't make this Mac the
         machine's Mac stays `parked`, as does a fork that read the forced move; a fork that read nothing since still
         keeps its own write as the newest pointer, so it passes;
       - `roam checkpoint-at-shutdown on|off`.
