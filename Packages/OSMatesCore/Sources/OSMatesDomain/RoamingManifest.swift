@@ -199,6 +199,15 @@ public struct SealedManifest: Hashable, Sendable {
         self.signer = signer
     }
 
+    // What an object's protected header says of itself, before anything vouches for it: the Mac it names as its
+    // signer, its epoch, and whether a newer build wrote it. Nil for one that isn't a manifest.
+    public static func claims(of object: Data, digest: String) -> (signer: String, epoch: UInt64?, isNewer: Bool)? {
+        guard SHA256.hash(data: object).hexText == digest, let jwe = try? JWE(json: object),
+            let format = jwe.protectedHeader.format, let signer = jwe.protectedHeader.signer, RoamingIDs.isID(signer)
+        else { return nil }
+        return (signer, jwe.protectedHeader.epoch, format > RoamingManifest.format)
+    }
+
     public func opened(manifestKey: SymmetricKey, signerKey: P256.Signing.PublicKey) throws(JOSE.Problem)
         -> RoamingManifest
     {

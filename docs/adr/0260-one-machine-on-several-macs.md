@@ -263,12 +263,24 @@ date: 2026-12-17
      - 404: the pointer is gone, which only `roam disable` on the machine's Mac or someone with the store's credential
        does. The machine's Mac here is the one whose newest kept pointer is its own write and names it. There it is
        `storeDamaged`: the machine goes on starting there, and `roam enable`, once the person confirms, creates the
-       pointer again one above the highest sequence this Mac kept. Another Mac shows the machine as missing from the
-       store, and its bundle stays parked. The one other Mac that creates it is the one whose own `roam enable`
-       stopped before its pointer, which its record of the machine says: its bundle waits parked until `roam enable`
-       runs again or `roam disable` ends it. A copy that a restore brought, whose record knows nothing of the machine,
-       stays parked, and so does a fork, whose bundle names it but whose newest kept pointer names the Mac that took
-       the machine: neither creates the pointer, and neither's `roam disable` deletes the machine's objects.
+       pointer again one above the highest sequence this Mac kept.
+     - A Mac that was off or offline through a forced move still keeps its own write as the newest pointer. So before
+       `roam enable` creates the pointer again, it lists `manifests/`. One it accepts above its kept pointer's sequence
+       that another Mac signed means the machine went on there, and so may one that names another Mac of the store and
+       that this Mac can't open, as a newer build's: the copy stays `parked`.
+     - `roam disable` deletes the machine's objects only after a read of the pointer that names this Mac as its own
+       write. Without the pointer it refuses with `storeDamaged`, until `roam enable` made the pointer again or
+       `roam disable --local` (point 22) ends roaming here alone.
+     - Another Mac shows the machine as missing from the store, and its bundle stays parked. The one other Mac that
+       creates the pointer is the one whose own `roam enable` stopped before its pointer, which its record of the
+       machine says: its bundle waits parked until `roam enable` runs again or `roam disable` ends it, deleting what
+       that enable sent unless the same check finds another Mac's manifest.
+     - A copy that a restore brought, whose record knows nothing of the machine, stays parked, and so does a fork,
+       whose bundle names it but whose newest kept pointer names the Mac that took the machine: neither creates the
+       pointer, and neither's `roam disable` deletes the machine's objects.
+     - A forced move that no checkpoint followed leaves no trace once its pointer is gone. The offline Mac's enable
+       then writes the sequence that the forced move wrote. The Mac that took the machine records it as a rollback at
+       its next read of the pointer, and answers it at its next checkpoint or park.
      - Anything else, the client's last 409 or 5xx, a timeout, no answer and an error before the request left included
        (point 3): the write stays unresolved. So does a refusal, a 403 among them, since an attempt before it whose
        answer was lost may have committed.

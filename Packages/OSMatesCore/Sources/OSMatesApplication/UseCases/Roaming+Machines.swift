@@ -43,7 +43,8 @@ extension Roaming {
     // MARK: - Enable
 
     // The first checkpoint, then the pointer, with this Mac as the machine's Mac. On the machine's Mac, a pointer the
-    // store lost is created again one above the highest sequence this Mac kept (ADR-0260 point 6).
+    // store lost is created again one above the highest sequence this Mac kept, unless the store's manifests say the
+    // machine went on elsewhere (ADR-0260 point 6).
     private func enable(_ name: String, store: String, progress: @escaping FileTransfers.Progress) async throws
         -> RoamingMachineStatus
     {
@@ -76,7 +77,7 @@ extension Roaming {
             // Only the Mac whose newest kept pointer is its own write naming it, or the one whose enable didn't end:
             // a copy of the bundle, or a fork that learned of a forced move, stays parked.
             case .missing where context.isMachinesMac || context.record.enabling:
-                break
+                try await checkLostPointer(in: context)
             case .missing:
                 throw ServiceError.roaming(.parked(machine: machine.name))
             case .accepted where roaming.mac == nil:
@@ -122,6 +123,44 @@ extension Roaming {
         try ended(&context)
         startHistory(store: store, roamingID: roamingID, machine: machine.name)
         return try await status(of: context, bundle: try await library.machine(named: name))
+    }
+
+    // A pointer gone from the store: a Mac that missed a forced move still keeps its own write as the newest pointer,
+    // and only another Mac's checkpoint above it says the machine went on there. One that another Mac of the store
+    // may have signed counts too when this Mac can't open it, as a newer build's.
+    private func checkLostPointer(in context: MachineContext) async throws {
+        let kept = context.record.pointer?.sequence ?? 0
+        let chain = try context.session.chain()
+        let others = Set(chain.newest.macs.map(\.device) + chain.removed.map(\.mac.device)).subtracting([context.me])
+        var keys: [UInt64: MachineKey] = [:]
+        for found in try await storeKeys(context) {
+            keys[found.epoch] = MachineKey(found.key)
+        }
+        let prefix = RoamingObjectKey.manifests(context.roamingID)
+        for listed in try await list(prefix, in: context.session) {
+            let digest = String(listed.key.dropFirst(prefix.count))
+            guard let object = try await context.session.store.get(listed.key, limit: Self.largestManifest),
+                let claims = SealedManifest.claims(of: object.data, digest: digest), others.contains(claims.signer)
+            else { continue }
+            do {
+                let found = try await signedManifest(digest, vouched: false, keys: keys, in: context)
+                guard found.manifest.sequence > kept else { continue }
+            } catch {
+                switch error {
+                case ServiceError.roaming(.storeUnavailable), ServiceError.roaming(.storeRefused),
+                    is CancellationError:
+                    throw error
+                // Not signed with the epoch's key, which this Mac holds: only the store's credential put it there.
+                case ServiceError.roaming(.objectUnverified)
+                where !claims.isNewer && claims.epoch.map({ keys[$0] != nil }) == true:
+                    continue
+                default:
+                    log("\(context.roamingID)'s checkpoint of another Mac doesn't open here: \(error)")
+                }
+            }
+            log("\(context.roamingID)'s pointer is gone, and a checkpoint of another Mac above it is there")
+            throw ServiceError.roaming(.parked(machine: context.name))
+        }
     }
 
     private func ended(_ context: inout MachineContext) throws {
@@ -1063,6 +1102,8 @@ extension Roaming {
     // MARK: - Disable
 
     // On the machine's Mac: its pointer and objects leave the store, and it stays here as a machine that doesn't roam.
+    // The objects go only after a read of the pointer names this Mac's own write, or for an enable that never wrote
+    // one, whose objects are this Mac's alone.
     private func disable(_ name: String) async throws -> RoamingMachineStatus {
         try await editions.require(.machineRoaming, .remove)
         let library = try library
@@ -1080,8 +1121,12 @@ extension Roaming {
         await endHistory(roaming.roamingID)
         let read = try await readPointer(&context)
         switch read {
+        case .missing where context.record.enabling && context.record.pointer == nil:
+            try await checkLostPointer(in: context)
         case .missing:
-            break
+            try await checkLostPointer(in: context)
+            throw ServiceError.roaming(
+                .storeDamaged(store: context.store, reason: "\(context.name)'s pointer is gone"))
         case .accepted(let pointer, _, _) where pointer.mac == context.me && context.record.pointer?.written == true:
             try await context.session.store.delete(context.pointerKey)
             audit?.note(
