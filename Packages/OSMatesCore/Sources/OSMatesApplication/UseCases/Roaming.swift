@@ -338,7 +338,7 @@ public actor Roaming: RoamingService {
         }
         recorded.removeAll { $0.name == name }
         try records.save(recorded, device: keys().deviceID.hexText)
-        if settings?.storeRecoveryOffer?.store == name {
+        if settings?.storeRecoveryOffer?.offer.store == name {
             settings?.setStoreRecoveryOffer(nil)
         }
         return .done

@@ -319,7 +319,7 @@ extension LibraryModelTests {
     // a put-off failed. A newer roster's key is another offer.
     @Test func notNowHidesTheOfferAtOnceAndTheLibrarySaysItsFailure() async throws {
         let offer = StoreRecoveryOffer(store: "home", roster: 4)
-        settings.setStoreRecoveryOffer(offer)
+        settings.setStoreRecoveryOffer(KeptStoreRecoveryOffer(offer))
         let roaming = HeldPutOff()
         let model = LibraryModel(
             service: service, jobs: RoamJobs(), reconnections: reconnections, ssh: ssh.setup(),
@@ -336,7 +336,7 @@ extension LibraryModelTests {
 
         #expect(model.failure?.action == .putOffStoreKey && model.storeRecoveryOffer == nil)
         let newer = StoreRecoveryOffer(store: "home", roster: 5)
-        settings.setStoreRecoveryOffer(newer)
+        settings.setStoreRecoveryOffer(KeptStoreRecoveryOffer(newer))
         await model.refreshStatus()
         #expect(model.storeRecoveryOffer == newer)
         running.cancel()

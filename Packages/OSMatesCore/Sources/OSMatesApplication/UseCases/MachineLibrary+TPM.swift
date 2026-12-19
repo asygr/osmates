@@ -218,7 +218,7 @@ extension MachineLibrary {
         let made = hasRecoveryKey()
         return RecoveryKeyStatus(
             made: made, offer: settings.recoveryKeyOffer,
-            storeOffer: settings.storeRecoveryOffer.flatMap { $0.isDismissed ? nil : $0 },
+            storeOffer: settings.storeRecoveryOffer.flatMap { $0.isDismissed ? nil : $0.offer },
             storeKey: made == false ? storeRecoveryStore() : nil)
     }
 

@@ -419,7 +419,8 @@ import Testing
         _ = try await second.roaming.roaming(.dismissRecoveryOffer(store: "home", roster: 1))
         #expect(second.settings.storeRecoveryOffer?.isDismissed == false, "only the offer shown")
         _ = try await second.roaming.roaming(.dismissRecoveryOffer(store: "home", roster: 2))
-        #expect(second.settings.storeRecoveryOffer == StoreRecoveryOffer(store: "home", roster: 2, isDismissed: true))
+        let putOff = KeptStoreRecoveryOffer(StoreRecoveryOffer(store: "home", roster: 2), isDismissed: true)
+        #expect(second.settings.storeRecoveryOffer == putOff)
 
         try await Self.joined(third, fake, approvedBy: first)
         _ = try await second.devices()
@@ -427,7 +428,8 @@ import Testing
 
         _ = try await first.roaming.roaming(.replaceRecoveryKey(store: "home", recoveryKey: RecoveryKey.makeSecret()))
         _ = try await second.devices()
-        #expect(second.settings.storeRecoveryOffer == StoreRecoveryOffer(store: "home", roster: 4))
+        #expect(
+            second.settings.storeRecoveryOffer == KeptStoreRecoveryOffer(StoreRecoveryOffer(store: "home", roster: 4)))
     }
 
     // Each store as this Mac keeps it, without a request to the store, one this Mac only asked to join included.
@@ -461,7 +463,8 @@ import Testing
 
         try await Self.joined(second, fake, approvedBy: first)
 
-        #expect(second.settings.storeRecoveryOffer == StoreRecoveryOffer(store: "home", roster: 2))
+        #expect(
+            second.settings.storeRecoveryOffer == KeptStoreRecoveryOffer(StoreRecoveryOffer(store: "home", roster: 2)))
         #expect(try second.keys.storeRecoveryRecipient() == nil && second.library.storeRecoveries.isEmpty)
 
         let reply = try await second.roaming.roaming(.useRecoveryKey(store: "home", roster: 2))
@@ -478,7 +481,8 @@ import Testing
 
         let replaced = RecoveryRecipient(try #require(RecoveryKey(replacing)))
         #expect(first.library.storeRecoveries.last == replaced && first.settings.storeRecoveryOffer == nil)
-        #expect(second.settings.storeRecoveryOffer == StoreRecoveryOffer(store: "home", roster: 3))
+        #expect(
+            second.settings.storeRecoveryOffer == KeptStoreRecoveryOffer(StoreRecoveryOffer(store: "home", roster: 3)))
         #expect(try second.keys.storeRecoveryRecipient()?.recipient == recipient)
         let stale = ServiceError.invalidInput("home's roster 3 names another recovery key than roster 2 did.")
         await #expect(throws: stale) {

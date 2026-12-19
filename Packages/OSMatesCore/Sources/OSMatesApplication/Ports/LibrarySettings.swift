@@ -10,6 +10,18 @@ public protocol LibrarySettings: Sendable {
     var recoveryKeyOffer: RecoveryKeyOffer? { get }
     var madeRecoveryKeyOffers: Set<RecoveryKeyOffer> { get }
     func setRecoveryKeyOffer(_ offer: RecoveryKeyOffer?, made: Set<RecoveryKeyOffer>)
-    var storeRecoveryOffer: StoreRecoveryOffer? { get }
-    func setStoreRecoveryOffer(_ offer: StoreRecoveryOffer?)
+    var storeRecoveryOffer: KeptStoreRecoveryOffer? { get }
+    func setStoreRecoveryOffer(_ offer: KeptStoreRecoveryOffer?)
+}
+
+// A store's recovery key offer as osmatesd keeps it, with whether the person put it off, which only osmatesd reads
+// (ADR-0260 point 15).
+public struct KeptStoreRecoveryOffer: Codable, Hashable, Sendable {
+    public var offer: StoreRecoveryOffer
+    public var isDismissed: Bool
+
+    public init(_ offer: StoreRecoveryOffer, isDismissed: Bool = false) {
+        self.offer = offer
+        self.isDismissed = isDismissed
+    }
 }

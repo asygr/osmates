@@ -303,11 +303,12 @@ import Testing
         let (_, storeRecipient) = try recoveryKey()
         let used = StoreRecoveryRecipient(store: "home", recipient: storeRecipient)
         try deviceKeys.setStoreRecoveryRecipient(used)
-        settings.setStoreRecoveryOffer(StoreRecoveryOffer(store: "home", roster: 3))
+        settings.setStoreRecoveryOffer(KeptStoreRecoveryOffer(StoreRecoveryOffer(store: "home", roster: 3)))
         #expect(library.recoveryKeyStatus.storeKey == "home", "read from the keychain")
-        settings.setStoreRecoveryOffer(StoreRecoveryOffer(store: "work", roster: 2, isDismissed: true))
+        settings.setStoreRecoveryOffer(
+            KeptStoreRecoveryOffer(StoreRecoveryOffer(store: "work", roster: 2), isDismissed: true))
         #expect(library.recoveryKeyStatus.storeOffer == nil, "put off")
-        settings.setStoreRecoveryOffer(StoreRecoveryOffer(store: "home", roster: 3))
+        settings.setStoreRecoveryOffer(KeptStoreRecoveryOffer(StoreRecoveryOffer(store: "home", roster: 3)))
 
         let resealing = try await library.resealToStoreRecovery(used)
         let later = try await windows("later")

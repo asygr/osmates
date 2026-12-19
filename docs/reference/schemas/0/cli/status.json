@@ -369,9 +369,6 @@
     },
     "StoreRecoveryOffer": {
       "properties": {
-        "isDismissed": {
-          "type": "boolean"
-        },
         "roster": {
           "minimum": 0,
           "type": "integer"
@@ -381,7 +378,6 @@
         }
       },
       "required": [
-        "isDismissed",
         "roster",
         "store"
       ],

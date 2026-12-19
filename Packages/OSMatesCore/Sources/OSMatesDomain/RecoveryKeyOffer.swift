@@ -57,11 +57,9 @@ public struct StoreRecoveryRecipient: Codable, Hashable, Sendable {
 public struct StoreRecoveryOffer: Codable, Hashable, Sendable {
     public var store: String
     public var roster: UInt64
-    public var isDismissed: Bool
 
-    public init(store: String, roster: UInt64, isDismissed: Bool = false) {
+    public init(store: String, roster: UInt64) {
         self.store = store
         self.roster = roster
-        self.isDismissed = isDismissed
     }
 }

@@ -44,13 +44,13 @@ public struct DefaultsLibrarySettings: LibrarySettings {
 
     public static let storeRecoveryOfferKey = "StoreRecoveryOffer"
 
-    public var storeRecoveryOffer: StoreRecoveryOffer? {
+    public var storeRecoveryOffer: KeptStoreRecoveryOffer? {
         defaults?.data(forKey: Self.storeRecoveryOfferKey).flatMap {
-            try? JSONDecoder().decode(StoreRecoveryOffer.self, from: $0)
+            try? JSONDecoder().decode(KeptStoreRecoveryOffer.self, from: $0)
         }
     }
 
-    public func setStoreRecoveryOffer(_ offer: StoreRecoveryOffer?) {
+    public func setStoreRecoveryOffer(_ offer: KeptStoreRecoveryOffer?) {
         defaults?.set(offer.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.storeRecoveryOfferKey)
     }
 }

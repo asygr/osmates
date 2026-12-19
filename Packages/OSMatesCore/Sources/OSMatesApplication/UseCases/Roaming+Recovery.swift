@@ -28,11 +28,11 @@ extension Roaming {
 
     // The offer the person put off, while it is still the one osmatesd shows.
     func dismissRecoveryOffer(_ name: String, roster: UInt64) throws -> RoamingReply {
-        guard let settings, var offer = settings.storeRecoveryOffer, offer.store == name, offer.roster == roster else {
-            return .done
-        }
-        offer.isDismissed = true
-        settings.setStoreRecoveryOffer(offer)
+        guard let settings, var kept = settings.storeRecoveryOffer, kept.offer.store == name,
+            kept.offer.roster == roster
+        else { return .done }
+        kept.isDismissed = true
+        settings.setStoreRecoveryOffer(kept)
         return .done
     }
 
@@ -53,17 +53,18 @@ extension Roaming {
         let name = state.name
         if let used, used.store != name { return }
         if used?.recipient.kid == newest.recovery.kid {
-            if settings.storeRecoveryOffer?.store == name {
+            if settings.storeRecoveryOffer?.offer.store == name {
                 settings.setStoreRecoveryOffer(nil)
             }
             return
         }
         guard chosenHere else {
             let offered = settings.storeRecoveryOffer
-            if offered.map({ $0.store == name }) ?? true,
-                offered.map({ !$0.isDismissed || chain.roster($0.roster)?.recovery != newest.recovery }) ?? true
+            if offered.map({ $0.offer.store == name }) ?? true,
+                offered.map({ !$0.isDismissed || chain.roster($0.offer.roster)?.recovery != newest.recovery }) ?? true
             {
-                settings.setStoreRecoveryOffer(StoreRecoveryOffer(store: name, roster: newest.number))
+                let offer = StoreRecoveryOffer(store: name, roster: newest.number)
+                settings.setStoreRecoveryOffer(KeptStoreRecoveryOffer(offer))
             }
             return
         }
@@ -78,7 +79,7 @@ extension Roaming {
     private func useRecovery(_ used: StoreRecoveryRecipient) async throws -> RecoveryKeyResealing {
         let library = try library
         try deviceKeys.setStoreRecoveryRecipient(used)
-        if settings?.storeRecoveryOffer?.store == used.store {
+        if settings?.storeRecoveryOffer?.offer.store == used.store {
             settings?.setStoreRecoveryOffer(nil)
         }
         return try await library.resealToStoreRecovery(used)

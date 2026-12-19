@@ -413,7 +413,7 @@ public final class FakeRoamingBundles: RoamingBundles {
 }
 
 public final class FakeRoamingSettings: RoamingSettings {
-    private let state = Mutex((atShutdown: true, kept: 7, storeOffer: StoreRecoveryOffer?.none))
+    private let state = Mutex((atShutdown: true, kept: 7, storeOffer: KeptStoreRecoveryOffer?.none))
     // Counted before the answer goes back, so a test knows a shutdown was looked at.
     public let shutdownReads = CountWatch()
 
@@ -432,9 +432,9 @@ public final class FakeRoamingSettings: RoamingSettings {
 
     public var keptCheckpoints: Int { state.withLock { $0.kept } }
 
-    public var storeRecoveryOffer: StoreRecoveryOffer? { state.withLock { $0.storeOffer } }
+    public var storeRecoveryOffer: KeptStoreRecoveryOffer? { state.withLock { $0.storeOffer } }
 
-    public func setStoreRecoveryOffer(_ offer: StoreRecoveryOffer?) {
+    public func setStoreRecoveryOffer(_ offer: KeptStoreRecoveryOffer?) {
         state.withLock { $0.storeOffer = offer }
     }
 }
