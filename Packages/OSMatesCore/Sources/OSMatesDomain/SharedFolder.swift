@@ -17,7 +17,8 @@ public struct SharedFolder: Codable, Hashable, Sendable {
 
     public init(name: String, folder: URL, readOnly: Bool = false, events: Bool = true) {
         self.name = name
-        self.folder = folder
+        // fileImporter's directory URLs end in a slash, which validate() rejects.
+        self.folder = folder.isFileURL ? URL(filePath: folder.path) : folder
         self.readOnly = readOnly
         self.events = events
     }

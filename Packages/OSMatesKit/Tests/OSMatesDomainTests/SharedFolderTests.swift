@@ -22,10 +22,16 @@ import Testing
         #expect(throws: SharedFolderError.invalidName(name)) { try SharedFolder.validate(name: name) }
     }
 
-    @Test(arguments: ["/", "/Users/me/work/", "/Users/me/../work", "/Users/./me"])
+    @Test(arguments: ["/", "/Users/me/../work", "/Users/./me"])
     func refusesFoldersThatAreNotPlainAbsolutePaths(path: String) {
         let share = SharedFolder(name: "work", folder: URL(filePath: path))
         #expect(throws: SharedFolderError.self) { try share.validate() }
+    }
+
+    @Test func takesTheTrailingSlashOfAPickedFolderOff() throws {
+        let share = SharedFolder(name: "work", folder: URL(filePath: "/Users/me/work/", directoryHint: .isDirectory))
+        try share.validate()
+        #expect(share.folder.path(percentEncoded: false) == "/Users/me/work")
     }
 
     // By their names, without the disk, which would give /tmp for /private/tmp, an existing folder's short name.
