@@ -178,6 +178,7 @@ public struct MoveHereSheet: View {
                     Task { await model.downloadAhead() }
                 }
                 .buttonStyle(.glass)
+                .disabled(model.isChosenHeld)
                 .help(String(localized: "Download what a move would, so the move takes less time", bundle: .module))
                 .accessibilityIdentifier("moveHere.downloadAhead")
             }

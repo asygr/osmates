@@ -189,6 +189,59 @@ extension LibraryModelTests {
         running.cancel()
     }
 
+    // The sheet names the machine by its roamingID: the library's machine holds the job, with its Cancel and Delete…
+    // held until it ends.
+    @Test func aMoveTheSheetStartsHoldsTheLibrarysMachine() async throws {
+        try await roamingMachine(.parked)
+        let roaming = ScriptedRoamingService()
+        roaming.answer(.status(machine: nil), with: .machines([Self.away(.parked)]))
+        let jobs = RoamJobs(holding: true)
+        let model = roamingModel(roaming, jobs: jobs)
+        let running = try await run(model)
+        let sheet = MoveHereModel(library: model)
+        await sheet.load()
+        sheet.selection = "r1"
+
+        let move = Task { await sheet.moveHere { _ in true } }
+        try await eventually { item(model, "dev")?.roam?.fraction != nil }
+        try await model.reloadListing()
+
+        let entry = try #require(item(model, "dev"))
+        #expect(entry.roam?.kind == .moveHere && entry.actions.refusal(of: .delete) == .roamJob)
+        await model.cancelRoam(entry)
+        await move.value
+        #expect(jobs.cancelled.count == 1 && item(model, "dev")?.roam == nil)
+        running.cancel()
+    }
+
+    // While one surface's roam job runs, no other starts a move or a download ahead of the machine.
+    @Test func aMachineWhoseRoamJobRunsDoesntMoveAgain() async throws {
+        try await roamingMachine(.parked)
+        let roaming = ScriptedRoamingService()
+        roaming.answer(.status(machine: nil), with: .machines([Self.away(.parked)]))
+        let jobs = RoamJobs(holding: true)
+        let model = roamingModel(roaming, jobs: jobs)
+        let running = try await run(model)
+        let sheet = MoveHereModel(library: model)
+        await sheet.load()
+        sheet.selection = "r1"
+        let move = Task { await sheet.moveHere { _ in true } }
+        try await eventually { model.roamJob(roamingID: "r1") != nil }
+
+        let again = MoveHereModel(library: model)
+        again.selection = "r1"
+        let outcome = await model.moveHere(Self.away(.parked), name: nil, volume: nil) { _ in true }
+        let prefetched = await model.prefetch(Self.away(.anotherMac))
+        await model.moveHere(try #require(item(model, "dev"))) { _ in true }
+
+        #expect(!again.canMove && again.isChosenHeld)
+        #expect(prefetched == nil && jobs.started.count == 1)
+        if case .stopped = outcome {} else { Issue.record("a second move started: \(outcome)") }
+        await sheet.stop()
+        await move.value
+        running.cancel()
+    }
+
     // Not Now hides the offer before osmatesd answers, which it may take minutes to, and the library's alert says why
     // a put-off failed. A newer roster's key is another offer.
     @Test func notNowHidesTheOfferAtOnceAndTheLibrarySaysItsFailure() async throws {
@@ -270,24 +323,29 @@ struct KeptPlace: RoamingRuns {
     }
 }
 
-// Roam jobs that end at their first read, `times` of them as scripted and the rest succeeded.
+// Roam jobs that end at their first read, `times` of them as scripted and the rest succeeded; or, `holding`, that run
+// halfway until they're cancelled.
 final class RoamJobs: JobService {
     private struct State {
         var started: [JobRequest] = []
+        var cancelled: [JobID] = []
         var left: Int
     }
 
     private let state: Mutex<State>
     private let ending: JobState
     private let failure: Explanation?
+    private let holding: Bool
 
-    init(ending: JobState = .succeeded, failure: Explanation? = nil, times: Int = .max) {
+    init(ending: JobState = .succeeded, failure: Explanation? = nil, times: Int = .max, holding: Bool = false) {
         state = Mutex(State(left: times))
         self.ending = ending
         self.failure = failure ?? (ending == .failed ? Explanation(problem: "The store refused it.") : nil)
+        self.holding = holding
     }
 
     var started: [JobRequest] { state.withLock { $0.started } }
+    var cancelled: [JobID] { state.withLock { $0.cancelled } }
 
     func startJob(_ request: JobRequest, media: HandedSource?) async throws -> JobStatus {
         let id = JobID()
@@ -296,7 +354,7 @@ final class RoamJobs: JobService {
             state.left -= 1
             return state.left >= 0
         }
-        ends.withLock { $0[id] = scripted ? ending : .succeeded }
+        ends.withLock { $0[id] = holding ? .running : scripted ? ending : .succeeded }
         return JobStatus(id: id, kind: .roam, summary: request.summary, machine: request.machine)
     }
 
@@ -304,6 +362,12 @@ final class RoamJobs: JobService {
 
     func job(_ id: JobID, waiting wait: Duration) async throws -> JobStatus {
         let end = ends.withLock { $0[id] } ?? .succeeded
+        if end == .running {
+            try await Task.sleep(for: .milliseconds(10))
+            return JobStatus(
+                id: id, kind: .roam, summary: "", machine: "dev",
+                progress: JobProgress(fraction: 0.5, message: "Moving"))
+        }
         return JobStatus(
             id: id, kind: .roam, summary: "", machine: "dev", state: end,
             failure: end == .failed ? failure.map(ServiceFailure.init) : nil)
@@ -315,7 +379,10 @@ final class RoamJobs: JobService {
         throw ServiceError.noSuchJob(id.description)
     }
 
-    func cancelJob(_ id: JobID) async throws {}
+    func cancelJob(_ id: JobID) async throws {
+        state.withLock { $0.cancelled.append(id) }
+        ends.withLock { $0[id] = .cancelled }
+    }
 
     func jobs() async throws -> [JobStatus] { [] }
 }

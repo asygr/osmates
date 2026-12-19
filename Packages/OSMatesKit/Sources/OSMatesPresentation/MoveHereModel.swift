@@ -68,8 +68,13 @@ public final class MoveHereModel {
         chosen.map { $0.place == .anotherMac || $0.place == .fork } ?? false
     }
 
+    // A roam job of the chosen machine runs, started here or elsewhere.
+    public var isChosenHeld: Bool {
+        chosen.map { library.roamJob(roamingID: $0.roamingID) != nil } ?? false
+    }
+
     public var canMove: Bool {
-        chosen != nil && running == nil && !(needsBundle && (name.isEmpty || isNameTaken))
+        chosen != nil && running == nil && !isChosenHeld && !(needsBundle && (name.isEmpty || isNameTaken))
     }
 
     public var job: LibraryEntry.RoamJob? {
@@ -97,7 +102,7 @@ public final class MoveHereModel {
     }
 
     public func downloadAhead() async {
-        guard let chosen, running == nil else { return }
+        guard let chosen, running == nil, !isChosenHeld else { return }
         running = chosen.roamingID
         problem = nil
         let error = await library.prefetch(chosen)

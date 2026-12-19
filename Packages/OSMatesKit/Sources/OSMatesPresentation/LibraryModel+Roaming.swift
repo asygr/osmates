@@ -34,10 +34,12 @@ extension LibraryModel {
 
     // A parked machine moves at once. One that another Mac has, or took from this copy, is read again first, so that
     // the question names the pointer as it is; a pointer that changed between that read and the write asks once more.
+    // A machine whose roam job runs, from any surface, doesn't move.
     public func moveHere(
         _ status: RoamingMachineStatus, name: String?, volume: String?, of id: VirtualMachineID? = nil,
         asking: ForcedMoveQuestion
     ) async -> MoveHereOutcome {
+        guard roamJob(roamingID: status.roamingID) == nil else { return .stopped }
         var known = status
         for _ in 0..<2 {
             var force: RoamingPointer.Force?
@@ -102,6 +104,7 @@ extension LibraryModel {
 
     // Reads ahead the chunks a move here would fetch, for a machine another Mac has. The caller says its failure.
     public func prefetch(_ status: RoamingMachineStatus) async -> (any Error)? {
+        guard roamJob(roamingID: status.roamingID) == nil else { return nil }
         do {
             let started = try await jobs.startJob(.roam(.prefetch(machine: status.roamingID)), media: nil)
             let end = await followRoam(started.id, kind: .prefetch, of: nil, roamingID: status.roamingID, report: nil)
@@ -224,8 +227,8 @@ extension LibraryModel {
                     try? await Task.sleep(for: timing.retry)
                 }
             }
-            if let id, roams[id]?.job == job {
-                setRoam(nil, of: id, roamingID: nil)
+            for (held, roam) in roams where roam.job == job {
+                setRoam(nil, of: held, roamingID: nil)
             }
             if let roamingID, arrivals[roamingID]?.job == job {
                 arrivals[roamingID] = nil
@@ -235,21 +238,31 @@ extension LibraryModel {
             }
             await refreshRoaming(now: true)
             try? await reloadListing()
-            if let id, selection == id {
+            if let selection, selection == id ?? roamingID.flatMap(machine(roamingID:)) {
                 refreshSelectedInfo()
             }
             return status
         }
     }
 
+    // The Move Here sheet names a machine by its roamingID: the library's machine of it holds the job too.
     private func setRoam(_ roam: LibraryEntry.RoamJob?, of id: VirtualMachineID?, roamingID: String?) {
         if let roamingID {
             arrivals[roamingID] = roam
         }
-        guard let id else { return }
+        guard let id = id ?? roamingID.flatMap(machine(roamingID:)) else { return }
         roams[id] = roam
         if let index = items.firstIndex(where: { $0.id == id }) {
             items[index].roam = roam
         }
+    }
+
+    // The roam job that runs for the machine, the library's or one arriving.
+    public func roamJob(roamingID: String) -> LibraryEntry.RoamJob? {
+        arrivals[roamingID] ?? machine(roamingID: roamingID).flatMap { roams[$0] }
+    }
+
+    private func machine(roamingID: String) -> VirtualMachineID? {
+        items.first { $0.configuration?.roaming?.roamingID == roamingID }?.id
     }
 }
