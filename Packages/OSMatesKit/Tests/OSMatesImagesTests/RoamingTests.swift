@@ -847,6 +847,35 @@ import Testing
         #expect(listed.problem == ServiceError.roaming(.rosterReplaced(store: "home", number: 2)).explanation)
     }
 
+    // A roster deleted from the middle: a Mac behind it takes the one after for junk, deletes it and signs its own in
+    // the deleted one's place. A Mac that held both finds its own replaced, so the two chains never go on side by
+    // side, each deleting the other's rosters (ADR-0260 point 7).
+    @Test func aMacWhoseRostersAnotherChainTookFindsItsOwnReplaced() async throws {
+        let fake = FakeS3()
+        let first = Mac("Studio")
+        _ = try await Self.made(fake, by: first)
+        let behind = Mac("Laptop")
+        try await Self.joined(behind, fake, approvedBy: first)
+        let third = Mac("Mini")
+        try await Self.joined(third, fake, approvedBy: first)
+        let fourth = Mac("Pro")
+        try await Self.joined(fourth, fake, approvedBy: third)
+        #expect(try await first.devices().roster == 4)
+        fake.delete(at: Self.key("rosters/3.json"))
+        let fifth = Mac("Air")
+        _ = try await fifth.add(fake)
+        _ = try await fifth.join()
+
+        #expect(try await behind.approve(fifth).roster == 3)
+        #expect(fake.object(at: Self.key("rosters/4.json")) == nil, "the Mac behind took it for junk")
+
+        let replaced = ServiceError.roaming(.rosterReplaced(store: "home", number: 3))
+        #expect(try await first.devices().problem == replaced.explanation)
+        await #expect(throws: replaced) { try await first.remove(fourth) }
+        #expect(fake.object(at: Self.key("rosters/4.json")) == nil, "nothing of the held chain is put back")
+        #expect(first.securityEvents.contains(.rosterReplaced))
+    }
+
     // A removed Mac whose access key still works signs a roster in place of its removal. A plain join takes nothing
     // after it; the store's recovery key takes rosters only when their newest names it, and never ones that let the
     // removed Mac back in (ADR-0260 point 7).

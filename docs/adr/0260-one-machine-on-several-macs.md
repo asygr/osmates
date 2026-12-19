@@ -351,7 +351,10 @@ date: 2026-12-17
        a roster that doesn't verify. Without that, any bytes at a number past the next would stop every change.
      - One that a Mac added by the missing roster signed doesn't count either, since nothing this Mac holds names that
        Mac. Someone with the store's credential who deletes the roster that added it can have a Mac behind it sign
-       another in its place, as they can by deleting both. The Macs that hold the deleted one get `rosterReplaced`.
+       another in its place, as they can by deleting both. The Macs that hold the deleted one get `rosterReplaced`:
+       when the newest roster a Mac holds is missing, it reads the ones it holds below it down to the first in place,
+       and one that holds another roster that verifies is a replaced one, so two chains never go on side by side, each
+       deleting the other's rosters as unverified.
    - **A roster that doesn't verify** is `rosterUnverified` and a security event, recorded once for each digest of
      what it signs. Only someone with the store's credential puts one there, and it would stand in the way of every
      change after it, so a Mac of the roster before deletes it and goes on with its own change: once it has read
