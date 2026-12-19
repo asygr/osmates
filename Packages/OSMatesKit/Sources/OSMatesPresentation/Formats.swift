@@ -13,9 +13,14 @@ public enum Formats {
     }
 
     // "Today at 10:41": a cell keeps its words until the rows change, so they name the day, not the minutes since.
-    public static func moment(_ date: Date, locale: Locale = .autoupdatingCurrent) -> String {
+    public static func moment(
+        _ date: Date, locale: Locale = .autoupdatingCurrent, context: Formatter.Context? = nil
+    ) -> String {
         let formatter = DateFormatter()
         formatter.locale = locale
+        if let context {
+            formatter.formattingContext = context
+        }
         formatter.dateStyle = .medium
         formatter.timeStyle = .short
         formatter.doesRelativeDateFormatting = true

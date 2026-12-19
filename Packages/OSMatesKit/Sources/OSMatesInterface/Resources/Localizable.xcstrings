@@ -646,12 +646,6 @@
     "8 Hours" : {
 
     },
-    "a checkpoint received" : {
-
-    },
-    "a checkpoint sent" : {
-
-    },
     "A FIDO2 security key for passkeys in Windows and Linux. Each time a site uses it, OSMates asks you on this Mac, with Touch ID or your password." : {
 
     },
@@ -659,12 +653,6 @@
 
     },
     "A MIME document" : {
-
-    },
-    "A roaming machine’s pointer written" : {
-
-    },
-    "A roaming store changed unexpectedly" : {
 
     },
     "A URL and a checksum are for a disk image's URL." : {
@@ -798,6 +786,12 @@
 
     },
     "A renewal gives Pro to releases dated from the day you pay." : {
+
+    },
+    "A roaming machine’s pointer written" : {
+
+    },
+    "A roaming store changed unexpectedly" : {
 
     },
     "A script" : {
@@ -1536,18 +1530,6 @@
     "Built into the guest agent for macOS" : {
 
     },
-    "Change checkpoints when a roaming machine shuts down" : {
-
-    },
-    "Checkpoint %llu, received from the machine’s store" : {
-
-    },
-    "Checkpoint %llu, sent to the machine’s store" : {
-
-    },
-    "Checkpoint a roaming machine" : {
-
-    },
     "CLI" : {
 
     },
@@ -1657,6 +1639,9 @@
 
     },
     "Change backups of machines" : {
+
+    },
+    "Change checkpoints when a roaming machine shuts down" : {
 
     },
     "Change connections later in Settings > Agents. Agents that only run shell commands use the osmates command, which you turn on in Settings > Command Line." : {
@@ -1775,6 +1760,15 @@
 
     },
     "Checking “%@”…" : {
+
+    },
+    "Checkpoint %llu, received from the machine’s store" : {
+
+    },
+    "Checkpoint %llu, sent to the machine’s store" : {
+
+    },
+    "Checkpoint a roaming machine" : {
 
     },
     "Checksum" : {
@@ -2783,6 +2777,9 @@
     "Firmware updated" : {
 
     },
+    "First Checkpoint Not Done" : {
+
+    },
     "First Seen" : {
 
     },
@@ -3575,6 +3572,9 @@
     "Its drive is empty." : {
 
     },
+    "Its first checkpoint isn’t done." : {
+
+    },
     "Its folder, or one of its disk files." : {
 
     },
@@ -4210,12 +4210,6 @@
     "Move" : {
 
     },
-    "Move a machine through a roaming store" : {
-
-    },
-    "Move a roaming machine here" : {
-
-    },
     "Move Here" : {
 
     },
@@ -4223,6 +4217,12 @@
 
     },
     "Move Them to “%@”" : {
+
+    },
+    "Move a machine through a roaming store" : {
+
+    },
+    "Move a roaming machine here" : {
 
     },
     "Move downloaded images" : {
@@ -5184,9 +5184,6 @@
     "Overview" : {
 
     },
-    "Park a roaming machine" : {
-
-    },
     "PATH" : {
 
     },
@@ -5227,6 +5224,9 @@
 
     },
     "Parameter" : {
+
+    },
+    "Park a roaming machine" : {
 
     },
     "Partly for its session" : {
@@ -6634,9 +6634,6 @@
     "Start From Disk…" : {
 
     },
-    "Start roaming a machine" : {
-
-    },
     "Start Without Network" : {
 
     },
@@ -6674,6 +6671,9 @@
 
     },
     "Start pairing" : {
+
+    },
+    "Start roaming a machine" : {
 
     },
     "Start the machine" : {
@@ -8180,9 +8180,6 @@
     "Use 1 to 32 letters, digits, dots, underscores and hyphens, not starting with a hyphen." : {
 
     },
-    "Use a roaming store’s recovery key" : {
-
-    },
     "Use Checksum File" : {
 
     },
@@ -8202,6 +8199,9 @@
 
     },
     "Use a password without tabs or line breaks." : {
+
+    },
+    "Use a roaming store’s recovery key" : {
 
     },
     "Use a shorter password, of at most %lld bytes." : {
@@ -8839,6 +8839,12 @@
 
     },
     "a camera" : {
+
+    },
+    "a checkpoint received" : {
+
+    },
+    "a checkpoint sent" : {
 
     },
     "a credential is granted for the host" : {

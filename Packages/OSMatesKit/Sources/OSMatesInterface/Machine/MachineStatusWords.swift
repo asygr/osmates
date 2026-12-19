@@ -30,6 +30,30 @@ extension MachineStatus.Phase {
         case .failed: return String(localized: "Failed", bundle: .module)
         case .suspended: return String(localized: "Suspended", bundle: .module)
         case .offline: return String(localized: "Offline", bundle: .module)
+        case .away(let place): return Self.title(of: place)
+        }
+    }
+
+    // "Parked", "On “Studio” since today at 10:41": where a roaming machine is, from what this Mac kept.
+    static func title(of place: RoamingPlace) -> String {
+        switch place {
+        case .here: String(localized: "On This Mac", bundle: .module)
+        case .parked: String(localized: "Parked", bundle: .module)
+        case .elsewhere(let mac?, let since?):
+            String(
+                localized: "On “\(mac)” since \(Formats.moment(since, context: .middleOfSentence))", bundle: .module,
+                comment: "A roaming machine on another Mac, and the time of its last checkpoint")
+        case .elsewhere(nil, let since?):
+            String(
+                localized: "On another Mac since \(Formats.moment(since, context: .middleOfSentence))",
+                bundle: .module, comment: "A roaming machine on a Mac whose name doesn't open here")
+        case .elsewhere(let mac?, nil): String(localized: "On “\(mac)”", bundle: .module)
+        case .elsewhere(nil, nil): String(localized: "On Another Mac", bundle: .module)
+        case .fork(let mac?): String(localized: "Moved to “\(mac)”", bundle: .module)
+        case .fork(nil): String(localized: "Moved to Another Mac", bundle: .module)
+        case .enabling: String(localized: "First Checkpoint Not Done", bundle: .module)
+        case .arriving: String(localized: "Moving Here", bundle: .module)
+        case .missing: String(localized: "No Pointer in Its Store", bundle: .module)
         }
     }
 
@@ -45,6 +69,10 @@ extension MachineStatus.Phase {
         case .failed: "exclamationmark.triangle"
         case .suspended: "moon.zzz"
         case .offline: "externaldrive.badge.xmark"
+        case .away(.parked): "parkingsign"
+        case .away(.fork): "arrow.triangle.branch"
+        case .away(.arriving): "arrow.down.circle"
+        case .away: "laptopcomputer"
         }
     }
 
@@ -102,6 +130,7 @@ extension MachineStatus.Overlay {
         case .agent(let name, isPaused: true): String(localized: "\(name) is paused", bundle: .module)
         case .recorded: String(localized: "Recorded", bundle: .module)
         case .microphone: String(localized: "Using the microphone", bundle: .module)
+        case .roamsHere: String(localized: "On this Mac", bundle: .module)
         }
     }
 
@@ -122,6 +151,7 @@ extension MachineStatus.Overlay {
         case .agent: "cursorarrow.rays"
         case .recorded: "record.circle"
         case .microphone: "mic"
+        case .roamsHere: "arrow.left.arrow.right"
         }
     }
 
@@ -129,7 +159,7 @@ extension MachineStatus.Overlay {
     // network it lacks. The agent, the recording and the microphone have places of their own there.
     var qualifiesThePhase: Bool {
         switch self {
-        case .agent, .recorded, .microphone, .installationPaused: false
+        case .agent, .recorded, .microphone, .installationPaused, .roamsHere: false
         default: true
         }
     }
@@ -194,6 +224,21 @@ extension MachineStatus {
                 bundle: .module)
         case .hostAsleep: String(localized: "It continues by itself once the Mac is awake.", bundle: .module)
         case .person, nil: nil
+        }
+    }
+}
+
+extension LibraryEntry.RoamJob {
+    // What a roaming machine's row says while its job runs; a job started elsewhere has no kind until it is read.
+    public var title: String {
+        switch kind {
+        case .enable: String(localized: "Starting to Roam", bundle: .module)
+        case .checkpoint: String(localized: "Taking a Checkpoint", bundle: .module)
+        case .park: String(localized: "Parking", bundle: .module)
+        case .moveHere: String(localized: "Moving Here", bundle: .module)
+        case .prefetch: String(localized: "Downloading Ahead", bundle: .module)
+        case .disable: String(localized: "Stopping Roaming", bundle: .module)
+        case nil: String(localized: "Working with Its Store", bundle: .module)
         }
     }
 }

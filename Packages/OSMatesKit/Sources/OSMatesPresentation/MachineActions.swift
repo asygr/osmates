@@ -56,6 +56,12 @@ public enum MachineActionRefusal: Hashable, Sendable {
     case noDiscDrive
     case noDisc
     case notMacOS
+    // A roaming machine that isn't on this Mac (ADR-0260 points 10 and 12).
+    case roaming(RoamingPlace)
+    // A roaming machine is never a template (ADR-0260 point 17).
+    case roams
+    // A checkpoint, a park or a move of it is under way.
+    case roamJob
 }
 
 // The one rule for each action, from the machine's condition (ADR-0047, ADR-0048, ADR-0111).
@@ -199,6 +205,9 @@ public struct MachineActions: Hashable, Sendable {
         // Nothing of a machine whose volume is not attached runs or changes until it is back (ADR-0159).
         if condition.phase == .offline, action != .showActivity, action != .showRecordings {
             return .phase(.offline)
+        }
+        if let refusal = roamingRefusal(of: action) {
+            return refusal
         }
         return switch action {
         case .start: startRefusal
@@ -362,6 +371,23 @@ public struct MachineActions: Hashable, Sendable {
         case .library, .temporary, .installation, .template: nil
         case .specFile: condition.phase.isUnderway ? nil : .phase(condition.phase)
         case nil: .origin(nil)
+        }
+    }
+
+    // A roaming machine runs and changes only on its Mac, and its roam job holds it, as osmatesd refuses (ADR-0260
+    // points 10, 12 and 17).
+    private func roamingRefusal(of action: MachineAction) -> MachineActionRefusal? {
+        guard let place = condition.roaming else { return nil }
+        let away: MachineActionRefusal? = place.isAway ? .roaming(place) : nil
+        let job: MachineActionRefusal? = condition.isRoamJobRunning ? .roamJob : nil
+        return switch action {
+        case .start, .startWithBasicDisplay, .startInRecovery, .resume, .takeSnapshot, .insertDisc, .ejectDisc,
+            .compactDisk, .exportDisk, .updateMacOS:
+            first(away, job)
+        case .openSettings, .isolate, .rename: away
+        case .makeTemplate: away ?? .roams
+        case .moveToVolume, .delete: job
+        default: nil
         }
     }
 

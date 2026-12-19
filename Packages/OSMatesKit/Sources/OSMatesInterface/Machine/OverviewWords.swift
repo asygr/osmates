@@ -20,7 +20,26 @@ public enum OverviewWords {
         case .noDisc: String(localized: "Its drive is empty.", bundle: .module)
         case .origin(.template):
             String(localized: "A template never changes. Turn it back into a machine first.", bundle: .module)
+        case .roaming(let place): away(place)
+        case .roams: String(localized: "A machine that roams can’t be a template.", bundle: .module)
+        case .roamJob: String(localized: "Its checkpoint or move isn’t done yet.", bundle: .module)
         default: nil
+        }
+    }
+
+    // Why a roaming machine that isn't here neither starts nor changes, naming the Mac that has it (ADR-0260 point 23).
+    public static func away(_ place: RoamingPlace) -> String? {
+        switch place {
+        case .parked: String(localized: "It’s parked. Move it here first.", bundle: .module)
+        case .elsewhere(let mac?, _): String(localized: "It’s on “\(mac)”. Move it here first.", bundle: .module)
+        case .elsewhere(nil, _): String(localized: "It’s on another Mac. Move it here first.", bundle: .module)
+        case .fork(let mac?):
+            String(localized: "A forced move took it to “\(mac)”. This copy no longer starts.", bundle: .module)
+        case .fork(nil):
+            String(localized: "A forced move took it to another Mac. This copy no longer starts.", bundle: .module)
+        case .enabling: String(localized: "Its first checkpoint isn’t done.", bundle: .module)
+        case .arriving: String(localized: "It’s moving here.", bundle: .module)
+        case .here, .missing: nil
         }
     }
 

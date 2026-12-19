@@ -47,6 +47,26 @@ public struct LibraryEntry: Identifiable, Hashable, Sendable {
         }
     }
 
+    // A roaming machine's job and how far it is, in osmatesd's words (ADR-0260 point 23). Its kind stays nil for a job
+    // started elsewhere until the job is read.
+    public struct RoamJob: Hashable, Sendable {
+        public enum Kind: Hashable, Sendable {
+            case enable, checkpoint, park, moveHere, prefetch, disable
+        }
+
+        public var job: JobID
+        public var kind: Kind?
+        public var fraction: Double?
+        public var message: String
+
+        public init(job: JobID, kind: Kind? = nil, fraction: Double? = nil, message: String = "") {
+            self.job = job
+            self.kind = kind
+            self.fraction = fraction
+            self.message = message
+        }
+    }
+
     // A creation's identifier is its machine's, so a selection stays on the machine when it joins the library.
     public var id: VirtualMachineID
     public var name: String
@@ -71,6 +91,7 @@ public struct LibraryEntry: Identifiable, Hashable, Sendable {
     public var export: Export? = nil
     // A move to another volume, which holds the machine until it ends (ADR-0159).
     public var move: Export? = nil
+    public var roam: RoamJob? = nil
     // The name and UUID of its bundle's volume when that isn't the startup volume, and the bundle, which Show in Finder
     // selects.
     public var volume: String? = nil
@@ -306,7 +327,8 @@ public struct LibraryEntry: Identifiable, Hashable, Sendable {
             worker: status.state.isFinal ? nil : status.workerProcessIdentifier, configuration: configuration,
             creation: nil, isInLibrary: configuration != nil,
             compaction: machine.compaction.map { LibraryEntry.Compaction(job: $0) },
-            move: machine.move.map { LibraryEntry.Export(job: $0, message: "") }, volume: machine.volume,
+            move: machine.move.map { LibraryEntry.Export(job: $0, message: "") },
+            roam: machine.roam.map { LibraryEntry.RoamJob(job: $0) }, volume: machine.volume,
             volumeID: machine.volumeID,
             bundle: machine.bundle.map { URL(filePath: $0, directoryHint: .isDirectory) }, ssh: machine.ssh,
             shutdownWait: status.shutdownWait,

@@ -1,0 +1,39 @@
+import Foundation
+import OSMatesDomain
+
+// Where a roaming machine is, as the pointer this Mac kept says, with no store read (ADR-0260 point 23).
+public enum RoamingPlace: Hashable, Sendable {
+    case here
+    // In the store, for any of its Macs to move; its disks wait here too.
+    case parked
+    case elsewhere(mac: String?, since: Date?)
+    // A forced move took the machine to `mac`: this copy no longer starts as it.
+    case fork(mac: String?)
+    // A first checkpoint that hasn't ended: its disks are here, and it doesn't start until it does.
+    case enabling
+    // A move here whose state hasn't arrived.
+    case arriving
+    // The store holds no pointer for it, which only osmatesd tells apart.
+    case missing(store: String)
+
+    public init(_ status: RoamingMachineStatus) {
+        self =
+            switch status.place {
+            case .thisMac: .here
+            case .parked: .parked
+            case .anotherMac: .elsewhere(mac: status.macName, since: status.checkpointAt)
+            case .fork: .fork(mac: status.macName)
+            case .enabling: .enabling
+            case .moving: .arriving
+            case .missing: .missing(store: status.store)
+            }
+    }
+
+    // Not on this Mac: it neither runs nor changes here.
+    public var isAway: Bool {
+        switch self {
+        case .enabling, .parked, .elsewhere, .fork, .arriving: true
+        case .here, .missing: false
+        }
+    }
+}

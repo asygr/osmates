@@ -99,14 +99,23 @@ public enum LibraryWords {
     }
 
     // The row's second line: the machine's phase, or a creation's step and how far it is.
+    // A roaming machine's job in place of its phase, and "Running on this Mac" for one here (ADR-0260 point 23).
     public static func status(of entry: LibraryEntry) -> String {
-        entry.status.phase.title(system: entry.system)
+        let phase = phase(of: entry)
+        guard entry.roam == nil, entry.condition.roaming == .here else { return phase }
+        return String(
+            localized: "\(phase) on this Mac", bundle: .module,
+            comment: "A roaming machine's phase on its Mac, as Running on this Mac")
     }
 
     // What VoiceOver reads after the name: the phase, then the overlays, as "Running, Claude Code is using it".
     public static func accessibilityStatus(of entry: LibraryEntry) -> String {
         let overlays = entry.status.overlays.map(\.title)
-        return ([status(of: entry)] + overlays).joined(separator: ", ")
+        return ([phase(of: entry)] + overlays).joined(separator: ", ")
+    }
+
+    private static func phase(of entry: LibraryEntry) -> String {
+        entry.roam?.title ?? entry.status.phase.title(system: entry.system)
     }
 
     // The words a search matches, as the row and its detail show them.
