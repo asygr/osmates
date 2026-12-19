@@ -119,7 +119,8 @@ struct RoamingSection: View {
                 guard let entry, let library else { return }
                 Task { problem = await library.stopRoaming(entry, local: local) }
             } label: {
-                local ? Text("Stop Roaming Here", bundle: .module) : Text("Stop Roaming", bundle: .module)
+                local
+                    ? Text("Stop Roaming on This Mac Only", bundle: .module) : Text("Stop Roaming", bundle: .module)
             }
         } message: { local in
             let store = configuration.roaming?.store ?? ""
