@@ -345,6 +345,8 @@ public actor VirtualMachineSupervisor {
     var growing: [VirtualMachineID: JobID] = [:]
     // Machines a job moves to another volume (ADR-0159).
     var moving: [VirtualMachineID: JobID] = [:]
+    // Roaming machines of the library a roam job works on, which Roaming holds (ADR-0260 point 23).
+    var roamJobs: [VirtualMachineID: JobID] = [:]
     // Machines whose firmware a job updates, from its refusals to its last stop (ADR-0172).
     var updatingFirmware: [VirtualMachineID: JobID] = [:]
     // Each running machine's views, counted from the open's start (ADR-0174 point 1).

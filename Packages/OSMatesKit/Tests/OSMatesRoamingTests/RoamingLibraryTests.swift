@@ -182,6 +182,47 @@ import Testing
         #expect(status.roaming == RoamingServiceStatus(checkpointsAtShutdown: false, stores: 1))
     }
 
+    // A roam job is the machine's in the listing while it runs, whoever started it.
+    @Test func aRoamJobIsTheMachinesWhileItRuns() async throws {
+        let a = await place("Studio")
+        _ = try await RoamingMachineTests.store(a.mac)
+        _ = try await windows("win", on: a)
+        _ = try await a.mac.enable("win")
+        let jobs = JobQueue(
+            service: a.supervisor, output: FakeJobOutputStore(), host: FakeHostFileSystem(), roaming: a.roaming)
+
+        var job = try await jobs.startJob(.roam(.park(machine: "win")))
+        while !job.state.isFinal {
+            job = try await jobs.job(job.id, waiting: .seconds(5))
+        }
+
+        #expect(job.state == .succeeded)
+        let events = try await a.supervisor.events(after: nil, of: "win", waiting: .zero).map(\.kind)
+        #expect(events.contains(.roamStarted(job: job.id)) && events.contains(.roamEnded))
+        #expect(try await a.supervisor.library(includingSpace: false).machines.first?.roam == nil)
+    }
+
+    // A move here by the stored name is no roam job of a machine of the library that doesn't roam and has that name.
+    @Test func aMoveHereIsntTheRoamJobOfAMachineThatSharesItsName() async throws {
+        let a = await place("Studio")
+        let b = await place("Air")
+        _ = try await RoamingMachineTests.store(a.mac, b.mac)
+        _ = try await windows("win", on: a)
+        _ = try await a.mac.enable("win")
+        _ = try await a.mac.park("win")
+        _ = try await windows("win", on: b)
+        let jobs = JobQueue(
+            service: b.supervisor, output: FakeJobOutputStore(), host: FakeHostFileSystem(), roaming: b.roaming)
+
+        var job = try await jobs.startJob(.roam(.moveHere(machine: "win", name: "win-2", volume: nil, force: nil)))
+        while !job.state.isFinal {
+            job = try await jobs.job(job.id, waiting: .seconds(5))
+        }
+
+        let events = try await b.supervisor.events(after: nil, of: "win", waiting: .zero).map(\.kind)
+        #expect(!events.contains(.roamStarted(job: job.id)))
+    }
+
     @Test func aWindowsMachineMovesWithItsSealedTPMAndItsParkedCopyIsRefused() async throws {
         let a = await place("Studio")
         let b = await place("Air")

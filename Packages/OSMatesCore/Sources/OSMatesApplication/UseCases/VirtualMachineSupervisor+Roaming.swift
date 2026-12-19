@@ -13,6 +13,27 @@ extension VirtualMachineSupervisor {
         try await roamingRuns.noteRun(of: machine)
     }
 
+    // A roam job of a roaming machine of the library, by its name or roaming ID, or of the one an enable starts, which
+    // the listing shows with its events while it runs, whoever started it. A move here of a machine the library
+    // doesn't have shows in none, nor in a machine that doesn't roam and has its name.
+    func roam<T: Sendable>(job: JobID, request: RoamingRequest, _ work: @Sendable () async throws -> T) async throws
+        -> T
+    {
+        let enables = if case .enable = request { true } else { false }
+        guard let name = request.machine,
+            let machine = try? await library.machines().first(where: {
+                $0.roaming?.roamingID == name || ($0.name == name && ($0.roaming != nil || enables))
+            })
+        else { return try await work() }
+        roamJobs[machine.id] = job
+        append(.roamStarted(job: job), for: machine.id, name: machine.name)
+        defer {
+            roamJobs[machine.id] = nil
+            append(.roamEnded, for: machine.id, name: machine.name)
+        }
+        return try await work()
+    }
+
     func beginRoamingChange(_ id: VirtualMachineID) {
         roamingChanges[id, default: 0] += 1
     }

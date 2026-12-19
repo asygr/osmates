@@ -166,7 +166,8 @@ extension VirtualMachineSupervisor {
                 space: includingSpace ? await library.space(of: configuration) : nil,
                 volume: volume?.isStartup == false ? volume?.name : nil,
                 volumeID: volume?.isStartup == false ? volume?.id : nil,
-                bundle: library.bundle(of: configuration).url.path, move: moving[configuration.id])
+                bundle: library.bundle(of: configuration).url.path, move: moving[configuration.id],
+                roam: roamJobs[configuration.id])
             if configuration.roaming != nil {
                 listed.configuration?.roamingStatus = await roamingRuns?.kept(configuration)
             }

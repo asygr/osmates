@@ -39,6 +39,9 @@ public struct VirtualMachineEvent: Codable, Hashable, Sendable, Identifiable {
         // A job moves the machine's bundle to another volume, and where it ended (ADR-0159).
         case moveStarted(job: JobID)
         case moveEnded(to: String?)
+        // A roam job of the machine: an enable, a checkpoint, a park, a move here or a disable (ADR-0260 point 23).
+        case roamStarted(job: JobID)
+        case roamEnded
         // The person's firmware update of a Windows machine, and the build it put in firmware.fd (ADR-0172).
         case firmwareUpdateStarted(job: JobID)
         case firmwareUpdated(from: String?, to: String, bitLocker: BitLockerStep)
@@ -326,6 +329,8 @@ extension VirtualMachineEvent.Kind: CustomStringConvertible, HostTextConvertible
         case .moveStarted(let job): "moving to another volume (job \(job))"
         case .moveEnded(let volume?): "moved to \(volume)"
         case .moveEnded(nil): "no longer moving"
+        case .roamStarted(let job): "roaming (job \(job))"
+        case .roamEnded: "no longer roaming"
         case .diskGrown(let size): "its disk grew to \(DiskGrowth.spoken(size))"
         case .firmwareUpdateStarted(let job): "updating its firmware (job \(job))"
         case .firmwareUpdated(let from, let to, let bitLocker):
@@ -742,6 +747,7 @@ extension VirtualMachineEvent.Kind {
         case .agentConnected, .agentUpdating, .agentUpdateFailed, .agentLost, .guestUnresponsive, .loginScreen,
             .signedIn, .locked, .unlocked, .dialogShown, .dialogClosed, .displayChanged, .shareUnavailable,
             .compactionStarted, .compactionEnded, .diskGrowthStarted, .diskGrowthEnded, .moveStarted, .moveEnded,
+            .roamStarted, .roamEnded,
             .firmwareUpdateStarted, .firmwareUpdateEnded, .diskGrown, .partitionGrown, .partitionGrowthWaits,
             .partitionGrowthFailed, .diskCounted, .snapshotsChanged,
             .settingsChanged,
@@ -800,6 +806,7 @@ extension VirtualMachineEvent.Kind: EncodedCases {
         case screenKeptOn, screenNotKeptOn
         case watchdogRestarting, watchdogLeftStopped, watchdogRefused
         case moveStarted, moveEnded
+        case roamStarted, roamEnded
         case firmwareUpdateStarted, firmwareUpdated, firmwareUpdateEnded
         case credential
         case macOSChanged, macOSUpdateNotSaved, macOSMemoryShort
@@ -832,6 +839,8 @@ extension VirtualMachineEvent.Kind: EncodedCases {
         case .diskGrowthEnded: .diskGrowthEnded
         case .moveStarted: .moveStarted
         case .moveEnded: .moveEnded
+        case .roamStarted: .roamStarted
+        case .roamEnded: .roamEnded
         case .diskGrown: .diskGrown
         case .partitionGrown: .partitionGrown
         case .partitionGrowthWaits: .partitionGrowthWaits
@@ -942,6 +951,8 @@ extension VirtualMachineEvent.Kind {
         case .diskGrowthEnded: self = .diskGrowthEnded
         case .moveStarted: self = .moveStarted(job: try coded.value("job"))
         case .moveEnded: self = .moveEnded(to: try coded.optional("to"))
+        case .roamStarted: self = .roamStarted(job: try coded.value("job"))
+        case .roamEnded: self = .roamEnded
         case .diskGrown: self = .diskGrown(size: try coded.value("size"))
         case .partitionGrown:
             self = .partitionGrown(
@@ -1052,7 +1063,7 @@ extension VirtualMachineEvent.Kind {
         switch self {
         case .agentLost, .guestUnresponsive, .loginScreen, .locked, .unlocked, .created, .deleted, .creationStarted,
             .compactionEnded, .diskGrowthEnded, .suspensionDiscarded, .snapshotsChanged, .settingsChanged,
-            .personTookControl, .keptCloneUnseen, .displayRecovered, .firmwareUpdateEnded:
+            .personTookControl, .keptCloneUnseen, .displayRecovered, .firmwareUpdateEnded, .roamEnded:
             try CaseEncoder.name(encodedCase, to: encoder)
         case .state(let state, let detail):
             var values = CaseEncoder.values(encodedCase, to: encoder)
@@ -1093,7 +1104,7 @@ extension VirtualMachineEvent.Kind {
         case .diskGrowthStarted(let job):
             var values = CaseEncoder.values(encodedCase, to: encoder)
             try values.encode(job, "job")
-        case .moveStarted(let job):
+        case .moveStarted(let job), .roamStarted(let job):
             var values = CaseEncoder.values(encodedCase, to: encoder)
             try values.encode(job, "job")
         case .firmwareUpdateStarted(let job):

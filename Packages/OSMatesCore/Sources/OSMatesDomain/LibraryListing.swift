@@ -16,11 +16,13 @@ public struct ListedMachine: Codable, Hashable, Sendable, Identifiable {
     public var volumeID: String?
     public var bundle: String?
     public var move: JobID?
+    // The roam job of a roaming machine of the library while it runs, whoever started it (ADR-0260 point 23).
+    public var roam: JobID?
 
     public init(
         status: VirtualMachineStatus, configuration: MachineConfiguration? = nil, compaction: JobID? = nil,
         ssh: SSHNames? = nil, space: MachineSpace? = nil, volume: String? = nil, volumeID: String? = nil,
-        bundle: String? = nil, move: JobID? = nil
+        bundle: String? = nil, move: JobID? = nil, roam: JobID? = nil
     ) {
         self.status = status
         self.configuration = configuration.map(MachineDetails.init)
@@ -31,6 +33,7 @@ public struct ListedMachine: Codable, Hashable, Sendable, Identifiable {
         self.volumeID = volumeID
         self.bundle = bundle
         self.move = move
+        self.roam = roam
     }
 
     public var id: VirtualMachineID { status.id }
