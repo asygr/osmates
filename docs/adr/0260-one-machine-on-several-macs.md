@@ -335,10 +335,22 @@ date: 2026-12-17
    - **Pinned at join, followed forward.** Each Mac keeps roster 1, whose digest is the store's fingerprint, and the
      newest roster it verified. It reads `rosters/<n + 1>.json` and on until one is missing, and takes each only when it
      names the digest of the roster before and a Mac or the recovery key of that roster signed it. A missing one with a
-     later one listed in `rosters/` is a deletion, never the chain's end: `rosterMissing` and a security event, and
-     this Mac changes nothing until a Mac that holds it puts it back, so a Mac behind it never signs a roster of its
-     own in its place. The newest roster missing is `rosterRollback` and a security event. Each change puts back every
-     roster its Mac holds that the store lacks, wherever it stood in the chain, then makes its own.
+     later roster of the store listed in `rosters/` is a deletion, never the chain's end: `rosterMissing` and a
+     security event, and this Mac changes nothing until a Mac that holds it puts it back, so a Mac behind it never
+     signs a roster of its own in its place. The newest roster missing is `rosterRollback` and a security event. Each
+     change puts back every roster its Mac holds that the store lacks, wherever it stood in the chain, then makes its
+     own.
+     - A listing that holds the missing number itself is another Mac's create between the read and the listing: the
+       Mac reads it again.
+     - The newest roster this Mac holds is read again first, so a replaced one is `rosterReplaced` whatever is listed
+       after it.
+     - A later object counts as the store's roster only when it names this store and its own number and a Mac or the
+       recovery key of a roster this Mac holds signed it, read leniently as a newer build's would be. Anything else
+       there is `rosterUnverified` and a security event: a listing goes past it, and a change deletes it as it deletes
+       a roster that doesn't verify. Without that, any bytes at a number past the next would stop every change.
+     - One that a Mac added by the missing roster signed doesn't count either, since nothing this Mac holds names that
+       Mac. Someone with the store's credential who deletes the roster that added it can have a Mac behind it sign
+       another in its place, as they can by deleting both. The Macs that hold the deleted one get `rosterReplaced`.
    - **A roster that doesn't verify** is `rosterUnverified` and a security event, recorded once for each digest of
      what it signs. Only someone with the store's credential puts one there, and it would stand in the way of every
      change after it, so a Mac of the roster before deletes it and goes on with its own change: once it has read

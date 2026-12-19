@@ -745,6 +745,75 @@ import Testing
         #expect(after.problem == nil && after.roster == 5)
     }
 
+    // Bytes at a roster number past the next that no Mac or recovery key of the chain signed are no deletion: a
+    // listing goes on without them, and the next change deletes them (ADR-0260 point 7).
+    @Test func bytesPastTheNextRosterThatNoMacSignedStopNoChange() async throws {
+        let fake = FakeS3()
+        let first = Mac("Studio")
+        _ = try await Self.made(fake, by: first)
+        let second = Mac("Laptop")
+        try await Self.joined(second, fake, approvedBy: first)
+        let junk = Self.key("rosters/4.json")
+        fake.put(Data("{}".utf8), at: junk)
+        let third = Mac("Mini")
+        _ = try await third.add(fake)
+        _ = try await third.join()
+
+        #expect(try await second.devices().problem == nil)
+        #expect(try await second.approve(third).roster == 3)
+
+        #expect(fake.object(at: junk) == nil)
+        #expect(second.securityEvents.last == .rosterDeleted)
+    }
+
+    // A roster another Mac created between this Mac's read and its listing is read again, not taken for a deletion
+    // (ADR-0260 point 7).
+    @Test func aRosterCreatedBetweenTheReadAndTheListingIsReadAgain() async throws {
+        let fake = FakeS3()
+        let first = Mac("Studio")
+        _ = try await Self.made(fake, by: first)
+        let second = Mac("Laptop")
+        try await Self.joined(second, fake, approvedBy: first)
+        let third = Mac("Mini")
+        _ = try await third.add(fake)
+        _ = try await third.join()
+        _ = try await first.approve(third)
+        let key = Self.key("rosters/3.json")
+        let three = try #require(fake.object(at: key))
+        fake.delete(at: key)
+        fake.before("GET", at: "") { fake.put(three, at: key) }
+
+        let listed = try await second.devices()
+
+        #expect(listed.problem == nil && listed.roster == 3)
+        #expect(second.securityEvents.isEmpty)
+    }
+
+    // A replaced roster with a later one listed is a fork, not a deletion, so it stops the machines too (ADR-0260
+    // point 7).
+    @Test func aReplacedRosterWinsOverALaterOneListed() async throws {
+        let fake = FakeS3()
+        let first = Mac("Studio")
+        _ = try await Self.made(fake, by: first)
+        let second = Mac("Laptop")
+        try await Self.joined(second, fake, approvedBy: first)
+        let one = try #require(try Self.chain(fake).roster(1))
+        let fork = try Roster.sign(
+            Roster.Content(
+                store: one.store, number: 2, previous: one.sha256, recovery: one.recovery, macs: one.macs, names: [:]),
+            by: [try first.device.signingKey])
+        fake.put(fork.bytes, at: Self.key("rosters/2.json"))
+        let later = try Roster.sign(
+            Roster.Content(
+                store: one.store, number: 4, previous: fork.sha256, recovery: one.recovery, macs: one.macs, names: [:]),
+            by: [try first.device.signingKey])
+        fake.put(later.bytes, at: Self.key("rosters/4.json"))
+
+        let listed = try await second.devices()
+
+        #expect(listed.problem == ServiceError.roaming(.rosterReplaced(store: "home", number: 2)).explanation)
+    }
+
     // A store whose access key stopped working takes a new one, once it passes the probe and opens the store this Mac
     // pinned; a key that opens another store is refused, and the old one stays (ADR-0260 point 5).
     @Test func aStoreTakesANewAccessKeyOnlyForItself() async throws {

@@ -679,26 +679,47 @@ public actor Roaming: RoamingService {
         return problem
     }
 
-    // The rosters after the newest this Mac holds, each taken once it verifies; a missing one with a later one there is
-    // a deletion, never the chain's end. Before a change deletes one that doesn't verify, the roster it follows must
-    // be the store's. A change also puts back every roster this Mac holds that the store lost.
+    // The rosters after the newest this Mac holds, each taken once it verifies; a missing one with a later roster of
+    // the store there is a deletion, never the chain's end. Before a change deletes one that doesn't verify, the
+    // roster it follows must be the store's. A change also puts back every roster this Mac holds that the store lost.
     private func follow(
         _ chain: inout RosterChain, state: inout RoamingStoreState, store: any RoamingStore, forChange: Bool
     ) async throws -> RoamingProblem? {
         let name = state.name
         var attempts = 0
+        var heldChecked = false
+        var junk = false
         while true {
             let next = chain.newest.number + 1
             let key = RoamingObjectKey.roster(next)
             guard let found = try await read(key, in: store, name: name) else {
-                let numbers = try await store.list(RoamingObjectKey.rosters).compactMap {
-                    RoamingObjectKey.rosterNumber($0.key)
+                let listed = try await store.list(RoamingObjectKey.rosters)
+                // Another Mac's roster, created between the read and the listing, is read again.
+                if listed.contains(where: { RoamingObjectKey.rosterNumber($0.key) == next }) {
+                    attempts += 1
+                    guard attempts < Self.attempts else {
+                        throw ServiceError.roaming(
+                            .storeUnavailable(store: name, reason: "other Macs kept changing its roster"))
+                    }
+                    continue
                 }
-                guard numbers.allSatisfy({ $0 < next }) else {
+                let later = listed.filter { (RoamingObjectKey.rosterNumber($0.key) ?? 0) > next }
+                guard !later.isEmpty else { break }
+                // A replaced roster is a fork, whatever is listed after it.
+                if let problem = try await checkHeld(chain, state: &state, store: store, forChange: forChange) {
+                    return problem
+                }
+                heldChecked = true
+                switch try await laterRosters(later, after: chain, state: &state, store: store, forChange: forChange) {
+                case .roster:
                     note(
                         .init(store: name, kind: .rosterRollback, roster: next, reason: "a later roster is there"),
                         once: "missing \(next)", in: &state)
                     return .rosterMissing(store: name, number: next)
+                case .junk:
+                    junk = !forChange
+                case .nothing:
+                    break
                 }
                 break
             }
@@ -731,14 +752,64 @@ public actor Roaming: RoamingService {
                 break
             }
         }
-        if let problem = try await checkHeld(chain, state: &state, store: store, forChange: forChange) {
+        if !heldChecked, let problem = try await checkHeld(chain, state: &state, store: store, forChange: forChange) {
             return problem
         }
         if forChange {
             try await restore(chain, store: store, state: &state)
         }
-        state.noted = []
+        if !junk {
+            state.noted = []
+        }
         return nil
+    }
+
+    private enum LaterRosters {
+        case roster
+        case junk
+        case nothing
+    }
+
+    // What is listed past the next roster: one roster of the store makes the missing one a deletion. Anything else
+    // there is no roster of the store, which only someone with its credential puts there: a listing goes past it,
+    // and a change deletes it, as it deletes one that doesn't verify.
+    private func laterRosters(
+        _ later: [RoamingListedObject], after chain: RosterChain, state: inout RoamingStoreState,
+        store: any RoamingStore, forChange: Bool
+    ) async throws -> LaterRosters {
+        let name = state.name
+        var found = LaterRosters.nothing
+        let numbered = later.compactMap { listed in RoamingObjectKey.rosterNumber(listed.key).map { ($0, listed) } }
+        for (number, listed) in numbered.sorted(by: { $0.0 < $1.0 }) {
+            let read: RoamingObject?
+            if listed.size <= UInt64(RoamingObjectKey.smallObjectLimit) {
+                guard let object = try await self.read(listed.key, in: store, name: name) else { continue }
+                if Roster.isLater(object.data, at: number, in: chain) { return .roster }
+                read = object
+            } else {
+                read = nil
+            }
+            let reason = "it isn't a roster of the store at its number"
+            note(
+                .init(store: name, kind: .rosterUnverified, roster: number, reason: reason),
+                once: "unverified \(number) \(read.map { Self.digest(ofRoster: $0.data) } ?? listed.etag)", in: &state)
+            found = .junk
+            guard forChange else { continue }
+            if let read {
+                guard try await deleteRoster(listed.key, read: read, store: store, name: name) else {
+                    if let again = try await self.read(listed.key, in: store, name: name),
+                        Roster.isLater(again.data, at: number, in: chain)
+                    {
+                        return .roster
+                    }
+                    continue
+                }
+            } else {
+                try await store.delete(listed.key)
+            }
+            note(.init(store: name, kind: .rosterDeleted, roster: number, reason: reason), in: &state)
+        }
+        return found
     }
 
     // The newest roster this Mac holds, as the store has it. Nil when it is the one this Mac verified, or for a change
