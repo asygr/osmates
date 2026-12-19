@@ -14,7 +14,8 @@ enum Confirmation {
         case withoutDefault
     }
 
-    // On `window`, else the library window: a machine's Snapshots and Settings windows ask on themselves.
+    // On `window`, else the library window: a machine's Snapshots and Settings windows ask on themselves. A sheet's
+    // button, such as Move Machine Here's Take Here…, asks on that sheet.
     static func ask(
         _ message: String, detail: String, action: String, style: Style = .destructive, on window: NSWindow? = nil
     ) async -> Bool {
@@ -37,7 +38,7 @@ enum Confirmation {
         // The library window is neither key nor main while another app is active. SwiftUI names the window after its
         // scene.
         let library = NSApp.windows.first { $0.identifier?.rawValue == OSMatesApp.libraryWindow }
-        guard let window = window ?? library ?? NSApp.keyWindow else {
+        guard let window = (window ?? library ?? NSApp.keyWindow)?.frontmostSheet else {
             return alert.runModal() == .alertFirstButtonReturn
         }
         return await withCheckedContinuation { continuation in
@@ -81,8 +82,9 @@ enum Confirmation {
 
     static func isolate(_ item: LibraryEntry, in model: LibraryModel) {
         let library = NSApp.windows.first { $0.identifier?.rawValue == OSMatesApp.libraryWindow }
+        let window = (library ?? NSApp.keyWindow)?.frontmostSheet
         let mode = item.configuration?.egress?.mode ?? .open
-        IsolateQuestion.ask(machine: item.name, mode: mode, on: library ?? NSApp.keyWindow) { network in
+        IsolateQuestion.ask(machine: item.name, mode: mode, on: window) { network in
             guard let network else { return }
             Task { _ = await model.isolate(item, network: network) }
         }
