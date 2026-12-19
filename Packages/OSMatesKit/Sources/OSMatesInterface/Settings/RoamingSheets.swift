@@ -12,12 +12,8 @@ struct AddStoreSheet: View {
     @Environment(\.openURL) private var openURL
     @Environment(SettingsNavigation.self) private var navigation: SettingsNavigation?
     @Environment(\.openWindow) private var openWindow
-    @FocusState private var focus: Field?
+    @FocusState private var isNameFocused: Bool
     @State private var keySheet: StoreKeySheet.Purpose?
-
-    enum Field: Hashable {
-        case name, key
-    }
 
     init(model: AddStoreModel) {
         _model = State(initialValue: model)
@@ -49,7 +45,7 @@ struct AddStoreSheet: View {
         }
         // Done is the default once it ended; Cancel answers Escape before.
         .onExitCommand(perform: isDone ? { dismiss() } : nil)
-        .onAppear { focus = .name }
+        .onAppear { isNameFocused = true }
         .onDisappear { model.close() }
         // Joined with the key, Add Store is done; Cancel comes back to its choices.
         .sheet(item: $keySheet, onDismiss: closeIfJoined) {
@@ -78,7 +74,7 @@ struct AddStoreSheet: View {
                     FormDetail(String(localized: "What this Mac calls it.", bundle: .module))
                 }
             }
-            .focused($focus, equals: .name)
+            .focused($isNameFocused)
             field(String(localized: "Endpoint", bundle: .module), text: $model.endpoint, identifier: "endpoint") {
                 if let refusal = model.endpointRefusal {
                     ProblemLabel(refusal, severity: .error)
@@ -180,7 +176,6 @@ struct AddStoreSheet: View {
             }
         case .typed:
             TypedRecoveryKey(text: $model.typedKey, identifier: "roaming.addStore")
-                .focused($focus, equals: .key)
         }
     }
 
@@ -586,10 +581,12 @@ struct ShownRecoveryKey: View {
     }
 }
 
-// A recovery key typed, checked by its checksum as it's typed.
+// A recovery key typed, checked by its checksum as it's typed. It takes the focus as it shows: the step or the sheet
+// that shows it asks for nothing else.
 struct TypedRecoveryKey: View {
     @Binding var text: String
     let identifier: String
+    @FocusState private var isFocused: Bool
 
     var body: some View {
         ValueStack {
@@ -598,6 +595,8 @@ struct TypedRecoveryKey: View {
             }
             .monospaced()
             .autocorrectionDisabled()
+            .focused($isFocused)
+            .onAppear { isFocused = true }
             .accessibilityIdentifier("\(identifier).recoveryKey")
             if !text.isEmpty, RecoveryKey.secret(fromText: text) == nil {
                 ProblemLabel(String(localized: "That isn’t a recovery key.", bundle: .module), severity: .error)
