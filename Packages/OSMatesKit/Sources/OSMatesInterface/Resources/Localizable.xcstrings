@@ -6785,6 +6785,9 @@
     "Stop roaming a machine" : {
 
     },
+    "Stop sending; the machine doesn’t start until you roam it again or stop roaming" : {
+
+    },
     "Stop setting up “%@”?" : {
 
     },
