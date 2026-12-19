@@ -350,7 +350,6 @@ import Testing
         #expect(pages[2].query.hasPrefix("continuation-token="))
     }
 
-    // A store that keeps giving new tokens is stopped, as one that gives a token twice is.
     // A machine with any number of chunks is one entry: listings across machines don't page through their chunks.
     @Test func listsEachFolderOnceAcrossPages() async throws {
         let fake = FakeS3()
@@ -370,6 +369,7 @@ import Testing
         #expect(fake.requests.allSatisfy { $0.query.contains("delimiter=%2F") })
     }
 
+    // A store that keeps giving new tokens is stopped, as one that gives a token twice is.
     @Test func aListThatGoesOnPastItsPagesIsRefused() async throws {
         let fake = FakeS3()
         for index in 0...3 {
