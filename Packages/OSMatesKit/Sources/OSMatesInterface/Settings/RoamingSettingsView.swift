@@ -46,8 +46,9 @@ public struct RoamingSettingsView: View {
                         storeSection(store, isFirst: index == 0)
                     }
                     addStore
-                    checkpointAtShutdown
                 }
+                // Settings search finds it with no store too.
+                checkpointAtShutdown
             } else if model.problem == nil {
                 WaitingLine(String(localized: "Reading your stores…", bundle: .module))
             }
