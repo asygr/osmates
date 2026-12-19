@@ -14175,7 +14175,7 @@
         "shouldDisplay": true,
         "subcommands": [
           {
-            "abstract": "Add, test and remove this Mac's stores.",
+            "abstract": "Add, test and remove this Mac's stores, and replace its access keys.",
             "arguments": [],
             "commandName": "store",
             "shouldDisplay": true,
@@ -14357,6 +14357,47 @@
                 ]
               },
               {
+                "abstract": "Replace this Mac's access key to a store.",
+                "arguments": [
+                  {
+                    "abstract": "The store.",
+                    "isOptional": false,
+                    "isRepeating": false,
+                    "kind": "positional",
+                    "parsingStrategy": "default",
+                    "shouldDisplay": true,
+                    "valueName": "name"
+                  },
+                  {
+                    "abstract": "This Mac's new access key ID.",
+                    "isOptional": false,
+                    "isRepeating": false,
+                    "kind": "option",
+                    "names": [
+                      {
+                        "kind": "long",
+                        "name": "access-key-id"
+                      }
+                    ],
+                    "parsingStrategy": "default",
+                    "preferredName": {
+                      "kind": "long",
+                      "name": "access-key-id"
+                    },
+                    "shouldDisplay": true,
+                    "valueName": "access-key-id"
+                  }
+                ],
+                "commandName": "credential",
+                "discussion": "The secret access key is read from standard input, or typed at the terminal without echo. The new key must pass the store's test and open the store this Mac has. Delete the old one at the provider.",
+                "shouldDisplay": true,
+                "superCommands": [
+                  "osmates",
+                  "roam",
+                  "store"
+                ]
+              },
+              {
                 "abstract": "Forget a store and this Mac's access key to it.",
                 "arguments": [
                   {
@@ -14370,7 +14411,7 @@
                   }
                 ],
                 "commandName": "remove",
-                "discussion": "The store and its objects stay at the provider, and this Mac stays in its roster until a Mac of the store runs `osmates roam devices remove`.",
+                "discussion": "The store and its objects stay at the provider, and this Mac stays in its roster until a Mac of the store runs `osmates roam devices remove`. A machine that roams through it from this Mac is parked or disabled first, or with `osmates roam disable --local` when the store is out of reach.",
                 "shouldDisplay": true,
                 "superCommands": [
                   "osmates",
@@ -14600,7 +14641,7 @@
               }
             ],
             "commandName": "join",
-            "discussion": "Without --recovery-key, this Mac leaves its request in the store, and a Mac of the store approves it with `osmates roam devices approve` once both show the same fingerprints. The recovery key, read from standard input or typed at the terminal, joins at once.",
+            "discussion": "Without --recovery-key, this Mac leaves its request in the store, and a Mac of the store approves it with `osmates roam devices approve` once both show the same fingerprints. The recovery key, read from standard input or typed at the terminal, joins at once.\n\nAfter a roster was replaced, only --recovery-key joins again: it takes the store's rosters when their newest names the key and they let back in no Mac that this Mac removed.",
             "shouldDisplay": true,
             "superCommands": [
               "osmates",
@@ -14934,6 +14975,44 @@
                 "valueName": "machine"
               },
               {
+                "abstract": "Stop roaming on this Mac alone, without the store.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "local"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "local"
+                },
+                "shouldDisplay": true,
+                "valueName": "local"
+              },
+              {
+                "abstract": "Do not ask first.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "yes"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "yes"
+                },
+                "shouldDisplay": true,
+                "valueName": "yes"
+              },
+              {
                 "abstract": "Print machine-readable JSON.",
                 "isOptional": true,
                 "isRepeating": false,
@@ -14954,7 +15033,7 @@
               }
             ],
             "commandName": "disable",
-            "discussion": "Run it on the machine's Mac. The machine's pointer and objects leave the store.",
+            "discussion": "Run it on the machine's Mac. The machine's pointer and objects leave the store. With its pointer gone it refuses, until `osmates roam enable` makes the pointer again.\n\n--local touches nothing in the store, for one this Mac can't reach or whose access key stopped working. The store keeps the machine's checkpoints and pointer, and another Mac of the store can still move them. Without --yes, it asks first.",
             "shouldDisplay": true,
             "superCommands": [
               "osmates",
