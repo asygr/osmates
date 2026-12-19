@@ -17,8 +17,15 @@ public struct SharedFolder: Codable, Hashable, Sendable {
 
     public init(name: String, folder: URL, readOnly: Bool = false, events: Bool = true) {
         self.name = name
-        // fileImporter's directory URLs end in a slash, which validate() rejects.
-        self.folder = folder.isFileURL ? URL(filePath: folder.path) : folder
+        // Remove fileImporter's directory slash without resolving relative paths or re-encoding them before validation.
+        if folder.isFileURL, var components = URLComponents(url: folder, resolvingAgainstBaseURL: false),
+            components.percentEncodedPath != "/", components.percentEncodedPath.hasSuffix("/")
+        {
+            components.percentEncodedPath.removeLast()
+            self.folder = components.url(relativeTo: folder.baseURL) ?? folder
+        } else {
+            self.folder = folder
+        }
         self.readOnly = readOnly
         self.events = events
     }
