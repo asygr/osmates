@@ -242,9 +242,7 @@ public actor Roaming: RoamingService {
     private func testStore(_ name: String) async throws -> RoamingStoreSummary {
         var session = try await open(name, probing: false)
         try await RoamingProbe(store: session.store, name: name).run()
-        session.state.probedBuild = build
-        session.state.needsProbe = false
-        try save(session.state)
+        session.state = try probed(name)
         if session.state.store != nil {
             _ = try await refresh(&session, forChange: false)
         }
@@ -256,7 +254,7 @@ public actor Roaming: RoamingService {
     private func replaceCredential(_ name: String, accessKeyID: String, secret: String) async throws
         -> RoamingStoreSummary
     {
-        guard var state = try stores().first(where: { $0.name == name }) else {
+        guard let state = try stores().first(where: { $0.name == name }) else {
             throw ServiceError.roaming(.unknownStore(name))
         }
         let credential = RoamingCredential(accessKeyID: accessKeyID, secret: secret)
@@ -267,10 +265,20 @@ public actor Roaming: RoamingService {
             throw ServiceError.roaming(
                 .storeRefused(store: name, status: nil, code: "", reason: "that access key opens another store"))
         }
+        try credentials.setCredential(credential, store: name)
+        return summary(try probed(name), keys: try keys())
+    }
+
+    // The probe's answer, saved on the record as it is now: a refresh while the probe ran may have saved rosters or
+    // noted keys since this request read it.
+    private func probed(_ name: String) throws -> RoamingStoreState {
+        guard var state = try stores().first(where: { $0.name == name }) else {
+            throw ServiceError.roaming(.unknownStore(name))
+        }
         state.probedBuild = build
         state.needsProbe = false
-        try keep(state, credential: credential)
-        return summary(state, keys: try keys())
+        try save(state)
+        return state
     }
 
     private func removeStore(_ name: String) async throws -> RoamingReply {
@@ -1088,9 +1096,7 @@ public actor Roaming: RoamingService {
             keys: try keys())
         if probing, session.state.needsProbe || session.state.probedBuild != build {
             try await RoamingProbe(store: session.store, name: name).run()
-            session.state.probedBuild = build
-            session.state.needsProbe = false
-            try save(session.state)
+            session.state = try probed(name)
         }
         guard session.state.store != nil, !session.state.rosters.isEmpty else {
             throw ServiceError.roaming(.storeDamaged(store: name, reason: "this Mac holds none of its rosters"))

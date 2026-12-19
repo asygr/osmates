@@ -988,6 +988,16 @@ import Testing
         #expect(
             try first.credentials.credential(store: "home")
                 == RoamingCredential(accessKeyID: "AKIDNEW", secret: "new secret"))
+        // What another request saves while the probe runs stays.
+        let records = first.records
+        let device = try first.device.deviceID.hexText
+        fake.before("GET", at: Self.key(RoamingObjectKey.store)) {
+            var stores = (try? records.stores(device: device)) ?? []
+            stores[0].noted.insert("saved meanwhile")
+            try? records.save(stores, device: device)
+        }
+        _ = try await first.roaming.roaming(.replaceCredential(store: "home", accessKeyID: "AKIDNEWER", secret: "s"))
+        #expect(first.records.all.first?.noted.contains("saved meanwhile") == true)
         let other = try RoamingStoreFile().encoded()
         fake.put(other, at: Self.key(RoamingObjectKey.store))
         let elsewhere = RoamingRequest.replaceCredential(store: "home", accessKeyID: "AKIDOTHER", secret: "other")
@@ -995,7 +1005,7 @@ import Testing
             throws: ServiceError.roaming(
                 .storeRefused(store: "home", status: nil, code: "", reason: "that access key opens another store"))
         ) { try await first.roaming.roaming(elsewhere) }
-        #expect(try first.credentials.credential(store: "home")?.accessKeyID == "AKIDNEW")
+        #expect(try first.credentials.credential(store: "home")?.accessKeyID == "AKIDNEWER")
         await #expect(throws: ServiceError.roaming(.unknownStore("work"))) {
             try await first.roaming.roaming(.replaceCredential(store: "work", accessKeyID: "AKID", secret: "s"))
         }
