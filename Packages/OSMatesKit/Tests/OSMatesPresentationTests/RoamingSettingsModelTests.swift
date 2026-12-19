@@ -15,7 +15,8 @@ import Testing
     func summary(_ name: String, joined: Bool = true, requested: Bool = false) throws -> RoamingStoreSummary {
         let location = try RoamingStoreLocation(
             endpoint: try #require(URL(string: "https://minio.example.net")), region: "us-east-1", bucket: "vms")
-        return RoamingStoreSummary(name: name, location: location, fingerprint: key, joined: joined, requested: requested)
+        return RoamingStoreSummary(
+            name: name, location: location, fingerprint: key, joined: joined, requested: requested)
     }
 
     func model() -> RoamingSettingsModel {
@@ -25,11 +26,13 @@ import Testing
     @Test func readsEachStoresMacsOrThisMacsRequest() async throws {
         let mac = RoamingDevice(device: "me", name: "Air", fingerprint: key, keyKind: .software)
         let asking = RoamingDevice(device: "new", name: "Studio", fingerprint: key, keyKind: .software)
-        service.answer(.stores, with: .stores([try summary("home"), try summary("lab", joined: false, requested: true)]))
+        service.answer(
+            .stores, with: .stores([try summary("home"), try summary("lab", joined: false, requested: true)]))
         service.answer(
             .devices(store: "home"),
             with: .devices([
-                RoamingDevices(store: "home", fingerprint: key, roster: 3, thisMac: "me", macs: [mac], requests: [asking])
+                RoamingDevices(
+                    store: "home", fingerprint: key, roster: 3, thisMac: "me", macs: [mac], requests: [asking])
             ]))
         service.answer(
             .join(store: "lab", recoveryKey: nil),
@@ -94,7 +97,8 @@ import Testing
         add.accessKeyID = "AKIA"
         add.secret = "s3cret"
         let addition = RoamingStoreAddition(name: "home", location: store.location, accessKeyID: "AKIA")
-        service.answer(.addStore(addition, secret: "s3cret", recoveryKey: nil), with: .storeAdded(.needsRecoveryKey(store)))
+        service.answer(
+            .addStore(addition, secret: "s3cret", recoveryKey: nil), with: .storeAdded(.needsRecoveryKey(store)))
         #expect(add.canAdd && add.tier?.kind == .probeOnly)
 
         await add.add()
@@ -110,6 +114,36 @@ import Testing
         #expect(add.step == .created(store))
         add.close()
         #expect(add.secret.isEmpty && add.made == nil)
+    }
+
+    // A typed key is sent as its secret; one made here goes unused when another Mac made the store meanwhile.
+    @Test func aTypedKeyIsParsedAndAMadeOneCanGoUnused() async throws {
+        let settings = model()
+        let store = try summary("home", joined: false)
+        let add = AddStoreModel(settings: settings)
+        add.name = "home"
+        add.endpoint = "https://minio.example.net"
+        add.region = "us-east-1"
+        add.bucket = "vms"
+        add.accessKeyID = "AKIA"
+        add.secret = "s3cret"
+        add.keyChoice = .typed
+        add.typedKey = "not a key"
+        #expect(add.recoveryKey == nil && !add.canCreate)
+        let typed = RecoveryKey.makeSecret()
+        add.typedKey = RecoveryKey.text(of: typed)
+        #expect(add.recoveryKey == typed)
+
+        add.keyChoice = .new
+        add.makeKey()
+        let made = try #require(add.recoveryKey)
+        let addition = RoamingStoreAddition(name: "home", location: store.location, accessKeyID: "AKIA")
+        service.answer(.addStore(addition, secret: "s3cret", recoveryKey: made), with: .storeAdded(.existing(store)))
+        await add.create()
+
+        #expect(add.step == .existing(store) && add.madeUnused)
+        add.back()
+        #expect(add.step == .store && add.problem == nil)
     }
 
     @Test func aStoreWithMacsAsksToJoin() async throws {

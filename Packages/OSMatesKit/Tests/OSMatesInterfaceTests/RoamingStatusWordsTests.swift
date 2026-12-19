@@ -1,4 +1,5 @@
 import Foundation
+import OSMatesApplication
 import OSMatesDomain
 import OSMatesPresentation
 import Testing
@@ -8,7 +9,9 @@ import Testing
 // Where a roaming machine is, as its row, its status and its refused actions say it (ADR-0260 point 23).
 @MainActor
 @Suite struct RoamingStatusWordsTests {
-    static func entry(_ place: RoamingMachineStatus.Place, state: VirtualMachineState = .stopped, macName: String? = nil)
+    static func entry(
+        _ place: RoamingMachineStatus.Place, state: VirtualMachineState = .stopped, macName: String? = nil
+    )
         -> LibraryEntry
     {
         var machine = LibraryFixtures.machine("win", .windows, state)
@@ -54,7 +57,8 @@ import Testing
         let entry = Self.entry(.anotherMac, macName: "Studio")
         let refusal = entry.actions.refusal(of: .start)
         #expect(refusal.flatMap { OverviewWords.reason($0, of: entry) } == "It’s on “Studio”. Move it here first.")
-        #expect(OverviewWords.away(.fork(mac: nil)) == "A forced move took it to another Mac. This copy no longer starts.")
+        #expect(
+            OverviewWords.away(.fork(mac: nil)) == "A forced move took it to another Mac. This copy no longer starts.")
         #expect(OverviewWords.reason(.roams, of: entry) == "A machine that roams can’t be a template.")
     }
 
@@ -74,6 +78,55 @@ import Testing
         #expect(running.text.hasPrefix("“Studio” runs it now. This copy stops sending checkpoints."))
         away.place = .parked
         #expect(OverviewWords.roaming(away, isRunning: false)?.title == "Parked in “home”")
+    }
+
+    // The forced move names the Mac, the checkpoint it takes and when it was sent, and an unverified pointer.
+    @Test func theAlertsSayWhatAParkAndAForcedMoveCost() throws {
+        let park = ConfirmationWords.park(machine: "win", store: "home")
+        #expect(park.title == "Park “win”?" && park.message.contains("“home”") && park.action == "Park")
+        var status = RoamingMachineStatus(
+            store: "home", roamingID: "r", machine: "win", place: .anotherMac, macName: "Studio", sequence: 7,
+            checkpointAt: .now)
+        let move = ConfirmationWords.forcedMove(status)
+        #expect(move.title == "Take “win” from “Studio”?" && move.action == "Take Machine")
+        #expect(move.message.hasPrefix("This Mac takes it as of checkpoint 7, from today"))
+        #expect(!move.message.contains("doesn’t verify"))
+        status.macName = nil
+        status.unverified = .init(sequence: 6, madeAt: .now)
+        let unverified = ConfirmationWords.forcedMove(status)
+        #expect(unverified.title == "Take “win” from another Mac?" && unverified.message.contains("doesn’t verify"))
+        for words in [park, move, unverified] {
+            #expect(!(words.title + words.message).contains("—"))
+        }
+    }
+
+    @Test func aStoreSaysWhatItsProviderPromises() throws {
+        let r2 = try #require(URL(string: "https://acct.r2.cloudflarestorage.com"))
+        let minio = try #require(URL(string: "https://minio.example.net"))
+        #expect(
+            RoamingWords.tier(RoamingTier(endpoint: r2), tested: true)
+                == "Cloudflare R2, which documents conditional writes")
+        #expect(
+            RoamingWords.tier(RoamingTier(endpoint: minio), tested: false)
+                == "OSMates tests its writes before it keeps the store.")
+        #expect(RoamingWords.tier(RoamingTier(endpoint: minio), tested: true) == "A store that passed the test")
+        let location = try RoamingStoreLocation(endpoint: minio, region: "r", bucket: "vms", prefix: "team")
+        #expect(RoamingWords.location(location) == "vms/team")
+        let fingerprint = try #require(DeviceFingerprint(hex: String(repeating: "ab", count: 32)))
+        let unnamed = RoamingDevice(device: "d", name: nil, fingerprint: fingerprint, keyKind: .software)
+        #expect(RoamingSettingsView.name(unnamed) == "Unknown Mac")
+    }
+
+    // Settings offers what it can take itself, and Roaming Settings… only from Machine Settings.
+    @Test func settingsOffersTheNextStepsItTakes() {
+        let skewed = ServiceError.roaming(
+            .storeRefused(store: "home", status: 403, code: "RequestTimeTooSkewed", reason: ""))
+        #expect(RoamingRecovery.explanation(skewed).actions == [.openDateAndTime])
+        let unknown = ServiceError.roaming(.unknownStore("home"))
+        #expect(RoamingRecovery.explanation(unknown).actions.isEmpty)
+        #expect(
+            RoamingRecovery.explanation(unknown, performing: RoamingRecovery.performed.union([.roamingSettings]))
+                .actions == [.roamingSettings(store: nil)])
     }
 
     @Test func theTimeReadsInTheSentence() {
