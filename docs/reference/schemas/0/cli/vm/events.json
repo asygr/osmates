@@ -816,6 +816,18 @@
       ],
       "type": "string"
     },
+    "RoamingMachineStatus.Place": {
+      "enum": [
+        "thisMac",
+        "anotherMac",
+        "parked",
+        "fork",
+        "moving",
+        "enabling",
+        "missing"
+      ],
+      "type": "string"
+    },
     "RosettaAvailability": {
       "enum": [
         "installed",
@@ -2521,10 +2533,20 @@
           "type": "object"
         },
         {
-          "enum": [
+          "properties": {
+            "roamEnded": {
+              "properties": {
+                "at": {
+                  "$ref": "#/$defs/RoamingMachineStatus.Place"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
             "roamEnded"
           ],
-          "type": "string"
+          "type": "object"
         },
         {
           "properties": {

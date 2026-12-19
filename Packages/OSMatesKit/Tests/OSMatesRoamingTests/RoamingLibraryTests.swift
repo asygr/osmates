@@ -234,7 +234,7 @@ import Testing
 
         #expect(job.state == .succeeded)
         let events = try await a.supervisor.events(after: nil, of: "win", waiting: .zero).map(\.kind)
-        #expect(events.contains(.roamStarted(job: job.id)) && events.contains(.roamEnded))
+        #expect(events.contains(.roamStarted(job: job.id)) && events.contains(.roamEnded(at: .parked)))
         #expect(try await a.supervisor.library(includingSpace: false).machines.first?.roam == nil)
     }
 
@@ -509,8 +509,9 @@ import Testing
 
         #expect(await fake.answers.until { _ in (try? RoamingMachineTests.pointer(fake, roamingID).sequence) == 2 })
         #expect(try await a.library.snapshots(of: try await a.machine("win")).count == 2)
-        let kinds = try await Self.events(of: "win", on: a, until: .roamEnded)
-        #expect(kinds.contains { if case .roamStarted = $0 { true } else { false } } && kinds.contains(.roamEnded))
+        let kinds = try await Self.events(of: "win", on: a, until: .roamEnded(at: .thisMac))
+        #expect(kinds.contains { if case .roamStarted = $0 { true } else { false } })
+        #expect(kinds.contains(.roamEnded(at: .thisMac)), "the checkpoint left it here")
         a.mac.settings.setCheckpointsAtShutdown(false)
         Self.state(.running, of: machine, on: a, 5)
         Self.state(.stopped, of: machine, on: a, 6)

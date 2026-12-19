@@ -251,6 +251,10 @@ public actor Notices: MachineEventSink, NoticeService {
                 repeatingAfter: ["\(NoticeID.rollback(id))-\(found)-\(answered)"])
         case .roamingCheckpointFailed(let explanation):
             publish(.checkpoint(id), .roamingCheckpointFailed(machine: id, name: event.name, explanation: explanation))
+        // A job that left the machine here or parked it from here sent its checkpoint, and this copy is the machine.
+        case .roamEnded(.thisMac?), .roamEnded(.parked?):
+            withdraw(.checkpoint(id))
+            withdraw(.movedAway(id))
         default:
             break
         }

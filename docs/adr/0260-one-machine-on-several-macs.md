@@ -1100,6 +1100,7 @@ date: 2026-12-17
       copy it leaves there and a pointer that doesn't verify. The rollback's alert says that someone with the store's
       credential put back an older checkpoint, and what this Mac did about it: on the library window while the app is in
       front, a notification otherwise. A fork found while the machine runs is a notification and the Overview's notice.
+      It and a failed checkpoint's notification go once a roam job leaves the machine on this Mac or parks it.
     - **Settings > Roaming:** each store with its provider, location, fingerprint and problem, and Test Store, Replace
       Access Key…, Replace Recovery Key… and Remove Store…; its approved Macs with their fingerprints and Remove…; its
       requests to join with Approve…, whose sheet shows both fingerprints to compare; this Mac's own waiting request.

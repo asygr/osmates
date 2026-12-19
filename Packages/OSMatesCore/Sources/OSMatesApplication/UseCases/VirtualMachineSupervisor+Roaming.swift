@@ -14,11 +14,12 @@ extension VirtualMachineSupervisor {
     }
 
     // A roam job of a roaming machine of the library, by its name or roaming ID, or of the one an enable starts, which
-    // the listing shows with its events while it runs, whoever started it. A move here of a machine the library
-    // doesn't have shows in none, nor in a machine that doesn't roam and has its name.
-    func roam<T: Sendable>(job: JobID, request: RoamingRequest, _ work: @Sendable () async throws -> T) async throws
-        -> T
-    {
+    // the listing shows with its events while it runs, whoever started it, and its end with where it left the machine.
+    // A move here of a machine the library doesn't have shows in none, nor in a machine that doesn't roam and has its
+    // name.
+    func roam(
+        job: JobID, request: RoamingRequest, _ work: @Sendable () async throws -> RoamingMachineStatus
+    ) async throws -> RoamingMachineStatus {
         let enables = if case .enable = request { true } else { false }
         guard let name = request.machine,
             let machine = try? await library.machines().first(where: {
@@ -27,11 +28,14 @@ extension VirtualMachineSupervisor {
         else { return try await work() }
         roamJobs[machine.id] = job
         append(.roamStarted(job: job), for: machine.id, name: machine.name)
+        var place: RoamingMachineStatus.Place?
         defer {
             roamJobs[machine.id] = nil
-            append(.roamEnded, for: machine.id, name: machine.name)
+            append(.roamEnded(at: place), for: machine.id, name: machine.name)
         }
-        return try await work()
+        let status = try await work()
+        place = status.place
+        return status
     }
 
     func noteRoaming(_ event: VirtualMachineEvent.Kind, of id: VirtualMachineID) async {

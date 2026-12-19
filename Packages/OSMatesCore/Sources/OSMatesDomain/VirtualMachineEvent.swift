@@ -41,7 +41,8 @@ public struct VirtualMachineEvent: Codable, Hashable, Sendable, Identifiable {
         case moveEnded(to: String?)
         // A roam job of the machine: an enable, a checkpoint, a park, a move here or a disable (ADR-0260 point 23).
         case roamStarted(job: JobID)
-        case roamEnded
+        // Where the job left the machine, nil when it failed or stopped.
+        case roamEnded(at: RoamingMachineStatus.Place?)
         // A read of its pointer while it ran found that a forced move took it to another Mac, named by its name or
         // device ID: this copy is a fork (ADR-0260 point 11).
         case roamingMovedAway(to: String?)
@@ -340,6 +341,8 @@ extension VirtualMachineEvent.Kind: CustomStringConvertible, HostTextConvertible
         case .moveEnded(let volume?): "moved to \(volume)"
         case .moveEnded(nil): "no longer moving"
         case .roamStarted(let job): "roaming (job \(job))"
+        case .roamEnded(.thisMac?): "no longer roaming, on this Mac"
+        case .roamEnded(.parked?): "no longer roaming, parked"
         case .roamEnded: "no longer roaming"
         case .roamingMovedAway(let to):
             "a forced move took it to \(to ?? "another Mac"): this copy no longer starts as the machine"
@@ -971,7 +974,7 @@ extension VirtualMachineEvent.Kind {
         case .moveStarted: self = .moveStarted(job: try coded.value("job"))
         case .moveEnded: self = .moveEnded(to: try coded.optional("to"))
         case .roamStarted: self = .roamStarted(job: try coded.value("job"))
-        case .roamEnded: self = .roamEnded
+        case .roamEnded: self = .roamEnded(at: try coded.optional("at"))
         case .roamingMovedAway: self = .roamingMovedAway(to: try coded.optional("to"))
         case .roamingRollback:
             self = .roamingRollback(
@@ -1088,7 +1091,7 @@ extension VirtualMachineEvent.Kind {
         switch self {
         case .agentLost, .guestUnresponsive, .loginScreen, .locked, .unlocked, .created, .deleted, .creationStarted,
             .compactionEnded, .diskGrowthEnded, .suspensionDiscarded, .snapshotsChanged, .settingsChanged,
-            .personTookControl, .keptCloneUnseen, .displayRecovered, .firmwareUpdateEnded, .roamEnded:
+            .personTookControl, .keptCloneUnseen, .displayRecovered, .firmwareUpdateEnded:
             try CaseEncoder.name(encodedCase, to: encoder)
         case .state(let state, let detail):
             var values = CaseEncoder.values(encodedCase, to: encoder)
@@ -1143,6 +1146,9 @@ extension VirtualMachineEvent.Kind {
         case .moveEnded(let to):
             var values = CaseEncoder.values(encodedCase, to: encoder)
             try values.encodeIfPresent(to, "to")
+        case .roamEnded(let place):
+            var values = CaseEncoder.values(encodedCase, to: encoder)
+            try values.encodeIfPresent(place, "at")
         case .renamed(let from, let to), .hostNameChanged(let from, let to):
             var values = CaseEncoder.values(encodedCase, to: encoder)
             try values.encode(from, "from")

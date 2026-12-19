@@ -26,6 +26,32 @@ extension NoticesTests {
             ])
     }
 
+    // A job that leaves the machine here or parks it ended both; a failed one, or one that left it away, ends neither.
+    @Test func aRoamJobThatLeavesTheMachineHereWithdrawsBoth() async throws {
+        let id = VirtualMachineID()
+        let (notices, running) = makeNotices()
+        defer { running.cancel() }
+        note(notices, .roamingMovedAway(to: nil), id, "win")
+        note(notices, .roamingCheckpointFailed(Explanation(problem: "No store.")), id, "win")
+        try await settle(notices)
+
+        note(notices, .roamEnded(at: nil), id, "win")
+        note(notices, .roamEnded(at: .anotherMac), id, "win")
+        try await settle(notices)
+        #expect(try await current(notices).filter(\.isWithdrawn).isEmpty)
+
+        note(notices, .roamEnded(at: .thisMac), id, "win")
+        try await settle(notices)
+        #expect(Set(try await current(notices).filter(\.isWithdrawn).map(\.id)) == [.movedAway(id), .checkpoint(id)])
+
+        let parked = VirtualMachineID()
+        note(notices, .roamingCheckpointFailed(Explanation(problem: "No store.")), parked, "mac")
+        try await settle(notices)
+        note(notices, .roamEnded(at: .parked), parked, "mac")
+        try await settle(notices)
+        #expect(try await current(notices).filter { !$0.isWithdrawn }.isEmpty)
+    }
+
     // The same rollback, refused at each read, is told once in the half hour; its answer, or another checkpoint put
     // back, is told at once.
     @Test func aRollbackRepeatsOnlyForAnotherCheckpointOrItsAnswer() async throws {
