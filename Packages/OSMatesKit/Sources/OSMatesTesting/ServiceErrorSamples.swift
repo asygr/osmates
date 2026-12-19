@@ -433,6 +433,7 @@ public enum ServiceErrorSamples {
                 .roaming(.movedAway(store: "home", machine: "win", to: "Studio")),
                 .roaming(.movedAway(store: "home", machine: "win", to: nil)),
                 .roaming(.parked(machine: "win")),
+                .roaming(.pointerLost(store: "home", machine: "win", mac: "Studio", sequence: 7)),
                 .roaming(.writeUnresolved(store: "home", machine: "win")),
                 .roaming(.rollbackRefused(store: "home", machine: "win", held: 12, found: 9)),
                 .roaming(.manifestTooNew(store: "home", machine: "win", oldestReader: "0.9.0")),

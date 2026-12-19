@@ -561,10 +561,57 @@ import Testing
 
     // A fork that read nothing since the forced move still keeps its own write as the newest pointer. Once the pointer
     // is gone, the other Mac's checkpoint above it says the machine went on there: the fork's enable makes no pointer,
-    // and its disable deletes nothing of the machine the other Mac runs (ADR-0260 point 6).
+    // its disable deletes nothing of the machine the other Mac runs, and both name that Mac. That Mac's own enable
+    // makes the pointer again, whatever older checkpoint of this one is there: the fork learns of it, and once that
+    // Mac parks it, moves it here (ADR-0260 point 6).
     @Test func aForkThatMissedTheForcedMoveNeitherMakesALostPointerAgainNorDeletesTheMachine() async throws {
         let a = Mac("Studio")
         let b = Mac("Air")
+        let (fake, id, roamingID) = try await Self.missedForcedMove(a, b)
+        let kept = fake.keys.filter { $0.contains("/machines/\(roamingID)/") && !$0.hasSuffix("/pointer.json") }
+        fake.delete(at: Self.pointerKey(roamingID))
+        #expect(a.record(roamingID)?.pointer?.mac == (try a.me), "this Mac read nothing since its own write")
+
+        let lost = RoamingProblem.pointerLost(store: "home", machine: "box", mac: "Air", sequence: 3)
+        #expect(await Self.problem { try await a.enable("box") } == lost)
+        let disabling = await Self.problem { try await a.machine(.disable(machine: "box", local: false)) }
+        #expect(disabling == lost)
+        #expect(ServiceError.roaming(lost).explanation.actions == [.delete(name: "box")])
+
+        #expect(Set(a.securityEvents) == [.pointerMissing])
+        #expect(fake.object(at: Self.pointerKey(roamingID)) == nil)
+        #expect(fake.keys.filter { $0.contains("/machines/\(roamingID)/") } == kept)
+        #expect(a.library.machine(id)?.configuration.roaming != nil)
+        #expect(try await b.enable("box").sequence == 4)
+        let movedAway = RoamingProblem.movedAway(store: "home", machine: "box", to: "Air")
+        #expect(await Self.problem { try await a.enable("box") } == movedAway)
+        await b.roaming.historiesEnded()
+        _ = try await b.park("box")
+        #expect(try await a.moveHere(roamingID).place == .thisMac)
+    }
+
+    // A checkpoint above this Mac's that it can't open and verify counts for nothing once the pointer is gone: anyone
+    // with the store's credential can put such an object there, or take away the key protectors that open one. The
+    // machine's Mac makes the pointer again, and the Mac that took the machine answers it as a rollback (ADR-0260
+    // point 6).
+    @Test func aCheckpointThisMacCantVerifyDoesntStopItsEnable() async throws {
+        let a = Mac("Studio")
+        let b = Mac("Air")
+        let (fake, _, roamingID) = try await Self.missedForcedMove(a, b)
+        fake.delete(at: Self.pointerKey(roamingID))
+        for key in fake.keys where key.contains("/machines/\(roamingID)/keys/") {
+            fake.delete(at: key)
+        }
+
+        let enabled = try await a.enable("box")
+
+        #expect(enabled.place == .thisMac && enabled.sequence == 2)
+        #expect(try Self.pointer(fake, roamingID).mac == (try a.me))
+        #expect(a.securityEvents.isEmpty)
+    }
+
+    // `b` took the machine from `a` with a forced move and sent checkpoint 3, which `a`, off meanwhile, never read.
+    static func missedForcedMove(_ a: Mac, _ b: Mac) async throws -> (FakeS3, VirtualMachineID, String) {
         let fake = try await Self.store(a, b)
         let id = Self.linux("box", on: a, chunks: [1])
         let roamingID = try await a.enable("box").roamingID
@@ -574,23 +621,7 @@ import Testing
         b.clock.advance(by: .seconds(121))
         #expect(try await b.checkpoint("box").sequence == 3)
         await b.roaming.historiesEnded()
-        let kept = fake.keys.filter { $0.contains("/machines/\(roamingID)/") && !$0.hasSuffix("/pointer.json") }
-        fake.delete(at: Self.pointerKey(roamingID))
-        #expect(a.record(roamingID)?.pointer?.mac == (try a.me), "this Mac read nothing since its own write")
-
-        #expect(await Self.problem { try await a.enable("box") } == .parked(machine: "box"))
-        let disabling = await Self.problem { try await a.machine(.disable(machine: "box", local: false)) }
-        #expect(disabling == .parked(machine: "box"))
-
-        #expect(fake.object(at: Self.pointerKey(roamingID)) == nil)
-        #expect(fake.keys.filter { $0.contains("/machines/\(roamingID)/") } == kept)
-        // A checkpoint that this Mac can't open may still be the other Mac's.
-        for key in fake.keys where key.contains("/machines/\(roamingID)/keys/") {
-            fake.delete(at: key)
-        }
-        #expect(await Self.problem { try await a.enable("box") } == .parked(machine: "box"))
-        #expect(fake.object(at: Self.pointerKey(roamingID)) == nil)
-        #expect(a.library.machine(id)?.configuration.roaming != nil)
+        return (fake, id, roamingID)
     }
 
     // Without the pointer, nothing tells the machine's Mac that the store's objects are its machine's alone: its

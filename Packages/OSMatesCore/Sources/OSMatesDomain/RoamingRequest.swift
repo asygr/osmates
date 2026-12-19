@@ -289,7 +289,7 @@ public struct RoamingStoreState: Codable, Hashable, Sendable {
 public struct RoamingSecurityEvent: Hashable, Sendable {
     public enum Kind: String, Codable, Hashable, Sendable, CaseIterable {
         case rosterUnverified, rosterDeleted, rosterReplaced, rosterRollback, rostersRestored
-        case pointerRollback, pointerUnverified, rollbackAnswered, forcedMove
+        case pointerRollback, pointerUnverified, pointerMissing, rollbackAnswered, forcedMove
     }
 
     public var store: String

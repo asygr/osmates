@@ -77,7 +77,7 @@ extension Roaming {
             // Only the Mac whose newest kept pointer is its own write naming it, or the one whose enable didn't end:
             // a copy of the bundle, or a fork that learned of a forced move, stays parked.
             case .missing where context.isMachinesMac || context.record.enabling:
-                try await checkLostPointer(in: context)
+                try await checkLostPointer(in: &context)
             case .missing:
                 throw ServiceError.roaming(.parked(machine: machine.name))
             case .accepted where roaming.mac == nil:
@@ -126,9 +126,10 @@ extension Roaming {
     }
 
     // A pointer gone from the store: a Mac that missed a forced move still keeps its own write as the newest pointer,
-    // and only another Mac's checkpoint above it says the machine went on there. One that another Mac of the store
-    // may have signed counts too when this Mac can't open it, as a newer build's.
-    private func checkLostPointer(in context: MachineContext) async throws {
+    // and only another Mac's checkpoint above it says the machine went on there. Only one this Mac opens and verifies
+    // counts, signed by a Mac of the store with an epoch's key: anyone with the store's credential can put any other
+    // object there. The newest such checkpoint names the Mac that has the machine, and a security event records it.
+    private func checkLostPointer(in context: inout MachineContext) async throws {
         let kept = context.record.pointer?.sequence ?? 0
         let chain = try context.session.chain()
         let others = Set(chain.newest.macs.map(\.device) + chain.removed.map(\.mac.device)).subtracting([context.me])
@@ -136,31 +137,41 @@ extension Roaming {
         for found in try await storeKeys(context) {
             keys[found.epoch] = MachineKey(found.key)
         }
+        var newest: (signer: String, sequence: UInt64)?
         let prefix = RoamingObjectKey.manifests(context.roamingID)
         for listed in try await list(prefix, in: context.session) {
             let digest = String(listed.key.dropFirst(prefix.count))
             guard let object = try await context.session.store.get(listed.key, limit: Self.largestManifest),
                 let claims = SealedManifest.claims(of: object.data, digest: digest), others.contains(claims.signer)
             else { continue }
+            let found: (manifest: RoamingManifest, signer: String)
             do {
-                let found = try await signedManifest(digest, vouched: false, keys: keys, in: context)
-                guard found.manifest.sequence > kept else { continue }
+                found = try await signedManifest(digest, vouched: false, keys: keys, in: context)
             } catch {
                 switch error {
                 case ServiceError.roaming(.storeUnavailable), ServiceError.roaming(.storeRefused),
                     is CancellationError:
                     throw error
-                // Not signed with the epoch's key, which this Mac holds: only the store's credential put it there.
-                case ServiceError.roaming(.objectUnverified)
-                where !claims.isNewer && claims.epoch.map({ keys[$0] != nil }) == true:
-                    continue
                 default:
-                    log("\(context.roamingID)'s checkpoint of another Mac doesn't open here: \(error)")
+                    log("\(listed.key) doesn't verify here, so it counts for nothing: \(error)")
+                    continue
                 }
             }
-            log("\(context.roamingID)'s pointer is gone, and a checkpoint of another Mac above it is there")
-            throw ServiceError.roaming(.parked(machine: context.name))
+            guard found.manifest.sequence > max(kept, newest?.sequence ?? 0) else { continue }
+            newest = (found.signer, found.manifest.sequence)
         }
+        guard let newest else { return }
+        note(
+            RoamingSecurityEvent(
+                store: context.store, kind: .pointerMissing, roster: chain.newest.number,
+                reason: "checkpoint \(newest.sequence) of \(newest.signer) is above this Mac's",
+                roamingID: context.roamingID, sequence: newest.sequence),
+            once: "lost \(context.roamingID) \(newest.sequence)", in: &context.session.state)
+        try save(context.session.state)
+        throw ServiceError.roaming(
+            .pointerLost(
+                store: context.store, machine: context.name, mac: macName(newest.signer, context),
+                sequence: newest.sequence))
     }
 
     private func ended(_ context: inout MachineContext) throws {
@@ -1123,9 +1134,9 @@ extension Roaming {
         let read = try await readPointer(&context)
         switch read {
         case .missing where context.record.enabling && context.record.pointer == nil:
-            try await checkLostPointer(in: context)
+            try await checkLostPointer(in: &context)
         case .missing:
-            try await checkLostPointer(in: context)
+            try await checkLostPointer(in: &context)
             throw ServiceError.roaming(
                 .storeDamaged(store: context.store, reason: "\(context.name)'s pointer is gone"))
         case .accepted(let pointer, _, _) where pointer.mac == context.me && context.record.pointer?.written == true:
