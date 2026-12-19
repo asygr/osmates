@@ -29,7 +29,7 @@ public struct MoveHereSheet: View {
                 font: .title2)
             content
             if let problem = model.problem {
-                ExplanationView(Explanation(problem), perform: perform)
+                ExplanationView(Explanation(problem), perform: performHere)
                     .accessibilityIdentifier("moveHere.problem")
             } else if let problem = model.library.roamingProblem {
                 ExplanationView(Explanation(problem), perform: perform)
@@ -158,6 +158,15 @@ public struct MoveHereSheet: View {
             }
         }
         .dialogForm()
+    }
+
+    // Take Here… of the sheet's own failure moves the chosen machine again, here, with its progress.
+    private func performHere(_ action: RecoveryAction) {
+        if case .moveHere = action {
+            Task { await model.moveHere(asking: ask) }
+        } else {
+            perform(action)
+        }
     }
 
     @ViewBuilder private var buttons: some View {

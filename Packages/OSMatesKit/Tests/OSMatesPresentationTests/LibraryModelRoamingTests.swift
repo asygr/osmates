@@ -148,6 +148,23 @@ extension LibraryModelTests {
         running.cancel()
     }
 
+    // Taken again after the second question: the move fails, and the library says so.
+    @Test func aPointerTakenTwiceFailsTheMove() async throws {
+        try await roamingMachine(.anotherMac)
+        let roaming = ScriptedRoamingService()
+        roaming.answer(.status(machine: "r1"), with: .machines([Self.away(.anotherMac, sequence: 9)]))
+        let taken = Explanation(problem: "dev is on Studio.", actions: [.moveHere(machine: "dev", force: true)])
+        let jobs = RoamJobs(ending: .failed, failure: taken)
+        let model = roamingModel(roaming, jobs: jobs)
+        let running = try await run(model)
+
+        await model.moveHere(try #require(item(model, "dev"))) { _ in true }
+
+        #expect(jobs.started.count == 2)
+        #expect(model.failure?.action == .moveHere && model.failure?.machine == "dev")
+        running.cancel()
+    }
+
     @Test func theAwayMachinesAreTheStoresOthers() async throws {
         let roaming = ScriptedRoamingService()
         let here = RoamingMachineStatus(store: "home", roamingID: "r0", machine: "win", place: .thisMac)

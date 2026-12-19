@@ -33,15 +33,15 @@ extension LibraryModel {
     }
 
     // A parked machine moves at once. One that another Mac has, or took from this copy, is read again first, so that
-    // the question names the pointer as it is; a pointer that changed between that read and the write asks once more.
-    // A machine whose roam job runs, from any surface, doesn't move.
+    // the question names the pointer as it is; a pointer that changed between that read and the write asks once more,
+    // and a second change is the move's failure. A machine whose roam job runs, from any surface, doesn't move.
     public func moveHere(
         _ status: RoamingMachineStatus, name: String?, volume: String?, of id: VirtualMachineID? = nil,
         asking: ForcedMoveQuestion
     ) async -> MoveHereOutcome {
         guard roamJob(roamingID: status.roamingID) == nil else { return .stopped }
         var known = status
-        for _ in 0..<2 {
+        for pass in 0..<2 {
             var force: RoamingPointer.Force?
             if known.place != .parked {
                 let fresh: RoamingMachineStatus
@@ -72,7 +72,7 @@ extension LibraryModel {
             case .succeeded: return .moved
             case .failed:
                 guard let failure = end?.failure else { return .stopped }
-                guard Self.isTakenMeanwhile(failure.explanation) else { return .failed(failure) }
+                guard pass == 0, Self.isTakenMeanwhile(failure.explanation) else { return .failed(failure) }
                 known.place = .anotherMac
             default: return .stopped
             }
