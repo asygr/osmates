@@ -974,6 +974,37 @@ import Testing
         #expect(first.records.all.first?.rosters.last == held, "this Mac keeps the rosters it verified")
     }
 
+    // A Mac behind a removal signs a replacement that still names the removed Mac. Once the person removes it there,
+    // as `rosterReplaced` says, the join with the recovery key takes the chain, whose older rosters still name it
+    // (ADR-0260 point 7).
+    @Test func aJoinTakesAReplacementOnceThePersonRemovesTheMacItKept() async throws {
+        let fake = FakeS3()
+        let first = Mac("Studio")
+        let secret = try await Self.made(fake, by: first)
+        let behind = Mac("Laptop")
+        try await Self.joined(behind, fake, approvedBy: first)
+        let removed = Mac("Mini")
+        try await Self.joined(removed, fake, approvedBy: first)
+        _ = try await behind.devices()
+        _ = try await first.remove(removed)
+        fake.delete(at: Self.key("rosters/4.json"))
+        let added = Mac("Air")
+        _ = try await added.add(fake)
+        _ = try await added.join()
+        #expect(try await behind.approve(added).roster == 4)
+        let replaced = ServiceError.roaming(.rosterReplaced(store: "home", number: 4))
+        #expect(try await first.devices().problem == replaced.explanation)
+        await #expect(throws: ServiceError.roaming(.rosterReadmits(store: "home", number: 4))) {
+            try await first.join(recoveryKey: secret)
+        }
+
+        #expect(try await behind.remove(removed).roster == 5)
+
+        guard case .joined(let joined) = try await first.join(recoveryKey: secret) else { throw Unexpected(.done) }
+        #expect(joined.roster == 5)
+        #expect(try await first.devices().problem == nil)
+    }
+
     // A store whose access key stopped working takes a new one, once it passes the probe and opens the store this Mac
     // pinned; a key that opens another store is refused, and the old one stays (ADR-0260 point 5).
     @Test func aStoreTakesANewAccessKeyOnlyForItself() async throws {

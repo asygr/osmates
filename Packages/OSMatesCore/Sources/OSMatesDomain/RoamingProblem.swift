@@ -38,7 +38,8 @@ public enum RoamingProblem: Error, Codable, Hashable, Sendable, CustomStringConv
     case rosterUnverified(store: String, number: UInt64, reason: String)
     // A roster at a number this Mac verified, with other bytes, that the roster before it signs.
     case rosterReplaced(store: String, number: UInt64)
-    // The rosters in place of this Mac's from `number` on name a Mac that this Mac's own removed there.
+    // The newest roster of the rosters in place of this Mac's from `number` on names a Mac that this Mac's own
+    // removed there, or one that Mac let in.
     case rosterReadmits(store: String, number: UInt64)
     // A roster in a format a newer build writes, which this one leaves in place.
     case rosterTooNew(store: String, number: UInt64)
@@ -165,9 +166,10 @@ public enum RoamingProblem: Error, Codable, Hashable, Sendable, CustomStringConv
                     + "on this Mac with its recovery key.", kind: .failed)
         case .rosterReadmits(let store, let number):
             Explanation(
-                problem: "The rosters of \(host: store) from \(number) on, in place of the ones this Mac verified, let "
-                    + "back in a Mac that this Mac removed.",
-                suggestion: "This Mac doesn't take them. Make a new store for the Macs you trust.", kind: .failed)
+                problem: "The newest roster of \(host: store), in place of the ones this Mac verified from \(number) "
+                    + "on, names a Mac that this Mac removed, or one that Mac let in.",
+                suggestion: "On a Mac of the store, remove those Macs, then join the store again on this Mac with its "
+                    + "recovery key.", kind: .failed)
         case .rosterTooNew(let store, let number):
             Explanation(
                 problem: "Roster \(number) of \(host: store) is in a format a newer OSMates writes.",

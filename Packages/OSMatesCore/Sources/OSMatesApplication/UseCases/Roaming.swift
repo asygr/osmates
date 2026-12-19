@@ -590,8 +590,8 @@ public actor Roaming: RoamingService {
     }
 
     // Joining again after a replaced roster takes the store's rosters from that one on only with the store's recovery
-    // key, as a new Mac's join with it does: the chain from roster 1 verifies and its newest names the key. Rosters
-    // that let back in a Mac this Mac's own removed from that one on are refused, whoever signed them. This Mac's
+    // key, as a new Mac's join with it does: the chain from roster 1 verifies and its newest names the key. A newest
+    // roster that lets back in a Mac this Mac's own removed from that one on is refused, whoever signed it. This Mac's
     // records of its machines stay (ADR-0260 point 7). The chain this Mac held, for its key protectors.
     private func rejoin(_ session: inout Session, from number: UInt64, recovery: RecoveryRecipient) async throws
         -> RosterChain
@@ -620,20 +620,27 @@ public actor Roaming: RoamingService {
         return held
     }
 
-    // A Mac `held` removed from `number` on comes back in `chain` by its keys, whatever its device ID: a roster from
-    // there names its device or a key it held, or carries its signature, as when it approves a Mac.
+    // A Mac `held` removed from `number` on is back in the newest roster of `chain`, whatever its device ID: it names
+    // its device or a key it held, or a Mac that it, or a Mac it let in, approved from there on. Older rosters may
+    // name it, since the person removes it there after `rosterReplaced`.
     static func readmits(_ chain: RosterChain, removedBy held: RosterChain, from number: UInt64) -> Bool {
         let removed = held.removed.filter { $0.roster >= number }.map(\.mac)
-        let devices = Set(removed.map(\.device))
-        let keys = Set(removed.flatMap { [$0.kid, $0.signerKID] })
         guard !removed.isEmpty else { return false }
-        return chain.rosters.contains { roster in
-            roster.number >= number
-                && (roster.signers.contains(where: keys.contains)
-                    || roster.macs.contains {
-                        devices.contains($0.device) || keys.contains($0.kid) || keys.contains($0.signerKID)
-                    })
+        let devices = Set(removed.map(\.device))
+        var keys = Set(removed.flatMap { [$0.kid, $0.signerKID] })
+        func isRemoved(_ mac: RoamingMac) -> Bool {
+            devices.contains(mac.device) || keys.contains(mac.kid) || keys.contains(mac.signerKID)
         }
+        for roster in chain.rosters where roster.number >= number {
+            guard let before = chain.roster(roster.number - 1) else { continue }
+            for mac in roster.macs where before.mac(mac.device) == nil {
+                let approver = mac.approvedBy.flatMap { before.mac($0) }
+                if isRemoved(mac) || approver.map(isRemoved) == true {
+                    keys.formUnion([mac.kid, mac.signerKID])
+                }
+            }
+        }
+        return chain.newest.macs.contains(where: isRemoved)
     }
 
     // A roster that names the new recovery recipient, signed by this Mac and the new key, and every key protector of
