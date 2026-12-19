@@ -822,6 +822,31 @@ import Testing
         #expect(second.securityEvents.isEmpty)
     }
 
+    // A replaced roster with the next one after it, which doesn't follow this Mac's: a listing finds the fork too, so
+    // the machines stop (ADR-0260 point 7).
+    @Test func aReplacedRosterWinsOverTheNextOneThatDoesntFollow() async throws {
+        let fake = FakeS3()
+        let first = Mac("Studio")
+        _ = try await Self.made(fake, by: first)
+        let second = Mac("Laptop")
+        try await Self.joined(second, fake, approvedBy: first)
+        let one = try #require(try Self.chain(fake).roster(1))
+        let fork = try Roster.sign(
+            Roster.Content(
+                store: one.store, number: 2, previous: one.sha256, recovery: one.recovery, macs: one.macs, names: [:]),
+            by: [try first.device.signingKey])
+        fake.put(fork.bytes, at: Self.key("rosters/2.json"))
+        let next = try Roster.sign(
+            Roster.Content(
+                store: one.store, number: 3, previous: fork.sha256, recovery: one.recovery, macs: one.macs, names: [:]),
+            by: [try first.device.signingKey])
+        fake.put(next.bytes, at: Self.key("rosters/3.json"))
+
+        let listed = try await second.devices()
+
+        #expect(listed.problem == ServiceError.roaming(.rosterReplaced(store: "home", number: 2)).explanation)
+    }
+
     // A replaced roster with a later one listed is a fork, not a deletion, so it stops the machines too (ADR-0260
     // point 7).
     @Test func aReplacedRosterWinsOverALaterOneListed() async throws {

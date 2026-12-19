@@ -780,10 +780,12 @@ public actor Roaming: RoamingService {
                 note(
                     .init(store: name, kind: .rosterUnverified, roster: next, reason: reason),
                     once: "unverified \(next) \(Self.digest(ofRoster: found.data))", in: &state)
-                guard forChange else { return .rosterUnverified(store: name, number: next, reason: reason) }
-                if let problem = try await checkHeld(chain, state: &state, store: store, forChange: true) {
+                // A replaced roster is a fork, whatever doesn't follow it.
+                if let problem = try await checkHeld(chain, state: &state, store: store, forChange: forChange) {
                     return problem
                 }
+                heldChecked = true
+                guard forChange else { return .rosterUnverified(store: name, number: next, reason: reason) }
                 // Another Mac's roster created since the read is read again, not deleted.
                 guard try await deleteRoster(key, read: found, store: store, name: name) else {
                     attempts += 1

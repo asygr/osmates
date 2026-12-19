@@ -347,7 +347,7 @@ date: 2026-12-17
      - A listing that holds the missing number itself is another Mac's create between the read and the listing: the
        Mac reads it again.
      - The newest roster this Mac holds is read again first, so a replaced one is `rosterReplaced` whatever is listed
-       after it.
+       after it, and whatever stands next to it that doesn't follow this Mac's.
      - A later object counts as the store's roster only when it names this store and its own number and a Mac or the
        recovery key of the newest roster this Mac holds signed it, read leniently as a newer build's would be. A Mac
        an earlier roster removed and a recovery key one replaced sign nothing after it. Anything else
