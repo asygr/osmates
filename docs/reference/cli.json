@@ -14134,6 +14134,25 @@
                 },
                 "shouldDisplay": true,
                 "valueName": "store"
+              },
+              {
+                "abstract": "The roster whose key `osmates status` offered: the key is used only while it is the newest's.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "roster"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "roster"
+                },
+                "shouldDisplay": true,
+                "valueName": "roster"
               }
             ],
             "commandName": "use",
