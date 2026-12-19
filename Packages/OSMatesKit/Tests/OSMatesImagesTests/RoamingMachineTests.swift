@@ -667,12 +667,14 @@ import Testing
         #expect(fake.keys.contains { $0.hasSuffix("/pointer.json") }, "the machine stays in the store")
     }
 
-    // A Mac that joins again after a replaced roster takes the store's rosters, and goes on with the machines it has
-    // (ADR-0260 point 7).
+    // A Mac that joins again with the store's recovery key after a replaced roster takes the store's rosters, and goes
+    // on with the machines it has (ADR-0260 point 7).
     @Test func aMacThatJoinsAgainAfterAReplacedRosterKeepsItsMachines() async throws {
         let a = Mac("Studio")
         let b = Mac("Air")
-        let fake = try await Self.store(a, b)
+        let fake = FakeS3()
+        let secret = try await RoamingTests.made(fake, by: a)
+        try await RoamingTests.joined(b, fake, approvedBy: a)
         let id = Self.linux("box", on: b, chunks: [1])
         let roamingID = try await b.enable("box").roamingID
         await b.roaming.historiesEnded()
@@ -687,7 +689,7 @@ import Testing
         let replaced = RoamingProblem.rosterReplaced(store: "home", number: 2)
         #expect(await Self.problem { try await b.checkpoint("box") } == replaced)
 
-        _ = try await b.join()
+        _ = try await b.join(recoveryKey: secret)
 
         b.library.change(id) { $0.disks["disk.img"] = Self.disk([2]) }
         #expect(try await b.checkpoint("box").sequence == 2)

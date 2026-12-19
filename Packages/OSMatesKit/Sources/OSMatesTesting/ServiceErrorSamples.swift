@@ -417,6 +417,7 @@ public enum ServiceErrorSamples {
                 .roaming(.rosterMissing(store: "home", number: 4)),
                 .roaming(.rosterUnverified(store: "home", number: 5, reason: "no Mac of roster 4 signed it")),
                 .roaming(.rosterReplaced(store: "home", number: 4)),
+                .roaming(.rosterReadmits(store: "home", number: 4)),
                 .roaming(.rosterTooNew(store: "home", number: 5)),
                 .roaming(
                     .objectUnverified(

@@ -202,6 +202,9 @@ extension RoamCommand {
                 Without --recovery-key, this Mac leaves its request in the store, and a Mac of the store approves it \
                 with `osmates roam devices approve` once both show the same fingerprints. The recovery key, read from \
                 standard input or typed at the terminal, joins at once.
+
+                After a roster was replaced, only --recovery-key joins again: it takes the store's rosters when their \
+                newest names the key and they let back in no Mac that this Mac removed.
                 """)
 
         @Argument(help: "The store, as `osmates roam store add` named it.")

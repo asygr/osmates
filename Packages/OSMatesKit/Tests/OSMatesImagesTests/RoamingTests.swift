@@ -814,6 +814,45 @@ import Testing
         #expect(listed.problem == ServiceError.roaming(.rosterReplaced(store: "home", number: 2)).explanation)
     }
 
+    // A removed Mac whose access key still works signs a roster in place of its removal. A plain join takes nothing
+    // after it; the store's recovery key takes rosters only when their newest names it, and never ones that let the
+    // removed Mac back in (ADR-0260 point 7).
+    @Test func aRemovedMacsRosterInPlaceOfItsRemovalIsNeverJoined() async throws {
+        let fake = FakeS3()
+        let first = Mac("Studio")
+        let secret = try await Self.made(fake, by: first)
+        let second = Mac("Laptop")
+        try await Self.joined(second, fake, approvedBy: first)
+        let two = try Self.chain(fake).newest
+        _ = try await first.remove(second)
+        let held = try #require(fake.object(at: Self.key("rosters/3.json")))
+        let keepsIt = try Roster.sign(
+            Roster.Content(
+                store: two.store, number: 3, previous: two.sha256, recovery: two.recovery, macs: two.macs, names: [:]),
+            by: [try second.device.signingKey])
+        fake.put(keepsIt.bytes, at: Self.key("rosters/3.json"))
+        let replaced = ServiceError.roaming(.rosterReplaced(store: "home", number: 3))
+        #expect(try await first.devices().problem == replaced.explanation)
+
+        await #expect(throws: replaced) { try await first.join() }
+        await #expect(throws: ServiceError.roaming(.rosterReadmits(store: "home", number: 3))) {
+            try await first.join(recoveryKey: secret)
+        }
+        let other = RecoveryKey(RecoveryKey.makeSecret())
+        let ownKey = try Roster.sign(
+            Roster.Content(
+                store: two.store, number: 3, previous: two.sha256, recovery: RecoveryRecipient(try #require(other)),
+                macs: two.macs, names: [:]),
+            by: [try second.device.signingKey, try #require(other).signingKey])
+        fake.put(ownKey.bytes, at: Self.key("rosters/3.json"))
+        await #expect(throws: ServiceError.roaming(.recoveryKeyInvalid(store: "home"))) {
+            try await first.join(recoveryKey: secret)
+        }
+
+        #expect(first.records.all.first?.rosters.last == held, "this Mac keeps the rosters it verified")
+        #expect(try await first.devices().problem == replaced.explanation)
+    }
+
     // A store whose access key stopped working takes a new one, once it passes the probe and opens the store this Mac
     // pinned; a key that opens another store is refused, and the old one stays (ADR-0260 point 5).
     @Test func aStoreTakesANewAccessKeyOnlyForItself() async throws {

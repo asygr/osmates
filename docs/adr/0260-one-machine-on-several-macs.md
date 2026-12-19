@@ -364,8 +364,13 @@ date: 2026-12-17
      deletes it, after which the next change goes on. A roster that verifies at a number this Mac already holds,
      with another digest, means a roster was deleted and replaced: that is `rosterReplaced`, an alert and a security
      event. Nothing after it is deleted, and this Mac changes nothing in the store until the person, having compared
-     the store's Macs on each, runs `roam join <store>` on it: the join takes the store's rosters from the replaced
-     one on, as a new Mac's join pins them, and keeps this Mac's records of its machines.
+     the store's Macs on each, runs `roam join <store> --recovery-key` on it. A join without the recovery key refuses
+     with `rosterReplaced`: a Mac of the roster before, a removed one whose access key still works included, can sign
+     the replacement, and nothing else tells this Mac which chain is the person's. The join checks the store's chain
+     from roster 1, as a new Mac's join with the recovery key does, and takes it only when its newest roster names
+     the key's recipient and names no Mac that this Mac's own rosters removed from the replaced one on, which is
+     `rosterReadmits`. It keeps this Mac's records of its machines, whose pointers and key protectors are verified
+     again against the new chain at each read.
    - **Machines go on** under the chain this Mac verified while a roster after it doesn't verify, or one after it or
      the newest one is gone: a checkpoint, a park or a move is signed for, and checked against, the rosters this Mac
      holds. A newer
@@ -922,7 +927,8 @@ date: 2026-12-17
     - **Macs:** `roam devices [--store <store>] [--json]`, with the store's fingerprint,
       `roam devices approve <id> [--store <store>] [--fingerprint <digits>]`, which asks unless given the fingerprint
       the person read on the asking Mac, `roam devices remove <id> [--store <store>] [--yes]`,
-      which first asks that the Mac's access key be deleted at the provider, and `roam join <store> [--recovery-key]`.
+      which first asks that the Mac's access key be deleted at the provider, and `roam join <store> [--recovery-key]`,
+      which after `rosterReplaced` joins only with `--recovery-key` (point 7).
       `--store` names the store when the Mac has more than one.
     - **Every edition:** `osmates recovery-key create [--replace] [--store <store>]`, which needs `--replace` when the
       Mac has a recovery key of its own or osmatesd can't tell, and always with `--store`, since a store has one,
@@ -980,7 +986,8 @@ date: 2026-12-17
     - **The machine's Mac:** `onAnotherMac(mac:since:)`, `movedAway`, `parked`, `writeUnresolved`, `rollbackRefused`
       and `manifestTooNew`.
     - **Macs and keys:** `deviceNotApproved`, `rosterRollback`, `rosterMissing`, `rosterUnverified`, `rosterReplaced`,
-      `rosterTooNew`, `objectUnverified`, `keyProtectorTooNew`, `notARecipient` and `recoveryKeyInvalid`.
+      `rosterReadmits`, `rosterTooNew`, `objectUnverified`, `keyProtectorTooNew`, `notARecipient` and
+      `recoveryKeyInvalid`.
     - **Kept:** `ServiceError.machineIdentifierInUse` for an identifier the library holds (point 8).
     - In every edition, outside `roaming`: `tpmKeyUnavailable`, `tpmStateMissing`, `tpmChoiceRequired` for a clone
       of a machine with a TPM that names neither choice, and `recoveryKeyRefused` for a recovery key that opens neither

@@ -509,7 +509,12 @@ public actor Roaming: RoamingService {
         try await editions.require(.machineRoaming, .add)
         var session = try await open(name)
         if case .rosterReplaced(_, let number)? = try await refresh(&session, forChange: false) {
-            try await rejoin(&session, from: number)
+            guard let recovery = recoveryKey.flatMap(RecoveryKey.init) else {
+                throw ServiceError.roaming(
+                    recoveryKey == nil
+                        ? .rosterReplaced(store: name, number: number) : .recoveryKeyInvalid(store: name))
+            }
+            try await rejoin(&session, from: number, recovery: RecoveryRecipient(recovery))
         }
         if let recoveryKey {
             guard let recovery = RecoveryKey(recoveryKey) else {
@@ -570,17 +575,32 @@ public actor Roaming: RoamingService {
             storeFingerprint: chain.fingerprint)
     }
 
-    // Joining again after a replaced roster takes the store's rosters from that one on, as a new Mac's join pins
-    // them, once the person compared the store's Macs. This Mac's records of its machines stay (ADR-0260 point 7).
-    private func rejoin(_ session: inout Session, from number: UInt64) async throws {
+    // Joining again after a replaced roster takes the store's rosters from that one on only with the store's recovery
+    // key, as a new Mac's join with it does: the chain from roster 1 verifies and its newest names the key. Rosters
+    // that let back in a Mac this Mac's own removed from that one on are refused, whoever signed them. This Mac's
+    // records of its machines stay (ADR-0260 point 7).
+    private func rejoin(_ session: inout Session, from number: UInt64, recovery: RecoveryRecipient) async throws {
         let name = session.state.name
         guard number > 1 else {
             throw ServiceError.roaming(.storeDamaged(store: name, reason: "another roster 1 took this store's place"))
         }
-        session.state.rosters = Array(session.state.rosters.prefix(Int(number - 1)))
+        let held = try session.chain()
+        let kept = Array(session.state.rosters.prefix(Int(number - 1)))
+        var chain = try checked(name, RoamingObjectKey.roster(1)) { () throws(JOSE.Problem) in
+            try RosterChain(bytes: kept)
+        }
+        var state = session.state
+        state.noted = []
+        if let problem = try await follow(&chain, state: &state, store: session.store, forChange: false) {
+            throw ServiceError.roaming(problem)
+        }
+        guard chain.newest.recovery == recovery else { throw ServiceError.roaming(.recoveryKeyInvalid(store: name)) }
+        guard !held.removed.contains(where: { $0.roster >= number && chain.newest.mac($0.mac.device) != nil }) else {
+            throw ServiceError.roaming(.rosterReadmits(store: name, number: number))
+        }
+        session.state.rosters = chain.rosters.map(\.bytes)
         session.state.noted = []
         try save(session.state)
-        _ = try await refresh(&session, forChange: false)
     }
 
     // A roster that names the new recovery recipient, signed by this Mac and the new key, and every key protector of
