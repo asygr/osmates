@@ -171,8 +171,10 @@ public struct MoveHereSheet: View {
 
     @ViewBuilder private var buttons: some View {
         if model.running != nil {
+            // There is nothing to stop until osmatesd started the job.
             Button(String(localized: "Stop", bundle: .module)) { Task { await model.stop() } }
                 .buttonStyle(.glass)
+                .disabled(model.job == nil)
                 .help(String(localized: "Stop; the machine stays where it is", bundle: .module))
                 .accessibilityIdentifier("moveHere.stop")
             Button(String(localized: "Close", bundle: .module)) { dismiss() }
