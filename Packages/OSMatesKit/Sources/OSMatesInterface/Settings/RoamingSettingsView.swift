@@ -12,8 +12,8 @@ public struct RoamingSettingsView: View {
     @Environment(\.openURL) private var openURL
     @Environment(SettingsNavigation.self) private var navigation: SettingsNavigation?
     @Environment(\.openWindow) private var openWindow
-    @State private var isAdding = false
     @Environment(SoftwareUpdater.self) private var updater: SoftwareUpdater?
+    @State private var adding: AddStoreModel?
     @State private var approving: Approval?
     @State private var keySheet: StoreKeySheet.Purpose?
     @State private var replacingAccessKey: String?
@@ -60,8 +60,8 @@ public struct RoamingSettingsView: View {
         .formStyle(.grouped)
         .task { await model.reload() }
         .onDisappear { model.close() }
-        .sheet(isPresented: $isAdding) {
-            AddStoreSheet(model: AddStoreModel(settings: model))
+        .sheet(item: $adding) {
+            AddStoreSheet(model: $0)
                 .environment(model)
         }
         .sheet(item: $approving) { approval in
@@ -155,7 +155,7 @@ public struct RoamingSettingsView: View {
                     "Add an S3 bucket as a store. A machine then moves to any Mac of the store, one Mac at a time.",
                     bundle: .module)
             } actions: {
-                Button(String(localized: "Add Store…", bundle: .module)) { isAdding = true }
+                Button(String(localized: "Add Store…", bundle: .module)) { adding = AddStoreModel(settings: model) }
                     .buttonStyle(.glassProminent)
                     .controlSize(.extraLarge)
                     .disabled(requirement != nil)
@@ -359,7 +359,7 @@ public struct RoamingSettingsView: View {
     private var addStore: some View {
         Section {
             ButtonRow(alignment: .trailing) {
-                Button(String(localized: "Add Store…", bundle: .module)) { isAdding = true }
+                Button(String(localized: "Add Store…", bundle: .module)) { adding = AddStoreModel(settings: model) }
                     .disabled(requirement != nil)
                     .accessibilityIdentifier("settings.roaming.addStore")
             }

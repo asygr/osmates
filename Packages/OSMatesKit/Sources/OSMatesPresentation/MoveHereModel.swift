@@ -7,7 +7,7 @@ import OSMatesDomain
 // (ADR-0260 point 23).
 @MainActor
 @Observable
-public final class MoveHereModel {
+public final class MoveHereModel: Identifiable {
     public let library: LibraryModel
     public var selection: String? {
         didSet {

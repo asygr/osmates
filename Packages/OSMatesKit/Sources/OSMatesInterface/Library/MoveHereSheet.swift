@@ -5,8 +5,7 @@ import SwiftUI
 // File > Move Machine Here…: the machines of this Mac's stores that aren't here, by store. A machine another Mac has
 // moves after the forced move's question, and can download ahead first (ADR-0260 points 11 and 23).
 public struct MoveHereSheet: View {
-    // The first model stays for the sheet's life, as the library's view draws again.
-    @State private var model: MoveHereModel
+    @Bindable private var model: MoveHereModel
     private let ask: LibraryModel.ForcedMoveQuestion
     private let perform: (RecoveryAction) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -16,7 +15,7 @@ public struct MoveHereSheet: View {
         model: MoveHereModel, ask: @escaping LibraryModel.ForcedMoveQuestion,
         perform: @escaping (RecoveryAction) -> Void
     ) {
-        _model = State(initialValue: model)
+        self.model = model
         self.ask = ask
         self.perform = perform
     }

@@ -20,9 +20,8 @@ struct LibraryRoamingPresentations: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sheet(isPresented: Bindable(requests).showsMoveHereSheet) {
-                MoveHereSheet(
-                    model: MoveHereModel(library: model), ask: { await Confirmation.forcedMove($0) }, perform: perform)
+            .sheet(item: Bindable(requests).moveHereSheet) { sheet in
+                MoveHereSheet(model: sheet, ask: { await Confirmation.forcedMove($0) }, perform: perform)
             }
             .sheet(
                 isPresented: Binding(get: { offer != nil }, set: { if !$0 { offer = nil } }),

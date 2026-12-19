@@ -7,7 +7,7 @@ import SwiftUI
 // shown before it's sent, or this Mac's request to join a store that has Macs (ADR-0260 points 5, 7 and 15).
 struct AddStoreSheet: View {
     @Environment(RoamingSettingsModel.self) private var settings
-    @State private var model: AddStoreModel
+    @Bindable var model: AddStoreModel
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(SettingsNavigation.self) private var navigation: SettingsNavigation?
@@ -15,10 +15,6 @@ struct AddStoreSheet: View {
     @Environment(SoftwareUpdater.self) private var updater: SoftwareUpdater?
     @FocusState private var isNameFocused: Bool
     @State private var keySheet: StoreKeySheet.Purpose?
-
-    init(model: AddStoreModel) {
-        _model = State(initialValue: model)
-    }
 
     var body: some View {
         SheetPage(width: SheetWidth.narrow) {

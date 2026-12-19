@@ -1,3 +1,4 @@
+import AppKit
 import OSMatesApplication
 import OSMatesContracts
 import OSMatesDomain
@@ -148,7 +149,7 @@ struct LibraryView: View {
             \.library,
             LibraryFocus(
                 model: model, navigation: navigation, handlers: handlers, newMachine: newMachine, open: chooseFile,
-                moveHere: { requests.showsMoveHereSheet = true })
+                moveHere: moveHere)
         )
         .focusedSceneValue(\.sidebarVisibility, $columns)
         .onOpenURL { open($0) }
@@ -363,6 +364,16 @@ struct LibraryView: View {
 
     private func newMachine() {
         showsCreator = true
+    }
+
+    // File > Move Machine Here… again brings the open sheet forward, with the move it runs.
+    private func moveHere() {
+        guard requests.moveHereSheet == nil else {
+            NSApp.windows.first { $0.identifier?.rawValue == OSMatesApp.libraryWindow }?.frontmostSheet
+                .makeKeyAndOrderFront(nil)
+            return
+        }
+        requests.moveHereSheet = MoveHereModel(library: model)
     }
 
     // File > Open…, which also takes another app's machine, as Import Machine… did (ADR-0117, ADR-0122).

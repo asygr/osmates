@@ -8,7 +8,7 @@ import Observation
 // The secret and the key leave the model when the sheet closes.
 @MainActor
 @Observable
-public final class AddStoreModel {
+public final class AddStoreModel: Identifiable {
     public enum Step: Equatable, Sendable {
         case store
         case needsRecoveryKey(RoamingStoreSummary)
