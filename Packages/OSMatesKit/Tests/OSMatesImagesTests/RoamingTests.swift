@@ -940,34 +940,41 @@ import Testing
         #expect(try await first.devices().problem == replaced.explanation)
     }
 
-    // A removed Mac comes back under a new device ID, with its old keys or new ones it approves: the store's recovery
-    // key takes no chain that names a key of a Mac this Mac removed there, or that one of its keys signed (ADR-0260
-    // point 7).
+    // A removed Mac comes back under a new device ID through a Mac of the store that someone with its credential
+    // controls: with its old keys, which that Mac approves, or with new ones the removed Mac approves. The store's
+    // recovery key takes no chain whose newest roster names a key of a Mac this Mac removed there, or a Mac that one
+    // approved (ADR-0260 point 7).
     @Test func aRemovedMacUnderANewDeviceIDIsNeverJoined() async throws {
         let fake = FakeS3()
         let first = Mac("Studio")
         let secret = try await Self.made(fake, by: first)
         let second = Mac("Laptop")
         try await Self.joined(second, fake, approvedBy: first)
-        let two = try Self.chain(fake).newest
+        let accomplice = Mac("Mini")
+        try await Self.joined(accomplice, fake, approvedBy: first)
+        let three = try Self.chain(fake).newest
         _ = try await first.remove(second)
-        let held = try #require(fake.object(at: Self.key("rosters/3.json")))
-        let removed = try #require(two.mac(try second.device.deviceID.hexText))
-        let stays = two.macs.filter { $0.device != removed.device }
+        let held = try #require(fake.object(at: Self.key("rosters/4.json")))
+        let removed = try #require(three.mac(try second.device.deviceID.hexText))
+        let stays = three.macs.filter { $0.device != removed.device }
         let sameKeys = RoamingMac(
             device: RoamingIDs.make(), keyKind: removed.keyKind, agreementKey: removed.agreementKey,
-            signingKey: removed.signingKey, approvedBy: removed.device)
+            signingKey: removed.signingKey, approvedBy: try accomplice.device.deviceID.hexText)
         let newKeys = RoamingMac(try Mac("Spare").device, approvedBy: removed.device)
+        let comebacks: [(RoamingMac, [any JOSESigningKey])] = [
+            (sameKeys, [try accomplice.device.signingKey]),
+            (newKeys, [try accomplice.device.signingKey, try second.device.signingKey]),
+        ]
 
-        for comeback in [sameKeys, newKeys] {
+        for (comeback, signers) in comebacks {
             let back = try Roster.sign(
                 Roster.Content(
-                    store: two.store, number: 3, previous: two.sha256, recovery: two.recovery, macs: stays + [comeback],
-                    names: [:], removed: RoamingRemoval(device: removed.device, machines: [])),
-                by: [try second.device.signingKey])
-            fake.put(back.bytes, at: Self.key("rosters/3.json"))
+                    store: three.store, number: 4, previous: three.sha256, recovery: three.recovery,
+                    macs: stays + [comeback], names: [:], removed: RoamingRemoval(device: removed.device, machines: [])),
+                by: signers)
+            fake.put(back.bytes, at: Self.key("rosters/4.json"))
 
-            await #expect(throws: ServiceError.roaming(.rosterReadmits(store: "home", number: 3))) {
+            await #expect(throws: ServiceError.roaming(.rosterReadmits(store: "home", number: 4))) {
                 try await first.join(recoveryKey: secret)
             }
         }
