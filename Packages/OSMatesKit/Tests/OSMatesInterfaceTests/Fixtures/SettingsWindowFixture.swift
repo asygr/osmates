@@ -17,6 +17,7 @@ struct SettingsWindowFixture {
     let account: AccountModel
     let agents: AgentAppsFixtures
     let remote: RemoteFixtures
+    let roaming = RoamingFixtures()
     let updates = SettingsFixtures.Updates(channel: nil)
     let privacy: SettingsFixtures.Privacy
 
@@ -49,6 +50,7 @@ struct SettingsWindowFixture {
         .environment(remote.settings)
         .environment(remote.pairing)
         .environment(remote.nearbyMacs)
+        .environment(roaming.settings)
         .environment(updates.updater)
         .environment(privacy.model)
     }

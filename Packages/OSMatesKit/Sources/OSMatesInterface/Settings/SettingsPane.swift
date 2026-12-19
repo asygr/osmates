@@ -3,7 +3,7 @@ import Foundation
 public enum SettingsPane: String, SettingsIndexPane {
     public static let storageKey = "SettingsPane"
 
-    case general, account, agents, commandLine, remote, storage, updates, privacy
+    case general, account, agents, commandLine, remote, roaming, storage, updates, privacy
 
     public var title: String {
         switch self {
@@ -12,6 +12,7 @@ public enum SettingsPane: String, SettingsIndexPane {
         case .agents: String(localized: "Agents", bundle: .module)
         case .commandLine: String(localized: "Command Line", bundle: .module)
         case .remote: String(localized: "Remote", bundle: .module)
+        case .roaming: String(localized: "Roaming", bundle: .module)
         case .storage: String(localized: "Storage", bundle: .module)
         case .updates: String(localized: "Updates", bundle: .module)
         case .privacy: String(localized: "Privacy", bundle: .module)
@@ -25,6 +26,7 @@ public enum SettingsPane: String, SettingsIndexPane {
         case .agents: "person.badge.key"
         case .commandLine: "terminal"
         case .remote: "network"
+        case .roaming: "arrow.left.arrow.right"
         case .storage: "internaldrive"
         case .updates: "arrow.down.circle"
         case .privacy: "hand.raised"

@@ -8,6 +8,7 @@ public enum SettingsItem: String, SettingsIndexEntry {
     case agentApps
     case commandLineLink, commandLinePath, sshByName, sshQualifiedNames
     case remoteThisMac, remoteThisNetwork, pairedMacs, tailnetBrowser, cloudClients, remoteTokens
+    case roamingStores, roamingMacs, checkpointAtShutdown
     case backUpMachines, downloadedImages
     case version, automaticChecks, automaticDownloads, betaVersions, newerRelease, checkNow
     case crashReports, usageStatistics, sentReports
@@ -19,6 +20,7 @@ public enum SettingsItem: String, SettingsIndexEntry {
         case .agentApps: .agents
         case .commandLineLink, .commandLinePath, .sshByName, .sshQualifiedNames: .commandLine
         case .remoteThisMac, .remoteThisNetwork, .pairedMacs, .tailnetBrowser, .cloudClients, .remoteTokens: .remote
+        case .roamingStores, .roamingMacs, .checkpointAtShutdown: .roaming
         case .backUpMachines, .downloadedImages: .storage
         case .version, .automaticChecks, .automaticDownloads, .betaVersions, .newerRelease, .checkNow: .updates
         case .crashReports, .usageStatistics, .sentReports: .privacy
@@ -28,12 +30,13 @@ public enum SettingsItem: String, SettingsIndexEntry {
     public var kind: SettingsEntryKind {
         switch self {
         case .menuBarExtra, .quitChoice, .commandLineLink, .commandLinePath, .sshByName, .backUpMachines, .version,
-            .automaticChecks, .automaticDownloads, .betaVersions, .crashReports, .usageStatistics:
+            .automaticChecks, .automaticDownloads, .betaVersions, .crashReports, .usageStatistics,
+            .checkpointAtShutdown:
             .row
         case .recoveryKey, .backgroundService, .edition, .signIn, .coverage, .editionFeatures, .agentApps,
             .sshQualifiedNames,
             .remoteThisMac, .remoteThisNetwork, .pairedMacs, .tailnetBrowser, .cloudClients, .remoteTokens,
-            .downloadedImages, .newerRelease, .checkNow, .sentReports:
+            .downloadedImages, .newerRelease, .checkNow, .sentReports, .roamingStores, .roamingMacs:
             .section
         }
     }
@@ -61,6 +64,10 @@ public enum SettingsItem: String, SettingsIndexEntry {
         case .tailnetBrowser: LocalizedStringResource("Let browsers in your tailnet sign in", bundle: Self.bundle)
         case .cloudClients: LocalizedStringResource("Let cloud clients connect", bundle: Self.bundle)
         case .remoteTokens: LocalizedStringResource("Tokens", bundle: Self.bundle)
+        case .roamingStores: LocalizedStringResource("Stores", bundle: Self.bundle)
+        case .roamingMacs: LocalizedStringResource("Macs of a store", bundle: Self.bundle)
+        case .checkpointAtShutdown:
+            LocalizedStringResource("Checkpoint when the machine shuts down", bundle: Self.bundle)
         case .backUpMachines: LocalizedStringResource("Back up machines with Time Machine", bundle: Self.bundle)
         case .downloadedImages: LocalizedStringResource("Downloaded Images", bundle: Self.bundle)
         case .version: LocalizedStringResource("Version", bundle: Self.bundle)
@@ -225,6 +232,30 @@ public enum SettingsItem: String, SettingsIndexEntry {
                 LocalizedStringResource("new token", bundle: Self.bundle),
                 LocalizedStringResource("revoke", bundle: Self.bundle),
                 LocalizedStringResource("Authorization", bundle: Self.bundle),
+            ]
+        case .roamingStores:
+            [
+                LocalizedStringResource("S3", bundle: Self.bundle),
+                LocalizedStringResource("bucket", bundle: Self.bundle),
+                LocalizedStringResource("provider", bundle: Self.bundle),
+                LocalizedStringResource("fingerprint", bundle: Self.bundle),
+                LocalizedStringResource("access key", bundle: Self.bundle),
+                LocalizedStringResource("recovery key", bundle: Self.bundle),
+                LocalizedStringResource("move", bundle: Self.bundle),
+            ]
+        case .roamingMacs:
+            [
+                LocalizedStringResource("approve", bundle: Self.bundle),
+                LocalizedStringResource("join", bundle: Self.bundle),
+                LocalizedStringResource("requests", bundle: Self.bundle),
+                LocalizedStringResource("remove", bundle: Self.bundle),
+                LocalizedStringResource("roster", bundle: Self.bundle),
+            ]
+        case .checkpointAtShutdown:
+            [
+                LocalizedStringResource("checkpoint", bundle: Self.bundle),
+                LocalizedStringResource("shut down", bundle: Self.bundle),
+                LocalizedStringResource("send", bundle: Self.bundle),
             ]
         case .backUpMachines:
             [

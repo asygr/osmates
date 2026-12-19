@@ -92,6 +92,19 @@ struct SettingsIndexTests {
         try await expectIndexed(.remote, states)
     }
 
+    @Test func roaming() async throws {
+        var states: [AnyView] = []
+        for fixture in [
+            RoamingFixtures(stores: [try RoamingFixtures.summary("home")], requests: [RoamingFixtures.request]),
+            RoamingFixtures(stores: [try RoamingFixtures.summary("home"), try RoamingFixtures.summary("lab")]),
+            RoamingFixtures(stores: [try RoamingFixtures.summary("lab", joined: false, requested: true)]),
+        ] {
+            await fixture.settings.reload()
+            states.append(AnyView(fixture.pane()))
+        }
+        try await expectIndexed(.roaming, states)
+    }
+
     @Test func storage() async throws {
         try await expectIndexed(
             .storage,

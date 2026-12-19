@@ -1,0 +1,397 @@
+import OSMatesApplication
+import OSMatesDomain
+import OSMatesPresentation
+import SwiftUI
+
+// This Mac's stores with their tiers and fingerprints, the approved Macs and the requests to join with their keys, and
+// the checkpoint at shutdown (ADR-0260 point 23). Adding a store, joining and approving need Pro; testing, removing
+// and the toggle never do (point 20).
+public struct RoamingSettingsView: View {
+    @Environment(RoamingSettingsModel.self) private var model
+    @Environment(AccountModel.self) private var account: AccountModel?
+    @Environment(\.openURL) private var openURL
+    @Environment(SettingsNavigation.self) private var navigation: SettingsNavigation?
+    @Environment(\.openWindow) private var openWindow
+    @State private var isAdding = false
+    @State private var approving: Approval?
+    @State private var keySheet: StoreKeySheet.Purpose?
+    @State private var replacingAccessKey: String?
+    @State private var removingMac: Approval?
+    @State private var removingStore: String?
+
+    struct Approval: Identifiable {
+        let store: String
+        let device: RoamingDevice
+        let storeFingerprint: DeviceFingerprint
+
+        var id: String { store + "/" + device.device }
+    }
+
+    public init() {}
+
+    public var body: some View {
+        Form {
+            if let problem = model.problem {
+                Section {
+                    ExplanationView(RoamingRecovery.explanation(problem), perform: perform)
+                        .accessibilityIdentifier("settings.roaming.problem")
+                    Button(String(localized: "Try Again", bundle: .module)) { Task { await model.reload() } }
+                }
+            }
+            if let stores = model.stores {
+                if stores.isEmpty {
+                    empty
+                } else {
+                    ForEach(Array(stores.enumerated()), id: \.element.id) { index, store in
+                        storeSection(store, isFirst: index == 0)
+                    }
+                    addStore
+                    checkpointAtShutdown
+                }
+            } else if model.problem == nil {
+                WaitingLine(String(localized: "Reading your stores…", bundle: .module))
+            }
+        }
+        .formStyle(.grouped)
+        .task { await model.reload() }
+        .onDisappear { model.close() }
+        .sheet(isPresented: $isAdding) {
+            AddStoreSheet(model: AddStoreModel(settings: model))
+                .environment(model)
+        }
+        .sheet(item: $approving) { approval in
+            ApproveMacSheet(approval: approval)
+                .environment(model)
+        }
+        .sheet(item: $keySheet) { purpose in
+            StoreKeySheet(purpose: purpose)
+                .environment(model)
+        }
+        .sheet(item: Binding(get: { replacingAccessKey.map(StoreName.init) }, set: { replacingAccessKey = $0?.id })) {
+            AccessKeySheet(store: $0.id)
+                .environment(model)
+        }
+        .confirmationDialog(
+            Text("Remove “\(removingMac.map(Self.name) ?? "")” from “\(removingMac?.store ?? "")”?", bundle: .module),
+            isPresented: Binding(get: { removingMac != nil }, set: { if !$0 { removingMac = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button(role: .destructive) {
+                if let removal = removingMac {
+                    Task { await model.remove(removal.device, from: removal.store) }
+                }
+            } label: {
+                Text("Remove", bundle: .module)
+            }
+        } message: {
+            Text(
+                "Delete its access key at your storage provider first. With it, a removed Mac can still read and delete the store’s objects.",
+                bundle: .module)
+        }
+        .confirmationDialog(
+            Text("Remove “\(removingStore ?? "")” from this Mac?", bundle: .module),
+            isPresented: Binding(get: { removingStore != nil }, set: { if !$0 { removingStore = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button(role: .destructive) {
+                if let store = removingStore {
+                    Task { await model.removeStore(store) }
+                }
+            } label: {
+                Text("Remove", bundle: .module)
+            }
+        } message: {
+            Text("Its objects stay at the provider, and its other Macs keep using it.", bundle: .module)
+        }
+        .alert(
+            isPresented: Binding(get: { model.failure != nil }, set: { if !$0 { model.failure = nil } }),
+            error: model.failure.map {
+                RecoverableFailure(
+                    title: RoamingWords.failure($0), error: $0.error, performing: RoamingRecovery.performed)
+            }
+        ) { failure in
+            Button(role: .cancel) {
+            } label: {
+                Text("OK", bundle: .module)
+            }
+            .keyboardShortcut(.defaultAction)
+            ForEach(failure.actions, id: \.self) { action in
+                Button(action.title()) { perform(action) }
+            }
+        } message: { failure in
+            Text(verbatim: failure.recoverySuggestion ?? "")
+        }
+        .alert(
+            Text("Some machines keep their recovery key", bundle: .module),
+            isPresented: Binding(get: { !model.notResealed.isEmpty }, set: { if !$0 { model.notResealed = [] } })
+        ) {
+            Button(role: .cancel) {
+            } label: {
+                Text("OK", bundle: .module)
+            }
+        } message: {
+            Text(
+                "The TPM key of \(model.notResealed.formatted(.list(type: .and))) keeps the recovery key it had: this Mac couldn’t open or write it.",
+                bundle: .module)
+        }
+    }
+
+    private var requirement: EditionRequirement? {
+        account?.requirement(for: .machineRoaming, isOn: false)
+    }
+
+    private func perform(_ action: RecoveryAction) {
+        RoamingRecovery.perform(action, openURL: openURL, settings: navigation, openWindow: openWindow)
+    }
+
+    private var empty: some View {
+        Section {
+            ContentUnavailableView {
+                Label(
+                    String(localized: "Move Machines Between Your Macs", bundle: .module),
+                    systemImage: SettingsPane.roaming.symbolName)
+            } description: {
+                Text(
+                    "Add an S3 bucket as a store. A machine then moves to any Mac of the store, one Mac at a time.",
+                    bundle: .module)
+            } actions: {
+                Button(String(localized: "Add Store…", bundle: .module)) { isAdding = true }
+                    .buttonStyle(.glassProminent)
+                    .controlSize(.extraLarge)
+                    .disabled(requirement != nil)
+                    .accessibilityIdentifier("settings.roaming.addStore")
+                if let requirement {
+                    EditionRequirementView(requirement, identifier: "settings.roaming")
+                }
+            }
+        }
+        .settingsItem(.roamingStores)
+    }
+
+    @ViewBuilder private func storeSection(_ store: RoamingSettingsModel.Store, isFirst: Bool) -> some View {
+        let summary = store.summary
+        let section = Section {
+            ReadableRow(Text("Provider", bundle: .module)) {
+                Text(verbatim: RoamingWords.tier(summary.tier, tested: true))
+            }
+            LabeledContent {
+                Text(verbatim: RoamingWords.location(summary.location))
+                    .monospaced()
+                    .foregroundStyle(.primary)
+                    .textSelection(.enabled)
+            } label: {
+                Text("Location", bundle: .module)
+                Text(verbatim: summary.location.endpoint.absoluteString)
+                    .foregroundStyle(.primary)
+            }
+            if let fingerprint = summary.fingerprint {
+                fingerprintRow(fingerprint)
+            }
+            if let request = store.request, !summary.joined {
+                waiting(request, in: summary.name)
+            }
+            if let problem = store.problem.map({ RoamingRecovery.explanation($0) }) ?? store.devices?.problem {
+                ExplanationView(problem, perform: perform)
+                    .accessibilityIdentifier("settings.roaming.\(summary.name).problem")
+            }
+            if model.passed == summary.name {
+                Label {
+                    Text(
+                        "“\(summary.name)” passed: it refuses a second create of one object, and isn’t public.",
+                        bundle: .module)
+                } icon: {
+                    Image(systemName: "checkmark.circle.fill")
+                        .symbolRenderingMode(.multicolor)
+                        .accessibilityHidden(true)
+                }
+                .accessibilityIdentifier("settings.roaming.\(summary.name).passed")
+            }
+            ButtonRow(alignment: .trailing) {
+                Button(String(localized: "Test Store", bundle: .module)) { Task { await model.test(summary.name) } }
+                    .accessibilityLabel(Text("Test “\(summary.name)”", bundle: .module))
+                    .accessibilityIdentifier("settings.roaming.\(summary.name).test")
+                Button(String(localized: "Replace Access Key…", bundle: .module)) { replacingAccessKey = summary.name }
+                    .accessibilityLabel(Text("Replace the access key of “\(summary.name)”…", bundle: .module))
+                if summary.joined {
+                    Button(String(localized: "Replace Recovery Key…", bundle: .module)) {
+                        keySheet = .replace(store: summary.name)
+                    }
+                    .accessibilityLabel(Text("Replace the recovery key of “\(summary.name)”…", bundle: .module))
+                }
+                Button(String(localized: "Remove Store…", bundle: .module)) { removingStore = summary.name }
+                    .accessibilityLabel(Text("Remove “\(summary.name)”…", bundle: .module))
+                    .accessibilityIdentifier("settings.roaming.\(summary.name).remove")
+            }
+        } header: {
+            Text(verbatim: summary.name)
+        }
+        if isFirst {
+            section.settingsItem(.roamingStores)
+        } else {
+            section.settingsItem(member: .roamingStores)
+        }
+        if let devices = store.devices {
+            let macs = Section {
+                macs(devices)
+            } header: {
+                Text("Macs of “\(summary.name)”", bundle: .module)
+            }
+            if isFirst {
+                macs.settingsItem(.roamingMacs)
+            } else {
+                macs.settingsItem(member: .roamingMacs)
+            }
+        }
+    }
+
+    private func fingerprintRow(_ fingerprint: DeviceFingerprint) -> some View {
+        LabeledContent {
+            Text(verbatim: fingerprint.short)
+                .monospaced()
+                .foregroundStyle(.primary)
+                .textSelection(.enabled)
+                .accessibilityValue(Text(verbatim: RoamingWords.spelled(fingerprint)))
+        } label: {
+            Text("Fingerprint", bundle: .module)
+            Text("Each Mac of the store shows the same.", bundle: .module)
+                .foregroundStyle(.primary)
+        }
+    }
+
+    @ViewBuilder private func macs(_ devices: RoamingDevices) -> some View {
+        ForEach(devices.macs, id: \.device) { mac in
+            LabeledContent {
+                if mac.device != devices.thisMac {
+                    Button(String(localized: "Remove…", bundle: .module)) {
+                        removingMac = Approval(store: devices.store, device: mac, storeFingerprint: devices.fingerprint)
+                    }
+                    .accessibilityLabel(Text(verbatim: RemoteWords.remove(Self.name(mac))))
+                }
+            } label: {
+                Text(verbatim: Self.name(mac))
+                Text(
+                    verbatim: mac.device == devices.thisMac
+                        ? String(localized: "\(RemoteWords.key(mac.fingerprint)), this Mac", bundle: .module)
+                        : RemoteWords.key(mac.fingerprint)
+                )
+                .foregroundStyle(.primary)
+            }
+            .accessibilityIdentifier("settings.roaming.\(devices.store).mac.\(mac.device)")
+        }
+        ForEach(devices.requests, id: \.device) { request in
+            LabeledContent {
+                Button(String(localized: "Approve…", bundle: .module)) {
+                    approving = Approval(store: devices.store, device: request, storeFingerprint: devices.fingerprint)
+                }
+                .disabled(requirement != nil)
+                .accessibilityLabel(Text("Approve “\(Self.name(request))”…", bundle: .module))
+                .accessibilityIdentifier("settings.roaming.\(devices.store).approve.\(request.device)")
+            } label: {
+                Text("Asks to Join: \(Self.name(request))", bundle: .module)
+                Text(verbatim: RemoteWords.key(request.fingerprint))
+                    .foregroundStyle(.primary)
+            }
+        }
+        if !devices.requests.isEmpty, let requirement {
+            EditionRequirementView(requirement, identifier: "settings.roaming.\(devices.store)")
+        }
+    }
+
+    @ViewBuilder private func waiting(_ request: RoamingSettingsModel.JoinRequest, in store: String) -> some View {
+        LabeledContent {
+            EmptyView()
+        } label: {
+            Text("Waiting for Approval", bundle: .module)
+            Text(
+                "On a Mac of the store, approve this Mac. Both show this Mac’s key \(request.thisMac.fingerprint.short) and the store’s \(request.storeFingerprint.short).",
+                bundle: .module)
+        }
+        .accessibilityIdentifier("settings.roaming.\(store).waiting")
+        ButtonRow(alignment: .trailing) {
+            Button(String(localized: "Check Again", bundle: .module)) { Task { await model.checkJoin(store) } }
+            Button(String(localized: "Join with Recovery Key…", bundle: .module)) { keySheet = .join(store: store) }
+                .disabled(requirement != nil)
+        }
+    }
+
+    private var addStore: some View {
+        Section {
+            ButtonRow(alignment: .trailing) {
+                Button(String(localized: "Add Store…", bundle: .module)) { isAdding = true }
+                    .disabled(requirement != nil)
+                    .accessibilityIdentifier("settings.roaming.addStore")
+            }
+            if let requirement {
+                EditionRequirementView(requirement, identifier: "settings.roaming")
+            }
+        }
+    }
+
+    private var checkpointAtShutdown: some View {
+        Section {
+            Toggle(
+                isOn: Binding(
+                    get: { model.checkpointsAtShutdown ?? false },
+                    set: { on in Task { await model.setCheckpointsAtShutdown(on) } })
+            ) {
+                Text(SettingsItem.checkpointAtShutdown.title)
+                Text(
+                    "When a roaming machine shuts down on this Mac, OSMates sends what changed to its store. Another Mac can then take it from there.",
+                    bundle: .module
+                )
+                .foregroundStyle(.primary)
+            }
+            .disabled(model.checkpointsAtShutdown == nil)
+            .accessibilityIdentifier("settings.roaming.checkpointAtShutdown")
+            .settingsItem(.checkpointAtShutdown)
+        }
+    }
+
+    static func name(_ device: RoamingDevice) -> String {
+        device.name ?? String(localized: "Unknown Mac", bundle: .module)
+    }
+
+    static func name(_ approval: Approval) -> String {
+        name(approval.device)
+    }
+
+    private struct StoreName: Identifiable {
+        let id: String
+    }
+}
+
+// The words Settings > Roaming and its sheets share.
+enum RoamingWords {
+    static func tier(_ tier: RoamingTier, tested: Bool) -> String {
+        switch (tier.kind, tier.provider) {
+        case (.documented, let provider?):
+            String(localized: "\(provider.title), which documents conditional writes", bundle: .module)
+        default:
+            tested
+                ? String(localized: "A store that passed the test", bundle: .module)
+                : String(localized: "OSMates tests its writes before it keeps the store.", bundle: .module)
+        }
+    }
+
+    static func location(_ location: RoamingStoreLocation) -> String {
+        location.prefix.isEmpty ? location.bucket : "\(location.bucket)/\(location.prefix)"
+    }
+
+    // Four groups that VoiceOver spells one character at a time.
+    static func spelled(_ fingerprint: DeviceFingerprint) -> String {
+        fingerprint.short.split(separator: " ").map { $0.map(String.init).joined(separator: " ") }
+            .joined(separator: ", ")
+    }
+
+    static func failure(_ failure: RoamingSettingsModel.Failure) -> String {
+        let store = failure.store ?? ""
+        return switch failure.action {
+        case .test: String(localized: "“\(store)” didn’t pass the test", bundle: .module)
+        case .approve: String(localized: "The Mac could not be approved", bundle: .module)
+        case .removeMac: String(localized: "The Mac could not be removed", bundle: .module)
+        case .removeStore: String(localized: "“\(store)” could not be removed", bundle: .module)
+        case .checkJoin: String(localized: "This Mac’s request could not be read", bundle: .module)
+        case .checkpointAtShutdown: String(localized: "Roaming could not change", bundle: .module)
+        }
+    }
+}

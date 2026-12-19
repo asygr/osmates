@@ -60,6 +60,7 @@ struct OSMatesApp: App {
     @State private var commandLine: CommandLineModel
     @State private var reports: ReportsModel
     @State private var remote: RemoteSettingsModel
+    @State private var roaming: RoamingSettingsModel
     @State private var pairing: PairingModel
     @State private var nearbyMacs = NearbyMacsModel(nearby: BonjourNearbyMacs())
     @State private var remoteMacs: RemoteMacsModel
@@ -181,6 +182,8 @@ struct OSMatesApp: App {
         _reports = State(initialValue: reports)
         _remote = State(
             initialValue: RemoteSettingsModel(service: service, devices: service, passkeys: service, cloud: service))
+        _roaming = State(
+            initialValue: RoamingSettingsModel(service: service, status: { (try? await service.status())?.roaming }))
         // A cloud client waits for the person's approval here, in a window of its own (ADR-0194).
         let cloudConsents = CloudConsentsModel(
             service: service,
@@ -590,6 +593,7 @@ struct OSMatesApp: App {
                 .environment(commandLine)
                 .environment(reports)
                 .environment(remote)
+                .environment(roaming)
                 .environment(pairing)
                 .environment(nearbyMacs)
                 .environment(agentApps)

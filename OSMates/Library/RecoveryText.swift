@@ -33,6 +33,8 @@ enum LibraryActions {
         switch action {
         case .accountSettings:
             settings.show(.account, with: openWindow)
+        case .roamingSettings:
+            settings.show(.roaming, with: openWindow)
         case .checkForUpdates:
             OSMatesApp.updater.checkForUpdates()
         case .delete:

@@ -12,7 +12,7 @@ import Testing
     @Test func thePanesAreInTheirOrderAndAGoneOneOpensGeneral() {
         #expect(
             SettingsPane.allCases.map(\.title) == [
-                "General", "Account", "Agents", "Command Line", "Remote", "Storage", "Updates", "Privacy",
+                "General", "Account", "Agents", "Command Line", "Remote", "Roaming", "Storage", "Updates", "Privacy",
             ])
         #expect(SettingsPane(rawValue: "license") == nil)
         #expect(SettingsPane(stored: "license") == .general)
