@@ -19,12 +19,13 @@ extension LibraryModelTests {
     }
 
     // `dev` roams here through "home", or waits in it as `place` says.
-    func roamingMachine(_ place: RoamingMachineStatus.Place) async throws {
+    func roamingMachine(_ place: RoamingMachineStatus.Place, problem: Explanation? = nil) async throws {
         var machine = try await machine("dev")
         machine.roaming = MachineRoaming(store: "home", roamingID: "r1", mac: "me")
         try await store.update(machine)
         await supervisor.followRoaming(
-            with: KeptPlace(RoamingMachineStatus(store: "home", roamingID: "r1", machine: "dev", place: place)))
+            with: KeptPlace(
+                RoamingMachineStatus(store: "home", roamingID: "r1", machine: "dev", place: place, problem: problem)))
     }
 
     static func away(_ place: RoamingMachineStatus.Place, sequence: UInt64? = 4) -> RoamingMachineStatus {
@@ -239,6 +240,21 @@ extension LibraryModelTests {
         if case .stopped = outcome {} else { Issue.record("a second move started: \(outcome)") }
         await sheet.stop()
         await move.value
+        running.cancel()
+    }
+
+    // What osmatesd knows is wrong with the pointer reaches the Overview, with Roaming Settings… to fix it.
+    @Test func theOverviewSaysThePointersProblem() async throws {
+        let refused = ServiceError.roaming(.rollbackRefused(store: "home", machine: "dev", held: 4, found: 2))
+        try await roamingMachine(.thisMac, problem: refused.explanation)
+        let model = roamingModel(ScriptedRoamingService(), jobs: RoamJobs())
+        let running = try await run(model)
+
+        let entry = try #require(item(model, "dev"))
+        let facts = MachineOverviewFacts(
+            entry: entry, ssh: MachineOverviewFacts.SSH(command: "ssh dev", hostName: "dev", byName: true))
+
+        #expect(facts.roamingProblem?.actions == [.roamingSettings(store: "home")])
         running.cancel()
     }
 

@@ -62,6 +62,11 @@ public struct MachineOverviewFacts: Hashable, Sendable {
         return entry.configuration?.workspace?.outstanding
     }
 
+    // What osmatesd knows is wrong with a roaming machine's pointer, with its next step (ADR-0260 point 23).
+    public var roamingProblem: Explanation? {
+        entry.configuration?.roamingStatus?.problem
+    }
+
     // The library's own actions of a failure, as buttons beside it (ADR-0104).
     public var failure: Explanation? {
         guard var failure = entry.failure else { return nil }

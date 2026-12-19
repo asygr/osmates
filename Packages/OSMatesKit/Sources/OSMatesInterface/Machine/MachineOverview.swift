@@ -309,8 +309,8 @@ struct MachineNotices: View {
                     text: words.text, identifier: identifier)
             }
         }
-        if let problem = status.problem {
-            ExplanationView(problem)
+        if let problem = facts.roamingProblem {
+            ExplanationView(problem) { overview.recover($0, facts.entry) }
                 .accessibilityIdentifier("overview.roaming.problem")
         }
     }

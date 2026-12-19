@@ -1093,6 +1093,11 @@ extension Roaming {
                 }
             }
         }
+        // Each read replaces the last one's: a machine it no longer lists has no problem left.
+        readProblems = [:]
+        for status in all where status.problem != nil {
+            readProblems[status.roamingID] = status
+        }
         guard let machine else { return all }
         let named = all.filter { $0.machine == machine || $0.roamingID == machine }
         guard !named.isEmpty else { throw ServiceError.invalidInput("No store of this Mac holds \(machine).") }

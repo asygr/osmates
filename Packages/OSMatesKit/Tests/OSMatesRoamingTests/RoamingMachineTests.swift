@@ -3,6 +3,7 @@ import Foundation
 import OSMatesApplication
 import OSMatesDomain
 import OSMatesTesting
+import Synchronization
 import Testing
 
 @testable import OSMatesImages
@@ -134,6 +135,32 @@ import Testing
         #expect(moved.place == .thisMac && moved.machine == "box")
         let here = try #require(try await a.status().first { $0.roamingID == roamingID })
         #expect(here.machine == "box" && here.storedName == nil, "the library's name, not read from the store")
+    }
+
+    // The library's row and Overview take what osmatesd's last read of the pointer found, until a read finds nothing
+    // wrong (ADR-0260 point 23).
+    @Test func theKeptStatusCarriesTheLastReadsProblem() async throws {
+        let a = Mac("Studio")
+        let fake = try await Self.store(a)
+        let id = Self.linux("box", on: a, chunks: [1])
+        let roamingID = try await a.enable("box").roamingID
+        let key = Self.pointerKey(roamingID)
+        let pointer = try #require(fake.object(at: key))
+        let machine = try #require(a.library.machine(id)?.configuration)
+
+        fake.put(Data("{}".utf8), at: key)
+        _ = try await a.status()
+
+        let unverified = try #require(await a.roaming.kept(machine))
+        #expect(unverified.unverified?.sequence == 1 && unverified.problem != nil)
+        fake.delete(at: key)
+        _ = try await a.status()
+        let gone = try #require(await a.roaming.kept(machine))
+        #expect(gone.problem?.problem.description.contains("pointer is gone") == true && gone.unverified == nil)
+        fake.put(pointer, at: key)
+        _ = try await a.status()
+        let read = try #require(await a.roaming.kept(machine))
+        #expect(read.problem == nil && read.unverified == nil)
     }
 
     @Test func twoMacsRacingAMoveHereLeaveOneWithTheMachine() async throws {
@@ -676,6 +703,33 @@ import Testing
         let configuration = try #require(a.library.machine(id)?.configuration)
         let start = await Self.problem { try await a.roaming.allowStart(configuration) }
         #expect(start == .writeUnresolved(store: "home", machine: "box"))
+        let kept = await a.roaming.kept(configuration)
+        #expect(kept?.problem == ServiceError.roaming(.writeUnresolved(store: "home", machine: "box")).explanation)
+    }
+
+    // A write whose request is still under way has its answer to come, and the listing says no problem.
+    @Test func aWriteUnderWayIsntUnresolved() async throws {
+        let a = Mac("Studio")
+        let fake = try await Self.store(a)
+        let id = Self.linux("box", on: a, chunks: [1])
+        let roamingID = try await a.enable("box").roamingID
+        await a.roaming.historiesEnded()
+        let configuration = try #require(a.library.machine(id)?.configuration)
+        let sent = Mutex(false)
+        let answer = DispatchSemaphore(value: 0)
+        fake.before("PUT", at: Self.pointerKey(roamingID)) {
+            sent.withLock { $0 = true }
+            _ = answer.wait(timeout: .now() + 10)
+        }
+
+        let checkpoint = Task { try await a.checkpoint("box") }
+        try await RoamingLibraryTests.eventually { sent.withLock { $0 } }
+        let writing = await a.roaming.kept(configuration)
+        answer.signal()
+        _ = try await checkpoint.value
+
+        #expect(a.record(roamingID)?.unresolved.isEmpty == true)
+        #expect(writing != nil && writing?.problem == nil)
     }
 
     @Test func aDeletedPointerIsStoreDamagedAndEnableMakesItAgainAboveTheHighest() async throws {
