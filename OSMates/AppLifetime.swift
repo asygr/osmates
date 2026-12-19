@@ -76,6 +76,7 @@ final class AppLifetime {
         showWaitingQuestion()
         registration.refresh()
         Task { await library.appBecameActive() }
+        Task { await library.refreshRoaming() }
         Task { await update.check() }
         Task { await commandLine.refresh() }
     }

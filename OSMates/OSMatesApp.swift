@@ -98,7 +98,7 @@ struct OSMatesApp: App {
                 askForAttention: { _ = NSApp.requestUserAttention(.informationalRequest) }),
             hostLocale: SystemHostLocale(), macAccountPolicy: SystemMacAccountPolicy(),
             importSources: BookmarkedImportSources(), discChoice: HostDiscImages.chosen,
-            organizationImages: service, registryLogins: Self.registryLogins)
+            organizationImages: service, registryLogins: Self.registryLogins, roaming: service)
         library.rowWords = LibraryWords.rowWords
         library.asksToNotify = { await notifications.authorization.ask() }
         _library = State(initialValue: library)

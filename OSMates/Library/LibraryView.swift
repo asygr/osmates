@@ -416,6 +416,11 @@ struct LibraryView: View {
         case .removeTemplate: String(localized: "\(name) could not become a machine again")
         case .rename: String(localized: "\(name) could not be renamed")
         case .isolate: String(localized: "\(name) could not be fully isolated")
+        case .checkpoint: String(localized: "\(name) could not take a checkpoint")
+        case .park: String(localized: "\(name) could not be parked")
+        case .moveHere: String(localized: "\(name) could not move here")
+        case .prefetch: String(localized: "\(name) could not be downloaded ahead")
+        case .readRoaming: String(localized: "Your stores could not be read")
         }
     }
 }

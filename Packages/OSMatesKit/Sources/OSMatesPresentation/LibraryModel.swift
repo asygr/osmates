@@ -74,6 +74,8 @@ public final class LibraryModel {
         case rename
         // What a machine reaches cut, a part that stayed on said with why (ADR-0243).
         case isolate
+        // A roaming machine's jobs, and a read of where the machines of this Mac's stores are (ADR-0260 point 23).
+        case checkpoint, park, moveHere, prefetch, readRoaming
     }
 
     // The room a compaction needs, once the disk is counted, what the old blocks keep when snapshots or clones share
@@ -127,7 +129,7 @@ public final class LibraryModel {
         }
     }
 
-    public private(set) var items: [LibraryEntry] = []
+    public internal(set) var items: [LibraryEntry] = []
     public private(set) var templates: [MachineTemplate] = []
     public private(set) var status: ServiceStatus?
     public private(set) var thumbnails: [VirtualMachineID: MachineThumbnail] = [:]
@@ -205,10 +207,10 @@ public final class LibraryModel {
     public private(set) var selectedSSHAddress: IPv4Address?
 
     private let service: any VirtualMachineService
-    private let jobs: any JobService
+    let jobs: any JobService
     private let reconnections: AsyncStream<Void>
     private let ssh: SSHSetup
-    private let timing: Timing
+    let timing: Timing
     private let activation: AppActivation
     private let hostLocale: (any HostLocaleSource)?
     private let macAccountPolicy: (any MacAccountPolicy)?
@@ -252,6 +254,15 @@ public final class LibraryModel {
     private var exports: [VirtualMachineID: LibraryEntry.Export] = [:]
     private var followedMoves: Set<JobID> = []
     private var movesStartedHere: Set<JobID> = []
+    // Roam jobs, by machine where the library has it and by roamingID for a move here (ADR-0260 point 23).
+    var roams: [VirtualMachineID: LibraryEntry.RoamJob] = [:]
+    public internal(set) var arrivals: [String: LibraryEntry.RoamJob] = [:]
+    var followedRoams: Set<JobID> = []
+    // The machines of this Mac's stores, as osmatesd last read them, and why the last read failed.
+    public internal(set) var roamingMachines: [RoamingMachineStatus]?
+    public internal(set) var roamingProblem: (any Error)?
+    @ObservationIgnored var roamingRead: ContinuousClock.Instant?
+    let roaming: (any RoamingService)?
     // The volumes osmatesd lists, attached or not.
     public private(set) var volumes: [MachineVolume] = []
     // The machines whose disc changes from here now, and the check of a chosen file before it is sent (ADR-0152).
@@ -271,8 +282,10 @@ public final class LibraryModel {
         macAccountPolicy: (any MacAccountPolicy)? = nil,
         importSources: (any ImportSources)? = nil,
         discChoice: @escaping @Sendable (URL) throws -> URL = { $0 },
-        organizationImages: (any OrganizationImageService)? = nil, registryLogins: MachineCreatorModel.Logins? = nil
+        organizationImages: (any OrganizationImageService)? = nil, registryLogins: MachineCreatorModel.Logins? = nil,
+        roaming: (any RoamingService)? = nil
     ) {
+        self.roaming = roaming
         self.discChoice = discChoice
         self.organizationImages = organizationImages
         self.registryLogins = registryLogins
@@ -472,6 +485,7 @@ public final class LibraryModel {
             isLoaded = true
             refreshSSHSetup()
             askMicrophones()
+            Task { await refreshRoaming(now: true) }
             return true
         } catch ServiceError.otherBuild(let identity) {
             otherBuild = identity
@@ -504,6 +518,10 @@ public final class LibraryModel {
                 followMove(listed.job, of: item.id)
             }
             item.move = moves[item.id]
+            if let listed = item.roam, !followedRoams.contains(listed.job) {
+                followRoam(listed.job, kind: nil, of: item.id, roamingID: nil, report: nil)
+            }
+            item.roam = roams[item.id]
             item.export = exports[item.id]
             item.network = guestNetworks[item.id]
             item.microphone = microphones[item.id]
@@ -670,7 +688,7 @@ public final class LibraryModel {
 
     // A newer request replaces an older one, whose answer could show the guest as it was. An answer that does not
     // come keeps what shows.
-    private func refreshSelectedInfo(includingSpace: Bool = true) {
+    func refreshSelectedInfo(includingSpace: Bool = true) {
         infoRequest?.cancel()
         infoRequestCountsSpace = false
         guard isShown, let item = selectedItem, !item.isCreation else { return }

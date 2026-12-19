@@ -11,7 +11,8 @@ struct SharedWordsTests {
     @Test func actionsThatAskEndInAnEllipsis() {
         let asking: Set<MachineAction> = [
             .forceStop, .undoAgentSession, .takeSnapshot, .openSettings, .isolate, .insertDisc, .compactDisk,
-            .exportDisk, .moveToVolume, .stopCreating, .delete, .newFromTemplate, .updateMacOS, .rename,
+            .exportDisk, .moveToVolume, .stopCreating, .delete, .newFromTemplate, .updateMacOS, .rename, .park,
+            .moveHere,
         ]
         for action in MachineAction.allCases {
             #expect(action.title.hasSuffix("…") == asking.contains(action), "\(action)")

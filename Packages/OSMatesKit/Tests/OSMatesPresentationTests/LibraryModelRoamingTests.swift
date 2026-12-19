@@ -1,0 +1,208 @@
+import Foundation
+import OSMatesApplication
+import OSMatesDomain
+import OSMatesExpectations
+import OSMatesPresentation
+import OSMatesTesting
+import Synchronization
+import Testing
+
+// A roaming machine's checkpoint, park and move here from the library: jobs followed to their end, a forced move only
+// after the person's yes with the pointer read again, and a failure reported for a job started here (ADR-0260 point 23).
+extension LibraryModelTests {
+    func roamingModel(_ roaming: ScriptedRoamingService, jobs: RoamJobs) -> LibraryModel {
+        let model = LibraryModel(
+            service: service, jobs: jobs, reconnections: reconnections, ssh: ssh.setup(), timing: Self.modelTiming,
+            activation: activation.activation, roaming: roaming)
+        model.isShown = true
+        return model
+    }
+
+    // `dev` roams here through "home", or waits in it as `place` says.
+    func roamingMachine(_ place: RoamingMachineStatus.Place) async throws {
+        var machine = try await machine("dev")
+        machine.roaming = MachineRoaming(store: "home", roamingID: "r1", mac: "me")
+        try await store.update(machine)
+        await supervisor.followRoaming(
+            with: KeptPlace(RoamingMachineStatus(store: "home", roamingID: "r1", machine: "dev", place: place)))
+    }
+
+    static func away(_ place: RoamingMachineStatus.Place, sequence: UInt64? = 4) -> RoamingMachineStatus {
+        RoamingMachineStatus(
+            store: "home", roamingID: "r1", machine: "dev", place: place, mac: "ab12", macName: "Studio",
+            sequence: sequence, checkpointAt: .now)
+    }
+
+    @Test func aCheckpointRunsAsAJobAndItsRowClearsAtTheEnd() async throws {
+        try await roamingMachine(.thisMac)
+        let jobs = RoamJobs()
+        let model = roamingModel(ScriptedRoamingService(), jobs: jobs)
+        let running = try await run(model)
+        let entry = try #require(item(model, "dev"))
+        #expect(entry.actions.allows(.checkpoint) && entry.actions.refusal(of: .makeTemplate) == .roams)
+
+        await model.checkpoint(entry)
+
+        #expect(jobs.started == [.roam(.checkpoint(machine: "dev"))])
+        #expect(item(model, "dev")?.roam == nil && model.failure == nil)
+        running.cancel()
+    }
+
+    @Test func aFailedParkIsReported() async throws {
+        try await roamingMachine(.thisMac)
+        let jobs = RoamJobs(ending: .failed)
+        let model = roamingModel(ScriptedRoamingService(), jobs: jobs)
+        let running = try await run(model)
+
+        await model.park(try #require(item(model, "dev")))
+
+        #expect(model.failure?.action == .park && model.failure?.machine == "dev")
+        running.cancel()
+    }
+
+    @Test func aParkedMachineMovesHereWithoutAQuestion() async throws {
+        try await roamingMachine(.parked)
+        let jobs = RoamJobs()
+        let model = roamingModel(ScriptedRoamingService(), jobs: jobs)
+        let running = try await run(model)
+        let entry = try #require(item(model, "dev"))
+        #expect(entry.status.phase == .away(.parked) && !entry.actions.allows(.start))
+
+        await model.moveHere(entry) { _ in Issue.record("no question for a parked machine"); return false }
+
+        #expect(jobs.started == [.roam(.moveHere(machine: "r1", name: nil, volume: nil, force: nil))])
+        running.cancel()
+    }
+
+    // The question names the pointer as a fresh read gives it, and the force carries that Mac and sequence.
+    @Test func oneOnAnotherMacMovesOnlyAfterTheQuestion() async throws {
+        try await roamingMachine(.anotherMac)
+        let roaming = ScriptedRoamingService()
+        roaming.answer(.status(machine: "r1"), with: .machines([Self.away(.anotherMac, sequence: 7)]))
+        let jobs = RoamJobs()
+        let model = roamingModel(roaming, jobs: jobs)
+        let running = try await run(model)
+        let entry = try #require(item(model, "dev"))
+
+        await model.moveHere(entry) { _ in false }
+        #expect(jobs.started.isEmpty)
+
+        let asked = Mutex<[UInt64?]>([])
+        await model.moveHere(entry) { status in
+            asked.withLock { $0.append(status.sequence) }
+            return true
+        }
+        let force = RoamingPointer.Force(mac: "ab12", sequence: 7)
+        #expect(asked.withLock { $0 } == [7])
+        #expect(jobs.started == [.roam(.moveHere(machine: "r1", name: nil, volume: nil, force: force))])
+        running.cancel()
+    }
+
+    // osmatesd's `onAnotherMac`: another Mac wrote the pointer between the read and the write.
+    @Test func aPointerTakenMeanwhileAsksAgainWithItsNewSequence() async throws {
+        try await roamingMachine(.parked)
+        let roaming = ScriptedRoamingService()
+        roaming.answer(.status(machine: "r1"), with: .machines([Self.away(.anotherMac, sequence: 9)]))
+        let taken = Explanation(problem: "dev is on Studio.", actions: [.moveHere(machine: "dev", force: true)])
+        let jobs = RoamJobs(ending: .failed, failure: taken, times: 1)
+        let model = roamingModel(roaming, jobs: jobs)
+        let running = try await run(model)
+
+        let asked = Mutex<[UInt64?]>([])
+        let moved = await model.moveHere(Self.away(.parked), name: nil, volume: nil) { status in
+            asked.withLock { $0.append(status.sequence) }
+            return true
+        }
+
+        #expect(moved && asked.withLock { $0 } == [9])
+        let force = RoamingPointer.Force(mac: "ab12", sequence: 9)
+        #expect(jobs.started.last == .roam(.moveHere(machine: "r1", name: nil, volume: nil, force: force)))
+        #expect(model.failure == nil)
+        running.cancel()
+    }
+
+    @Test func theAwayMachinesAreTheStoresOthers() async throws {
+        let roaming = ScriptedRoamingService()
+        let here = RoamingMachineStatus(store: "home", roamingID: "r0", machine: "win", place: .thisMac)
+        roaming.answer(.status(machine: nil), with: .machines([here, Self.away(.parked)]))
+        let model = roamingModel(roaming, jobs: RoamJobs())
+        let running = try await run(model)
+
+        await model.refreshRoaming(now: true)
+
+        #expect(model.awayMachines.map(\.roamingID) == ["r1"])
+        let offline = ServiceError.roaming(.storeUnavailable(store: "home", reason: "offline"))
+        roaming.fail(.status(machine: nil), with: offline)
+        await model.refreshRoaming(now: true)
+        #expect(model.awayMachines.map(\.roamingID) == ["r1"], "a failed read keeps the last answer")
+        #expect(model.roamingProblem != nil)
+        running.cancel()
+    }
+}
+
+// The pointer this Mac kept, as osmatesd's roaming gives it to the listing.
+struct KeptPlace: RoamingRuns {
+    let status: RoamingMachineStatus
+
+    init(_ status: RoamingMachineStatus) {
+        self.status = status
+    }
+
+    func allowStart(_ machine: MachineConfiguration) async throws {}
+    func noteRun(of machine: MachineConfiguration) async throws {}
+    func refuseElsewhere(_ machine: MachineConfiguration) async throws {}
+    func kept(_ machine: MachineConfiguration) async -> RoamingMachineStatus? { status }
+    func serviceStatus() async -> RoamingServiceStatus {
+        RoamingServiceStatus(checkpointsAtShutdown: true, stores: 1)
+    }
+}
+
+// Roam jobs that end at their first read, `times` of them as scripted and the rest succeeded.
+final class RoamJobs: JobService {
+    private struct State {
+        var started: [JobRequest] = []
+        var left: Int
+    }
+
+    private let state: Mutex<State>
+    private let ending: JobState
+    private let failure: Explanation?
+
+    init(ending: JobState = .succeeded, failure: Explanation? = nil, times: Int = .max) {
+        state = Mutex(State(left: times))
+        self.ending = ending
+        self.failure = failure ?? (ending == .failed ? Explanation(problem: "The store refused it.") : nil)
+    }
+
+    var started: [JobRequest] { state.withLock { $0.started } }
+
+    func startJob(_ request: JobRequest, media: HandedSource?) async throws -> JobStatus {
+        let id = JobID()
+        let scripted = state.withLock { state in
+            state.started.append(request)
+            state.left -= 1
+            return state.left >= 0
+        }
+        ends.withLock { $0[id] = scripted ? ending : .succeeded }
+        return JobStatus(id: id, kind: .roam, summary: request.summary, machine: request.machine)
+    }
+
+    private let ends = Mutex<[JobID: JobState]>([:])
+
+    func job(_ id: JobID, waiting wait: Duration) async throws -> JobStatus {
+        let end = ends.withLock { $0[id] } ?? .succeeded
+        return JobStatus(
+            id: id, kind: .roam, summary: "", machine: "dev", state: end,
+            failure: end == .failed ? failure.map(ServiceFailure.init) : nil)
+    }
+
+    func jobOutput(_ id: JobID, stream: GuestOutputStream, at offset: UInt64, length: Int, waiting wait: Duration)
+        async throws -> GuestOutputChunk
+    {
+        throw ServiceError.noSuchJob(id.description)
+    }
+
+    func cancelJob(_ id: JobID) async throws {}
+
+    func jobs() async throws -> [JobStatus] { [] }
+}

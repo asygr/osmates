@@ -30,6 +30,8 @@ public enum MachineAction: String, Hashable, Sendable, CaseIterable {
     // A shut-down machine becomes a template, a template a machine again, and the creator makes a machine from one
     // (ADR-0161).
     case makeTemplate, removeTemplate, newFromTemplate
+    // A roaming machine's checkpoint, its park for any Mac of its store, and its move here (ADR-0260 point 23).
+    case checkpoint, park, moveHere
 }
 
 // Why an action is off now, which a help tag or a disabled item's reason words.
@@ -62,6 +64,7 @@ public enum MachineActionRefusal: Hashable, Sendable {
     case roams
     // A checkpoint, a park or a move of it is under way.
     case roamJob
+    case notRoaming
 }
 
 // The one rule for each action, from the machine's condition (ADR-0047, ADR-0048, ADR-0111).
@@ -262,6 +265,9 @@ public struct MachineActions: Hashable, Sendable {
             first(phase(in: [.stopped, .failed]), origin(in: [.library]), startable)
         case .removeTemplate: first(origin(in: [.template]), startable)
         case .newFromTemplate: first(origin(in: [.template]), condition.isCompacting ? .compacting : nil)
+        case .checkpoint: first(phase(in: [.running, .stopped, .failed, .suspended]), origin(in: [.library]), busy)
+        case .park: first(phase(in: [.stopped, .failed]), origin(in: [.library]), busy)
+        case .moveHere: nil
         }
     }
 
@@ -377,10 +383,15 @@ public struct MachineActions: Hashable, Sendable {
     // A roaming machine runs and changes only on its Mac, and its roam job holds it, as osmatesd refuses (ADR-0260
     // points 10, 12 and 17).
     private func roamingRefusal(of action: MachineAction) -> MachineActionRefusal? {
-        guard let place = condition.roaming else { return nil }
+        guard let place = condition.roaming else {
+            return [.checkpoint, .park, .moveHere].contains(action) ? .notRoaming : nil
+        }
         let away: MachineActionRefusal? = place.isAway ? .roaming(place) : nil
         let job: MachineActionRefusal? = condition.isRoamJobRunning ? .roamJob : nil
         return switch action {
+        case .checkpoint, .park: first(away, job)
+        // A move here that hasn't arrived goes on by itself.
+        case .moveHere: place.isAway && place != .arriving ? job : .roaming(place)
         case .start, .startWithBasicDisplay, .startInRecovery, .resume, .takeSnapshot, .insertDisc, .ejectDisc,
             .compactDisk, .exportDisk, .updateMacOS:
             first(away, job)
@@ -489,6 +500,7 @@ public enum ActionPlacement: String, Hashable, Sendable, CaseIterable {
                 hidden(.control, .action(.endAgentSession)),
                 hidden(.action(.takeSnapshot), .action(.updateMacOS), .action(.openSettings)),
                 hidden(.action(.rename), .action(.showInFinder), .action(.moveToVolume)),
+                hidden(.action(.checkpoint), .action(.park), .action(.moveHere)),
                 hidden(.action(.newFromTemplate), .template),
                 hidden(.action(.stopCreating), .action(.resumeCreation)), hidden(.action(.delete)),
             ]
@@ -507,6 +519,7 @@ public enum ActionPlacement: String, Hashable, Sendable, CaseIterable {
                     .action(.openSettings), .action(.isolate), .action(.showActivity), .action(.showRecordings),
                     .action(.askAgent)),
                 shown(.action(.rename), .action(.showInFinder), .action(.moveToVolume)),
+                shown(.action(.checkpoint), .action(.park)),
                 shown(.action(.delete)),
             ]
         case .menuBarExtra:
@@ -536,7 +549,7 @@ public enum ActionPlacement: String, Hashable, Sendable, CaseIterable {
             [
                 hidden(
                     .action(.cancelStart), .action(.removeTemplate), .lifecycle, .window, .action(.newFromTemplate),
-                    .startOrResume)
+                    .startOrResume, .action(.moveHere))
             ]
         case .overview:
             [

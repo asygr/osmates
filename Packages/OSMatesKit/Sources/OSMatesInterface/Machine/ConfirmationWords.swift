@@ -140,4 +140,51 @@ public struct ConfirmationWords: Hashable, Sendable {
                 "Between “\(machine)” and this Mac that is about a sixth of the usual speed, and downloads use more of the Mac’s processor.",
             bundle: .module)
     }
+
+    // A parked machine starts on no Mac until one moves it, this one included (ADR-0260 point 10).
+    public static func park(machine: String, store: String) -> ConfirmationWords {
+        ConfirmationWords(
+            title: String(localized: "Park “\(machine)”?", bundle: .module),
+            message: String(
+                localized: """
+                    OSMates sends its last checkpoint to “\(store)”. Then any Mac of the store can move it, and it \
+                    doesn’t start here until it comes back.
+                    """, bundle: .module),
+            action: String(localized: "Park", bundle: .module))
+    }
+
+    // What a forced move here costs: the other Mac's work since its newest checkpoint, and a copy there that goes on
+    // until it reads the store (ADR-0260 point 11).
+    public static func forcedMove(_ status: RoamingMachineStatus) -> ConfirmationWords {
+        let machine = status.name
+        let title =
+            if let mac = status.macName {
+                String(localized: "Take “\(machine)” from “\(mac)”?", bundle: .module)
+            } else {
+                String(localized: "Take “\(machine)” from another Mac?", bundle: .module)
+            }
+        var message: [String] = []
+        if let sequence = status.sequence, let at = status.checkpointAt {
+            let when = Formats.moment(at, context: .middleOfSentence)
+            message.append(
+                String(localized: "This Mac takes it as of checkpoint \(sequence), from \(when).", bundle: .module))
+        }
+        message.append(
+            String(
+                localized: """
+                    What that Mac did since is lost to this copy. If it runs there, it goes on until that Mac reads \
+                    the store, and then it’s a copy that no longer starts as the machine.
+                    """, bundle: .module))
+        if status.unverified != nil {
+            message.append(
+                String(
+                    localized: """
+                        The store’s pointer doesn’t verify: someone may have changed it. This Mac takes the newest \
+                        checkpoint it can verify.
+                        """, bundle: .module))
+        }
+        return ConfirmationWords(
+            title: title, message: message.joined(separator: " "),
+            action: String(localized: "Take Machine", bundle: .module))
+    }
 }

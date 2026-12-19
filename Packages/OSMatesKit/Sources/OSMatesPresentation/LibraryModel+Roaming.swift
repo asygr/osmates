@@ -1,0 +1,190 @@
+import Foundation
+import OSMatesApplication
+import OSMatesDomain
+
+// A roaming machine's checkpoint, park and move here, which run as jobs in osmatesd and are followed as moves are, and
+// where the machines of this Mac's stores are (ADR-0260 point 23).
+extension LibraryModel {
+    // Asked before a move here takes the machine from the Mac its pointer names, with that pointer (ADR-0260 point 11).
+    public typealias ForcedMoveQuestion = @MainActor (RoamingMachineStatus) async -> Bool
+
+    public func checkpoint(_ item: LibraryEntry) async {
+        guard actions(of: item).allows(.checkpoint) else { return }
+        await runRoam(.checkpoint(machine: item.name), kind: .checkpoint, of: item.id, failing: .checkpoint, machine: item.name)
+    }
+
+    public func park(_ item: LibraryEntry) async {
+        guard actions(of: item).allows(.park) else { return }
+        await runRoam(.park(machine: item.name), kind: .park, of: item.id, failing: .park, machine: item.name)
+    }
+
+    public func moveHere(_ item: LibraryEntry, asking: ForcedMoveQuestion) async {
+        guard actions(of: item).allows(.moveHere), let status = item.configuration?.roamingStatus else { return }
+        await moveHere(status, name: nil, volume: nil, of: item.id, asking: asking)
+    }
+
+    // A parked machine moves at once. One that another Mac has, or took from this copy, is read again first, so that
+    // the question names the pointer as it is; a pointer that changed between that read and the write asks once more.
+    @discardableResult
+    public func moveHere(
+        _ status: RoamingMachineStatus, name: String?, volume: String?, of id: VirtualMachineID? = nil,
+        asking: ForcedMoveQuestion
+    ) async -> Bool {
+        var known = status
+        for _ in 0..<2 {
+            var force: RoamingPointer.Force?
+            if known.place != .parked {
+                guard let fresh = await readRoaming(known.roamingID) else { return false }
+                known = fresh
+                if fresh.place == .anotherMac || fresh.place == .fork {
+                    guard let mac = fresh.mac, let sequence = fresh.sequence, await asking(fresh) else { return false }
+                    force = RoamingPointer.Force(mac: mac, sequence: sequence)
+                }
+            }
+            let request = RoamingRequest.moveHere(machine: known.roamingID, name: name, volume: volume, force: force)
+            guard
+                let end = await runRoam(
+                    request, kind: .moveHere, of: id, roamingID: known.roamingID, failing: .moveHere,
+                    machine: known.name, reportsFailure: false)
+            else { return false }
+            guard end.state == .failed, let failure = end.failure else { return end.state == .succeeded }
+            guard Self.isTakenMeanwhile(failure.explanation) else {
+                report(.moveHere, machine: known.name, error: failure)
+                return false
+            }
+            known.place = .anotherMac
+        }
+        return false
+    }
+
+    // Reads ahead the chunks a move here would fetch, for a machine another Mac has.
+    public func prefetch(_ status: RoamingMachineStatus) async {
+        await runRoam(
+            .prefetch(machine: status.roamingID), kind: .prefetch, of: nil, roamingID: status.roamingID,
+            failing: .prefetch, machine: status.name)
+    }
+
+    public func cancelRoam(_ item: LibraryEntry) async {
+        guard let job = roams[item.id]?.job else { return }
+        do {
+            try await jobs.cancelJob(job)
+        } catch {
+            report(.checkpoint, machine: item.name, error: error)
+        }
+    }
+
+    public func cancelArrival(_ roamingID: String) async {
+        guard let job = arrivals[roamingID]?.job else { return }
+        try? await jobs.cancelJob(job)
+    }
+
+    // Where every machine of this Mac's stores is, read at most once a minute unless asked now. Reading a pointer
+    // keeps it, so the listing follows; a failure keeps the last answer.
+    public func refreshRoaming(now: Bool = false) async {
+        guard let roaming else { return }
+        if !now, let read = roamingRead, ContinuousClock.now - read < .seconds(60) { return }
+        roamingRead = .now
+        do {
+            guard case .machines(let machines) = try await roaming.roaming(.status(machine: nil)) else { return }
+            roamingMachines = machines
+            roamingProblem = nil
+            try? await reloadListing()
+        } catch {
+            roamingProblem = error
+        }
+    }
+
+    // The machines a move here can bring: in a store, and not on this Mac.
+    public var awayMachines: [RoamingMachineStatus] {
+        (roamingMachines ?? []).filter { $0.place != .thisMac && $0.place != .missing }
+    }
+
+    private func readRoaming(_ roamingID: String) async -> RoamingMachineStatus? {
+        guard let roaming else { return nil }
+        do {
+            guard case .machines(let machines) = try await roaming.roaming(.status(machine: roamingID)) else {
+                return nil
+            }
+            return machines.first
+        } catch {
+            report(.readRoaming, machine: nil, error: error)
+            return nil
+        }
+    }
+
+    // osmatesd's `onAnotherMac` offers the forced move: another Mac wrote the pointer since it was read.
+    private static func isTakenMeanwhile(_ explanation: Explanation) -> Bool {
+        explanation.actions.contains { if case .moveHere(_, true) = $0 { true } else { false } }
+    }
+
+    @discardableResult
+    func runRoam(
+        _ request: RoamingRequest, kind: LibraryEntry.RoamJob.Kind, of id: VirtualMachineID?, roamingID: String? = nil,
+        failing action: Action, machine: String, reportsFailure: Bool = true
+    ) async -> JobStatus? {
+        do {
+            let started = try await jobs.startJob(.roam(request), media: nil)
+            return await followRoam(
+                started.id, kind: kind, of: id, roamingID: roamingID, report: reportsFailure ? action : nil
+            ).value
+        } catch {
+            report(action, machine: machine, error: error)
+            return nil
+        }
+    }
+
+    // A job the listing names is followed once, whoever started it; only one started here reports its failure.
+    @discardableResult
+    func followRoam(
+        _ job: JobID, kind: LibraryEntry.RoamJob.Kind?, of id: VirtualMachineID?, roamingID: String?,
+        report action: Action?
+    ) -> Task<JobStatus?, Never> {
+        followedRoams.insert(job)
+        setRoam(LibraryEntry.RoamJob(job: job, kind: kind), of: id, roamingID: roamingID)
+        return Task {
+            var status: JobStatus?
+            while status?.state.isFinal != true {
+                do {
+                    let current = try await jobs.job(job, waiting: timing.creationPoll)
+                    status = current
+                    if let progress = current.progress, !current.state.isFinal {
+                        let roam = LibraryEntry.RoamJob(
+                            job: job, kind: kind, fraction: progress.fraction, message: progress.message.description)
+                        setRoam(roam, of: id, roamingID: roamingID)
+                    }
+                } catch ServiceError.noSuchJob {
+                    status = nil
+                    break
+                } catch {
+                    try? await Task.sleep(for: timing.retry)
+                }
+            }
+            if let id, roams[id]?.job == job {
+                setRoam(nil, of: id, roamingID: nil)
+            }
+            if let roamingID, arrivals[roamingID]?.job == job {
+                arrivals[roamingID] = nil
+            }
+            if let action, let status, status.state == .failed, let failure = status.failure {
+                report(action, machine: status.machine, error: failure)
+            }
+            await refreshRoaming(now: true)
+            try? await reloadListing()
+            if let id, selection == id {
+                refreshSelectedInfo()
+            }
+            return status
+        }
+    }
+
+    private func setRoam(_ roam: LibraryEntry.RoamJob?, of id: VirtualMachineID?, roamingID: String?) {
+        if let roamingID {
+            arrivals[roamingID] = roam
+        }
+        guard let id else { return }
+        roams[id] = roam
+        if let index = items.firstIndex(where: { $0.id == id }) {
+            items[index].roam = roam
+        }
+    }
+}

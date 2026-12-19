@@ -129,6 +129,9 @@ struct LibraryPerformer {
         case .makeTemplate: Task { await model.makeTemplate(entry) }
         case .removeTemplate: Task { await model.removeTemplate(entry) }
         case .newFromTemplate: requests.requestCreator(template: entry.id)
+        case .checkpoint: Task { await model.checkpoint(entry) }
+        case .park: Task { await Confirmation.park(entry, in: model) }
+        case .moveHere: Task { await model.moveHere(entry) { await Confirmation.forcedMove($0) } }
         // The library is where this is.
         case .showInLibrary: break
         }

@@ -44,6 +44,9 @@ extension MachineAction {
         case .makeTemplate: String(localized: "Make Template", bundle: .module)
         case .removeTemplate: String(localized: "Turn Back into Machine", bundle: .module)
         case .newFromTemplate: String(localized: "New Machine from Template…", bundle: .module)
+        case .checkpoint: String(localized: "Checkpoint Now", bundle: .module)
+        case .park: String(localized: "Park…", bundle: .module)
+        case .moveHere: String(localized: "Move Here…", bundle: .module)
         }
     }
 
@@ -99,6 +102,11 @@ extension MachineAction {
             String(localized: "Keep the machine as it is, to make new machines from", bundle: .module)
         case .removeTemplate: String(localized: "Let the template start and change again", bundle: .module)
         case .newFromTemplate: String(localized: "Make a new machine from the template", bundle: .module)
+        case .checkpoint: String(localized: "Send what changed to the machine’s store", bundle: .module)
+        case .park:
+            String(
+                localized: "Send a last checkpoint and leave the machine for any of the store’s Macs", bundle: .module)
+        case .moveHere: String(localized: "Bring the machine to this Mac from its store", bundle: .module)
         }
     }
 }

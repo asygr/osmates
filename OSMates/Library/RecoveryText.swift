@@ -41,6 +41,9 @@ enum LibraryActions {
         case .startFromDisk(_, let inRecovery):
             guard let item else { return }
             Task { await Confirmation.startFromDisk(item, inRecovery: inRecovery, in: model) }
+        case .moveHere:
+            guard let item else { return }
+            Task { await model.moveHere(item) { await Confirmation.forcedMove($0) } }
         case .insertDisc:
             guard let item else { return }
             DiscPanel.choose(for: item.name, changing: item.disc != nil) { file in

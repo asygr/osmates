@@ -51,6 +51,17 @@ enum Confirmation {
         await ask(words.title, detail: words.message, action: words.action, style: style, on: window)
     }
 
+    static func park(_ item: LibraryEntry, in model: LibraryModel) async {
+        guard let store = item.configuration?.roaming?.store,
+            await ask(.park(machine: item.name, store: store), style: .ordinary)
+        else { return }
+        await model.park(item)
+    }
+
+    static func forcedMove(_ status: RoamingMachineStatus) async -> Bool {
+        await ask(.forcedMove(status))
+    }
+
     static func startFromDisk(_ item: LibraryEntry, inRecovery: Bool = false, in model: LibraryModel) async {
         guard await ask(.startFromDisk(machine: item.name, inRecovery: inRecovery)) else { return }
         await model.perform(.startFromDisk(machine: item.name, inRecovery: inRecovery), onMachine: item.id)
