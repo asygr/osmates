@@ -62,6 +62,20 @@ import Testing
         #expect(OverviewWords.reason(.roams, of: entry) == "A machine that roams can’t be a template.")
     }
 
+    // One that roams with no status from osmatesd stays a machine that roams: no template, and what moves it waits.
+    @Test func oneWhoseStatusDidntReadIsSomewhereUnknown() {
+        var machine = LibraryFixtures.machine("win", .windows, .stopped)
+        machine.configuration?.roaming = MachineRoaming(store: "home", roamingID: "r", mac: nil)
+        let entry = LibraryEntry.items(from: LibraryListing(machines: [machine], creations: []), templates: [])[0]
+
+        #expect(entry.actions.refusal(of: .makeTemplate) == .roams)
+        for action in [MachineAction.checkpoint, .park, .moveHere] {
+            #expect(entry.actions.refusal(of: action) == .roaming(.unknown), "\(action)")
+        }
+        #expect(entry.actions.allows(.start) && LibraryWords.status(of: entry) == "Off")
+        #expect(OverviewWords.reason(.roaming(.unknown), of: entry) == "This Mac can’t read where it is.")
+    }
+
     // The Overview's notice: none for a machine here, the forced move's cost for a fork.
     @Test func theOverviewSaysWhatTheCopyIs() throws {
         let here = RoamingMachineStatus(store: "home", roamingID: "r", machine: "win", place: .thisMac)

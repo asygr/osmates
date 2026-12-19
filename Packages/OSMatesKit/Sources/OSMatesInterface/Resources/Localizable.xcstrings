@@ -8041,6 +8041,9 @@
     "This Mac" : {
 
     },
+    "This Mac can’t read where it is." : {
+
+    },
     "This Mac can’t run virtual machines." : {
 
     },
@@ -10105,6 +10108,18 @@
     },
     "revoke" : {
 
+    },
+    "roaming.place.unknown" : {
+      "comment" : "Where a roaming machine is",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Unknown"
+          }
+        }
+      }
     },
     "roster" : {
 

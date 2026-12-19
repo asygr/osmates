@@ -54,6 +54,11 @@ extension MachineStatus.Phase {
         case .enabling: String(localized: "First Checkpoint Not Done", bundle: .module)
         case .arriving: String(localized: "Moving Here", bundle: .module)
         case .missing: String(localized: "No Pointer in Its Store", bundle: .module)
+        // Its own key: the network activity's Unknown may translate otherwise.
+        case .unknown:
+            String(
+                localized: "roaming.place.unknown", defaultValue: "Unknown", bundle: .module,
+                comment: "Where a roaming machine is")
         }
     }
 

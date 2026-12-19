@@ -381,15 +381,16 @@ public struct MachineActions: Hashable, Sendable {
     }
 
     // A roaming machine runs and changes only on its Mac, and its roam job holds it, as osmatesd refuses (ADR-0260
-    // points 10, 12 and 17).
+    // points 10, 12 and 17). Where it is unknown, osmatesd decides a start or a change, and what moves it waits.
     private func roamingRefusal(of action: MachineAction) -> MachineActionRefusal? {
         guard let place = condition.roaming else {
             return [.checkpoint, .park, .moveHere].contains(action) ? .notRoaming : nil
         }
         let away: MachineActionRefusal? = place.isAway ? .roaming(place) : nil
+        let unknown: MachineActionRefusal? = place == .unknown ? .roaming(place) : nil
         let job: MachineActionRefusal? = condition.isRoamJobRunning ? .roamJob : nil
         return switch action {
-        case .checkpoint, .park: first(away, job)
+        case .checkpoint, .park: first(away, unknown, job)
         // A move here that hasn't arrived goes on by itself.
         case .moveHere: place.isAway && place != .arriving ? job : .roaming(place)
         case .start, .startWithBasicDisplay, .startInRecovery, .resume, .takeSnapshot, .insertDisc, .ejectDisc,

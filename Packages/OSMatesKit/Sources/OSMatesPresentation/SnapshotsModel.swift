@@ -321,7 +321,8 @@ public final class SnapshotsModel {
             isListed: true, engine: info.configuration?.engine, system: info.configuration?.operatingSystem,
             hasDisplay: info.configuration?.display != nil, hasWorker: info.status.workerProcessIdentifier != nil,
             agent: info.status.control.map { MachineCondition.Agent(name: $0.name, isPaused: $0.isPaused) },
-            isSnapshotPending: isSnapshotPending, roaming: info.configuration?.roamingStatus.map(RoamingPlace.init))
+            isSnapshotPending: isSnapshotPending,
+            roaming: RoamingPlace(info.configuration?.roaming, status: info.configuration?.roamingStatus))
     }
 
     // MARK: - Screens

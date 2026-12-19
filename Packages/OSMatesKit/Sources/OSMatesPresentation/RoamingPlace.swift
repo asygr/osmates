@@ -15,6 +15,14 @@ public enum RoamingPlace: Hashable, Sendable {
     case arriving
     // The store holds no pointer for it, which only osmatesd tells apart.
     case missing(store: String)
+    // It roams, and osmatesd gave no status: this Mac's keys or its record of the store didn't read.
+    case unknown
+
+    // Nil for a machine that doesn't roam.
+    public init?(_ roaming: MachineRoaming?, status: RoamingMachineStatus?) {
+        guard roaming != nil else { return nil }
+        self = status.map(Self.init) ?? .unknown
+    }
 
     public init(_ status: RoamingMachineStatus) {
         self =
@@ -33,7 +41,7 @@ public enum RoamingPlace: Hashable, Sendable {
     public var isAway: Bool {
         switch self {
         case .enabling, .parked, .elsewhere, .fork, .arriving: true
-        case .here, .missing: false
+        case .here, .missing, .unknown: false
         }
     }
 }

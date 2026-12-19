@@ -97,6 +97,7 @@ public enum OverviewWords {
             String(localized: "A forced move took it to another Mac. This copy no longer starts.", bundle: .module)
         case .enabling: String(localized: "Its first checkpoint isn’t done.", bundle: .module)
         case .arriving: String(localized: "It’s moving here.", bundle: .module)
+        case .unknown: String(localized: "This Mac can’t read where it is.", bundle: .module)
         case .here, .missing: nil
         }
     }

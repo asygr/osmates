@@ -29,7 +29,7 @@ struct RoamingSection: View {
     }
 
     private var place: RoamingPlace? {
-        configuration.roamingStatus.map(RoamingPlace.init)
+        RoamingPlace(configuration.roaming, status: configuration.roamingStatus)
     }
 
     private var isBusy: Bool {

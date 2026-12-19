@@ -240,7 +240,8 @@ extension MachineCondition {
             isCompacting: entry.compaction != nil, isExporting: entry.export != nil, isMoving: entry.move != nil,
             isInstallationPaused: entry.installationPause != nil, shutdownWait: entry.shutdownWait,
             network: entry.network, usesMicrophone: entry.microphone?.reachesGuest == true, volume: entry.volume,
-            roaming: entry.configuration?.roamingStatus.map(RoamingPlace.init), isRoamJobRunning: entry.roam != nil)
+            roaming: RoamingPlace(entry.configuration?.roaming, status: entry.configuration?.roamingStatus),
+            isRoamJobRunning: entry.roam != nil)
     }
 
     // The machine's window: its worker's report, with what the window knows of it and a start it waits for. Without
