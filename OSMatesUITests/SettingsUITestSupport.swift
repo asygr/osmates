@@ -1,7 +1,9 @@
 import XCTest
 
 enum SettingsUITestSupport {
-    static let panes = ["General", "Account", "Agents", "Command Line", "Remote", "Storage", "Updates", "Privacy"]
+    static let panes = [
+        "General", "Account", "Agents", "Command Line", "Remote", "Roaming", "Storage", "Updates", "Privacy",
+    ]
 
     // ⌘, then the pane's row in the sidebar.
     @MainActor
