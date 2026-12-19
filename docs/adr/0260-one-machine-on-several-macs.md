@@ -282,9 +282,13 @@ date: 2026-12-17
      - A copy that a restore brought, whose record knows nothing of the machine, stays parked, and so does a fork,
        whose bundle names it but whose newest kept pointer names the Mac that took the machine: neither creates the
        pointer, and neither's `roam disable` deletes the machine's objects.
-     - A forced move that no checkpoint followed leaves no trace once its pointer is gone. The offline Mac's enable
-       then writes the sequence that the forced move wrote. The Mac that took the machine records it as a rollback at
-       its next read of the pointer, and answers it at its next checkpoint or park.
+     - A forced move that no checkpoint followed leaves no trace once its pointer is gone, and the Mac that took the
+       machine sends its first checkpoint only at a clean shutdown of the guest, `roam checkpoint` or a park, which a
+       guest that runs for weeks puts off. The offline Mac's enable then writes one above the highest sequence it
+       kept, often the forced move's own. When the Mac that took the machine reads that pointer first, it records a
+       rollback and answers it at its next checkpoint or park. When the offline Mac's next checkpoint lands first, its
+       sequence passes the forced move's: the Mac that took the machine reads a pointer that names another Mac and is
+       moved away, its copy a fork as after any forced move, even while it runs.
      - Anything else, the client's last 409 or 5xx, a timeout, no answer and an error before the request left included
        (point 3): the write stays unresolved. So does a refusal, a 403 among them, since an attempt before it whose
        answer was lost may have committed.
