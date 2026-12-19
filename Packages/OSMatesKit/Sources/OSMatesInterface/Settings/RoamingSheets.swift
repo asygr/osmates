@@ -237,6 +237,8 @@ struct AddStoreSheet: View {
                 .disabled(!model.canAdd)
                 .accessibilityIdentifier("roaming.addStore.add")
         case .needsRecoveryKey:
+            Button(String(localized: "Cancel", bundle: .module), role: .cancel) { dismiss() }
+                .keyboardShortcut(.cancelAction)
             Button(String(localized: "Back", bundle: .module)) { model.back() }
                 .disabled(model.isSending)
             Button(String(localized: "Create Store", bundle: .module)) { Task { await model.create() } }
