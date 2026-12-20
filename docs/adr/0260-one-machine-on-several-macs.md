@@ -489,7 +489,8 @@ date: 2026-12-17
    3. **The manifest** the pointer names, before step 2 and again before step 5: accepted (point 14), its signed
       payload naming this `roamingID`, the epoch and a sequence no lower than the Mac kept, its settings this
       machine's, and an `oldestReader` and libtpms profile this build reads (`manifestTooNew`). `oldestReader` is the
-      first release of the manifest's format, which changes only with the format, never the build that sent it.
+      lowest version a build that reads the manifest's format carries, which changes only with the format, never the
+      build that sent it. Format 1's is 0.8.0, which builds from main carry until 0.9.0.
    4. **The bundle.**
       - A machine the library has keeps its bundle.
       - For one the library lacks, a new bundle with the manifest's identifier, MAC address, name, host name and

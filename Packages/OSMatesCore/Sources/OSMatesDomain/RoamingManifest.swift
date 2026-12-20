@@ -6,7 +6,7 @@ import Foundation
 // SHA-256 of its sealed bytes.
 public struct RoamingManifest: Codable, Hashable, Sendable {
     public static let format = 1
-    // The first release that reads this format, which a manifest names: raised only with the format.
+    // The lowest version a build that reads this format carries, builds from main before 0.9.0 included.
     public static let oldestFormatReader = "0.8.0"
     // 4 MiB until measurement 2 decides; a manifest may name any power of two from 64 KiB to 4 MiB.
     public static let chunkSize = 4 << 20
