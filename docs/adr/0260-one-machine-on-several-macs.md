@@ -365,8 +365,10 @@ date: 2026-12-17
        when the newest roster a Mac holds isn't in place, it reads the ones it holds below it down to the first in
        place, past slots that are missing or hold a roster that doesn't follow its own, and one that holds another
        roster that verifies is a replaced one. A change deletes what doesn't follow only once no slot below is
-       replaced, and a change that puts back a roster this Mac holds reads the slot again when it answers that one
-       exists, so another Mac's roster created there meanwhile is `rosterReplaced` too. While the newest roster a Mac
+       replaced. It then puts back each roster this Mac holds that the store lacks: a slot that read missing or whose
+       roster it deleted, whatever the listing says since, and any other slot the listing lacks. When the store
+       answers that one exists, it reads the slot, so another Mac's roster created there meanwhile is `rosterReplaced`
+       too. Below the first slot in place, the change trusts the listing. While the newest roster a Mac
        holds is still in place, a replaced one below it goes unseen: the other chain goes on beside this Mac's until
        its changes delete this Mac's rosters above the replaced one as ones that don't verify, and this Mac then finds
        it.

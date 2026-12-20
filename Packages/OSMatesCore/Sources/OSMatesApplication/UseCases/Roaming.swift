@@ -741,7 +741,8 @@ public actor Roaming: RoamingService {
     ) async throws -> RoamingProblem? {
         let name = state.name
         var attempts = 0
-        var heldChecked = false
+        // The slots of rosters this Mac holds that read missing, once the rosters it holds were read.
+        var missing: Set<UInt64>?
         var junk = false
         while true {
             let next = chain.newest.number + 1
@@ -760,10 +761,11 @@ public actor Roaming: RoamingService {
                 let later = listed.filter { (RoamingObjectKey.rosterNumber($0.key) ?? 0) > next }
                 guard !later.isEmpty else { break }
                 // A replaced roster is a fork, whatever is listed after it.
-                if let problem = try await checkHeld(chain, state: &state, store: store, forChange: forChange) {
+                if let problem = try await checkHeld(
+                    chain, state: &state, store: store, forChange: forChange, missing: &missing)
+                {
                     return problem
                 }
-                heldChecked = true
                 switch try await laterRosters(later, after: chain, state: &state, store: store, forChange: forChange) {
                 case .roster:
                     note(
@@ -790,10 +792,11 @@ public actor Roaming: RoamingService {
                     .init(store: name, kind: .rosterUnverified, roster: next, reason: reason),
                     once: "unverified \(next) \(Self.digest(ofRoster: found.data))", in: &state)
                 // A replaced roster is a fork, whatever doesn't follow it.
-                if let problem = try await checkHeld(chain, state: &state, store: store, forChange: forChange) {
+                if let problem = try await checkHeld(
+                    chain, state: &state, store: store, forChange: forChange, missing: &missing)
+                {
                     return problem
                 }
-                heldChecked = true
                 guard forChange else { return .rosterUnverified(store: name, number: next, reason: reason) }
                 // Another Mac's roster created since the read is read again, not deleted.
                 guard try await deleteRoster(key, read: found, store: store, name: name) else {
@@ -808,10 +811,13 @@ public actor Roaming: RoamingService {
                 break
             }
         }
-        if !heldChecked, let problem = try await checkHeld(chain, state: &state, store: store, forChange: forChange) {
+        if missing == nil,
+            let problem = try await checkHeld(
+                chain, state: &state, store: store, forChange: forChange, missing: &missing)
+        {
             return problem
         }
-        if forChange, let problem = try await restore(chain, store: store, state: &state) {
+        if forChange, let problem = try await restore(chain, missing: missing ?? [], store: store, state: &state) {
             return problem
         }
         if !junk {
@@ -871,14 +877,17 @@ public actor Roaming: RoamingService {
     // The rosters this Mac holds as the store has them, read from the newest down until one is in place: another
     // roster that verifies in a slot this Mac holds is `rosterReplaced`, whatever stands above it. Nil when the newest
     // is in place, or for a change when those above the first in place are missing or don't verify: once no slot
-    // below is replaced, the ones that don't verify are deleted, and the change puts back the ones verified.
+    // below is replaced, the ones that don't verify are deleted, and the change puts back the ones verified. The slots
+    // that read missing, or whose roster it deleted, join `missing`.
     private func checkHeld(
-        _ chain: RosterChain, state: inout RoamingStoreState, store: any RoamingStore, forChange: Bool
+        _ chain: RosterChain, state: inout RoamingStoreState, store: any RoamingStore, forChange: Bool,
+        missing: inout Set<UInt64>?
     ) async throws -> RoamingProblem? {
         let name = state.name
         let newest = chain.newest.number
         var number = newest
         var newestMissing = false
+        var lost = missing ?? []
         var unverified: [(number: UInt64, read: RoamingObject)] = []
         while let held = chain.roster(number) {
             let key = RoamingObjectKey.roster(number)
@@ -895,8 +904,9 @@ public actor Roaming: RoamingService {
                     .init(store: name, kind: .rosterUnverified, roster: number, reason: "it isn't the one verified"),
                     once: "unverified \(number) \(Self.digest(ofRoster: found.data))", in: &state)
                 unverified.append((number, found))
-            } else if number == newest {
-                newestMissing = true
+            } else {
+                lost.insert(number)
+                newestMissing = newestMissing || number == newest
             }
             number -= 1
         }
@@ -912,8 +922,10 @@ public actor Roaming: RoamingService {
                     throw ServiceError.roaming(
                         .storeUnavailable(store: name, reason: "other Macs kept changing its roster"))
                 }
+                lost.insert(number)
             }
         }
+        missing = lost
         guard newestMissing else { return nil }
         note(
             .init(store: name, kind: .rosterRollback, roster: newest, reason: "the newest roster is missing"),
@@ -957,16 +969,17 @@ public actor Roaming: RoamingService {
         return (try? read.verifyFirst()) != nil
     }
 
-    // Every roster this Mac holds that the store lacks, wherever it was in the chain, put back before a change. A slot
-    // that another Mac's roster took meanwhile, one that verifies there, is `rosterReplaced`.
-    private func restore(_ chain: RosterChain, store: any RoamingStore, state: inout RoamingStoreState) async throws
-        -> RoamingProblem?
-    {
+    // Every roster this Mac holds that the store lacks, wherever it was in the chain, put back before a change: the
+    // slots `checkHeld` read `missing`, whatever the listing says since, and the others the listing lacks. A slot that
+    // another Mac's roster took meanwhile, one that verifies there, is `rosterReplaced`.
+    private func restore(
+        _ chain: RosterChain, missing: Set<UInt64>, store: any RoamingStore, state: inout RoamingStoreState
+    ) async throws -> RoamingProblem? {
         let name = state.name
         let there = Set(
             try await store.list(RoamingObjectKey.rosters).compactMap { RoamingObjectKey.rosterNumber($0.key) })
         var restored = 0
-        for roster in chain.rosters where !there.contains(roster.number) {
+        for roster in chain.rosters where missing.contains(roster.number) || !there.contains(roster.number) {
             let key = RoamingObjectKey.roster(roster.number)
             switch try await create(key, roster.bytes, in: store, state: &state) {
             case .created:
