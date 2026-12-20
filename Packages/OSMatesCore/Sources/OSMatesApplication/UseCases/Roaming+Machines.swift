@@ -689,6 +689,7 @@ extension Roaming {
         }
         let vetted = try await vet(target, bundle: bundle, in: context)
         try await parkFork(bundle, in: context)
+        context.record.verifiesObjects = true
         try await take(target.digest, vetted, forcedFrom: nil, kind: .moveHere, etag: etag, in: &context)
         return try await arrive(
             target, vetted: vetted, bundle: bundle, name: name, volume: volume, in: &context, progress)

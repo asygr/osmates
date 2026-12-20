@@ -279,8 +279,8 @@ import Testing
     }
 
     // Someone with the store's credential deletes the pointer, puts something over it or puts an older one back, while a
-    // move here waits to go on: enabling roaming never sends the old disks, and the move still ends (ADR-0260 points 6
-    // and 8).
+    // move here waits to go on: enabling roaming never sends the old disks, and the move still ends. They may have
+    // deleted more, or a `roam disable` that stopped did: the next checkpoint sends it again (ADR-0260 points 6 and 8).
     @Test(arguments: LostPointer.allCases) func aMoveThatStoppedEndsWithoutItsPointer(_ lost: LostPointer) async throws
     {
         let (a, b) = (Mac("Studio"), Mac("Air"))
@@ -293,6 +293,7 @@ import Testing
         let older = try #require(fake.object(at: Self.pointerKey(roamingID)))
         b.library.change(id) { $0.disks["disk.img"] = Self.disk([3, 2]) }
         let changed = try Self.chunkKey(b, id, fill: 3)
+        let same = try Self.chunkKey(b, id, fill: 2)
         _ = try await b.park("box")
         await b.roaming.historiesEnded()
         a.chunks.setAvailable(0)
@@ -305,6 +306,7 @@ import Testing
         case .putOver: fake.put(Data("{}".utf8), at: Self.pointerKey(roamingID))
         case .putBack: fake.put(older, at: Self.pointerKey(roamingID))
         }
+        if lost != .putOver { fake.delete(at: same) }
 
         let enabled = await Self.problem { try await a.enable("box") }
         if lost != .putOver {
@@ -325,6 +327,7 @@ import Testing
         #expect(a.library.machine(id)?.disks["disk.img"]?.bytes == Self.disk([3, 2]).bytes)
         #expect(try Self.pointer(fake, roamingID).sequence > mine.sequence)
         _ = try await a.checkpoint("box")
+        #expect(fake.object(at: same) != nil)
         _ = try await a.park("box")
         #expect(try await b.moveHere(roamingID).place == .thisMac)
     }

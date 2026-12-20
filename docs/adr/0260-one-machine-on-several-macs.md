@@ -535,9 +535,9 @@ date: 2026-12-17
    A move that stops after step 2 because the store is out of reach goes on as a job resumes, or as it is asked for
    again. Until then the machine is `arriving` here, its disks old, and every other request refuses it as point 12's
    table says. When the pointer is gone or was put back meanwhile, the move writes it again, naming the manifest it
-   took, as the machine's Mac does its own (point 6). One that is cancelled or refused, a volume here that fills among
-   them, parks the pointer again, with `sequence + 1`; after step 6 the bundle's TPM state and key protector go too, as
-   at a park (point 10).
+   took, as the machine's Mac does its own (point 6), and the next checkpoint here heads every object too. One that is
+   cancelled or refused, a volume here that fills among them, parks the pointer again, with `sequence + 1`; after step 6
+   the bundle's TPM state and key protector go too, as at a park (point 10).
 9. **Checkpoint,** a send while the Mac keeps the machine.
    - At each shutdown of the guest on the machine's Mac, while the setting "Checkpoint when the machine shuts down" is
      on, as it is by default: a stop with no reason after the machine ran. A forced turn-off, a crash, a suspend and
