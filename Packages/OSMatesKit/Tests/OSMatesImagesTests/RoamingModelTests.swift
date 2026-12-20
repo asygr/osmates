@@ -18,8 +18,10 @@ import Testing
 // A seed replays its run: it makes every ID, device key and choice. Only what CryptoKit draws differs, the machine keys,
 // the nonces and the signatures, and with them the names that hash one: manifests, files and chunks.
 @Suite(.timeLimit(.minutes(1))) struct RoamingModelTests {
-    // Seeds that catch each of the epoch rules undone, one at a time. `make test-roaming-model` runs a range of its own.
-    static let seeds = swept ?? [1, 14, 19, 33, 43, 54, 73, 84]
+    // Among them seeds that catch an epoch rule undone: the local maximum (43, 130), the floor (14, 19), a planted object
+    // (130), a removal this Mac made meanwhile (434) and a roster that leaves the sending Mac out (680).
+    // `make test-roaming-model` runs a range of its own.
+    static let seeds = swept ?? [1, 14, 19, 43, 73, 130, 434, 680]
 
     // OSMATES_ROAMING_SEEDS, a first and a last seed such as 1-200, or one seed to replay.
     static let swept: [UInt64]? = {
