@@ -13,10 +13,13 @@ import Testing
 // checkpoint went out under opens it, no Mac outside that roster holds its key, and no Mac's key of an epoch changes.
 // Once every Mac joined the store's chain again, each one opens every checkpoint (ADR-0260 points 7 and 15).
 @Suite(.timeLimit(.minutes(1))) struct RoamingModelTests {
-    // Each seed costs about a second of CPU: widen the list to sweep more.
-    static let seeds = Array(UInt64(1)...32)
+    // Seeds that catch each of the epoch rules undone, one at a time. `make test-roaming-model` runs 1 to a count of its
+    // own.
+    static let seeds =
+        ProcessInfo.processInfo.environment["OSMATES_ROAMING_SEEDS"].flatMap(UInt64.init).map { Array(1...$0) }
+        ?? [1, 14, 19, 33, 43, 54, 73, 84]
 
-    @Test(arguments: seeds) func aRunKeepsEachCheckpointToItsRoster(seed: UInt64) async throws {
+    @Test(.serialized, arguments: seeds) func aRunKeepsEachCheckpointToItsRoster(seed: UInt64) async throws {
         let run = try await Run(seed: seed)
         for _ in 0..<Run.steps {
             await run.step()
@@ -99,17 +102,19 @@ extension RoamingModelTests {
             if let stop {
                 fake.stop(after: stop.after, committing: stop.committing)
             }
-            // Time passes while an operation waits on it, as for the two minutes after a forced move.
-            let clocks = macs.map(\.clock)
-            let ticker = Task {
-                while !Task.isCancelled {
-                    for clock in clocks where clock.sleepers > 0 {
-                        clock.advance(by: .seconds(121))
+            // The two minutes after a forced move pass once its Mac waits for them, and no DELETE's deadline does.
+            let tickers = macs.map { mac in
+                Task {
+                    while await mac.clock.untilSleeper(dueAt: mac.clock.now.advanced(by: .seconds(120))) {
+                        mac.clock.advance(by: .seconds(121))
                     }
-                    try? await Task.sleep(for: .milliseconds(50))
                 }
             }
-            defer { ticker.cancel() }
+            defer {
+                for ticker in tickers {
+                    ticker.cancel()
+                }
+            }
             let line: String
             switch kind {
             case 0..<25: line = await checkpoint()

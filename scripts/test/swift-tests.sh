@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: scripts/test/swift-tests.sh unit|repository|timing|fuzz-corpus|agent-packages
+# Usage: scripts/test/swift-tests.sh unit|repository|timing|fuzz-corpus|roaming-model|agent-packages
 # Runs one part of the tests, the package's parts on the build make test-build made. Each swift test runs under a
 # deadline (with-deadline.sh) and writes Swift Testing's events to .build/test-results/<run>.jsonl, beside the samples
 # of a run that passed its deadline: they name the tests a hung or ended run was in.
@@ -45,13 +45,18 @@ fuzz-corpus)
     export SWIFT_BACKTRACE=enable=yes
     run 1200 fuzz --package-path "$package" --skip-build --filter FuzzTests
     ;;
+roaming-model)
+    : "${OSMATES_ROAMING_SEEDS:?set it to the number of seeds}"
+    export OSMATES_ROAMING_SEEDS
+    run 1200 roaming-model --package-path "$package" --skip-build --filter RoamingModelTests
+    ;;
 agent-packages)
     # Their builds count in their deadlines.
     run 900 capture --package-path "$agent/macos/capture" --scratch-path "$agent/target/macos-capture" || exit
     run 900 metal --package-path scripts/test/metal-probe --scratch-path "$CURDIR/.build/metal-probe/build"
     ;;
 *)
-    echo "usage: $0 unit|repository|timing|fuzz-corpus|agent-packages" >&2
+    echo "usage: $0 unit|repository|timing|fuzz-corpus|roaming-model|agent-packages" >&2
     exit 64
     ;;
 esac

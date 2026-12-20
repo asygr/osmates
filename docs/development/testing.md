@@ -6,12 +6,13 @@ Choose the unit, UI or fuzz checks for a change. Run `make check` before opening
 
 | Command | What it runs |
 |---|---|
-| `make check` | Lint and every test goal but `test-timing` and `test-fuzz-corpus`, before a push or pull request. |
+| `make check` | Lint and every test goal but `test-timing`, `test-fuzz-corpus` and `test-roaming-model`, before a push or pull request. |
 | `make test` | Every `test-` goal below, one after another; a goal that fails doesn't stop the next, and `make test` fails at the end. |
 | `make test-swift` | The package's unit tests. |
 | `make test-repository` | `RepositoryChecks`, the checks of the repository's scripts, docs, release files and module imports. |
 | `make test-timing` | The timing tests, alone. |
 | `make test-fuzz-corpus` | Each fuzz target's committed corpus and seeded mutations. |
+| `make test-roaming-model` | Random runs of a roaming store's Macs over `ROAMING_SEEDS` (200) seeds. |
 | `make test-agent` | The guest agent's Rust tests and the tests of its capture package and of `scripts/test/metal-probe`. |
 | `make test-scripts` | The release, appcast, cask, announcement, interface check and benchmark scripts' checks. |
 | `make test-sdk` | The SDKs' and integrations' suites. |
@@ -35,7 +36,7 @@ For other targets, see [Building](building.md#make-targets) or run `make help`.
 
 ## Unit tests
 
-`make test-build` builds the package's tests once with `swift build --build-tests`, and four goals run on that build,
+`make test-build` builds the package's tests once with `swift build --build-tests`, and five goals run on that build,
 each in `swift test` runs of its own:
 
 1. `make test-swift`: the unit tests, without the fuzz suites, `RepositoryChecks`, `OSMatesApplicationTests` and
@@ -58,6 +59,10 @@ each in `swift test` runs of its own:
      long marking them took, the figure ADR-0129 records. It adds 5,000 rows to your quarantine database. The unit run
      marks a tree of 50 files instead.
 4. `make test-fuzz-corpus`: the fuzz targets' committed corpus and seeded mutations ([Swift targets](#swift-targets)).
+5. `make test-roaming-model`: `RoamingModelTests` over `ROAMING_SEEDS` (200) seeds, one at a time, instead of the eight
+   `make test-swift` runs (`OSMATES_ROAMING_SEEDS` sets them). Each seed is a random run of three Macs over two
+   machines, which checks after every step who holds each checkpoint's key
+   ([ADR-0260](../adr/0260-one-machine-on-several-macs.md)). A failure prints its seed and steps.
 
 `make test-agent` needs no build of the package. It runs `cargo test --locked` for the guest agent, then the tests of
 `osmates-agent/macos/capture` and of `scripts/test/metal-probe`, one of whose tests runs on the Mac's GPU and skips
@@ -623,7 +628,7 @@ every job after Changes, and SDKs, Schemas, Docs links and Sign-off check it on 
 | Changes | Whether a pull request changes a file outside `sdk/` and `integrations/`, from the diff of its merge commit against the base, where a moved file counts at both paths; a push or a run by hand counts as one that does. |
 | Frameworks | That GitHub's cache holds libtpms, the GPU renderer and DXMT for their scripts and manifests; one it lacks is built and saved as soon as it is built, the renderer after ANGLE. Unit tests, Timing, Integration build and App start after it. |
 | Lint | `make lint`. |
-| Unit tests | `make api-baseline`, then on one build `make test-swift` with `APIBaselineTests`, `make test-repository` with `ReferenceTests` and `make test-fuzz-corpus`, each step also after another failed. Before them it packs the bundles macOS 26 runs, with this Xcode's Swift Testing. |
+| Unit tests | `make api-baseline`, then on one build `make test-swift` with `APIBaselineTests`, `make test-repository` with `ReferenceTests`, `make test-fuzz-corpus` and `make test-roaming-model`, each step also after another failed. Before them it packs the bundles macOS 26 runs, with this Xcode's Swift Testing. |
 | Timing | `make test-timing` on a build of its own, with the bounds a Mac has, then its figures in the log. Not a required check. |
 | macOS 26 | The host-side suites `scripts/test/previous-macos.sh` lists, from the Unit tests build, on macOS 26.7.2: disk images through `diskutil` and `hdiutil`, ISO, UDF and WIM files, the import readers, seed images and the private mount folder. Then App's Debug build opens to its library window ([ADR-0247](../adr/0247-host-tests-on-macos-26-in-ci.md)). |
 | Agent and scripts | `make test-agent` and `make test-scripts`, without the package's build. |
