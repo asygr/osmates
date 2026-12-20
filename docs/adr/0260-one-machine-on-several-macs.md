@@ -717,6 +717,9 @@ date: 2026-12-17
       - **No local key is replaced.** A key of the local key protector stays the key of its epoch, since the TPM's
         state of each snapshot is sealed with it (point 16): a number this Mac holds is never taken again, and a key
         protector in the store with another key at that number is never this Mac's current epoch.
+      - **Numbers.** A key protector's number is at most 2^32: each epoch adds one, and none reaches it. A larger one
+        is no machine's, and a machine whose newest epoch is the last has none left, which a send that needs one
+        refuses with `storeDamaged`.
       - A local key protector keeps the key of every epoch a snapshot on this Mac uses, so a revert to an older
         snapshot opens.
       - A removed Mac, or a replaced recovery key, still opens the objects of the epochs it was a recipient of until

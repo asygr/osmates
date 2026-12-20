@@ -242,9 +242,14 @@ public enum RoamingObjectKey {
             parts[3].hasSuffix(".json")
         else { return nil }
         let epoch = parts[3].dropLast(".json".count)
-        guard epoch.isASCIIDigits(), epoch.first != "0", let number = UInt64(epoch) else { return nil }
+        guard epoch.isASCIIDigits(), epoch.first != "0", let number = UInt64(epoch), number <= lastEpoch else {
+            return nil
+        }
         return (String(parts[1]), number)
     }
+
+    // Past it a name is no key protector's: each rotation adds one, and none reaches it.
+    public static let lastEpoch: UInt64 = 1 << 32
 }
 
 // The random IDs of a store, a Mac and a roaming machine: 16 bytes, as 32 lowercase hexadecimal digits.

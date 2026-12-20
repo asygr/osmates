@@ -1193,6 +1193,37 @@ import Testing
         #expect(!protector.recipients.contains(try w.device.recipient.kid))
     }
 
+    // Someone with the store's credential puts key protectors at numbers no rotation reaches, Studio's signature on
+    // them or not: they are no machine's, and the next epoch follows box's own. One at the last number leaves box no
+    // next epoch, which a checkpoint that needs one says (ADR-0260 point 14).
+    @Test func anEpochPastTheLastOneIsNoKeyProtector() async throws {
+        let a = Mac("Studio")
+        let b = Mac("Air")
+        let fake = try await Self.store(a, b)
+        let id = Self.linux("box", on: a, chunks: [1])
+        let roamingID = try await a.enable("box").roamingID
+        await a.roaming.historiesEnded()
+        _ = try await a.remove(b)
+        let newest = try RoamingTests.chain(fake).newest
+        for (epoch, signer) in [(UInt64.max, a), (UInt64.max - 1, b), (RoamingObjectKey.lastEpoch + 1, a)] {
+            let planted = try RoamingKeyProtector.seal(
+                MachineKey.make(), roamingID: roamingID, epoch: epoch, began: newest.number, for: newest,
+                signedBy: RoamingSigner(signer.device))
+            fake.put(planted.bytes, at: RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: epoch)))
+        }
+
+        _ = try await a.checkpoint("box")
+
+        #expect(a.library.machine(id)?.index?.epoch == 3)
+        let last = RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: RoamingObjectKey.lastEpoch))
+        fake.put(Data("{}".utf8), at: last)
+        let mini = Mac("Mini")
+        try await RoamingTests.joined(mini, fake, approvedBy: a)
+        _ = try await a.remove(mini)
+        let refused = await Self.problem { try await a.checkpoint("box") }
+        #expect(refused == .storeDamaged(store: "home", reason: "box has no key epoch left"))
+    }
+
     // Someone put a key protector, sealed for the newest roster, at the number of box's newest epoch with another key:
     // Studio's key of that epoch stays, and its checkpoint takes the next one (ADR-0260 points 15 and 16).
     @Test func aCheckpointNeverReplacesAKeyThisMacHolds() async throws {

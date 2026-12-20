@@ -307,6 +307,10 @@ extension Roaming {
                 return (current.epoch, machineKey)
             }
             let top = max(localTop, found.first?.epoch ?? 0)
+            guard top < RoamingObjectKey.lastEpoch else {
+                throw ServiceError.roaming(
+                    .storeDamaged(store: context.store, reason: "\(context.name) has no key epoch left"))
+            }
             let made = MachineKey.make()
             let protector = try RoamingKeyProtector.seal(
                 made, roamingID: context.roamingID, epoch: top + 1, began: chain.newest.number, for: chain.newest,
