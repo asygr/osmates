@@ -59,7 +59,7 @@ extension VirtualMachineSupervisor {
         includingMemory: Bool, excepting job: JobID?, firmware: FirmwareRecord?? = nil
     ) async throws -> SnapshotRecord {
         try refuseWhileBusy(machine.id, name: machine.name, except: job)
-        try refuseTemplate(machine)
+        try await refuseTemplate(machine)
         if !isActive(machine.id) {
             try await refuseHeldElsewhere(machine)
         }
@@ -213,7 +213,7 @@ extension VirtualMachineSupervisor {
     ) async throws -> RevertResult {
         cancelGuestRestart(machine.id)
         try refuseWhileBusy(machine.id, name: machine.name)
-        try refuseTemplate(machine)
+        try await refuseTemplate(machine)
         try refuseDuringWorkspaceWork(machine)
         try await refuseHeldElsewhere(machine)
         // A revert that boots is a launch, refused before it changes anything (ADR-0093 point 5, ADR-0132).

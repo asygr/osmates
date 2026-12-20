@@ -1060,7 +1060,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         beginRoamingChange(spec.id)
         defer { endRoamingChange(spec.id) }
         if let machine = await library.machine(id: spec.id), machine.roaming != nil {
-            try refuseParked(machine)
+            try await refuseParked(machine)
             try await roamingRuns?.allowStart(machine)
             try await noteRoamingRun(of: machine)
         }
@@ -2356,7 +2356,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             if let job = growing[configuration.id] {
                 throw ServiceError.diskBeingGrown(configuration.name, job: job)
             }
-            try refuseTemplate(configuration)
+            try await refuseTemplate(configuration)
             if let refusal = await suspendedRefusal(of: configuration) {
                 throw refusal
             }
@@ -2982,7 +2982,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         let (configuration, record) = try await lookUp(name)
         guard configuration != nil || record != nil else { throw ServiceError.noSuchMachine(name) }
         if let configuration {
-            try refuseTemplate(configuration)
+            try await refuseTemplate(configuration)
         }
         let machine = configuration?.name ?? record?.status.name ?? name
         if let needs = USBAvailability.on(library.host.macOS) { throw ServiceError.usbNotNow(machine: machine, needs) }
@@ -3015,7 +3015,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         let (configuration, record) = try await lookUp(name)
         guard configuration != nil || record != nil else { throw ServiceError.noSuchMachine(name) }
         if let configuration {
-            try refuseTemplate(configuration)
+            try await refuseTemplate(configuration)
         }
         let machine = configuration?.name ?? record?.status.name ?? name
         if let record, !record.status.state.isFinal {
@@ -3087,7 +3087,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
     {
         let machine = try await library.machine(named: name)
         try refuseWhileBusy(machine.id, name: machine.name)
-        try refuseTemplate(machine)
+        try await refuseTemplate(machine)
         if isActive(machine.id) {
             throw ServiceError.compactingRunningMachine(machine.name)
         }
@@ -3141,17 +3141,17 @@ extension VirtualMachineSupervisor: VirtualMachineService {
     }
 
     // A roaming machine's bundle parked here is refused what a template is (ADR-0260 point 10).
-    nonisolated func refuseTemplate(_ machine: MachineConfiguration) throws {
+    func refuseTemplate(_ machine: MachineConfiguration) async throws {
         if machine.isTemplate {
             throw ServiceError.machineIsTemplate(machine.name)
         }
-        try refuseParked(machine)
+        try await refuseParked(machine)
     }
 
-    nonisolated func refuseParked(_ machine: MachineConfiguration) throws {
-        if library.isParkedHere(machine) {
-            throw ServiceError.roaming(.parked(machine: machine.name))
-        }
+    func refuseParked(_ machine: MachineConfiguration) async throws {
+        guard library.isParkedHere(machine) else { return }
+        try await roamingRuns?.refuseElsewhere(machine)
+        throw ServiceError.roaming(.parked(machine: machine.name))
     }
 
     // MARK: - Disk growth (ADR-0088)
@@ -3172,7 +3172,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         do {
             machine = try await library.machine(named: name)
             try refuseWhileBusy(machine.id, name: machine.name)
-            try refuseTemplate(machine)
+            try await refuseTemplate(machine)
             if isActive(machine.id) {
                 throw ServiceError.diskGrowsWhileStopped(machine.name)
             }
@@ -3428,7 +3428,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         do {
             machine = try await library.machine(named: request.machine)
             try refuseWhileBusy(machine.id, name: machine.name)
-            try refuseParked(machine)
+            try await refuseParked(machine)
             if isActive(machine.id) {
                 throw ServiceError.exportRefused(.running(machine: machine.name))
             }

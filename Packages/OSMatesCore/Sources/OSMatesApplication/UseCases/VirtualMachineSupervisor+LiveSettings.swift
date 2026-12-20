@@ -220,7 +220,7 @@ extension VirtualMachineSupervisor {
             return nil
         }
         if let configuration {
-            try refuseTemplate(configuration)
+            try await refuseTemplate(configuration)
         }
         if let refused = configuration?.preset?.refusal(of: change, policy: current.egressPolicy) {
             throw ServiceError.agentSandbox(machine: current.name, refused: refused)
@@ -442,7 +442,7 @@ extension VirtualMachineSupervisor {
         guard name != nil || hostName != nil else {
             throw ServiceError.invalidInput("Give a new name, a new host name, or both.")
         }
-        try refuseParked(configuration)
+        try await refuseParked(configuration)
         let id = configuration.id
         if let hostName, hostName != configuration.hostName {
             if isActive(id) { throw ServiceError.settingNeedsStoppedMachine(configuration.name) }

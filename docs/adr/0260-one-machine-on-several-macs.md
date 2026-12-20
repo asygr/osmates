@@ -576,6 +576,7 @@ date: 2026-12-17
         were sealed in, which the store keeps until `roam disable` (point 25).
     - The refusal is osmatesd's rule, not cryptography: this Mac stays a recipient of the machine's key protector in
       the store.
+    - A bundle whose `roam enable` hasn't ended is refused the same, with `enableStopped` (point 12).
     - **A copy is parked too.** A roaming machine's bundle is parked on every Mac but its Mac (point 12), whatever
       brought it there: Migration Assistant, a backup restored, or a disk. It comes back to the machine through
       `roam join` and `roam move-here`, which take its disks as the seed.

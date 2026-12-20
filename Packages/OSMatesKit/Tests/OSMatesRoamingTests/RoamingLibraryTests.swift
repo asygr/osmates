@@ -142,6 +142,10 @@ import Testing
             for await _ in released {}
         }
 
+        func refuseElsewhere(_ machine: MachineConfiguration) async throws {
+            try await roaming.refuseElsewhere(machine)
+        }
+
         func kept(_ machine: MachineConfiguration) async -> RoamingMachineStatus? {
             await roaming.kept(machine)
         }
@@ -210,6 +214,45 @@ import Testing
         let seen = try #require(await a.roaming.kept(left))
         #expect(seen.place == .anotherMac && seen.macName == "Air" && seen.sequence == 4)
         #expect(try RoamingMachineTests.pointer(fake, enabled.roamingID).mac == (try b.mac.me))
+    }
+
+    // The bundle names this Mac last, so one whose enable stopped looks parked: what to do about it is another thing
+    // (ADR-0260 point 12).
+    @Test func eachRequestOfAMachineWhoseEnableStoppedSaysSo() async throws {
+        let a = await place("Studio")
+        _ = try await RoamingMachineTests.store(a.mac)
+        _ = try await windows("win", on: a)
+        _ = try await a.supervisor.createSnapshot(of: "win", named: "before", includingMemory: false, force: false)
+        let enabling = Task {
+            try await a.roaming.roaming(.enable(machine: "win", store: "home")) { progress in
+                if (progress.fraction ?? 0) > 0 { withUnsafeCurrentTask { $0?.cancel() } }
+            }
+        }
+        _ = await enabling.result
+        let (supervisor, stopped) = (a.supervisor, RoamingProblem.enableStopped(store: "home", machine: "win"))
+
+        #expect(await Self.problem { try await supervisor.startMachine(named: "win") } == stopped)
+        #expect(
+            await Self.problem {
+                try await supervisor.createSnapshot(of: "win", named: nil, includingMemory: false, force: false)
+            } == stopped)
+        #expect(await Self.problem { try await supervisor.revert("win", to: "before") } == stopped)
+        #expect(
+            await Self.problem {
+                try await supervisor.growDisk(named: "win", to: 128 << 30, job: JobID()) { _ in }
+            } == stopped)
+        #expect(
+            await Self.problem {
+                try await supervisor.change(.rename(name: "other", hostName: nil), of: "win")
+            } == stopped)
+        #expect(
+            await Self.problem {
+                try await supervisor.cloneMachine(CloneRequest(source: "win", name: "other", tpm: .copy))
+            } == stopped)
+
+        _ = try await a.mac.enable("win")
+        _ = try await supervisor.change(.rename(name: "other", hostName: nil), of: "win")
+        #expect(try await a.machine("other").roaming?.mac == (try a.mac.me))
     }
 
     @Test func aForcedMoveTakesTheMachineBackAndTheMacThatSleptFindsAFork() async throws {

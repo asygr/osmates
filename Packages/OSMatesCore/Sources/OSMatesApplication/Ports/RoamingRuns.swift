@@ -7,6 +7,8 @@ public protocol RoamingRuns: Sendable {
     func allowStart(_ machine: MachineConfiguration) async throws
     // Before its run, after which its disks are no seed until hashed again.
     func noteRun(of machine: MachineConfiguration) async throws
+    // Throws what refuses a start of it before its pointer is read, by this Mac's record alone.
+    func refuseElsewhere(_ machine: MachineConfiguration) async throws
     // Its pointer as this Mac last read it, without asking the store.
     func kept(_ machine: MachineConfiguration) async -> RoamingMachineStatus?
 }

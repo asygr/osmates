@@ -8,7 +8,7 @@ extension Roaming: RoamingRuns, MachineEventSink {
 
     public func allowStart(_ machine: MachineConfiguration) async throws {
         guard let roaming = machine.roaming else { return }
-        try refuseElsewhere(machine, roaming)
+        try refuseElsewhere(machine)
         if machineWork == 0 {
             do {
                 try await onMachineTail { try await self.readPointer(of: roaming, name: machine.name) }
@@ -16,7 +16,7 @@ extension Roaming: RoamingRuns, MachineEventSink {
                 log("\(machine.name)'s pointer wasn't read before its start: \(error)")
             }
         }
-        try refuseElsewhere(machine, roaming)
+        try refuseElsewhere(machine)
         try refuseUnresolved(machine, roaming)
     }
 
@@ -24,13 +24,14 @@ extension Roaming: RoamingRuns, MachineEventSink {
     // park that holds the machine, or wrote its pointer and then stopped, leaves them as its checkpoint took them.
     public func noteRun(of machine: MachineConfiguration) async throws {
         if let roaming = machine.roaming {
-            try refuseElsewhere(machine, roaming)
+            try refuseElsewhere(machine)
             try refuseUnresolved(machine, roaming)
         }
         try await bundles?.noteRun(machine.id)
     }
 
-    private func refuseElsewhere(_ machine: MachineConfiguration, _ roaming: MachineRoaming) throws {
+    public func refuseElsewhere(_ machine: MachineConfiguration) throws {
+        guard let roaming = machine.roaming else { return }
         guard !holding.contains(roaming.roamingID) else {
             throw ServiceError.roaming(.parked(machine: machine.name))
         }
