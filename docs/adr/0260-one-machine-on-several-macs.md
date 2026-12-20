@@ -728,12 +728,14 @@ date: 2026-12-17
         epochs are sealed for the Mac it let in, the send seals the epoch again for all of them first, with If-Match. A
         key protector sealed for a roster past the newest this Mac holds has the rosters read again first, and a newer
         build's as the newest stops the send with `keyProtectorTooNew`. The newest roster is the one this Mac holds as
-        it chooses, so a removal it made while the send ran counts for it.
+        it chooses, and it chooses again when it read or made another until then. One that lands while the chunks go out
+        counts for the next send.
       - **Otherwise the machine's Mac starts the next one,** the only Mac that does: a new machine key, sealed to the
         newest roster at a number one above every epoch this Mac accepts and every one its local key protector holds,
         created once. Another object at a key protector's place takes no number, whatever it says, and is replaced
-        where an epoch needs its place, so the store's credential alone moves no machine's epochs. Another Mac's key
-        protector that took the number first is weighed as the store's newest.
+        where an epoch needs its place, so the store's credential alone makes no machine's epochs jump: deleting the
+        newest key protector moves them by one at the next send. Another Mac's key protector that took the number first
+        is weighed as the store's newest.
         Chunk IDs change with the epoch, so that send carries each disk whole once and seals the TPM's state with the
         new key. `roam enable` of a machine that never roamed starts one above its local epoch.
       - **No local key is replaced.** A key of the local key protector stays the key of its epoch, since the TPM's
