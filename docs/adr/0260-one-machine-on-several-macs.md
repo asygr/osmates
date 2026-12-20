@@ -611,8 +611,8 @@ date: 2026-12-17
       | `parked` | any other bundle that doesn't name this Mac, a copy from another Mac included, or one whose record is gone | old, or the newest checkpoint's |
       | `fork` | the bundle names this Mac, and the newest kept pointer is another Mac's, or a park it didn't write | old, or a branch of its own |
 
-    - What each request does in each standing, after it read the pointer, but for `roam disable --local`, a start
-      without a network and the removal of a store, which go by the record:
+    - What each request does in each standing, after it read the pointer, but for `roam disable --local`, `roam
+      prefetch`, a start without a network and the removal of a store or of this Mac from it, which go by the record:
 
       | | `here` | `enabling` | `parking` | `arriving` | `parked` | `fork` |
       |---|---|---|---|---|---|---|
