@@ -108,8 +108,9 @@ extension RoamingModelTests {
 
         // Each key a Mac, by device ID, could ever open: from a key protector put in the store, or its own.
         var obtained: [String: Set<Data>] = [:]
-        // Each checkpoint's key with the Macs outside the roster it went out under, until the person lets one in again.
-        var watches: [(what: String, key: Data, outsiders: Set<String>)] = []
+        // Each checkpoint's key with the roster it went out under and the Macs outside it, until the person lets one in
+        // again to a chain with that roster.
+        var watches: [(what: String, key: Data, roster: Data?, outsiders: Set<String>)] = []
         var requestsRead = 0
         var local: [String: [UInt64: Data]] = [:]
         var problems: [String] = []
@@ -308,9 +309,10 @@ extension RoamingModelTests {
             guard let mac = pick(macs.indices.filter { !inside.contains($0) }), let by = pick(inside) else {
                 return "no Mac to approve"
             }
+            let before = chains(by)
             let asked = await outcome { try await self.macs[mac].join() }
             let approved = await outcome { try await self.macs[by].approve(self.macs[mac]) }
-            letIn([mac], ifNamedBy: by)
+            letIn([mac], by: by, whoseChainsWere: before)
             return "\(name(mac)) asks to join: \(asked); \(name(by)) approves it: \(approved)"
         }
 
@@ -355,21 +357,30 @@ extension RoamingModelTests {
 
         private func joinWithTheRecoveryKey() async -> String {
             let mac = pick(3)
+            let before = chains(mac)
             let joined = await outcome { try await self.macs[mac].join(recoveryKey: self.secret) }
-            letIn(macs.indices, ifNamedBy: mac)
+            letIn(macs.indices, by: mac, whoseChainsWere: before)
             return "\(name(mac)) joins with the recovery key: \(joined)"
         }
 
         // The person let Macs in again: an approve lets in its Mac, and a join with the recovery key, which opens every
         // key protector, takes a chain whose Macs the joining Mac seals what it sent for (ADR-0260 point 7). What went
-        // out while they were outside is theirs to read from now on.
-        private func letIn(_ some: some Sequence<Int>, ifNamedBy other: Int) {
-            guard let roster = (try? RosterChain(bytes: held(other)))?.newest else { return }
-            for mac in some where roster.mac(ids[mac]) != nil {
-                for index in watches.indices {
+        // out under a roster of that Mac's chain, or of one the chain replaced, is theirs to read from now on. What went
+        // out under another roster, which the Mac never saw, is not.
+        private func letIn(_ some: some Sequence<Int>, by other: Int, whoseChainsWere before: Set<Data>) {
+            guard let newest = (try? RosterChain(bytes: held(other)))?.newest else { return }
+            let seen = before.union(chains(other))
+            for index in watches.indices where watches[index].roster.map(seen.contains) ?? true {
+                for mac in some where newest.mac(ids[mac]) != nil {
                     watches[index].outsiders.remove(ids[mac])
                 }
             }
+        }
+
+        // The rosters a Mac holds, and those of the chains it replaced until its join ends.
+        private func chains(_ mac: Int) -> Set<Data> {
+            let replaced = macs[mac].records.all.first?.rejoin?.replaced ?? []
+            return Set(held(mac)).union(replaced.flatMap(\.rosters))
         }
 
         private func held(_ mac: Int) -> [Data] {
@@ -392,6 +403,7 @@ extension RoamingModelTests {
                 let apart = macs.indices.filter { !members().contains($0) || held($0) != stored }
                 if apart.isEmpty { break }
                 for mac in apart {
+                    let before = chains(mac)
                     var (joined, readmits) = await rejoin(mac)
                     for other in members() where readmits && other != mac {
                         guard let by = members().first(where: { $0 != other }) else { continue }
@@ -399,7 +411,7 @@ extension RoamingModelTests {
                         log.append("settle: \(name(by)) removes \(name(other)): \(removed)")
                         (joined, readmits) = await rejoin(mac)
                     }
-                    letIn(macs.indices, ifNamedBy: mac)
+                    letIn(macs.indices, by: mac, whoseChainsWere: before)
                     log.append("settle: \(name(mac)) joins with the recovery key: \(joined)")
                 }
             }
@@ -494,7 +506,7 @@ extension RoamingModelTests {
                         problems.append("\(name(index)), in the roster, doesn't open \(what)")
                     }
                 }
-                watches.append((what, key, Set(ids.filter { roster?.mac($0) == nil })))
+                watches.append((what, key, held(sender).last, Set(ids.filter { roster?.mac($0) == nil })))
             }
         }
 
