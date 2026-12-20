@@ -137,7 +137,7 @@ extension Roaming {
             let signed = try SignedRoamingPointer(json: found.data)
             return .accepted(try verified(signed, in: context), signed, etag: found.etag)
         } catch let problem as JOSE.Problem {
-            return .unverified(etag: found.etag, reason: Self.reason(problem))
+            return .unverified(etag: found.etag, reason: found.withheld.map { "it \($0)" } ?? Self.reason(problem))
         }
     }
 
@@ -398,11 +398,9 @@ extension Roaming {
         async throws -> (manifest: RoamingManifest, signer: String)
     {
         let key = RoamingObjectKey.manifest(context.roamingID, digest)
-        guard let object = try await context.session.store.get(key, limit: Self.largestManifest) else {
-            throw ServiceError.roaming(.storeDamaged(store: context.store, reason: "\(key) is missing"))
-        }
+        let object = try await self.object(key, limit: Self.largestManifest, in: context)
         let sealed = try checked(context.store, key) { () throws(JOSE.Problem) in
-            let sealed = try SealedManifest(object.data, digest: digest)
+            let sealed = try SealedManifest(object, digest: digest)
             guard sealed.roamingID == context.roamingID else { throw .mismatched("the manifest is another machine's") }
             return sealed
         }
@@ -462,6 +460,9 @@ extension Roaming {
     func object(_ key: String, limit: Int, in context: MachineContext) async throws -> Data {
         guard let object = try await context.session.store.get(key, limit: limit) else {
             throw ServiceError.roaming(.storeDamaged(store: context.store, reason: "\(key) is missing"))
+        }
+        if let withheld = object.withheld {
+            throw ServiceError.roaming(.storeDamaged(store: context.store, reason: "\(key) \(withheld)"))
         }
         return object.data
     }

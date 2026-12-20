@@ -979,36 +979,6 @@ import Testing
         #expect(first.securityEvents.contains(.rosterReplaced))
     }
 
-    // A Mac behind signs its roster in the slot this Mac read missing, just before the change lists the rosters: the
-    // change puts back that slot whatever the listing says, finds the other roster there, and goes on from neither
-    // (ADR-0260 point 7).
-    @Test func aRestorePutsBackTheSlotItReadMissingWhateverTheListingSays() async throws {
-        let fake = FakeS3()
-        let first = Mac("Studio")
-        _ = try await Self.made(fake, by: first)
-        let behind = Mac("Laptop")
-        try await Self.joined(behind, fake, approvedBy: first)
-        try await Self.joined(Mac("Mini"), fake, approvedBy: first)
-        let two = try #require(try Self.chain(fake).roster(2))
-        let key = Self.key("rosters/3.json")
-        fake.delete(at: key)
-        let other = try Roster.sign(
-            Roster.Content(
-                store: two.store, number: 3, previous: two.sha256, recovery: two.recovery,
-                macs: two.macs + [RoamingMac(try Mac("Air").device, approvedBy: try behind.device.deviceID.hexText)],
-                names: [:]),
-            by: [try behind.device.signingKey])
-        // The listing after the read of slot 3, the restore's, finds it.
-        fake.before("GET", at: key) { fake.before("GET", at: "") { fake.put(other.bytes, at: key) } }
-
-        await #expect(throws: ServiceError.roaming(.rosterReplaced(store: "home", number: 3))) {
-            try await first.remove(behind)
-        }
-
-        #expect(fake.object(at: key) == other.bytes)
-        #expect(fake.object(at: Self.key("rosters/4.json")) == nil, "nothing goes on from this Mac's roster 3")
-    }
-
     // A removed Mac whose access key still works signs a roster in place of its removal. A plain join takes nothing
     // after it; the store's recovery key takes rosters only when their newest names it, and never ones that let the
     // removed Mac back in (ADR-0260 point 7).
@@ -1168,8 +1138,11 @@ import Testing
         }
         _ = try await first.roaming.roaming(.replaceCredential(store: "home", accessKeyID: "AKIDNEWER", secret: "s"))
         #expect(first.records.all.first?.noted.contains("saved meanwhile") == true)
-        let other = try RoamingStoreFile().encoded()
-        fake.put(other, at: Self.key(RoamingObjectKey.store))
+        let another = FakeS3()
+        _ = try await Self.made(another, by: Mac("Laptop"))
+        for key in another.keys {
+            fake.put(try #require(another.object(at: key)), at: key)
+        }
         let elsewhere = RoamingRequest.replaceCredential(store: "home", accessKeyID: "AKIDOTHER", secret: "other")
         await #expect(
             throws: ServiceError.roaming(

@@ -155,9 +155,10 @@ date: 2026-12-17
    - **Not a store:** a pointer on `api.osmates.com`, an OCI registry, iCloud Drive, CloudKit, and any store without
      conditional writes.
    - **Layout,** under the prefix the person picks, which takes letters, digits, `-`, `_`, `.` and `/`:
-     - `store.json`: a random store ID and the format, created once;
+     - `store.json`: a random store ID and the format, created once. It isn't signed, and a Mac adding the store reads
+       it first, so a change puts back one that is lost or isn't this store's;
      - `rosters/<n>.json`: roster `n`, created once (point 7);
-     - `requests/<deviceID>.json`: a new Mac's request to join, created once;
+     - `requests/<deviceID>.json`: a new Mac's request to join, which takes the place of anything else there;
      - `machines/<roamingID>/pointer.json`: created by `roam enable`, then replaced only with `If-Match` (point 6);
      - `machines/<roamingID>/keys/<epoch>.json`: the key protector of each key epoch, created once and then replaced
        only with `If-Match` (point 14);
@@ -219,7 +220,8 @@ date: 2026-12-17
    - Each Mac has its own access key, typed on that Mac. `roam store add` reads the secret from standard input, or the
      terminal without echo, and `roam store credential` reads a new one the same way, for a key that stopped working
      or leaked: osmatesd keeps it only once it passes the probe and reads `store.json` with the store ID this Mac
-     pinned, so a key to another store never takes the place of this one's.
+     pinned, or a roster this Mac holds, since the leaked key may have replaced `store.json`. So a key to another store
+     never takes the place of this one's.
    - The official app keeps it in the data protection keychain, in osmatesd's access group,
      `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`. A build without osmatesd's profile keeps it in the login
      keychain with osmatesd on the item's access list. Never synchronizable.
@@ -374,20 +376,20 @@ date: 2026-12-17
        recovery key of the newest roster this Mac holds signed it, read leniently as a newer build's would be. A Mac
        an earlier roster removed and a recovery key one replaced sign nothing after it. Anything else
        there is `rosterUnverified` and a security event: a listing goes past it, and a change deletes it as it deletes
-       a roster that doesn't verify. Without that, any bytes at a number past the next would stop every change.
+       a roster that doesn't verify. Without that, any bytes at a number past the next would stop every change. A change
+       that deleted something at the next number reads again from there, so one that stood over a roster with a later
+       one after it ends as `rosterMissing`, and never as this Mac's own roster at that number.
      - One that a Mac added by the missing roster signed doesn't count either, since nothing this Mac holds names that
        Mac. Someone with the store's credential who deletes the roster that added it can have a Mac behind it sign
        another in its place, as they can by deleting both. The Macs that hold the deleted one get `rosterReplaced`:
        when the newest roster a Mac holds isn't in place, it reads the ones it holds below it down to the first in
        place, past slots that are missing or hold a roster that doesn't follow its own, and one that holds another
        roster that verifies is a replaced one. A change deletes what doesn't follow only once no slot below is
-       replaced. It then puts back each roster this Mac holds that the store lacks: a slot that read missing or whose
-       roster it deleted, whatever the listing says since, and any other slot the listing lacks. When the store
-       answers that one exists, it reads the slot, so another Mac's roster created there meanwhile is `rosterReplaced`
-       too. Below the first slot in place, the change trusts the listing. While the newest roster a Mac
-       holds is still in place, a replaced one below it goes unseen: the other chain goes on beside this Mac's until
-       its changes delete this Mac's rosters above the replaced one as ones that don't verify, and this Mac then finds
-       it.
+       replaced. It then puts back each roster this Mac holds whose slot read missing or whose roster it deleted. When
+       the store answers that one exists, it reads the slot, so another Mac's roster created there meanwhile is
+       `rosterReplaced` too. Below the first slot in place, a replaced roster goes unseen, and the change leaves the
+       slots there as they are: the other chain goes on beside this Mac's until its changes delete this Mac's rosters
+       above the replaced one as ones that don't verify, and this Mac then finds it.
    - **A roster that doesn't verify** is `rosterUnverified` and a security event, recorded once for each digest of
      what it signs. Only someone with the store's credential puts one there, and it would stand in the way of every
      change after it, so a Mac of the roster before deletes it and goes on with its own change: once it has read
@@ -428,10 +430,10 @@ date: 2026-12-17
      the newest one is gone: a checkpoint, a park or a move is signed for, and checked against, the rosters this Mac
      holds. A newer
      build's roster or a replaced one stops them, since this Mac can't tell which Macs it names.
-   - **Joining.** A new Mac reads the rosters, creates `requests/<deviceID>.json` with its public keys and its name
-     sealed with HPKE to the newest roster's Macs, and shows two fingerprints, each as 16 hexadecimal digits as
-     [ADR-0151](0151-mac-pairing-and-remote-machine-control.md) shows a device's: its own, the SHA-256 of its public
-     keys and its device ID, and the store's. Then either:
+   - **Joining.** A new Mac reads the rosters, puts `requests/<deviceID>.json` with its public keys and its name
+     sealed with HPKE to the newest roster's Macs, in place of anything there that isn't its own, and shows two
+     fingerprints, each as 16 hexadecimal digits as [ADR-0151](0151-mac-pairing-and-remote-machine-control.md) shows a
+     device's: its own, the SHA-256 of its public keys and its device ID, and the store's. Then either:
      - on a Mac of the roster, `roam devices approve <id>` shows the request's name, its fingerprint and the store's;
        the person confirms on each Mac that the other shows the same, and the approving Mac signs the next roster
        with the new Mac in it. The approve carries the fingerprint the person confirmed, and osmatesd reads the request
@@ -454,8 +456,9 @@ date: 2026-12-17
      provider (point 5):
      - The removing Mac reads and verifies each machine's pointer under the current roster, and creates the roster
        without the Mac, whose `removed` records it, the manifest digest it names and the key protectors that Mac
-       signed. One create holds all of it, so no crash leaves half a removal. The manifest isn't read: it is named by
-       the digest of its sealed bytes, which the verified pointer vouches for.
+       signed. A pointer of that Mac's that doesn't verify by then isn't recorded, and its checkpoint is lost with it.
+       One create holds all of it, so no crash leaves half a removal. The manifest isn't read: it is named by the digest
+       of its sealed bytes, which the verified pointer vouches for.
      - From that roster on, an object the removed Mac signed is accepted only as `removed` records it: that pointer,
        by its SHA-256, that manifest and the ones before it that it names, and those key
        protectors. A checkpoint it made before its removal still moves, and nothing it writes after counts.
@@ -1159,6 +1162,23 @@ date: 2026-12-17
   an older one it saw. It can't read or forge one: each roster, key protector, pointer and manifest is signed by a Mac
   of a roster that chains to the one each Mac pinned at join, and what a removed Mac signed counts only as the roster
   that removed it records.
+- What someone with it puts over an object counts as that object's deletion, whatever its bytes are, and neither
+  outlives the credential except as a loss:
+  - **A roster, or anything at a later number, and `store.json`:** the next change puts right what it finds. Over a
+    roster that a Mac hasn't read, that Mac changes nothing until one that holds the roster puts it back.
+  - **A request:** the joining Mac's next `roam join` puts its own there.
+  - **A key protector:** the next checkpoint of the machine's Mac takes the number or starts an epoch above it. What
+    went out in the lost epoch no longer opens, and a parked machine is lost with its newest one.
+  - **The pointer:** the machine's checkpoints, parks and moves stop until `roam enable` on its Mac. A parked
+    machine, which no Mac has, moves by force past one that doesn't verify, and is lost with one that is gone.
+  - **A chunk, a file or a manifest:** the machine goes on where it is, and a move that needs the object stops. Its Mac
+    sends every object again in its first checkpoint of a new epoch, which a removal starts, or after `roam disable` and
+    `roam enable`. A parked machine is lost with it, but for a chunk that a Mac still has in its copy.
+  - **A name no object of the store has:** it does nothing.
+- An object stored with a key its writer alone has, S3's SSE-C or a KMS key no other access key may use, is refused to
+  every Mac with no error code of its own, so it isn't told from an access key that stopped working. The error names the
+  object, and the person deletes it. SSE-C is off for a new bucket unless its owner turns it on.
+- A lifecycle rule that archives the store's objects loses them as a deletion does.
 - A Mac refuses a pointer or manifest older than one it has seen. A Mac that hasn't seen the newer pointer can be led
   to move the machine here while it runs on its Mac, and two copies run until that Mac reads the pointer. It refuses
   the older pointer and takes the machine back, unless the other Mac wrote again first, when it sees a move away.

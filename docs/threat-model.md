@@ -529,10 +529,14 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   machines that don't roam only when the person gave it to this Mac or took it with `recovery-key use`; one another
   Mac of the roster chose waits for the person. A removed, forked or rolled-back roster is a security event in the
   trail, and no word of the store's reaches a refusal but as the store's.
-- Left: anyone with the store's credential can delete objects, or put back older ones they saw. A Mac of the roster
-  writes a deleted roster, wherever it stood in the chain, or a rolled-back pointer again; a Mac behind a deleted
-  roster changes nothing until then; and a move that needs a deleted chunk waits for the next checkpoint. A roster or
-  a key protector that doesn't verify is replaced at the next change and stops no machine. A Mac of a roster, a
+- Left: anyone with the store's credential can delete objects, put anything in their place, or put back older ones they
+  saw. What they put counts as the object's deletion, whatever its size, storage class or content coding. A Mac of the
+  roster writes a lost roster, wherever it stood in the chain, `store.json` or a rolled-back pointer again; a Mac behind
+  a lost roster changes nothing until then. A lost key protector starts a new epoch and stops no machine. A lost pointer
+  stops the machine's checkpoints and moves until the person enables roaming for it again on its Mac. A move that needs a
+  lost chunk waits until the machine's Mac sends every one again, in a new epoch. A parked machine is lost with its
+  pointer, its key protector or a chunk. An object that only its writer's own key opens (SSE-C, or a KMS key) refuses
+  every Mac until the person deletes it, and the error names it. A Mac of a roster, a
   removed one whose access key still works among them, can replace the roster after it, which stops every change on
   the other Macs until the person joins the store again on each, or sign one in a format no build reads, which stops
   them until someone with the store's credential deletes it. A removed Mac keeps what it could read
