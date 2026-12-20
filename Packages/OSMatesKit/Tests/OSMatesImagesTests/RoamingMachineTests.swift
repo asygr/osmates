@@ -218,8 +218,74 @@ import Testing
         let fork = try #require(a.library.machine(id)?.configuration)
         #expect(await Self.problem { try await a.roaming.allowStart(fork) } == .parked(machine: "box"))
         #expect(await Self.problem { try await a.checkpoint("box") } == .parked(machine: "box"))
+        #expect(await Self.problem { try await a.enable("box") } == .parked(machine: "box"))
         #expect(try await a.moveHere(roamingID).place == .thisMac)
         #expect(a.library.machine(id)?.disks["disk.img"]?.bytes == Self.disk([3, 2]).bytes)
+    }
+
+    @Test func aFirstMoveThatStoppedEndsWithoutItsPointer() async throws {
+        let (a, b) = (Mac("Studio"), Mac("Air"))
+        let fake = try await Self.store(a, b)
+        let id = Self.linux("box", on: a, chunks: [1])
+        let roamingID = try await a.enable("box").roamingID
+        let chunk = try Self.chunkKey(a, id, fill: 1)
+        _ = try await a.park("box")
+        await a.roaming.historiesEnded()
+        b.chunks.setAvailable(0)
+        fake.failNext(Array(repeating: .status(503), count: 4), method: "GET", at: chunk)
+        _ = await Self.problem { try await b.moveHere(roamingID) }
+        #expect(try Self.pointer(fake, roamingID).mac == (try b.me) && b.library.machine(id) == nil)
+        fake.delete(at: Self.pointerKey(roamingID))
+
+        #expect(try await b.moveHere(roamingID).place == .thisMac)
+
+        #expect(b.library.machine(id)?.disks["disk.img"]?.bytes == Self.disk([1]).bytes)
+    }
+
+    // Someone with the store's credential deletes the pointer, or puts something over it, while a move here waits to go
+    // on: enabling roaming never sends the old disks, and the move still ends (ADR-0260 points 6 and 8).
+    @Test(arguments: [nil, Data("{}".utf8)]) func aMoveThatStoppedEndsWithoutItsPointer(_ put: Data?) async throws {
+        let (a, b) = (Mac("Studio"), Mac("Air"))
+        let fake = try await Self.store(a, b)
+        let id = Self.linux("box", on: a, chunks: [1, 2])
+        let roamingID = try await a.enable("box").roamingID
+        _ = try await a.park("box")
+        await a.roaming.historiesEnded()
+        _ = try await b.moveHere(roamingID)
+        b.library.change(id) { $0.disks["disk.img"] = Self.disk([3, 2]) }
+        let changed = try Self.chunkKey(b, id, fill: 3)
+        _ = try await b.park("box")
+        await b.roaming.historiesEnded()
+        a.chunks.setAvailable(0)
+        fake.failNext(Array(repeating: .status(503), count: 4), method: "GET", at: changed)
+        _ = await Self.problem { try await a.moveHere(roamingID) }
+        let mine = try Self.pointer(fake, roamingID)
+        #expect(mine.mac == (try a.me))
+        if let put {
+            fake.put(put, at: Self.pointerKey(roamingID))
+        } else {
+            fake.delete(at: Self.pointerKey(roamingID))
+        }
+
+        let enabled = await Self.problem { try await a.enable("box") }
+        if put == nil {
+            #expect(enabled == .parked(machine: "box"))
+        } else {
+            for refused in [enabled, await Self.problem { try await a.moveHere("box") }] {
+                guard case .objectUnverified = refused else {
+                    Issue.record("\(String(describing: refused))")
+                    return
+                }
+            }
+        }
+        let force = put.map { _ in RoamingPointer.Force(mac: mine.mac ?? "", sequence: mine.sequence) }
+        #expect(try await a.moveHere(roamingID, force: force).place == .thisMac)
+
+        #expect(a.library.machine(id)?.disks["disk.img"]?.bytes == Self.disk([3, 2]).bytes)
+        #expect(try Self.pointer(fake, roamingID).sequence > mine.sequence)
+        _ = try await a.checkpoint("box")
+        _ = try await a.park("box")
+        #expect(try await b.moveHere(roamingID).place == .thisMac)
     }
 
     @Test func aForcedMoveTakesTheCheckpointWhosePointerNeverLanded() async throws {
@@ -305,6 +371,28 @@ import Testing
             return
         }
         #expect(try Self.pointer(fake, roamingID).mac == nil)
+    }
+
+    // The answer to the pointer parked again never came: asked again, the move starts over.
+    @Test func aMoveWhoseParkHadNoAnswerStartsOver() async throws {
+        let (a, b) = (Mac("Studio"), Mac("Air"))
+        let fake = try await Self.store(a, b)
+        let id = Self.linux("box", on: a, chunks: [1, 2])
+        let roamingID = try await a.enable("box").roamingID
+        let key = try Self.chunkKey(a, id, fill: 2)
+        let chunk = try #require(fake.object(at: key))
+        _ = try await a.park("box")
+        fake.delete(at: key)
+        b.chunks.setAvailable(0)
+        fake.before("GET", at: key) {
+            fake.failNext(
+                Array(repeating: .lostAnswer(committed: true), count: 4), method: "PUT", at: Self.pointerKey(roamingID))
+        }
+        _ = await Self.problem { try await b.moveHere(roamingID) }
+        #expect(try Self.pointer(fake, roamingID).mac == nil && b.record(roamingID)?.moving != nil)
+        fake.put(chunk, at: key)
+
+        #expect(try await b.moveHere(roamingID).place == .thisMac)
     }
 
     // MARK: - Prefetch

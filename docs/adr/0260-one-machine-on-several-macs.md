@@ -520,9 +520,11 @@ date: 2026-12-17
       (point 15), the TPM's state of every older epoch sealed again with the newest epoch's `tpmKey` (point 16), and
       last `roaming` naming this Mac.
 
-   A move that stops after step 2 because the store is out of reach goes on as a job resumes. One that is cancelled
-   or refused, a volume here that fills among them, parks the pointer again, with `sequence + 1`; after step 6 the
-   bundle's TPM state and key protector go too, as at a park (point 10).
+   A move that stops after step 2 because the store is out of reach goes on as a job resumes, or as it is asked for
+   again. Until then `roam enable` refuses the machine with `parked`, since the disks here are old. When the pointer
+   is gone meanwhile, the move makes it again as `roam enable` does on the machine's Mac (point 6), naming the manifest
+   it took. One that is cancelled or refused, a volume here that fills among them, parks the pointer again, with
+   `sequence + 1`; after step 6 the bundle's TPM state and key protector go too, as at a park (point 10).
 9. **Checkpoint,** a send while the Mac keeps the machine.
    - At each shutdown of the guest on the machine's Mac, while the setting "Checkpoint when the machine shuts down" is
      on, as it is by default: a stop with no reason after the machine ran. A forced turn-off, a crash, a suspend and

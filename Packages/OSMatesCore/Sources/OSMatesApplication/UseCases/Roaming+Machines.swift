@@ -69,8 +69,12 @@ extension Roaming {
             }
             await endHistory(roamingID)
             let read = try await readPointer(&context)
+            // Its disks are old, also once a move here that stopped has the pointer.
+            let isParked = roaming.mac == nil && !context.record.enabling
+            let makesPointer = !isParked && (context.isMachinesMac || context.record.enabling)
             switch read {
-            case .accepted(let pointer, _, _) where pointer.mac == me && context.record.pointer?.written == true:
+            case .accepted(let pointer, _, _)
+            where !isParked && pointer.mac == me && context.record.pointer?.written == true:
                 if roaming.mac != me {
                     try await library.setRoaming(.init(store: store, roamingID: roamingID, mac: me), of: bundle.id)
                 }
@@ -78,16 +82,15 @@ extension Roaming {
                 return try await status(of: context, bundle: try await library.machine(named: name))
             // Only the Mac whose newest kept pointer is its own write naming it, or the one whose enable didn't end:
             // a copy of the bundle, or a fork that learned of a forced move, stays parked.
-            case .missing where context.isMachinesMac || context.record.enabling:
+            case .missing where makesPointer:
                 try await checkLostPointer(in: &context)
                 context.record.verifiesObjects = true
-            case .unverified(let etag, _) where context.isMachinesMac || context.record.enabling:
+            case .unverified(let etag, _) where makesPointer:
                 try await checkLostPointer(in: &context)
                 context.record.verifiesObjects = true
                 unverified = etag
-            case .missing:
-                throw ServiceError.roaming(.parked(machine: machine.name))
-            case .accepted where roaming.mac == nil:
+            case .missing,
+                .accepted where roaming.mac == nil:
                 throw ServiceError.roaming(.parked(machine: machine.name))
             default:
                 try movedAway(read, in: context)
@@ -606,16 +609,27 @@ extension Roaming {
         holdAwake(context.name)
         defer { releaseAwake() }
         let read = try await readPointer(&context)
+        // Its own move here that stopped, whose pointer someone deleted since.
+        let isLeft = context.isMachinesMac && bundle?.configuration.roaming?.mac != context.me
         if let moving = context.record.moving {
-            guard case .accepted(let pointer, _, _) = read, pointer.mac == context.me, pointer.manifest == moving else {
-                context.record.moving = nil
-                try keep(context)
-                try movedAway(read, in: context)
+            if case .accepted(let pointer, _, _) = read, pointer.mac == context.me, pointer.manifest == moving {
+                return try await arrive(
+                    (moving, true), vetted: nil, bundle: bundle, name: name, volume: volume, in: &context, progress)
             }
-            return try await arrive(
-                (moving, true), vetted: nil, bundle: bundle, name: name, volume: volume, in: &context, progress)
+            context.record.moving = nil
+            try keep(context)
         }
         switch read {
+        case .missing where isLeft:
+            guard let kept = context.record.pointer else { throw ServiceError.roaming(.parked(machine: context.name)) }
+            try await checkLostPointer(in: &context)
+            let vetted = try await vet((kept.manifest, true), bundle: bundle, in: context)
+            try await take(
+                kept.manifest, sequence: context.record.highest + 1, forcedFrom: nil, kind: .moveHere, etag: nil,
+                in: &context)
+            return try await arrive(
+                (kept.manifest, true), vetted: vetted, bundle: bundle, name: name, volume: volume, in: &context,
+                progress)
         case .missing:
             throw ServiceError.roaming(
                 .storeDamaged(store: context.store, reason: "\(context.name) has no pointer in the store"))
@@ -757,7 +771,7 @@ extension Roaming {
     // Step 2: the pointer names this Mac, and the move is kept until its state arrives.
     private func take(
         _ manifest: String, sequence: UInt64, forcedFrom: RoamingPointer.Force?, kind: RoamingPointerWrite.Kind,
-        etag: String, in context: inout MachineContext
+        etag: String?, in context: inout MachineContext
     ) async throws {
         let taken = RoamingPointer(
             roamingID: context.roamingID, sequence: sequence, mac: context.me, manifest: manifest,
@@ -1041,9 +1055,12 @@ extension Roaming {
             if RoamingIDs.isID(machine) {
                 let bundle = await library.machine(roamingID: machine)
                 let context = try await context(state.name, roamingID: machine, name: bundle?.name ?? machine)
-                if try await context.session.store.head(context.pointerKey) != nil {
-                    return (context, bundle)
+                // A move here that stopped goes on without a bundle, or once its pointer is gone.
+                var isKnown = bundle?.configuration.roaming?.store == state.name || context.isMachinesMac
+                if !isKnown {
+                    isKnown = try await context.session.store.head(context.pointerKey) != nil
                 }
+                if isKnown { return (context, bundle) }
                 continue
             }
             for listed in try await listed(in: state.name) where listed.storedName == machine {
