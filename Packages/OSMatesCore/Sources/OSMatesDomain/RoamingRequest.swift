@@ -244,14 +244,12 @@ public struct RoamingStoreState: Codable, Hashable, Sendable {
     // The security events recorded while the store isn't as this Mac verified it, each once.
     public var noted: Set<String>
     public var machines: [RoamingMachineState]
-    // The rosters this Mac held before a join took a chain that replaced them, until their key protectors are sealed
-    // again for the new one.
-    public var replaced: RoamingReplacedChain?
+    public var rejoin: RoamingRejoin?
 
     public init(
         name: String, location: RoamingStoreLocation, store: String? = nil, rosters: [Data] = [],
         requested: Bool = false, probedBuild: String? = nil, needsProbe: Bool = false, noted: Set<String> = [],
-        machines: [RoamingMachineState] = [], replaced: RoamingReplacedChain? = nil
+        machines: [RoamingMachineState] = [], rejoin: RoamingRejoin? = nil
     ) {
         self.name = name
         self.location = location
@@ -262,11 +260,11 @@ public struct RoamingStoreState: Codable, Hashable, Sendable {
         self.needsProbe = needsProbe
         self.noted = noted
         self.machines = machines
-        self.replaced = replaced
+        self.rejoin = rejoin
     }
 
     enum CodingKeys: String, CodingKey {
-        case name, location, store, rosters, requested, probedBuild, needsProbe, noted, machines, replaced
+        case name, location, store, rosters, requested, probedBuild, needsProbe, noted, machines, rejoin
     }
 
     public init(from decoder: any Decoder) throws {
@@ -280,11 +278,24 @@ public struct RoamingStoreState: Codable, Hashable, Sendable {
         needsProbe = try container.decode(Bool.self, forKey: .needsProbe)
         noted = try container.decodeIfPresent(Set<String>.self, forKey: .noted) ?? []
         machines = try container.decodeIfPresent([RoamingMachineState].self, forKey: .machines) ?? []
-        replaced = try container.decodeIfPresent(RoamingReplacedChain.self, forKey: .replaced)
+        rejoin = try container.decodeIfPresent(RoamingRejoin.self, forKey: .rejoin)
     }
 
     public func machine(_ roamingID: String) -> RoamingMachineState? {
         machines.first { $0.roamingID == roamingID }
+    }
+}
+
+// What a join that took a replacing chain leaves to do until it ends (ADR-0260 point 7): the chains this Mac held, oldest
+// first, and the roster the machines' new epochs begin at or after, when those chains named a Mac or a recovery
+// recipient that the new chain's newest roster doesn't.
+public struct RoamingRejoin: Codable, Hashable, Sendable {
+    public var replaced: [RoamingReplacedChain]
+    public var newEpochsFrom: UInt64?
+
+    public init(replaced: [RoamingReplacedChain], newEpochsFrom: UInt64?) {
+        self.replaced = replaced
+        self.newEpochsFrom = newEpochsFrom
     }
 }
 

@@ -442,7 +442,7 @@ public actor Roaming: RoamingService {
                 }
             }
         try? await session.store.delete(RoamingObjectKey.request(device))
-        let resealing = try await reseal(&session, from: previous, opener: session.opener())
+        let resealing = try await reseal(&session, from: [previous], opener: session.opener())
         return RoamingRosterChange(store: session.state.name, roster: roster.number, resealing: resealing)
     }
 
@@ -553,7 +553,7 @@ public actor Roaming: RoamingService {
             try save(session.state)
             try? await session.store.delete(RoamingObjectKey.request(me.device))
             try await finishRejoin(&session)
-            let resealing = try await reseal(&session, from: previous, opener: opener)
+            let resealing = try await reseal(&session, from: [previous], opener: opener)
             await followRecovery(session.state, me: me.device, chosenHere: true)
             return .joined(RoamingRosterChange(store: name, roster: roster.number, resealing: resealing))
         }
@@ -587,8 +587,9 @@ public actor Roaming: RoamingService {
 
     // Joining again after a replaced roster takes the store's rosters from that one on only with the store's recovery
     // key, as a new Mac's join with it does: the chain from roster 1 verifies and its newest names the key. A newest
-    // roster that lets back in a Mac this Mac's own removed from that one on is refused, whoever signed it. This Mac's
-    // records of its machines stay (ADR-0260 point 7), and so do the rosters it held until `finishRejoin` ends.
+    // roster that lets back in a Mac that a chain this Mac held removed from its replaced roster on is refused, whoever
+    // signed it. This Mac's records of its machines stay (ADR-0260 point 7), and so do the chains it held, a join that
+    // didn't end before included, until `finishRejoin` ends.
     private func rejoin(_ session: inout Session, from number: UInt64, recovery: RecoveryRecipient) async throws {
         let name = session.state.name
         guard number > 1 else {
@@ -605,10 +606,19 @@ public actor Roaming: RoamingService {
             throw ServiceError.roaming(problem)
         }
         guard chain.newest.recovery == recovery else { throw ServiceError.roaming(.recoveryKeyInvalid(store: name)) }
-        guard !Self.readmits(chain, removedBy: held, from: number) else {
-            throw ServiceError.roaming(.rosterReadmits(store: name, number: number))
+        let replaced =
+            (session.state.rejoin?.replaced ?? [])
+            + [RoamingReplacedChain(number: number, rosters: held.rosters.map(\.bytes))]
+        let me = session.keys.deviceID.hexText
+        var outside = false
+        for each in replaced {
+            let previous = try Session.chain(of: each.rosters, store: name)
+            guard !Self.readmits(chain, removedBy: previous, from: each.number) else {
+                throw ServiceError.roaming(.rosterReadmits(store: name, number: each.number))
+            }
+            outside = outside || Self.namesOthers(previous, from: each.number, than: chain.newest, me: me)
         }
-        session.state.replaced = RoamingReplacedChain(number: number, rosters: held.rosters.map(\.bytes))
+        session.state.rejoin = RoamingRejoin(replaced: replaced, newEpochsFrom: outside ? chain.newest.number : nil)
         session.state.rosters = chain.rosters.map(\.bytes)
         session.state.noted = []
         try save(session.state)
@@ -637,6 +647,16 @@ public actor Roaming: RoamingService {
         return chain.newest.macs.contains(where: isRemoved)
     }
 
+    // Whether `held` named, from the roster before `number` on, a Mac other than `me` or a recovery recipient that
+    // `newest` doesn't: it may hold the key of any machine's epoch, and no removal in the new chain ends that epoch.
+    static func namesOthers(_ held: RosterChain, from number: UInt64, than newest: Roster, me: String) -> Bool {
+        held.rosters.contains { roster in
+            roster.number + 1 >= number
+                && (roster.recovery != newest.recovery
+                    || roster.macs.contains { $0.device != me && newest.mac($0.device)?.signerKID != $0.signerKID })
+        }
+    }
+
     // A roster that names the new recovery recipient, signed by this Mac and the new key, and every key protector of
     // the store sealed again to it.
     private func replaceRecoveryKey(_ name: String, _ secret: Data) async throws -> RoamingRosterChange {
@@ -655,7 +675,7 @@ public actor Roaming: RoamingService {
                 store: newest.store, number: newest.number + 1, previous: newest.sha256, recovery: recipient,
                 macs: newest.macs, names: names)
         }
-        let resealing = try await reseal(&session, from: previous, opener: session.opener())
+        let resealing = try await reseal(&session, from: [previous], opener: session.opener())
         await followRecovery(session.state, me: session.keys.deviceID.hexText, chosenHere: true)
         return RoamingRosterChange(store: name, roster: roster.number, resealing: resealing)
     }
@@ -1012,12 +1032,11 @@ public actor Roaming: RoamingService {
 
     // MARK: - Key protectors
 
-    // Each key protector of the store sealed again for the newest roster, once the chain accepts it or `previous` did,
-    // as before a new recovery key; opened with `opener` and signed by this Mac, with If-Match; a race reads it again.
-    // A `previous` that a chain replaced from roster `fork` on counts only what a Mac or the recovery key of the newest
-    // roster signed, and an epoch that began there begins at the roster before, the last both chains hold.
+    // Each key protector of the store sealed again for the newest roster, once the chain accepts it or a chain of
+    // `previous` did, as before a new recovery key; opened with `opener` and signed by this Mac, with If-Match; a race
+    // reads it again. A rejoin's `resealing` says what it does with one only `previous` accepted.
     private func reseal(
-        _ session: inout Session, from previous: RosterChain, opener: Opener, replacedFrom fork: UInt64? = nil
+        _ session: inout Session, from previous: [RosterChain], opener: Opener, resealing: Resealing? = nil
     ) async throws -> RecoveryKeyResealing {
         let chain = try session.chain()
         let newest = chain.newest
@@ -1043,11 +1062,15 @@ public actor Roaming: RoamingService {
                 }
                 var began = protector.began
                 if !current {
-                    guard (try? protector.accept(in: previous, at: place.roamingID, epoch: place.epoch)) != nil
-                    else { break }
-                    if let fork {
-                        guard Self.isSigned(protector, in: newest) else { break }
-                        began = min(began, fork - 1)
+                    let accepted = previous.contains { held in
+                        (try? protector.accept(in: held, at: place.roamingID, epoch: place.epoch)) != nil
+                    }
+                    guard accepted else { break }
+                    if let resealing {
+                        if let below = resealing.below {
+                            guard let epoch = below[place.roamingID], place.epoch < epoch else { break }
+                        }
+                        began = min(began, resealing.began)
                     }
                 }
                 guard let key = try? protector.key(kid: opener.kid, key: opener.key) else { break }
@@ -1069,35 +1092,49 @@ public actor Roaming: RoamingService {
         return RecoveryKeyResealing(resealed: resealed, notResealed: Array(Set(notResealed)).sorted())
     }
 
-    static func isSigned(_ protector: RoamingKeyProtector, in roster: Roster) -> Bool {
-        if let device = protector.signer {
-            return roster.mac(device)?.signerKID == protector.signerKID
-        }
-        return roster.recovery.signerKID == protector.signerKID
+    // What a rejoin's reseal does with a key protector that only a chain this Mac held accepts, whoever signed it.
+    private struct Resealing {
+        // The roster before the first replaced one, the last every chain holds: an epoch begun later begins there, so a
+        // removal the new chain made starts a new epoch.
+        let began: UInt64
+        // Each machine's new epoch, once the join started them: only an epoch below it is taken. One above it, put
+        // there since by someone with the store's credential, would give the new chain a key the old ones gave out.
+        let below: [String: UInt64]?
     }
 
-    // What a join that took a replacing chain leaves to do, run again until it ends: the key protectors the rosters
-    // this Mac held accepted, sealed again for the new chain, and when those rosters named a Mac the newest one
-    // doesn't, which may hold the key of every machine's epoch, a new epoch for each machine (ADR-0260 points 7 and
-    // 15).
+    // What a join that took a replacing chain leaves to do, in order, until the record clears (ADR-0260 points 7 and
+    // 15). It holds that:
+    // - no checkpoint after the join began takes an epoch whose key a Mac outside the newest roster holds;
+    // - this Mac opens every checkpoint it sent before the join;
+    // - each step reads what the store has and does only what is left, so a retry from any point ends the job.
     func finishRejoin(_ session: inout Session) async throws {
-        guard let replaced = session.state.replaced else { return }
-        let held = try Session.chain(of: replaced.rosters, store: session.state.name)
-        _ = try await reseal(&session, from: held, opener: session.opener(), replacedFrom: replaced.number)
-        let newest = try session.chain().newest
-        let named = held.rosters.filter { $0.number + 1 >= replaced.number }.flatMap(\.macs)
-        if named.contains(where: { newest.mac($0.device)?.signerKID != $0.signerKID }) {
+        guard let rejoin = session.state.rejoin, let fork = rejoin.replaced.map(\.number).min() else { return }
+        let replaced = try rejoin.replaced.map { try Session.chain(of: $0.rosters, store: session.state.name) }
+        // 1. When the chains this Mac held named a Mac or a recovery recipient the new one doesn't, each machine takes
+        //    a new epoch, before a key those chains gave out reaches the new one.
+        var below: [String: UInt64]?
+        if let from = rejoin.newEpochsFrom {
+            var epochs: [String: UInt64] = [:]
             for roamingID in try await machineIDs(in: session) {
-                try await startEpoch(roamingID, in: &session)
+                epochs[roamingID] = try await startEpoch(roamingID, from: from, past: replaced, in: &session)
             }
+            below = epochs
         }
-        session.state.replaced = nil
+        // 2. The older epochs those chains accepted, sealed again for the new one.
+        _ = try await reseal(
+            &session, from: replaced, opener: session.opener(), resealing: Resealing(began: fork - 1, below: below))
+        // 3. The record clears.
+        session.state.rejoin = nil
         try save(session.state)
     }
 
-    // A machine's next epoch, sealed for the newest roster, unless its newest epoch began there: its Mac takes it at
-    // its next checkpoint. Above every epoch in the store and every one this Mac holds a key of.
-    private func startEpoch(_ roamingID: String, in session: inout Session) async throws {
+    // The epoch a machine takes from now on. Its newest one the new chain accepts, when that one began at roster `from`
+    // or later with no epoch above it that only a chain in `replaced` accepts: one the join started before it stopped,
+    // or another Mac since. Otherwise the next epoch, sealed for the newest roster above every epoch in the store and
+    // every one this Mac holds a key of; its Mac takes it at its next checkpoint.
+    private func startEpoch(
+        _ roamingID: String, from: UInt64, past replaced: [RosterChain], in session: inout Session
+    ) async throws -> UInt64 {
         let chain = try session.chain()
         var epochs: [UInt64] = []
         for object in try await list(RoamingObjectKey.keyProtectors(roamingID), in: session) {
@@ -1105,18 +1142,21 @@ public actor Roaming: RoamingService {
                 epochs.append(place.epoch)
             }
         }
-        var began: UInt64?
         for epoch in epochs.sorted(by: >) {
             guard
                 let read = try await read(
                     RoamingObjectKey.keyProtector(roamingID, epoch: epoch), in: session.store, name: session.state.name),
-                let protector = try? RoamingKeyProtector(json: read.data),
-                (try? protector.accept(in: chain, at: roamingID, epoch: epoch)) != nil
+                let protector = try? RoamingKeyProtector(json: read.data)
             else { continue }
-            began = protector.began
-            break
+            if (try? protector.accept(in: chain, at: roamingID, epoch: epoch)) != nil {
+                if protector.began >= from { return epoch }
+                break
+            }
+            if replaced.contains(where: { (try? protector.accept(in: $0, at: roamingID, epoch: epoch)) != nil }) {
+                break
+            }
         }
-        guard let began, began < chain.newest.number, var top = epochs.max() else { return }
+        var top = epochs.max() ?? 0
         let bundle = await bundles?.machine(roamingID: roamingID)
         if let bundle, let local = try? await bundles?.machineKeys(of: bundle.id) {
             top = max(top, local.epochs.keys.max() ?? 0)
@@ -1130,6 +1170,7 @@ public actor Roaming: RoamingService {
             name: bundle?.name ?? roamingID)
         _ = try await putKeyProtector(protector, key: made, in: &context)
         session = context.session
+        return top + 1
     }
 
     // MARK: - Sessions

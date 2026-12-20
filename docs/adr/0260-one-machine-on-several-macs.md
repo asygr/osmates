@@ -388,20 +388,29 @@ date: 2026-12-17
      the store's Macs on each, runs `roam join <store> --recovery-key` on it. A join without the recovery key refuses
      with `rosterReplaced`: a Mac of the roster before, a removed one whose access key still works included, can sign
      the replacement, and nothing else tells this Mac which chain is the person's. The join checks the store's chain
-     from roster 1, as a new Mac's join with the recovery key does, and takes it only when its newest roster names
-     the key's recipient and lets back in no Mac that this Mac's own rosters removed from the replaced one on, which is
-     `rosterReadmits`: the newest roster names neither its device ID nor a key it held, nor a Mac added from there
-     on that it approved or that a Mac it let in approved, so a removed Mac can't come back under a new device ID,
-     with its old keys or new ones it approves. Older rosters of the new chain may still name it: the person removes
-     it there, as `rosterReplaced` asks, and the join then takes the chain. It keeps this
-     Mac's records of its machines, whose pointers and key protectors are verified again against the new chain at
-     each read. Each key protector the replaced chain accepted, that this Mac opens and that a Mac or the recovery
-     key of the new newest roster signed, is sealed again for that roster, so the epochs this Mac sent since stay its
-     own to open. One whose epoch began from the replaced roster on begins at the roster before, the last both chains
-     hold, so a removal the new chain made starts a new epoch. When the replaced rosters named a Mac the newest one
-     doesn't, which may hold the key of any machine's epoch, the join also starts a new epoch for each machine, which
-     its Mac takes at its next checkpoint. The record keeps the replaced rosters until both end, so the next join or
-     machine request after a failure ends them. A new epoch is never one this Mac holds a key of.
+     from roster 1, as a new Mac's join with the recovery key does, and takes it only when its newest roster names the
+     key's recipient and lets back in no Mac that a chain this Mac held removed from its replaced roster on, which is
+     `rosterReadmits`: the newest roster names neither its device ID nor a key it held, nor a Mac added from there on
+     that it approved or that a Mac it let in approved, so a removed Mac can't come back under a new device ID, with its
+     old keys or new ones it approves. Older rosters of the new chain may still name it: the person removes it there, as
+     `rosterReplaced` asks, and the join then takes the chain.
+     - **What the join keeps.** This Mac's records of its machines, whose pointers and key protectors are verified again
+       against the new chain at each read, and the chains it held until the join ends: a join that meets another
+       replaced roster before then adds the chain it held. A Mac the new newest roster doesn't name never holds the key
+       of an epoch that takes a checkpoint after the join began, and every checkpoint this Mac sent before it stays its
+       own to open. Each step reads what the store has and does only what is left, so a failure anywhere leaves the rest
+       to the next join or machine request.
+     - **First, new epochs.** When a chain this Mac held named, from the roster before its replaced one on, a Mac other
+       than this one or a recovery recipient that the new newest roster doesn't, which may hold the key of any machine's
+       epoch, each machine takes a new one, sealed for the newest roster above every epoch in the store and every one
+       this Mac holds a key of. Its Mac takes it at its next checkpoint. A machine keeps instead its newest epoch that
+       the new chain accepts when that one began at the roster the join took or later, with no epoch above it that only
+       a held chain accepts, so a retry, after another Mac changed the roster too, starts no second one.
+     - **Then, the older epochs.** Each key protector that a held chain accepted and this Mac opens is sealed again for
+       the newest roster, whoever signed it, unless it is above its machine's new epoch: only someone with the store's
+       credential put one there since, and its key would reach the new chain. An epoch begun from the first replaced
+       roster on begins at the roster before, the last every chain holds, so a removal the new chain made starts a new
+       epoch.
    - **Machines go on** under the chain this Mac verified while a roster after it doesn't verify, or one after it or
      the newest one is gone: a checkpoint, a park or a move is signed for, and checked against, the rosters this Mac
      holds. A newer
