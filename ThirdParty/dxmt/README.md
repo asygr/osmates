@@ -192,9 +192,13 @@ OSMates doesn't do ([ADR-0251](../../docs/adr/0251-windows-compatibility-pack-le
     Metal can't make such a view, so the shader gets the first slice and count beside the view
     ([issue 246](https://github.com/3Shain/dxmt/issues/246)). `4e9875f` adds NV12 textures to Direct3D 11, as two
     planes, for video through Media Foundation ([issue 229](https://github.com/3Shain/dxmt/issues/229)).
+  - `1c1fc27` orders a read of an IMMUTABLE texture after the write that fills it. Upstream skips that, since Direct3D
+    fills such a texture only as it makes it. virglrenderer makes it empty and fills it with an UpdateSubresource, so a
+    copy right after could read zeros: Windows' Start menu copies a white texel into its icons' texture that way, and
+    showed no labels when the copy came first.
 
   The series' own tests are in `tests/native`, offscreen suites that run on the Mac, here on an empty shader cache: on
-  `4e9875f` the Direct3D 11 suite's 21592 checks and the Direct3D 12 suite's 3631 pass. Their README in the fork says
+  `1c1fc27` the Direct3D 11 suite's 21610 checks and the Direct3D 12 suite's 3631 pass. Their README in the fork says
   what each covers. All 159 compute and 148 graphics programs of Godot 4.8's Truck Town make a pipeline on `96409b7`;
   on `71adb00`, 13 of the compute ones crashed Metal's compiler when compiled fresh.
 - What the library does without a guest: `RenderServerTests` checks that the built library answers the interface
