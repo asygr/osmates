@@ -1326,6 +1326,51 @@ import Testing
         #expect(Self.epochs(fake, roamingID) == [2])
     }
 
+    // Studio's checkpoint of box began before the store's rosters were replaced, and its join ended while the checkpoint
+    // read box's key protectors. The checkpoint finds the fork and stops, and the record keeps the chain the join took
+    // (ADR-0260 point 7).
+    @Test func aRefreshThatFindsAForkLeavesTheRecordOfTheJoinThatEndedIt() async throws {
+        let forked = try await Self.forked()
+        let (a, b, fake) = (forked.a, forked.b, forked.fake)
+        let me = try a.me
+        let before = a.records.all
+        let held = try #require(before.first?.rosters)
+        func objects() -> [String: Data] {
+            Dictionary(uniqueKeysWithValues: fake.keys.compactMap { key in fake.object(at: key).map { (key, $0) } })
+        }
+        @Sendable func have(_ objects: [String: Data]) {
+            for key in fake.keys where objects[key] == nil {
+                fake.delete(at: key)
+            }
+            for (key, data) in objects {
+                fake.put(data, at: key)
+            }
+        }
+        var unforked = objects()
+        for (index, roster) in held.enumerated() {
+            unforked[RoamingTests.key(RoamingObjectKey.roster(UInt64(index + 1)))] = roster
+        }
+        _ = try await a.join(recoveryKey: forked.secret)
+        let joined = a.records.all
+        // Another Mac's approval seals box's epochs for a roster past the ones Studio held before.
+        try await RoamingTests.joined(Mac("Book"), fake, approvedBy: b)
+        let replaced = objects()
+        have(unforked)
+        try a.records.save(before, device: me)
+        fake.before("GET", at: RoamingTests.key(RoamingObjectKey.keyProtector(forked.boxID, epoch: 3))) {
+            have(replaced)
+            try? a.records.save(joined, device: me)
+        }
+        a.library.change(forked.box) { $0.disks["disk.img"] = Self.disk([4]) }
+
+        let found = await Self.problem { try await a.checkpoint("box") }
+
+        #expect(found == .rosterReplaced(store: "home", number: 3))
+        #expect(a.records.all.first?.rosters == joined.first?.rosters)
+        #expect(a.records.all.first?.rejoin == joined.first?.rejoin)
+        _ = try await a.checkpoint("box")
+    }
+
     // Another request of Studio's changes the store's record while the join seals dev's epoch again: the join ends with
     // the record as it is then, not its own copy from before.
     @Test func aJoinEndsWithTheRecordAsItIsNow() async throws {

@@ -744,8 +744,18 @@ public actor Roaming: RoamingService {
                 session.state.requested = false
             }
         }
-        if session.state != before {
-            try save(session.state)
+        let after = session.state
+        if after != before {
+            // On the record as it is now: a join that ended meanwhile keeps the chain it took.
+            let state = try changeRecord(after.name) { state in
+                state.noted.subtract(before.noted.subtracting(after.noted))
+                state.noted.formUnion(after.noted.subtracting(before.noted))
+                if grew, after.rosters.starts(with: state.rosters) {
+                    state.rosters = after.rosters
+                    state.requested = after.requested
+                }
+            }
+            session.state = state ?? after
         }
         if grew {
             await followRecovery(session.state, me: session.keys.deviceID.hexText, chosenHere: false)
