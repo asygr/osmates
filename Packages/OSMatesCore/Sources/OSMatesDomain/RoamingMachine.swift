@@ -61,10 +61,12 @@ public struct RoamingMachineState: Codable, Hashable, Sendable {
         public var checkpointAt: Date
         // This Mac wrote it.
         public var written: Bool
+        // A move here wrote it, and its state hasn't arrived: a bundle that names this Mac is one a backup put back.
+        public var arriving: Bool
 
         public init(
             sequence: UInt64, sha256: String, etag: String, mac: String?, manifest: String, checkpointAt: Date,
-            written: Bool
+            written: Bool = false, arriving: Bool = false
         ) {
             self.sequence = sequence
             self.sha256 = sha256
@@ -73,6 +75,7 @@ public struct RoamingMachineState: Codable, Hashable, Sendable {
             self.manifest = manifest
             self.checkpointAt = checkpointAt
             self.written = written
+            self.arriving = arriving
         }
     }
 
@@ -127,6 +130,7 @@ public struct RoamingMachineState: Codable, Hashable, Sendable {
     public mutating func wrote(_ landed: Pointer, as kind: RoamingPointerWrite.Kind) {
         pointer = landed
         pointer?.written = true
+        pointer?.arriving = kind.isMove
         if kind != .enable {
             enabling = false
         }
@@ -136,7 +140,7 @@ public struct RoamingMachineState: Codable, Hashable, Sendable {
 // Whether the disks of a machine's bundle here are its current ones, by the bundle's `roaming` and this Mac's record
 // alone (ADR-0260 point 12, whose table says what each request does in each).
 public enum RoamingStanding: String, Hashable, Sendable, CaseIterable {
-    // The machine's Mac: the bundle names it, and so does its own last pointer write.
+    // The machine's Mac: the bundle names it, and so does its own last pointer write, whose disks are here.
     case here
     // The machine's disks, which wait parked for a `roam enable` that hasn't ended.
     case enabling
@@ -155,12 +159,12 @@ public enum RoamingStanding: String, Hashable, Sendable, CaseIterable {
         let pointer = record?.pointer
         let isMine = pointer?.mac == me
         let isWritten = pointer?.written == true
-        let takes = record?.unresolved.contains { $0.kind == .moveHere || $0.kind == .forcedMove } == true
+        let takes = record?.unresolved.contains { $0.kind.isMove } == true
         if roaming?.mac == me {
             if pointer == nil {
                 self = .parked
             } else if isMine {
-                self = isWritten ? .here : .arriving
+                self = isWritten && pointer?.arriving == false ? .here : .arriving
             } else {
                 self = pointer?.mac == nil && isWritten ? .parking : .fork
             }

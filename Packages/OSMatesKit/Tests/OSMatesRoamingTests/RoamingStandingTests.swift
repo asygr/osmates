@@ -21,7 +21,7 @@ import Testing
         case here, checkpointWhoseAnswerWasLost
         case enableThatNeverSentItsPointer, enableWhoseAnswerWasLost
         case parkThatStopped, parkWhoseAnswerWasLost
-        case moveThatStopped, moveWhoseAnswerWasLost, backupPutBack
+        case moveThatStopped, moveWhoseAnswerWasLost, backupPutBack, bundlePutBackOverAStoppedMove
         case parked, parkedWhileAirHasIt, copied
         case fork
 
@@ -30,7 +30,7 @@ import Testing
             case .here, .checkpointWhoseAnswerWasLost: .here
             case .enableThatNeverSentItsPointer, .enableWhoseAnswerWasLost: .enabling
             case .parkThatStopped, .parkWhoseAnswerWasLost: .parking
-            case .moveThatStopped, .moveWhoseAnswerWasLost, .backupPutBack: .arriving
+            case .moveThatStopped, .moveWhoseAnswerWasLost, .backupPutBack, .bundlePutBackOverAStoppedMove: .arriving
             case .parked, .parkedWhileAirHasIt, .copied: .parked
             case .fork: .fork
             }
@@ -42,7 +42,7 @@ import Testing
             case .enableThatNeverSentItsPointer: nil
             case .enableWhoseAnswerWasLost: .enabling
             case .parkThatStopped, .parkWhoseAnswerWasLost, .parked: .parked
-            case .moveThatStopped, .moveWhoseAnswerWasLost, .backupPutBack: .moving
+            case .moveThatStopped, .moveWhoseAnswerWasLost, .backupPutBack, .bundlePutBackOverAStoppedMove: .moving
             case .parkedWhileAirHasIt, .copied: .anotherMac
             case .fork: .fork
             }
@@ -54,8 +54,8 @@ import Testing
             case .here, .enableWhoseAnswerWasLost: (2, 1)
             case .enableThatNeverSentItsPointer: (2, nil)
             case .checkpointWhoseAnswerWasLost, .parkThatStopped, .parkWhoseAnswerWasLost: (2, 2)
-            case .moveThatStopped, .moveWhoseAnswerWasLost, .backupPutBack, .parked, .parkedWhileAirHasIt, .copied,
-                .fork:
+            case .moveThatStopped, .moveWhoseAnswerWasLost, .backupPutBack, .bundlePutBackOverAStoppedMove, .parked,
+                .parkedWhileAirHasIt, .copied, .fork:
                 (3, 3)
             }
         }
@@ -120,7 +120,8 @@ import Testing
         case .moveHere:
             switch setup {
             case .here, .checkpointWhoseAnswerWasLost, .enableWhoseAnswerWasLost, .parkThatStopped,
-                .parkWhoseAnswerWasLost, .moveThatStopped, .moveWhoseAnswerWasLost, .backupPutBack, .parked:
+                .parkWhoseAnswerWasLost, .moveThatStopped, .moveWhoseAnswerWasLost, .backupPutBack,
+                .bundlePutBackOverAStoppedMove, .parked:
                 nil
             case .enableThatNeverSentItsPointer: .enableStopped
             case .parkedWhileAirHasIt, .copied, .fork: .onAnotherMac
@@ -213,7 +214,6 @@ import Testing
         #expect(a.library.machine(scene.id)?.disks["disk.img"]?.bytes == Machines.disk([3]).bytes)
     }
 
-    // Studio, Air and Mini with box, each step a request as a person makes it, but for what a backup puts back.
     // The move here that ended an enable lost its answer too, and a status read its pointer before someone deleted it:
     // the disks here are still the ones from before Air's work.
     @Test(arguments: [Operation.enable, .disable, .disableHere])
@@ -303,6 +303,13 @@ import Testing
                 await studio.roaming.historiesEnded()
                 studio.library.add(backup.0)
                 try studio.records.save(backup.1, device: studio.me)
+            case .bundlePutBackOverAStoppedMove:
+                _ = try await studio.enable("box")
+                await studio.roaming.historiesEnded()
+                let backup = try #require(studio.library.machine(id))
+                _ = try await studio.park("box")
+                try await stopAMove()
+                studio.library.add(backup)
             case .parked:
                 _ = try await studio.enable("box")
                 _ = try await studio.park("box")

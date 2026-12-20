@@ -242,8 +242,9 @@ date: 2026-12-17
      name.
    - **What each Mac keeps.** osmatesd keeps, for each machine of its stores, outside any bundle and under its device
      ID: the newest pointer it read, or wrote and saw answered with a 200 or found carrying its `writeID`, as its
-     sequence and its digest; the sequence of the newest manifest that an accepted pointer named or a move took; and
-     the `writeID` of each write it sent that is unresolved.
+     sequence and its digest, and, when a move here of this Mac's wrote it, whether its state arrived; the sequence of
+     the newest manifest that an accepted pointer named or a move took; and the `writeID` of each write it sent that is
+     unresolved.
    - **A signed object's digest** is the SHA-256 of what its signatures cover: the protected header and the payload as
      signed, `protected.payload`, or a roster's payload alone, since its signatures have each their own header. A
      store, or someone with its credential, can serialize a JWS again, with other whitespace, member order or an
@@ -599,7 +600,7 @@ date: 2026-12-17
 
       | Standing | The bundle and the record | The disks here |
       |---|---|---|
-      | `here` | the bundle names this Mac, and the newest kept pointer is its own write and names it | the machine's: this is the machine's Mac |
+      | `here` | the bundle names this Mac, and the newest kept pointer is its own write and names it, and no move's whose state hasn't arrived | the machine's: this is the machine's Mac |
       | `enabling` | a `roam enable` of this Mac hasn't ended: no pointer kept, or its own write, over a bundle parked by it | the machine's |
       | `parking` | the newest kept pointer is this Mac's own park, and the bundle still names this Mac | the newest checkpoint's, which any Mac may take |
       | `arriving` | the pointer names this Mac, or a move's write may have named it, and the bundle doesn't; or a backup put back a bundle or a record from before that pointer | old, or none |

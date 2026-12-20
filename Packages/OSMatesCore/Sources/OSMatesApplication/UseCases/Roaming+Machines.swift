@@ -928,6 +928,7 @@ extension Roaming {
         try? chunkCache?.discardAll(of: context.roamingID)
         // This Mac signed the pointer that names it, also where its record had lost the write.
         context.record.pointer?.written = true
+        context.record.pointer?.arriving = false
         context.record.manifestSequence = max(context.record.manifestSequence, manifest.sequence)
         try keep(context)
         guard let arrived = await library.machine(roamingID: context.roamingID) else {

@@ -185,7 +185,7 @@ extension Roaming {
     {
         RoamingMachineState.Pointer(
             sequence: pointer.sequence, sha256: signed.sha256, etag: etag, mac: pointer.mac,
-            manifest: pointer.manifest, checkpointAt: pointer.checkpointAt, written: false)
+            manifest: pointer.manifest, checkpointAt: pointer.checkpointAt)
     }
 
     private func landed(

@@ -344,6 +344,9 @@ public struct RoamingSecurityEvent: Hashable, Sendable {
 public struct RoamingPointerWrite: Hashable, Sendable {
     public enum Kind: String, Codable, Hashable, Sendable, CaseIterable {
         case enable, checkpoint, park, moveHere, forcedMove, rollbackAnswer, disable
+
+        // Its state arrives after it.
+        var isMove: Bool { self == .moveHere || self == .forcedMove }
     }
 
     public var store: String
