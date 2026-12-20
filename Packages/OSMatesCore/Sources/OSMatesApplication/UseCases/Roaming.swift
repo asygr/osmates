@@ -542,7 +542,8 @@ public actor Roaming: RoamingService {
             if let roamingID = RoamingObjectKey.pointerOwner(key) {
                 guard let read = try await read(key, in: session.store, name: session.state.name),
                     let signed = try? SignedRoamingPointer(json: read.data), signed.signerKID == mac.signerKID,
-                    let pointer = try? signed.accept(in: chain, roamingID: roamingID)
+                    let pointer = try? signed.accept(
+                        in: chain, roamingID: roamingID, last: RoamingPointer.lastSequence(at: clock.date))
                 else { continue }
                 machines[roamingID, default: RoamingRemoval.Machine(roamingID: roamingID)].pointer = .init(
                     sequence: pointer.sequence, sha256: signed.sha256)

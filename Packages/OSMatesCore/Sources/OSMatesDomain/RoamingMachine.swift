@@ -95,7 +95,8 @@ public struct RoamingMachineState: Codable, Hashable, Sendable {
 
     public var roamingID: String
     public var pointer: Pointer?
-    // The highest sequence this Mac saw in a pointer, which the answer to a rollback goes above.
+    // The highest sequence this Mac took from a pointer or a manifest, or began a forced move at, which its next write
+    // goes above.
     public var highest: UInt64
     public var manifestSequence: UInt64
     public var unresolved: [Unresolved]

@@ -236,10 +236,10 @@ date: 2026-12-17
      key there first, since a Mac that can still write could put a roster in the way of every change (point 7).
 6. **The pointer and its fencing.**
    - **The object:** a JWS (RFC 7515), `ES256`, in the Flattened JSON Serialization, signed by the Mac that wrote it.
-     Its payload: `format`, the `roamingID`, `sequence` (a number that only rises, at most 2^62), `mac` (the device
-     ID of the machine's Mac, or `null` once parked), `manifest` (a digest), `checkpointAt`, `writeID` (new for each
-     write) and `forcedFrom` (the Mac and sequence a forced move, or the answer to a rollback, took the machine from).
-     No Mac's name.
+     Its payload: `format`, the `roamingID`, `sequence` (a number that only rises), `mac` (the device ID of the
+     machine's Mac, or `null` once parked), `manifest` (a digest), `checkpointAt`, `writeID` (new for each write) and
+     `forcedFrom` (the Mac and sequence a forced move, or the answer to a rollback, took the machine from). No Mac's
+     name.
    - **What each Mac keeps.** osmatesd keeps, for each machine of its stores, outside any bundle and under its device
      ID: the newest pointer it read, or wrote and saw answered with a 200 or found carrying its `writeID`, as its
      sequence and its digest; the sequence of the newest manifest that an accepted pointer named or a move took; and
@@ -254,6 +254,11 @@ date: 2026-12-17
      sequence and manifest (point 7). Another is `objectUnverified`. It says no more than a pointer that is gone: `roam
      enable` on the machine's Mac makes the pointer again in its place, with `If-Match` and the checks of a 404 below,
      and on another Mac a forced move replaces it (point 11).
+   - **The highest sequence** a Mac accepts, in a pointer or a manifest, is its date in seconds since 1970 plus 2^32, or
+     one above the highest it took before. A fixed limit would end the machine's roaming: a Mac about to be removed
+     signs at it, and nothing fits after. Here the next write fits a second later, or once another Mac's clock gets
+     there. Counts of writes and a forced move's date stay below 2^32 until 2106, so a Mac whose clock went back to
+     1970 accepts them too.
    - **Each write** names in `If-Match` the ETag of the pointer this Mac last wrote, or last read and accepted, and is
      sent only when that pointer says what the write expects: for a checkpoint or a park, this Mac at the sequence this
      Mac last wrote; for a move here, parked; for a forced move, the Mac and sequence the person was shown. A newer
@@ -313,12 +318,14 @@ date: 2026-12-17
      - Before a move here, forced or not, the Mac lists `manifests/`, and one it accepts whose sequence is above the
        pointer's is `rollbackRefused` too: the pointer went back over a checkpoint. The exception is a manifest at the
        pointer's sequence + 1 signed by the Mac the pointer names: that Mac's checkpoint whose pointer write hasn't
-       landed, which a forced move takes in place of the pointer's manifest. After `objectUnverified` a forced move
-       skips this check and writes one above the highest sequence this Mac kept, the manifest's or the date in seconds
-       since 1970, whichever is highest. This Mac may never have read the pointer that was there, and a Mac that did
-       would take a lower one for a rollback: the machine's Mac would put its own back, and no other could move the
-       machine here. The date passes any count of writes and an earlier forced move's, and no Mac's is far off, since
-       the store refuses a request signed at another time.
+       landed, which a forced move takes in place of the pointer's manifest. The pointer's own manifest is no sign of a
+       rollback, though a removed Mac may have signed it above its pointer: every move writes above the manifest it
+       takes too, so that it counts for nothing after. After `objectUnverified` a forced move skips this check and
+       writes one above the highest sequence this Mac kept, the manifest's or the date in seconds since 1970, whichever
+       is highest. This Mac may never have read the pointer that was there, and a Mac that did would take a lower one
+       for a rollback: the machine's Mac would put its own back, and no other could move the machine here. The date
+       passes any count of writes and an earlier forced move's, and no Mac's is far off, since the store refuses a
+       request signed at another time.
      - The machine's Mac answers a rolled-back pointer by writing its own again, one above the highest sequence it has
        seen, with `forcedFrom` naming the pointer it replaces. Its next checkpoint heads every object its manifest
        names and creates the missing ones again, since whoever put the pointer back may also have deleted them.

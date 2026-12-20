@@ -8,6 +8,7 @@ import Testing
 @Suite struct RoamingPointerTests {
     static let roamingID = RosterTests.roamingID
     static let manifest = String(repeating: "ef", count: 32)
+    static let last = RoamingPointer.lastSequence(at: Date(timeIntervalSince1970: 1_800_000_000))
 
     static func pointer(mac: String?, forcedFrom: RoamingPointer.Force? = nil) -> RoamingPointer {
         RoamingPointer(
@@ -41,7 +42,9 @@ import Testing
         let pointer = try Self.pointer(mac: a.deviceID.hexText).signed(by: RoamingSigner(a))
         let again = try SignedRoamingPointer(json: RosterTests.reserialized(pointer.bytes))
         #expect(again.bytes != pointer.bytes && again.sha256 == pointer.sha256)
-        #expect(try again.accept(in: chain, roamingID: Self.roamingID) == Self.pointer(mac: a.deviceID.hexText))
+        #expect(
+            try again.accept(in: chain, roamingID: Self.roamingID, last: Self.last)
+                == Self.pointer(mac: a.deviceID.hexText))
         let other = try Self.pointer(mac: nil).signed(by: RoamingSigner(a))
         #expect(other.sha256 != pointer.sha256)
     }
@@ -56,7 +59,8 @@ import Testing
             let signed = try pointer.signed(by: RoamingSigner(a))
             #expect(signed.signerKID == JWK(a.signingKey.publicKey).thumbprint)
             #expect(
-                try SignedRoamingPointer(json: signed.bytes).accept(in: chain, roamingID: Self.roamingID) == pointer)
+                try SignedRoamingPointer(json: signed.bytes).accept(
+                    in: chain, roamingID: Self.roamingID, last: Self.last) == pointer)
             let jws = try RosterTests.object(signed.bytes)
             let covered = try "\(#require(jws["protected"] as? String)).\(#require(jws["payload"] as? String))"
             #expect(signed.sha256 == SHA256.hash(data: Data(covered.utf8)).hexText)
@@ -82,19 +86,19 @@ import Testing
         let (chain, a, b, recovery) = try Self.chain()
         let named = try Self.pointer(mac: a.deviceID.hexText).signed(by: RoamingSigner(b))
         #expect(throws: JOSE.Problem.mismatched("the pointer names a Mac other than the one that signed it")) {
-            try named.accept(in: chain, roamingID: Self.roamingID)
+            try named.accept(in: chain, roamingID: Self.roamingID, last: Self.last)
         }
         let parked = try Self.pointer(mac: nil).signed(by: RoamingSigner(b))
-        #expect(throws: Never.self) { try parked.accept(in: chain, roamingID: Self.roamingID) }
+        #expect(throws: Never.self) { try parked.accept(in: chain, roamingID: Self.roamingID, last: Self.last) }
         #expect(throws: JOSE.Problem.badSignature) {
             try Self.pointer(mac: nil).signed(by: RoamingSigner(RosterTests.keys())).accept(
-                in: chain, roamingID: Self.roamingID)
+                in: chain, roamingID: Self.roamingID, last: Self.last)
         }
         #expect(throws: JOSE.Problem.malformed("a Mac signs a pointer")) {
             try Self.pointer(mac: nil).signed(by: RoamingSigner(recovery))
         }
         #expect(throws: JOSE.Problem.mismatched("the pointer is another machine's")) {
-            try parked.accept(in: chain, roamingID: RoamingIDs.make())
+            try parked.accept(in: chain, roamingID: RoamingIDs.make(), last: Self.last)
         }
     }
 
@@ -115,8 +119,26 @@ import Testing
                     ])
             })
 
-        #expect(try signed.accept(in: removed, roamingID: Self.roamingID).sequence == 9)
-        #expect(throws: JOSE.Problem.badSignature) { try other.accept(in: removed, roamingID: Self.roamingID) }
+        #expect(try signed.accept(in: removed, roamingID: Self.roamingID, last: Self.last).sequence == 9)
+        #expect(throws: JOSE.Problem.badSignature) {
+            try other.accept(in: removed, roamingID: Self.roamingID, last: Self.last)
+        }
+    }
+
+    @Test func whatAMacSignsAtTheHighestSequenceLeavesRoomForTheNext() throws {
+        let (chain, a, _, _) = try Self.chain()
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        func accepts(_ sequence: UInt64, at date: Date) throws -> Bool {
+            var pointer = Self.pointer(mac: nil)
+            pointer.sequence = sequence
+            let signed = try pointer.signed(by: RoamingSigner(a))
+            let last = RoamingPointer.lastSequence(at: date)
+            return (try? signed.accept(in: chain, roamingID: Self.roamingID, last: last)) != nil
+        }
+        #expect(try accepts(Self.last, at: now))
+        #expect(try !accepts(Self.last + 1, at: now))
+        #expect(try accepts(Self.last + 1, at: now.addingTimeInterval(1)))
+        #expect(try accepts(1_800_000_001, at: Date(timeIntervalSince1970: -1)), "a forced move's, for a clock at 1970")
     }
 
     @Test func aPointerOfAnotherFormatOrManifestNameIsRefused() throws {
@@ -124,22 +146,22 @@ import Testing
         var later = Self.pointer(mac: nil)
         later.format = 2
         #expect(throws: JOSE.Problem.unsupported("pointer format 2")) {
-            try later.signed(by: RoamingSigner(a)).accept(in: chain, roamingID: Self.roamingID)
+            try later.signed(by: RoamingSigner(a)).accept(in: chain, roamingID: Self.roamingID, last: Self.last)
         }
         var name = Self.pointer(mac: nil)
         name.manifest = "manifests/" + Self.manifest
         #expect(throws: JOSE.Problem.malformed("the pointer's manifest is not a SHA-256")) {
-            try name.signed(by: RoamingSigner(a)).accept(in: chain, roamingID: Self.roamingID)
+            try name.signed(by: RoamingSigner(a)).accept(in: chain, roamingID: Self.roamingID, last: Self.last)
         }
         var forced = Self.pointer(mac: nil, forcedFrom: .init(mac: a.deviceID.hexText, sequence: 9))
         forced.mac = nil
         #expect(throws: JOSE.Problem.malformed("the pointer's machine, sequence, Mac, writeID or forcedFrom")) {
-            try forced.signed(by: RoamingSigner(a)).accept(in: chain, roamingID: Self.roamingID)
+            try forced.signed(by: RoamingSigner(a)).accept(in: chain, roamingID: Self.roamingID, last: Self.last)
         }
         var last = Self.pointer(mac: nil)
         last.sequence = .max
         #expect(throws: JOSE.Problem.malformed("the pointer's machine, sequence, Mac, writeID or forcedFrom")) {
-            try last.signed(by: RoamingSigner(a)).accept(in: chain, roamingID: Self.roamingID)
+            try last.signed(by: RoamingSigner(a)).accept(in: chain, roamingID: Self.roamingID, last: Self.last)
         }
         let json = Data(
             #"{"checkpointAt":1,"format":1,"manifest":"\#(Self.manifest)","roamingID":"\#(Self.roamingID)","sequence":1,"writeID":"00112233445566778899aabbccddeeff"}"#
@@ -147,7 +169,7 @@ import Testing
         let jws = try JWS.sign(
             json, header: JOSEHeader(kid: JWK(a.signingKey.publicKey).thumbprint), with: a.signingKey)
         #expect(throws: JOSE.Problem.malformed("the pointer is not what it should hold")) {
-            try SignedRoamingPointer(json: jws.encoded()).accept(in: chain, roamingID: Self.roamingID)
+            try SignedRoamingPointer(json: jws.encoded()).accept(in: chain, roamingID: Self.roamingID, last: Self.last)
         }
     }
 }

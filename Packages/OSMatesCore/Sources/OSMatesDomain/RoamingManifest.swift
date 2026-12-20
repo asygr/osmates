@@ -129,9 +129,9 @@ public struct RoamingManifest: Codable, Hashable, Sendable {
         return (SHA256.hash(data: object).hexText, object)
     }
 
-    func check() throws(JOSE.Problem) {
+    func check(last: UInt64) throws(JOSE.Problem) {
         guard Self.chunkSizes.contains(chunkSize) else { throw .malformed("the manifest's chunk size \(chunkSize)") }
-        guard (1...RoamingPointer.lastSequence).contains(sequence), epoch >= MachineKeys.firstEpoch,
+        guard sequence > 0, sequence <= last, epoch >= MachineKeys.firstEpoch,
             !oldestReader.isEmpty
         else {
             throw .malformed("the manifest's sequence, epoch or oldest reader")
@@ -210,7 +210,7 @@ public struct SealedManifest: Hashable, Sendable {
         return (signer, jwe.protectedHeader.epoch, format > RoamingManifest.format)
     }
 
-    public func opened(manifestKey: SymmetricKey, signerKey: P256.Signing.PublicKey) throws(JOSE.Problem)
+    public func opened(manifestKey: SymmetricKey, signerKey: P256.Signing.PublicKey, last: UInt64) throws(JOSE.Problem)
         -> RoamingManifest
     {
         let jws = try JWS(json: jwe.plaintext(directKey: manifestKey))
@@ -221,7 +221,7 @@ public struct SealedManifest: Hashable, Sendable {
         guard manifest.format == RoamingManifest.format, manifest.roamingID == roamingID, manifest.epoch == epoch else {
             throw .mismatched("the signed manifest names another format, machine or epoch than its header")
         }
-        try manifest.check()
+        try manifest.check(last: last)
         return manifest
     }
 }

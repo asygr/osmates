@@ -87,15 +87,18 @@ public struct RoamingPointer: Codable, Hashable, Sendable {
         return try SignedRoamingPointer(json: jws.encoded())
     }
 
-    // No count of writes reaches it, and what comes after one that a Mac of the store signed still fits.
-    static let lastSequence: UInt64 = 1 << 62
+    // The highest a Mac takes at `date`: what a Mac of the store signs at it leaves room for the next a second later.
+    // Any count of writes and a forced move's date stay below 2^32, so a clock back at 1970 takes them too.
+    public static func lastSequence(at date: Date) -> UInt64 {
+        UInt64(max(date.timeIntervalSince1970, 0)) + 1 << 32
+    }
 
-    func check() throws(JOSE.Problem) {
+    func check(last: UInt64) throws(JOSE.Problem) {
         guard format == Self.format else { throw .unsupported("pointer format \(format)") }
         guard manifest.isASCIIHex(count: 64, allowingUppercase: false) else {
             throw .malformed("the pointer's manifest is not a SHA-256")
         }
-        guard RoamingIDs.isID(roamingID), (1...Self.lastSequence).contains(sequence), mac.map(RoamingIDs.isID) ?? true,
+        guard RoamingIDs.isID(roamingID), sequence > 0, sequence <= last, mac.map(RoamingIDs.isID) ?? true,
             RoamingIDs.isID(writeID),
             forcedFrom.map({ RoamingIDs.isID($0.mac) && $0.sequence < sequence }) ?? true
         else { throw .malformed("the pointer's machine, sequence, Mac, writeID or forcedFrom") }
@@ -121,17 +124,18 @@ public struct SignedRoamingPointer: Hashable, Sendable {
     }
 
     // Accepted when a Mac of the newest roster signed it and, when it names a Mac, that Mac; or a Mac a roster removed,
-    // whose removal records it by its sequence and digest. Anything else is `objectUnverified`'s.
-    public func accept(in chain: RosterChain, roamingID: String) throws(JOSE.Problem) -> RoamingPointer {
+    // whose removal records it by its sequence and digest; and its sequence is `last` at most. Anything else is
+    // `objectUnverified`'s.
+    public func accept(in chain: RosterChain, roamingID: String, last: UInt64) throws(JOSE.Problem) -> RoamingPointer {
         if let mac = chain.newest.macs.first(where: { $0.signerKID == signerKID }) {
-            let pointer = try opened(roamingID: roamingID, key: mac.signingKey.signingKey())
+            let pointer = try opened(roamingID: roamingID, key: mac.signingKey.signingKey(), last: last)
             guard pointer.mac == nil || pointer.mac == mac.device else {
                 throw .mismatched("the pointer names a Mac other than the one that signed it")
             }
             return pointer
         }
         for removed in chain.removed where removed.mac.signerKID == signerKID {
-            let pointer = try opened(roamingID: roamingID, key: removed.mac.signingKey.signingKey())
+            let pointer = try opened(roamingID: roamingID, key: removed.mac.signingKey.signingKey(), last: last)
             let recorded = RoamingRemoval.Pointer(sequence: pointer.sequence, sha256: sha256)
             if removed.machines.contains(where: { $0.roamingID == roamingID && $0.pointer == recorded }) {
                 return pointer
@@ -140,9 +144,11 @@ public struct SignedRoamingPointer: Hashable, Sendable {
         throw .badSignature
     }
 
-    private func opened(roamingID: String, key: P256.Signing.PublicKey) throws(JOSE.Problem) -> RoamingPointer {
+    private func opened(roamingID: String, key: P256.Signing.PublicKey, last: UInt64) throws(JOSE.Problem)
+        -> RoamingPointer
+    {
         let pointer = try JOSE.decode(RoamingPointer.self, from: jws.payload(verifiedWith: key), "the pointer")
-        try pointer.check()
+        try pointer.check(last: last)
         guard pointer.roamingID == roamingID else { throw .mismatched("the pointer is another machine's") }
         return pointer
     }

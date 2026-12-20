@@ -617,9 +617,7 @@ extension Roaming {
             try await checkLostPointer(in: &context)
             let vetted = try await vet((kept.manifest, true), bundle: bundle, in: context)
             try await parkFork(bundle, in: context)
-            try await take(
-                kept.manifest, sequence: context.record.highest + 1, forcedFrom: nil, kind: .moveHere, etag: nil,
-                in: &context)
+            try await take(kept.manifest, vetted, forcedFrom: nil, kind: .moveHere, etag: nil, in: &context)
             return try await arrive(
                 (kept.manifest, true), vetted: vetted, bundle: bundle, name: name, volume: volume, in: &context,
                 progress)
@@ -640,9 +638,8 @@ extension Roaming {
             // This Mac may never have read the pointer that was there, and a Mac that did takes a lower one for a
             // rollback. The date in seconds, which the store checks in each request, is above any count of writes.
             let date = UInt64(max(clock.date.timeIntervalSince1970, 0))
-            try await take(
-                newest, sequence: max(context.record.highest, vetted.manifest.sequence, date) + 1, forcedFrom: nil,
-                kind: .forcedMove, etag: etag, in: &context)
+            context.record.highest = max(context.record.highest, date)
+            try await take(newest, vetted, forcedFrom: nil, kind: .forcedMove, etag: etag, in: &context)
             noteForced("the pointer didn't verify", in: &context)
             return try await arrive(
                 (newest, false), vetted: vetted, bundle: bundle, name: name, volume: volume, in: &context, progress)
@@ -674,8 +671,8 @@ extension Roaming {
             try await parkFork(bundle, in: context)
             let forcedFrom = pointer.mac.map { RoamingPointer.Force(mac: $0, sequence: pointer.sequence) }
             try await take(
-                target.digest, sequence: max(pointer.sequence, context.record.highest) + 1, forcedFrom: forcedFrom,
-                kind: forcedFrom == nil ? .moveHere : .forcedMove, etag: etag, in: &context)
+                target.digest, vetted, forcedFrom: forcedFrom, kind: forcedFrom == nil ? .moveHere : .forcedMove,
+                etag: etag, in: &context)
             if let forcedFrom {
                 noteForced("taken from \(forcedFrom.mac) at \(forcedFrom.sequence)", in: &context)
             }
@@ -760,13 +757,15 @@ extension Roaming {
             in: &context.session)
     }
 
-    // Step 2: the pointer names this Mac, and the machine is `arriving` here until its state did.
+    // Step 2: the pointer names this Mac, and the machine is `arriving` here until its state did. It goes above its
+    // manifest too, which a removed Mac may have signed above its own pointer.
     private func take(
-        _ manifest: String, sequence: UInt64, forcedFrom: RoamingPointer.Force?, kind: RoamingPointerWrite.Kind,
+        _ manifest: String, _ vetted: Vetted, forcedFrom: RoamingPointer.Force?, kind: RoamingPointerWrite.Kind,
         etag: String?, in context: inout MachineContext
     ) async throws {
+        context.record.highest = max(context.record.highest, vetted.manifest.sequence)
         let taken = RoamingPointer(
-            roamingID: context.roamingID, sequence: sequence, mac: context.me, manifest: manifest,
+            roamingID: context.roamingID, sequence: context.record.highest + 1, mac: context.me, manifest: manifest,
             checkpointAt: Self.wholeSeconds(clock.date), forcedFrom: forcedFrom)
         guard case .lost(let read) = try await writePointer(taken, ifMatch: etag, kind: kind, in: &context) else {
             return
@@ -780,11 +779,13 @@ extension Roaming {
         try movedAway(read, in: context)
     }
 
-    // Before a move, `manifests/` holds none this Mac accepts above the pointer's sequence, but for the checkpoint of
-    // the Mac the pointer names whose pointer write didn't land, one above it, which the move takes instead.
+    // Before a move, `manifests/` holds none this Mac accepts above the pointer's sequence, but for the pointer's own
+    // and for the checkpoint of the Mac the pointer names whose pointer write didn't land, one above it, which the move
+    // takes instead.
     private func rollbackCheck(_ pointer: RoamingPointer, in context: inout MachineContext) async throws -> String? {
         var unlanded: String?
-        for found in try await manifests(in: context) where found.manifest.sequence > pointer.sequence {
+        for found in try await manifests(in: context)
+        where found.manifest.sequence > pointer.sequence && found.digest != pointer.manifest {
             if found.manifest.sequence == pointer.sequence + 1, let mac = pointer.mac, found.signer == mac {
                 unlanded = found.digest
                 continue

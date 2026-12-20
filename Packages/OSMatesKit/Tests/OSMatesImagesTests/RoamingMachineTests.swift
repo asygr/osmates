@@ -68,7 +68,8 @@ import Testing
 
     static func pointer(_ fake: FakeS3, _ roamingID: String) throws -> RoamingPointer {
         let data = try #require(fake.object(at: pointerKey(roamingID)))
-        return try SignedRoamingPointer(json: data).accept(in: RoamingTests.chain(fake), roamingID: roamingID)
+        return try SignedRoamingPointer(json: data).accept(
+            in: RoamingTests.chain(fake), roamingID: roamingID, last: .max)
     }
 
     static func objects(_ fake: FakeS3, _ folder: String) -> [String] {

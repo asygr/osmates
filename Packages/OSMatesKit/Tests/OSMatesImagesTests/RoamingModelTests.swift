@@ -597,7 +597,7 @@ extension RoamingModelTests {
             guard let chain = storeChain(), let data = fake.object(at: RoamingMachineTests.pointerKey(roamingID)) else {
                 return nil
             }
-            return try? SignedRoamingPointer(json: data).accept(in: chain, roamingID: roamingID)
+            return try? SignedRoamingPointer(json: data).accept(in: chain, roamingID: roamingID, last: .max)
         }
 
         private func enable() -> Action? {
@@ -995,7 +995,7 @@ extension RoamingModelTests {
                 let signer = devices[sender].signingKey.publicKey
                 let key = obtained[sealed.signer, default: []].first { data in
                     guard let key = MachineKey(data) else { return false }
-                    return (try? sealed.opened(manifestKey: key.manifestKey, signerKey: signer)) != nil
+                    return (try? sealed.opened(manifestKey: key.manifestKey, signerKey: signer, last: .max)) != nil
                 }
                 let what = "\(name(sender))'s checkpoint in epoch \(sealed.epoch) of \(sealed.roamingID.prefix(8))"
                 guard let key else {

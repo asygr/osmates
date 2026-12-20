@@ -147,7 +147,12 @@ extension Roaming {
     }
 
     private func verified(_ signed: SignedRoamingPointer, in context: MachineContext) throws -> RoamingPointer {
-        try signed.accept(in: context.session.chain(), roamingID: context.roamingID)
+        try signed.accept(in: context.session.chain(), roamingID: context.roamingID, last: lastSequence(in: context))
+    }
+
+    // One above the highest this Mac took always fits: it may read its own next write within the same second.
+    private func lastSequence(in context: MachineContext) -> UInt64 {
+        max(RoamingPointer.lastSequence(at: clock.date), context.record.highest + 1)
     }
 
     // The write sent again with its condition and body; nil when the condition failed meanwhile.
@@ -439,7 +444,8 @@ extension Roaming {
         }
         let signer = try signingKey(of: sealed.signer, digest: digest, vouched: vouched, in: context)
         let manifest = try checked(context.store, key) { () throws(JOSE.Problem) in
-            try sealed.opened(manifestKey: machineKey.manifestKey, signerKey: signer)
+            try sealed.opened(
+                manifestKey: machineKey.manifestKey, signerKey: signer, last: lastSequence(in: context))
         }
         return (manifest, sealed.signer)
     }

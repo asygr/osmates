@@ -11,6 +11,7 @@ import Testing
     static let device = keys.deviceID.hexText
     static let roamingID = RosterTests.roamingID
     static let manifestKey = SymmetricKey(size: .bits256)
+    static let last = RoamingPointer.lastSequence(at: Date(timeIntervalSince1970: 1_800_000_000))
 
     static func manifest(epoch: UInt64 = 2) -> RoamingManifest {
         let chunkSize = RoamingManifest.chunkSize
@@ -38,7 +39,8 @@ import Testing
         #expect(digest == SHA256.hash(data: object).hexText)
         let sealed = try SealedManifest(object, digest: digest)
         #expect(sealed.roamingID == Self.roamingID && sealed.epoch == 2 && sealed.signer == Self.device)
-        #expect(try sealed.opened(manifestKey: Self.manifestKey, signerKey: Self.signingKey) == manifest)
+        #expect(
+            try sealed.opened(manifestKey: Self.manifestKey, signerKey: Self.signingKey, last: Self.last) == manifest)
         let members = try #require(JSONSerialization.jsonObject(with: object) as? [String: String])
         #expect(Set(members.keys) == ["protected", "iv", "ciphertext", "tag"])
         let protected = try #require(members["protected"])
@@ -82,10 +84,11 @@ import Testing
         }
         let sealed = try SealedManifest(object, digest: digest)
         #expect(throws: JOSE.Problem.undecryptable) {
-            try sealed.opened(manifestKey: SymmetricKey(size: .bits256), signerKey: Self.signingKey)
+            try sealed.opened(manifestKey: SymmetricKey(size: .bits256), signerKey: Self.signingKey, last: Self.last)
         }
         #expect(throws: JOSE.Problem.mismatched("the manifest's JWS is another Mac's")) {
-            try sealed.opened(manifestKey: Self.manifestKey, signerKey: P256.Signing.PrivateKey().publicKey)
+            try sealed.opened(
+                manifestKey: Self.manifestKey, signerKey: P256.Signing.PrivateKey().publicKey, last: Self.last)
         }
     }
 
@@ -106,7 +109,8 @@ import Testing
                 throws: JOSE.Problem.mismatched(
                     "the signed manifest names another format, machine or epoch than its header")
             ) {
-                try sealed(jws, header).opened(manifestKey: Self.manifestKey, signerKey: Self.signingKey)
+                try sealed(jws, header).opened(
+                    manifestKey: Self.manifestKey, signerKey: Self.signingKey, last: Self.last)
             }
         }
         #expect(throws: JOSE.Problem.unsupported("manifest format 2")) {
@@ -148,7 +152,7 @@ import Testing
             let (digest, object) = try manifest.sealed(by: Self.signer, manifestKey: Self.manifestKey)
             #expect(throws: JOSE.Problem.malformed(message)) {
                 try SealedManifest(object, digest: digest).opened(
-                    manifestKey: Self.manifestKey, signerKey: Self.signingKey)
+                    manifestKey: Self.manifestKey, signerKey: Self.signingKey, last: Self.last)
             }
         }
     }
