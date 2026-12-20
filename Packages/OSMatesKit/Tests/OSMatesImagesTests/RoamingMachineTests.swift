@@ -1672,6 +1672,35 @@ import Testing
         #expect(a.library.machine(id)?.recipients == [try a.device.recipient.kid, recovery])
     }
 
+    // Studio removes Air while its own checkpoint reads box's key protectors: the checkpoint takes an epoch that Air
+    // doesn't open, since Studio holds the roster without it by then (ADR-0260 point 15).
+    @Test func aCheckpointTakesNoEpochOfAMacThisOneRemovedMeanwhile() async throws {
+        let a = Mac("Studio")
+        let b = Mac("Air")
+        let fake = try await Self.store(a, b)
+        let id = Self.linux("box", on: a, chunks: [1])
+        let roamingID = try await a.enable("box").roamingID
+        await a.roaming.historiesEnded()
+        let me = try a.me
+        let before = a.records.all
+        _ = try await a.remove(b)
+        let removed = a.records.all
+        let key = RoamingTests.key(RoamingObjectKey.roster(3))
+        let roster = try #require(fake.object(at: key))
+        fake.delete(at: key)
+        try a.records.save(before, device: me)
+        fake.before("GET", at: RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: 2))) {
+            fake.put(roster, at: key)
+            try? a.records.save(removed, device: me)
+        }
+
+        _ = try await a.checkpoint("box")
+
+        #expect(a.library.machine(id)?.index?.epoch == 3)
+        let recipients = try Self.keyProtector(fake, roamingID, epoch: 3).recipients
+        #expect(!recipients.contains(try b.device.recipient.kid))
+    }
+
     // Air let Mini in, and its seal of box's epoch for Mini stopped: Studio's checkpoint seals the epoch again for the
     // newest roster, which Mini opens, rather than send every disk whole in a new one (ADR-0260 point 15).
     @Test func aCheckpointAfterAnApprovalWhoseSealStoppedSealsTheEpochForTheNewMac() async throws {

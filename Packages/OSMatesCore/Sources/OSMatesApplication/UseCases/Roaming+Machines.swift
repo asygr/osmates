@@ -286,6 +286,14 @@ extension Roaming {
                 }
                 found = try await storeEpochs(context)
             }
+            // A removal or an approval this Mac made since the send began counts for it too.
+            if let rosters = try stores().first(where: { $0.name == context.store })?.rosters,
+                rosters != context.session.state.rosters
+            {
+                context.session.state.rosters = rosters
+                _ = try context.session.member()
+                continue
+            }
             let chain = try context.session.chain()
             // Anything else at a key protector's place is whatever someone with the store's credential put there.
             let newest = found.first { $0.accepted != nil || $0.isNewer }

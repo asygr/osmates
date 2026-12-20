@@ -710,7 +710,8 @@ date: 2026-12-17
         above it or holds another key at its number. When the newest roster names more, as an approval's does until the
         epochs are sealed for the Mac it let in, the send seals the epoch again for all of them first, with If-Match. A
         key protector sealed for a roster past the newest this Mac holds has the rosters read again first, and a newer
-        build's as the newest stops the send with `keyProtectorTooNew`.
+        build's as the newest stops the send with `keyProtectorTooNew`. The newest roster is the one this Mac holds as
+        it chooses, so a removal it made while the send ran counts for it.
       - **Otherwise the machine's Mac starts the next one,** the only Mac that does: a new machine key, sealed to the
         newest roster at a number one above every epoch this Mac accepts and every one its local key protector holds,
         created once. Another object at a key protector's place takes no number, whatever it says, and is replaced
