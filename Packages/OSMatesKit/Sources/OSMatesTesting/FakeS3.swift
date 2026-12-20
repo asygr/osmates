@@ -71,6 +71,11 @@ public final class FakeS3: Sendable {
         var body: Data
     }
 
+    struct Stop {
+        var left: Int
+        var committing: Bool
+    }
+
     struct State {
         var objects: [String: Object] = [:]
         var deferred: [Deferred] = []
@@ -80,6 +85,7 @@ public final class FakeS3: Sendable {
         var conditions = Conditions.checked
         var requests: [Request] = []
         var failures: [Failure] = []
+        var stop: Stop?
         var pageSize = 1000
         var redirectTo: String?
         var isPublic = false
@@ -131,6 +137,16 @@ public final class FakeS3: Sendable {
     // the clock does meanwhile.
     public func before(_ method: String, at key: String, run: @escaping @Sendable () -> Void) {
         state.withLock { $0.hooks.append(Aimed(method: method, key: key, value: run)) }
+    }
+
+    // After `count` more requests, every one loses its answer until `resume()`, as for a Mac that stops there; the
+    // bucket applies the first when `committing`.
+    public func stop(after count: Int, committing: Bool) {
+        state.withLock { $0.stop = Stop(left: count, committing: committing) }
+    }
+
+    public func resume() {
+        state.withLock { $0.stop = nil }
     }
 
     // ListObjectsV2 answers at most this many keys a page, as `max-keys` does.
@@ -221,10 +237,21 @@ public final class FakeS3: Sendable {
                 }
             }
             var failure: Failure?
-            if let index = state.aimedFailures.firstIndex(where: { $0.method == method && $0.key == key }) {
-                failure = state.aimedFailures.remove(at: index).value
-            } else if !state.failures.isEmpty {
-                failure = state.failures.removeFirst()
+            if var stop = state.stop {
+                if stop.left > 0 {
+                    stop.left -= 1
+                } else {
+                    failure = .lostAnswer(committed: stop.committing)
+                    stop.committing = false
+                }
+                state.stop = stop
+            }
+            if failure == nil {
+                if let index = state.aimedFailures.firstIndex(where: { $0.method == method && $0.key == key }) {
+                    failure = state.aimedFailures.remove(at: index).value
+                } else if !state.failures.isEmpty {
+                    failure = state.failures.removeFirst()
+                }
             }
             if let failure {
                 switch failure {
