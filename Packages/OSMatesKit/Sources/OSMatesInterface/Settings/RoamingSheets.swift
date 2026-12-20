@@ -376,6 +376,13 @@ struct StoreKeySheet: View {
                     Text(
                         "Checkpoints from now on open with the new key alone. The old one opens older checkpoints until the store deletes them.",
                         bundle: .module))
+                // Said here, with the key: Settings' own alert would wait behind the sheet until Done.
+                if isDone, !model.notResealed.isEmpty {
+                    Warning(
+                        Text(
+                            "The TPM key of \(model.notResealed.formatted(.list(type: .and))) keeps the recovery key it had: this Mac couldn’t open or write it.",
+                            bundle: .module))
+                }
             }
             if let problem {
                 ExplanationView(RoamingRecovery.explanation(problem), perform: perform)
@@ -404,6 +411,7 @@ struct StoreKeySheet: View {
         .onDisappear {
             typed = ""
             made = nil
+            if isDone { model.notResealed = [] }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("roaming.storeKey")

@@ -122,7 +122,8 @@ public struct RoamingSettingsView: View {
         }
         .alert(
             Text("Some machines keep their recovery key", bundle: .module),
-            isPresented: Binding(get: { !model.notResealed.isEmpty }, set: { if !$0 { model.notResealed = [] } })
+            isPresented: Binding(
+                get: { !isShowingSheet && !model.notResealed.isEmpty }, set: { if !$0 { model.notResealed = [] } })
         ) {
             Button(role: .cancel) {
             } label: {
@@ -133,6 +134,11 @@ public struct RoamingSettingsView: View {
                 "The TPM key of \(model.notResealed.formatted(.list(type: .and))) keeps the recovery key it had: this Mac couldn’t open or write it.",
                 bundle: .module)
         }
+    }
+
+    // An alert of the pane would wait behind its sheet: one that stays open says its own.
+    private var isShowingSheet: Bool {
+        adding != nil || approving != nil || keySheet != nil || replacingAccessKey != nil
     }
 
     private var requirement: EditionRequirement? {
