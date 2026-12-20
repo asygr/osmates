@@ -275,6 +275,7 @@ extension Roaming {
 
     struct StoreEpoch {
         let epoch: UInt64
+        let etag: String?
         // The one there when it parses, and when this Mac accepts it.
         let protector: RoamingKeyProtector?
         let accepted: RoamingKeyProtector?
@@ -305,7 +306,9 @@ extension Roaming {
                     RoamingKeyProtector.isNewerFormat($0.data, in: chain, at: context.roamingID, epoch: place.epoch)
                 } == true
             found.append(
-                StoreEpoch(epoch: place.epoch, protector: protector, accepted: accepted, key: key, isNewer: isNewer))
+                StoreEpoch(
+                    epoch: place.epoch, etag: read?.etag, protector: protector, accepted: accepted, key: key,
+                    isNewer: isNewer))
         }
         return found.sorted { $0.epoch > $1.epoch }
     }

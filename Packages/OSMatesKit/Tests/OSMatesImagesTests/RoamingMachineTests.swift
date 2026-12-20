@@ -1670,9 +1670,9 @@ import Testing
         #expect(a.library.machine(id)?.recipients == [try a.device.recipient.kid, recovery])
     }
 
-    // Air let Mini in, and its seal of box's epoch for Mini stopped: Studio's checkpoint takes a new epoch, sealed for
-    // the newest roster, which Mini opens (ADR-0260 point 15).
-    @Test func aCheckpointAfterAnApprovalWhoseSealStoppedTakesAnEpochTheNewMacOpens() async throws {
+    // Air let Mini in, and its seal of box's epoch for Mini stopped: Studio's checkpoint seals the epoch again for the
+    // newest roster, which Mini opens, rather than send every disk whole in a new one (ADR-0260 point 15).
+    @Test func aCheckpointAfterAnApprovalWhoseSealStoppedSealsTheEpochForTheNewMac() async throws {
         let a = Mac("Studio")
         let b = Mac("Air")
         let mini = Mac("Mini")
@@ -1690,9 +1690,10 @@ import Testing
 
         _ = try await a.checkpoint("box")
 
-        #expect(a.library.machine(id)?.index?.epoch == 3)
-        let key = try #require(a.library.machine(id)?.keys?.epochs[3])
-        #expect(try Self.storeKey(fake, roamingID, epoch: 3, openedBy: mini) == key)
+        #expect(a.library.machine(id)?.index?.epoch == 2)
+        #expect(Self.epochs(fake, roamingID) == [2])
+        let key = try #require(a.library.machine(id)?.keys?.epochs[2])
+        #expect(try Self.storeKey(fake, roamingID, epoch: 2, openedBy: mini) == key)
     }
 
     // Something put at the next epoch's key protector since the listing that doesn't verify is replaced, with If-Match

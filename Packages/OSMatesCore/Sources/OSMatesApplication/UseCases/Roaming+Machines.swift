@@ -264,9 +264,9 @@ extension Roaming {
     }
 
     // The epoch a checkpoint goes out in, `roam enable`'s first one included (ADR-0260 point 15): the newest one this
-    // Mac accepts while it began at or after the newest roster that ended every earlier epoch, it is sealed to the
-    // newest roster's Macs, this Mac opens it and holds no other key of its number or a later one. Otherwise the next
-    // one, above every epoch this Mac accepts or holds, with a new key. Either joins the local key protector,
+    // Mac accepts while it began at or after the newest roster that ended every earlier epoch, every Mac it is sealed
+    // to is in the newest roster, this Mac opens it and holds no other key of its number or a later one. Otherwise the
+    // next one, above every epoch this Mac accepts or holds, with a new key. Either joins the local key protector,
     // whose keys stay as they are, and the TPM's state is sealed again with it.
     private func currentEpoch(_ bundle: RoamingBundle, in context: inout MachineContext) async throws -> (
         UInt64, MachineKey
@@ -294,9 +294,15 @@ extension Roaming {
             }
             if let current = newest, let protector = current.accepted, let key = current.key,
                 let machineKey = MachineKey(key), protector.began >= chain.epochsFrom,
-                Set(protector.recipients) == chain.newest.recipients, current.epoch >= localTop,
+                chain.newest.recipients.isSuperset(of: protector.recipients), current.epoch >= localTop,
                 local.epochs[current.epoch].map({ $0 == key }) ?? true
             {
+                // An approval puts its roster before it seals the epoch for the Mac it let in.
+                if Set(protector.recipients) != chain.newest.recipients {
+                    guard try await sealAgain(current, protector, key: key, for: chain.newest, in: &context) else {
+                        continue
+                    }
+                }
                 if local.epochs[current.epoch] == nil {
                     try await seal(local, adding: (current.epoch, key), bundle: bundle, chain: chain)
                 }
@@ -320,6 +326,22 @@ extension Roaming {
         }
         throw ServiceError.roaming(
             .storeUnavailable(store: context.store, reason: "\(context.name)'s key epochs kept changing"))
+    }
+
+    // False when the key protector changed since it was read.
+    private func sealAgain(
+        _ current: StoreEpoch, _ protector: RoamingKeyProtector, key: Data, for roster: Roster,
+        in context: inout MachineContext
+    ) async throws -> Bool {
+        guard let etag = current.etag else { return false }
+        let sealed = try RoamingKeyProtector.seal(
+            key, roamingID: context.roamingID, epoch: current.epoch, began: protector.began, for: roster,
+            signedBy: context.signer)
+        let objectKey = RoamingObjectKey.keyProtector(context.roamingID, epoch: current.epoch)
+        if case .replaced = try await replace(objectKey, sealed.bytes, ifMatch: etag, in: &context.session) {
+            return true
+        }
+        return false
     }
 
     private func seal(
