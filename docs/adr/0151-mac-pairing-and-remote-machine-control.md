@@ -244,8 +244,8 @@ date: 2026-11-04
     device protocol's routes and the keychain identities, with NIOWebSocket, X509, SwiftASN1 and Crypto; only
     `osmates-remoted` links it. `DeviceMCPSessions` is in `OSMatesMCP`, the relay of `--mac` in `OSMatesClients`, the
     line socket in `OSMatesPlatform`, which the helper's composition root hands `DeviceDialing` as a `LineChannel`,
-    the rules in Domain and Application. swift-certificates 1.22.0, swift-asn1 1.7.6
-    and swift-crypto 5.2.0 are pinned; X509 still takes in `CryptoExtras`, so BoringSSL at the commit swift-crypto
+    the rules in Domain and Application. swift-certificates 1.23.0, swift-asn1 1.8.0
+    and swift-crypto 5.3.0 are pinned; X509 still takes in `CryptoExtras`, so BoringSSL at the commit swift-crypto
     vendors is a component of its own. `make release` checks that the app, `osmatesd`, the worker and `osmates` carry
     none of NIOWebSocket, X509, SwiftASN1 or BoringSSL, and that no Release binary carries `OSMATES_REMOTE_TEST_`.
     A Debug helper reads `OSMATES_REMOTE_TEST_OUTGOING_IDENTITY` and `OSMATES_REMOTE_TEST_OUTGOING_NAME`, which give
