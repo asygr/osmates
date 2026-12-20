@@ -103,11 +103,11 @@ public enum JOSE {
                     index += bytes[index] == UInt8(ascii: "\\") ? 2 : 1
                 }
                 guard index < bytes.count else { return false }
-                if expectingName, case .some(.some(var names)) = scopes.last {
+                if expectingName {
+                    // Inserted in place: a copy of the names at each member would take minutes over a megabyte of them.
                     guard let name = try? decoder.decode(String.self, from: Data(bytes[start...index])),
-                        names.insert(name).inserted
+                        scopes[scopes.count - 1]?.insert(name).inserted == true
                     else { return false }
-                    scopes[scopes.count - 1] = names
                     expectingName = false
                 }
             default:
