@@ -223,7 +223,13 @@ extension VirtualMachineSupervisor {
         }
         beginRoamingChange(machine.id)
         defer { endRoamingChange(machine.id) }
-        try await noteRoamingRun(of: machine)
+        // `roam enable` may have set its roaming since the caller's read, as while an undo waits on a lease: the run is
+        // noted by the machine as it is once counted, as a start's is (ADR-0260 point 18).
+        guard let current = await library.machine(id: machine.id) else {
+            throw ServiceError.noSuchMachine(machine.name)
+        }
+        try await refuseTemplate(current)
+        try await noteRoamingRun(of: current)
         let wasActive = isActive(machine.id)
         // A running machine keeps its place through the revert; a stopped one that boots takes one (ADR-0104, ADR-0164).
         if wasActive {

@@ -1,10 +1,11 @@
 import Foundation
-import OSMatesApplication
 import OSMatesDomain
 import OSMatesStorage
 import OSMatesTesting
 import Synchronization
 import Testing
+
+@testable import OSMatesApplication
 
 // What a Mac's disks are to its index after its osmatesd stopped, or its power went, before any one write of the index
 // and its mark, over the real files: the next move back has each byte of the checkpoint (ADR-0260 point 18).
@@ -266,6 +267,34 @@ extension RoamingLibraryTests {
         a.launcher.exit(FakeWorkerLauncher.firstWorker)
         _ = try await a.mac.checkpoint("win")
         #expect(!FileManager.default.fileExists(atPath: mark.path))
+    }
+
+    // An undo of an agent's session reads the machine, then waits on a lease before it reverts: `roam enable` may land
+    // in between, and the revert's disks then differ from the enable's index.
+    @Test func aRevertOverAnEnableThatLandedSinceItsReadMarksTheDisks() async throws {
+        let (a, b) = (await place("Studio"), await place("Air"))
+        let fake = try await RoamingMachineTests.store(a.mac, b.mac)
+        let machine = try await windows("win", on: a).id
+        try await addSecondDisk(to: machine, on: a)
+        try guest(a, writes: 3, at: 4, machine)
+        _ = try await a.supervisor.createSnapshot(of: "win", named: "before", includingMemory: false, force: false)
+        let snapshot = try #require(try await a.supervisor.snapshotRecords(of: "win").first { $0.name == "before" })
+        try guest(a, writes: 6, at: 4, machine)
+        let read = try await a.machine("win")
+        let roamingID = try await a.mac.enable("win").roamingID
+        await a.roaming.historiesEnded()
+
+        _ = try await a.supervisor.revert(read, to: snapshot)
+
+        try await Self.force(fake, roamingID, to: b)
+        try guest(b, writes: 4, at: 2, machine)
+        _ = try await b.mac.checkpoint("win")
+        await b.roaming.historiesEnded()
+        try await Self.force(fake, roamingID, to: a)
+        for disk in StoppingFiles.disks {
+            let (here, there) = (a.store.bundle(for: machine).url, b.store.bundle(for: machine).url)
+            #expect(try Data(contentsOf: here.appending(path: disk)) == Data(contentsOf: there.appending(path: disk)))
+        }
     }
 
     private func addSecondDisk(to machine: VirtualMachineID, on place: Place) async throws {
