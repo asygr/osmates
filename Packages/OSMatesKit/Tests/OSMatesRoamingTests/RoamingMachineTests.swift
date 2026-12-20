@@ -329,6 +329,46 @@ import Testing
         #expect(try await b.moveHere(roamingID).place == .thisMac)
     }
 
+    // Air's record of the store is new, and the pointer put back is one that Air wrote: the checkpoints above it tell,
+    // and one more that Air sent is the newest (ADR-0260 point 6).
+    @Test(arguments: [1, 2], [LostPointer.putBack, .deleted])
+    func aMoveOverThisMacsOwnOlderPointerReadsTheCheckpoints(_ missed: Int, _ lost: LostPointer) async throws {
+        let (a, b) = (Mac("Studio"), Mac("Air"))
+        let fake = FakeS3()
+        let secret = try await RoamingTests.made(fake, by: a)
+        try await RoamingTests.joined(b, fake, approvedBy: a)
+        let id = Self.linux("box", on: a, chunks: [1])
+        let roamingID = try await a.enable("box").roamingID
+        _ = try await a.park("box")
+        _ = try await b.moveHere(roamingID)
+        let older = try #require(fake.object(at: Self.pointerKey(roamingID)))
+        for fill in 1...missed {
+            b.library.change(id) { $0.disks["disk.img"] = Self.disk([UInt8(fill + 1)]) }
+            if fill < missed { _ = try await b.checkpoint("box") }
+        }
+        _ = try await b.park("box")
+        await b.roaming.historiesEnded()
+        _ = try await b.roaming.roaming(.removeStore("home"))
+        fake.put(older, at: Self.pointerKey(roamingID))
+        _ = try await b.join(fake, recoveryKey: secret)
+        if lost == .deleted {
+            #expect(try await b.status().first?.place == .moving)
+            fake.delete(at: Self.pointerKey(roamingID))
+        }
+
+        let refused = await Self.problem { try await b.moveHere(roamingID) }
+
+        if missed == 1 {
+            #expect(refused == nil)
+            #expect(b.library.machine(id)?.disks["disk.img"]?.bytes == Self.disk([2]).bytes)
+        } else {
+            guard case .rollbackRefused = refused else {
+                Issue.record("\(String(describing: refused))")
+                return
+            }
+        }
+    }
+
     @Test func aForcedMoveTakesTheCheckpointWhosePointerNeverLanded() async throws {
         let a = Mac("Studio")
         let b = Mac("Air")

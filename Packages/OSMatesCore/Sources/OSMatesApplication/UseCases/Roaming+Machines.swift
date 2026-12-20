@@ -643,27 +643,27 @@ extension Roaming {
                 // The machine's disks are here already.
                 guard let bundle else { throw ServiceError.roaming(.parked(machine: context.name)) }
                 return try await endEnable(bundle, in: &context)
-            case .arriving:
+            case .arriving where context.record.pointer?.written == true:
                 try await parkFork(bundle, in: context)
                 return try await arrive(
                     (pointer.manifest, true), vetted: nil, bundle: bundle, name: name, volume: volume, in: &context,
                     progress)
-            case .parking, .parked, .fork: break
+            // One of this Mac's that its record doesn't know may be an older one put back.
+            case .arriving, .parking, .parked, .fork: break
             }
-            if let mac = pointer.mac, force?.mac != mac || force?.sequence != pointer.sequence {
+            let mac = pointer.mac == context.me ? nil : pointer.mac
+            if let mac, force?.mac != mac || force?.sequence != pointer.sequence {
                 throw ServiceError.roaming(
                     .onAnotherMac(
                         store: context.store, machine: context.name, mac: mac, name: macName(mac, context),
                         since: pointer.checkpointAt, sequence: pointer.sequence))
             }
-            var target = (digest: pointer.manifest, vouched: true)
-            if let unlanded = try await rollbackCheck(pointer, in: &context) {
-                target = (unlanded, false)
-            }
+            guard let kept = context.record.pointer else { throw ServiceError.roaming(.parked(machine: context.name)) }
+            let target = try await newest(above: kept, in: &context)
             let vetted = try await vet(target, bundle: bundle, in: context)
             try await prefetchFirst(vetted.manifest, bundle: bundle, in: context, progress)
             try await parkFork(bundle, in: context)
-            let forcedFrom = pointer.mac.map { RoamingPointer.Force(mac: $0, sequence: pointer.sequence) }
+            let forcedFrom = mac.map { RoamingPointer.Force(mac: $0, sequence: pointer.sequence) }
             try await take(
                 target.digest, vetted, forcedFrom: forcedFrom, kind: forcedFrom == nil ? .moveHere : .forcedMove,
                 etag: etag, in: &context)
@@ -683,7 +683,10 @@ extension Roaming {
     ) async throws -> RoamingMachineStatus {
         guard let kept = context.record.pointer else { throw ServiceError.roaming(.parked(machine: context.name)) }
         try await checkLostPointer(in: &context)
-        let target = (digest: kept.manifest, vouched: true)
+        var target = (digest: kept.manifest, vouched: true)
+        if !kept.written {
+            target = try await newest(above: kept, in: &context)
+        }
         let vetted = try await vet(target, bundle: bundle, in: context)
         try await parkFork(bundle, in: context)
         try await take(target.digest, vetted, forcedFrom: nil, kind: .moveHere, etag: etag, in: &context)
@@ -792,12 +795,14 @@ extension Roaming {
     // Before a move, `manifests/` holds none this Mac accepts above the pointer's sequence, but for the pointer's own
     // and for the checkpoint of the Mac the pointer names whose pointer write didn't land, one above it, which the move
     // takes instead.
-    private func rollbackCheck(_ pointer: RoamingPointer, in context: inout MachineContext) async throws -> String? {
-        var unlanded: String?
+    private func newest(above pointer: RoamingMachineState.Pointer, in context: inout MachineContext) async throws
+        -> (digest: String, vouched: Bool)
+    {
+        var newest = (digest: pointer.manifest, vouched: true)
         for found in try await manifests(in: context)
         where found.manifest.sequence > pointer.sequence && found.digest != pointer.manifest {
             if found.manifest.sequence == pointer.sequence + 1, let mac = pointer.mac, found.signer == mac {
-                unlanded = found.digest
+                newest = (found.digest, false)
                 continue
             }
             try noteNow(
@@ -811,7 +816,7 @@ extension Roaming {
                     store: context.store, machine: context.name, held: found.manifest.sequence,
                     found: pointer.sequence))
         }
-        return unlanded
+        return newest
     }
 
     private func newestAccepted(in context: MachineContext) async throws -> (
@@ -936,8 +941,6 @@ extension Roaming {
             throw error
         }
         try? chunkCache?.discardAll(of: context.roamingID)
-        // This Mac signed the pointer that names it, also where its record had lost the write.
-        context.record.pointer?.written = true
         context.record.pointer?.arriving = false
         context.record.manifestSequence = max(context.record.manifestSequence, manifest.sequence)
         try keep(context)

@@ -317,16 +317,17 @@ date: 2026-12-17
        security event in the audit trail and an alert, never `movedAway`. So is a manifest that a pointer names below
        the newest manifest sequence kept; the older manifests that history and a chain read are not checked this way.
      - Before a move here, forced or not, the Mac lists `manifests/`, and one it accepts whose sequence is above the
-       pointer's is `rollbackRefused` too: the pointer went back over a checkpoint. The exception is a manifest at the
-       pointer's sequence + 1 signed by the Mac the pointer names: that Mac's checkpoint whose pointer write hasn't
-       landed, which a forced move takes in place of the pointer's manifest. The pointer's own manifest is no sign of a
-       rollback, though a removed Mac may have signed it above its pointer: every move writes above the manifest it
-       takes too, so that it counts for nothing after. After `objectUnverified` a forced move skips this check and
-       writes one above the highest sequence this Mac kept, the manifest's or the date in seconds since 1970, whichever
-       is highest. This Mac may never have read the pointer that was there, and a Mac that did would take a lower one
-       for a rollback: the machine's Mac would put its own back, and no other could move the machine here. The date
-       passes any count of writes and an earlier forced move's, and no Mac's is far off, since the store refuses a
-       request signed at another time.
+       pointer's is `rollbackRefused` too: the pointer went back over a checkpoint. A pointer that names this Mac is
+       checked so too when the record doesn't know it as this Mac's own write, as after the store was removed and added
+       again. The exception is a manifest at the pointer's sequence + 1 signed by the Mac the pointer names: that Mac's
+       checkpoint whose pointer write hasn't landed, which the move takes in place of the pointer's manifest.
+     - The pointer's own manifest is no sign of a rollback, though a removed Mac may have signed it above its pointer:
+       every move writes above the manifest it takes too, so that it counts for nothing after.
+     - After `objectUnverified` a forced move skips this check and writes one above the highest sequence this Mac kept,
+       the manifest's or the date in seconds since 1970, whichever is highest. This Mac may never have read the pointer
+       that was there, and a Mac that did would take a lower one for a rollback: the machine's Mac would put its own
+       back, and no other could move the machine here. The date passes any count of writes and an earlier forced move's,
+       and no Mac's is far off, since the store refuses a request signed at another time.
      - The machine's Mac answers a rolled-back pointer by writing its own again, one above the highest sequence it has
        seen, with `forcedFrom` naming the pointer it replaces. Its next checkpoint heads every object its manifest
        names and creates the missing ones again, since whoever put the pointer back may also have deleted them.
@@ -1222,7 +1223,8 @@ date: 2026-12-17
   - **A key protector:** the next checkpoint of the machine's Mac takes the number or starts an epoch above it. What
     went out in the lost epoch no longer opens, and a parked machine is lost with its newest one.
   - **The pointer:** the machine's checkpoints, parks and moves stop until `roam enable` on its Mac, or until the move
-    here that stopped there goes on. A parked machine, which no Mac has, moves by force past one that doesn't verify, and is lost with one that is gone.
+    here that stopped there goes on. A parked machine, which no Mac has, moves by force past one that doesn't verify,
+    and is lost with one that is gone or an older one put back.
   - **A chunk, a file or a manifest:** the machine goes on where it is, and a move that needs the object stops. Its Mac
     sends every object again in its first checkpoint of a new epoch, which a removal starts, or after `roam disable` and
     `roam enable`. A parked machine is lost with it, but for a chunk that a Mac still has in its copy.
