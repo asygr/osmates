@@ -17,9 +17,11 @@ import Testing
 
     // A Linux machine in `mac`'s library, a chunk for each fill byte: nil is a hole, 0 a chunk of zeros.
     @discardableResult
-    static func linux(_ name: String, on mac: Mac, chunks: [UInt8?]) -> VirtualMachineID {
+    static func linux(
+        _ name: String, on mac: Mac, chunks: [UInt8?], id: VirtualMachineID = VirtualMachineID()
+    ) -> VirtualMachineID {
         let configuration = MachineConfiguration(
-            name: name, operatingSystem: .linux, cpuCount: 2, memorySize: 2 << 30, diskSize: 8 << 30,
+            id: id, name: name, operatingSystem: .linux, cpuCount: 2, memorySize: 2 << 30, diskSize: 8 << 30,
             network: .nat(macAddress: .randomLocallyAdministered()), account: GuestAccount(user: "me"))
         mac.library.add(
             FakeRoamingBundles.Machine(

@@ -3,6 +3,7 @@ import Foundation
 import OSMatesApplication
 import OSMatesDomain
 import OSMatesTesting
+import Synchronization
 import Testing
 
 @testable import OSMatesImages
@@ -12,12 +13,20 @@ import Testing
 // to, joins with the recovery key, and a stop at any request of any of them. After every step each Mac of the roster a
 // checkpoint went out under opens it, no Mac outside that roster holds its key, and no Mac's key of an epoch changes.
 // Once every Mac joined the store's chain again, each one opens every checkpoint (ADR-0260 points 7 and 15).
+//
+// A seed replays its run: it makes every ID, device key and choice. Only what CryptoKit draws differs, the machine keys,
+// the nonces and the signatures, and with them the names that hash one: manifests, files and chunks.
 @Suite(.timeLimit(.minutes(1))) struct RoamingModelTests {
-    // Seeds that catch each of the epoch rules undone, one at a time. `make test-roaming-model` runs 1 to a count of its
-    // own.
-    static let seeds =
-        ProcessInfo.processInfo.environment["OSMATES_ROAMING_SEEDS"].flatMap(UInt64.init).map { Array(1...$0) }
-        ?? [1, 14, 19, 33, 43, 54, 73, 84]
+    // Seeds that catch each of the epoch rules undone, one at a time. `make test-roaming-model` runs a range of its own.
+    static let seeds = swept ?? [1, 14, 19, 33, 43, 54, 73, 84]
+
+    // OSMATES_ROAMING_SEEDS, a first and a last seed such as 1-200, or one seed to replay.
+    static let swept: [UInt64]? = {
+        guard let text = ProcessInfo.processInfo.environment["OSMATES_ROAMING_SEEDS"] else { return nil }
+        let ends = text.split(separator: "-").compactMap { UInt64($0) }
+        guard let first = ends.first, let last = ends.last, first <= last else { return nil }
+        return Array(first...last)
+    }()
 
     @Test(.serialized, arguments: seeds) func aRunKeepsEachCheckpointToItsRoster(seed: UInt64) async throws {
         let run = try await Run(seed: seed)
@@ -33,6 +42,22 @@ import Testing
             Issue.record("seed \(seed): \(broken)\n\(run.log.joined(separator: "\n"))")
         }
     }
+
+    @Test func aSeedReplaysItsRun() async throws {
+        var traces: [[String]] = []
+        for _ in 0..<2 {
+            let run = try await Run(seed: 73)
+            for _ in 0..<Run.steps {
+                await run.step()
+            }
+            await run.settle()
+            traces.append(run.log + run.trace)
+        }
+        #expect(traces[0].count > 100)
+        let differs = zip(traces[0], traces[1]).enumerated().first { $0.element.0 != $0.element.1 }
+        #expect(differs == nil, "\(String(describing: differs))")
+        #expect(traces[0].count == traces[1].count)
+    }
 }
 
 extension RoamingModelTests {
@@ -47,6 +72,23 @@ extension RoamingModelTests {
             z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
             return z ^ (z >> 31)
         }
+
+        mutating func bytes(_ count: Int) -> Data {
+            Data((0..<count).map { _ in UInt8(truncatingIfNeeded: next()) })
+        }
+
+        mutating func deviceKeys() throws -> DeviceKeys {
+            DeviceKeys(
+                deviceID: bytes(DeviceKeys.deviceIDSize), kind: .software,
+                agreementKey: try P256.KeyAgreement.PrivateKey(rawRepresentation: bytes(32)),
+                signingKey: try P256.Signing.PrivateKey(rawRepresentation: bytes(32)))
+        }
+
+        mutating func machineID() throws -> VirtualMachineID {
+            let bytes = bytes(16)
+            return try #require(
+                VirtualMachineID(bytes.withUnsafeBytes { UUID(uuid: $0.loadUnaligned(as: uuid_t.self)) }.uuidString))
+        }
     }
 
     final class Run {
@@ -56,7 +98,7 @@ extension RoamingModelTests {
 
         var random: SeededRandom
         let fake = FakeS3()
-        let macs = [Mac("Studio"), Mac("Air"), Mac("Mini")]
+        let macs: [Mac]
         let devices: [DeviceKeys]
         let ids: [String]
         let secret: Data
@@ -75,18 +117,34 @@ extension RoamingModelTests {
         private(set) var converged = false
 
         init(seed: UInt64) async throws {
-            random = SeededRandom(state: seed)
-            devices = try macs.map { try $0.device }
+            var random = SeededRandom(state: seed)
+            let roamingIDs = Mutex(SeededRandom(state: random.next()))
+            devices = try (0..<3).map { _ in try random.deviceKeys() }
+            macs = zip(["Studio", "Air", "Mini"], devices).map { name, keys in
+                Mac(name, keys: FakeDeviceKeyStore(keys)) { roamingIDs.withLock { $0.bytes(RoamingIDs.size).hexText } }
+            }
             ids = devices.map(\.deviceID.hexText)
-            secret = try await RoamingTests.made(fake, by: macs[0])
+            secret = random.bytes(32)
+            self.random = random
+            try await RoamingTests.made(fake, by: macs[0], secret: secret)
             try await RoamingTests.joined(macs[1], fake, approvedBy: macs[0])
             try await RoamingTests.joined(macs[2], fake, approvedBy: macs[0])
             for (index, name) in names.enumerated() {
-                machines.append(RoamingMachineTests.linux(name, on: macs[index], chunks: [UInt8(index + 1)]))
+                let id = try self.random.machineID()
+                machines.append(RoamingMachineTests.linux(name, on: macs[index], chunks: [UInt8(index + 1)], id: id))
                 _ = try await macs[index].enable(name)
+                await quiet()
             }
-            await quiet()
             observe()
+        }
+
+        // Each request as the store took it, without what follows the folders whose names are drawn.
+        var trace: [String] {
+            fake.requests.map { request in
+                let path = request.path.split(separator: "/")
+                let drawn = path.firstIndex { ["chunks", "files", "manifests", "probe"].contains($0) }
+                return "\(request.method) \(path[...(drawn ?? path.count - 1)].joined(separator: "/")) \(request.query)"
+            }
         }
 
         // MARK: - Steps
@@ -129,7 +187,6 @@ extension RoamingModelTests {
             default: line = await joinWithTheRecoveryKey()
             }
             fake.resume()
-            await quiet()
             log.append("\(log.count + 1). \(line)\(stopped)")
             observe()
         }
@@ -152,7 +209,14 @@ extension RoamingModelTests {
             ["Studio", "Air", "Mini"][mac]
         }
 
+        // Its history job ends before the next operation, whose requests would otherwise race the job's.
         private func outcome<T>(_ body: () async throws -> T) async -> String {
+            let outcome = await ended(body)
+            await quiet()
+            return outcome
+        }
+
+        private func ended<T>(_ body: () async throws -> T) async -> String {
             do {
                 _ = try await body()
                 return "ok"
@@ -358,7 +422,6 @@ extension RoamingModelTests {
                     log.append("settle: \(name(mac)) checkpoints \(names[machine]): \(saved)")
                 }
             }
-            await quiet()
             observe()
         }
 

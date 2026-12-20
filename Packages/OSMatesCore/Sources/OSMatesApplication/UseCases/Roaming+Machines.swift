@@ -58,7 +58,7 @@ extension Roaming {
         guard !machine.isTemplate, !machine.isEphemeral else {
             throw ServiceError.invalidInput("\(machine.name) is a template or a throwaway machine, which don't roam.")
         }
-        let roamingID = machine.roaming?.roamingID ?? RoamingIDs.make()
+        let roamingID = machine.roaming?.roamingID ?? makeRoamingID()
         var context = try await context(store, roamingID: roamingID, name: machine.name)
         let me = context.me
         if let roaming = machine.roaming {
@@ -433,7 +433,7 @@ extension Roaming {
             let manifest = RoamingManifest(
                 roamingID: context.roamingID, epoch: epoch.0, sequence: sequence, previous: previous,
                 chunkSize: chunkSize, disks: disks, files: named, oldestReader: RoamingManifest.oldestFormatReader,
-                libtpmsProfile: files.libtpmsProfile, hardware: files.hardware, madeAt: Self.wholeSeconds(.now))
+                libtpmsProfile: files.libtpmsProfile, hardware: files.hardware, madeAt: Self.wholeSeconds(clock.date))
             let sealed = try manifest.sealed(by: context.signer, manifestKey: epoch.1.manifestKey)
             _ = try await put(RoamingObjectKey.manifest(context.roamingID, sealed.digest), sealed.object, in: &context)
             return Sent(digest: sealed.digest, manifest: manifest, files: files, existing: existing, began: began)
@@ -738,7 +738,7 @@ extension Roaming {
     ) async throws {
         let taken = RoamingPointer(
             roamingID: context.roamingID, sequence: sequence, mac: context.me, manifest: manifest,
-            checkpointAt: Self.wholeSeconds(.now), forcedFrom: forcedFrom)
+            checkpointAt: Self.wholeSeconds(clock.date), forcedFrom: forcedFrom)
         context.record.moving = manifest
         try keep(context)
         do {

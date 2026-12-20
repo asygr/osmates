@@ -41,7 +41,8 @@ import Testing
         init(
             _ name: String, edition: Entitlement = .pro(), build: String = "1.0.0", version: String = "1.0.0",
             keptCheckpoints: Int = 7, keys: FakeDeviceKeyStore = FakeDeviceKeyStore(),
-            bundles: (any RoamingBundles)? = nil
+            bundles: (any RoamingBundles)? = nil,
+            makeRoamingID: @escaping @Sendable () -> String = RoamingIDs.make
         ) {
             self.keys = keys
             self.edition = FakeEditionSource(edition)
@@ -52,8 +53,13 @@ import Testing
                 connector: RoamingTests.stores,
                 editions: Editions.over(self.edition), build: build, version: version, audit: audit,
                 bundles: bundles ?? library, chunkCache: chunks,
-                settings: settings, clock: RoamingClock(clock), awake: awake, libtpmsProfiles: ["default-v1"],
-                chunkSize: RoamingMachineTests.chunk)
+                settings: settings, clock: Self.dated(clock), awake: awake, libtpmsProfiles: ["default-v1"],
+                chunkSize: RoamingMachineTests.chunk, makeRoamingID: makeRoamingID)
+        }
+
+        // The Mac's clock moves with the test's too.
+        private static func dated(_ clock: ManualClock) -> RoamingClock {
+            RoamingClock(clock) { Date(timeIntervalSince1970: 1_790_000_000 + clock.now.offset / .seconds(1)) }
         }
 
         var device: DeviceKeys {
@@ -119,8 +125,8 @@ import Testing
     }
 
     // A store made by `first`, with its recovery key.
-    static func made(_ fake: FakeS3, by first: Mac) async throws -> Data {
-        let secret = RecoveryKey.makeSecret()
+    @discardableResult
+    static func made(_ fake: FakeS3, by first: Mac, secret: Data = RecoveryKey.makeSecret()) async throws -> Data {
         guard case .needsRecoveryKey = try await first.add(fake) else { throw Unexpected(.done) }
         guard case .created = try await first.add(fake, recoveryKey: secret) else { throw Unexpected(.done) }
         return secret

@@ -16,7 +16,10 @@ public final class FakeDeviceKeyStore: DeviceKeyStore {
 
     private let state = Mutex(State())
 
-    public init() {}
+    // `keys`, or ones made at the first call.
+    public init(_ keys: DeviceKeys? = nil) {
+        state.withLock { $0.keys = keys }
+    }
 
     // Another Mac's keys, as a backup restored there finds none of this one's.
     public func forgetKeys() {

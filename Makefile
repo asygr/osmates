@@ -237,8 +237,9 @@ test-timing: test-build ## Run the timing tests alone.
 test-fuzz-corpus: test-build ## Run the fuzz targets’ corpus.
 	$(SWIFT_TESTS) fuzz-corpus
 
-## Random runs of a store's Macs over ROAMING_SEEDS seeds, one at a time, where the unit tests run eight (ADR-0260).
-ROAMING_SEEDS ?= 200
+## Random runs of a store's Macs over ROAMING_SEEDS, the first and the last seed, one at a time, where the unit tests
+## run eight; one seed, such as ROAMING_SEEDS=73, replays its run (ADR-0260).
+ROAMING_SEEDS ?= 1-200
 test-roaming-model: test-build ## Run the roaming model’s random runs over many seeds.
 	OSMATES_ROAMING_SEEDS=$(ROAMING_SEEDS) $(SWIFT_TESTS) roaming-model
 

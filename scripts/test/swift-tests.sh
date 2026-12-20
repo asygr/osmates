@@ -46,7 +46,7 @@ fuzz-corpus)
     run 1200 fuzz --package-path "$package" --skip-build --filter FuzzTests
     ;;
 roaming-model)
-    : "${OSMATES_ROAMING_SEEDS:?set it to the number of seeds}"
+    : "${OSMATES_ROAMING_SEEDS:?set it to the first and the last seed, such as 1-200}"
     export OSMATES_ROAMING_SEEDS
     run 1200 roaming-model --package-path "$package" --skip-build --filter RoamingModelTests
     ;;

@@ -27,6 +27,7 @@ public actor Roaming: RoamingService {
     // The libtpms profiles this build's engine reads (ADR-0260 point 8).
     let libtpmsProfiles: Set<String>
     let chunkSize: Int
+    let makeRoamingID: @Sendable () -> String
     private var tail: Task<Void, Never>?
     private var machineTail: Task<Void, Never>?
     private var cachedKeys: DeviceKeys?
@@ -58,7 +59,8 @@ public actor Roaming: RoamingService {
         chunkCache: (any RoamingChunkCache)? = nil, settings: (any RoamingSettings)? = nil,
         clock: RoamingClock = RoamingClock(ContinuousClock()),
         awake: (any IdleSleepPrevention)? = nil, libtpmsProfiles: Set<String> = [],
-        chunkSize: Int = RoamingManifest.chunkSize, log: @escaping @Sendable (String) -> Void = { _ in }
+        chunkSize: Int = RoamingManifest.chunkSize, makeRoamingID: @escaping @Sendable () -> String = RoamingIDs.make,
+        log: @escaping @Sendable (String) -> Void = { _ in }
     ) {
         self.deviceKeys = deviceKeys
         self.host = host
@@ -76,6 +78,7 @@ public actor Roaming: RoamingService {
         self.awake = awake
         self.libtpmsProfiles = libtpmsProfiles
         self.chunkSize = chunkSize
+        self.makeRoamingID = makeRoamingID
         self.log = log
         (stateEvents, stateIncoming) = AsyncStream.makeStream(
             of: VirtualMachineEvent.self, bufferingPolicy: .bufferingNewest(2000))
