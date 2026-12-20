@@ -536,11 +536,11 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   stops the machine's checkpoints and moves until the person enables roaming for it again on its Mac. A move that needs a
   lost chunk waits until the machine's Mac sends every one again, in a new epoch. A parked machine is lost with its
   pointer, its key protector or a chunk. An object that only its writer's own key opens (SSE-C, or a KMS key) refuses
-  every Mac until the person deletes it, and the error names it. A Mac of a roster, a
-  removed one whose access key still works among them, can replace the roster after it, which stops every change on
-  the other Macs until the person joins the store again on each, or sign one in a format no build reads, which stops
-  them until someone with the store's credential deletes it. A removed Mac keeps what it could read
-  until the person deletes its access key at the provider.
+  every Mac until the person deletes it, and the error names it. Objects by the thousand slow each request that lists
+  them until the person deletes them. A Mac of a roster, a removed one whose access key still works among them, can
+  replace the roster after it, which stops every change on the other Macs until the person joins the store again on
+  each, or sign one in a format no build reads, which stops them until someone with the store's credential deletes it. A
+  removed Mac keeps what it could read until the person deletes its access key at the provider.
 - Left: the transparency log is not read, so the organization's key is the whole trust; a stolen key signs until the
   profile drops it. A program running as the person can edit a pulled template's `config.json` to look like one of
   the organization's images.
