@@ -29,8 +29,8 @@ import Testing
     // of the bundles in memory.
     final class Mac: Sendable {
         let keys: FakeDeviceKeyStore
-        let records = FakeRoamingRecords()
-        let credentials = FakeRoamingCredentials()
+        let records: FakeRoamingRecords
+        let credentials: FakeRoamingCredentials
         let audit = FakeAuditRecorder()
         let library = FakeRoamingBundles()
         let chunks = FakeRoamingChunkCache()
@@ -44,9 +44,11 @@ import Testing
             _ name: String, edition: Entitlement = .pro(), build: String = "1.0.0", version: String = "1.0.0",
             keptCheckpoints: Int = 7, keys: FakeDeviceKeyStore = FakeDeviceKeyStore(),
             bundles: (any RoamingBundles)? = nil, stores: S3RoamingStores = RoamingTests.stores,
-            makeRoamingID: @escaping @Sendable () -> String = RoamingIDs.make
+            makeRoamingID: @escaping @Sendable () -> String = RoamingIDs.make, after stopped: Mac? = nil
         ) {
             self.keys = keys
+            records = stopped?.records ?? FakeRoamingRecords()
+            credentials = stopped?.credentials ?? FakeRoamingCredentials()
             self.edition = FakeEditionSource(edition)
             settings = FakeRoamingSettings(keptCheckpoints: keptCheckpoints)
             roaming = Roaming(

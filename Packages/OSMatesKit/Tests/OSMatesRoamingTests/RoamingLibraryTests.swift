@@ -32,6 +32,7 @@ import Testing
         let store: FileMachineStore
         let library: MachineLibrary
         let supervisor: VirtualMachineSupervisor
+        let launcher: FakeWorkerLauncher
         let mac: Mac
 
         var roaming: Roaming { mac.roaming }
@@ -45,22 +46,27 @@ import Testing
         }
     }
 
-    func place(_ name: String, keptCheckpoints: Int = 7) async -> Place {
+    // `after` is the same Mac before its osmatesd stopped, whose files and records this one finds.
+    func place(
+        _ name: String, keptCheckpoints: Int = 7, after stopped: Place? = nil,
+        files: (FileMachineStore) -> any RoamingBundleFiles = { FileRoamingBundleFiles(store: $0) }
+    ) async -> Place {
         let folder = root.appending(path: name, directoryHint: .isDirectory)
         let store = FileMachineStore(
             library: folder.appending(path: "Machines", directoryHint: .isDirectory),
             sshConfiguration: folder.appending(path: "SSH/config"))
-        let keys = FakeDeviceKeyStore()
+        let keys = stopped?.mac.keys ?? FakeDeviceKeyStore()
         let library = MachineLibrary.fake(store: store, deviceKeys: keys)
+        let launcher = FakeWorkerLauncher()
         let supervisor = VirtualMachineSupervisor(
-            networks: FakeNetworkProvider(), launcher: FakeWorkerLauncher(), library: library,
+            networks: FakeNetworkProvider(), launcher: launcher, library: library,
             hostNetwork: FakeHostNetwork(), processes: FakeProcessMonitor(), processIdentifier: 1, version: "1")
         let mac = Mac(
             name, keptCheckpoints: keptCheckpoints, keys: keys,
             bundles: LibraryRoamingBundles(
-                supervisor: supervisor, files: FileRoamingBundleFiles(store: store), libtpmsProfile: "default-v1"))
+                supervisor: supervisor, files: files(store), libtpmsProfile: "default-v1"), after: stopped?.mac)
         await supervisor.followRoaming(with: mac.roaming)
-        return Place(store: store, library: library, supervisor: supervisor, mac: mac)
+        return Place(store: store, library: library, supervisor: supervisor, launcher: launcher, mac: mac)
     }
 
     static let chunk = RoamingMachineTests.chunk

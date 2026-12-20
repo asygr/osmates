@@ -271,4 +271,13 @@ extension FileMachineStoreTests {
         try await roaming.setRun(true, of: configuration.id)
         #expect(await roaming.hasRun(configuration.id))
     }
+
+    @Test func aDiskThatCannotBeSyncedIsSaid() async throws {
+        let configuration = configuration()
+        let bundle = try await store.create(configuration, rootDiskFrom: baseImage, seed: seed)
+        try await roaming.synchronizeDisks(of: configuration.id)
+        #expect(chmod(bundle.rootDisk.path, 0) == 0)
+        defer { chmod(bundle.rootDisk.path, 0o600) }
+        await #expect(throws: StorageError.self) { try await roaming.synchronizeDisks(of: configuration.id) }
+    }
 }

@@ -4,7 +4,8 @@ import OSMatesDomain
 import Synchronization
 
 // A library of machines in memory, as roaming sees it: each disk's bytes with its holes, the small files, the local
-// key protector's keys and recipients, the index and the snapshots a checkpoint or a move takes.
+// key protector's keys and recipients, the snapshots a checkpoint or a move takes, and the index and its mark as the
+// library keeps them.
 public final class FakeRoamingBundles: RoamingBundles {
     public struct Disk: Hashable, Sendable {
         public var bytes: Data
@@ -22,6 +23,8 @@ public final class FakeRoamingBundles: RoamingBundles {
     public struct Machine: Sendable {
         public var configuration: MachineConfiguration
         public var disks: [String: Disk]
+        // The disks as they were last synced.
+        public var synced: [String: Disk]
         public var files: [String: Data]
         public var keys: MachineKeys?
         // The `kid`s the local key protector is sealed to, this Mac and its recovery recipient left out.
@@ -40,6 +43,7 @@ public final class FakeRoamingBundles: RoamingBundles {
         public init(configuration: MachineConfiguration, disks: [String: Disk], files: [String: Data] = [:]) {
             self.configuration = configuration
             self.disks = disks
+            synced = disks
             self.files = files
         }
     }
@@ -55,9 +59,53 @@ public final class FakeRoamingBundles: RoamingBundles {
         var lookup: (@Sendable () -> Void)?
     }
 
-    let state = Mutex(State())
+    final class Shared: Sendable {
+        private let state = Mutex(State())
 
-    public init() {}
+        func withLock<T: Sendable>(_ body: (inout State) throws -> T) rethrows -> T {
+            try state.withLock { try body(&$0) }
+        }
+
+        func changing<T: Sendable>(_ id: VirtualMachineID, _ body: (inout Machine) throws -> T) throws -> T {
+            try withLock { state in
+                guard var machine = state.machines[id] else { throw ServiceError.unknownMachine(id) }
+                let result = try body(&machine)
+                state.machines[id] = machine
+                return result
+            }
+        }
+    }
+
+    private struct IndexFiles: RoamingIndexFiles {
+        let state: Shared
+
+        func index(of machine: VirtualMachineID) async throws -> RoamingIndex? {
+            try state.changing(machine) { $0.index }
+        }
+
+        func setIndex(_ index: RoamingIndex?, of machine: VirtualMachineID) async throws {
+            try state.changing(machine) { $0.index = index }
+        }
+
+        func hasRun(_ machine: VirtualMachineID) async -> Bool {
+            state.withLock { $0.machines[machine]?.ranSinceIndex ?? false }
+        }
+
+        func setRun(_ ran: Bool, of machine: VirtualMachineID) async throws {
+            try state.changing(machine) { $0.ranSinceIndex = ran }
+        }
+
+        func synchronizeDisks(of machine: VirtualMachineID) async throws {
+            try state.changing(machine) { $0.synced = $0.disks }
+        }
+    }
+
+    let state = Shared()
+    let indexes: RoamingIndexes
+
+    public init() {
+        indexes = RoamingIndexes(files: IndexFiles(state: state))
+    }
 
     public func add(_ machine: Machine) {
         state.withLock { $0.machines[machine.configuration.id] = machine }
@@ -160,6 +208,7 @@ public final class FakeRoamingBundles: RoamingBundles {
             machine.snapshots.append(.checkpoint(sequence: sequence))
             return machine
         }
+        indexes.noteCheckpoint(of: machine, isExact: !taken.isRunning && !taken.isSuspended)
         var settings = taken.configuration.forImage()
         settings.roaming = nil
         var files = taken.files
@@ -182,6 +231,12 @@ public final class FakeRoamingBundles: RoamingBundles {
         if let machine, seed == nil { throw ServiceError.unknownMachine(machine) }
         if seed == nil, state.withLock({ $0.machines[checkpoint.configuration.id] != nil }) {
             throw ServiceError.machineIdentifierInUse(machine: checkpoint.configuration.name, running: "")
+        }
+        if seed == nil {
+            var made = Machine(configuration: checkpoint.configuration, disks: [:])
+            made.configuration.name = checkpoint.name ?? checkpoint.configuration.name
+            made.configuration.roaming = checkpoint.roaming
+            add(made)
         }
         return Reception(owner: self, arrival: checkpoint, seed: seed)
     }
@@ -206,14 +261,11 @@ public final class FakeRoamingBundles: RoamingBundles {
     }
 
     public func setIndex(_ index: RoamingIndex?, of machine: VirtualMachineID) async throws {
-        try changing(machine) { machine in
-            machine.index = index
-            machine.ranSinceIndex = false
-        }
+        try await indexes.setIndex(index, of: machine)
     }
 
     public func noteRun(_ machine: VirtualMachineID) async throws {
-        try changing(machine) { $0.ranSinceIndex = true }
+        try await indexes.noteChange(of: machine)
     }
 
     public func resealToStoreRecovery(_ recipient: RecoveryRecipient) async throws -> RecoveryKeyResealing {
@@ -224,13 +276,8 @@ public final class FakeRoamingBundles: RoamingBundles {
         }
     }
 
-    func changing<T>(_ id: VirtualMachineID, _ body: (inout Machine) throws -> T) throws -> T {
-        try state.withLock { state in
-            guard var machine = state.machines[id] else { throw ServiceError.unknownMachine(id) }
-            let result = try body(&machine)
-            state.machines[id] = machine
-            return result
-        }
+    func changing<T: Sendable>(_ id: VirtualMachineID, _ body: (inout Machine) throws -> T) throws -> T {
+        try state.changing(id, body)
     }
 
     final class Checkpoint: RoamingCheckpointFiles {
@@ -334,28 +381,28 @@ public final class FakeRoamingBundles: RoamingBundles {
 
         func commit(sequence: UInt64, saveBefore: Bool) async throws {
             let (disks, files) = staged.withLock { ($0.disks, $0.files) }
-            owner.state.withLock { state in
-                var machine = seedMachine ?? Machine(configuration: arrival.configuration, disks: [:])
-                if let current = state.machines[arrival.configuration.id] {
-                    machine = current
+            try await owner.indexes.replaceDisks(of: machine) {
+                try owner.changing(machine) { machine in
+                    var configuration = arrival.configuration
+                    configuration.name = arrival.name ?? arrival.configuration.name
+                    configuration.roaming = arrival.roaming
+                    machine.configuration = configuration
+                    machine.disks = disks
+                    var kept = files
+                    kept[RoamingFileName.configuration] = nil
+                    machine.files = kept
+                    machine.snapshots.append(.received(sequence: sequence))
+                    if saveBefore { machine.savesBeforeReceive += 1 }
+                    machine.generationIDs += 1
+                    machine.libtpmsProfile = arrival.manifest.libtpmsProfile
                 }
-                var configuration = arrival.configuration
-                configuration.name = arrival.name ?? arrival.configuration.name
-                configuration.roaming = arrival.roaming
-                machine.configuration = configuration
-                machine.disks = disks
-                var kept = files
-                kept[RoamingFileName.configuration] = nil
-                machine.files = kept
-                machine.snapshots.append(.received(sequence: sequence))
-                if saveBefore { machine.savesBeforeReceive += 1 }
-                machine.generationIDs += 1
-                machine.libtpmsProfile = arrival.manifest.libtpmsProfile
-                state.machines[configuration.id] = machine
             }
         }
 
-        func discard() async {}
+        // A bundle it made goes with it.
+        func discard() async {
+            if seedMachine == nil { owner.remove(machine) }
+        }
     }
 }
 

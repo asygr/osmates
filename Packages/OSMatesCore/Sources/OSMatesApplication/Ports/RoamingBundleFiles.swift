@@ -2,9 +2,8 @@ import Foundation
 import OSMatesDomain
 
 // A roaming machine's files in its bundle (ADR-0260 points 8, 13 and 18): a checkpoint's snapshot read while it is
-// sent, a received one written in place in `snapshots/.<uuid>.creating`, the index of the last checkpoint and the mark
-// of a run since it.
-public protocol RoamingBundleFiles: Sendable {
+// sent, a received one written in place in `snapshots/.<uuid>.creating`, and what its index goes with.
+public protocol RoamingBundleFiles: RoamingIndexFiles {
     // The snapshot's disks and the small files that travel, by logical name: its own and the bundle's machine
     // identifier.
     func open(_ snapshot: UUID, of machine: VirtualMachineID) async throws -> any OpenedRoamingSnapshot
@@ -14,11 +13,17 @@ public protocol RoamingBundleFiles: Sendable {
         -> any StagedRoamingSnapshot
     // A new bundle with its settings and empty disks, in the library on `volume`, the startup volume's when nil.
     func createBundle(_ configuration: MachineConfiguration, disks: [RoamingDiskSize], volume: String?) async throws
+}
+
+// The index of a machine's last checkpoint, and the mark of a run since it. Each write is on permanent storage once it
+// returns, or throws.
+public protocol RoamingIndexFiles: Sendable {
     func index(of machine: VirtualMachineID) async throws -> RoamingIndex?
     func setIndex(_ index: RoamingIndex?, of machine: VirtualMachineID) async throws
-    // Whether the machine started since its run was last cleared.
     func hasRun(_ machine: VirtualMachineID) async -> Bool
     func setRun(_ ran: Bool, of machine: VirtualMachineID) async throws
+    // The bundle's disks, and which files they are, on permanent storage.
+    func synchronizeDisks(of machine: VirtualMachineID) async throws
 }
 
 public protocol OpenedRoamingSnapshot: Sendable {

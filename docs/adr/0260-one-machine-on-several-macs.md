@@ -513,20 +513,21 @@ date: 2026-12-17
         parked before step 2, so that nothing starts or checkpoints its old disks while the move is unfinished.
       - A Windows machine's has `sealedTPM` from here on, so a crash before its state arrives never gives it a new TPM
         (point 16).
-   5. **The rest is received** into a staged snapshot, `snapshots/.<uuid>.creating`
-      ([ADR-0013](0013-live-snapshots.md), [ADR-0124](0124-machine-listing-storage-accounting-and-backups.md)): each
-      disk cloned from the seed with `clonefile`, each changed chunk checked and written in place, each chunk of zeros
-      punched out, and the snapshot committed as any other, of origin `received`. A disk that ran since the checkpoint
-      this Mac last sent or received, as a fork's did (point 11), or whose index another Mac made, as a copy's from a
-      backup or Migration Assistant, is hashed first, as a sender's baseline is (point 18). A chunk or
-      file the manifest names that the store lacks refuses the move with `storeDamaged`, which parks the pointer again;
-      the Mac that made the checkpoint still has it, and once the machine is back there its next checkpoint heads every
-      object its manifest names and creates the missing ones again, as after a rollback (point 6).
+   5. **The rest is received** into a staged snapshot, `snapshots/.<uuid>.creating` ([ADR-0013](0013-live-snapshots.md),
+      [ADR-0124](0124-machine-listing-storage-accounting-and-backups.md)): each disk cloned from the seed with
+      `clonefile`, each changed chunk checked and written in place, each chunk of zeros punched out, and the snapshot
+      committed as any other, of origin `received`. A disk whose index has its mark (point 18), as a fork's that ran has
+      (point 11), or was made by another Mac, as a copy's from a backup or Migration Assistant, is hashed first, as a
+      sender's baseline is. A chunk or file the manifest names that the store lacks refuses the move with
+      `storeDamaged`, which parks the pointer again; the Mac that made the checkpoint still has it, and once the machine
+      is back there its next checkpoint heads every object its manifest names and creates the missing ones again, as
+      after a rollback (point 6).
    6. **The received snapshot becomes its state** as a revert does. The save before a revert (ADR-0079 point 2) is
-      skipped when the bundle is still the checkpoint this Mac last sent or received, and taken when it ran past it.
-      The settings that travel come from the manifest; this Mac's own stay: its network, shares, credentials,
-      forwards, workspace, owner, start at login, keep-awake, watchdog, disc, recording, camera and security key, which
-      `forImage()` leaves out or turns to NAT. A new bundle's own settings start as `forImage()` leaves them.
+      skipped when the bundle is still the checkpoint this Mac last sent or received, and taken when its mark says it
+      may not be (point 18). The settings that travel come from the manifest; this Mac's own stay: its network, shares,
+      credentials, forwards, workspace, owner, start at login, keep-awake, watchdog, disc, recording, camera and
+      security key, which `forImage()` leaves out or turns to NAT. A new bundle's own settings start as `forImage()`
+      leaves them.
    7. **A new VM Generation ID,** always, for a machine on the engine.
    8. **The local key protector,** sealed to this Mac, the roster's Macs and the store's recovery recipient
       (point 15), the TPM's state of every older epoch sealed again with the newest epoch's `tpmKey` (point 16), and
@@ -907,11 +908,22 @@ date: 2026-12-17
     - **A roaming machine** is cloned by its Mac alone, into a machine of this Mac that doesn't roam.
 18. **Finding what changed.**
     - **The index,** `roaming/index.json`: the device, epoch, sequence, manifest, chunk size and chunk IDs of the last
-      checkpoint this Mac sent or received. Each start, revert and disk growth of the machine writes `roaming/ran`
-      first. It goes once the index of a checkpoint taken while the machine was stopped, or of a received one, is
-      written, unless one of those came between. A checkpoint tells a stopped machine in the step that takes its
-      snapshot and counts the runs noted, and a start, revert or growth under way counts as running (point 12). A
-      bundle without it is still the checkpoint its index describes.
+      checkpoint this Mac sent or received.
+    - **Its mark,** `roaming/ran`. The index stands without it only while the disks are exactly its checkpoint's, and
+      durable: a move here then keeps each chunk the index names without reading it.
+      - The mark is on permanent storage before anything that changes the disks: a start, a revert, a disk growth, and
+        a received checkpoint put in their place. Where it can't be written, they are refused.
+      - It is there before the index of a checkpoint of a machine that isn't stopped: one that runs, also when `roam
+        enable` found it running, or is suspended.
+      - It goes last: the disks are synced with `F_FULLFSYNC`, then the index is written, then the mark goes. A start,
+        revert or growth noted since the checkpoint's snapshot keeps it, and one noted while it goes writes it again
+        before it begins.
+      - A checkpoint tells a stopped machine in the step that takes its snapshot and counts the changes noted, and a
+        start, revert or growth under way counts as running (point 12).
+      - Nothing else in OSMates changes what the disks hold. A compaction and a move to another volume put a copy of
+        the same bytes in a disk's place once it is synced, the moved bundle's folders with it. A clone, an export and
+        an import read or make other files and take no `roaming/`. A machine that doesn't roam notes no run, so `roam
+        disable` removes the index before `roaming`. A disk image that someone writes to outside OSMates isn't noticed.
     - **The receiver** compares the new manifest's chunk IDs with the index of the last checkpoint this Mac sent or
       received, and reads no disk, as desync does with a seed's index.
     - **The sender's baseline** reads and hashes every disk of the checkpoint's snapshot, skipping holes with

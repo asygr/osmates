@@ -1,44 +1,20 @@
 import Foundation
 import OSMatesDomain
-import Synchronization
 
 // The library's machines as roaming sees them (ADR-0260 points 8 to 10, 13 and 16 to 18): through the supervisor, which
-// changes a bundle in the machine's turn, and the bundle's files. A bundle without the mark of a run is still the
-// checkpoint its index describes: the mark goes only once the index of a checkpoint of the stopped machine, or of one
-// received, is written, unless a run, a revert or a disk growth came between.
+// changes a bundle in the machine's turn, and the bundle's files.
 public struct LibraryRoamingBundles: RoamingBundles {
     private let supervisor: VirtualMachineSupervisor
     private let files: any RoamingBundleFiles
     // What this build's libtpms writes, which a checkpoint of a machine with a TPM names.
     private let libtpmsProfile: String?
-    private let runs = Runs()
-
-    // The runs noted of each machine, and their count when the checkpoint whose index may clear its mark began; lost
-    // with osmatesd, which leaves the mark.
-    private final class Runs: Sendable {
-        private let state = Mutex<(noted: [VirtualMachineID: Int], due: [VirtualMachineID: Int])>(([:], [:]))
-
-        func due(_ machine: VirtualMachineID, _ isDue: Bool) {
-            state.withLock { $0.due[machine] = isDue ? $0.noted[machine, default: 0] : nil }
-        }
-
-        func note(_ machine: VirtualMachineID) {
-            state.withLock { $0.noted[machine, default: 0] += 1 }
-        }
-
-        func take(_ machine: VirtualMachineID) -> Int? {
-            state.withLock { $0.due.removeValue(forKey: machine) }
-        }
-
-        func noted(_ machine: VirtualMachineID) -> Int {
-            state.withLock { $0.noted[machine, default: 0] }
-        }
-    }
+    private let indexes: RoamingIndexes
 
     public init(supervisor: VirtualMachineSupervisor, files: any RoamingBundleFiles, libtpmsProfile: String?) {
         self.supervisor = supervisor
         self.files = files
         self.libtpmsProfile = libtpmsProfile
+        indexes = RoamingIndexes(files: files)
     }
 
     private var library: MachineLibrary { supervisor.library }
@@ -85,9 +61,9 @@ public struct LibraryRoamingBundles: RoamingBundles {
 
     // A TPM's state travels sealed, never as an earlier build left it plain.
     public func checkpoint(_ machine: VirtualMachineID, sequence: UInt64) async throws -> any RoamingCheckpointFiles {
-        let runs = runs
+        let indexes = indexes
         let (configuration, snapshot) = try await supervisor.takeCheckpoint(of: machine, sequence: sequence) {
-            runs.due(machine, $0)
+            indexes.noteCheckpoint(of: machine, isExact: $0)
         }
         let opened = try await files.open(snapshot.id, of: machine)
         var small = opened.files
@@ -156,7 +132,7 @@ public struct LibraryRoamingBundles: RoamingBundles {
             named: nil, origin: .received(sequence: arrival.manifest.sequence), hardware: arrival.manifest.hardware,
             includingMemory: false)
         let reception = Reception(
-            supervisor: supervisor, files: files, runs: runs, machine: configuration.id, name: configuration.name,
+            supervisor: supervisor, indexes: indexes, machine: configuration.id, name: configuration.name,
             created: created, snapshot: snapshot, staged: nil, travelled: arrival.configuration)
         do {
             var staged = reception
@@ -171,8 +147,7 @@ public struct LibraryRoamingBundles: RoamingBundles {
     // A bundle it made goes with it when it is discarded, so that no empty parked machine stays behind.
     private struct Reception: RoamingReception {
         let supervisor: VirtualMachineSupervisor
-        let files: any RoamingBundleFiles
-        let runs: Runs
+        let indexes: RoamingIndexes
         let machine: VirtualMachineID
         let name: String
         let created: Bool
@@ -207,15 +182,16 @@ public struct LibraryRoamingBundles: RoamingBundles {
             try await received.synchronize()
             let library = supervisor.library
             let (snapshot, machine) = (snapshot, machine)
-            _ = try await supervisor.receiveCheckpoint(
-                machine, snapshot: snapshot, saveBefore: saveBefore, travelled: travelled
-            ) {
-                guard let configuration = await library.machine(id: machine) else {
-                    throw ServiceError.unknownMachine(machine)
+            try await indexes.replaceDisks(of: machine) {
+                _ = try await supervisor.receiveCheckpoint(
+                    machine, snapshot: snapshot, saveBefore: saveBefore, travelled: travelled
+                ) {
+                    guard let configuration = await library.machine(id: machine) else {
+                        throw ServiceError.unknownMachine(machine)
+                    }
+                    try await library.commitSnapshot(snapshot, of: configuration)
                 }
-                try await library.commitSnapshot(snapshot, of: configuration)
             }
-            runs.due(machine, true)
         }
 
         func discard() async {
@@ -237,18 +213,11 @@ public struct LibraryRoamingBundles: RoamingBundles {
     }
 
     public func setIndex(_ index: RoamingIndex?, of machine: VirtualMachineID) async throws {
-        try await files.setIndex(index, of: machine)
-        guard index != nil, let due = runs.take(machine), due == runs.noted(machine) else { return }
-        try await files.setRun(false, of: machine)
-        // A run noted while the mark went keeps it.
-        if runs.noted(machine) != due {
-            try await files.setRun(true, of: machine)
-        }
+        try await indexes.setIndex(index, of: machine)
     }
 
     public func noteRun(_ machine: VirtualMachineID) async throws {
-        runs.note(machine)
-        try await files.setRun(true, of: machine)
+        try await indexes.noteChange(of: machine)
     }
 
     public func resealToStoreRecovery(_ recipient: RecoveryRecipient) async throws -> RecoveryKeyResealing {

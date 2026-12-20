@@ -24,7 +24,7 @@ public protocol RoamingBundles: Sendable {
     func park(_ machine: VirtualMachineID, roaming: MachineRoaming) async throws
     func index(of machine: VirtualMachineID) async throws -> RoamingIndex?
     func setIndex(_ index: RoamingIndex?, of machine: VirtualMachineID) async throws
-    // Before each run, after which its disks are no seed until they are hashed again.
+    // Before each run, revert and disk growth, after which its disks are no seed until they are hashed again.
     func noteRun(_ machine: VirtualMachineID) async throws
     // Each local key protector of a machine that doesn't roam, a creation's included, sealed again to a store's recovery
     // recipient, which the keychain names already.

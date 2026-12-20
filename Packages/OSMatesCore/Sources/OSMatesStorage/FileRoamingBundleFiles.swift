@@ -331,6 +331,17 @@ public struct FileRoamingBundleFiles: RoamingBundleFiles {
         }
     }
 
+    public func synchronizeDisks(of machine: VirtualMachineID) async throws {
+        let bundle = store.bundle(for: machine)
+        try await DiskImageFile.offThread {
+            let disks = Self.diskNames.map { bundle.url.appending(path: $0) }
+            for disk in disks where DiskImageFile.exists(disk) {
+                try DurableFile.synchronize(disk)
+            }
+            try DurableFile.synchronize(bundle.url)
+        }
+    }
+
     private static func makeFolder(of file: URL) throws {
         do {
             try FileManager.default.createDirectory(
