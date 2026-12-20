@@ -144,6 +144,7 @@ extension RoamingModelTests {
             var sent: [Sent] = []
             // What stands where someone with the credential put or deleted an object, and what the Macs left there.
             var planted: [String: (now: Data?, before: Data?)] = [:]
+            var tampered: Set<String> = []
             var random = SeededRandom(state: 0)
             var running: Set<Int> = []
             var waiting: [Int: CheckedContinuation<Void, Never>] = [:]
@@ -269,6 +270,16 @@ extension RoamingModelTests {
             let before = object(at: key)
             change(fake)
             state.withLock { $0.planted[key] = (fake.object(at: key), before) }
+            noteTampered(key)
+        }
+
+        // Someone with the credential ever put an object at `key` or deleted one.
+        func noteTampered(_ key: String) {
+            _ = state.withLock { $0.tampered.insert(key) }
+        }
+
+        func isTampered(_ key: String) -> Bool {
+            state.withLock { $0.tampered.contains(key) }
         }
 
         func isPlanted(_ key: String) -> Bool {
@@ -302,7 +313,7 @@ extension RoamingModelTests {
         // The Macs the person lets in, by which Mac, whose chains held these rosters before.
         var letsIn: (macs: [Int], by: Int, before: Set<RosterName>)?
         var joinsWithTheRecoveryKey: Int?
-        var moves: (mac: Int, machine: Int)?
+        var moves: (mac: Int, machine: Int, roamingID: String)?
         var enables: Int?
         let run: @Sendable () async -> String
 
@@ -416,7 +427,7 @@ extension RoamingModelTests {
             let stopped = stop.map { " (stops after \($0.after)\($0.committing ? ", applied" : ""))" } ?? ""
             log.append("\(log.count + 1). \(lines)\(stopped)")
             for move in actions.compactMap(\.moves) {
-                dropKeys(move.mac, move.machine)
+                dropKeys(move.mac, move.machine, move.roamingID)
             }
             observe()
             for (action, outcome) in zip(actions, outcomes) {
@@ -572,15 +583,19 @@ extension RoamingModelTests {
             let mover = macs[mac]
             return Action(
                 machines: [mac], title: "\(name(mac)) \(forced ? "forces" : "moves") \(names[machine]) here",
-                moves: (mac, machine)
+                moves: (mac, machine, roamingID)
             ) { [force] in
                 await Self.machine(mover) { try await mover.moveHere(roamingID, force: force) }
             }
         }
 
-        // A move here gives the copy it finds the store's keys.
-        private func dropKeys(_ mac: Int, _ machine: Int) {
-            local[place(mac, machine)] = nil
+        // A move here gives the copy it finds the store's keys, which are its own but for an epoch whose key protector
+        // someone put or deleted.
+        private func dropKeys(_ mac: Int, _ machine: Int, _ roamingID: String) {
+            let place = place(mac, machine)
+            local[place] = local[place]?.filter { epoch, _ in
+                !wire.isTampered(RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: epoch)))
+            }
         }
 
         private func place(_ mac: Int, _ machine: Int) -> String {
@@ -658,6 +673,7 @@ extension RoamingModelTests {
                 Action(title: "\(who) deletes \(what)") {
                     for key in keys {
                         await wire.turn()
+                        wire.noteTampered(key)
                         fake.delete(at: key)
                     }
                     return "ok"
@@ -666,6 +682,7 @@ extension RoamingModelTests {
             func puts(_ data: Data, at key: String, _ what: String) -> Action {
                 Action(title: "\(who) puts \(what) at \(key.dropFirst(root.count))") {
                     await wire.turn()
+                    wire.noteTampered(key)
                     fake.put(data, at: key)
                     return "ok"
                 }
@@ -872,7 +889,7 @@ extension RoamingModelTests {
                     ways.removeFirst(2)
                 }
                 for (way, body) in ways {
-                    if way == "forces" { dropKeys(mac, machine) }
+                    if way == "forces" { dropKeys(mac, machine, roamingID) }
                     let ended = await outcome(body)
                     log.append("settle: \(self.name(mac)) \(way) \(name): \(ended)")
                     if ended == "ok" {
@@ -901,7 +918,7 @@ extension RoamingModelTests {
             guard let roamingID = macs[mac].library.machine(machines[machine])?.configuration.roaming?.roamingID,
                 let next = takers(machine, roamingID).first(where: { $0 != mac })
             else { return }
-            dropKeys(next, machine)
+            dropKeys(next, machine, roamingID)
             let parked = await outcome { try await self.macs[mac].park(name) }
             var moved = await outcome { try await self.macs[next].moveHere(roamingID) }
             if moved != "ok" {
