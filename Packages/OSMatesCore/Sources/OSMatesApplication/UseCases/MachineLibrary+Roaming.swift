@@ -58,8 +58,19 @@ extension MachineLibrary {
         }
         let json = try sealKeyProtector(
             keys, of: machine.id, recovery: roaming.isEmpty ? try recoveryRecipient() : nil, others: roaming)
-        try await storing { try await store.writeKeyProtector(json, in: bundle) }
         let newest = TPMSeal(keys.newest, machine: machine.id)
+        // A fork's own epochs that the store lost: their keys go with this protector, so their states come first.
+        if let held = try await storing({ try await store.keyProtector(in: bundle) }),
+            let replaced = try openedKeys(held, of: machine.id)
+        {
+            for (epoch, data) in replaced.epochs where keys.epochs[epoch] != data {
+                guard let key = MachineKey(data) else { continue }
+                _ = try await storing {
+                    try await store.resealTPMState(in: bundle, from: TPMSeal(key, machine: machine.id), to: newest)
+                }
+            }
+        }
+        try await storing { try await store.writeKeyProtector(json, in: bundle) }
         let newestEpoch = keys.epochs.keys.max()
         for (epoch, data) in keys.epochs where epoch != newestEpoch {
             guard let key = MachineKey(data) else { continue }

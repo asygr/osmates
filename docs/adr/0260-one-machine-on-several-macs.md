@@ -745,7 +745,8 @@ date: 2026-12-17
         is no machine's. A machine whose newest epoch is the last, which takes a Mac of the store to sign, has none
         left, which a send that needs one refuses with `storeDamaged`.
       - A local key protector keeps the key of every epoch a snapshot on this Mac uses, so a revert to an older
-        snapshot opens.
+        snapshot opens. A fork that moves back takes the store's keys: the TPM's states that a key the store lost
+        sealed are sealed again with the newest epoch's first.
       - A removed Mac, or a replaced recovery key, still opens the objects of the epochs it was a recipient of until
         history deletes them, and none that a send took after the floor that spent them.
     - **The last resort** for a Windows machine whose BitLocker is on is its BitLocker recovery key, which Microsoft

@@ -97,10 +97,14 @@ import Testing
     }
 
     // The TPM's state as this Mac's key protector opens it, nil when either is missing or doesn't open.
-    static func openedState(in bundle: MachineBundle, of id: VirtualMachineID, by mac: Mac) throws -> Data? {
-        guard let json = try? Data(contentsOf: bundle.keyProtector),
-            let state = try? Data(contentsOf: tpmFile(bundle))
-        else { return nil }
+    static func openedState(
+        in bundle: MachineBundle, snapshot: SnapshotRecord? = nil, of id: VirtualMachineID, by mac: Mac
+    ) throws -> Data? {
+        let folder = snapshot.map { bundle.snapshot($0.id).tpmState } ?? bundle.tpmState
+        let file = folder.appending(path: TPMStateFile.fileName(TPMStateFile.permanentName))
+        guard let json = try? Data(contentsOf: bundle.keyProtector), let state = try? Data(contentsOf: file) else {
+            return nil
+        }
         let device = try mac.device
         let keys = try KeyProtector(json: json).keys(kid: device.recipient.kid, key: device.agreementKey)
         return try? TPMStateFile.opened(
@@ -241,6 +245,40 @@ import Testing
         #expect(refused == .movedAway(store: "home", machine: "win", to: nil))
         #expect(try await b.mac.status().map(\.place) == [.fork])
         #expect(await b.roaming.kept(woke)?.place == .fork)
+    }
+
+    // Someone with the store's credential deletes the epoch Studio made and Air makes another of its number: Studio,
+    // a fork that moves back, takes Air's key, and its snapshots still open (ADR-0260 point 15).
+    @Test func aForkWhoseEpochTheStoreLostOpensItsSnapshotsAfterItMovesBack() async throws {
+        let a = await place("Studio")
+        let b = await place("Air")
+        let mini = Mac("Mini")
+        let fake = try await RoamingMachineTests.store(a.mac, b.mac, mini)
+        let machine = try await windows("win", on: a)
+        let roamingID = try await a.mac.enable("win").roamingID
+        await a.roaming.historiesEnded()
+        let protector = RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: 3))
+        _ = try await a.mac.remove(mini)
+        fake.failNext([.status(403)], method: "PUT", at: RoamingMachineTests.pointerKey(roamingID))
+        _ = await Self.problem { try await a.mac.checkpoint("win") }
+        let first = try #require(fake.object(at: protector))
+        fake.delete(at: protector)
+        _ = try await b.mac.moveHere(roamingID, force: RoamingPointer.Force(mac: try a.mac.me, sequence: 1))
+        let sent = try await b.mac.checkpoint("win")
+        await b.roaming.historiesEnded()
+        #expect(fake.object(at: protector).map { $0 != first } == true)
+
+        _ = try await a.mac.moveHere(
+            roamingID, force: RoamingPointer.Force(mac: try b.mac.me, sequence: try #require(sent.sequence)))
+
+        let bundle = a.store.bundle(for: machine.id)
+        #expect(try Self.openedState(in: bundle, of: machine.id, by: a.mac) == Self.blob)
+        let snapshots = try await a.library.snapshots(of: try await a.machine("win"))
+        #expect(snapshots.count > 2)
+        for snapshot in snapshots {
+            let opened = try Self.openedState(in: bundle, snapshot: snapshot, of: machine.id, by: a.mac)
+            #expect(opened == Self.blob, "\(snapshot.origin)")
+        }
     }
 
     // A park that begins while a start is between its gate and its run refuses before it writes anything (ADR-0260
