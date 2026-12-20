@@ -16,16 +16,23 @@ enum S3XML {
             message: String((document.fields["Message"] ?? "").prefix(512)))
     }
 
-    // Every key starts with `prefix`, and a truncated page names the next: a page that breaks either is refused, so a
-    // listing never reaches past the prefix it asked for.
+    // Every key starts with the bytes of `prefix`, and a truncated page names the next: a page that breaks either is
+    // refused, so a listing never reaches past the prefix it asked for.
     static func listPage(_ data: Data, prefix: String) throws -> S3ListPage {
         guard let document = XMLFields(data, records: ["Contents", "CommonPrefixes"]),
             document.root == "ListBucketResult"
         else {
             throw S3Error.unexpectedAnswer(status: 200, reason: "its list is not a ListBucketResult")
         }
+        let isEncoded = document.fields["EncodingType"] == "url"
+        func name(_ text: String?) -> String? {
+            guard let name = isEncoded ? text.map(decoded) : text, name.utf8.starts(with: prefix.utf8) else {
+                return nil
+            }
+            return name
+        }
         let objects = try document.records.filter { $0.name == "Contents" }.map(\.fields).map { fields in
-            guard let key = fields["Key"], key.hasPrefix(prefix), let etag = fields["ETag"],
+            guard let key = name(fields["Key"]), let etag = fields["ETag"],
                 let size = fields["Size"].flatMap({ UInt64($0.trimmingCharacters(in: .whitespacesAndNewlines)) }),
                 let modified = fields["LastModified"].flatMap(date)
             else {
@@ -34,7 +41,7 @@ enum S3XML {
             return S3ListedObject(key: key, etag: etag, size: size, lastModified: modified)
         }
         let prefixes = try document.records.filter { $0.name == "CommonPrefixes" }.map { record in
-            guard let found = record.fields["Prefix"], found.hasPrefix(prefix), found.count > prefix.count else {
+            guard let found = name(record.fields["Prefix"]), found.utf8.count > prefix.utf8.count else {
                 throw S3Error.unexpectedAnswer(status: 200, reason: "its list holds a prefix outside the one asked")
             }
             return found
@@ -45,6 +52,23 @@ enum S3XML {
             throw S3Error.unexpectedAnswer(status: 200, reason: "its list is cut short with no continuation token")
         }
         return S3ListPage(objects: objects, prefixes: prefixes, next: truncated ? next : nil)
+    }
+
+    // `encoding-type=url`: percent-encoded, a space as `+`. Bytes that are no UTF-8 name nothing of a store's, and
+    // don't fail the page.
+    private static func decoded(_ text: String) -> String {
+        var bytes: [UInt8] = []
+        var rest = text.utf8[...]
+        while let byte = rest.popFirst() {
+            if byte == UInt8(ascii: "%"), let value = UInt8(String(decoding: rest.prefix(2), as: UTF8.self), radix: 16)
+            {
+                bytes.append(value)
+                rest = rest.dropFirst(2)
+            } else {
+                bytes.append(byte == UInt8(ascii: "+") ? UInt8(ascii: " ") : byte)
+            }
+        }
+        return String(decoding: bytes, as: UTF8.self)
     }
 
     // `2009-10-12T17:50:30.000Z`, with or without the fraction.

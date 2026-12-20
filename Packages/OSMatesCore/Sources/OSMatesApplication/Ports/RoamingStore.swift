@@ -5,7 +5,8 @@ import OSMatesDomain
 // `ServiceError.roaming`: a refusal is `storeRefused`, and a failed connection or a 409, 429 or 5xx at the last attempt
 // is `storeUnavailable`, which leaves a write unresolved.
 public protocol RoamingStore: Sendable {
-    // Nil when nothing is there; a larger object than `limit` is `storeDamaged`.
+    // Nil when nothing is there. An object past `limit`, archived or that doesn't decode has no bytes, as `withheld`
+    // says: whoever has the store's credential can put one anywhere.
     func get(_ key: String, limit: Int) async throws -> RoamingObject?
     func head(_ key: String) async throws -> String?
     // If-None-Match: *.
@@ -22,10 +23,18 @@ public protocol RoamingStore: Sendable {
 public struct RoamingObject: Hashable, Sendable {
     public var data: Data
     public var etag: String
+    // Why `data` is empty, which no object of a store is: "is archived".
+    public var withheld: String?
 
     public init(data: Data, etag: String) {
         self.data = data
         self.etag = etag
+    }
+
+    public init(withheld: String, etag: String) {
+        data = Data()
+        self.etag = etag
+        self.withheld = withheld
     }
 }
 

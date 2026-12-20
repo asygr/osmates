@@ -88,6 +88,27 @@ import Testing
         }
     }
 
+    // `encoding-type=url` (ListObjectsV2's `EncodingType`); bytes that are no UTF-8 fail only their own name.
+    @Test func decodesTheKeysOfAnEncodedPage() throws {
+        let contents = ["machines/a+%2B%01", "machines/%CC%81", "machines/%FF", "machines/100%"].map { key in
+            """
+            <Contents><Key>\(key)</Key><LastModified>2009-10-12T17:50:30.000Z</LastModified><ETag>"x"</ETag>\
+            <Size>1</Size></Contents>
+            """
+        }.joined()
+        let body = """
+            <ListBucketResult><IsTruncated>false</IsTruncated><EncodingType>url</EncodingType>\(contents)\
+            <CommonPrefixes><Prefix>machines%2F4f1c%2F</Prefix></CommonPrefixes></ListBucketResult>
+            """
+        let page = try S3XML.listPage(Data(body.utf8), prefix: "machines/")
+        #expect(
+            page.objects.map { Array($0.key.utf8) }
+                == [
+                    "machines/a +\u{1}", "machines/\u{301}", "machines/\u{FFFD}", "machines/100%",
+                ].map { Array($0.utf8) })
+        #expect(page.prefixes == ["machines/4f1c/"])
+    }
+
     // A garbage collector deletes what a listing names, so a page that strays out of its prefix is refused.
     @Test func refusesAPageItCantTrust() {
         let outside = """

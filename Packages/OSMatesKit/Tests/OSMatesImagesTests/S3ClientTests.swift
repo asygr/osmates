@@ -86,7 +86,7 @@ import Testing
 
         #expect(fake.requests.map(\.host) == ["roaming.\(fake.host)", "roaming.\(fake.host)"])
         #expect(fake.requests.map(\.path) == ["/store.json", "/"])
-        #expect(fake.requests[1].query == "list-type=2&prefix=machines%2F")
+        #expect(fake.requests[1].query == "encoding-type=url&list-type=2&prefix=machines%2F")
         #expect(fake.requests.allSatisfy { Self.isSigned($0) })
     }
 
@@ -306,12 +306,49 @@ import Testing
         #expect(elsewhere.requests.isEmpty)
     }
 
-    @Test func aBodyPastItsLimitIsRefused() async throws {
+    @Test func aBodyPastItsLimitLeavesItsETag() async throws {
         let fake = FakeS3()
-        fake.put(Data(repeating: 1, count: 100), at: "chunks/1")
-        await #expect(throws: S3Error.unexpectedAnswer(status: 200, reason: "it sent more than 99 bytes")) {
-            _ = try await client(fake).get("chunks/1", limit: 99)
-        }
+        let body = Data(repeating: 1, count: 100)
+        fake.put(body, at: "chunks/1")
+
+        let read = try await client(fake).get("chunks/1", limit: 99)
+
+        #expect(read == .withheld(etag: FakeS3.etag(of: body), reason: "is larger than 99 bytes"))
+        #expect(fake.requests.count == 1)
+    }
+
+    // S3 refuses the GET of an object in an archive storage class, and URLSession fails one whose Content-Encoding
+    // isn't its bytes': the listing gives the ETag.
+    @Test(arguments: [(FakeS3.Storage.archived, "is archived"), (.undecodable, "doesn't decode")])
+    func anObjectWithNoBytesToGiveLeavesItsETag(storage: FakeS3.Storage, reason: String) async throws {
+        let fake = FakeS3()
+        let body = Data("{}".utf8)
+        fake.put(body, at: "chunks/1", as: storage)
+        fake.put(Data("another".utf8), at: "chunks/10")
+
+        #expect(
+            try await client(fake).get("chunks/1", limit: 99)
+                == .withheld(etag: FakeS3.etag(of: body), reason: reason))
+
+        // A good object that takes its place meanwhile is read.
+        let good = Data("good".utf8)
+        fake.before("GET", at: "") { fake.put(good, at: "chunks/1") }
+        #expect(
+            try await client(fake).get("chunks/1", limit: 99)
+                == .found(S3Object(data: good, etag: FakeS3.etag(of: good))))
+        fake.put(body, at: "chunks/1", as: storage)
+        fake.before("GET", at: "") { fake.delete(at: "chunks/1") }
+        #expect(try await client(fake).get("chunks/1", limit: 99) == .missing)
+    }
+
+    // With a key of its writer's, S3 documents no code that tells it from another refusal.
+    @Test func anObjectWithItsWritersKeyIsRefused() async throws {
+        let fake = FakeS3()
+        fake.put(Data("{}".utf8), at: "chunks/1", as: .customerKey)
+        let refused = S3Error.refused(
+            status: 400, code: "InvalidRequest",
+            message: "The object was stored using a form of Server Side Encryption.")
+        await #expect(throws: refused) { _ = try await client(fake).get("chunks/1", limit: 99) }
     }
 
     @Test func anUnsignedReadFindsAPublicBucket() async throws {
@@ -345,9 +382,24 @@ import Testing
         let pages = fake.requests
         #expect(pages.count == 3)
         #expect(pages.allSatisfy { $0.method == "GET" && $0.path == "/roaming" && Self.isSigned($0) })
-        #expect(pages[0].query == "list-type=2&prefix=machines%2F4f1c%2Fchunks%2F")
+        #expect(pages[0].query == "encoding-type=url&list-type=2&prefix=machines%2F4f1c%2Fchunks%2F")
         #expect(pages[1].query.hasPrefix("continuation-token="))
         #expect(pages[2].query.hasPrefix("continuation-token="))
+    }
+
+    // Someone with the credential names an object with anything: none fails the listing.
+    @Test func listsAnyKey() async throws {
+        let fake = FakeS3()
+        let keys = ["a/\u{1}", "a/\u{301}", "a/ +%2B", "a/<&>", "a/\u{FFFE}", "a/../b", "a/é", "a/\u{301}/b"]
+        for key in keys {
+            fake.put(Data(), at: key)
+        }
+        fake.put(Data(), at: "b")
+
+        let objects = try await client(fake).objects(prefix: "a/")
+
+        #expect(Set(objects.map { Data($0.key.utf8) }) == Set(keys.map { Data($0.utf8) }))
+        #expect(try await client(fake).folders(prefix: "a/").map { Data($0.utf8) }.count == 2)
     }
 
     // A machine with any number of chunks is one entry: listings across machines don't page through their chunks.

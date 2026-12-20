@@ -56,16 +56,17 @@ final class S3RoamingStore: RoamingStore {
     }
 
     func get(_ key: String, limit: Int) async throws -> RoamingObject? {
-        try await mapped {
+        try await mapped(reading: key) {
             switch try await client.get(prefix + key, limit: limit) {
             case .found(let object): RoamingObject(data: object.data, etag: object.etag)
+            case .withheld(let etag, let reason): RoamingObject(withheld: reason, etag: etag)
             case .missing, .preconditionFailed: nil
             }
         }
     }
 
     func head(_ key: String) async throws -> String? {
-        try await mapped { try await client.head(prefix + key)?.etag }
+        try await mapped(reading: key) { try await client.head(prefix + key)?.etag }
     }
 
     func create(_ key: String, _ data: Data) async throws -> RoamingCreate {
@@ -96,19 +97,22 @@ final class S3RoamingStore: RoamingStore {
     func list(_ relative: String) async throws -> [RoamingListedObject] {
         try await mapped {
             try await client.objects(prefix: prefix + relative).compactMap { object in
-                guard object.key.hasPrefix(prefix) else { return nil }
-                return RoamingListedObject(
-                    key: String(object.key.dropFirst(prefix.count)), etag: object.etag, size: object.size)
+                // One that no request can name is none of the store's.
+                guard (try? S3Bucket.check(key: object.key)) != nil else { return nil }
+                return RoamingListedObject(key: self.relative(object.key), etag: object.etag, size: object.size)
             }
         }
     }
 
     func folders(_ relative: String) async throws -> [String] {
         try await mapped {
-            try await client.folders(prefix: prefix + relative).compactMap { found in
-                found.hasPrefix(prefix) ? String(found.dropFirst(prefix.count)) : nil
-            }
+            try await client.folders(prefix: prefix + relative).map { self.relative($0) }
         }
+    }
+
+    // By bytes: a mark after the prefix's slash would make one character with it.
+    private func relative(_ key: String) -> String {
+        String(decoding: key.utf8.dropFirst(prefix.utf8.count), as: UTF8.self)
     }
 
     func isPublic(_ key: String) async throws -> Bool {
@@ -119,7 +123,7 @@ final class S3RoamingStore: RoamingStore {
         .roaming(.storeUnavailable(store: name, reason: "writes to one object kept conflicting"))
     }
 
-    private func mapped<T>(_ call: () async throws -> T) async throws -> T {
+    private func mapped<T>(reading key: String? = nil, _ call: () async throws -> T) async throws -> T {
         do {
             return try await call()
         } catch let error as ServiceError {
@@ -127,24 +131,30 @@ final class S3RoamingStore: RoamingStore {
         } catch let error as CancellationError {
             throw error
         } catch {
-            throw Self.problem(error, store: name)
+            throw Self.problem(error, store: name, reading: key)
         }
     }
 
-    // A refusal keeps the provider's code; a 429 or a 5xx but 501 at the last attempt, and a connection that failed,
-    // leave a write unresolved.
-    static func problem(_ error: any Error, store: String) -> ServiceError {
+    // A refusal keeps the provider's code, and names the object a read asked for: one encrypted with a key of its
+    // writer's is refused as anything else is. A 429 or a 5xx but 501 at the last attempt, and a connection that
+    // failed, leave a write unresolved.
+    static func problem(_ error: any Error, store: String, reading key: String? = nil) -> ServiceError {
         switch error as? S3Error {
         case .refused(let status, let code, let message)?:
             status == 429 || ((500...599).contains(status) && status != 501)
                 ? .roaming(.storeUnavailable(store: store, reason: "it answered \(status)"))
-                : .roaming(.storeRefused(store: store, status: status, code: code, reason: message))
+                : .roaming(
+                    .storeRefused(
+                        store: store, status: status, code: code,
+                        reason: key.map { "reading \($0)" + (message.isEmpty ? "." : ": \(message)") } ?? message))
         case .unreachable(let reason)?:
             .roaming(.storeUnavailable(store: store, reason: reason))
         case .unexpectedAnswer(let status, let reason)? where (200..<300).contains(status):
             .roaming(.storeDamaged(store: store, reason: reason))
         case .unexpectedAnswer(let status, let reason)?:
             .roaming(.storeRefused(store: store, status: status, code: "", reason: reason))
+        case .withheld(_, let reason)?:
+            .roaming(.storeDamaged(store: store, reason: "an object of it \(reason)"))
         case .insecure?:
             .roaming(.storeRefused(store: store, status: nil, code: "", reason: "plain HTTP goes only to this Mac"))
         case .invalidBucket(let reason)?, .invalidKey(let reason)?:

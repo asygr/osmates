@@ -138,7 +138,8 @@ date: 2026-12-17
      ([ADR-0207](0207-windows-server-and-freebsd-on-the-engine.md)) is not part of this decision.
 2. **The store.**
    - **`RoamingStore`**, an application port of seven operations:
-     - `get(key)` returns the bytes and the ETag, or `missing`;
+     - `get(key, limit:)` returns the bytes and the ETag, or `missing`. An object with no bytes to give, past the limit,
+       archived (S3's 403 `InvalidObjectState`) or with a content coding that doesn't decode, returns its ETag and why;
      - `head(key)` returns the ETag, or `missing`;
      - `create(key, bytes)` writes only where nothing is (`If-None-Match: *`), and returns `created` or `exists`;
      - `replace(key, bytes, ifMatch:)` returns the new ETag, `preconditionFailed`, or `missing`, S3's 404 for a key
@@ -165,7 +166,8 @@ date: 2026-12-17
    - A `roamingID` is random, never the machine's identifier.
 3. **The S3 client.** OSMates' own, on URLSession, which takes the Mac's proxies and trust settings.
    - Signed `PUT`, `GET`, `HEAD`, `DELETE` and ListObjectsV2, and one unsigned `GET`, the write probe's step 10.
-     Nothing else.
+     Nothing else. A list asks for `encoding-type=url`: S3 takes a key with a character that XML 1.0 can't hold, and one
+     such key would otherwise leave every list that meets it unread.
    - Signature Version 4 is written from AWS's specification with S3's rules: each path segment URI-encoded once and
      never normalized, and the body's SHA-256 in `x-amz-content-sha256`. No other checksum header is sent.
    - Its tests take the Amazon S3 Developer Guide's examples (GET Object, PUT Object of `test$file.text`, GET Bucket
@@ -1041,6 +1043,8 @@ date: 2026-12-17
       `storeRefused(code)`, `storeUnavailable` and `storeDamaged`.
       - A refusal and an endpoint or bucket the client won't use are `storeRefused`, with the provider's error code.
         For `RequestTimeTooSkewed` it says that this Mac's clock is off.
+      - A `GET` or `HEAD` that the store refuses names the object's key, since someone with the store's credential can
+        write one that its writer alone reads (Consequences): the person deletes it at the provider.
       - A failed connection, and a 429 or 5xx at the last attempt, are `storeUnavailable`.
       - An access key that stopped working gives `storeRefused` at every request. `roam store credential` replaces
         it, and `roam disable --local` ends roaming here without the store, after which `roam store remove` goes on.

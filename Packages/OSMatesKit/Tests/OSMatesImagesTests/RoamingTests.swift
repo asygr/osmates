@@ -21,7 +21,7 @@ import Testing
         try Task.checkCancellation()
         let (body, response) = try FakeS3.exchange(request)
         let bound = (200..<300).contains(response.statusCode) ? bounds.limit : bounds.errorLimit
-        guard body.count <= bound else { throw bounds.overflow(response.statusCode, bound) }
+        guard body.count <= bound else { throw bounds.overflow(response, bound) }
         return (body, response)
     }
 

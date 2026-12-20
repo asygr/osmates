@@ -36,6 +36,17 @@ public final class FakeS3: Sendable {
         case delete
     }
 
+    // How someone with the bucket's credential stored an object, which a read of it meets.
+    public enum Storage: Sendable, Hashable {
+        case standard
+        // In an archive storage class: a GET is refused until the object is restored.
+        case archived
+        // With a key of the writer's own: a GET or a HEAD without it is refused.
+        case customerKey
+        // With a Content-Encoding its bytes don't decode as: URLSession fails its GET.
+        case undecodable
+    }
+
     struct Aimed<Value> {
         var method: String
         var key: String
@@ -55,12 +66,14 @@ public final class FakeS3: Sendable {
         var data: Data
         var etag: String
         var modified: Date
+        var storage = Storage.standard
     }
 
     enum Answer {
         case response(status: Int, headers: [String: String], body: Data)
         case redirect(URL)
         case lost
+        case undecodable
     }
 
     struct Deferred {
@@ -132,6 +145,8 @@ public final class FakeS3: Sendable {
         switch answer {
         case .lost:
             throw URLError(.timedOut)
+        case .undecodable:
+            throw URLError(.cannotDecodeRawData)
         case .redirect(let target):
             return (Data(), try response(307, ["Location": target.absoluteString], for: url))
         case .response(let status, let headers, let body):
@@ -198,8 +213,10 @@ public final class FakeS3: Sendable {
         state.withLock { $0.isPublic = true }
     }
 
-    public func put(_ data: Data, at key: String) {
-        state.withLock { $0.objects[key] = Object(data: data, etag: Self.etag(of: data), modified: .now) }
+    public func put(_ data: Data, at key: String, as storage: Storage = .standard) {
+        state.withLock {
+            $0.objects[key] = Object(data: data, etag: Self.etag(of: data), modified: .now, storage: storage)
+        }
     }
 
     public func object(at key: String) -> Data? {
@@ -358,6 +375,16 @@ public final class FakeS3: Sendable {
             return .response(status: 200, headers: ["ETag": object.etag], body: Data())
         case "GET", "HEAD":
             guard let stored else { return Self.error(404, "NoSuchKey", "The specified key does not exist.", method) }
+            switch stored.storage {
+            case .archived where method == "GET":
+                return Self.error(
+                    403, "InvalidObjectState", "The operation is not valid for the object's storage class", method)
+            case .customerKey:
+                return Self.error(
+                    400, "InvalidRequest", "The object was stored using a form of Server Side Encryption.", method)
+            case .undecodable where method == "GET": return .undecodable
+            case .standard, .archived, .undecodable: break
+            }
             return .response(
                 status: 200,
                 headers: [
@@ -373,8 +400,8 @@ public final class FakeS3: Sendable {
         }
     }
 
-    // UTF-8 order, `prefix`, `delimiter`, `max-keys` and `continuation-token`, whose value here is the last key or
-    // common prefix given, in base64. A common prefix counts as one entry of a page.
+    // UTF-8 order, `prefix`, `delimiter`, `max-keys`, `encoding-type` and `continuation-token`, whose value here is the
+    // last key or common prefix given, in base64. A common prefix counts as one entry of a page.
     private static func list(_ state: State, items: [URLQueryItem]) -> Answer {
         func item(_ name: String) -> String? {
             items.first { $0.name == name }?.value
@@ -385,12 +412,18 @@ public final class FakeS3: Sendable {
             String(decoding: $0, as: UTF8.self)
         }
         let count = min(item("max-keys").flatMap(Int.init) ?? 1000, state.pageSize)
+        let encodes = item("encoding-type") == "url"
+        func named(_ key: String) -> String {
+            encodes ? urlEncoded(key) : escaped(key)
+        }
         var entries: [String] = []
         for key in state.objects.keys.sorted(by: { $0.utf8.lexicographicallyPrecedes($1.utf8) })
-        where key.hasPrefix(prefix) {
+        where key.utf8.starts(with: prefix.utf8) {
             var entry = key
-            if let delimiter, let cut = key.dropFirst(prefix.count).range(of: delimiter) {
-                entry = String(key[..<cut.upperBound])
+            if let delimiter = delimiter?.utf8.first,
+                let cut = key.utf8.dropFirst(prefix.utf8.count).firstIndex(of: delimiter)
+            {
+                entry = String(decoding: key.utf8[...cut], as: UTF8.self)
             }
             if let after, !after.utf8.lexicographicallyPrecedes(entry.utf8) { continue }
             if entries.last != entry {
@@ -401,17 +434,18 @@ public final class FakeS3: Sendable {
         let truncated = page.count < entries.count
         var xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
         xml += "<ListBucketResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\">"
-        xml += "<Name>fake</Name><Prefix>\(escaped(prefix))</Prefix><KeyCount>\(page.count)</KeyCount>"
+        xml += "<Name>fake</Name><Prefix>\(named(prefix))</Prefix><KeyCount>\(page.count)</KeyCount>"
         xml += "<MaxKeys>\(count)</MaxKeys><IsTruncated>\(truncated)</IsTruncated>"
+        xml += encodes ? "<EncodingType>url</EncodingType>" : ""
         for entry in page {
             guard let object = state.objects[entry] else {
-                xml += "<CommonPrefixes><Prefix>\(escaped(entry))</Prefix></CommonPrefixes>"
+                xml += "<CommonPrefixes><Prefix>\(named(entry))</Prefix></CommonPrefixes>"
                 continue
             }
             let modified = object.modified.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true))
-            xml += "<Contents><Key>\(escaped(entry))</Key><LastModified>\(modified)</LastModified>"
+            xml += "<Contents><Key>\(named(entry))</Key><LastModified>\(modified)</LastModified>"
             xml += "<ETag>\(escaped(object.etag))</ETag><Size>\(object.data.count)</Size>"
-            xml += "<StorageClass>STANDARD</StorageClass></Contents>"
+            xml += "<StorageClass>\(object.storage == .archived ? "GLACIER" : "STANDARD")</StorageClass></Contents>"
         }
         if truncated, let last = page.last {
             xml += "<NextContinuationToken>\(Data(last.utf8).base64EncodedString())</NextContinuationToken>"
@@ -446,9 +480,24 @@ public final class FakeS3: Sendable {
         etag.trimmingCharacters(in: CharacterSet(charactersIn: "\""))
     }
 
+    // A control character as its reference, which XML 1.0 doesn't take.
     private static func escaped(_ text: String) -> String {
-        text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
-            .replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\"", with: "&quot;")
+        text.unicodeScalars.map { scalar in
+            switch scalar {
+            case "&": "&amp;"
+            case "<": "&lt;"
+            case ">": "&gt;"
+            case "\"": "&quot;"
+            case _ where scalar.value < 0x20: "&#x\(String(scalar.value, radix: 16));"
+            default: String(scalar)
+            }
+        }.joined()
+    }
+
+    private static func urlEncoded(_ text: String) -> String {
+        let plain = CharacterSet(
+            charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.*/ ")
+        return (text.addingPercentEncoding(withAllowedCharacters: plain) ?? "").replacingOccurrences(of: " ", with: "+")
     }
 }
 

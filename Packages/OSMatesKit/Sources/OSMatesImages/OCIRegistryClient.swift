@@ -515,9 +515,10 @@ actor OCIRegistryClient: ImageRegistry {
                 }
                 return redirected
             },
-            overflow: { status, bound in
+            overflow: { response, bound in
                 ServiceError.imageTransfer(
-                    .registryFailed(registry: registry, status: status, message: "it sent more than \(bound) bytes"))
+                    .registryFailed(
+                        registry: registry, status: response.statusCode, message: "it sent more than \(bound) bytes"))
             })
     }
 

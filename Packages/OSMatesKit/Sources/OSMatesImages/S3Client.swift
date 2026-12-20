@@ -91,7 +91,24 @@ final class S3Client: Sendable {
             body: data, limit: Self.errorBodyLimit, retrying: [409])
     }
 
+    // One whose GET gives no ETag is listed for it, then read again: a good object put there meanwhile is read, never
+    // taken for the one withheld.
     func get(_ key: String, ifMatch etag: String? = nil, limit: Int) async throws -> S3Read {
+        var listed: String?
+        while true {
+            do {
+                return try await read(key, ifMatch: etag, limit: limit)
+            } catch S3Error.withheld(let answered, let reason) {
+                if let etag = answered ?? listed { return .withheld(etag: etag, reason: reason) }
+                guard let found = try await list(prefix: key, maxKeys: 1).objects.first, found.key == key else {
+                    return .missing
+                }
+                listed = found.etag
+            }
+        }
+    }
+
+    private func read(_ key: String, ifMatch etag: String?, limit: Int) async throws -> S3Read {
         let (body, response) = try await send(
             "GET", key: key, headers: etag.map { ["If-Match": $0] } ?? [:], limit: limit)
         switch response.statusCode {
@@ -102,7 +119,12 @@ final class S3Client: Sendable {
         case 412:
             return .preconditionFailed
         default:
-            throw Self.failure(body, response)
+            let failure = Self.failure(body, response)
+            // GetObject's error for an object in an archive storage class.
+            if case .refused(403, "InvalidObjectState", _) = failure {
+                throw S3Error.withheld(etag: nil, reason: "is archived")
+            }
+            throw failure
         }
     }
 
@@ -149,7 +171,8 @@ final class S3Client: Sendable {
     func list(prefix: String, after token: String? = nil, maxKeys: Int? = nil, delimiter: String? = nil) async throws
         -> S3ListPage
     {
-        var query = [(name: "list-type", value: "2")]
+        // A key may hold a character XML 1.0 doesn't take, which fails the whole page unless the keys are encoded.
+        var query = [(name: "list-type", value: "2"), (name: "encoding-type", value: "url")]
         if !prefix.isEmpty {
             query.append((name: "prefix", value: prefix))
         }
@@ -229,6 +252,11 @@ final class S3Client: Sendable {
                 throw error
             } catch is CancellationError {
                 throw CancellationError()
+            } catch let error as URLError
+                where key != nil && [.cannotDecodeRawData, .cannotDecodeContentData].contains(error.code)
+            {
+                // The Content-Encoding its writer gave the object.
+                throw S3Error.withheld(etag: nil, reason: "doesn't decode")
             } catch {
                 guard attempt < Self.attempts else { throw S3Error.unreachable(Self.reason(error)) }
                 Self.logger.notice(
@@ -268,8 +296,12 @@ final class S3Client: Sendable {
     private static func bounds(limit: Int) -> BoundedExchange {
         BoundedExchange(
             limit: limit, errorLimit: errorBodyLimit, redirect: { _ in nil },
-            overflow: { status, bound in
-                S3Error.unexpectedAnswer(status: status, reason: "it sent more than \(bound) bytes")
+            overflow: { response, bound in
+                guard response.statusCode == 200, let etag = try? etag(of: response) else {
+                    return S3Error.unexpectedAnswer(
+                        status: response.statusCode, reason: "it sent more than \(bound) bytes")
+                }
+                return S3Error.withheld(etag: etag, reason: "is larger than \(bound) bytes")
             })
     }
 

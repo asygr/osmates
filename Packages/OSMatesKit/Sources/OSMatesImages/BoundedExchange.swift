@@ -5,7 +5,7 @@ import Synchronization
 // other. `redirect` gives the request a redirect becomes, or nil to take the 3xx as the answer, and throws to end it.
 final class BoundedExchange: NSObject, URLSessionDataDelegate, Sendable {
     typealias Redirect = @Sendable (URLRequest) throws -> URLRequest?
-    typealias Overflow = @Sendable (_ status: Int, _ bound: Int) -> any Error
+    typealias Overflow = @Sendable (_ response: HTTPURLResponse, _ bound: Int) -> any Error
 
     private struct State {
         var body = Data()
@@ -82,7 +82,7 @@ final class BoundedExchange: NSObject, URLSessionDataDelegate, Sendable {
         state.withLock { state in
             state.response = http
             if tooLarge {
-                state.failure = overflow(http.statusCode, bound)
+                state.failure = overflow(http, bound)
             }
         }
         completionHandler(tooLarge ? .cancel : .allow)
@@ -90,11 +90,10 @@ final class BoundedExchange: NSObject, URLSessionDataDelegate, Sendable {
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         let overflows = state.withLock { state -> Bool in
-            guard state.failure == nil else { return false }
-            let status = state.response?.statusCode ?? 0
-            let bound = (200..<300).contains(status) ? limit : errorLimit
+            guard state.failure == nil, let response = state.response else { return false }
+            let bound = (200..<300).contains(response.statusCode) ? limit : errorLimit
             guard state.body.count + data.count <= bound else {
-                state.failure = overflow(status, bound)
+                state.failure = overflow(response, bound)
                 return true
             }
             state.body.append(data)
