@@ -123,12 +123,17 @@ import Testing
         let b = Mac("Air")
         _ = try await Self.store(a, b)
         Self.linux("box", on: a, chunks: [1])
-        _ = try await a.enable("box")
+        let roamingID = try await a.enable("box").roamingID
         _ = try await a.park("box")
+
+        let away = try #require(try await b.status().first)
+        #expect(away.machine == nil && away.storedName == "box" && away.system == .linux && away.name == "box")
 
         let moved = try await b.moveHere("box")
 
         #expect(moved.place == .thisMac && moved.machine == "box")
+        let here = try #require(try await a.status().first { $0.roamingID == roamingID })
+        #expect(here.machine == "box" && here.storedName == nil, "the library's name, not read from the store")
     }
 
     @Test func twoMacsRacingAMoveHereLeaveOneWithTheMachine() async throws {

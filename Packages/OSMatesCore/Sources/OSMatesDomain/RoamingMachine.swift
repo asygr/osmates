@@ -226,6 +226,9 @@ public struct RoamingMachineStatus: Codable, Hashable, Sendable {
     public var roamingID: String
     // Its name in this Mac's library, nil when the library doesn't have it.
     public var machine: String?
+    // The name and system its newest checkpoint gives a machine the library doesn't have, where this Mac opens it.
+    public var storedName: String?
+    public var system: GuestOperatingSystem?
     public var place: Place
     // The device ID of the Mac the pointer names, and its name where this Mac can open the roster's names.
     public var mac: String?
@@ -239,13 +242,16 @@ public struct RoamingMachineStatus: Codable, Hashable, Sendable {
     public var unverified: Checkpoint?
 
     public init(
-        store: String, roamingID: String, machine: String?, place: Place, mac: String? = nil, macName: String? = nil,
+        store: String, roamingID: String, machine: String?, storedName: String? = nil,
+        system: GuestOperatingSystem? = nil, place: Place, mac: String? = nil, macName: String? = nil,
         sequence: UInt64? = nil, checkpointAt: Date? = nil, prefetched: UInt64? = nil, problem: Explanation? = nil,
         unverified: Checkpoint? = nil
     ) {
         self.store = store
         self.roamingID = roamingID
         self.machine = machine
+        self.storedName = storedName
+        self.system = system
         self.place = place
         self.mac = mac
         self.macName = macName
@@ -254,6 +260,11 @@ public struct RoamingMachineStatus: Codable, Hashable, Sendable {
         self.prefetched = prefetched
         self.problem = problem
         self.unverified = unverified
+    }
+
+    // The library's name, else the checkpoint's, else the roamingID.
+    public var name: String {
+        machine ?? storedName ?? roamingID
     }
 
     // What a forced move names: the Mac and the sequence the person is shown, or no Mac when the pointer doesn't
@@ -294,7 +305,7 @@ public struct RoamingMachineStatus: Codable, Hashable, Sendable {
     }
 
     public var line: String {
-        let name = machine ?? roamingID
+        let name = name
         let other = macName ?? mac ?? "another Mac"
         let checkpoint = sequence.map { ", checkpoint \($0)" } ?? ""
         let placed =

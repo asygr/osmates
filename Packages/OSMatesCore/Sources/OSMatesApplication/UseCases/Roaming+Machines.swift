@@ -1063,8 +1063,8 @@ extension Roaming {
                 continue
             }
             for listed in try await listed(in: state.name) where listed.storedName == machine {
-                let bundle = await library.machine(roamingID: listed.status.roamingID)
-                return (try await context(state.name, roamingID: listed.status.roamingID, name: machine), bundle)
+                let bundle = await library.machine(roamingID: listed.roamingID)
+                return (try await context(state.name, roamingID: listed.roamingID, name: machine), bundle)
             }
         }
         throw ServiceError.invalidInput("No store of this Mac holds a machine named \(machine).")
@@ -1077,7 +1077,7 @@ extension Roaming {
         let me = try keys()
         for state in try stores() where state.store != nil {
             do {
-                all += try await listed(in: state.name).map(\.status)
+                all += try await listed(in: state.name)
             } catch let error as ServiceError {
                 for record in state.machines {
                     let bundle = await bundles?.machine(roamingID: record.roamingID)
@@ -1096,20 +1096,15 @@ extension Roaming {
         return named
     }
 
-    struct Listed {
-        var status: RoamingMachineStatus
-        // The name its newest checkpoint gives it, read only for a machine the library doesn't have.
-        var storedName: String?
-    }
-
     // Each machine with a pointer in the store, each of this Mac's that roams through it and has none there, and each
-    // whose move here stopped, read without settling anything.
-    private func listed(in store: String) async throws -> [Listed] {
+    // whose move here stopped, read without settling anything. One the library doesn't have takes the name and system
+    // its newest checkpoint gives it.
+    private func listed(in store: String) async throws -> [RoamingMachineStatus] {
         var session = try await open(store)
         _ = try await refresh(&session, forChange: false)
         let here = await bundles?.machines(roamingThrough: store) ?? []
         let known = here.compactMap(\.configuration.roaming?.roamingID) + session.state.machines.map(\.roamingID)
-        var found: [Listed] = []
+        var found: [RoamingMachineStatus] = []
         for roamingID in Set(try await machineIDs(in: session)).union(known).sorted() {
             let bundle = await bundles?.machine(roamingID: roamingID)
             var context = MachineContext(
@@ -1119,27 +1114,29 @@ extension Roaming {
             if try await session.store.head(RoamingObjectKey.pointer(roamingID)) == nil {
                 guard bundle?.configuration.roaming?.store == store || standing == .arriving else { continue }
             }
-            var storedName: String?
+            var stored: MachineConfiguration?
             if bundle == nil {
                 switch try await readPointer(&context, settling: false) {
                 case .accepted(let pointer, _, _):
-                    storedName = try? await storedMachineName(pointer.manifest, in: context)
+                    stored = try? await storedMachine(pointer.manifest, in: context)
                 case .missing, .rolledBack, .unverified:
                     if standing == .arriving, let kept = context.record.pointer {
-                        storedName = try? await storedMachineName(kept.manifest, in: context)
+                        stored = try? await storedMachine(kept.manifest, in: context)
                     }
                 }
             }
-            let status = try await status(of: context, bundle: bundle, reading: true)
-            found.append(Listed(status: status, storedName: storedName))
+            var status = try await status(of: context, bundle: bundle, reading: true)
+            status.storedName = stored?.name
+            status.system = stored?.operatingSystem
+            found.append(status)
         }
         return found
     }
 
-    private func storedMachineName(_ digest: String, in context: MachineContext) async throws -> String? {
+    private func storedMachine(_ digest: String, in context: MachineContext) async throws -> MachineConfiguration? {
         let manifest = try await manifest(digest, vouched: true, in: context)
         guard let file = manifest.file(RoamingFileName.configuration) else { return nil }
-        return try await settings(file, key: try await storeKey(context, epoch: manifest.epoch), in: context).name
+        return try await settings(file, key: try await storeKey(context, epoch: manifest.epoch), in: context)
     }
 
     func status(of context: MachineContext, bundle: RoamingBundle?, reading: Bool = false) async throws
