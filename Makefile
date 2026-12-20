@@ -124,8 +124,8 @@ SBOM_OUTPUT   ?= $(dir $(DMG))
 OUT           ?= .build/dmg/OSMates.dmg
 
 .PHONY: help all build edition build-tests agent agent-variant update-variant libtpms virgl dxmt test test-build \
-	test-swift test-repository test-timing test-fuzz-corpus test-agent test-scripts test-sdk hdr-look fuzz fuzz-names \
-	fuzz-swift fuzz-agent integration windows-base macos-base \
+	test-swift test-repository test-timing test-fuzz-corpus test-roaming-model test-agent test-scripts test-sdk \
+	hdr-look fuzz fuzz-names fuzz-swift fuzz-agent integration windows-base macos-base \
 	uitest contract soak soak-week benchmark mcp-conformance format lint check clean integration-locked \
 	windows-base-locked macos-base-locked uitest-locked contract-locked soak-locked soak-week-locked benchmark-locked \
 	mcp-conformance-locked tag release dmg sbom docs-reference api-baseline cask-check shell-check

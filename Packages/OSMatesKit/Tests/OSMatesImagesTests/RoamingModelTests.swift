@@ -21,15 +21,28 @@ import Testing
     // Among them seeds that catch an epoch rule undone: the local maximum (43, 130), the floor (14, 19), a planted object
     // (130), a removal this Mac made meanwhile (434) and a roster that leaves the sending Mac out (680).
     // `make test-roaming-model` runs a range of its own.
-    static let seeds = swept ?? [1, 14, 19, 43, 73, 130, 434, 680]
+    static let seeds = sweep.map { range($0) ?? [] } ?? [1, 14, 19, 43, 73, 130, 434, 680]
 
-    // OSMATES_ROAMING_SEEDS, a first and a last seed such as 1-200, or one seed to replay.
-    static let swept: [UInt64]? = {
-        guard let text = ProcessInfo.processInfo.environment["OSMATES_ROAMING_SEEDS"] else { return nil }
-        let ends = text.split(separator: "-").compactMap { UInt64($0) }
-        guard let first = ends.first, let last = ends.last, first <= last else { return nil }
+    static let sweep = ProcessInfo.processInfo.environment["OSMATES_ROAMING_SEEDS"]
+
+    // A first and a last seed such as 1-200, or one seed to replay.
+    static func range(_ text: String) -> [UInt64]? {
+        let ends = text.split(separator: "-", omittingEmptySubsequences: false).map { UInt64($0) }
+        guard (1...2).contains(ends.count), let first = ends[0], let last = ends[ends.count - 1], first <= last else {
+            return nil
+        }
         return Array(first...last)
-    }()
+    }
+
+    @Test func aSweepRunsTheSeedsItNames() {
+        if let sweep = Self.sweep {
+            #expect(Self.range(sweep) != nil, "OSMATES_ROAMING_SEEDS is \(sweep), which names no seeds")
+        }
+        #expect(Self.range("3-5") == [3, 4, 5] && Self.range("73") == [73])
+        for text in ["200-1", "1-", "-5", "", "1-x", "1-2-3"] {
+            #expect(Self.range(text) == nil, "\(text)")
+        }
+    }
 
     @Test(.serialized, arguments: seeds) func aRunKeepsEachCheckpointToItsRoster(seed: UInt64) async throws {
         let run = try await Run(seed: seed)

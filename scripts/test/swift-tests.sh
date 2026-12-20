@@ -48,7 +48,7 @@ fuzz-corpus)
 roaming-model)
     : "${OSMATES_ROAMING_SEEDS:?set it to the first and the last seed, such as 1-200}"
     export OSMATES_ROAMING_SEEDS
-    run 1200 roaming-model --package-path "$package" --skip-build --filter RoamingModelTests
+    run 720 roaming-model --package-path "$package" --skip-build --filter RoamingModelTests
     ;;
 agent-packages)
     # Their builds count in their deadlines.

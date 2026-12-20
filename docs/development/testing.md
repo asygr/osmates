@@ -94,10 +94,11 @@ A `test-scripts` or `test-sdk` check that fails doesn't stop the others; the goa
 
 Each `swift test` runs under `scripts/test/with-deadline.sh` with a deadline: 20 minutes for the unit tests, 8 for
 `OSMatesApplicationTests` and `OSMatesHypervisorTests`, 5 for the repository checks, 10 for the timing tests, 20 for the
-fuzz corpus, and 15 each for the capture and Metal packages, whose builds count in theirs. The two runs of
-`make test-swift` fit CI's 30 minutes for the step together. Past its deadline the script samples every test process of
-the run with `/usr/bin/sample`, prints the samples and keeps them in `.build/test-results`, ends the run and exits 124.
-For a run whose test process crashes, its events show the tests that were running.
+fuzz corpus, 12 for the roaming model, and 15 each for the capture and Metal packages, whose builds count in theirs.
+The two runs of `make test-swift` fit CI's 30 minutes for the step together, and the roaming model its 15. Past its
+deadline the script samples every test process of the run with `/usr/bin/sample`, prints the samples and keeps them in
+`.build/test-results`, ends the run and exits 124. For a run whose test process crashes, its events show the tests that
+were running.
 
 Only the fuzz corpus run sets `SWIFT_BACKTRACE=enable=yes`, so that a child that traps prints its file and line. In the
 other runs the backtracer makes the slow-input exit tests of `FuzzRunnerTests` end with success, and makes macOS tools
