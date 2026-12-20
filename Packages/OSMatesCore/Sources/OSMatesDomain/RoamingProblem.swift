@@ -184,6 +184,12 @@ public enum RoamingProblem: Error, Codable, Hashable, Sendable, CustomStringConv
             Explanation(
                 problem: "\(host: machine)'s key in \(host: store) is in a format a newer OSMates writes.",
                 suggestion: "Update OSMates on this Mac, then try again.", kind: .failed)
+        case .objectUnverified(let store, let key, let reason) where RoamingObjectKey.pointerOwner(key) != nil:
+            Explanation(
+                problem: "\(host: key) in \(host: store), which says which Mac has the machine, doesn't verify: "
+                    + "\(guest: reason)",
+                suggestion: "Enable roaming for the machine again on the Mac that has it. If no Mac does, force its "
+                    + "move here.", kind: .failed)
         case .objectUnverified(let store, let key, let reason):
             Explanation(
                 problem: "\(host: key) in \(host: store) doesn't verify: \(guest: reason)",

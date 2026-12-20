@@ -519,6 +519,80 @@ import Testing
         #expect(again.place == .thisMac && again.sequence == 3)
     }
 
+    // Deleted, or with something that isn't one in its place. Whoever did it, or a disable that stopped, may have
+    // deleted more of the machine.
+    @Test(arguments: [nil, Data("{}".utf8)]) func anEnableOverALostPointerSendsWhatWentWithIt(_ found: Data?)
+        async throws
+    {
+        let (a, b) = (Mac("Studio"), Mac("Air"))
+        let fake = try await Self.store(a, b)
+        let id = Self.linux("box", on: a, chunks: [1, 2])
+        let roamingID = try await a.enable("box").roamingID
+        await a.roaming.historiesEnded()
+        for folder in ["chunks", "files"] {
+            fake.delete(at: try #require(Self.objects(fake, folder).first))
+        }
+        if let found {
+            fake.put(found, at: Self.pointerKey(roamingID))
+        } else {
+            fake.delete(at: Self.pointerKey(roamingID))
+        }
+        a.library.change(id) { $0.disks["disk.img"] = Self.disk([1, 2, 3]) }
+
+        #expect(try await a.enable("box").sequence == 2)
+        _ = try await a.park("box")
+
+        #expect(try await b.moveHere(roamingID).place == .thisMac)
+        #expect(b.library.machine(id)?.disks["disk.img"]?.bytes == Self.disk([1, 2, 3]).bytes)
+    }
+
+    // No Mac has a parked machine, so none enables it again.
+    @Test func aParkedMachineWhosePointerDoesntVerifyMovesByForce() async throws {
+        let (a, b) = (Mac("Studio"), Mac("Air"))
+        let fake = try await Self.store(a, b)
+        Self.linux("box", on: a, chunks: [1])
+        let roamingID = try await a.enable("box").roamingID
+        _ = try await a.park("box")
+        #expect(try await b.status().first?.forced == nil)
+        fake.put(Data("{}".utf8), at: Self.pointerKey(roamingID))
+
+        for refused in [
+            await Self.problem { try await a.enable("box") }, await Self.problem { try await b.moveHere(roamingID) },
+        ] {
+            guard case .objectUnverified(_, RoamingObjectKey.pointer(roamingID), _) = refused else {
+                Issue.record("\(String(describing: refused))")
+                return
+            }
+        }
+        let force = try #require(try await b.status().first?.forced)
+        #expect(try await b.moveHere(roamingID, force: force).place == .thisMac)
+    }
+
+    // Air never read the pointer that was there, whose sequence its record of the machine lacks. Studio and Mini, which
+    // did, take Air's for the machine's newest and not for one put back.
+    @Test func aForcedMoveOverAPointerThatDoesntVerifyPassesEveryWriteOfIt() async throws {
+        let (a, b, c) = (Mac("Studio"), Mac("Air"), Mac("Mini"))
+        let fake = try await Self.store(a, b, c)
+        let id = Self.linux("box", on: a, chunks: [1])
+        let roamingID = try await a.enable("box").roamingID
+        for fill in UInt8(2)...5 {
+            a.library.change(id) { $0.disks["disk.img"] = Self.disk([fill]) }
+            _ = try await a.checkpoint("box")
+        }
+        await a.roaming.historiesEnded()
+        _ = await Self.problem { try await c.moveHere(roamingID) }
+        fake.put(Data("{}".utf8), at: Self.pointerKey(roamingID))
+
+        _ = try await b.moveHere(roamingID, force: RoamingPointer.Force(mac: try a.me, sequence: 1))
+        b.clock.advance(by: .seconds(121))
+
+        let refused = await Self.problem { try await a.checkpoint("box") }
+        #expect(refused == .movedAway(store: "home", machine: "box", to: "Air"))
+        _ = try await b.park("box")
+        #expect(try await c.moveHere(roamingID).place == .thisMac)
+        #expect(c.library.machine(id)?.disks["disk.img"]?.bytes == Self.disk([5]).bytes)
+    }
+
     // A copy of the bundle that a restore brought to another Mac stays parked (ADR-0260 point 6).
     @Test func aCopyOfTheBundleDoesntMakeALostPointerAgain() async throws {
         let a = Mac("Studio")

@@ -249,7 +249,9 @@ date: 2026-12-17
      a roster or a key protector serialized again is the object each Mac verified.
    - **A pointer is accepted** when its signer is a Mac of the newest roster this Mac verified and, when the pointer
      names a Mac, that Mac; or when a Mac that a roster removed signed it and that roster's `removed` records its
-     sequence and manifest (point 7). Another is `objectUnverified`, and only a forced move replaces it (point 11).
+     sequence and manifest (point 7). Another is `objectUnverified`. It says no more than a pointer that is gone: `roam
+     enable` on the machine's Mac makes the pointer again in its place, with `If-Match` and the checks of a 404 below,
+     and on another Mac a forced move replaces it (point 11).
    - **Each write** names in `If-Match` the ETag of the pointer this Mac last wrote, or last read and accepted, and is
      sent only when that pointer says what the write expects: for a checkpoint or a park, this Mac at the sequence this
      Mac last wrote; for a move here, parked; for a forced move, the Mac and sequence the person was shown. A newer
@@ -265,7 +267,9 @@ date: 2026-12-17
      - 404: the pointer is gone, which only `roam disable` on the machine's Mac or someone with the store's credential
        does. The machine's Mac here is the one whose newest kept pointer is its own write and names it. There it is
        `storeDamaged`: the machine goes on starting there, and `roam enable`, once the person confirms, creates the
-       pointer again one above the highest sequence this Mac kept.
+       pointer again one above the highest sequence this Mac kept. Its checkpoint heads every object its manifest names
+       and creates the missing ones again, since whoever deleted the pointer, or a `roam disable` that stopped, may have
+       deleted them too.
      - A Mac that was off or offline through a forced move still keeps its own write as the newest pointer. So before
        `roam enable` creates the pointer again, and before `roam disable` refuses, it lists `manifests/`. One it opens
        and verifies above its kept pointer's sequence, signed by another Mac of the store with an epoch's key, means
@@ -308,7 +312,11 @@ date: 2026-12-17
        pointer's is `rollbackRefused` too: the pointer went back over a checkpoint. The exception is a manifest at the
        pointer's sequence + 1 signed by the Mac the pointer names: that Mac's checkpoint whose pointer write hasn't
        landed, which a forced move takes in place of the pointer's manifest. After `objectUnverified` a forced move
-       skips this check and writes one above the highest sequence this Mac kept.
+       skips this check and writes one above the highest sequence this Mac kept, the manifest's or the date in seconds
+       since 1970, whichever is highest. This Mac may never have read the pointer that was there, and a Mac that did
+       would take a lower one for a rollback: the machine's Mac would put its own back, and no other could move the
+       machine here. The date passes any count of writes and an earlier forced move's, and no Mac's is far off, since
+       the store refuses a request signed at another time.
      - The machine's Mac answers a rolled-back pointer by writing its own again, one above the highest sequence it has
        seen, with `forcedFrom` naming the pointer it replaces. Its next checkpoint heads every object its manifest
        names and creates the missing ones again, since whoever put the pointer back may also have deleted them.
@@ -972,7 +980,7 @@ date: 2026-12-17
         `roam disable --local` for a store this Mac can't reach. A parked copy stays parked.
     - **Machines:**
       - `roam enable <machine> <store>`: the first checkpoint, with this Mac as the machine's Mac, or the pointer made
-        again after `storeDamaged` (point 6);
+        again after `storeDamaged` or `objectUnverified` (point 6);
       - `roam checkpoint <machine>`, `roam park <machine>`, `roam prefetch <roamingID|name>` (point 8 step 1), and
         `roam move-here <roamingID|name> [<name>] [--volume <volume>] [--force]`;
       - `roam status [<machine>] [--json]`: this Mac's roaming machines, and the machines of its stores it can open;

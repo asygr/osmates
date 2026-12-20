@@ -43,8 +43,9 @@ extension Roaming {
     // MARK: - Enable
 
     // The first checkpoint, then the pointer, with this Mac as the machine's Mac. On the machine's Mac, a pointer the
-    // store lost is created again one above the highest sequence this Mac kept, unless the store's manifests say the
-    // machine went on elsewhere (ADR-0260 point 6).
+    // store lost, or one that doesn't verify, is made again one above the highest sequence this Mac kept, unless the
+    // store's manifests say the machine went on elsewhere. Whoever took it, or a disable that stopped, may have deleted
+    // more, so this checkpoint heads every object its manifest names (ADR-0260 point 6).
     private func enable(_ name: String, store: String, progress: @escaping FileTransfers.Progress) async throws
         -> RoamingMachineStatus
     {
@@ -61,6 +62,7 @@ extension Roaming {
         let roamingID = machine.roaming?.roamingID ?? makeRoamingID()
         var context = try await context(store, roamingID: roamingID, name: machine.name)
         let me = context.me
+        var unverified: String?
         if let roaming = machine.roaming {
             guard roaming.store == store else {
                 throw ServiceError.invalidInput("\(machine.name) roams through \(roaming.store) already.")
@@ -78,6 +80,11 @@ extension Roaming {
             // a copy of the bundle, or a fork that learned of a forced move, stays parked.
             case .missing where context.isMachinesMac || context.record.enabling:
                 try await checkLostPointer(in: &context)
+                context.record.verifiesObjects = true
+            case .unverified(let etag, _) where context.isMachinesMac || context.record.enabling:
+                try await checkLostPointer(in: &context)
+                context.record.verifiesObjects = true
+                unverified = etag
             case .missing:
                 throw ServiceError.roaming(.parked(machine: machine.name))
             case .accepted where roaming.mac == nil:
@@ -101,7 +108,9 @@ extension Roaming {
             roamingID: roamingID, sequence: sequence, mac: me, manifest: sent.digest, checkpointAt: sent.manifest.madeAt
         )
         try await closing(sent) {
-            if case .lost(let read) = try await writePointer(pointer, ifMatch: nil, kind: .enable, in: &context) {
+            if case .lost(let read) = try await writePointer(
+                pointer, ifMatch: unverified, kind: .enable, in: &context)
+            {
                 try movedAway(read, in: context)
             }
         }
@@ -618,9 +627,12 @@ extension Roaming {
             let vetted = try await vet((newest, false), bundle: bundle, in: context)
             try await prefetchFirst(vetted.manifest, bundle: bundle, in: context, progress)
             try await parkFork(bundle, in: context)
+            // This Mac may never have read the pointer that was there, and a Mac that did takes a lower one for a
+            // rollback. The date in seconds, which the store checks in each request, is above any count of writes.
+            let date = UInt64(max(clock.date.timeIntervalSince1970, 0))
             try await take(
-                newest, sequence: context.record.highest + 1, forcedFrom: nil, kind: .forcedMove, etag: etag,
-                in: &context)
+                newest, sequence: max(context.record.highest, vetted.manifest.sequence, date) + 1, forcedFrom: nil,
+                kind: .forcedMove, etag: etag, in: &context)
             noteForced("the pointer didn't verify", in: &context)
             return try await arrive(
                 (newest, false), vetted: vetted, bundle: bundle, name: name, volume: volume, in: &context, progress)

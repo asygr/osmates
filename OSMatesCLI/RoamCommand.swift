@@ -567,19 +567,26 @@ extension RoamCommand {
                 guard found.count == 1 else {
                     throw ValidationError("\(machine) names more than one machine: give its roamingID.")
                 }
-                guard let mac = status.mac, let sequence = status.sequence else {
+                forced = status.forced
+                guard forced != nil else {
                     throw ValidationError("\(machine) is parked: move it here without --force.")
                 }
                 if !yes {
+                    let name = status.machine ?? machine
                     let when = status.checkpointAt.map { " of \($0.formatted(date: .abbreviated, time: .shortened))" }
+                    let place =
+                        status.mac.map { "\(name) is on \(status.macName ?? $0)." }
+                        ?? "\(status.store) doesn't say which Mac has \(name)."
+                    let taken =
+                        status.mac == nil
+                        ? "its newest checkpoint that verifies"
+                        : "checkpoint \(status.sequence ?? 0)\(when ?? "")"
                     try RoamCommand.ask(
                         """
-                        \(status.machine ?? machine) is on \(status.macName ?? mac). This Mac takes it as of checkpoint \
-                        \(sequence)\(when ?? ""): what that Mac did since is lost to this copy, and a copy running there \
-                        goes on until that Mac reads the pointer. Take it?
+                        \(place) This Mac takes it as of \(taken): what that Mac did since is lost to this copy, and a \
+                        copy running there goes on until that Mac reads the pointer. Take it?
                         """)
                 }
-                forced = RoamingPointer.Force(mac: mac, sequence: sequence)
             }
             try await RoamCommand.runJob(
                 .moveHere(machine: machine, name: name, volume: volume, force: forced), output: output)

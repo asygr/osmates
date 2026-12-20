@@ -423,6 +423,10 @@ public enum ServiceErrorSamples {
                     .objectUnverified(
                         store: "home", key: "machines/0123456789abcdef0123456789abcdef/keys/1.json",
                         reason: "no Mac of the roster signed it")),
+                .roaming(
+                    .objectUnverified(
+                        store: "home", key: "machines/0123456789abcdef0123456789abcdef/pointer.json",
+                        reason: "the JWS is not the JSON it should be")),
                 .roaming(.notARecipient(store: "home", key: "machines/0123456789abcdef0123456789abcdef/keys/1.json")),
                 .roaming(.keyProtectorTooNew(store: "home", machine: "win")),
                 .roaming(.recoveryKeyInvalid(store: "home")),

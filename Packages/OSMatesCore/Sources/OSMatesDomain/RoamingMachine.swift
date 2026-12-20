@@ -173,6 +173,13 @@ public struct RoamingMachineStatus: Codable, Hashable, Sendable {
         self.problem = problem
     }
 
+    // What a forced move names: the Mac and the sequence the person is shown, or no Mac when the pointer doesn't
+    // verify and this Mac kept none that has one. Nil for a machine that moves without force.
+    public var forced: RoamingPointer.Force? {
+        if let mac, let sequence { return RoamingPointer.Force(mac: mac, sequence: sequence) }
+        return problem == nil ? nil : RoamingPointer.Force(mac: "", sequence: 0)
+    }
+
     public var line: String {
         let name = machine ?? roamingID
         let other = macName ?? mac ?? "another Mac"

@@ -197,7 +197,7 @@ extension Roaming {
                     sequence: pointer.sequence, manifest: pointer.manifest)))
     }
 
-    // `ifMatch` is the ETag of the pointer this Mac last wrote or read, nil for the create of `roam enable`. Its
+    // `ifMatch` is the ETag of the pointer this Mac last wrote or read, nil for a create of `roam enable`. Its
     // writeID is kept before the request leaves, and any answer but a 200, a 412 or a 404 leaves it unresolved until a
     // read settles it: a refusal too, since an attempt before it may have reached the store (ADR-0260 point 6).
     func writePointer(
