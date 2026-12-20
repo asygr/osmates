@@ -710,16 +710,18 @@ date: 2026-12-17
         or holds another key at its number. A key protector sealed for a roster past the newest this Mac holds has the
         rosters read again first, and a newer build's as the newest stops the send with `keyProtectorTooNew`.
       - **Otherwise the machine's Mac starts the next one,** the only Mac that does: a new machine key, sealed to the
-        newest roster at a number one above every epoch listed in the store and every one its local key protector
-        holds, created once. Another Mac's key protector that took the number first is weighed as the store's newest.
+        newest roster at a number one above every epoch this Mac accepts and every one its local key protector holds,
+        created once. Another object at a key protector's place takes no number, whatever it says, and is replaced
+        where an epoch needs its place, so the store's credential alone moves no machine's epochs. Another Mac's key
+        protector that took the number first is weighed as the store's newest.
         Chunk IDs change with the epoch, so that send carries each disk whole once and seals the TPM's state with the
         new key. `roam enable` of a machine that never roamed starts one above its local epoch.
       - **No local key is replaced.** A key of the local key protector stays the key of its epoch, since the TPM's
         state of each snapshot is sealed with it (point 16): a number this Mac holds is never taken again, and a key
         protector in the store with another key at that number is never this Mac's current epoch.
       - **Numbers.** A key protector's number is at most 2^32: each epoch adds one, and none reaches it. A larger one
-        is no machine's, and a machine whose newest epoch is the last has none left, which a send that needs one
-        refuses with `storeDamaged`.
+        is no machine's. A machine whose newest epoch is the last, which takes a Mac of the store to sign, has none
+        left, which a send that needs one refuses with `storeDamaged`.
       - A local key protector keeps the key of every epoch a snapshot on this Mac uses, so a revert to an older
         snapshot opens.
       - A removed Mac, or a replaced recovery key, still opens the objects of the epochs it was a recipient of until

@@ -1194,8 +1194,8 @@ import Testing
     }
 
     // Someone with the store's credential puts key protectors at numbers no rotation reaches, Studio's signature on
-    // them or not: they are no machine's, and the next epoch follows box's own. One at the last number leaves box no
-    // next epoch, which a checkpoint that needs one says (ADR-0260 point 14).
+    // them or not: they are no machine's, and the next epoch follows box's own. A Mac of the store that signs one at
+    // the last number leaves box no next epoch, which a checkpoint that needs one says (ADR-0260 point 14).
     @Test func anEpochPastTheLastOneIsNoKeyProtector() async throws {
         let a = Mac("Studio")
         let b = Mac("Air")
@@ -1215,13 +1215,61 @@ import Testing
         _ = try await a.checkpoint("box")
 
         #expect(a.library.machine(id)?.index?.epoch == 3)
-        let last = RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: RoamingObjectKey.lastEpoch))
-        fake.put(Data("{}".utf8), at: last)
         let mini = Mac("Mini")
         try await RoamingTests.joined(mini, fake, approvedBy: a)
+        let approved = try RoamingTests.chain(fake).newest
+        let last = try RoamingKeyProtector.seal(
+            MachineKey.make(), roamingID: roamingID, epoch: RoamingObjectKey.lastEpoch, began: approved.number,
+            for: approved, signedBy: RoamingSigner(mini.device))
+        fake.put(
+            last.bytes,
+            at: RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: RoamingObjectKey.lastEpoch)))
+        _ = try await a.checkpoint("box")
         _ = try await a.remove(mini)
         let refused = await Self.problem { try await a.checkpoint("box") }
         #expect(refused == .storeDamaged(store: "home", reason: "box has no key epoch left"))
+    }
+
+    enum Send: CaseIterable, Sendable {
+        case checkpoint, park, enable
+    }
+
+    // Someone with the store's credential puts an object at the number before the last and deletes box's newest key
+    // protector twice: what doesn't verify takes no number, so box's epochs follow its own and every send goes on
+    // (ADR-0260 points 14 and 15).
+    @Test(arguments: Send.allCases)
+    func anObjectThatIsNoKeyProtectorTakesNoEpochNumber(before send: Send) async throws {
+        let a = Mac("Studio")
+        let fake = try await Self.store(a)
+        let id = Self.linux("box", on: a, chunks: [1])
+        let roamingID = try await a.enable("box").roamingID
+        await a.roaming.historiesEnded()
+        let planted = RoamingObjectKey.lastEpoch - 1
+        fake.put(Data("{}".utf8), at: RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: planted)))
+        let first = try #require(a.library.machine(id)?.keys?.epochs.keys.max())
+        for (lost, fill) in [(first, UInt8(2)), (first + 1, 3)] {
+            fake.delete(at: RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: lost)))
+            // As the attack had it: the epoch above the planted one is the one to delete next.
+            fake.delete(at: RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: planted + 1)))
+            a.library.change(id) { $0.disks["disk.img"] = Self.disk([fill]) }
+            if fill == 2 {
+                _ = try await a.checkpoint("box")
+                await a.roaming.historiesEnded()
+            }
+        }
+
+        switch send {
+        case .checkpoint:
+            _ = try await a.checkpoint("box")
+            #expect(Self.epochs(fake, roamingID) == [first + 2, planted])
+        case .park:
+            _ = try await a.park("box")
+            #expect(Self.epochs(fake, roamingID) == [first + 2, planted])
+        case .enable:
+            _ = try await a.machine(.disable(machine: "box", local: false))
+            let again = try await a.enable("box").roamingID
+            #expect(Self.epochs(fake, again) == [first + 2])
+        }
     }
 
     // Someone put a key protector, sealed for the newest roster, at the number of box's newest epoch with another key:

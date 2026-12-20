@@ -266,8 +266,8 @@ extension Roaming {
     // The epoch a checkpoint goes out in, `roam enable`'s first one included (ADR-0260 point 15): the newest one this
     // Mac accepts while it began at or after the newest roster that ended every earlier epoch, it is sealed to the
     // newest roster's Macs, this Mac opens it and holds no other key of its number or a later one. Otherwise the next
-    // one, above every epoch in the store and on this Mac, with a new key. Either joins the local key protector, whose
-    // keys stay as they are, and the TPM's state is sealed again with it.
+    // one, above every epoch this Mac accepts or holds, with a new key. Either joins the local key protector,
+    // whose keys stay as they are, and the TPM's state is sealed again with it.
     private func currentEpoch(_ bundle: RoamingBundle, in context: inout MachineContext) async throws -> (
         UInt64, MachineKey
     ) {
@@ -287,11 +287,13 @@ extension Roaming {
                 found = try await storeEpochs(context)
             }
             let chain = try context.session.chain()
-            if found.first?.isNewer == true {
+            // Anything else at a key protector's place is whatever someone with the store's credential put there.
+            let newest = found.first { $0.accepted != nil || $0.isNewer }
+            if newest?.isNewer == true {
                 throw ServiceError.roaming(.keyProtectorTooNew(store: context.store, machine: context.name))
             }
-            if let current = found.first(where: { $0.accepted != nil }), let protector = current.accepted,
-                let key = current.key, let machineKey = MachineKey(key), protector.began >= chain.epochsFrom,
+            if let current = newest, let protector = current.accepted, let key = current.key,
+                let machineKey = MachineKey(key), protector.began >= chain.epochsFrom,
                 Set(protector.recipients) == chain.newest.recipients, current.epoch >= localTop,
                 local.epochs[current.epoch].map({ $0 == key }) ?? true
             {
@@ -300,7 +302,7 @@ extension Roaming {
                 }
                 return (current.epoch, machineKey)
             }
-            let top = max(localTop, found.first?.epoch ?? 0)
+            let top = max(localTop, newest?.epoch ?? 0)
             guard top < RoamingObjectKey.lastEpoch else {
                 throw ServiceError.roaming(
                     .storeDamaged(store: context.store, reason: "\(context.name) has no key epoch left"))
