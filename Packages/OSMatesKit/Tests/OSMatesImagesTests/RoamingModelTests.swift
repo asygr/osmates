@@ -10,7 +10,8 @@ import Testing
 
 // Random runs over three Macs and two machines, one for each seed: checkpoints, approvals, removals, parks, moves
 // forced or not, enables and disables, a removed Mac's deletions with the store's credential and the forks they lead
-// to, joins with the recovery key, and a stop at any request of any of them. After every step each Mac of the roster a
+// to, joins with the recovery key, and a stop at any request of any of them. In some steps two of them run at once, the
+// seed choosing whose request the store takes next. After every step each Mac of the roster a
 // checkpoint went out under opens it, no Mac outside that roster holds its key, and no Mac's key of an epoch changes.
 // Once every Mac joined the store's chain again, each one opens every checkpoint (ADR-0260 points 7 and 15).
 //
@@ -91,6 +92,180 @@ extension RoamingModelTests {
         }
     }
 
+    // The store as a run's Macs reach it: what they put there, and whose request goes next while two operations overlap.
+    // Each operation is a lane, which waits at the store until the other one's next request waits there too, or its
+    // operation ended, and the seed picks one of them. So one lane runs at a time, and nothing depends on the scheduler.
+    final class Wire: Sendable {
+        @TaskLocal static var lane: Int?
+
+        struct Sent {
+            let mac: Int
+            let key: String
+            let manifest: Data
+            let taken: Taken
+        }
+
+        // What an operation's send took its epoch by: the rosters its Mac held as it listed the machine's key
+        // protectors, and each one as it last read or put it. A roster that lands after that covers the next send.
+        struct Taken {
+            var rosters: [Data] = []
+            var protectors: [String: Data] = [:]
+        }
+
+        private struct Operation: Hashable {
+            let mac: Int
+            let lane: Int?
+        }
+
+        private struct State {
+            var macs: [RoamingTests.Mac] = []
+            var taken: [Operation: Taken] = [:]
+            var protectors: [(key: String, data: Data)] = []
+            var sent: [Sent] = []
+            var random = SeededRandom(state: 0)
+            var running: Set<Int> = []
+            var waiting: [Int: CheckedContinuation<Void, Never>] = [:]
+
+            mutating func next() -> CheckedContinuation<Void, Never>? {
+                guard running.isEmpty, !waiting.isEmpty else { return nil }
+                let lanes = waiting.keys.sorted()
+                let lane = lanes[Int(random.next() % UInt64(lanes.count))]
+                running.insert(lane)
+                return waiting.removeValue(forKey: lane)
+            }
+        }
+
+        private let fake: FakeS3
+        private let state = Mutex(State())
+
+        init(_ fake: FakeS3) {
+            self.fake = fake
+        }
+
+        func follow(_ macs: [RoamingTests.Mac]) {
+            state.withLock { $0.macs = macs }
+        }
+
+        func stores(of mac: Int) -> S3RoamingStores {
+            S3RoamingStores(backoff: .zero) { request, bounds in
+                await self.turn()
+                let answer = Result { try RoamingTests.answer(request, within: bounds) }
+                self.note(request, of: mac, answer: try? answer.get())
+                return try answer.get()
+            }
+        }
+
+        // MARK: - Turns
+
+        // Runs each operation in a lane of its own, and gives their outcomes in order.
+        func run(_ operations: [@Sendable () async -> String], random: SeededRandom) async -> [String] {
+            state.withLock { state in
+                state.random = random
+                state.taken = [:]
+                state.running = Set(operations.indices)
+            }
+            return await withTaskGroup(of: (Int, String).self) { group in
+                for (lane, operation) in operations.enumerated() {
+                    group.addTask {
+                        await Self.$lane.withValue(lane) {
+                            await self.turn()
+                            let outcome = await operation()
+                            self.state.withLock { state in
+                                state.running.remove(lane)
+                                return state.next()
+                            }?.resume()
+                            return (lane, outcome)
+                        }
+                    }
+                }
+                return await group.reduce(into: []) { $0.append($1) }.sorted { $0.0 < $1.0 }.map(\.1)
+            }
+        }
+
+        func turn() async {
+            guard let lane = Self.lane else { return }
+            await withTaskCancellationHandler {
+                await withCheckedContinuation { continuation in
+                    state.withLock { state -> CheckedContinuation<Void, Never>? in
+                        guard !Task.isCancelled else { return continuation }
+                        state.running.remove(lane)
+                        state.waiting[lane] = continuation
+                        return state.next()
+                    }?.resume()
+                }
+            } onCancel: {
+                state.withLock { $0.waiting.removeValue(forKey: lane) }?.resume()
+            }
+        }
+
+        // MARK: - What the Macs put
+
+        private func note(_ request: URLRequest, of mac: Int, answer: (body: Data, response: HTTPURLResponse)?) {
+            guard let url = request.url else { return }
+            let operation = Operation(mac: mac, lane: Self.lane)
+            if request.httpMethod == "GET", url.query(percentEncoded: false)?.contains("/keys/") == true {
+                state.withLock { $0.taken[operation, default: Taken()].rosters = $0.macs[mac].rosters }
+                return
+            }
+            let key = url.path.split(separator: "/").dropFirst().joined(separator: "/")
+            let isProtector = key.contains("/keys/")
+            guard isProtector || key.contains("/manifests/") else { return }
+            // One whose answer was lost landed too.
+            if request.httpMethod == "PUT", let body = request.httpBody, fake.object(at: key) == body {
+                state.withLock { state in
+                    if isProtector {
+                        state.protectors.append((key, body))
+                        state.taken[operation, default: Taken()].protectors[key] = body
+                    } else {
+                        state.sent.append(
+                            Sent(mac: mac, key: key, manifest: body, taken: state.taken[operation] ?? Taken()))
+                    }
+                }
+            } else if request.httpMethod == "GET", isProtector, let answer, answer.response.statusCode == 200 {
+                state.withLock { $0.taken[operation, default: Taken()].protectors[key] = answer.body }
+            }
+        }
+
+        // Every key protector that landed, oldest first.
+        var protectors: [(key: String, data: Data)] {
+            state.withLock { $0.protectors }
+        }
+
+        func takeSent() -> [Sent] {
+            state.withLock { state in
+                defer { state.sent = [] }
+                return state.sent
+            }
+        }
+    }
+
+    // What a step does: whose osmatesd serves it, as a change of the store or a machine's request, which wait for the
+    // ones of their own kind.
+    struct Action: Sendable {
+        var stores: Set<Int> = []
+        var machines: Set<Int> = []
+        let title: String
+        // The Macs the person lets in, by which Mac, whose chains held these rosters before.
+        var letsIn: (macs: [Int], by: Int, before: Set<RosterName>)?
+        var joinsWithTheRecoveryKey: Int?
+        let run: @Sendable () async -> String
+
+        func overlaps(_ other: Action) -> Bool {
+            stores.isDisjoint(with: other.stores) && machines.isDisjoint(with: other.machines)
+        }
+    }
+
+    // A roster as a key protector names it: two that forked with the same number and Macs are one to it.
+    struct RosterName: Hashable {
+        let number: UInt64
+        let recipients: Set<String>
+
+        init(_ roster: Roster) {
+            number = roster.number
+            recipients = roster.recipients
+        }
+    }
+
     final class Run {
         typealias Mac = RoamingTests.Mac
 
@@ -98,6 +273,7 @@ extension RoamingModelTests {
 
         var random: SeededRandom
         let fake = FakeS3()
+        let wire: Wire
         let macs: [Mac]
         let devices: [DeviceKeys]
         let ids: [String]
@@ -108,22 +284,30 @@ extension RoamingModelTests {
 
         // Each key a Mac, by device ID, could ever open: from a key protector put in the store, or its own.
         var obtained: [String: Set<Data>] = [:]
-        // Each checkpoint's key with the roster it went out under and the Macs outside it, until the person lets one in
-        // again to a chain with that roster.
-        var watches: [(what: String, key: Data, roster: Data?, outsiders: Set<String>)] = []
-        var requestsRead = 0
+        // Each checkpoint's key with the roster it went out under, those of the chains a join brought it into, and the
+        // Macs outside it, until the person lets one in again to a chain with one of those rosters.
+        var watches: [(what: String, key: Data, rosters: Set<RosterName>, outsiders: Set<String>)] = []
+        var protectorsRead = 0
+        var chainsRead: [[Data]: RosterChain] = [:]
         var local: [String: [UInt64: Data]] = [:]
         var problems: [String] = []
+        // The Macs whose last join with the recovery key didn't end, which the person tries again.
+        var unfinished: Set<Int> = []
         // Every Mac on the store's chain after `settle()`.
         private(set) var converged = false
 
         init(seed: UInt64) async throws {
             var random = SeededRandom(state: seed)
-            let roamingIDs = Mutex(SeededRandom(state: random.next()))
+            let wire = Wire(fake)
             devices = try (0..<3).map { _ in try random.deviceKeys() }
-            macs = zip(["Studio", "Air", "Mini"], devices).map { name, keys in
-                Mac(name, keys: FakeDeviceKeyStore(keys)) { roamingIDs.withLock { $0.bytes(RoamingIDs.size).hexText } }
+            macs = zip(["Studio", "Air", "Mini"], devices).enumerated().map { index, mac in
+                let roamingIDs = IDs(SeededRandom(state: random.next()))
+                return Mac(
+                    mac.0, keys: FakeDeviceKeyStore(mac.1), stores: wire.stores(of: index),
+                    makeRoamingID: { roamingIDs.next() })
             }
+            wire.follow(macs)
+            self.wire = wire
             ids = devices.map(\.deviceID.hexText)
             secret = random.bytes(32)
             self.random = random
@@ -155,9 +339,12 @@ extension RoamingModelTests {
             for mac in macs {
                 mac.clock.advance(by: .seconds(121))
             }
-            let kind = pick(100)
+            guard let first = action() else { return }
+            var actions = [first]
+            if pick(3) == 0, let second = action(overlapping: first) {
+                actions.append(second)
+            }
             let stop = pick(4) == 0 ? (after: pick(40), committing: pick(2) == 0) : nil
-            let stopped = stop.map { " (stops after \($0.after)\($0.committing ? ", applied" : ""))" } ?? ""
             if let stop {
                 fake.stop(after: stop.after, committing: stop.committing)
             }
@@ -169,27 +356,45 @@ extension RoamingModelTests {
                     }
                 }
             }
-            defer {
-                for ticker in tickers {
-                    ticker.cancel()
-                }
-            }
-            let line: String
-            switch kind {
-            case 0..<25: line = await checkpoint()
-            case 25..<32: line = await park()
-            case 32..<42: line = await move(forced: false)
-            case 42..<52: line = await move(forced: true)
-            case 52..<57: line = await enable()
-            case 57..<61: line = await disable()
-            case 61..<69: line = await approve()
-            case 69..<77: line = await remove()
-            case 77..<89: line = await attack()
-            default: line = await joinWithTheRecoveryKey()
+            let outcomes = await wire.run(actions.map(\.run), random: SeededRandom(state: random.next()))
+            for ticker in tickers {
+                ticker.cancel()
             }
             fake.resume()
-            log.append("\(log.count + 1). \(line)\(stopped)")
+            let lines = zip(actions, outcomes).map { "\($0.title): \($1)" }.joined(separator: " | at once: ")
+            let stopped = stop.map { " (stops after \($0.after)\($0.committing ? ", applied" : ""))" } ?? ""
+            log.append("\(log.count + 1). \(lines)\(stopped)")
             observe()
+            for (action, outcome) in zip(actions, outcomes) {
+                if let letsIn = action.letsIn {
+                    letIn(letsIn.macs, by: letsIn.by, whoseChainsWere: letsIn.before)
+                }
+                if let mac = action.joinsWithTheRecoveryKey {
+                    if outcome == "ok" { unfinished.remove(mac) } else { unfinished.insert(mac) }
+                }
+            }
+        }
+
+        // One the store as it is has a use for, beside `other` when it runs at once.
+        private func action(overlapping other: Action? = nil) -> Action? {
+            for _ in 0..<20 {
+                let kind = pick(100)
+                let action =
+                    switch kind {
+                    case 0..<25: checkpoint()
+                    case 25..<32: park()
+                    case 32..<42: move(forced: false)
+                    case 42..<52: move(forced: true)
+                    case 52..<57: enable()
+                    case 57..<61: disable()
+                    case 61..<69: approve()
+                    case 69..<77: remove()
+                    case 77..<89: attack()
+                    default: joinWithTheRecoveryKey()
+                    }
+                if let action, other.map(action.overlaps) ?? true { return action }
+            }
+            return nil
         }
 
         private func pick(_ count: Int) -> Int {
@@ -206,18 +411,25 @@ extension RoamingModelTests {
             }
         }
 
+        // A machine's request and the history job it starts, which ends in its lane.
+        private static func machine<T>(_ mac: Mac, _ body: () async throws -> T) async -> String {
+            let outcome = await ended(body)
+            await mac.roaming.historiesEnded()
+            return outcome
+        }
+
         private func name(_ mac: Int) -> String {
             ["Studio", "Air", "Mini"][mac]
         }
 
         // Its history job ends before the next operation, whose requests would otherwise race the job's.
         private func outcome<T>(_ body: () async throws -> T) async -> String {
-            let outcome = await ended(body)
+            let outcome = await Self.ended(body)
             await quiet()
             return outcome
         }
 
-        private func ended<T>(_ body: () async throws -> T) async -> String {
+        private static func ended<T>(_ body: () async throws -> T) async -> String {
             do {
                 _ = try await body()
                 return "ok"
@@ -241,7 +453,13 @@ extension RoamingModelTests {
         }
 
         private func storeChain() -> RosterChain? {
-            try? RoamingTests.chain(fake)
+            chain(storedRosters())
+        }
+
+        private func chain(_ rosters: [Data]) -> RosterChain? {
+            if let chain = chainsRead[rosters] { return chain }
+            chainsRead[rosters] = try? RosterChain(bytes: rosters)
+            return chainsRead[rosters]
         }
 
         private func members() -> [Int] {
@@ -249,26 +467,30 @@ extension RoamingModelTests {
             return macs.indices.filter { newest.mac(ids[$0]) != nil }
         }
 
-        private func checkpoint() async -> String {
+        private func checkpoint() -> Action? {
             let machine = pick(2)
-            guard let mac = pick(holders(machine)) else { return "no Mac has \(names[machine]) to checkpoint" }
+            guard let mac = pick(holders(machine)) else { return nil }
             let fill = UInt8(pick(200) + 1)
-            macs[mac].library.change(machines[machine]) { $0.disks["disk.img"] = RoamingMachineTests.disk([fill]) }
-            return "\(name(mac)) checkpoints \(names[machine]): "
-                + (await outcome { try await self.macs[mac].checkpoint(self.names[machine]) })
+            let (sender, id, name) = (macs[mac], machines[machine], names[machine])
+            return Action(machines: [mac], title: "\(self.name(mac)) checkpoints \(name)") {
+                sender.library.change(id) { $0.disks["disk.img"] = RoamingMachineTests.disk([fill]) }
+                return await Self.machine(sender) { try await sender.checkpoint(name) }
+            }
         }
 
-        private func park() async -> String {
+        private func park() -> Action? {
             let machine = pick(2)
-            guard let mac = pick(holders(machine)) else { return "no Mac has \(names[machine]) to park" }
-            return "\(name(mac)) parks \(names[machine]): "
-                + (await outcome { try await self.macs[mac].park(self.names[machine]) })
+            guard let mac = pick(holders(machine)) else { return nil }
+            let (sender, name) = (macs[mac], names[machine])
+            return Action(machines: [mac], title: "\(self.name(mac)) parks \(name)") {
+                await Self.machine(sender) { try await sender.park(name) }
+            }
         }
 
-        private func move(forced: Bool) async -> String {
+        private func move(forced: Bool) -> Action? {
             let machine = pick(2)
             let mac = pick(3)
-            guard let roamingID = roamingID(machine) else { return "no roamingID for \(names[machine])" }
+            guard let roamingID = roamingID(machine) else { return nil }
             var force: RoamingPointer.Force?
             if forced {
                 if let chain = storeChain(), let data = fake.object(at: RoamingMachineTests.pointerKey(roamingID)),
@@ -279,112 +501,155 @@ extension RoamingModelTests {
                     force = RoamingPointer.Force(mac: ids[mac], sequence: 0)
                 }
             }
-            return "\(name(mac)) \(forced ? "forces" : "moves") \(names[machine]) here: "
-                + (await outcome { try await self.macs[mac].moveHere(roamingID, force: force) })
+            let mover = macs[mac]
+            return Action(
+                machines: [mac], title: "\(name(mac)) \(forced ? "forces" : "moves") \(names[machine]) here"
+            ) { [force] in
+                await Self.machine(mover) { try await mover.moveHere(roamingID, force: force) }
+            }
         }
 
-        private func enable() async -> String {
+        private func enable() -> Action? {
             let machine = pick(2)
             let candidates = macs.indices.filter { index in
                 guard let bundle = macs[index].library.machine(machines[machine]) else { return false }
                 return bundle.configuration.roaming == nil || bundle.configuration.roaming?.mac == ids[index]
             }
-            guard let mac = pick(candidates) else { return "no Mac to enable \(names[machine])" }
-            return "\(name(mac)) enables \(names[machine]): "
-                + (await outcome { try await self.macs[mac].enable(self.names[machine]) })
+            guard let mac = pick(candidates) else { return nil }
+            let (sender, name) = (macs[mac], names[machine])
+            return Action(machines: [mac], title: "\(self.name(mac)) enables \(name)") {
+                await Self.machine(sender) { try await sender.enable(name) }
+            }
         }
 
-        private func disable() async -> String {
+        private func disable() -> Action? {
             let machine = pick(2)
-            guard let mac = pick(holders(machine)) else { return "no Mac has \(names[machine]) to disable" }
+            guard let mac = pick(holders(machine)) else { return nil }
             let here = pick(4) == 0
-            return "\(name(mac)) disables \(names[machine])\(here ? " here" : ""): "
-                + (await outcome {
-                    try await self.macs[mac].machine(.disable(machine: self.names[machine], local: here))
-                })
+            let (sender, name) = (macs[mac], names[machine])
+            return Action(machines: [mac], title: "\(self.name(mac)) disables \(name)\(here ? " here" : "")") {
+                await Self.machine(sender) { try await sender.machine(.disable(machine: name, local: here)) }
+            }
         }
 
-        private func approve() async -> String {
+        private func approve() -> Action? {
             let inside = members()
             guard let mac = pick(macs.indices.filter { !inside.contains($0) }), let by = pick(inside) else {
-                return "no Mac to approve"
+                return nil
             }
-            let before = chains(by)
-            let asked = await outcome { try await self.macs[mac].join() }
-            let approved = await outcome { try await self.macs[by].approve(self.macs[mac]) }
-            letIn([mac], by: by, whoseChainsWere: before)
-            return "\(name(mac)) asks to join: \(asked); \(name(by)) approves it: \(approved)"
+            let (joining, approving) = (macs[mac], macs[by])
+            return Action(
+                stores: [mac, by], title: "\(name(mac)) asks to join and \(name(by)) approves it",
+                letsIn: ([mac], by, chains(by))
+            ) {
+                let asked = await Self.ended { try await joining.join() }
+                return asked + ", " + (await Self.ended { try await approving.approve(joining) })
+            }
         }
 
-        private func remove() async -> String {
+        private func remove() -> Action? {
             let inside = members()
-            guard let mac = pick(inside), let by = pick(inside.filter { $0 != mac }) else { return "no Mac to remove" }
-            return "\(name(by)) removes \(name(mac)): "
-                + (await outcome { try await self.macs[by].remove(self.macs[mac]) })
+            guard let mac = pick(inside), let by = pick(inside.filter { $0 != mac }) else { return nil }
+            let (removed, removing) = (macs[mac], macs[by])
+            return Action(stores: [by], title: "\(name(by)) removes \(name(mac))") {
+                await Self.ended { try await removing.remove(removed) }
+            }
         }
 
         // A Mac outside the roster still holds the store's credential: it deletes rosters from one on, a key protector or
-        // a pointer.
-        private func attack() async -> String {
+        // a pointer, puts something at a key protector's place, or puts back one that was there.
+        private func attack() -> Action? {
             let inside = members()
-            guard let mac = pick(macs.indices.filter { !inside.contains($0) }) else { return "no removed Mac" }
+            guard let mac = pick(macs.indices.filter { !inside.contains($0) }) else { return nil }
             let root = RoamingTests.prefix + "/"
-            switch pick(3) {
+            let (fake, wire, who) = (fake, wire, name(mac))
+            func deletes(_ keys: [String], _ what: String) -> Action {
+                Action(title: "\(who) deletes \(what)") {
+                    for key in keys {
+                        await wire.turn()
+                        fake.delete(at: key)
+                    }
+                    return "ok"
+                }
+            }
+            func puts(_ data: Data, at key: String, _ what: String) -> Action {
+                Action(title: "\(who) puts \(what) at \(key.dropFirst(root.count))") {
+                    await wire.turn()
+                    fake.put(data, at: key)
+                    return "ok"
+                }
+            }
+            switch pick(5) {
             case 0:
                 let numbered = fake.keys.compactMap { key in
-                    RoamingObjectKey.rosterNumber(String(key.dropFirst(root.count))).map { (key, $0) }
+                    RoamingObjectKey.rosterNumber(String(key.dropFirst(root.count))).map { (key: key, number: $0) }
                 }
-                guard let top = numbered.map(\.1).max(), top > 1 else {
-                    return "\(name(mac)) finds no roster to delete"
-                }
+                guard let top = numbered.map(\.number).max(), top > 1 else { return nil }
                 let from = UInt64(pick(Int(top - 1))) + 2
-                for (key, number) in numbered where number >= from {
-                    fake.delete(at: key)
-                }
-                return "\(name(mac)) deletes rosters \(from) to \(top)"
+                return deletes(numbered.filter { $0.number >= from }.map(\.key), "rosters \(from) to \(top)")
             case 1:
-                let protectors = fake.keys.filter { $0.contains("/keys/") }
-                guard let key = pick(protectors) else { return "\(name(mac)) finds no key protector" }
-                fake.delete(at: key)
-                return "\(name(mac)) deletes \(key.dropFirst(root.count))"
+                guard let key = pick(fake.keys.filter { $0.contains("/keys/") }) else { return nil }
+                return deletes([key], String(key.dropFirst(root.count)))
+            case 2:
+                guard let key = pick(fake.keys.filter { $0.hasSuffix("/pointer.json") }) else { return nil }
+                return deletes([key], String(key.dropFirst(root.count)))
+            case 3:
+                guard let roamingID = roamingID(pick(2)) else { return nil }
+                let epoch = pick(2) == 0 ? RoamingObjectKey.lastEpoch - 1 : UInt64(pick(9) + 2)
+                let key = RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: epoch))
+                guard fake.object(at: key) == nil else { return nil }
+                return puts(Data("{}".utf8), at: key, "{}")
             default:
-                let pointers = fake.keys.filter { $0.hasSuffix("/pointer.json") }
-                guard let key = pick(pointers) else { return "\(name(mac)) finds no pointer" }
-                fake.delete(at: key)
-                return "\(name(mac)) deletes \(key.dropFirst(root.count))"
+                guard let chain = storeChain(), let (key, data) = pick(wire.protectors),
+                    let place = RoamingObjectKey.keyProtectorPlace(String(key.dropFirst(root.count))),
+                    let protector = try? RoamingKeyProtector(json: data),
+                    (try? protector.accept(in: chain, at: place.roamingID, epoch: place.epoch)) != nil
+                else { return nil }
+                return puts(data, at: key, "the key protector of roster \(protector.roster)")
             }
         }
 
-        private func joinWithTheRecoveryKey() async -> String {
+        private func joinWithTheRecoveryKey() -> Action? {
             let mac = pick(3)
-            let before = chains(mac)
-            let joined = await outcome { try await self.macs[mac].join(recoveryKey: self.secret) }
-            letIn(macs.indices, by: mac, whoseChainsWere: before)
-            return "\(name(mac)) joins with the recovery key: \(joined)"
+            let (joining, secret) = (macs[mac], secret)
+            return Action(
+                stores: [mac], title: "\(name(mac)) joins with the recovery key",
+                letsIn: (Array(macs.indices), mac, chains(mac)), joinsWithTheRecoveryKey: mac
+            ) {
+                await Self.ended { try await joining.join(recoveryKey: secret) }
+            }
         }
 
         // The person let Macs in again: an approve lets in its Mac, and a join with the recovery key, which opens every
         // key protector, takes a chain whose Macs the joining Mac seals what it sent for (ADR-0260 point 7). What went
-        // out under a roster of that Mac's chain, or of one the chain replaced, is theirs to read from now on. What went
-        // out under another roster, which the Mac never saw, is not.
-        private func letIn(_ some: some Sequence<Int>, by other: Int, whoseChainsWere before: Set<Data>) {
-            guard let newest = (try? RosterChain(bytes: held(other)))?.newest else { return }
-            let seen = before.union(chains(other))
-            for index in watches.indices where watches[index].roster.map(seen.contains) ?? true {
-                for mac in some where newest.mac(ids[mac]) != nil {
+        // out under a roster of that Mac's chain, or of one the chain replaced, is theirs to read from now on, and is
+        // part of the chain it took for the Macs let in after. What went out under another roster, which the Mac never
+        // saw, is not.
+        private func letIn(
+            _ some: some Sequence<Int>, by other: Int, whoseChainsWere before: Set<RosterName>
+        ) {
+            // A roster whose answer was lost is in the store.
+            let stored = storedRosters()
+            guard let chain = chain(stored.starts(with: held(other)) ? stored : held(other)) else { return }
+            let names = chain.rosters.map(RosterName.init)
+            let seen = before.union(chains(other)).union(names)
+            let taken = chain.rosters.filter { $0.number == chain.newest.number || !before.contains(RosterName($0)) }
+            for index in watches.indices where !watches[index].rosters.isDisjoint(with: seen) {
+                watches[index].rosters.formUnion(taken.map(RosterName.init))
+                for mac in some where taken.contains(where: { $0.mac(ids[mac]) != nil }) {
                     watches[index].outsiders.remove(ids[mac])
                 }
             }
         }
 
         // The rosters a Mac holds, and those of the chains it replaced until its join ends.
-        private func chains(_ mac: Int) -> Set<Data> {
-            let replaced = macs[mac].records.all.first?.rejoin?.replaced ?? []
-            return Set(held(mac)).union(replaced.flatMap(\.rosters))
+        private func chains(_ mac: Int) -> Set<RosterName> {
+            let replaced = macs[mac].records.all.first?.rejoin?.replaced.map(\.rosters) ?? []
+            return Set((replaced + [held(mac)]).flatMap { chain($0)?.rosters ?? [] }.map(RosterName.init))
         }
 
         private func held(_ mac: Int) -> [Data] {
-            macs[mac].records.all.first?.rosters ?? []
+            macs[mac].rosters
         }
 
         // Until every Mac is on the store's chain: each joins with the recovery key, and when the store's chain readmits a
@@ -400,7 +665,9 @@ extension RoamingModelTests {
                     _ = try? await mac.devices()
                 }
                 let stored = storedRosters()
-                let apart = macs.indices.filter { !members().contains($0) || held($0) != stored }
+                let apart = macs.indices.filter {
+                    !members().contains($0) || held($0) != stored || unfinished.contains($0)
+                }
                 if apart.isEmpty { break }
                 for mac in apart {
                     let before = chains(mac)
@@ -412,6 +679,7 @@ extension RoamingModelTests {
                         (joined, readmits) = await rejoin(mac)
                     }
                     letIn(macs.indices, by: mac, whoseChainsWere: before)
+                    if joined == "ok" { unfinished.remove(mac) }
                     log.append("settle: \(name(mac)) joins with the recovery key: \(joined)")
                 }
             }
@@ -421,8 +689,8 @@ extension RoamingModelTests {
             let stored = storedRosters()
             converged = macs.indices.allSatisfy { members().contains($0) && held($0) == stored }
             log.append("settle: \(converged ? "every Mac is on the store's chain" : "the Macs stay apart")")
-            // An approve run again seals the key protectors again, as after one that stopped.
-            if let by = members().first {
+            // An approve that stopped is run again on its Mac, which seals the key protectors it opens for every Mac.
+            for by in members() {
                 for other in members() where other != by {
                     let approved = await outcome { try await self.macs[by].approve(self.macs[other]) }
                     log.append("settle: \(name(by)) approves \(name(other)) again: \(approved)")
@@ -460,11 +728,9 @@ extension RoamingModelTests {
 
         // What each Mac could open since the last step, and each checkpoint sent since with the Macs outside its roster.
         func observe() {
-            let requests = fake.requests
-            let since = requests[requestsRead...]
-            requestsRead = requests.count
-            for request in since where request.method == "PUT" && request.path.contains("/keys/") {
-                guard let protector = try? RoamingKeyProtector(json: request.body) else { continue }
+            for (_, data) in wire.protectors.dropFirst(protectorsRead) {
+                protectorsRead += 1
+                guard let protector = try? RoamingKeyProtector(json: data) else { continue }
                 for (index, keys) in devices.enumerated() {
                     if let key = try? protector.key(kid: keys.recipient.kid, key: keys.agreementKey) {
                         obtained[ids[index], default: []].insert(key)
@@ -483,11 +749,13 @@ extension RoamingModelTests {
                     local[place] = keys.isEmpty ? nil : keys
                 }
             }
-            for request in since where request.method == "PUT" && request.path.contains("/manifests/") {
-                let digest = String(request.path.split(separator: "/").last ?? "")
-                guard let sealed = try? SealedManifest(request.body, digest: digest),
-                    let sender = ids.firstIndex(of: sealed.signer)
-                else { continue }
+            for sent in wire.takeSent() {
+                let digest = String(sent.key.split(separator: "/").last ?? "")
+                guard let sealed = try? SealedManifest(sent.manifest, digest: digest) else {
+                    problems.append("\(name(sent.mac)) sent a manifest that doesn't parse")
+                    continue
+                }
+                let sender = sent.mac
                 let signer = devices[sender].signingKey.publicKey
                 let key = obtained[sealed.signer, default: []].first { data in
                     guard let key = MachineKey(data) else { return false }
@@ -498,20 +766,22 @@ extension RoamingModelTests {
                     problems.append("\(what) went out in a key no key protector carried")
                     continue
                 }
-                let roster = (try? RosterChain(bytes: held(sender)))?.newest
+                let roster = chain(sent.taken.rosters)?.newest
                 let place = RoamingTests.key(RoamingObjectKey.keyProtector(sealed.roamingID, epoch: sealed.epoch))
-                let protector = fake.object(at: place).flatMap { try? RoamingKeyProtector(json: $0) }
+                let protector = sent.taken.protectors[place].flatMap { try? RoamingKeyProtector(json: $0) }
                 for (index, keys) in devices.enumerated() where roster?.mac(ids[index]) != nil {
                     if (try? protector?.key(kid: keys.recipient.kid, key: keys.agreementKey)) != key {
                         problems.append("\(name(index)), in the roster, doesn't open \(what)")
                     }
                 }
-                watches.append((what, key, held(sender).last, Set(ids.filter { roster?.mac($0) == nil })))
+                watches.append(
+                    (what, key, Set(roster.map { [RosterName($0)] } ?? []), Set(ids.filter { roster?.mac($0) == nil })))
             }
         }
 
         func check() -> String? {
             if let problem = problems.first { return problem }
+            if log.last?.contains("no key epoch left") == true { return "a machine has no key epoch left" }
             for watch in watches {
                 for outsider in watch.outsiders.sorted() where obtained[outsider]?.contains(watch.key) == true {
                     let index = ids.firstIndex(of: outsider) ?? 0
@@ -529,13 +799,13 @@ extension RoamingModelTests {
                 let digest = String(key.split(separator: "/").last ?? "")
                 guard let data = fake.object(at: key), let sealed = try? SealedManifest(data, digest: digest),
                     let found = fake.object(
-                        at: root + RoamingObjectKey.keyProtector(sealed.roamingID, epoch: sealed.epoch))
+                        at: root + RoamingObjectKey.keyProtector(sealed.roamingID, epoch: sealed.epoch)),
+                    let protector = try? RoamingKeyProtector(json: found)
                 else { continue }
-                let protector = try? RoamingKeyProtector(json: found)
-                let accepted = (try? protector?.accept(in: chain, at: sealed.roamingID, epoch: sealed.epoch)) != nil
+                let accepted = (try? protector.accept(in: chain, at: sealed.roamingID, epoch: sealed.epoch)) != nil
                 for mac in members() {
                     let keys = devices[mac]
-                    guard accepted, (try? protector?.key(kid: keys.recipient.kid, key: keys.agreementKey)) != nil else {
+                    guard accepted, (try? protector.key(kid: keys.recipient.kid, key: keys.agreementKey)) != nil else {
                         return "\(name(mac)) doesn't open epoch \(sealed.epoch) of \(sealed.roamingID.prefix(8)), "
                             + "which a checkpoint went out in"
                     }
@@ -543,5 +813,24 @@ extension RoamingModelTests {
             }
             return nil
         }
+    }
+}
+
+extension RoamingTests.Mac {
+    // As its record has them, in the one store these tests give it.
+    var rosters: [Data] {
+        records.all.first?.rosters ?? []
+    }
+}
+
+private final class IDs: Sendable {
+    private let random: Mutex<RoamingModelTests.SeededRandom>
+
+    init(_ random: RoamingModelTests.SeededRandom) {
+        self.random = Mutex(random)
+    }
+
+    func next() -> String {
+        random.withLock { $0.bytes(RoamingIDs.size).hexText }
     }
 }

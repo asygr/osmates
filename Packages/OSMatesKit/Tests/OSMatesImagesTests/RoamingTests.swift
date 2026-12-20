@@ -15,7 +15,9 @@ import Testing
 
     // The S3 client over the fake buckets, with no URLSession: every URLSession request of a process takes one lock of
     // AppSSO's, so these tests' thousands held up every other test that downloads. S3ClientTests goes through one.
-    static let stores = S3RoamingStores(backoff: .zero) { request, bounds in
+    static let stores = S3RoamingStores(backoff: .zero) { try answer($0, within: $1) }
+
+    static func answer(_ request: URLRequest, within bounds: BoundedExchange) throws -> (Data, HTTPURLResponse) {
         try Task.checkCancellation()
         let (body, response) = try FakeS3.exchange(request)
         let bound = (200..<300).contains(response.statusCode) ? bounds.limit : bounds.errorLimit
@@ -41,7 +43,7 @@ import Testing
         init(
             _ name: String, edition: Entitlement = .pro(), build: String = "1.0.0", version: String = "1.0.0",
             keptCheckpoints: Int = 7, keys: FakeDeviceKeyStore = FakeDeviceKeyStore(),
-            bundles: (any RoamingBundles)? = nil,
+            bundles: (any RoamingBundles)? = nil, stores: S3RoamingStores = RoamingTests.stores,
             makeRoamingID: @escaping @Sendable () -> String = RoamingIDs.make
         ) {
             self.keys = keys
@@ -50,7 +52,7 @@ import Testing
             roaming = Roaming(
                 deviceKeys: keys, host: FakeHostIdentity(computerName: name), records: records,
                 credentials: credentials,
-                connector: RoamingTests.stores,
+                connector: stores,
                 editions: Editions.over(self.edition), build: build, version: version, audit: audit,
                 bundles: bundles ?? library, chunkCache: chunks,
                 settings: settings, clock: Self.dated(clock), awake: awake, libtpmsProfiles: ["default-v1"],
