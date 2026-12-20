@@ -1278,6 +1278,25 @@ import Testing
         #expect(Self.epochs(fake, roamingID) == [2])
     }
 
+    // Another request of Studio's changes the store's record while the join seals dev's epoch again: the join ends with
+    // the record as it is then, not its own copy from before.
+    @Test func aJoinEndsWithTheRecordAsItIsNow() async throws {
+        let forked = try await Self.forked()
+        let a = forked.a
+        let me = try a.me
+        let protector = RoamingTests.key(RoamingObjectKey.keyProtector(forked.devID, epoch: 2))
+        forked.fake.before("PUT", at: protector) {
+            var stores = a.records.all
+            stores[0].needsProbe = true
+            try? a.records.save(stores, device: me)
+        }
+
+        _ = try await a.join(recoveryKey: forked.secret)
+
+        #expect(a.records.all.first?.rejoin == nil)
+        #expect(a.records.all.first?.needsProbe == true)
+    }
+
     // Where a join that took a replacing chain stops: before its roster, with its roster landed and the answer lost,
     // and in the reseal, with dev's older epoch sealed again and the answer lost.
     enum RejoinStop: CaseIterable, Sendable {

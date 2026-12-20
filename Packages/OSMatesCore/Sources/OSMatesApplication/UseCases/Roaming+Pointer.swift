@@ -106,14 +106,13 @@ extension Roaming {
                         || (pointer.sequence == kept.sequence && signed.sha256 != kept.sha256)
                 {
                     try keep(context)
-                    note(
+                    try noteNow(
                         RoamingSecurityEvent(
                             store: context.store, kind: .pointerRollback,
                             roster: try context.session.chain().newest.number,
                             reason: "sequence \(pointer.sequence) after \(kept.sequence)", roamingID: context.roamingID,
                             sequence: pointer.sequence),
-                        once: "pointer \(context.roamingID) \(signed.sha256)", in: &context.session.state)
-                    try save(context.session.state)
+                        once: "pointer \(context.roamingID) \(signed.sha256)", in: &context.session)
                     return .rolledBack(pointer, signed, etag: etag)
                 }
                 let written = context.record.pointer?.sha256 == signed.sha256 && context.record.pointer?.written == true

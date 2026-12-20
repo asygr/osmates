@@ -149,17 +149,12 @@ extension Roaming {
             newest = (found.signer, found.manifest.sequence)
         }
         guard let newest else { return }
-        // On the record as it is now: a roster change may have saved it while the manifests were read.
-        if var state = try stores().first(where: { $0.name == context.store }) {
-            note(
-                RoamingSecurityEvent(
-                    store: context.store, kind: .pointerMissing, roster: chain.newest.number,
-                    reason: "checkpoint \(newest.sequence) of \(newest.signer) is above this Mac's",
-                    roamingID: context.roamingID, sequence: newest.sequence),
-                once: "lost \(context.roamingID) \(newest.sequence)", in: &state)
-            try save(state)
-            context.session.state = state
-        }
+        try noteNow(
+            RoamingSecurityEvent(
+                store: context.store, kind: .pointerMissing, roster: chain.newest.number,
+                reason: "checkpoint \(newest.sequence) of \(newest.signer) is above this Mac's",
+                roamingID: context.roamingID, sequence: newest.sequence),
+            once: "lost \(context.roamingID) \(newest.sequence)", in: &context.session)
         let mac = chain.newest.mac(newest.signer) == nil ? nil : macName(newest.signer, context)
         throw ServiceError.roaming(
             .pointerLost(store: context.store, machine: context.name, mac: mac, sequence: newest.sequence))
@@ -225,12 +220,11 @@ extension Roaming {
         }
         context.record.verifiesObjects = true
         try keep(context)
-        note(
+        try noteNow(
             RoamingSecurityEvent(
                 store: context.store, kind: .rollbackAnswered, roster: try context.session.chain().newest.number,
                 reason: "pointer \(rolled.sequence) replaced", roamingID: context.roamingID, sequence: answer.sequence),
-            in: &context.session.state)
-        try save(context.session.state)
+            in: &context.session)
     }
 
     // ADR-0260 point 9's steps, on the machine's Mac.
@@ -706,12 +700,11 @@ extension Roaming {
 
     private func noteForced(_ reason: String, in context: inout MachineContext) {
         let roster = (try? context.session.chain().newest.number) ?? 0
-        note(
+        try? noteNow(
             RoamingSecurityEvent(
                 store: context.store, kind: .forcedMove, roster: roster, reason: reason, roamingID: context.roamingID,
                 sequence: context.record.pointer?.sequence),
-            in: &context.session.state)
-        try? save(context.session.state)
+            in: &context.session)
     }
 
     // Step 2: the pointer names this Mac, and the move is kept until its state arrives.
@@ -752,13 +745,12 @@ extension Roaming {
                 unlanded = found.digest
                 continue
             }
-            note(
+            try noteNow(
                 RoamingSecurityEvent(
                     store: context.store, kind: .pointerRollback, roster: try context.session.chain().newest.number,
                     reason: "manifest \(found.manifest.sequence) above pointer \(pointer.sequence)",
                     roamingID: context.roamingID, sequence: pointer.sequence),
-                once: "manifest \(context.roamingID) \(found.digest)", in: &context.session.state)
-            try save(context.session.state)
+                once: "manifest \(context.roamingID) \(found.digest)", in: &context.session)
             throw ServiceError.roaming(
                 .rollbackRefused(
                     store: context.store, machine: context.name, held: found.manifest.sequence,

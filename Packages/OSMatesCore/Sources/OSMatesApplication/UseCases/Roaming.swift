@@ -272,12 +272,12 @@ public actor Roaming: RoamingService {
     // The probe's answer, saved on the record as it is now: a refresh while the probe ran may have saved rosters or
     // noted keys since this request read it.
     private func probed(_ name: String) throws -> RoamingStoreState {
-        guard var state = try stores().first(where: { $0.name == name }) else {
-            throw ServiceError.roaming(.unknownStore(name))
+        let build = build
+        let state = try changeRecord(name) { state in
+            state.probedBuild = build
+            state.needsProbe = false
         }
-        state.probedBuild = build
-        state.needsProbe = false
-        try save(state)
+        guard let state else { throw ServiceError.roaming(.unknownStore(name)) }
         return state
     }
 
@@ -1019,6 +1019,14 @@ public actor Roaming: RoamingService {
         return nil
     }
 
+    // An event noted on the store's record as it is now, which the session then takes: a request that ran meanwhile
+    // may have saved rosters or noted keys since this one read it.
+    func noteNow(_ event: RoamingSecurityEvent, once key: String? = nil, in session: inout Session) throws {
+        if let state = try changeRecord(session.state.name, { note(event, once: key, in: &$0) }) {
+            session.state = state
+        }
+    }
+
     // An event that lasts, such as a roster that doesn't verify, is recorded once until the store is as this Mac
     // verified it again; what this Mac did about it is recorded each time.
     func note(_ event: RoamingSecurityEvent, once key: String? = nil, in state: inout RoamingStoreState) {
@@ -1107,9 +1115,13 @@ public actor Roaming: RoamingService {
         // 2. The epochs only those chains accepted, sealed again for the new one, for the checkpoints sent in them.
         let replaced = try rejoin.replaced.map { try Session.chain(of: $0.rosters, store: session.state.name) }
         _ = try await reseal(&session, from: replaced, opener: session.opener(), fork: fork)
-        // 3. The record clears.
-        session.state.rejoin = nil
-        try save(session.state)
+        // 3. The record clears, as it is now: a second fork may have added a chain since.
+        let state = try changeRecord(session.state.name) { state in
+            if state.rejoin == rejoin {
+                state.rejoin = nil
+            }
+        }
+        session.state.rejoin = state?.rejoin
     }
 
     // MARK: - Sessions
@@ -1218,6 +1230,15 @@ public actor Roaming: RoamingService {
         try save(state)
     }
 
+    // A change to the store's record as it is now rather than to a session's copy, nil once the record is gone.
+    @discardableResult
+    func changeRecord(_ name: String, _ body: (inout RoamingStoreState) -> Void) throws -> RoamingStoreState? {
+        guard var state = try stores().first(where: { $0.name == name }) else { return nil }
+        body(&state)
+        try save(state)
+        return state
+    }
+
     // The store's own record; its machines' are `keep(machine:)`'s, which a session's copy never overwrites.
     func save(_ state: RoamingStoreState) throws {
         var recorded = try stores()
@@ -1276,9 +1297,7 @@ public actor Roaming: RoamingService {
             where status == 400 || status == 501
         {
             state.needsProbe = true
-            if try stores().contains(where: { $0.name == state.name }) {
-                try save(state)
-            }
+            try changeRecord(state.name) { $0.needsProbe = true }
             throw ServiceError.roaming(.storeRefused(store: name, status: status, code: code, reason: reason))
         }
     }
@@ -1292,7 +1311,7 @@ public actor Roaming: RoamingService {
             where status == 400 || status == 501
         {
             session.state.needsProbe = true
-            try save(session.state)
+            try changeRecord(session.state.name) { $0.needsProbe = true }
             throw ServiceError.roaming(.storeRefused(store: name, status: status, code: code, reason: reason))
         }
     }
