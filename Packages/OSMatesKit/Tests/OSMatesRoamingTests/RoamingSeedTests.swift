@@ -248,6 +248,26 @@ extension RoamingLibraryTests {
         return stopped
     }
 
+    // A Virtualization.framework machine that couldn't be stopped as it started runs until its worker ends (ADR-0078).
+    @Test func aCheckpointWhileTheWorkerStillEndsKeepsTheMark() async throws {
+        let a = await place("Studio")
+        _ = try await RoamingMachineTests.store(a.mac)
+        let machine = try await windows("win", on: a).id
+        _ = try await a.mac.enable("win")
+        await a.roaming.historiesEnded()
+        let mark = a.store.bundle(for: machine).roamingRun
+        try await run(a, machine, FakeMachineControl())
+        try await a.supervisor.report(.failed, detail: "No network", endsWorker: true, for: machine)
+
+        _ = try await a.mac.checkpoint("win")
+        await a.roaming.historiesEnded()
+        #expect(FileManager.default.fileExists(atPath: mark.path))
+
+        a.launcher.exit(FakeWorkerLauncher.firstWorker)
+        _ = try await a.mac.checkpoint("win")
+        #expect(!FileManager.default.fileExists(atPath: mark.path))
+    }
+
     private func addSecondDisk(to machine: VirtualMachineID, on place: Place) async throws {
         let bundle = place.store.bundle(for: machine)
         try FileManager.default.copyItem(at: bundle.rootDisk, to: bundle.dataDisk(2))

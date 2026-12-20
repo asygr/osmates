@@ -34,7 +34,8 @@ extension VirtualMachineSupervisor {
 
     // A running machine's disks are taken as a clone of it takes them (ADR-0033 point 2). The bundle may be parked
     // while `roam enable` sends its first checkpoint. `stopped` hears, with the run count read in the same step,
-    // whether nothing runs or changes the disks as the snapshot is taken.
+    // whether nothing runs or changes the disks as the snapshot is taken; a machine whose worker ends with it may run on
+    // after its last state (ADR-0078).
     func takeCheckpoint(of id: VirtualMachineID, sequence: UInt64, stopped: @Sendable (Bool) -> Void) async throws
         -> (machine: MachineConfiguration, snapshot: SnapshotRecord)
     {
@@ -49,7 +50,7 @@ extension VirtualMachineSupervisor {
         try await library.checkRoom(.snapshot, for: machine)
         let suspended = await isSuspended(machine)
         try refuseWhileBusy(id, name: machine.name)
-        stopped(!isRoamingActive(id) && !suspended)
+        stopped(!isRoamingActive(id) && !suspended && records[id]?.endingWorker == nil)
         let snapshot = try await snapshot(
             of: machine, origin: .checkpoint(sequence: sequence), named: nil, includingMemory: false)
         return (machine, snapshot)

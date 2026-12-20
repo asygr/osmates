@@ -914,7 +914,8 @@ date: 2026-12-17
       - The mark is on permanent storage before anything that changes the disks: a start, a revert, a disk growth, and
         a received checkpoint put in their place. Where it can't be written, they are refused.
       - It is there before the index of a checkpoint of a machine that isn't stopped: one that runs, also when `roam
-        enable` found it running, or is suspended.
+        enable` found it running, is suspended, or whose worker still ends with it
+        ([ADR-0078](0078-network-start-and-readiness.md)).
       - It goes last: the disks are synced with `F_FULLFSYNC`, then the index is written, then the mark goes. A start,
         revert or growth noted since the checkpoint's snapshot keeps it, and one noted while it goes writes it again
         before it begins.
