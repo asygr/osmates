@@ -23,14 +23,16 @@ run() {
 
 case ${1:-} in
 unit)
-    # Both runs go before either fails. Started all at once on CI's 3 cores, the tests of these two targets queue
-    # behind each other past the bounds of their waits (testing.md).
+    # All three runs go before one fails. Started all at once on CI's 3 cores, the tests of these three targets queue
+    # behind each other past the bounds of their waits, or past their time limits (testing.md).
     failed=0
-    run 1200 unit --package-path "$package" --skip-build --skip OSMatesApplicationTests --skip OSMatesHypervisorTests \
-        --skip FuzzTests --skip RepositoryChecks || failed=$?
+    run 900 unit --package-path "$package" --skip-build --skip OSMatesApplicationTests --skip OSMatesHypervisorTests \
+        --skip OSMatesRoamingTests --skip FuzzTests --skip RepositoryChecks || failed=$?
     export SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=24
     run 480 application-hypervisor --package-path "$package" --skip-build \
         --filter 'OSMatesApplicationTests|OSMatesHypervisorTests' --skip FuzzTests || failed=$?
+    export SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=3
+    run 300 roaming --package-path "$package" --skip-build --filter OSMatesRoamingTests || failed=$?
     exit "$failed"
     ;;
 repository)

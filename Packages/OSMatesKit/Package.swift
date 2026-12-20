@@ -187,6 +187,8 @@ let package = Package(
                 .product(name: "SwiftASN1", package: "swift-asn1"),
             ],
             resources: [.copy("Fixtures")]),
+        // Apart from the image suites, whose waits its work would starve on CI's 3 cores (testing.md).
+        .testTarget(name: "OSMatesRoamingTests", dependencies: [core, "OSMatesImages", "OSMatesTesting"]),
         .testTarget(
             name: "OSMatesHypervisorTests",
             dependencies: [
