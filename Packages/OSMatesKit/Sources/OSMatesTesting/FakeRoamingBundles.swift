@@ -336,12 +336,17 @@ public final class FakeRoamingBundles: RoamingBundles {
 
 public final class FakeRoamingSettings: RoamingSettings {
     private let state = Mutex((atShutdown: true, kept: 7, storeOffer: StoreRecoveryOffer?.none))
+    // Counted before the answer goes back, so a test knows a shutdown was looked at.
+    public let shutdownReads = CountWatch()
 
     public init(keptCheckpoints: Int = 7) {
         state.withLock { $0.kept = keptCheckpoints }
     }
 
-    public var checkpointsAtShutdown: Bool { state.withLock { $0.atShutdown } }
+    public var checkpointsAtShutdown: Bool {
+        defer { shutdownReads.add() }
+        return state.withLock { $0.atShutdown }
+    }
 
     public func setCheckpointsAtShutdown(_ on: Bool) {
         state.withLock { $0.atShutdown = on }

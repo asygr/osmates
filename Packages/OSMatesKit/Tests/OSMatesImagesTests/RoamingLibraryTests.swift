@@ -111,18 +111,11 @@ import Testing
         await RoamingMachineTests.problem(body)
     }
 
-    static func eventually(_ condition: () -> Bool) async throws {
-        for _ in 0..<500 where !condition() {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        #expect(condition())
-    }
-
     // Roaming's gate, with a start held after it noted its run until `release`, where the start's awaits before its
     // record can leave it.
     final class HeldStart: RoamingRuns {
         let roaming: Roaming
-        let reached = Mutex(false)
+        let reached = CountWatch()
         private let released: AsyncStream<Void>
         private let releasing: AsyncStream<Void>.Continuation
 
@@ -141,7 +134,7 @@ import Testing
 
         func noteRun(of machine: MachineConfiguration) async throws {
             try await roaming.noteRun(of: machine)
-            reached.withLock { $0 = true }
+            reached.add()
             for await _ in released {}
         }
 
@@ -155,7 +148,7 @@ import Testing
         let held = HeldStart(place.roaming)
         await place.supervisor.followRoaming(with: held)
         let start = Task { try await place.supervisor.startMachine(named: name) }
-        try await Self.eventually { held.reached.withLock { $0 } }
+        #expect(await held.reached.until { $0 > 0 })
         return (held, start)
     }
 
@@ -262,12 +255,17 @@ import Testing
         let ended = Mutex(false)
 
         let park = Task {
-            defer { ended.withLock { $0 = true } }
+            // Counted as an answer, so the wait below looks again once the park ends.
+            defer {
+                ended.withLock { $0 = true }
+                fake.answers.add()
+            }
             return try await a.mac.park("win")
         }
-        try await Self.eventually {
-            ended.withLock { $0 } || (try? RoamingMachineTests.pointer(fake, roamingID).sequence) == 3
-        }
+        #expect(
+            await fake.answers.until { _ in
+                ended.withLock { $0 } || (try? RoamingMachineTests.pointer(fake, roamingID).sequence) == 3
+            })
         held.release()
 
         _ = try await start.value
@@ -333,12 +331,13 @@ import Testing
         state(.running, nil, 3)
         state(.stopped, nil, 4)
 
-        try await Self.eventually { (try? RoamingMachineTests.pointer(fake, roamingID).sequence) == 2 }
+        #expect(await fake.answers.until { _ in (try? RoamingMachineTests.pointer(fake, roamingID).sequence) == 2 })
         #expect(try await a.library.snapshots(of: try await a.machine("win")).count == 2)
         a.mac.settings.setCheckpointsAtShutdown(false)
         state(.running, nil, 5)
         state(.stopped, nil, 6)
-        try await Task.sleep(for: .milliseconds(200))
+        // Its look at the setting, off, decides that no checkpoint starts.
+        #expect(await a.mac.settings.shutdownReads.until { $0 == 2 })
         #expect(try RoamingMachineTests.pointer(fake, roamingID).sequence == 2)
     }
 

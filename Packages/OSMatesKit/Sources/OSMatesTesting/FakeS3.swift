@@ -116,6 +116,8 @@ public final class FakeS3: Sendable {
     }
 
     static let served = Mutex<[String: FakeS3]>([:])
+    // Counts each answer once it is made, for a test that waits until the bucket holds something.
+    public let answers = CountWatch()
 
     // A request to a fake bucket's host and its answer, as URLSession gives them. A host no fake bucket serves isn't
     // found.
@@ -126,6 +128,7 @@ public final class FakeS3: Sendable {
         let answer = bucket.respond(
             method: request.httpMethod ?? "GET", url: url, headers: request.allHTTPHeaderFields ?? [:],
             body: request.httpBody ?? Data())
+        bucket.answers.add()
         switch answer {
         case .lost:
             throw URLError(.timedOut)
