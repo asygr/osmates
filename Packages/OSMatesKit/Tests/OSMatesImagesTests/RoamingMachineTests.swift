@@ -800,6 +800,29 @@ import Testing
         #expect(fake.keys.contains { $0.hasSuffix("/pointer.json") }, "the machine stays in the store")
     }
 
+    // A checkpoint of a machine in another store ends while the store's removal looks for its machines here.
+    @Test func aStoresRemovalKeepsWhatAnotherRequestSavedMeanwhile() async throws {
+        let a = Mac("Studio")
+        _ = try await Self.store(a)
+        let id = Self.linux("box", on: a, chunks: [1])
+        let roamingID = try await a.enable("box").roamingID
+        await a.roaming.historiesEnded()
+        a.library.remove(id)
+        let me = try a.me
+        var other = try #require(a.records.all.first)
+        other.name = "work"
+        let before = other
+        other.machines[0].highest += 1
+        let after = other
+        try a.records.save(a.records.all + [before], device: me)
+        a.library.beforeLookup { try? a.records.save(a.records.all.filter { $0.name == "home" } + [after], device: me) }
+        #expect(a.record(roamingID) != nil)
+
+        _ = try await a.roaming.roaming(.removeStore("home"))
+
+        #expect(a.records.all == [after])
+    }
+
     // A Mac that joins again with the store's recovery key after a replaced roster takes the store's rosters, and goes
     // on with the machines it has (ADR-0260 point 7).
     @Test func aMacThatJoinsAgainAfterAReplacedRosterKeepsItsMachines() async throws {
@@ -1402,6 +1425,49 @@ import Testing
         #expect(Self.epochs(fake, roamingID) == [2])
     }
 
+    // The answer to the roster with which Studio lets Book in comes late. Air removed Mini meanwhile, and Studio's
+    // checkpoint read its roster: the late answer takes back neither the record's rosters nor the send's, so Mini reads
+    // nothing of the checkpoint.
+    @Test func anAnswerThatComesLateTakesNoRosterBack() async throws {
+        let (landed, choosing, saved) = (CountWatch(), CountWatch(), CountWatch())
+        let late = S3RoamingStores(backoff: .zero) { request, bounds in
+            let answer = Result { try RoamingTests.answer(request, within: bounds) }
+            let (path, query) = (request.url?.path ?? "", request.url?.query ?? "")
+            if request.httpMethod == "PUT", path.hasSuffix("/rosters/4.json") {
+                landed.add()
+                _ = await choosing.until { $0 > 0 }
+            } else if landed.count > 0, path.hasSuffix("/keys/2.json") {
+                // The checkpoint read the rosters and lists the epochs it chooses from.
+                choosing.add()
+                _ = await saved.until { $0 > 0 }
+            } else if query.contains("delimiter=") {
+                // The approval saved what it made, and lists the machines whose keys it seals again.
+                saved.add(choosing.count)
+            }
+            return try answer.get()
+        }
+        let (a, b, c, d) = (Mac("Studio", stores: late), Mac("Air"), Mac("Mini"), Mac("Book"))
+        let fake = try await Self.store(a, b, c)
+        let id = Self.linux("box", on: a, chunks: [1])
+        let roamingID = try await a.enable("box").roamingID
+        await a.roaming.historiesEnded()
+        #expect(a.library.machine(id)?.index?.epoch == 2)
+        _ = try await d.add(fake)
+        _ = try await d.join()
+        a.library.change(id) { $0.disks["disk.img"] = Self.disk([2]) }
+
+        let approval = Task { try await a.approve(d) }
+        let approved = await landed.until { $0 > 0 }
+        #expect(approved)
+        #expect(try await b.remove(c).roster == 5)
+        _ = try await a.checkpoint("box")
+        _ = try await approval.value
+
+        #expect(a.records.all.first?.rosters.count == 5)
+        #expect(a.library.machine(id)?.index?.epoch == 3)
+        #expect(throws: (any Error).self) { try Self.storeKey(fake, roamingID, epoch: 3, openedBy: c) }
+    }
+
     // Studio's checkpoint of box began before the store's rosters were replaced, and its join ended while the checkpoint
     // read box's key protectors. The checkpoint finds the fork and stops, and the record keeps the chain the join took
     // (ADR-0260 point 7).
@@ -1453,6 +1519,34 @@ import Testing
 
         #expect(a.records.all.first?.rejoin == nil)
         #expect(a.records.all.first?.needsProbe == true)
+    }
+
+    // A machine's request of Studio's reads another roster of the chain its join replaces: the join leaves the record as
+    // it is, for the next one to take.
+    @Test func aJoinReplacesNoRosterItDidntRead() async throws {
+        let forked = try await Self.forked()
+        let a = forked.a
+        let held = try #require(a.records.all.first?.rosters)
+        let next = try RosterChain(bytes: held).newest
+        let read = try Roster.sign(
+            Roster.Content(
+                store: next.store, number: next.number + 1, previous: next.sha256, recovery: next.recovery,
+                macs: next.macs, names: [:]),
+            by: [a.device.signingKey])
+        let me = try a.me
+        // The last roster the join reads, after which it lists them.
+        forked.fake.before("GET", at: RoamingTests.key("rosters/3.json")) {
+            forked.fake.before("GET", at: RoamingTests.key("rosters/4.json")) {
+                var stores = a.records.all
+                stores[0].rosters.append(read.bytes)
+                try? a.records.save(stores, device: me)
+            }
+        }
+
+        await #expect(throws: ServiceError.self) { try await a.join(recoveryKey: forked.secret) }
+
+        #expect(a.records.all.first?.rosters == held + [read.bytes])
+        #expect(a.records.all.first?.rejoin == nil)
     }
 
     // Where a join that took a replacing chain stops: before its roster, with its roster landed and the answer lost,

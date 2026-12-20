@@ -302,6 +302,29 @@ import Testing
         #expect(try resealed.key(kid: keys.recipient.kid, key: keys.agreementKey) == protector.key)
     }
 
+    // Another request of Laptop's reads its approval before the answer to its own request comes.
+    @Test func aRequestAnsweredMeanwhileIsNoLongerAsked() async throws {
+        let fake = FakeS3()
+        let (first, second) = (Mac("Studio"), Mac("Laptop"))
+        _ = try await Self.made(fake, by: first)
+        try await Self.joined(second, fake, approvedBy: first)
+        let approved = try #require(second.records.all.first)
+        let me = try second.device.deviceID.hexText
+        var before = approved
+        before.rosters.removeLast()
+        try second.records.save([before], device: me)
+        let two = try #require(fake.object(at: Self.key("rosters/2.json")))
+        fake.delete(at: Self.key("rosters/2.json"))
+        fake.before("PUT", at: Self.key(RoamingObjectKey.request(me))) {
+            fake.put(two, at: Self.key("rosters/2.json"))
+            try? second.records.save([approved], device: me)
+        }
+
+        _ = try await second.join()
+
+        #expect(second.records.all == [approved] && !approved.requested)
+    }
+
     @Test func aMacWithTheRecoveryKeyJoinsAlone() async throws {
         let fake = FakeS3()
         let first = Mac("Studio")

@@ -51,6 +51,7 @@ public final class FakeRoamingBundles: RoamingBundles {
         var seedReads = 0
         var failReceiveAfterWrites: Int?
         var storeRecoveries: [RecoveryRecipient] = []
+        var lookup: (@Sendable () -> Void)?
     }
 
     let state = Mutex(State())
@@ -99,8 +100,17 @@ public final class FakeRoamingBundles: RoamingBundles {
         return Self.bundle(machine)
     }
 
+    // Run once, before the next look for a roaming machine's bundle: what another request does meanwhile.
+    public func beforeLookup(run: @escaping @Sendable () -> Void) {
+        state.withLock { $0.lookup = run }
+    }
+
     public func machine(roamingID: String) async -> RoamingBundle? {
-        state.withLock { $0.machines.values.first { $0.configuration.roaming?.roamingID == roamingID } }.map(
+        state.withLock { state in
+            defer { state.lookup = nil }
+            return state.lookup
+        }?()
+        return state.withLock { $0.machines.values.first { $0.configuration.roaming?.roamingID == roamingID } }.map(
             Self.bundle)
     }
 

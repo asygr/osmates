@@ -304,8 +304,7 @@ public actor Roaming: RoamingService {
     }
 
     private func removeStore(_ name: String) async throws -> RoamingReply {
-        var recorded = try stores()
-        guard let state = recorded.first(where: { $0.name == name }) else {
+        guard let state = try stores().first(where: { $0.name == name }) else {
             throw ServiceError.roaming(.unknownStore(name))
         }
         try await editions.require(.machineRoaming, .remove)
@@ -327,6 +326,7 @@ public actor Roaming: RoamingService {
                 "Park or disable \(here.sorted().joined(separator: ", ")) before removing \(name) from this Mac.")
         }
         try credentials.removeCredential(store: name)
+        var recorded = try stores()
         for machine in recorded.first(where: { $0.name == name })?.machines ?? [] {
             try? chunkCache?.discardAll(of: machine.roamingID)
         }
@@ -582,8 +582,7 @@ public actor Roaming: RoamingService {
                     store: newest.store, number: newest.number + 1, previous: newest.sha256, recovery: newest.recovery,
                     macs: macs, names: names, endsEpochs: ends)
             }
-            session.state.requested = false
-            try save(session.state)
+            try keepRequested(false, in: &session)
             try? await session.store.delete(RoamingObjectKey.request(me.device))
             try await finishRejoin(&session)
             let resealing = try await reseal(&session, from: [previous], opener: opener)
@@ -600,14 +599,25 @@ public actor Roaming: RoamingService {
         }
         let request = try RoamingJoinRequest.make(session.keys, name: macName, roster: chain.newest)
         try await ask(request, in: &session)
-        session.state.requested = true
-        try save(session.state)
+        try keepRequested(true, in: &session)
         return .requested(
             store: name,
             thisMac: RoamingDevice(
                 device: request.mac.device, name: macName, fingerprint: try session.fingerprint(of: request.mac),
                 keyKind: request.mac.keyKind),
             storeFingerprint: chain.fingerprint)
+    }
+
+    // A machine's request may have read the approval before the answer to this one came.
+    private func keepRequested(_ requested: Bool, in session: inout Session) throws {
+        let (name, me) = (session.state.name, session.keys.deviceID.hexText)
+        let state = try changeRecord(name) { state in
+            let isIn = (try? chains.chain(of: state.rosters, store: name))?.newest.mac(me) != nil
+            state.requested = requested && !isIn
+        }
+        if let state {
+            session.state = state
+        }
     }
 
     // The place is this Mac's alone: anything there but its own request, which may be sealed for an earlier roster, is
@@ -658,10 +668,18 @@ public actor Roaming: RoamingService {
                 throw ServiceError.roaming(.rosterReadmits(store: name, number: each.number))
             }
         }
-        session.state.rejoin = RoamingRejoin(replaced: replaced)
-        session.state.rosters = chain.rosters.map(\.bytes)
-        session.state.noted = []
-        try save(session.state)
+        // A machine's request may have read another roster of the chain this one replaces.
+        let taken = try changeRecord(name) { state in
+            guard state.rosters == session.state.rosters else { return }
+            state.rejoin = RoamingRejoin(replaced: replaced)
+            state.rosters = chain.rosters.map(\.bytes)
+            state.noted = []
+        }
+        guard let taken, taken.rosters == chain.rosters.map(\.bytes) else {
+            throw ServiceError.roaming(
+                .storeUnavailable(store: name, reason: "this Mac read other rosters as it joined"))
+        }
+        session.state = taken
     }
 
     // A Mac `held` removed from `number` on is back in the newest roster of `chain`, whatever its device ID: it names
@@ -758,7 +776,15 @@ public actor Roaming: RoamingService {
             guard landed else { continue }
             try chain.append(roster)
             session.state.rosters = chain.rosters.map(\.bytes)
-            try save(session.state)
+            // A request that ran until the answer came may have kept later rosters, or the chain a join took.
+            let rosters = session.state.rosters
+            if let state = try changeRecord(name, { if rosters.starts(with: $0.rosters) { $0.rosters = rosters } }) {
+                session.state = state
+            }
+            guard session.state.rosters.starts(with: rosters) else {
+                throw ServiceError.roaming(
+                    .storeUnavailable(store: name, reason: "a join replaced its rosters meanwhile"))
+            }
             return roster
         }
         throw ServiceError.roaming(.storeUnavailable(store: name, reason: "other Macs kept changing its roster"))
