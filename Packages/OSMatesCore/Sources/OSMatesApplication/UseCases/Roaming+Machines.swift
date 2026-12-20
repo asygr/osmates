@@ -280,27 +280,19 @@ extension Roaming {
     private func currentEpoch(_ bundle: RoamingBundle, in context: inout MachineContext) async throws -> (
         UInt64, MachineKey
     ) {
-        let local = try await library.machineKeys(of: bundle.id)
-        let localTop = local.epochs.keys.max() ?? 0
         var followed = false
         for _ in 1...Self.attempts {
-            var found = try await storeEpochs(context)
+            let local = try await library.machineKeys(of: bundle.id)
+            let localTop = local.epochs.keys.max() ?? 0
+            let rosters = context.session.state.rosters
+            let found = try await storeEpochs(context)
+            let chain = try context.session.chain()
             // One sealed for a roster past the newest has the rosters read again first, as `putKeyProtector` does.
-            let held = try context.session.chain().newest.number
-            if !followed, found.contains(where: { ($0.protector?.roster ?? 0) > held }) {
+            if !followed, found.contains(where: { ($0.protector?.roster ?? 0) > chain.newest.number }) {
                 followed = true
                 try await refreshAsMember(&context.session)
-                found = try await storeEpochs(context)
             }
-            // A removal or an approval this Mac made since the send began counts for it too.
-            if let rosters = try stores().first(where: { $0.name == context.store })?.rosters,
-                rosters != context.session.state.rosters
-            {
-                context.session.state.rosters = rosters
-                _ = try context.session.member()
-                continue
-            }
-            let chain = try context.session.chain()
+            if try holdsOthers(than: rosters, in: &context) { continue }
             // Anything else at a key protector's place is whatever someone with the store's credential put there.
             let newest = found.first { $0.accepted != nil || $0.isNewer }
             if newest?.isNewer == true {
@@ -320,6 +312,7 @@ extension Roaming {
                 if local.epochs[current.epoch] == nil {
                     try await seal(local, adding: (current.epoch, key), bundle: bundle, chain: chain)
                 }
+                if try holdsOthers(than: rosters, in: &context) { continue }
                 return (current.epoch, machineKey)
             }
             let top = max(localTop, newest?.epoch ?? 0)
@@ -336,10 +329,23 @@ extension Roaming {
                 let madeKey = MachineKey(made)
             else { continue }
             try await seal(local, adding: (top + 1, made), bundle: bundle, chain: chain)
+            if try holdsOthers(than: rosters, in: &context) { continue }
             return (top + 1, madeKey)
         }
         throw ServiceError.roaming(
             .storeUnavailable(store: context.store, reason: "\(context.name)'s key epochs kept changing"))
+    }
+
+    // Whether this Mac holds other rosters than the ones a send chose by, which the session then has: it read one since,
+    // or made one, a removal or an approval.
+    private func holdsOthers(than rosters: [Data], in context: inout MachineContext) throws -> Bool {
+        if let kept = try stores().first(where: { $0.name == context.store })?.rosters,
+            !context.session.state.rosters.starts(with: kept)
+        {
+            context.session.state.rosters = kept
+            _ = try context.session.member()
+        }
+        return context.session.state.rosters != rosters
     }
 
     // False when the key protector changed since it was read.

@@ -1468,6 +1468,47 @@ import Testing
         #expect(throws: (any Error).self) { try Self.storeKey(fake, roamingID, epoch: 3, openedBy: c) }
     }
 
+    // Studio sends box in a new epoch. At its number is an object of Mini's for a roster past the newest, so Studio
+    // reads the rosters again and finds Air's removal of Mini: the key protector it had made names Mini, and the send
+    // takes another.
+    @Test func anEpochMadeForTheRosterBeforeTheOneJustReadIsNotTaken() async throws {
+        let (a, b, c, d) = (Mac("Studio"), Mac("Air"), Mac("Mini"), Mac("Book"))
+        let fake = try await Self.store(a, b, c, d)
+        let id = Self.linux("box", on: a, chunks: [1])
+        let roamingID = try await a.enable("box").roamingID
+        await a.roaming.historiesEnded()
+        _ = try await a.remove(d)
+        let before = Self.contents(fake)
+        _ = try await b.remove(c)
+        let six = RoamingTests.key("rosters/6.json")
+        let removal = try #require(fake.object(at: six))
+        Self.restore(before, in: fake)
+        var far = try RoamingTests.chain(fake)
+        for _ in 0..<2 {
+            let newest = far.newest
+            try far.append(
+                Roster.sign(
+                    Roster.Content(
+                        store: newest.store, number: newest.number + 1, previous: newest.sha256,
+                        recovery: newest.recovery, macs: newest.macs, names: [:]),
+                    by: [c.device.signingKey]))
+        }
+        let planted = try RoamingKeyProtector.seal(
+            MachineKey.make(), roamingID: roamingID, epoch: 3, began: 7, for: far.newest,
+            signedBy: RoamingSigner(c.device))
+        let three = RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: 3))
+        fake.before("PUT", at: three) {
+            fake.put(removal, at: six)
+            fake.put(planted.bytes, at: three)
+        }
+        a.library.change(id) { $0.disks["disk.img"] = Self.disk([2]) }
+
+        _ = try await a.checkpoint("box")
+
+        #expect(a.library.machine(id)?.index?.epoch == 4)
+        #expect(throws: (any Error).self) { try Self.storeKey(fake, roamingID, epoch: 4, openedBy: c) }
+    }
+
     // Studio's checkpoint of box began before the store's rosters were replaced, and its join ended while the checkpoint
     // read box's key protectors. The checkpoint finds the fork and stops, and the record keeps the chain the join took
     // (ADR-0260 point 7).
@@ -1842,24 +1883,30 @@ import Testing
         #expect(a.library.machine(id)?.recipients == [try a.device.recipient.kid, recovery])
     }
 
-    // Studio removes Air while its own checkpoint reads box's key protectors: the checkpoint takes an epoch that Air
-    // doesn't open, since Studio holds the roster without it by then (ADR-0260 point 15).
-    @Test func aCheckpointTakesNoEpochOfAMacThisOneRemovedMeanwhile() async throws {
-        let a = Mac("Studio")
-        let b = Mac("Air")
+    // Studio removes Air while its own checkpoint reads box's key protectors, or seals box's epoch again for Mini, whose
+    // approval stopped before it did: the checkpoint takes an epoch that Air doesn't open, since Studio holds the roster
+    // without it by then (ADR-0260 point 15).
+    @Test(arguments: ["GET", "PUT"])
+    func aCheckpointTakesNoEpochOfAMacThisOneRemovedMeanwhile(before method: String) async throws {
+        let (a, b) = (Mac("Studio"), Mac("Air"))
         let fake = try await Self.store(a, b)
         let id = Self.linux("box", on: a, chunks: [1])
         let roamingID = try await a.enable("box").roamingID
         await a.roaming.historiesEnded()
+        let protector = RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: 2))
+        let sealed = try #require(fake.object(at: protector))
+        try await RoamingTests.joined(Mac("Mini"), fake, approvedBy: b)
+        fake.put(sealed, at: protector)
+        _ = try await a.devices()
         let me = try a.me
         let before = a.records.all
         _ = try await a.remove(b)
         let removed = a.records.all
-        let key = RoamingTests.key(RoamingObjectKey.roster(3))
+        let key = RoamingTests.key(RoamingObjectKey.roster(4))
         let roster = try #require(fake.object(at: key))
         fake.delete(at: key)
         try a.records.save(before, device: me)
-        fake.before("GET", at: RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: 2))) {
+        fake.before(method, at: protector) {
             fake.put(roster, at: key)
             try? a.records.save(removed, device: me)
         }
