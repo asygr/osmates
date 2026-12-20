@@ -2031,6 +2031,7 @@ extension VirtualMachineToolbox {
             case .parked: "parked in the store and here"
             case .fork: "\(other) took it, and this copy is a fork that doesn't start"
             case .moving: "moving here"
+            case .enabling: "its first checkpoint hasn't ended"
             case .missing: "the store holds no pointer for it"
             case nil: roaming.mac.map { "the Mac \($0) has it" } ?? "parked here"
             }

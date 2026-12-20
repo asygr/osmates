@@ -99,10 +99,8 @@ public struct RoamingMachineState: Codable, Hashable, Sendable {
     public var highest: UInt64
     public var manifestSequence: UInt64
     public var unresolved: [Unresolved]
-    // A move whose pointer names this Mac and whose state hasn't arrived: its manifest.
-    public var moving: String?
-    // A `roam enable` of this Mac's that hasn't ended, whose bundle waits parked: only this Mac enables it again or
-    // disables it.
+    // A `roam enable` of this Mac's that hasn't ended. It ends with the pointer write of anything else here, a move
+    // here included, whose disks aren't the ones it sent.
     public var enabling: Bool
     // After a rollback was answered, the next checkpoint heads every object its manifest names (ADR-0260 point 6).
     public var verifiesObjects: Bool
@@ -112,18 +110,57 @@ public struct RoamingMachineState: Codable, Hashable, Sendable {
 
     public init(
         roamingID: String, pointer: Pointer? = nil, highest: UInt64 = 0, manifestSequence: UInt64 = 0,
-        unresolved: [Unresolved] = [], moving: String? = nil, enabling: Bool = false, verifiesObjects: Bool = false,
-        forcedWrite: Date? = nil
+        unresolved: [Unresolved] = [], enabling: Bool = false, verifiesObjects: Bool = false, forcedWrite: Date? = nil
     ) {
         self.roamingID = roamingID
         self.pointer = pointer
         self.highest = highest
         self.manifestSequence = manifestSequence
         self.unresolved = unresolved
-        self.moving = moving
         self.enabling = enabling
         self.verifiesObjects = verifiesObjects
         self.forcedWrite = forcedWrite
+    }
+}
+
+// Whether the disks of a machine's bundle here are its current ones, by the bundle's `roaming` and this Mac's record
+// alone (ADR-0260 point 12, whose table says what each request does in each).
+public enum RoamingStanding: String, Hashable, Sendable, CaseIterable {
+    // The machine's Mac: the bundle names it, and so does its own last pointer write.
+    case here
+    // The machine's disks, which wait parked for a `roam enable` that hasn't ended.
+    case enabling
+    // A park whose pointer landed and that hasn't ended here: the bundle still names this Mac.
+    case parking
+    // The pointer names this Mac and the disks here, if any, aren't known to be its checkpoint's: a move here that
+    // hasn't ended, or a bundle and a record that a backup put back.
+    case arriving
+    // Old disks or none, which the next move here starts from: after a park, and for a copy that a backup or
+    // Migration Assistant brought.
+    case parked
+    // The bundle names this Mac, and the pointer went on without it.
+    case fork
+
+    public init(_ roaming: MachineRoaming?, record: RoamingMachineState?, me: String) {
+        let pointer = record?.pointer
+        let isMine = pointer?.mac == me
+        let isWritten = pointer?.written == true
+        let takes = record?.unresolved.contains { $0.kind == .moveHere || $0.kind == .forcedMove } == true
+        if roaming?.mac == me {
+            if pointer == nil {
+                self = .parked
+            } else if isMine {
+                self = isWritten ? .here : .arriving
+            } else {
+                self = pointer?.mac == nil && isWritten ? .parking : .fork
+            }
+        } else if takes {
+            self = .arriving
+        } else if roaming != nil, record?.enabling == true, pointer == nil || isMine && isWritten {
+            self = .enabling
+        } else {
+            self = isMine ? .arriving : .parked
+        }
     }
 }
 
@@ -139,8 +176,26 @@ public struct RoamingMachineStatus: Codable, Hashable, Sendable {
         case fork
         // A move to this Mac whose state hasn't arrived.
         case moving
+        // A `roam enable` here that hasn't ended.
+        case enabling
         // The store holds no pointer for it.
         case missing
+
+        // Where the machine is, as this Mac last read or wrote its pointer.
+        public init(_ standing: RoamingStanding, pointer: RoamingMachineState.Pointer?) {
+            switch standing {
+            case .here: self = .thisMac
+            case .enabling: self = .enabling
+            case .parking: self = .parked
+            case .arriving: self = .moving
+            case .parked, .fork:
+                guard let pointer else {
+                    self = .missing
+                    return
+                }
+                self = pointer.mac == nil ? .parked : standing == .fork ? .fork : .anotherMac
+            }
+        }
     }
 
     public var store: String
@@ -191,6 +246,7 @@ public struct RoamingMachineStatus: Codable, Hashable, Sendable {
             case .parked: "\(name): parked\(checkpoint), in \(store)."
             case .fork: "\(name): a fork here, as \(other) took the machine\(checkpoint), in \(store)."
             case .moving: "\(name): moving here\(checkpoint), from \(store)."
+            case .enabling: "\(name): its first checkpoint to \(store) hasn't ended."
             case .missing: "\(name): no pointer in \(store)."
             }
         let ahead = prefetched.map {

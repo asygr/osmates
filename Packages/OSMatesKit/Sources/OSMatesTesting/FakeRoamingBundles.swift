@@ -50,6 +50,7 @@ public final class FakeRoamingBundles: RoamingBundles {
         var chunksWritten = 0
         var seedReads = 0
         var failReceiveAfterWrites: Int?
+        var failsPark = false
         var storeRecoveries: [RecoveryRecipient] = []
         var lookup: (@Sendable () -> Void)?
     }
@@ -91,6 +92,11 @@ public final class FakeRoamingBundles: RoamingBundles {
     // A reception whose volume fills after this many chunk writes.
     public func failReceive(afterWrites count: Int?) {
         state.withLock { $0.failReceiveAfterWrites = count }
+    }
+
+    // The next park stops once its pointer is written.
+    public func failPark() {
+        state.withLock { $0.failsPark = true }
     }
 
     public func machine(named name: String) async throws -> RoamingBundle {
@@ -177,6 +183,11 @@ public final class FakeRoamingBundles: RoamingBundles {
     }
 
     public func park(_ machine: VirtualMachineID, roaming: MachineRoaming) async throws {
+        let fails = state.withLock { state in
+            defer { state.failsPark = false }
+            return state.failsPark
+        }
+        if fails { throw ServiceError.storageFailed("osmatesd stopped") }
         try changing(machine) { machine in
             machine.files[RoamingFileName.tpmState] = nil
             machine.keys = nil

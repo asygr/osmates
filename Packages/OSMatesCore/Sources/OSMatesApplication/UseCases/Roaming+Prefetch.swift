@@ -11,9 +11,9 @@ extension Roaming {
         try await editions.require(.machineRoaming, .add)
         guard chunkCache != nil else { throw Self.noMachines }
         var (context, bundle) = try await find(name)
-        // A fork's bundle names this Mac too, and prefetches before it moves back.
-        if bundle?.configuration.roaming?.mac == context.me, context.isMachinesMac {
-            return try await status(of: context, bundle: bundle)
+        switch context.standing(of: bundle) {
+        case .here, .enabling: return try await status(of: context, bundle: bundle)
+        case .parking, .arriving, .parked, .fork: break
         }
         holdAwake(context.name)
         defer { releaseAwake() }

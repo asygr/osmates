@@ -308,22 +308,22 @@ public actor Roaming: RoamingService {
             throw ServiceError.roaming(.unknownStore(name))
         }
         try await editions.require(.machineRoaming, .remove)
-        // Without its record a machine here, or one whose enable or last write didn't end, would start nowhere.
-        let me = try keys().deviceID.hexText
-        var here: [String] = []
-        for record in state.machines
-        where (record.pointer?.mac == me && record.pointer?.written == true) || record.enabling
-            || !record.unresolved.isEmpty
-        {
-            if let bundle = await bundles?.machine(roamingID: record.roamingID),
-                bundle.configuration.roaming?.store == name
-            {
-                here.append(bundle.name)
-            }
+        // Without its record a machine here would start nowhere, and what another request began would never end.
+        var found: [(name: String, standing: RoamingStanding)] = []
+        for record in state.machines {
+            guard let bundle = await bundles?.machine(roamingID: record.roamingID),
+                let roaming = bundle.configuration.roaming, roaming.store == name
+            else { continue }
+            found.append((bundle.name, RoamingStanding(roaming, record: record, me: try keys().deviceID.hexText)))
         }
-        guard here.isEmpty else {
-            throw ServiceError.invalidInput(
-                "Park or disable \(here.sorted().joined(separator: ", ")) before removing \(name) from this Mac.")
+        try Self.refuse(found, before: "removing \(name) from this Mac") { standing, names in
+            switch standing {
+            case .here: "park or disable \(names)"
+            case .enabling: "disable \(names)"
+            // Its disks are old: `roam disable` would start them as a machine's.
+            case .arriving: "move \(names) here again or delete the copy here"
+            case .parking, .parked, .fork: nil
+            }
         }
         try credentials.removeCredential(store: name)
         var recorded = try stores()
@@ -336,6 +336,20 @@ public actor Roaming: RoamingService {
             settings?.setStoreRecoveryOffer(nil)
         }
         return .done
+    }
+
+    // What the person does first with the machines in each standing, `nil` where nothing waits.
+    private static func refuse(
+        _ machines: [(name: String, standing: RoamingStanding)], before change: String,
+        _ first: (RoamingStanding, String) -> String?
+    ) throws {
+        let ways = RoamingStanding.allCases.compactMap { standing in
+            let names = machines.filter { $0.standing == standing }.map(\.name).sorted()
+            return names.isEmpty ? nil : first(standing, names.joined(separator: ", "))
+        }
+        guard !ways.isEmpty else { return }
+        let text = ways.joined(separator: ", and ")
+        throw ServiceError.invalidInput("\(text.prefix(1).uppercased())\(text.dropFirst()) before \(change).")
     }
 
     // MARK: - Macs
@@ -479,14 +493,22 @@ public actor Roaming: RoamingService {
         }
         // Once out of the roster this Mac can't park: a machine it has would stay here alone.
         if device == session.keys.deviceID.hexText {
-            let held = session.state.machines.filter { $0.pointer?.mac == device || !$0.unresolved.isEmpty }
-            if !held.isEmpty {
-                var names: [String] = []
-                for record in held {
-                    names.append((try? await library.machine(roamingID: record.roamingID))?.name ?? record.roamingID)
+            var found: [(name: String, standing: RoamingStanding)] = []
+            for record in session.state.machines {
+                let bundle = await bundles?.machine(roamingID: record.roamingID)
+                found.append(
+                    (
+                        bundle?.name ?? record.roamingID,
+                        RoamingStanding(bundle?.configuration.roaming, record: record, me: device)
+                    ))
+            }
+            try Self.refuse(found, before: "removing this Mac from \(session.state.name)") { standing, names in
+                switch standing {
+                case .here: "park \(names)"
+                case .enabling: "disable \(names)"
+                case .arriving: "move \(names) here again and park it"
+                case .parking, .parked, .fork: nil
                 }
-                let list = names.sorted().joined(separator: ", ")
-                throw ServiceError.invalidInput("Park \(list) before removing this Mac from \(session.state.name).")
             }
         }
         let signed = try await signedObjects(of: removed, in: session)

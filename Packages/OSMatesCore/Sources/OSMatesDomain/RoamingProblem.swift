@@ -24,6 +24,8 @@ public enum RoamingProblem: Error, Codable, Hashable, Sendable, CustomStringConv
     // The store holds no pointer for the machine, and `mac`, by its name or device ID, signed checkpoint `sequence`
     // above this Mac's newest: the machine went on there. Nil when a roster removed that Mac since.
     case pointerLost(store: String, machine: String, mac: String?, sequence: UInt64)
+    // A `roam enable` here that hasn't ended: the machine doesn't start until it does, or its roaming ends.
+    case enableStopped(store: String, machine: String)
     // A write of the machine's pointer has no answer yet; the next request that reaches the store sends it again.
     case writeUnresolved(store: String, machine: String)
     // The store holds an older pointer or manifest than this Mac kept, at `found`.
@@ -125,6 +127,11 @@ public enum RoamingProblem: Error, Codable, Hashable, Sendable, CustomStringConv
                     + "\(sequence) of it after this Mac's newest is no longer in the store.",
                 suggestion: "Delete this copy, or clone it into a machine of its own to keep it.",
                 actions: [.delete(name: machine)], kind: .wrongInput)
+        case .enableStopped(let store, let machine):
+            Explanation(
+                problem: "\(host: machine)'s first checkpoint to \(host: store) hasn't ended, and it doesn't start "
+                    + "until it does.",
+                suggestion: "Enable roaming for it again, which sends what is left, or disable it.", kind: .wrongInput)
         case .writeUnresolved(let store, let machine):
             Explanation(
                 problem: "A write of \(host: machine)'s pointer to \(host: store) has no answer yet.",

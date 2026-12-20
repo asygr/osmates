@@ -350,7 +350,7 @@ import Testing
         _ = await Self.problem { try await b.moveHere(roamingID) }
 
         #expect(try Self.pointer(fake, roamingID).mac == nil)
-        #expect(b.record(roamingID)?.moving == nil)
+        #expect(try await b.status().map(\.place) == [.parked])
     }
 
     // Short of room for a prefetch, the move meets the gap only once the pointer names it.
@@ -389,7 +389,7 @@ import Testing
                 Array(repeating: .lostAnswer(committed: true), count: 4), method: "PUT", at: Self.pointerKey(roamingID))
         }
         _ = await Self.problem { try await b.moveHere(roamingID) }
-        #expect(try Self.pointer(fake, roamingID).mac == nil && b.record(roamingID)?.moving != nil)
+        #expect(try Self.pointer(fake, roamingID).mac == nil && b.record(roamingID)?.pointer?.mac == (try b.me))
         fake.put(chunk, at: key)
 
         #expect(try await b.moveHere(roamingID).place == .thisMac)

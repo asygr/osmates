@@ -245,7 +245,7 @@ import Testing
                     switch problem {
                     case .storeUnavailable, .writeUnresolved: .temporary
                     case .unknownStore, .storeLacksConditionalWrites, .storeIsPublic, .deviceNotApproved,
-                        .recoveryKeyInvalid, .onAnotherMac, .movedAway, .parked, .pointerLost:
+                        .recoveryKeyInvalid, .onAnotherMac, .movedAway, .parked, .pointerLost, .enableStopped:
                         .wrongInput
                     case .storeRefused(_, let status, let code, _):
                         status == nil || code == "RequestTimeTooSkewed" ? .wrongInput : .failed

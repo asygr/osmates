@@ -17,8 +17,10 @@ extension Roaming {
         var me: String { session.keys.deviceID.hexText }
         var pointerKey: String { RoamingObjectKey.pointer(roamingID) }
         var signer: RoamingSigner { RoamingSigner(session.keys) }
-        // The newest pointer this Mac kept is its own write and names it.
-        var isMachinesMac: Bool { record.pointer?.mac == me && record.pointer?.written == true }
+
+        func standing(of bundle: RoamingBundle?) -> RoamingStanding {
+            RoamingStanding(bundle?.configuration.roaming, record: record, me: me)
+        }
     }
 
     enum PointerRead {
@@ -121,7 +123,10 @@ extension Roaming {
                         once: "pointer \(context.roamingID) \(signed.sha256)", in: &context.session)
                     return .rolledBack(pointer, signed, etag: etag)
                 }
-                let written = context.record.pointer?.sha256 == signed.sha256 && context.record.pointer?.written == true
+                let kept = context.record.pointer
+                let written =
+                    kept?.sha256 == signed.sha256 && kept?.written == true
+                    || context.record.unresolved.contains { $0.writeID == pointer.writeID }
                 context.record.pointer = Self.kept(pointer, signed, etag: etag, written: written)
                 try keep(context)
             }
@@ -182,6 +187,9 @@ extension Roaming {
         context.record.pointer = Self.kept(pointer, signed, etag: etag, written: true)
         context.record.highest = max(context.record.highest, pointer.sequence)
         context.record.unresolved = []
+        if kind != .enable {
+            context.record.enabling = false
+        }
         let forced = pointer.mac == context.me && (kind == .forcedMove || pointer.forcedFrom != nil)
         if forced {
             context.record.forcedWrite = clock.date
@@ -239,6 +247,25 @@ extension Roaming {
             return .landed
         }
         return .lost(read)
+    }
+
+    // What a request that needs the machine's current disks says where they aren't.
+    func refuse(_ standing: RoamingStanding, _ read: PointerRead, in context: MachineContext) throws -> Never {
+        switch standing {
+        case .fork:
+            switch read {
+            case .missing: throw ServiceError.roaming(.parked(machine: context.name))
+            case .rolledBack:
+                let mac = context.record.pointer?.mac.map { macName($0, context) }
+                throw ServiceError.roaming(.movedAway(store: context.store, machine: context.name, to: mac))
+            case .accepted, .unverified: try movedAway(read, in: context)
+            }
+        case .here, .enabling, .parking, .arriving, .parked:
+            switch read {
+            case .missing, .accepted: throw ServiceError.roaming(.parked(machine: context.name))
+            case .unverified, .rolledBack: try movedAway(read, in: context)
+            }
+        }
     }
 
     // What a pointer that isn't this Mac's write says to a Mac that held the machine.

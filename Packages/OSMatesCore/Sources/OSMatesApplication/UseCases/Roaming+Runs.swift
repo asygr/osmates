@@ -1,15 +1,14 @@
 import Foundation
 import OSMatesDomain
 
-// A roaming machine starts only on its Mac: its bundle and the newest pointer this Mac kept name this Mac, nothing
-// holds it and no write of a park or a move is unresolved (ADR-0260 points 9, 11, 12 and 24). A read that fails
-// leaves the record to decide.
+// A roaming machine starts only on its Mac, while nothing holds it and no write of a park is unresolved (ADR-0260
+// points 9, 11, 12 and 24). A read that fails leaves the record to decide.
 extension Roaming: RoamingRuns, MachineEventSink {
     static let runningRead = Duration.seconds(15 * 60)
 
     public func allowStart(_ machine: MachineConfiguration) async throws {
         guard let roaming = machine.roaming else { return }
-        try refuseHeld(machine, roaming)
+        try refuseElsewhere(machine, roaming)
         if machineWork == 0 {
             do {
                 try await onMachineTail { try await self.readPointer(of: roaming, name: machine.name) }
@@ -18,34 +17,43 @@ extension Roaming: RoamingRuns, MachineEventSink {
             }
         }
         try refuseElsewhere(machine, roaming)
+        try refuseUnresolved(machine, roaming)
     }
 
     // A run, a disk growth or a revert changes the disks, and is refused where a start is, the pointer left unread: a
     // park that holds the machine, or wrote its pointer and then stopped, leaves them as its checkpoint took them.
     public func noteRun(of machine: MachineConfiguration) async throws {
         if let roaming = machine.roaming {
-            try refuseHeld(machine, roaming)
             try refuseElsewhere(machine, roaming)
+            try refuseUnresolved(machine, roaming)
         }
         try await bundles?.noteRun(machine.id)
     }
 
-    private func refuseHeld(_ machine: MachineConfiguration, _ roaming: MachineRoaming) throws {
-        guard roaming.mac == (try keys().deviceID.hexText), !holding.contains(roaming.roamingID) else {
+    private func refuseElsewhere(_ machine: MachineConfiguration, _ roaming: MachineRoaming) throws {
+        guard !holding.contains(roaming.roamingID) else {
             throw ServiceError.roaming(.parked(machine: machine.name))
+        }
+        switch try standing(roaming) {
+        case .here: break
+        case .enabling: throw ServiceError.roaming(.enableStopped(store: roaming.store, machine: machine.name))
+        case .parking, .arriving, .parked: throw ServiceError.roaming(.parked(machine: machine.name))
+        case .fork: throw ServiceError.roaming(.movedAway(store: roaming.store, machine: machine.name, to: nil))
         }
     }
 
-    private func refuseElsewhere(_ machine: MachineConfiguration, _ roaming: MachineRoaming) throws {
-        let me = try keys().deviceID.hexText
+    // A park that may have landed: another Mac may have the machine.
+    private func refuseUnresolved(_ machine: MachineConfiguration, _ roaming: MachineRoaming) throws {
         let record = try stores().first { $0.name == roaming.store }?.machine(roaming.roamingID)
-        if let unresolved = record?.unresolved.first, [.park, .moveHere, .forcedMove].contains(unresolved.kind) {
+        guard record?.unresolved.contains(where: { $0.kind == .park }) != true else {
             throw ServiceError.roaming(.writeUnresolved(store: roaming.store, machine: machine.name))
         }
-        guard let pointer = record?.pointer else { throw ServiceError.roaming(.parked(machine: machine.name)) }
-        guard pointer.mac == me else {
-            throw ServiceError.roaming(.movedAway(store: roaming.store, machine: machine.name, to: nil))
-        }
+    }
+
+    private func standing(_ roaming: MachineRoaming) throws -> RoamingStanding {
+        RoamingStanding(
+            roaming, record: try stores().first { $0.name == roaming.store }?.machine(roaming.roamingID),
+            me: try keys().deviceID.hexText)
     }
 
     public func kept(_ machine: MachineConfiguration) async -> RoamingMachineStatus? {
@@ -53,13 +61,12 @@ extension Roaming: RoamingRuns, MachineEventSink {
             let state = try? stores().first(where: { $0.name == roaming.store })
         else { return nil }
         let record = state.machine(roaming.roamingID) ?? RoamingMachineState(roamingID: roaming.roamingID)
-        let bundle = RoamingBundle(configuration: machine, isRunning: false, isSuspended: false, ranSinceIndex: false)
         let mac = record.pointer?.mac
         let names = try? chains.chain(of: state.rosters, store: state.name).newest.names(
             kid: keys.recipient.kid, key: keys.agreementKey)
         return RoamingMachineStatus(
             store: roaming.store, roamingID: roaming.roamingID, machine: machine.name,
-            place: Self.place(mac, bundle: bundle, record: record, me: keys), mac: mac,
+            place: Self.place(roaming, record: record, me: keys), mac: mac,
             macName: mac.flatMap { names?[$0] }, sequence: record.pointer?.sequence,
             checkpointAt: record.pointer?.checkpointAt)
     }
@@ -101,9 +108,12 @@ extension Roaming: RoamingRuns, MachineEventSink {
 
     private func roamingHere(_ name: String) async -> MachineRoaming? {
         guard let bundle = try? await bundles?.machine(named: name), let roaming = bundle.configuration.roaming,
-            let me = try? keys().deviceID.hexText, roaming.mac == me
+            let standing = try? standing(roaming)
         else { return nil }
-        return roaming
+        switch standing {
+        case .here: return roaming
+        case .enabling, .parking, .arriving, .parked, .fork: return nil
+        }
     }
 
     // A read that finds another Mac named makes this copy a fork, which status shows and no checkpoint or start takes.
@@ -122,8 +132,7 @@ extension Roaming: RoamingRuns, MachineEventSink {
                 log("\(name)'s pointer wasn't read while it runs: \(error)")
                 continue
             }
-            let record = try? stores().first { $0.name == roaming.store }?.machine(roaming.roamingID)
-            if let mac = record?.pointer?.mac, mac != (try? keys().deviceID.hexText) {
+            if (try? standing(roaming)) == .fork {
                 log("\(name) moved to another Mac while it runs here: this copy is a fork.")
             }
         }

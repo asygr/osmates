@@ -1088,6 +1088,7 @@
         "parked",
         "fork",
         "moving",
+        "enabling",
         "missing"
       ],
       "type": "string"

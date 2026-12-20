@@ -267,11 +267,10 @@ date: 2026-12-17
      - 200: the write is this Mac's, and its ETag the one the next write names.
      - 412: a read settles the write, and a pointer that isn't this Mac's write says what changed.
      - 404: the pointer is gone, which only `roam disable` on the machine's Mac or someone with the store's credential
-       does. The machine's Mac here is the one whose newest kept pointer is its own write and names it. There it is
-       `storeDamaged`: the machine goes on starting there, and `roam enable`, once the person confirms, creates the
-       pointer again one above the highest sequence this Mac kept. Its checkpoint heads every object its manifest names
-       and creates the missing ones again, since whoever deleted the pointer, or a `roam disable` that stopped, may have
-       deleted them too.
+       does. On the machine's Mac (point 12) it is `storeDamaged`: the machine goes on starting there, and `roam
+       enable`, once the person confirms, creates the pointer again one above the highest sequence this Mac kept. Its
+       checkpoint heads every object its manifest names and creates the missing ones again, since whoever deleted the
+       pointer, or a `roam disable` that stopped, may have deleted them too.
      - A Mac that was off or offline through a forced move still keeps its own write as the newest pointer. So before
        `roam enable` creates the pointer again, and before `roam disable` refuses, it lists `manifests/`. One it opens
        and verifies above its kept pointer's sequence, signed by another Mac of the store with an epoch's key, means
@@ -286,9 +285,10 @@ date: 2026-12-17
        write. Without the pointer it refuses with `storeDamaged`, until `roam enable` made the pointer again or
        `roam disable --local` (point 22) ends roaming here alone.
      - Another Mac shows the machine as missing from the store, and its bundle stays parked. The one other Mac that
-       creates the pointer is the one whose own `roam enable` stopped before its pointer, which its record of the
-       machine says: its bundle waits parked until `roam enable` runs again or `roam disable` ends it, deleting what
-       that enable sent unless the same check finds another Mac's manifest.
+       creates the pointer is the one whose own `roam enable` hasn't ended, which its record of the machine says: its
+       bundle waits parked until `roam enable` runs again or `roam disable` ends it, deleting what that enable sent
+       unless the same check finds another Mac's manifest. Any other pointer write of that Mac ends its enable, a move
+       here's included: the disks are then the ones that move took.
      - A copy that a restore brought, whose record knows nothing of the machine, stays parked, and so does a fork,
        whose bundle names it but whose newest kept pointer names the Mac that took the machine: neither creates the
        pointer, and neither's `roam disable` deletes the machine's objects.
@@ -522,7 +522,8 @@ date: 2026-12-17
       last `roaming` naming this Mac.
 
    A move that stops after step 2 because the store is out of reach goes on as a job resumes, or as it is asked for
-   again. Until then `roam enable` refuses the machine with `parked`, since the disks here are old. When the pointer
+   again. Until then the machine is `arriving` here, its disks old, and every other request refuses it as point 12's
+   table says. When the pointer
    is gone meanwhile, the move makes it again as `roam enable` does on the machine's Mac (point 6), naming the manifest
    it took. One that is cancelled or refused, a volume here that fills among them, parks the pointer again, with
    `sequence + 1`; after step 6 the bundle's TPM state and key protector go too, as at a park (point 10).
@@ -580,13 +581,45 @@ date: 2026-12-17
     - **A fork** can be discarded, made a machine of its own by a clone (point 17), or moved back with a forced move
       that loses what the other Mac did since its own.
     - The audit trail records each forced move as a security event.
-12. **Starting offline.**
-    - The machine's Mac is the one whose device ID its bundle's `roaming` names, and whose newest kept pointer for the
-      machine names it (point 6). It starts the machine with or without a network, unless a write of a park, a move
-      here or a forced move is unresolved. A Mac that doesn't have it never starts it.
+12. **Whose disks are the machine's, and starting offline.**
+    - **A Mac's standing** with a machine says whether the disks in its bundle are the machine's current ones. It is
+      derived in one place, from the bundle's `roaming` and this Mac's record of the machine (point 6), and every
+      request decides by it alone:
+
+      | Standing | The bundle and the record | The disks here |
+      |---|---|---|
+      | `here` | the bundle names this Mac, and the newest kept pointer is its own write and names it | the machine's: this is the machine's Mac |
+      | `enabling` | a `roam enable` of this Mac hasn't ended: no pointer kept, or its own write, over a bundle parked by it | the machine's |
+      | `parking` | the newest kept pointer is this Mac's own park, and the bundle still names this Mac | the newest checkpoint's, which any Mac may take |
+      | `arriving` | the pointer names this Mac, or a move's write may have named it, and the bundle doesn't; or a backup put back a bundle or a record from before that pointer | old, or none |
+      | `parked` | any other bundle that doesn't name this Mac, a copy from another Mac included, or one whose record is gone | old, or the newest checkpoint's |
+      | `fork` | the bundle names this Mac, and the newest kept pointer is another Mac's, or a park it didn't write | old, or a branch of its own |
+
+    - What each request does in each standing, after it read the pointer, but for `roam disable --local`, a start
+      without a network and the removal of a store, which go by the record:
+
+      | | `here` | `enabling` | `parking` | `arriving` | `parked` | `fork` |
+      |---|---|---|---|---|---|---|
+      | Start, revert, disk growth | yes | `enableStopped` | `parked` | `parked` | `parked` | `movedAway` |
+      | `roam checkpoint` | yes | `enableStopped` | `parked` | `parked` | `parked` | `movedAway` |
+      | `roam park` | yes | `enableStopped` | ends it | `parked` | `parked` | `movedAway` |
+      | `roam enable` | makes a lost pointer again | goes on | `parked` | `parked` | `parked` | `movedAway` |
+      | `roam disable` | yes, with its pointer | yes | `parked` | `parked` | `parked` | `movedAway` |
+      | `roam disable --local` | yes | yes | `parked` | `parked` | `parked` | `parked` |
+      | `roam prefetch` | nothing to fetch | nothing to fetch | yes | yes | yes | yes |
+      | `roam move-here` | nothing to move | ends the enable | yes | goes on, makes a lost pointer again | yes | by force |
+      | `roam store remove` | park or disable first | disable first | yes | end the move, or delete the copy, first | yes | yes |
+      | Removing this Mac from the store | park first | disable first | yes | end the move, then park, first | yes | yes |
+      | `roam status` | this Mac | its first checkpoint hasn't ended | parked | moving here | where the pointer says | a fork |
+
+      A pointer that is gone, doesn't verify or was put back changes an answer as point 6 says. Only a forced move
+      takes an older checkpoint for the machine, and over a pointer that doesn't verify it goes in every standing.
+    - A backup of this Mac's bundle put back over it while the machine is here, with no newer pointer read since, is
+      still `here`: to the machine it is a revert.
+    - The machine's Mac starts the machine with or without a network, unless a write of a park is unresolved. Another
+      Mac never starts it.
     - The machine's Mac reads the pointer at a start when it can and no roaming request of its own is under way, and
-      before each checkpoint. A read that fails leaves the start to the kept pointer. A pointer that names another Mac
-      refuses the start with `movedAway`, and a parked one with `parked`.
+      before each checkpoint. A read that fails leaves the start to the kept pointer.
     - A park, a move here and `roam disable` hold the machine while they run, so it doesn't start meanwhile. A disk
       growth and a revert, which change its disks as a run does, are refused where a start is, the pointer left
       unread.
@@ -987,26 +1020,27 @@ date: 2026-12-17
       - `roam store credential <name> --access-key-id <id>`, which replaces this Mac's access key to the store, its
         secret read as `store add` reads it, once the new key passes the probe and opens the store this Mac pinned
         (point 5);
-      - `roam store remove <name>`, which refuses while a machine of this Mac's library roams through the store from
-        this Mac, its kept pointer this Mac's own write, or its enable or last write unfinished, and names each:
-        without the store's records it would start nowhere, so `roam park` or `roam disable` comes first, or
-        `roam disable --local` for a store this Mac can't reach. A parked copy stays parked.
+      - `roam store remove <name>`, which refuses while a machine of this Mac's library is `here`, `enabling` or
+        `arriving` (point 12), and says what ends each: without the store's records one that is here would start
+        nowhere. For a store this Mac can't reach, `roam disable --local` ends the first two. The disks of one that is
+        `arriving` are old, so `--local` refuses it, and deleting its copy here is what leaves such a store. A parked
+        copy stays parked.
     - **Machines:**
       - `roam enable <machine> <store>`: the first checkpoint, with this Mac as the machine's Mac, or the pointer made
         again after `storeDamaged` or `objectUnverified` (point 6);
       - `roam checkpoint <machine>`, `roam park <machine>`, `roam prefetch <roamingID|name>` (point 8 step 1), and
         `roam move-here <roamingID|name> [<name>] [--volume <volume>] [--force]`;
       - `roam status [<machine>] [--json]`: this Mac's roaming machines, and the machines of its stores it can open;
-      - `roam disable <machine>`: the machine leaves the store and stays here as a machine that doesn't roam. Without
-        its pointer it refuses (point 6).
+      - `roam disable <machine>`: the machine leaves the store and stays here as a machine that doesn't roam, where
+        its disks are the machine's (point 12). Without its pointer it refuses (point 6).
       - `roam disable <machine> --local [--yes]`, for a store this Mac can't reach or whose access key stopped working:
-        it sends no request. On the Mac whose kept records make it the machine's Mac, or whose enable didn't end, the
-        machine stays here as a machine that doesn't roam, and the store keeps its checkpoints and pointer, which
+        it sends no request. Where the machine is `here` or `enabling` by what this Mac kept (point 12), it stays here
+        as a machine that doesn't roam, and the store keeps its checkpoints and pointer, which
         another Mac of the store can still move: a Mac that forces its move, or that moves it plainly when a park of
         it here whose answer was lost landed, runs a second copy from its last checkpoint beside this one, with the
-        same identifiers. It asks first unless given `--yes`, says so, and says where the objects stay. A copy whose kept records don't make this Mac the
-        machine's Mac stays `parked`, as does a fork that read the forced move; a fork that read nothing since still
-        keeps its own write as the newest pointer, so it passes;
+        same identifiers. It asks first unless given `--yes`, says so, and says where the objects stay. Every other
+        copy stays `parked`, a fork that read the forced move included; a fork that read nothing since is still `here`
+        by its record, so it passes;
       - `roam checkpoint-at-shutdown on|off`.
     - **Macs:** `roam devices [--store <store>] [--json]`, with the store's fingerprint,
       `roam devices approve <id> [--store <store>] [--fingerprint <digits>]`, which asks unless given the fingerprint
@@ -1069,8 +1103,8 @@ date: 2026-12-17
       - A failed connection, and a 429 or 5xx at the last attempt, are `storeUnavailable`.
       - An access key that stopped working gives `storeRefused` at every request. `roam store credential` replaces
         it, and `roam disable --local` ends roaming here without the store, after which `roam store remove` goes on.
-    - **The machine's Mac:** `onAnotherMac(mac:since:)`, `movedAway`, `parked`, `pointerLost`, `writeUnresolved`,
-      `rollbackRefused` and `manifestTooNew`.
+    - **The machine's Mac:** `onAnotherMac(mac:since:)`, `movedAway`, `parked`, `enableStopped`, `pointerLost`,
+      `writeUnresolved`, `rollbackRefused` and `manifestTooNew`.
     - **Macs and keys:** `deviceNotApproved`, `rosterRollback`, `rosterMissing`, `rosterUnverified`, `rosterReplaced`,
       `rosterReadmits`, `rosterTooNew`, `objectUnverified`, `keyProtectorTooNew`, `notARecipient` and
       `recoveryKeyInvalid`.
