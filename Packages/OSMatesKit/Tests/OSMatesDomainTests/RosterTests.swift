@@ -121,6 +121,36 @@ import Testing
         #expect(chain.fingerprint.hex == one.sha256)
     }
 
+    // A Mac about to be removed signed thousands of objects: its removal stays one that every Mac reads, and keeps what
+    // it signed of the machines the removing Mac knows.
+    @Test func aRemovalFitsARosterWhateverTheRemovedMacSigned() throws {
+        func machine(_ id: String, keyProtectors: Int) -> RoamingRemoval.Machine {
+            let digest = String(repeating: "a", count: 64)
+            return RoamingRemoval.Machine(
+                roamingID: id, pointer: .init(sequence: .max, sha256: digest), manifest: digest,
+                keyProtectors: Array(repeating: digest, count: keyProtectors))
+        }
+        let macs = (0..<100).map { _ in Self.keys() }
+        let recovery = try Self.recovery()
+        let strangers = (0..<20_000).map { machine(String(format: "%032x", $0), keyProtectors: 1) }
+        let known = machine(Self.roamingID, keyProtectors: 3)
+        let names = Dictionary(
+            uniqueKeysWithValues: macs.map { ($0.deviceID.hexText, String(repeating: "\u{1}", count: 128)) })
+        for (signed, first) in [(strangers + [known], known), ([machine(Self.roamingID, keyProtectors: 20_000)], nil)] {
+            let fitting = RoamingRemoval.fitting(signed, beside: macs.count, first: [Self.roamingID])
+            let roster = try Roster.sign(
+                Roster.Content(
+                    store: Self.store, number: 1, previous: nil, recovery: RecoveryRecipient(recovery),
+                    macs: macs.map { RoamingMac($0, approvedBy: macs[0].deviceID.hexText) }, names: names,
+                    removed: RoamingRemoval(device: RoamingIDs.make(), machines: fitting)),
+                by: [recovery.signingKey])
+            #expect(roster.bytes.count <= RoamingObjectKey.smallObjectLimit)
+            #expect(roster.bytes.count > RoamingObjectKey.smallObjectLimit / 2)
+            #expect(first == nil || fitting.first == first)
+        }
+        #expect(RoamingRemoval.fitting([known], beside: 3, first: []) == [known])
+    }
+
     @Test func aJoinRequestIsSignedByTheKeyItCarriesAndSealsItsNameToTheRostersMacs() throws {
         let member = Self.keys()
         let joining = Self.keys()

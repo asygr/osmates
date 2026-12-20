@@ -352,16 +352,20 @@ date: 2026-12-17
        `jwk` beside its `kid`: it proves the request holds that key, and the fingerprints prove whose it is. Its
        payload is `format`, `store`, `device`, `keyKind`, `agreementKey`, `signingKey`, `roster` and `name`, a JWE whose
        plaintext is `store`, `device` and `name`.
-     - `store.json` is `format` and `store`. Every object is at most 1 MiB, and a JSON object with a name twice is
-       refused.
+     - `store.json` is `format` and `store`. Each of these objects, a pointer and a key protector is at most 1 MiB, and
+       a JSON object with a name twice is refused. One with no bytes to give (point 2) is one that doesn't verify, known
+       by its ETag.
+     - A roster that a Mac signs is never past 1 MiB, since no Mac would read it: it carries on no name longer than the
+       128 bytes a Mac gives, and `removed` records as much as there is room for, the machines the removing Mac knows
+       first. What is left out is the removed Mac's own, and is no longer accepted.
    - **Pinned at join, followed forward.** Each Mac keeps roster 1, whose digest is the store's fingerprint, and the
      newest roster it verified. It reads `rosters/<n + 1>.json` and on until one is missing, and takes each only when it
      names the digest of the roster before and a Mac or the recovery key of that roster signed it. A missing one with a
      later roster of the store listed in `rosters/` is a deletion, never the chain's end: `rosterMissing` and a
      security event, and this Mac changes nothing until a Mac that holds it puts it back, so a Mac behind it never
      signs a roster of its own in its place. The newest roster missing is `rosterRollback` and a security event. Each
-     change puts back every roster its Mac holds that the store lacks, wherever it stood in the chain, then makes its
-     own.
+     change reads every roster its Mac holds and puts back the ones the store lacks or holds something else for,
+     wherever they stood in the chain, since a new Mac reads from roster 1. Then it makes its own.
      - A listing that holds the missing number itself is another Mac's create between the read and the listing: the
        Mac reads it again.
      - The newest roster this Mac holds is read again first, so a replaced one is `rosterReplaced` whatever is listed

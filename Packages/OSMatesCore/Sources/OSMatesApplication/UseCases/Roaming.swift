@@ -472,11 +472,13 @@ public actor Roaming: RoamingService {
                 throw ServiceError.invalidInput("Park \(list) before removing this Mac from \(session.state.name).")
             }
         }
-        let machines = try await signedObjects(of: removed, in: session)
+        let signed = try await signedObjects(of: removed, in: session)
+        let known = Set(session.state.machines.map(\.roamingID))
         let roster = try await commit(&session, signers: [session.keys.signingKey], opener: session.opener()) {
             chain, names in
             let newest = chain.newest
             guard newest.mac(device) != nil else { throw CommitEnded() }
+            let machines = RoamingRemoval.fitting(signed, beside: newest.macs.count, first: known)
             return Roster.Content(
                 store: newest.store, number: newest.number + 1, previous: newest.sha256, recovery: newest.recovery,
                 macs: newest.macs.filter { $0.device != device }, names: names.filter { $0.key != device },
@@ -699,7 +701,10 @@ public actor Roaming: RoamingService {
             var chain = try session.chain()
             let names: [String: String]
             do {
-                names = try chain.newest.names(kid: opener.kid, key: opener.key)
+                // Another Mac may have signed anything for a name: carried on, it would fill every roster after it.
+                names = try chain.newest.names(kid: opener.kid, key: opener.key).filter { device, name in
+                    chain.newest.mac(device) != nil && name.utf8.count <= Roster.longestName
+                }
             } catch {
                 throw ServiceError.roaming(
                     .notARecipient(store: name, key: RoamingObjectKey.roster(chain.newest.number)))
@@ -711,6 +716,10 @@ public actor Roaming: RoamingService {
                 return chain.newest
             }
             let roster = try Roster.sign(content, by: signers)
+            guard roster.bytes.count <= RoamingObjectKey.smallObjectLimit else {
+                throw ServiceError.roaming(
+                    .storeDamaged(store: name, reason: "its rosters name more Macs than one has room for"))
+            }
             let key = RoamingObjectKey.roster(roster.number)
             let landed: Bool
             switch try await create(key, roster.bytes, in: session.store, state: &session.state) {

@@ -1048,6 +1048,30 @@ import Testing
         #expect(try await first.devices().problem == replaced.explanation)
     }
 
+    // Mini, a Mac of the store still, signs a name that nearly fills its roster. Carried on, it would leave no room for
+    // the one that removes Mini.
+    @Test func aRosterCarriesNoNameLongerThanAMacGives() async throws {
+        let (a, b, c) = (Mac("Studio"), Mac("Air"), Mac("Mini"))
+        let fake = try await RoamingMachineTests.store(a, b, c)
+        let newest = try Self.chain(fake).newest
+        let keys = try c.device
+        var names = try newest.names(kid: keys.recipient.kid, key: keys.agreementKey)
+        names[try b.me] = String(repeating: "a", count: 50_000)
+        let filled = try Roster.sign(
+            Roster.Content(
+                store: newest.store, number: 4, previous: newest.sha256, recovery: newest.recovery, macs: newest.macs,
+                names: names),
+            by: [keys.signingKey])
+        fake.put(filled.bytes, at: Self.key(RoamingObjectKey.roster(4)))
+
+        #expect(try await a.remove(c).roster == 5)
+
+        #expect(try Self.chain(fake).newest.bytes.count < 20_000)
+        let seen = try await b.devices()
+        #expect(seen.roster == 5)
+        #expect(seen.macs.map(\.device) == [try a.me, try b.me])
+    }
+
     // A removed Mac comes back under a new device ID through a Mac of the store that someone with its credential
     // controls: with its old keys, which that Mac approves, or with new ones the removed Mac approves. The store's
     // recovery key takes no chain whose newest roster names a key of a Mac this Mac removed there, or a Mac that one

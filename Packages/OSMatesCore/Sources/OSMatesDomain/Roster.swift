@@ -69,6 +69,26 @@ public struct RoamingRemoval: Codable, Hashable, Sendable {
         self.device = device
         self.machines = machines
     }
+
+    // What a roster of `macs` Macs has room for, the machines of `first` before the others. A Mac that is about to be
+    // removed can sign thousands of objects, and no Mac reads a roster past `smallObjectLimit`: what is left out is that
+    // Mac's own, and no longer accepted.
+    public static func fitting(_ machines: [Machine], beside macs: Int, first: Set<String>) -> [Machine] {
+        // The payload is base64url of the JSON, where a Mac with its name takes under 2,000 bytes, a digest 67 and the
+        // rest of a machine under 300.
+        var room = RoamingObjectKey.smallObjectLimit / 4 * 3 - 4096 - macs * 2000
+        var kept: [Machine] = []
+        for var machine in machines.filter({ first.contains($0.roamingID) })
+            + machines.filter({ !first.contains($0.roamingID) })
+        {
+            room -= 300
+            guard room >= 0 else { break }
+            machine.keyProtectors = Array(machine.keyProtectors.prefix(room / 67))
+            room -= machine.keyProtectors.count * 67
+            kept.append(machine)
+        }
+        return kept
+    }
 }
 
 // A store's roster, `rosters/<n>.json`: a JWS, ES256, in the General JSON Serialization (ADR-0260 point 7). Its
