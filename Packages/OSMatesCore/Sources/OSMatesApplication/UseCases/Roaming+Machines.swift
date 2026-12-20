@@ -1088,20 +1088,33 @@ extension Roaming {
         var storedName: String?
     }
 
-    // Each machine with a pointer in the store, read without settling anything.
+    // Each machine with a pointer in the store, each of this Mac's that roams through it and has none there, and each
+    // whose move here stopped, read without settling anything.
     private func listed(in store: String) async throws -> [Listed] {
         var session = try await open(store)
         _ = try await refresh(&session, forChange: false)
+        let here = await bundles?.machines(roamingThrough: store) ?? []
+        let known = here.compactMap(\.configuration.roaming?.roamingID) + session.state.machines.map(\.roamingID)
         var found: [Listed] = []
-        for roamingID in try await machineIDs(in: session).sorted() {
-            guard try await session.store.head(RoamingObjectKey.pointer(roamingID)) != nil else { continue }
+        for roamingID in Set(try await machineIDs(in: session)).union(known).sorted() {
             let bundle = await bundles?.machine(roamingID: roamingID)
             var context = MachineContext(
                 session: session, record: session.state.machine(roamingID) ?? RoamingMachineState(roamingID: roamingID),
                 name: bundle?.name ?? roamingID)
+            let standing = context.standing(of: bundle)
+            if try await session.store.head(RoamingObjectKey.pointer(roamingID)) == nil {
+                guard bundle?.configuration.roaming?.store == store || standing == .arriving else { continue }
+            }
             var storedName: String?
-            if bundle == nil, case .accepted(let pointer, _, _) = try await readPointer(&context, settling: false) {
-                storedName = try? await storedMachineName(pointer.manifest, in: context)
+            if bundle == nil {
+                switch try await readPointer(&context, settling: false) {
+                case .accepted(let pointer, _, _):
+                    storedName = try? await storedMachineName(pointer.manifest, in: context)
+                case .missing, .rolledBack, .unverified:
+                    if standing == .arriving, let kept = context.record.pointer {
+                        storedName = try? await storedMachineName(kept.manifest, in: context)
+                    }
+                }
             }
             let status = try await status(of: context, bundle: bundle, reading: true)
             found.append(Listed(status: status, storedName: storedName))
@@ -1126,8 +1139,14 @@ extension Roaming {
                 switch try await readPointer(&context, settling: false) {
                 case .missing:
                     switch context.standing(of: bundle) {
-                    case .enabling: break
-                    case .here, .parking, .arriving, .parked, .fork:
+                    case .here:
+                        problem =
+                            ServiceError.roaming(
+                                .storeDamaged(store: context.store, reason: "\(context.name)'s pointer is gone")
+                            ).explanation
+                    // Enabling it again, or its move here, makes the pointer again.
+                    case .enabling, .arriving: break
+                    case .parking, .parked, .fork:
                         return RoamingMachineStatus(
                             store: context.store, roamingID: context.roamingID, machine: bundle?.name, place: .missing)
                     }

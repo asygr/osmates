@@ -54,6 +54,14 @@ public struct LibraryRoamingBundles: RoamingBundles {
         return await bundle(machine)
     }
 
+    public func machines(roamingThrough store: String) async -> [RoamingBundle] {
+        var found: [RoamingBundle] = []
+        for machine in (try? await library.machines()) ?? [] where machine.roaming?.store == store {
+            found.append(await bundle(machine))
+        }
+        return found
+    }
+
     private func bundle(_ machine: MachineConfiguration) async -> RoamingBundle {
         let state = await supervisor.roamingState(of: machine.id)
         return RoamingBundle(

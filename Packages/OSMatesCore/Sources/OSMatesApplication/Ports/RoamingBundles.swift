@@ -6,6 +6,7 @@ import OSMatesDomain
 public protocol RoamingBundles: Sendable {
     func machine(named name: String) async throws -> RoamingBundle
     func machine(roamingID: String) async -> RoamingBundle?
+    func machines(roamingThrough store: String) async -> [RoamingBundle]
     // Written last in a move or an enable, and first in a park.
     func setRoaming(_ roaming: MachineRoaming?, of machine: VirtualMachineID) async throws
     // The machine key of each epoch its local key protector holds; one is made where a machine without a TPM has none.

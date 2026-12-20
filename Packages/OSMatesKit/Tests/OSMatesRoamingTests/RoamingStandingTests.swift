@@ -36,11 +36,10 @@ import Testing
             }
         }
 
-        var place: RoamingMachineStatus.Place? {
+        var place: RoamingMachineStatus.Place {
             switch self {
             case .here, .checkpointWhoseAnswerWasLost: .thisMac
-            case .enableThatNeverSentItsPointer: nil
-            case .enableWhoseAnswerWasLost: .enabling
+            case .enableThatNeverSentItsPointer, .enableWhoseAnswerWasLost: .enabling
             case .parkThatStopped, .parkWhoseAnswerWasLost, .parked: .parked
             case .moveThatStopped, .moveWhoseAnswerWasLost, .backupPutBack, .bundlePutBackOverAStoppedMove: .moving
             case .parkedWhileAirHasIt, .copied: .anotherMac
@@ -231,6 +230,7 @@ import Testing
         #expect(scene.studio.library.machine(scene.id)?.disks["disk.img"]?.bytes == Machines.disk([3]).bytes)
     }
 
+    // Studio, Air and Mini with box, each step a request as a person makes it, but for what a backup puts back.
     struct Scene {
         let studio = Mac("Studio", makeRoamingID: { RoamingStandingTests.roamingID })
         let air = Mac("Air")

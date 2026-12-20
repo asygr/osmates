@@ -120,6 +120,10 @@ public final class FakeRoamingBundles: RoamingBundles {
             Self.bundle)
     }
 
+    public func machines(roamingThrough store: String) async -> [RoamingBundle] {
+        state.withLock { $0.machines.values.filter { $0.configuration.roaming?.store == store } }.map(Self.bundle)
+    }
+
     static func bundle(_ machine: Machine) -> RoamingBundle {
         RoamingBundle(
             configuration: machine.configuration, isRunning: machine.isRunning, isSuspended: machine.isSuspended,

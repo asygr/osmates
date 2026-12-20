@@ -243,6 +243,37 @@ import Testing
         #expect(b.library.machine(id)?.disks["disk.img"]?.bytes == Self.disk([1]).bytes)
     }
 
+    // ADR-0260 point 12's table: the machines of this Mac that roam through a store with no pointer for them, and the one
+    // whose move here stopped before its bundle was made.
+    @Test func aStatusListsThisMacsMachinesWithoutAPointer() async throws {
+        let (a, b) = (Mac("Studio"), Mac("Air"))
+        let fake = try await Self.store(a, b)
+        let id = Self.linux("box", on: a, chunks: [1])
+        let roamingID = try await a.enable("box").roamingID
+        await a.roaming.historiesEnded()
+        let chunk = try Self.chunkKey(a, id, fill: 1)
+        let pointer = try #require(fake.object(at: Self.pointerKey(roamingID)))
+        fake.delete(at: Self.pointerKey(roamingID))
+
+        let here = try #require(try await a.status().first)
+        let gone = RoamingProblem.storeDamaged(store: "home", reason: "box's pointer is gone")
+        #expect(
+            here.place == .thisMac && here.machine == "box" && here.problem == ServiceError.roaming(gone).explanation)
+        #expect(await Self.problem { try await a.checkpoint("box") } == gone)
+        #expect(try await b.status().isEmpty)
+
+        fake.put(pointer, at: Self.pointerKey(roamingID))
+        _ = try await a.park("box")
+        b.chunks.setAvailable(0)
+        fake.failNext(Array(repeating: .status(503), count: 4), method: "GET", at: chunk)
+        _ = await Self.problem { try await b.moveHere(roamingID) }
+        fake.delete(at: Self.pointerKey(roamingID))
+
+        #expect(try await b.status().map(\.place) == [.moving])
+        #expect(try await a.status().map(\.place) == [.missing])
+        #expect(try await b.moveHere("box").place == .thisMac)
+    }
+
     // Someone with the store's credential deletes the pointer, or puts something over it, while a move here waits to go
     // on: enabling roaming never sends the old disks, and the move still ends (ADR-0260 points 6 and 8).
     @Test(arguments: [nil, Data("{}".utf8)]) func aMoveThatStoppedEndsWithoutItsPointer(_ put: Data?) async throws {
