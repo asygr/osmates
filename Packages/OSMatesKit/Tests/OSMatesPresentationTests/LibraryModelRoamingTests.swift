@@ -221,7 +221,7 @@ extension LibraryModelTests {
         sheet.selection = "r1"
 
         let move = Task { await sheet.moveHere { _ in true } }
-        try await eventually { item(model, "dev")?.roam?.fraction != nil }
+        try await observing { item(model, "dev")?.roam?.fraction != nil }
         try await model.reloadListing()
 
         let entry = try #require(item(model, "dev"))
@@ -244,7 +244,7 @@ extension LibraryModelTests {
         await sheet.load()
         sheet.selection = "r1"
         let move = Task { await sheet.moveHere { _ in true } }
-        try await eventually { model.roamJob(roamingID: "r1") != nil }
+        try await observing { model.roamJob(roamingID: "r1") != nil }
 
         let again = MoveHereModel(library: model)
         again.selection = "r1"
@@ -268,7 +268,7 @@ extension LibraryModelTests {
         let running = try await run(model)
         let entry = try #require(item(model, "dev"))
         let parking = Task { await model.park(entry) }
-        try await eventually { item(model, "dev")?.roam?.kind == .park }
+        try await observing { item(model, "dev")?.roam?.kind == .park }
 
         await model.cancelRoam(try #require(item(model, "dev")))
 
@@ -396,12 +396,13 @@ struct KeptPlace: RoamingRuns {
     }
 }
 
-// Roam jobs that end at their first read, `times` of them as scripted and the rest succeeded; or, `holding`, that run
-// halfway until they're cancelled, unless `refusesCancel`.
+// Roam jobs that end at their first read, `times` of them as scripted and the rest succeeded; or, `holding`, that a
+// first read finds halfway and the next waits for, until they're cancelled, unless `refusesCancel`, or `endHeld`.
 final class RoamJobs: JobService {
     private struct State {
         var started: [JobRequest] = []
         var cancelled: [JobID] = []
+        var halfway: Set<JobID> = []
         var left: Int
     }
 
@@ -427,6 +428,7 @@ final class RoamJobs: JobService {
 
     func endHeld() {
         ends.withLock { $0 = $0.mapValues { $0 == .running ? .succeeded : $0 } }
+        endings.add()
     }
 
     func startJob(_ request: JobRequest, media: HandedSource?) async throws -> JobStatus {
@@ -441,15 +443,20 @@ final class RoamJobs: JobService {
     }
 
     private let ends = Mutex<[JobID: JobState]>([:])
+    private let endings = CountWatch()
+
+    private func end(of id: JobID) -> JobState {
+        ends.withLock { $0[id] } ?? .succeeded
+    }
 
     func job(_ id: JobID, waiting wait: Duration) async throws -> JobStatus {
-        let end = ends.withLock { $0[id] } ?? .succeeded
-        if end == .running {
-            try await Task.sleep(for: .milliseconds(10))
+        if end(of: id) == .running, state.withLock({ $0.halfway.insert(id).inserted }) {
             return JobStatus(
                 id: id, kind: .roam, summary: "", machine: "dev",
                 progress: JobProgress(fraction: 0.5, message: "Moving"))
         }
+        guard await endings.until({ _ in self.end(of: id) != .running }) else { throw CancellationError() }
+        let end = end(of: id)
         return JobStatus(
             id: id, kind: .roam, summary: "", machine: "dev", state: end,
             failure: end == .failed ? failure.map(ServiceFailure.init) : nil)
@@ -465,6 +472,7 @@ final class RoamJobs: JobService {
         if refusesCancel { throw ServiceError.noSuchJob(id.description) }
         state.withLock { $0.cancelled.append(id) }
         ends.withLock { $0[id] = .cancelled }
+        endings.add()
     }
 
     func jobs() async throws -> [JobStatus] { [] }

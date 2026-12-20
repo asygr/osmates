@@ -4,12 +4,14 @@ import OSMatesDomain
 import OSMatesExpectations
 import OSMatesPresentation
 import OSMatesTesting
+import Observation
 import Testing
 
 // The app posts osmatesd's notices, but what the person already looks at (ADR-0110 point 9).
 @MainActor
 @Suite(.timeLimit(.minutes(1))) struct NoticeModelTests {
     @MainActor
+    @Observable
     final class Center {
         var posted: [NoticeID] = []
         var skipped: [NoticeID] = []
@@ -161,9 +163,7 @@ import Testing
             id: .checkpoint(Self.machine))
 
         await service.add([rollback, movedAway, checkpoint])
-        try await eventually(timeout: .seconds(5)) {
-            center.posted == [.movedAway(Self.machine), .checkpoint(Self.machine)]
-        }
+        try await observing { center.posted == [.movedAway(Self.machine), .checkpoint(Self.machine)] }
         #expect(center.skipped == [.rollback(Self.machine)])
 
         looks.appIsActive = false
@@ -172,7 +172,7 @@ import Testing
             9, .roamingRollback(machine: other, name: "dev", store: "home", held: 2, found: 1, answered: true),
             id: .rollback(other))
         await service.add([later])
-        try await eventually(timeout: .seconds(5)) { center.posted.last == .rollback(other) }
+        try await observing { center.posted.last == .rollback(other) }
     }
 
     // The machine's window shows no figure, so the warning posts even with it in front (ADR-0149).
