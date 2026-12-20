@@ -223,17 +223,16 @@ public struct FileRoamingBundleFiles: RoamingBundleFiles {
         }
 
         func synchronize() async throws {
-            let entries = (try? FileManager.default.subpathsOfDirectory(atPath: files.url.path)) ?? []
-            for entry in entries {
-                let file = files.url.appending(path: entry)
-                let descriptor = Darwin.open(file.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
-                guard descriptor >= 0 else { continue }
-                defer { close(descriptor) }
-                guard fcntl(descriptor, F_FULLFSYNC) != -1 else {
-                    throw StorageError.writeFailed(file.path, String(cString: strerror(errno)))
-                }
+            let entries: [String]
+            do {
+                entries = try FileManager.default.subpathsOfDirectory(atPath: files.url.path)
+            } catch {
+                throw StorageError.writeFailed(files.url.path, error.localizedDescription)
             }
-            DurableFile.synchronize(files.url)
+            for entry in entries {
+                try DurableFile.synchronize(files.url.appending(path: entry))
+            }
+            try DurableFile.synchronize(files.url)
         }
     }
 
@@ -323,9 +322,13 @@ public struct FileRoamingBundleFiles: RoamingBundleFiles {
             try Self.remove(file)
             return
         }
-        guard !DiskImageFile.exists(file) else { return }
         try Self.makeFolder(of: file)
-        _ = try DurableFile.createWhole(Data(), at: file)
+        // One already there may be from a write whose sync failed.
+        if DiskImageFile.exists(file) {
+            try DurableFile.synchronize(file.deletingLastPathComponent())
+        } else {
+            _ = try DurableFile.createWhole(Data(), at: file)
+        }
     }
 
     private static func makeFolder(of file: URL) throws {
@@ -341,6 +344,9 @@ public struct FileRoamingBundleFiles: RoamingBundleFiles {
         guard unlink(file.path) == 0 || errno == ENOENT else {
             throw StorageError.writeFailed(file.path, String(cString: strerror(errno)))
         }
-        DurableFile.synchronize(file.deletingLastPathComponent())
+        let folder = file.deletingLastPathComponent()
+        if DiskImageFile.exists(folder) {
+            try DurableFile.synchronize(folder)
+        }
     }
 }

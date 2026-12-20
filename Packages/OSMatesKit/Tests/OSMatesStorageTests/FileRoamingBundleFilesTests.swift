@@ -252,4 +252,23 @@ extension FileMachineStoreTests {
         try await roaming.setRun(false, of: configuration.id)
         #expect(await !roaming.hasRun(configuration.id))
     }
+
+    // A run begins once its mark is on permanent storage, also where an earlier write left one that may not be.
+    @Test func aMarkWhoseFolderCannotBeSyncedIsRefused() async throws {
+        let configuration = configuration()
+        let bundle = try await store.create(configuration, rootDiskFrom: baseImage, seed: seed)
+        let folder = bundle.roamingRun.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // It takes new files, and can't be opened itself.
+        #expect(chmod(folder.path, 0o300) == 0)
+        defer { chmod(folder.path, 0o700) }
+
+        for _ in 0..<2 {
+            await #expect(throws: StorageError.self) { try await roaming.setRun(true, of: configuration.id) }
+        }
+
+        #expect(chmod(folder.path, 0o700) == 0)
+        try await roaming.setRun(true, of: configuration.id)
+        #expect(await roaming.hasRun(configuration.id))
+    }
 }

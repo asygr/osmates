@@ -197,7 +197,7 @@ public final class FileAuditStore: AuditStore, Sendable {
         guard lchflags(path(file), 0) == 0, unlink(path(file)) == 0 else {
             throw Self.failure("\(file) cannot be removed")
         }
-        DurableFile.synchronize(folder)
+        try? DurableFile.synchronize(folder)
     }
 
     // MARK: - Reading

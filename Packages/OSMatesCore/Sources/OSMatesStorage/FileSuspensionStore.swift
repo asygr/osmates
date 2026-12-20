@@ -43,7 +43,7 @@ public struct FileSuspensionStore: SuspensionStore {
             throw StorageError.writeFailed(place.url.path, String(cString: strerror(errno)))
         }
         // Past the rename the suspension stands, so the folder's flush is the volume's next if it cannot be now.
-        DurableFile.synchronize(place.url.deletingLastPathComponent())
+        try? DurableFile.synchronize(place.url.deletingLastPathComponent())
     }
 
     public func discardStaged(_ place: SuspensionFiles) {
@@ -55,7 +55,7 @@ public struct FileSuspensionStore: SuspensionStore {
     public func discard(_ place: SuspensionFiles) throws {
         guard FileManager.default.fileExists(atPath: place.url.path) else { return }
         try Self.trash(for: place).discard(place.url)
-        DurableFile.synchronize(place.url.deletingLastPathComponent())
+        try? DurableFile.synchronize(place.url.deletingLastPathComponent())
     }
 
     // A bundle's is the library's trash, which osmatesd empties again when it starts should the worker end first; a
