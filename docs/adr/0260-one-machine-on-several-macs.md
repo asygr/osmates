@@ -321,8 +321,9 @@ date: 2026-12-17
        checked so too when the record doesn't know it as this Mac's own write, as after the store was removed and added
        again. The exception is a manifest at the pointer's sequence + 1 signed by the Mac the pointer names: that Mac's
        checkpoint whose pointer write hasn't landed, which the move takes in place of the pointer's manifest.
-     - The pointer's own manifest is no sign of a rollback, though a removed Mac may have signed it above its pointer:
-       every move writes above the manifest it takes too, so that it counts for nothing after.
+     - The pointer's own manifest is no sign of a rollback, whatever its sequence: every move writes above the manifest
+       it takes too. Each write goes above the manifest it names, so one that a removed Mac signed above the pointer its
+       removal recorded counts only under that pointer. Anywhere else it would keep every move refused.
      - After `objectUnverified` a forced move skips this check and writes one above the highest sequence this Mac kept,
        the manifest's or the date in seconds since 1970, whichever is highest. This Mac may never have read the pointer
        that was there, and a Mac that did would take a lower one for a rollback: the machine's Mac would put its own
@@ -469,8 +470,9 @@ date: 2026-12-17
        One create holds all of it, so no crash leaves half a removal. The manifest isn't read: it is named by the digest
        of its sealed bytes, which the verified pointer vouches for.
      - From that roster on, an object the removed Mac signed is accepted only as `removed` records it: that pointer,
-       by its SHA-256, that manifest and the ones before it that it names, and those key
-       protectors. A checkpoint it made before its removal still moves, and nothing it writes after counts.
+       by its SHA-256, that manifest, which says nothing past that pointer when it is above it (point 6), the ones
+       before it that it names, and those key protectors. A checkpoint it made before its removal still moves, and
+       nothing it writes after counts.
      - A Mac parks its machines before it removes itself: osmatesd refuses the removal while a machine's pointer names
        this Mac or a write of it is unresolved, since once out of the roster it can't park them. The roster spends
        every key epoch begun before it, so the next checkpoint of every machine starts a new one (point 15).

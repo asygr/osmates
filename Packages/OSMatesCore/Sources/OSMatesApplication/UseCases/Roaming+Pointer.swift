@@ -448,29 +448,34 @@ extension Roaming {
         } else {
             machineKey = try await storeKey(context, epoch: sealed.epoch)
         }
-        let signer = try signingKey(of: sealed.signer, digest: digest, vouched: vouched, in: context)
+        let signer = try signer(sealed.signer, of: digest, vouched: vouched, in: context)
         let manifest = try checked(context.store, key) { () throws(JOSE.Problem) in
-            try sealed.opened(
-                manifestKey: machineKey.manifestKey, signerKey: signer, last: lastSequence(in: context))
+            try sealed.opened(manifestKey: machineKey.manifestKey, signerKey: signer.key, last: signer.last)
         }
         return (manifest, sealed.signer)
     }
 
-    private func signingKey(of device: String, digest: String, vouched: Bool, in context: MachineContext) throws
-        -> P256.Signing.PublicKey
+    // The key of the Mac that signed a manifest, and the highest sequence that Mac gave one. Each write goes above the
+    // manifest it names, so one that a removed Mac signed above its own pointer says nothing of the machine: it would
+    // keep every move refused, past any pointer.
+    private func signer(_ device: String, of digest: String, vouched: Bool, in context: MachineContext) throws
+        -> (key: P256.Signing.PublicKey, last: UInt64)
     {
         let chain = try context.session.chain()
+        let last = lastSequence(in: context)
         let key = RoamingObjectKey.manifest(context.roamingID, digest)
         if let mac = chain.newest.mac(device) {
-            return try checked(context.store, key) { () throws(JOSE.Problem) in try mac.signingKey.signingKey() }
+            return (
+                try checked(context.store, key) { () throws(JOSE.Problem) in try mac.signingKey.signingKey() }, last
+            )
         }
         for removed in chain.removed where removed.mac.device == device {
-            let recorded = removed.machines.contains { $0.roamingID == context.roamingID && $0.manifest == digest }
-            if vouched || recorded {
-                return try checked(context.store, key) { () throws(JOSE.Problem) in
-                    try removed.mac.signingKey.signingKey()
-                }
-            }
+            let recorded = removed.machines.first { $0.roamingID == context.roamingID && $0.manifest == digest }
+            guard vouched || recorded != nil else { continue }
+            return (
+                try checked(context.store, key) { () throws(JOSE.Problem) in try removed.mac.signingKey.signingKey() },
+                vouched ? last : min(last, recorded?.pointer?.sequence ?? 0)
+            )
         }
         throw ServiceError.roaming(
             .objectUnverified(store: context.store, key: key, reason: "no Mac of the store signed it"))
