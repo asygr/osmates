@@ -26,6 +26,7 @@ import Testing
     let queue: JobQueue
     let remote: RemoteSessions
     let hold = Hold()
+    let clock = ManualClock()
 
     init() {
         let library = MachineLibrary.fake(store: FakeMachineStore())
@@ -40,8 +41,7 @@ import Testing
         queue = JobQueue(service: supervisor, output: FakeJobOutputStore(), host: files)
         remote = RemoteSessions(
             store: FakeRemoteStore(settings: RemoteSettings(local: true)), access: access, launcher: launcher,
-            timing: RemoteSessions.Timing(
-                detached: .milliseconds(100), poll: .milliseconds(5), wakePause: .milliseconds(10)),
+            timing: RemoteSessions.Timing(poll: .milliseconds(5), wakePause: .milliseconds(10)), clock: clock,
             sessionEnded: { await supervisor.agentSessionEnded($0) })
     }
 
@@ -113,6 +113,8 @@ import Testing
             return
         }
         #expect(try await remote.remoteConnections().map(\.attached) == [false])
+        #expect(await clock.untilSleepers(1))
+        clock.advance(by: RemoteSessions.Timing().detached)
         try await eventually(timeout: .seconds(2)) { try await remote.remoteConnections().isEmpty }
         #expect(await access.session(.remote(info.id)) == nil)
     }
