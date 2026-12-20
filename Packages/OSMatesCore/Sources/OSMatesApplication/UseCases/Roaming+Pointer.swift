@@ -265,7 +265,13 @@ extension Roaming {
                 throw ServiceError.roaming(.movedAway(store: context.store, machine: context.name, to: mac))
             case .accepted, .unverified: try movedAway(read, in: context)
             }
-        case .here, .enabling, .parking, .arriving, .parked:
+        // The move that goes on writes its pointer again over one put back.
+        case .arriving:
+            switch read {
+            case .missing, .accepted, .rolledBack: throw ServiceError.roaming(.parked(machine: context.name))
+            case .unverified: try movedAway(read, in: context)
+            }
+        case .here, .enabling, .parking, .parked:
             switch read {
             case .missing, .accepted: throw ServiceError.roaming(.parked(machine: context.name))
             case .unverified, .rolledBack: try movedAway(read, in: context)

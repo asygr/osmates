@@ -611,21 +611,15 @@ extension Roaming {
             case .here, .parking, .parked, .fork:
                 throw ServiceError.roaming(
                     .storeDamaged(store: context.store, reason: "\(context.name) has no pointer in the store"))
-            case .arriving: break
+            case .arriving:
+                return try await goOn(over: nil, bundle: bundle, name: name, volume: volume, in: &context, progress)
             }
-            guard let kept = context.record.pointer else { throw ServiceError.roaming(.parked(machine: context.name)) }
-            try await checkLostPointer(in: &context)
-            let vetted = try await vet((kept.manifest, true), bundle: bundle, in: context)
-            try await parkFork(bundle, in: context)
-            try await take(kept.manifest, vetted, forcedFrom: nil, kind: .moveHere, etag: nil, in: &context)
-            return try await arrive(
-                (kept.manifest, true), vetted: vetted, bundle: bundle, name: name, volume: volume, in: &context,
-                progress)
-        case .rolledBack(let found, _, _):
-            throw ServiceError.roaming(
-                .rollbackRefused(
-                    store: context.store, machine: context.name, held: context.record.pointer?.sequence ?? 0,
-                    found: found.sequence))
+        case .rolledBack(_, _, let etag):
+            switch standing {
+            case .arriving:
+                return try await goOn(over: etag, bundle: bundle, name: name, volume: volume, in: &context, progress)
+            case .here, .enabling, .parking, .parked, .fork: try movedAway(read, in: context)
+            }
         case .unverified(let etag, let reason):
             guard force != nil else {
                 throw ServiceError.roaming(
@@ -679,6 +673,22 @@ extension Roaming {
             return try await arrive(
                 target, vetted: vetted, bundle: bundle, name: name, volume: volume, in: &context, progress)
         }
+    }
+
+    // A move here that stopped, whose pointer is gone or was put back: this Mac writes it again, above the highest
+    // sequence it saw, over the one at `etag`.
+    private func goOn(
+        over etag: String?, bundle: RoamingBundle?, name: String?, volume: String?, in context: inout MachineContext,
+        _ progress: @escaping FileTransfers.Progress
+    ) async throws -> RoamingMachineStatus {
+        guard let kept = context.record.pointer else { throw ServiceError.roaming(.parked(machine: context.name)) }
+        try await checkLostPointer(in: &context)
+        let target = (digest: kept.manifest, vouched: true)
+        let vetted = try await vet(target, bundle: bundle, in: context)
+        try await parkFork(bundle, in: context)
+        try await take(target.digest, vetted, forcedFrom: nil, kind: .moveHere, etag: etag, in: &context)
+        return try await arrive(
+            target, vetted: vetted, bundle: bundle, name: name, volume: volume, in: &context, progress)
     }
 
     // What the store refuses stops the move before the pointer names this Mac. Short of room, or with a cache that
@@ -1165,6 +1175,8 @@ extension Roaming {
                         case .parking, .arriving, .parked, .fork: problem = error.explanation
                         }
                     }
+                // Its move here goes on over it.
+                case .rolledBack where context.standing(of: bundle) == .arriving: break
                 case .rolledBack(let pointer, _, _):
                     problem =
                         ServiceError.roaming(

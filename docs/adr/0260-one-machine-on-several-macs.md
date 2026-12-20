@@ -332,7 +332,7 @@ date: 2026-12-17
        names and creates the missing ones again, since whoever put the pointer back may also have deleted them.
      - Only a Mac whose newest kept pointer is its own write and names it answers. A copy whose newest kept pointer is
        another Mac's is a fork (point 11), which answers nothing, even when the pointer put back is one it wrote: it
-       refuses with `movedAway`.
+       refuses with `movedAway`. One whose move here stopped answers as that move goes on (point 8).
 7. **The roster and the Macs.**
    - **A roster** is a JWS, `ES256`, in the General JSON Serialization, so that a roster that names a new recovery
      recipient carries a second signature by it. Its payload:
@@ -531,10 +531,10 @@ date: 2026-12-17
 
    A move that stops after step 2 because the store is out of reach goes on as a job resumes, or as it is asked for
    again. Until then the machine is `arriving` here, its disks old, and every other request refuses it as point 12's
-   table says. When the pointer
-   is gone meanwhile, the move makes it again as `roam enable` does on the machine's Mac (point 6), naming the manifest
-   it took. One that is cancelled or refused, a volume here that fills among them, parks the pointer again, with
-   `sequence + 1`; after step 6 the bundle's TPM state and key protector go too, as at a park (point 10).
+   table says. When the pointer is gone or was put back meanwhile, the move writes it again, naming the manifest it
+   took, as the machine's Mac does its own (point 6). One that is cancelled or refused, a volume here that fills among
+   them, parks the pointer again, with `sequence + 1`; after step 6 the bundle's TPM state and key protector go too, as
+   at a park (point 10).
 9. **Checkpoint,** a send while the Mac keeps the machine.
    - At each shutdown of the guest on the machine's Mac, while the setting "Checkpoint when the machine shuts down" is
      on, as it is by default: a stop with no reason after the machine ran. A forced turn-off, a crash, a suspend and
@@ -619,7 +619,7 @@ date: 2026-12-17
       | `roam disable` | yes, with its pointer | yes | `parked` | `parked` | `parked` | `movedAway` |
       | `roam disable --local` | yes | yes | `parked` | `parked` | `parked` | `parked` |
       | `roam prefetch` | nothing to fetch | nothing to fetch | yes | yes | yes | yes |
-      | `roam move-here` | nothing to move | ends the enable | yes | goes on, makes a lost pointer again | yes | by force |
+      | `roam move-here` | nothing to move | ends the enable | yes | goes on, over a pointer gone or put back too | yes | by force |
       | `roam store remove` | park or disable first | disable first | yes | end the move, or delete the copy, first | yes | yes |
       | Removing this Mac from the store | park first | disable first | yes | end the move, then park, first | yes | yes |
       | `roam status` | this Mac | its first checkpoint hasn't ended | parked | moving here | where the pointer says | a fork |
@@ -1221,8 +1221,8 @@ date: 2026-12-17
   - **A request:** the joining Mac's next `roam join` puts its own there.
   - **A key protector:** the next checkpoint of the machine's Mac takes the number or starts an epoch above it. What
     went out in the lost epoch no longer opens, and a parked machine is lost with its newest one.
-  - **The pointer:** the machine's checkpoints, parks and moves stop until `roam enable` on its Mac. A parked
-    machine, which no Mac has, moves by force past one that doesn't verify, and is lost with one that is gone.
+  - **The pointer:** the machine's checkpoints, parks and moves stop until `roam enable` on its Mac, or until the move
+    here that stopped there goes on. A parked machine, which no Mac has, moves by force past one that doesn't verify, and is lost with one that is gone.
   - **A chunk, a file or a manifest:** the machine goes on where it is, and a move that needs the object stops. Its Mac
     sends every object again in its first checkpoint of a new epoch, which a removal starts, or after `roam disable` and
     `roam enable`. A parked machine is lost with it, but for a chunk that a Mac still has in its copy.

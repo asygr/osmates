@@ -274,9 +274,15 @@ import Testing
         #expect(try await b.moveHere("box").place == .thisMac)
     }
 
-    // Someone with the store's credential deletes the pointer, or puts something over it, while a move here waits to go
-    // on: enabling roaming never sends the old disks, and the move still ends (ADR-0260 points 6 and 8).
-    @Test(arguments: [nil, Data("{}".utf8)]) func aMoveThatStoppedEndsWithoutItsPointer(_ put: Data?) async throws {
+    enum LostPointer: CaseIterable {
+        case deleted, putOver, putBack
+    }
+
+    // Someone with the store's credential deletes the pointer, puts something over it or puts an older one back, while a
+    // move here waits to go on: enabling roaming never sends the old disks, and the move still ends (ADR-0260 points 6
+    // and 8).
+    @Test(arguments: LostPointer.allCases) func aMoveThatStoppedEndsWithoutItsPointer(_ lost: LostPointer) async throws
+    {
         let (a, b) = (Mac("Studio"), Mac("Air"))
         let fake = try await Self.store(a, b)
         let id = Self.linux("box", on: a, chunks: [1, 2])
@@ -284,6 +290,7 @@ import Testing
         _ = try await a.park("box")
         await a.roaming.historiesEnded()
         _ = try await b.moveHere(roamingID)
+        let older = try #require(fake.object(at: Self.pointerKey(roamingID)))
         b.library.change(id) { $0.disks["disk.img"] = Self.disk([3, 2]) }
         let changed = try Self.chunkKey(b, id, fill: 3)
         _ = try await b.park("box")
@@ -293,15 +300,17 @@ import Testing
         _ = await Self.problem { try await a.moveHere(roamingID) }
         let mine = try Self.pointer(fake, roamingID)
         #expect(mine.mac == (try a.me))
-        if let put {
-            fake.put(put, at: Self.pointerKey(roamingID))
-        } else {
-            fake.delete(at: Self.pointerKey(roamingID))
+        switch lost {
+        case .deleted: fake.delete(at: Self.pointerKey(roamingID))
+        case .putOver: fake.put(Data("{}".utf8), at: Self.pointerKey(roamingID))
+        case .putBack: fake.put(older, at: Self.pointerKey(roamingID))
         }
 
         let enabled = await Self.problem { try await a.enable("box") }
-        if put == nil {
+        if lost != .putOver {
             #expect(enabled == .parked(machine: "box"))
+            let status = try #require(try await a.status().first)
+            #expect(status.place == .moving && status.problem == nil)
         } else {
             for refused in [enabled, await Self.problem { try await a.moveHere("box") }] {
                 guard case .objectUnverified = refused else {
@@ -310,7 +319,7 @@ import Testing
                 }
             }
         }
-        let force = put.map { _ in RoamingPointer.Force(mac: mine.mac ?? "", sequence: mine.sequence) }
+        let force = lost == .putOver ? RoamingPointer.Force(mac: mine.mac ?? "", sequence: mine.sequence) : nil
         #expect(try await a.moveHere(roamingID, force: force).place == .thisMac)
 
         #expect(a.library.machine(id)?.disks["disk.img"]?.bytes == Self.disk([3, 2]).bytes)
