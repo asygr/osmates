@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import OSMatesDomain
+import Synchronization
 
 // A Mac's stores, its place among their Macs and the machines that roam through them (ADR-0260 points 2 to 15 and 25):
 // the write probe, the rosters, the requests to join, the key protectors that follow a roster, the pointer and each
@@ -29,6 +30,7 @@ public actor Roaming: RoamingService {
     private var tail: Task<Void, Never>?
     private var machineTail: Task<Void, Never>?
     private var cachedKeys: DeviceKeys?
+    let chains = RosterChains()
     var histories: [String: History] = [:]
     // When this Mac's write of a pointer with `forcedFrom` landed, by roamingID (ADR-0260 point 9 step 6).
     var forcedWrites: [String: Duration] = [:]
@@ -342,7 +344,7 @@ public actor Roaming: RoamingService {
     // The store's Macs as the newest roster this Mac verified names them.
     private func held(_ state: RoamingStoreState, problem: Explanation) throws -> RoamingDevices {
         let keys = try keys()
-        let chain = try Session.chain(of: state)
+        let chain = try chains.chain(of: state.rosters, store: state.name)
         return RoamingDevices(
             store: state.name, fingerprint: chain.fingerprint, roster: chain.newest.number,
             thisMac: keys.deviceID.hexText, macs: try Self.macs(of: chain.newest, keys: keys, store: state.name),
@@ -619,7 +621,7 @@ public actor Roaming: RoamingService {
             (session.state.rejoin?.replaced ?? [])
             + [RoamingReplacedChain(number: number, rosters: held.rosters.map(\.bytes))]
         for each in replaced {
-            let previous = try Session.chain(of: each.rosters, store: name)
+            let previous = try chains.chain(of: each.rosters, store: name)
             guard !Self.readmits(chain, removedBy: previous, from: each.number) else {
                 throw ServiceError.roaming(.rosterReadmits(store: name, number: each.number))
             }
@@ -1113,7 +1115,7 @@ public actor Roaming: RoamingService {
             }
         }
         // 2. The epochs only those chains accepted, sealed again for the new one, for the checkpoints sent in them.
-        let replaced = try rejoin.replaced.map { try Session.chain(of: $0.rosters, store: session.state.name) }
+        let replaced = try rejoin.replaced.map { try chains.chain(of: $0.rosters, store: session.state.name) }
         _ = try await reseal(&session, from: replaced, opener: session.opener(), fork: fork)
         // 3. The record clears, as it is now: a second fork may have added a chain since.
         let state = try changeRecord(session.state.name) { state in
@@ -1130,21 +1132,10 @@ public actor Roaming: RoamingService {
         var state: RoamingStoreState
         let store: any RoamingStore
         let keys: DeviceKeys
+        let chains: RosterChains
 
         func chain() throws -> RosterChain {
-            try Self.chain(of: state)
-        }
-
-        static func chain(of state: RoamingStoreState) throws -> RosterChain {
-            try chain(of: state.rosters, store: state.name)
-        }
-
-        static func chain(of rosters: [Data], store: String) throws -> RosterChain {
-            do {
-                return try RosterChain(bytes: rosters)
-            } catch {
-                throw ServiceError.roaming(.storeDamaged(store: store, reason: "this Mac's rosters don't verify"))
-            }
+            try chains.chain(of: state.rosters, store: state.name)
         }
 
         // This Mac in the newest roster.
@@ -1173,6 +1164,47 @@ public actor Roaming: RoamingService {
         }
     }
 
+    // The chains this Mac verified, the last few of each store: a request verifies only the rosters new since, not the
+    // whole chain at each use.
+    final class RosterChains: Sendable {
+        private struct Verified {
+            var rosters: [Data]
+            var chain: RosterChain
+        }
+
+        private static let mostKept = 4
+        private let verified = Mutex<[String: [Verified]]>([:])
+
+        func chain(of rosters: [Data], store: String) throws -> RosterChain {
+            let known = verified.withLock { kept in
+                kept[store]?.filter { rosters.starts(with: $0.rosters) }.max { $0.rosters.count < $1.rosters.count }
+            }
+            if let known, known.rosters.count == rosters.count { return known.chain }
+            let chain: RosterChain
+            do {
+                if var extended = known?.chain {
+                    for roster in rosters.dropFirst(known?.rosters.count ?? 0) {
+                        try extended.append(Roster(json: roster))
+                    }
+                    chain = extended
+                } else {
+                    chain = try RosterChain(bytes: rosters)
+                }
+            } catch {
+                throw ServiceError.roaming(.storeDamaged(store: store, reason: "this Mac's rosters don't verify"))
+            }
+            verified.withLock { kept in
+                var all = kept[store] ?? []
+                all.append(Verified(rosters: rosters, chain: chain))
+                if all.count > Self.mostKept {
+                    all.removeFirst()
+                }
+                kept[store] = all
+            }
+            return chain
+        }
+    }
+
     struct Opener {
         let kid: String
         let key: any JOSEAgreementKey
@@ -1193,7 +1225,7 @@ public actor Roaming: RoamingService {
         }
         var session = Session(
             state: state, store: try connector.store(at: state.location, name: name, credential: credential),
-            keys: try keys())
+            keys: try keys(), chains: chains)
         if probing, session.state.needsProbe || session.state.probedBuild != build {
             try await RoamingProbe(store: session.store, name: name).run()
             session.state = try probed(name)
@@ -1253,7 +1285,7 @@ public actor Roaming: RoamingService {
     }
 
     private func summary(_ state: RoamingStoreState, keys: DeviceKeys) -> RoamingStoreSummary {
-        let chain = try? RosterChain(bytes: state.rosters)
+        let chain = try? chains.chain(of: state.rosters, store: state.name)
         return RoamingStoreSummary(
             name: state.name, location: state.location, fingerprint: chain?.fingerprint, roster: chain?.newest.number,
             joined: chain?.newest.mac(keys.deviceID.hexText) != nil, requested: state.requested)

@@ -55,7 +55,8 @@ extension Roaming: RoamingRuns, MachineEventSink {
         let record = state.machine(roaming.roamingID) ?? RoamingMachineState(roamingID: roaming.roamingID)
         let bundle = RoamingBundle(configuration: machine, isRunning: false, isSuspended: false, ranSinceIndex: false)
         let mac = record.pointer?.mac
-        let names = try? Session.chain(of: state).newest.names(kid: keys.recipient.kid, key: keys.agreementKey)
+        let names = try? chains.chain(of: state.rosters, store: state.name).newest.names(
+            kid: keys.recipient.kid, key: keys.agreementKey)
         return RoamingMachineStatus(
             store: roaming.store, roamingID: roaming.roamingID, machine: machine.name,
             place: Self.place(mac, bundle: bundle, record: record, me: keys), mac: mac,

@@ -29,7 +29,7 @@ extension Roaming {
     // After a roster this Mac verified or signed. Only the store whose key this Mac uses, or any while it uses none,
     // and one offer at a time.
     func followRecovery(_ state: RoamingStoreState, me: String, chosenHere: Bool) async {
-        guard bundles != nil, let settings, let newest = try? Session.chain(of: state).newest,
+        guard bundles != nil, let settings, let newest = try? chains.chain(of: state.rosters, store: state.name).newest,
             newest.mac(me) != nil
         else { return }
         let used: StoreRecoveryRecipient?
