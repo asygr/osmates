@@ -57,6 +57,23 @@
       ],
       "type": "string"
     },
+    "RoamingMachineStatus.Checkpoint": {
+      "properties": {
+        "madeAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "sequence": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "madeAt",
+        "sequence"
+      ],
+      "type": "object"
+    },
     "RoamingMachineStatus.Place": {
       "enum": [
         "thisMac",
@@ -105,6 +122,9 @@
     },
     "store": {
       "type": "string"
+    },
+    "unverified": {
+      "$ref": "#/$defs/RoamingMachineStatus.Checkpoint"
     }
   },
   "required": [

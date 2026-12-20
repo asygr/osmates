@@ -199,6 +199,16 @@ public struct RoamingMachineStatus: Codable, Hashable, Sendable {
         }
     }
 
+    public struct Checkpoint: Codable, Hashable, Sendable {
+        public var sequence: UInt64
+        public var madeAt: Date
+
+        public init(sequence: UInt64, madeAt: Date) {
+            self.sequence = sequence
+            self.madeAt = madeAt
+        }
+    }
+
     public var store: String
     public var roamingID: String
     // Its name in this Mac's library, nil when the library doesn't have it.
@@ -212,10 +222,13 @@ public struct RoamingMachineStatus: Codable, Hashable, Sendable {
     // The bytes a prefetch holds here for the next move here, nil when it holds none.
     public var prefetched: UInt64?
     public var problem: Explanation?
+    // The pointer in the store doesn't verify, as `problem` says, and this is the newest checkpoint that does.
+    public var unverified: Checkpoint?
 
     public init(
         store: String, roamingID: String, machine: String?, place: Place, mac: String? = nil, macName: String? = nil,
-        sequence: UInt64? = nil, checkpointAt: Date? = nil, prefetched: UInt64? = nil, problem: Explanation? = nil
+        sequence: UInt64? = nil, checkpointAt: Date? = nil, prefetched: UInt64? = nil, problem: Explanation? = nil,
+        unverified: Checkpoint? = nil
     ) {
         self.store = store
         self.roamingID = roamingID
@@ -227,13 +240,44 @@ public struct RoamingMachineStatus: Codable, Hashable, Sendable {
         self.checkpointAt = checkpointAt
         self.prefetched = prefetched
         self.problem = problem
+        self.unverified = unverified
     }
 
     // What a forced move names: the Mac and the sequence the person is shown, or no Mac when the pointer doesn't
-    // verify and this Mac kept none that has one. Nil for a machine that moves without force.
+    // verify. Nil for a machine that moves without force or is here, and for one whose `problem` stops any move.
     public var forced: RoamingPointer.Force? {
-        if let mac, let sequence { return RoamingPointer.Force(mac: mac, sequence: sequence) }
-        return problem == nil ? nil : RoamingPointer.Force(mac: "", sequence: 0)
+        guard unverified == nil else { return RoamingPointer.Force(mac: "", sequence: 0) }
+        guard problem == nil, place == .anotherMac || place == .fork, let mac, let sequence else { return nil }
+        return RoamingPointer.Force(mac: mac, sequence: sequence)
+    }
+
+    // What the person confirms before a forced move: the checkpoint it takes and what it loses (ADR-0260 point 11).
+    public func forcedQuestion(of name: String) -> String? {
+        guard forced != nil else { return nil }
+        func at(_ date: Date?) -> String {
+            date.map { " of \($0.formatted(date: .abbreviated, time: .shortened))" } ?? ""
+        }
+        guard let unverified else {
+            return """
+                \(name) is on \(macName ?? mac ?? "another Mac"). This Mac takes it as of checkpoint \
+                \(sequence ?? 0)\(at(checkpointAt)): what that Mac did since is lost to this copy, and a copy running \
+                there goes on until that Mac reads the pointer. Take it?
+                """
+        }
+        let lost =
+            switch place {
+            case .thisMac, .enabling:
+                "what \(name) did here since is lost. Enabling roaming for it again keeps its disks here instead."
+            case .anotherMac, .parked, .fork, .moving, .missing:
+                """
+                what another Mac did since is lost to this copy, and a copy running there goes on until that Mac reads \
+                the pointer.
+                """
+            }
+        return """
+            Someone may have changed which Mac has \(name): its pointer in \(store) doesn't verify. This Mac takes its \
+            newest checkpoint that does, \(unverified.sequence)\(at(unverified.madeAt)): \(lost) Take it?
+            """
     }
 
     public var line: String {

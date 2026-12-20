@@ -631,7 +631,7 @@ extension Roaming {
                 throw ServiceError.roaming(
                     .objectUnverified(store: context.store, key: context.pointerKey, reason: reason))
             }
-            let newest = try await newestAccepted(in: context)
+            let newest = try await newestAccepted(in: context).digest
             let vetted = try await vet((newest, false), bundle: bundle, in: context)
             try await prefetchFirst(vetted.manifest, bundle: bundle, in: context, progress)
             try await parkFork(bundle, in: context)
@@ -804,10 +804,12 @@ extension Roaming {
         return unlanded
     }
 
-    private func newestAccepted(in context: MachineContext) async throws -> String {
+    private func newestAccepted(in context: MachineContext) async throws -> (
+        digest: String, manifest: RoamingManifest
+    ) {
         guard let newest = try await manifests(in: context).max(by: { $0.manifest.sequence < $1.manifest.sequence })
         else { throw ServiceError.roaming(.storeDamaged(store: context.store, reason: "it holds no checkpoint")) }
-        return newest.digest
+        return (newest.digest, newest.manifest)
     }
 
     // Steps 3 to 8, after the pointer names this Mac. A refusal or a cancel parks the pointer again; a store that
@@ -1117,6 +1119,7 @@ extension Roaming {
     {
         var context = context
         var problem: Explanation?
+        var unverified: RoamingMachineStatus.Checkpoint?
         if reading {
             do {
                 switch try await readPointer(&context, settling: false) {
@@ -1132,6 +1135,16 @@ extension Roaming {
                         ServiceError.roaming(
                             .objectUnverified(store: context.store, key: context.pointerKey, reason: reason)
                         ).explanation
+                    do {
+                        let newest = try await newestAccepted(in: context).manifest
+                        unverified = .init(sequence: newest.sequence, madeAt: newest.madeAt)
+                    } catch let error as ServiceError {
+                        switch context.standing(of: bundle) {
+                        // Enabling it again needs no checkpoint of the store.
+                        case .here, .enabling: break
+                        case .parking, .arriving, .parked, .fork: problem = error.explanation
+                        }
+                    }
                 case .rolledBack(let pointer, _, _):
                     problem =
                         ServiceError.roaming(
@@ -1151,7 +1164,8 @@ extension Roaming {
             store: context.store, roamingID: context.roamingID, machine: bundle?.name,
             place: RoamingMachineStatus.Place(context.standing(of: bundle), pointer: kept),
             mac: kept?.mac, macName: kept?.mac.map { macName($0, context) }, sequence: kept?.sequence,
-            checkpointAt: kept?.checkpointAt, prefetched: prefetched(context.roamingID), problem: problem)
+            checkpointAt: kept?.checkpointAt, prefetched: prefetched(context.roamingID), problem: problem,
+            unverified: unverified)
     }
 
     static func place(_ roaming: MachineRoaming?, record: RoamingMachineState, me keys: DeviceKeys)

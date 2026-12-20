@@ -2,6 +2,7 @@ import ArgumentParser
 import Darwin
 import Foundation
 import OSMatesApplication
+import OSMatesClients
 import OSMatesDomain
 import OSMatesXPC
 
@@ -567,25 +568,14 @@ extension RoamCommand {
                 guard found.count == 1 else {
                     throw ValidationError("\(machine) names more than one machine: give its roamingID.")
                 }
-                forced = status.forced
-                guard forced != nil else {
-                    throw ValidationError("\(machine) is parked: move it here without --force.")
+                guard let force = status.forced, let question = status.forcedQuestion(of: status.machine ?? machine)
+                else {
+                    if let problem = status.problem { throw CommandLineFailure.explained(problem) }
+                    throw ValidationError("No other Mac has \(machine): move it here without --force.")
                 }
+                forced = force
                 if !yes {
-                    let name = status.machine ?? machine
-                    let when = status.checkpointAt.map { " of \($0.formatted(date: .abbreviated, time: .shortened))" }
-                    let place =
-                        status.mac.map { "\(name) is on \(status.macName ?? $0)." }
-                        ?? "\(status.store) doesn't say which Mac has \(name)."
-                    let taken =
-                        status.mac == nil
-                        ? "its newest checkpoint that verifies"
-                        : "checkpoint \(status.sequence ?? 0)\(when ?? "")"
-                    try RoamCommand.ask(
-                        """
-                        \(place) This Mac takes it as of \(taken): what that Mac did since is lost to this copy, and a \
-                        copy running there goes on until that Mac reads the pointer. Take it?
-                        """)
+                    try RoamCommand.ask(question)
                 }
             }
             try await RoamCommand.runJob(

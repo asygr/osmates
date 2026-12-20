@@ -3024,12 +3024,32 @@
         },
         "store": {
           "type": "string"
+        },
+        "unverified": {
+          "$ref": "#/$defs/RoamingMachineStatus.Checkpoint"
         }
       },
       "required": [
         "place",
         "roamingID",
         "store"
+      ],
+      "type": "object"
+    },
+    "RoamingMachineStatus.Checkpoint": {
+      "properties": {
+        "madeAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "sequence": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "madeAt",
+        "sequence"
       ],
       "type": "object"
     },

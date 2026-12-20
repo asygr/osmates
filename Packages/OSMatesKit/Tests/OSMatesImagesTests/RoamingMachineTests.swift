@@ -653,8 +653,46 @@ import Testing
                 return
             }
         }
-        let force = try #require(try await b.status().first?.forced)
-        #expect(try await b.moveHere(roamingID, force: force).place == .thisMac)
+        let status = try #require(try await b.status().first)
+        #expect(status.forced == RoamingPointer.Force(mac: "", sequence: 0))
+        #expect(status.unverified?.sequence == 2)
+        #expect(
+            status.forcedQuestion(of: "box")?.hasPrefix(
+                "Someone may have changed which Mac has box: its pointer in home doesn't verify. This Mac takes "
+                    + "its newest checkpoint that does, 2 of ") == true)
+        #expect(try await b.moveHere(roamingID, force: try #require(status.forced)).place == .thisMac)
+    }
+
+    // A forced move over an unverified pointer takes the newest checkpoint and not the one this Mac kept. One whose
+    // pointer verifies, or that a problem stops, is asked about as what it is.
+    @Test func theQuestionOfAForcedMoveSaysWhatTheMoveTakes() async throws {
+        let (a, b) = (Mac("Studio"), Mac("Air"))
+        let fake = try await Self.store(a, b)
+        Self.linux("box", on: a, chunks: [1])
+        let roamingID = try await a.enable("box").roamingID
+        let older = try #require(fake.object(at: Self.pointerKey(roamingID)))
+        let on = try #require(try await b.status().first)
+        #expect(on.forced == RoamingPointer.Force(mac: try a.me, sequence: 1))
+        #expect(
+            on.forcedQuestion(of: "box")?.hasPrefix("box is on Studio. This Mac takes it as of checkpoint 1 of ")
+                == true)
+        _ = try await a.checkpoint("box")
+
+        let pointer = try #require(fake.object(at: Self.pointerKey(roamingID)))
+        fake.put(Data("{}".utf8), at: Self.pointerKey(roamingID))
+        let unverified = try #require(try await b.status().first)
+        #expect(unverified.sequence == 1 && unverified.unverified?.sequence == 2)
+        #expect(unverified.forcedQuestion(of: "box")?.contains("its newest checkpoint that does, 2 of ") == true)
+        let here = try #require(try await a.status().first)
+        #expect(here.forcedQuestion(of: "box")?.contains("what box did here since is lost. Enabling") == true)
+
+        fake.put(pointer, at: Self.pointerKey(roamingID))
+        #expect(try await b.status().first?.forced?.sequence == 2)
+        #expect(try await a.status().first?.forced == nil)
+        fake.put(older, at: Self.pointerKey(roamingID))
+        let rolledBack = try #require(try await b.status().first)
+        #expect(String(describing: rolledBack.problem).contains("put back an older pointer"))
+        #expect(rolledBack.forced == nil && rolledBack.forcedQuestion(of: "box") == nil)
     }
 
     // Air never read the pointer that was there, whose sequence its record of the machine lacks. Studio and Mini, which

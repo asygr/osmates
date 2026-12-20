@@ -580,7 +580,11 @@ date: 2026-12-17
       other Mac did since is lost to this copy and that a copy running there goes on until that Mac reads the pointer.
     - It replaces the pointer with this Mac, `sequence + 1` and `forcedFrom`, then moves here, as point 8 does, the
       manifest the pointer named. When that pointer is `objectUnverified`, it takes instead the newest manifest this
-      Mac accepts, by sequence, and the alert says that someone may have changed the pointer.
+      Mac accepts, by sequence: the alert says that someone may have changed the pointer, and names that checkpoint,
+      which `roam status` reads too. On the Mac whose disks are the machine's it says that they are replaced, and that
+      `roam enable` keeps them.
+    - Nothing is asked for what a forced move can't change: a store out of reach and a pointer that was put back show
+      their problem, as `roam status` does.
     - **The other Mac** finds out the next time it reads the pointer: at a start while online, before a checkpoint,
       and every 15 minutes while the machine runs and no request of its own is under way. It stops checkpointing, says
       so if the machine runs, and its copy becomes a fork that doesn't start under the roaming identity. Until then two
