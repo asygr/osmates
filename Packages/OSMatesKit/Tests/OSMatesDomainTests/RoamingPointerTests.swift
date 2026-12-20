@@ -136,6 +136,11 @@ import Testing
         #expect(throws: JOSE.Problem.malformed("the pointer's machine, sequence, Mac, writeID or forcedFrom")) {
             try forced.signed(by: RoamingSigner(a)).accept(in: chain, roamingID: Self.roamingID)
         }
+        var last = Self.pointer(mac: nil)
+        last.sequence = .max
+        #expect(throws: JOSE.Problem.malformed("the pointer's machine, sequence, Mac, writeID or forcedFrom")) {
+            try last.signed(by: RoamingSigner(a)).accept(in: chain, roamingID: Self.roamingID)
+        }
         let json = Data(
             #"{"checkpointAt":1,"format":1,"manifest":"\#(Self.manifest)","roamingID":"\#(Self.roamingID)","sequence":1,"writeID":"00112233445566778899aabbccddeeff"}"#
                 .utf8)

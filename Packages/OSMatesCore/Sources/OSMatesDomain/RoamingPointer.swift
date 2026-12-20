@@ -87,12 +87,16 @@ public struct RoamingPointer: Codable, Hashable, Sendable {
         return try SignedRoamingPointer(json: jws.encoded())
     }
 
+    // No count of writes reaches it, and what comes after one that a Mac of the store signed still fits.
+    static let lastSequence: UInt64 = 1 << 62
+
     func check() throws(JOSE.Problem) {
         guard format == Self.format else { throw .unsupported("pointer format \(format)") }
         guard manifest.isASCIIHex(count: 64, allowingUppercase: false) else {
             throw .malformed("the pointer's manifest is not a SHA-256")
         }
-        guard RoamingIDs.isID(roamingID), sequence >= 1, mac.map(RoamingIDs.isID) ?? true, RoamingIDs.isID(writeID),
+        guard RoamingIDs.isID(roamingID), (1...Self.lastSequence).contains(sequence), mac.map(RoamingIDs.isID) ?? true,
+            RoamingIDs.isID(writeID),
             forcedFrom.map({ RoamingIDs.isID($0.mac) && $0.sequence < sequence }) ?? true
         else { throw .malformed("the pointer's machine, sequence, Mac, writeID or forcedFrom") }
     }

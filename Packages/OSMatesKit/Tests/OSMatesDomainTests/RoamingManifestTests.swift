@@ -136,10 +136,13 @@ import Testing
         name.disks[1].name = "disk-1.img"
         var file = Self.manifest()
         file.files[0].name = "screen.png"
+        var last = Self.manifest()
+        last.sequence = .max
         let cases = [
             (short, "disk.img's chunks don't cover its size"), (extra, "disk-3.img's chunks don't cover its size"),
             (digest, "\(digest.files[0].digest) is not a SHA-256"), (size, "the manifest's chunk size 3145728"),
             (name, "the manifest's disks"), (file, "the manifest's files"),
+            (last, "the manifest's sequence, epoch or oldest reader"),
         ]
         for (manifest, message) in cases {
             let (digest, object) = try manifest.sealed(by: Self.signer, manifestKey: Self.manifestKey)

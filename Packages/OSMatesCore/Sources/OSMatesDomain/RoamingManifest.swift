@@ -131,7 +131,9 @@ public struct RoamingManifest: Codable, Hashable, Sendable {
 
     func check() throws(JOSE.Problem) {
         guard Self.chunkSizes.contains(chunkSize) else { throw .malformed("the manifest's chunk size \(chunkSize)") }
-        guard sequence >= 1, epoch >= MachineKeys.firstEpoch, !oldestReader.isEmpty else {
+        guard (1...RoamingPointer.lastSequence).contains(sequence), epoch >= MachineKeys.firstEpoch,
+            !oldestReader.isEmpty
+        else {
             throw .malformed("the manifest's sequence, epoch or oldest reader")
         }
         let size = UInt64(chunkSize)

@@ -236,7 +236,7 @@ date: 2026-12-17
      key there first, since a Mac that can still write could put a roster in the way of every change (point 7).
 6. **The pointer and its fencing.**
    - **The object:** a JWS (RFC 7515), `ES256`, in the Flattened JSON Serialization, signed by the Mac that wrote it.
-     Its payload: `format`, the `roamingID`, `sequence` (an unsigned 64-bit number that only rises), `mac` (the device
+     Its payload: `format`, the `roamingID`, `sequence` (a number that only rises, at most 2^62), `mac` (the device
      ID of the machine's Mac, or `null` once parked), `manifest` (a digest), `checkpointAt`, `writeID` (new for each
      write) and `forcedFrom` (the Mac and sequence a forced move, or the answer to a rollback, took the machine from).
      No Mac's name.
