@@ -105,6 +105,8 @@ extension FileMachineStore {
             throw StorageError.writeFailed(destination.url.path, reason)
         }
         folders.place(id, in: target)
+        // The volumes commit apart: the original goes only once the rename lasts.
+        try DurableFile.synchronize(target)
         do {
             try trash.discard(source.url)
         } catch {

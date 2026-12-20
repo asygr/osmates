@@ -94,7 +94,8 @@ struct BundleCopy {
 
     static let chunk = 8 << 20
 
-    // Folders first, then each file's data, synced, then read back; metadata last, folders after what they hold.
+    // Folders first, then each file's data, synced, then read back; metadata last, folders after what they hold, each
+    // synced: a copy that lost `roaming/ran` but kept the index would vouch for disks that ran (ADR-0260 point 18).
     func run(
         volume: String, progress: (MoveProgress) -> Void, isCancelled: () -> Bool
     ) throws {
@@ -142,6 +143,9 @@ struct BundleCopy {
             let flags = copyfile_flags_t(COPYFILE_STAT | COPYFILE_XATTR | COPYFILE_ACL | COPYFILE_NOFOLLOW)
             guard copyfile(item.source.path, item.destination.path, nil, flags) == 0 else {
                 throw Self.writeError(item.destination, volume: volume)
+            }
+            if case .folder = item.kind {
+                try DurableFile.synchronize(item.destination)
             }
         }
     }
