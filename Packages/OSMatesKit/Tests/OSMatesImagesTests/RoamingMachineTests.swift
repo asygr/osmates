@@ -831,7 +831,7 @@ import Testing
         a.library.change(id) { $0.disks["disk.img"] = Self.disk([2]) }
         _ = try await a.checkpoint("box")
         await a.roaming.historiesEnded()
-        let sent = try #require(a.library.machine(id)?.keys?.epochs)
+        let sent = try Self.sent(fake, a, id, roamingID)
         #expect(sent.count == 2, "the removal began an epoch")
         let three = try #require(try RoamingTests.chain(fake).roster(3))
         let four = try RoamingTests.chain(fake).newest
@@ -877,7 +877,7 @@ import Testing
         let id = Self.linux("box", on: a, chunks: [1])
         let roamingID = try await a.enable("box").roamingID
         await a.roaming.historiesEnded()
-        let sent = try #require(a.library.machine(id)?.keys?.epochs)
+        let sent = try Self.sent(fake, a, id, roamingID)
         for number in 3...5 {
             fake.delete(at: RoamingTests.key("rosters/\(number).json"))
         }
@@ -888,9 +888,9 @@ import Testing
 
         _ = try await a.join(recoveryKey: secret)
 
-        #expect(try Self.storeKey(fake, roamingID, epoch: 1, openedBy: b) == sent[1])
-        let protector = try Self.keyProtector(fake, roamingID, epoch: 1)
-        #expect(protector.roster == 3 && protector.began <= 2)
+        #expect(try Self.storeKey(fake, roamingID, epoch: 2, openedBy: b) == sent[2])
+        let protector = try Self.keyProtector(fake, roamingID, epoch: 2)
+        #expect(protector.roster == 4 && protector.began <= 2)
         _ = try await a.checkpoint("box")
         _ = try await a.park("box")
         #expect(try await b.moveHere(roamingID).place == .thisMac)
@@ -912,7 +912,7 @@ import Testing
         let id = Self.linux("box", on: a, chunks: [1])
         let roamingID = try await a.enable("box").roamingID
         await a.roaming.historiesEnded()
-        #expect(try Self.storeKey(fake, roamingID, epoch: 1, openedBy: w).count == MachineKey.size)
+        #expect(try Self.storeKey(fake, roamingID, epoch: 2, openedBy: w).count == MachineKey.size)
         fake.delete(at: RoamingTests.key("rosters/4.json"))
         #expect(try await b.remove(w).roster == 4)
 
@@ -921,7 +921,7 @@ import Testing
         _ = try await a.checkpoint("box")
 
         let used = try #require(a.library.machine(id)?.keys?.epochs.keys.max())
-        #expect(used > 1, "Mini holds epoch 1's key")
+        #expect(used > 2, "Mini holds epoch 2's key")
         let protector = try Self.keyProtector(fake, roamingID, epoch: used)
         #expect(!protector.recipients.contains(try w.device.recipient.kid))
         _ = try await a.park("box")
@@ -941,14 +941,14 @@ import Testing
         let id = Self.linux("box", on: a, chunks: [1])
         let roamingID = try await a.enable("box").roamingID
         await a.roaming.historiesEnded()
-        let sent = try #require(a.library.machine(id)?.keys?.epochs)
+        let sent = try Self.sent(fake, a, id, roamingID)
         fake.delete(at: RoamingTests.key("rosters/3.json"))
         let spare = Mac("Spare")
         _ = try await spare.add(fake)
         _ = try await spare.join()
         #expect(try await b.approve(spare).roster == 3)
         fake.failNext(
-            [.status(403)], method: "PUT", at: RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: 1)))
+            [.status(403)], method: "PUT", at: RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: 2)))
         await #expect(throws: ServiceError.self) { try await a.join(recoveryKey: secret) }
         #expect(a.records.all.first?.rejoin != nil)
 
@@ -958,7 +958,7 @@ import Testing
         _ = try await a.checkpoint("box")
 
         #expect(a.records.all.first?.rejoin == nil)
-        #expect(try Self.storeKey(fake, roamingID, epoch: 1, openedBy: b) == sent[1])
+        #expect(try Self.storeKey(fake, roamingID, epoch: 2, openedBy: b) == sent[2])
         _ = try await a.park("box")
         #expect(try await b.moveHere(roamingID).place == .thisMac)
     }
@@ -978,10 +978,10 @@ import Testing
         let id = Self.linux("box", on: a, chunks: [1])
         let roamingID = try await a.enable("box").roamingID
         await a.roaming.historiesEnded()
-        let sent = try #require(a.library.machine(id)?.keys?.epochs)
+        let sent = try Self.sent(fake, a, id, roamingID)
         try await RoamingTests.joined(Mac("Pro"), fake, approvedBy: w)
         #expect(try await a.devices().roster == 4)
-        #expect(try Self.keyProtector(fake, roamingID, epoch: 1).signer == w.device.deviceID.hexText)
+        #expect(try Self.keyProtector(fake, roamingID, epoch: 2).signer == w.device.deviceID.hexText)
         fake.delete(at: RoamingTests.key("rosters/4.json"))
         #expect(try await b.remove(w).roster == 4)
 
@@ -997,10 +997,10 @@ import Testing
         #expect(try await b.moveHere(roamingID).place == .thisMac)
     }
 
-    // Mini, which the new chain removed, keeps the store's credential and puts a key protector of its own above the
-    // epoch the join starts, sealed for the replaced roster that named it: the join leaves it out of the new chain, and
-    // the next checkpoint takes the join's epoch (ADR-0260 points 7 and 15).
-    @Test func aKeyProtectorPutAboveTheJoinsEpochStaysOutOfTheNewChain() async throws {
+    // Mini, which the new chain removed, keeps the store's credential and puts a key protector of its own above box's
+    // epoch, sealed for the replaced roster that named it. The join seals it again for the new chain as one begun before
+    // the fork, so the next checkpoint goes out in a new epoch with a key of Studio's (ADR-0260 points 7 and 15).
+    @Test func aKeyProtectorAMacOnlyTheReplacedChainNamedPutIsNeverTaken() async throws {
         let a = Mac("Studio")
         let b = Mac("Air")
         let w = Mac("Mini")
@@ -1017,21 +1017,18 @@ import Testing
         let replaced = try RoamingTests.chain(fake).newest
         fake.delete(at: RoamingTests.key("rosters/4.json"))
         #expect(try await b.remove(w).roster == 4)
+        let chosen = MachineKey.make()
         let planted = try RoamingKeyProtector.seal(
-            MachineKey.make(), roamingID: roamingID, epoch: 3, began: 4, for: replaced,
-            signedBy: RoamingSigner(w.device)
-        ).bytes
-        let above = RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: 3))
-        fake.before("PUT", at: RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: 2))) {
-            fake.put(planted, at: above)
-        }
+            chosen, roamingID: roamingID, epoch: 3, began: 4, for: replaced, signedBy: RoamingSigner(w.device))
+        fake.put(planted.bytes, at: RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: 3)))
 
         _ = try await a.join(recoveryKey: secret)
         a.library.change(id) { $0.disks["disk.img"] = Self.disk([2]) }
         _ = try await a.checkpoint("box")
 
-        #expect(fake.object(at: above) == planted)
-        #expect(a.library.machine(id)?.keys?.epochs.keys.max() == 2, "Mini chose epoch 3's key")
+        #expect(try Self.keyProtector(fake, roamingID, epoch: 3).began <= 3)
+        let used = try #require(a.library.machine(id)?.keys?.epochs)
+        #expect(used.keys.max() == 4 && used[4] != chosen, "Mini chose epoch 3's key")
     }
 
     // Studio and Air each hold a machine. Studio let Mini in, which sealed both machines' keys for it too, removed it
@@ -1047,7 +1044,7 @@ import Testing
         let boxID: String
         let dev: VirtualMachineID
         let devID: String
-        // Each machine's epoch 1, whose key Mini held.
+        // Each machine's first epoch, whose key Mini held.
         let held: [Data]
         // What Studio sent of box before the join, and Air of dev.
         let sent: [UInt64: Data]
@@ -1069,14 +1066,14 @@ import Testing
         await b.roaming.historiesEnded()
         try await RoamingTests.joined(mini, fake, approvedBy: a)
         let held = [
-            try storeKey(fake, boxID, epoch: 1, openedBy: mini), try storeKey(fake, devID, epoch: 1, openedBy: mini),
+            try storeKey(fake, boxID, epoch: 2, openedBy: mini), try storeKey(fake, devID, epoch: 2, openedBy: mini),
         ]
         _ = try await a.remove(mini)
         a.library.change(box) { $0.disks["disk.img"] = disk([2]) }
         _ = try await a.checkpoint("box")
         await a.roaming.historiesEnded()
-        let sent = try #require(a.library.machine(box)?.keys?.epochs)
-        #expect(sent.count == 2, "the removal began an epoch")
+        let sent = try Self.sent(fake, a, box, boxID)
+        #expect(sent.keys.sorted() == [2, 3], "the removal began an epoch")
         for number in 3...4 {
             fake.delete(at: RoamingTests.key("rosters/\(number).json"))
         }
@@ -1086,86 +1083,226 @@ import Testing
         #expect(try await b.approve(pro).roster == 3)
         return Forked(
             a: a, b: b, mini: mini, fake: fake, secret: secret, box: box, boxID: boxID, dev: dev, devID: devID,
-            held: held, sent: sent, devSent: try #require(b.library.machine(dev)?.keys?.epochs))
+            held: held, sent: sent, devSent: try Self.sent(fake, b, dev, devID))
     }
 
-    // Mini held the key of both machines' epoch 1, and no removal in the new chain ends it: the join starts each
-    // machine's next epoch, which Air's next checkpoint of dev takes (ADR-0260 points 7 and 15).
-    @Test func aJoinStartsAnEpochAMacOnlyTheReplacedRostersNamedNeverHeld() async throws {
+    // Mini held both machines' epoch 2, and no removal in the new chain ends it: the join's roster ends every epoch
+    // begun before it, so Air's checkpoints of dev take a new one, again once Mini deletes the first (ADR-0260 points 7
+    // and 15).
+    @Test func aJoinEndsEveryEpochAMacOnlyTheReplacedRostersNamedHeld() async throws {
         let forked = try await Self.forked()
+        let (b, fake) = (forked.b, forked.fake)
 
         _ = try await forked.a.join(recoveryKey: forked.secret)
-        _ = try await forked.b.checkpoint("dev")
+        _ = try await b.checkpoint("dev")
+        let first = try #require(b.library.machine(forked.dev)?.keys?.epochs.keys.max())
+        fake.delete(at: RoamingTests.key(RoamingObjectKey.keyProtector(forked.devID, epoch: first)))
+        b.library.change(forked.dev) { $0.disks["disk.img"] = Self.disk([3]) }
+        _ = try await b.checkpoint("dev")
 
-        let used = try #require(forked.b.library.machine(forked.dev)?.keys?.epochs)
-        #expect(used.keys.max() == 2, "Mini held epoch 1's key")
-        #expect(!forked.held.contains(try #require(used[2])))
-        let protector = try Self.keyProtector(forked.fake, forked.devID, epoch: 2)
+        #expect(try RoamingTests.chain(fake).epochsFrom == 4)
+        let used = try #require(b.library.machine(forked.dev)?.keys?.epochs)
+        let newest = try #require(used.keys.max())
+        #expect(first == 3 && newest == 4)
         let mini = try forked.mini.device.recipient.kid
-        #expect(protector.began == 3 && !protector.recipients.contains(mini))
+        for epoch in [first, newest] {
+            #expect(!forked.held.contains(try #require(used[epoch])), "epoch \(epoch)")
+        }
+        let protector = try Self.keyProtector(fake, forked.devID, epoch: newest)
+        #expect(protector.began == 4 && !protector.recipients.contains(mini))
     }
 
-    // Where a join that took a replacing chain stops: before the first machine's new epoch, after it, after the last
-    // one, after the first older epoch sealed again, and after the last one, each write but the first landing with
-    // its answer lost.
+    // Air, behind the rosters that let Mini and Spare in and removed Spare, let Pro in over them. Studio joins first,
+    // then Mini, whose machine went out last in an epoch Spare held: the join's reseal stopping or not, Mini's next
+    // checkpoint takes a new epoch (ADR-0260 points 7 and 15).
+    @Test(arguments: [false, true])
+    func aMacOutsideTheNewChainTakesANewEpochOnceItJoins(resealStops: Bool) async throws {
+        let a = Mac("Studio")
+        let b = Mac("Air")
+        let c = Mac("Mini")
+        let y = Mac("Spare")
+        let fake = FakeS3()
+        let secret = try await RoamingTests.made(fake, by: a)
+        try await RoamingTests.joined(b, fake, approvedBy: a)
+        try await RoamingTests.joined(c, fake, approvedBy: a)
+        let id = Self.linux("dev", on: c, chunks: [1])
+        let roamingID = try await c.enable("dev").roamingID
+        await c.roaming.historiesEnded()
+        try await RoamingTests.joined(y, fake, approvedBy: a)
+        let held = try Self.storeKey(fake, roamingID, epoch: 2, openedBy: y)
+        _ = try await a.remove(y)
+        for number in 3...5 {
+            fake.delete(at: RoamingTests.key("rosters/\(number).json"))
+        }
+        let pro = Mac("Pro")
+        _ = try await pro.add(fake)
+        _ = try await pro.join()
+        #expect(try await b.approve(pro).roster == 3)
+        _ = try await a.join(recoveryKey: secret)
+
+        if resealStops {
+            fake.failNext(
+                [.status(403)], method: "PUT", at: RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: 2)))
+            await #expect(throws: ServiceError.self) { try await c.join(recoveryKey: secret) }
+        } else {
+            _ = try await c.join(recoveryKey: secret)
+        }
+        c.library.change(id) { $0.disks["disk.img"] = Self.disk([2]) }
+        _ = try await c.checkpoint("dev")
+
+        let used = try #require(c.library.machine(id)?.keys?.epochs)
+        let newest = try #require(used.keys.max())
+        #expect(newest == 3 && used[newest] != held)
+        let protector = try Self.keyProtector(fake, roamingID, epoch: newest)
+        #expect(!protector.recipients.contains(try y.device.recipient.kid))
+    }
+
+    enum Reenable: CaseIterable, Sendable {
+        case afterDisable, afterLostPointer
+    }
+
+    // Studio let Mini in, which got box's key, and removed it. Box roams again before any checkpoint since, after a
+    // disable, or after Mini deleted its pointer and key protector: the enable takes a new epoch with a key Mini never
+    // held (ADR-0260 points 6 and 15).
+    @Test(arguments: Reenable.allCases)
+    func anEnableAfterARemovalTakesAKeyTheRemovedMacNeverHeld(_ reenable: Reenable) async throws {
+        let a = Mac("Studio")
+        let b = Mac("Air")
+        let w = Mac("Mini")
+        let fake = try await Self.store(a, b)
+        let id = Self.linux("box", on: a, chunks: [1])
+        let roamingID = try await a.enable("box").roamingID
+        await a.roaming.historiesEnded()
+        try await RoamingTests.joined(w, fake, approvedBy: a)
+        let held = try Self.storeKey(fake, roamingID, epoch: 2, openedBy: w)
+        _ = try await a.remove(w)
+        switch reenable {
+        case .afterDisable:
+            _ = try await a.machine(.disable(machine: "box", local: false))
+        case .afterLostPointer:
+            fake.delete(at: Self.pointerKey(roamingID))
+            fake.delete(at: RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: 2)))
+        }
+
+        let enabled = try await a.enable("box")
+
+        let used = try #require(a.library.machine(id)?.keys?.epochs)
+        let newest = try #require(used.keys.max())
+        #expect(newest == 3 && used[newest] != held)
+        let protector = try Self.keyProtector(fake, enabled.roamingID, epoch: newest)
+        #expect(!protector.recipients.contains(try w.device.recipient.kid))
+    }
+
+    // Someone put a key protector, sealed for the newest roster, at the number of box's newest epoch with another key:
+    // Studio's key of that epoch stays, and its checkpoint takes the next one (ADR-0260 points 15 and 16).
+    @Test func aCheckpointNeverReplacesAKeyThisMacHolds() async throws {
+        let a = Mac("Studio")
+        let b = Mac("Air")
+        let fake = try await Self.store(a, b)
+        let id = Self.linux("box", on: a, chunks: [1])
+        let roamingID = try await a.enable("box").roamingID
+        await a.roaming.historiesEnded()
+        let held = try #require(a.library.machine(id)?.keys?.epochs)
+        let epoch = try #require(held.keys.max())
+        let newest = try RoamingTests.chain(fake).newest
+        let other = try RoamingKeyProtector.seal(
+            MachineKey.make(), roamingID: roamingID, epoch: epoch, began: newest.number, for: newest,
+            signedBy: RoamingSigner(b.device))
+        fake.put(other.bytes, at: RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: epoch)))
+        a.library.change(id) { $0.disks["disk.img"] = Self.disk([2]) }
+
+        _ = try await a.checkpoint("box")
+
+        let keys = try #require(a.library.machine(id)?.keys?.epochs)
+        #expect(keys[epoch] == held[epoch] && keys.keys.max() == epoch + 1)
+        #expect(a.library.machine(id)?.index?.epoch == epoch + 1)
+    }
+
+    // Studio lets Mini in and seals dev's epoch again for it while Air reads the rosters: Air reads them again rather
+    // than start an epoch of its own (ADR-0260 point 15).
+    @Test func aKeyProtectorSealedForALaterRosterHasTheRostersReadFirst() async throws {
+        let a = Mac("Studio")
+        let b = Mac("Air")
+        let fake = try await Self.store(a, b)
+        let id = Self.linux("dev", on: b, chunks: [1])
+        let roamingID = try await b.enable("dev").roamingID
+        await b.roaming.historiesEnded()
+        let protector = RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: 2))
+        let before = try #require(fake.object(at: protector))
+        try await RoamingTests.joined(Mac("Mini"), fake, approvedBy: a)
+        let three = RoamingTests.key("rosters/3.json")
+        let roster = try #require(fake.object(at: three))
+        let resealed = try #require(fake.object(at: protector))
+        fake.delete(at: three)
+        fake.put(before, at: protector)
+        fake.before("GET", at: protector) {
+            fake.put(roster, at: three)
+            fake.put(resealed, at: protector)
+        }
+        b.library.change(id) { $0.disks["disk.img"] = Self.disk([2]) }
+
+        _ = try await b.checkpoint("dev")
+
+        #expect(b.library.machine(id)?.index?.epoch == 2)
+        #expect(Self.epochs(fake, roamingID) == [2])
+    }
+
+    // Where a join that took a replacing chain stops: before its roster, with its roster landed and the answer lost,
+    // and in the reseal, with dev's older epoch sealed again and the answer lost.
     enum RejoinStop: CaseIterable, Sendable {
-        case beforeTheNewEpochs, betweenTheNewEpochs, beforeTheReseal, betweenTheReseals, afterTheReseal
+        case beforeTheRoster, afterTheRoster, inTheReseal
     }
 
-    // A join that stops anywhere leaves no epoch Mini held for a checkpoint to take, Air's meanwhile included. Air then
-    // lets Book in, and Studio's next request ends the join with the epochs it started, no second one: each machine
-    // has one new epoch, and every epoch sent before the join opens on both Macs (ADR-0260 points 7 and 15).
+    // A join that stops anywhere leaves no epoch Mini held for a checkpoint to take: Air's checkpoint meanwhile goes out
+    // in a new one. Air then lets Book in, and Studio's next request ends the join. Every key used since is a new one,
+    // and every epoch sent before the join opens on both Macs (ADR-0260 points 7 and 15).
     @Test(arguments: RejoinStop.allCases)
     func aJoinThatStopsAnywhereEndsAtTheNextRequest(at stop: RejoinStop) async throws {
         let forked = try await Self.forked()
         let (a, b, fake) = (forked.a, forked.b, forked.fake)
-        let order = [forked.boxID, forked.devID].sorted()
-        let next: [String: UInt64] = [forked.boxID: 3, forked.devID: 2]
-        let older: [String: [UInt64]] = [forked.boxID: [1, 2], forked.devID: [1]]
-        func key(_ roamingID: String, _ epoch: UInt64) -> String {
-            RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: epoch))
-        }
-        let started = order.map { key($0, next[$0, default: 0]) }
-        let reseals = order.flatMap { id in older[id, default: []].map { key(id, $0) } }
         let lost =
             [FakeS3.Failure.lostAnswer(committed: true)]
             + Array(repeating: .lostAnswer(committed: false), count: S3Client.attempts - 1)
         switch stop {
-        case .beforeTheNewEpochs: fake.failNext([.status(403)], method: "PUT", at: started[0])
-        case .betweenTheNewEpochs: fake.failNext(lost, method: "PUT", at: started[0])
-        case .beforeTheReseal: fake.failNext(lost, method: "PUT", at: started[1])
-        case .betweenTheReseals: fake.failNext(lost, method: "PUT", at: reseals[0])
-        case .afterTheReseal: fake.failNext(lost, method: "PUT", at: reseals[reseals.count - 1])
+        case .beforeTheRoster: fake.failNext([.status(403)], method: "PUT", at: RoamingTests.key("rosters/4.json"))
+        case .afterTheRoster: fake.failNext(lost, method: "PUT", at: RoamingTests.key("rosters/4.json"))
+        case .inTheReseal:
+            fake.failNext(
+                lost, method: "PUT", at: RoamingTests.key(RoamingObjectKey.keyProtector(forked.devID, epoch: 2)))
         }
         await #expect(throws: (any Error).self) { try await a.join(recoveryKey: forked.secret) }
         #expect(a.records.all.first?.rejoin != nil)
-        if (try? await b.checkpoint("dev")) != nil {
-            #expect(b.library.machine(forked.dev)?.keys?.epochs.keys.max() == 2, "Mini held epoch 1's key")
-        }
+        b.library.change(forked.dev) { $0.disks["disk.img"] = Self.disk([3]) }
+        _ = try await b.checkpoint("dev")
         let book = Mac("Book")
         _ = try await book.add(fake)
         _ = try await book.join()
-        #expect(try await b.approve(book).roster == 4)
+        _ = try await b.approve(book)
 
+        a.library.change(forked.box) { $0.disks["disk.img"] = Self.disk([3]) }
         _ = try await a.checkpoint("box")
+        b.library.change(forked.dev) { $0.disks["disk.img"] = Self.disk([4]) }
         _ = try await b.checkpoint("dev")
 
         #expect(a.records.all.first?.rejoin == nil)
-        #expect(Self.epochs(fake, forked.boxID) == [1, 2, 3] && Self.epochs(fake, forked.devID) == [1, 2])
-        let boxKeys = try #require(a.library.machine(forked.box)?.keys?.epochs)
-        let devKeys = try #require(b.library.machine(forked.dev)?.keys?.epochs)
-        #expect(boxKeys.keys.max() == 3 && devKeys.keys.max() == 2)
+        let from = try RoamingTests.chain(fake).epochsFrom
+        #expect(from >= 4)
         let mini = try forked.mini.device.recipient.kid
-        for (roamingID, epoch, used) in [(forked.boxID, UInt64(3), boxKeys[3]), (forked.devID, 2, devKeys[2])] {
-            let protector = try Self.keyProtector(fake, roamingID, epoch: epoch)
-            let key = try #require(used)
-            #expect(!forked.held.contains(key) && protector.began >= 3 && !protector.recipients.contains(mini))
+        for (mac, id, roamingID, before) in [
+            (a, forked.box, forked.boxID, forked.sent), (b, forked.dev, forked.devID, forked.devSent),
+        ] {
+            let keys = try #require(mac.library.machine(id)?.keys?.epochs)
+            for (epoch, key) in keys where !before.keys.contains(epoch) && epoch > 1 {
+                let protector = try Self.keyProtector(fake, roamingID, epoch: epoch)
+                #expect(!forked.held.contains(key) && !protector.recipients.contains(mini), "epoch \(epoch)")
+            }
+            let newest = try #require(keys.keys.max())
+            #expect(try Self.keyProtector(fake, roamingID, epoch: newest).began >= from)
+            for (epoch, key) in before {
+                #expect(try Self.storeKey(fake, roamingID, epoch: epoch, openedBy: a) == key, "epoch \(epoch)")
+                #expect(try Self.storeKey(fake, roamingID, epoch: epoch, openedBy: b) == key, "epoch \(epoch)")
+            }
         }
-        for (epoch, sent) in forked.sent {
-            #expect(try Self.storeKey(fake, forked.boxID, epoch: epoch, openedBy: a) == sent, "epoch \(epoch)")
-            #expect(try Self.storeKey(fake, forked.boxID, epoch: epoch, openedBy: b) == sent, "epoch \(epoch)")
-        }
-        #expect(try Self.storeKey(fake, forked.devID, epoch: 1, openedBy: b) == forked.devSent[1])
         _ = try await a.park("box")
         #expect(try await b.moveHere(forked.boxID).place == .thisMac)
     }
@@ -1184,18 +1321,20 @@ import Testing
         let id = Self.linux("box", on: a, chunks: [1])
         let roamingID = try await a.enable("box").roamingID
         await a.roaming.historiesEnded()
-        let sent = try #require(a.library.machine(id)?.keys?.epochs)
+        let sent = try Self.sent(fake, a, id, roamingID)
         try await RoamingTests.joined(Mac("Pro"), fake, approvedBy: a)
-        let four = RoamingTests.key("rosters/4.json")
-        fake.delete(at: four)
+        fake.delete(at: RoamingTests.key("rosters/4.json"))
         let book = Mac("Book")
         _ = try await book.add(fake)
         _ = try await book.join()
         #expect(try await b.approve(book).roster == 4)
         fake.failNext(
-            [.status(403)], method: "PUT", at: RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: 1)))
+            [.status(403)], method: "PUT", at: RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: 2)))
         await #expect(throws: ServiceError.self) { try await a.join(recoveryKey: secret) }
-        fake.delete(at: four)
+        #expect(try RoamingTests.chain(fake).newest.endsEpochs)
+        for number in 4...5 {
+            fake.delete(at: RoamingTests.key("rosters/\(number).json"))
+        }
         let other = Mac("Other")
         _ = try await other.add(fake)
         _ = try await other.join()
@@ -1207,10 +1346,17 @@ import Testing
         _ = try await a.join(recoveryKey: secret)
 
         #expect(a.records.all.first?.rejoin == nil)
-        #expect(try Self.storeKey(fake, roamingID, epoch: 1, openedBy: a) == sent[1])
-        #expect(try Self.storeKey(fake, roamingID, epoch: 1, openedBy: behind) == sent[1])
+        #expect(try Self.storeKey(fake, roamingID, epoch: 2, openedBy: a) == sent[2])
+        #expect(try Self.storeKey(fake, roamingID, epoch: 2, openedBy: behind) == sent[2])
         _ = try await a.checkpoint("box")
-        #expect(Self.epochs(fake, roamingID) == [1, 2, 3])
+        #expect(Self.epochs(fake, roamingID) == [2, 3])
+    }
+
+    // The keys of the epochs a Mac sent a machine in: its own keys of the epochs the store has.
+    static func sent(_ fake: FakeS3, _ mac: Mac, _ id: VirtualMachineID, _ roamingID: String) throws -> [UInt64: Data] {
+        let local = try #require(mac.library.machine(id)?.keys?.epochs)
+        let stored = Set(epochs(fake, roamingID))
+        return local.filter { stored.contains($0.key) }
     }
 
     // The epochs whose key protector the store has for a machine.
@@ -1374,14 +1520,40 @@ import Testing
 
         _ = try await a.checkpoint("box")
 
-        #expect(fake.object(at: RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: 2))) != nil)
-        #expect(a.library.machine(id)?.keys?.epochs.keys.sorted() == [1, 2])
-        #expect(a.library.machine(id)?.index?.epoch == 2)
+        #expect(fake.object(at: RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: 3))) != nil)
+        #expect(a.library.machine(id)?.keys?.epochs.keys.sorted() == [1, 2, 3])
+        #expect(a.library.machine(id)?.index?.epoch == 3)
         let recovery = try RoamingTests.chain(fake).newest.recovery.recipient().kid
         #expect(a.library.machine(id)?.recipients == [try a.device.recipient.kid, recovery])
     }
 
-    // Something at the next epoch's key protector that doesn't verify is replaced, with If-Match (ADR-0260 point 14).
+    // Air let Mini in, and its seal of box's epoch for Mini stopped: Studio's checkpoint takes a new epoch, sealed for
+    // the newest roster, which Mini opens (ADR-0260 point 15).
+    @Test func aCheckpointAfterAnApprovalWhoseSealStoppedTakesAnEpochTheNewMacOpens() async throws {
+        let a = Mac("Studio")
+        let b = Mac("Air")
+        let mini = Mac("Mini")
+        let fake = try await Self.store(a, b)
+        let id = Self.linux("box", on: a, chunks: [1])
+        let roamingID = try await a.enable("box").roamingID
+        await a.roaming.historiesEnded()
+        _ = try await mini.add(fake)
+        _ = try await mini.join()
+        fake.failNext(
+            [.status(403)], method: "PUT", at: RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: 2)))
+        await #expect(throws: ServiceError.self) { try await b.approve(mini) }
+        #expect(try RoamingTests.chain(fake).newest.mac(mini.me) != nil)
+        a.library.change(id) { $0.disks["disk.img"] = Self.disk([2]) }
+
+        _ = try await a.checkpoint("box")
+
+        #expect(a.library.machine(id)?.index?.epoch == 3)
+        let key = try #require(a.library.machine(id)?.keys?.epochs[3])
+        #expect(try Self.storeKey(fake, roamingID, epoch: 3, openedBy: mini) == key)
+    }
+
+    // Something put at the next epoch's key protector since the listing that doesn't verify is replaced, with If-Match
+    // (ADR-0260 point 14).
     @Test func aKeyProtectorThatDoesntVerifyGivesWayToTheNextEpochs() async throws {
         let a = Mac("Studio")
         let b = Mac("Air")
@@ -1390,15 +1562,15 @@ import Testing
         let roamingID = try await a.enable("box").roamingID
         await a.roaming.historiesEnded()
         _ = try await a.remove(b)
-        let next = RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: 2))
-        fake.put(Data("{}".utf8), at: next)
+        let next = RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: 3))
+        fake.interfere(before: "PUT", at: next, .put(Data("{}".utf8)))
 
         let saved = try await a.checkpoint("box")
 
-        #expect(saved.sequence == 2 && a.library.machine(id)?.index?.epoch == 2)
+        #expect(saved.sequence == 2 && a.library.machine(id)?.index?.epoch == 3)
         let protector = try RoamingKeyProtector(json: #require(fake.object(at: next)))
         #expect(protector.signer == (try a.me))
-        let puts = fake.requests.filter { $0.method == "PUT" && $0.path.hasSuffix("/keys/2.json") }
+        let puts = fake.requests.filter { $0.method == "PUT" && $0.path.hasSuffix("/keys/3.json") }
         #expect(puts.last?.headers["if-match"] != nil)
     }
 
@@ -1419,15 +1591,15 @@ import Testing
                 store: newest.store, number: 99, previous: newest.sha256, recovery: newest.recovery,
                 macs: [try RoamingMac(outsider.device, approvedBy: nil)], names: [:]),
             by: [try outsider.device.signingKey])
-        let next = RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: 2))
+        let next = RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: 3))
         let sealed = try RoamingKeyProtector.seal(
-            MachineKey.make(), roamingID: roamingID, epoch: 2, began: 99, for: claimed,
+            MachineKey.make(), roamingID: roamingID, epoch: 3, began: 99, for: claimed,
             signedBy: RoamingSigner(outsider.device))
-        fake.put(sealed.bytes, at: next)
+        fake.interfere(before: "PUT", at: next, .put(sealed.bytes))
 
         let saved = try await a.checkpoint("box")
 
-        #expect(saved.sequence == 2 && a.library.machine(id)?.index?.epoch == 2)
+        #expect(saved.sequence == 2 && a.library.machine(id)?.index?.epoch == 3)
         #expect(try RoamingKeyProtector(json: #require(fake.object(at: next))).signer == (try a.me))
     }
 
@@ -1441,12 +1613,12 @@ import Testing
         await a.roaming.historiesEnded()
         _ = try await a.remove(b)
         let payload = try JSONSerialization.data(withJSONObject: [
-            "format": 2, "roamingID": roamingID, "epoch": 2, "sealed": "another way",
+            "format": 2, "roamingID": roamingID, "epoch": 3, "sealed": "another way",
         ])
         let signing = try a.device.signingKey
         let jwk = JWK(signing.publicKey)
         let newer = try JWS.sign(payload, header: JOSEHeader(kid: jwk.thumbprint, jwk: jwk), with: signing).encoded()
-        let next = RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: 2))
+        let next = RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: 3))
         fake.put(newer, at: next)
 
         let refused = await Self.problem { try await a.checkpoint("box") }
@@ -1533,7 +1705,7 @@ import Testing
         await a.roaming.historiesEnded()
 
         #expect(Self.objects(fake, "manifests").count == 2)
-        #expect(fake.object(at: RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: 1))) != nil)
+        #expect(fake.object(at: RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: 2))) != nil)
     }
 
     // MARK: - History

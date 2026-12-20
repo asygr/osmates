@@ -73,7 +73,8 @@ public struct RoamingRemoval: Codable, Hashable, Sendable {
 
 // A store's roster, `rosters/<n>.json`: a JWS, ES256, in the General JSON Serialization (ADR-0260 point 7). Its
 // payload holds the format, the store's ID, its number, the digest of roster n - 1, the recovery recipient,
-// the Macs, `names`, and `removed` in a roster that removes a Mac. `names` is a JWE in the General JSON Serialization
+// the Macs, `names`, `removed` in a roster that removes a Mac, and `endsEpochs` in one that ends every key epoch begun
+// before it for another reason (point 15). `names` is a JWE in the General JSON Serialization
 // sealed with HPKE-7-KE to the roster's Macs and its recovery recipient, whose plaintext holds the store's ID, the
 // roster's number and each Mac's name by device ID. Each signature's protected header names its signer by `kid`.
 public struct Roster: Sendable {
@@ -101,6 +102,7 @@ public struct Roster: Sendable {
         var macs: [RoamingMac]
         var names: JWE.Serialized
         var removed: RoamingRemoval?
+        var endsEpochs: Bool?
     }
 
     struct Names: Codable {
@@ -118,10 +120,11 @@ public struct Roster: Sendable {
         public var macs: [RoamingMac]
         public var names: [String: String]
         public var removed: RoamingRemoval?
+        public var endsEpochs: Bool
 
         public init(
             store: String, number: UInt64, previous: String?, recovery: RecoveryRecipient, macs: [RoamingMac],
-            names: [String: String], removed: RoamingRemoval? = nil
+            names: [String: String], removed: RoamingRemoval? = nil, endsEpochs: Bool = false
         ) {
             self.store = store
             self.number = number
@@ -130,6 +133,7 @@ public struct Roster: Sendable {
             self.macs = macs
             self.names = names
             self.removed = removed
+            self.endsEpochs = endsEpochs
         }
     }
 
@@ -140,6 +144,7 @@ public struct Roster: Sendable {
     public let recovery: RecoveryRecipient
     public let macs: [RoamingMac]
     public let removed: RoamingRemoval?
+    public let endsEpochs: Bool
     let jws: JWS.General
     let sealedNames: JWE
 
@@ -152,7 +157,8 @@ public struct Roster: Sendable {
             header: JOSEHeader())
         let payload = Payload(
             format: format, store: content.store, number: content.number, previous: content.previous,
-            recovery: content.recovery, macs: content.macs, names: names.serialized, removed: content.removed)
+            recovery: content.recovery, macs: content.macs, names: names.serialized, removed: content.removed,
+            endsEpochs: content.endsEpochs ? true : nil)
         return try Roster(json: JWS.General.sign(JOSE.encode(payload), by: signers).encoded())
     }
 
@@ -195,6 +201,7 @@ public struct Roster: Sendable {
         recovery = payload.recovery
         macs = payload.macs
         removed = payload.removed
+        endsEpochs = payload.endsEpochs ?? false
     }
 
     // The SHA-256 of its payload, which every signature covers: the same for every serialization of one roster.
@@ -322,6 +329,9 @@ public struct RosterChain: Sendable {
 
     public private(set) var rosters: [Roster]
     public private(set) var removed: [RemovedMac]
+    // The newest roster that ended every key epoch begun before it: one that removed a Mac, named another recovery
+    // recipient or says it does. A checkpoint goes out only in an epoch begun at it or later (ADR-0260 point 15).
+    public private(set) var epochsFrom: UInt64 = 1
 
     public init(first: Roster) throws(JOSE.Problem) {
         try first.verifyFirst()
@@ -365,6 +375,9 @@ public struct RosterChain: Sendable {
         try roster.verify(after: previous)
         if let removal = roster.removed, let mac = previous.mac(removal.device) {
             removed.append(RemovedMac(mac: mac, roster: roster.number, machines: removal.machines))
+        }
+        if roster.removed != nil || roster.recovery != previous.recovery || roster.endsEpochs {
+            epochsFrom = roster.number
         }
         rosters.append(roster)
     }

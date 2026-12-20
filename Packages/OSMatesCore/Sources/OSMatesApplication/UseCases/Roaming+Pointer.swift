@@ -268,17 +268,45 @@ extension Roaming {
     func storeKeys(_ context: MachineContext) async throws -> [(
         epoch: UInt64, key: Data, protector: RoamingKeyProtector
     )] {
+        try await storeEpochs(context).compactMap { found in
+            guard let protector = found.accepted, let key = found.key else { return nil }
+            return (found.epoch, key, protector)
+        }
+    }
+
+    struct StoreEpoch {
+        let epoch: UInt64
+        // The one there when it parses, and when this Mac accepts it.
+        let protector: RoamingKeyProtector?
+        let accepted: RoamingKeyProtector?
+        // When this Mac opens it.
+        let key: Data?
+        // A newer build's, which this build leaves where it is.
+        let isNewer: Bool
+    }
+
+    // Each epoch with an object in the store, newest first.
+    func storeEpochs(_ context: MachineContext) async throws -> [StoreEpoch] {
         let chain = try context.session.chain()
-        var found: [(epoch: UInt64, key: Data, protector: RoamingKeyProtector)] = []
+        var found: [StoreEpoch] = []
         for object in try await list(RoamingObjectKey.keyProtectors(context.roamingID), in: context.session) {
-            guard let place = RoamingObjectKey.keyProtectorPlace(object.key), place.roamingID == context.roamingID,
-                let read = try await read(object.key, in: context.session.store, name: context.store),
-                let protector = try? RoamingKeyProtector(json: read.data),
-                (try? protector.accept(in: chain, at: context.roamingID, epoch: place.epoch)) != nil,
-                let key = try? protector.key(
-                    kid: context.session.keys.recipient.kid, key: context.session.keys.agreementKey)
+            guard let place = RoamingObjectKey.keyProtectorPlace(object.key), place.roamingID == context.roamingID
             else { continue }
-            found.append((place.epoch, key, protector))
+            let read = try await read(object.key, in: context.session.store, name: context.store)
+            let protector = read.flatMap { try? RoamingKeyProtector(json: $0.data) }
+            let accepted = protector.flatMap { protector in
+                (try? protector.accept(in: chain, at: context.roamingID, epoch: place.epoch)).map { protector }
+            }
+            let key = accepted.flatMap {
+                try? $0.key(kid: context.session.keys.recipient.kid, key: context.session.keys.agreementKey)
+            }
+            let isNewer =
+                protector == nil
+                && read.map {
+                    RoamingKeyProtector.isNewerFormat($0.data, in: chain, at: context.roamingID, epoch: place.epoch)
+                } == true
+            found.append(
+                StoreEpoch(epoch: place.epoch, protector: protector, accepted: accepted, key: key, isNewer: isNewer))
         }
         return found.sorted { $0.epoch > $1.epoch }
     }

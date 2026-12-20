@@ -287,15 +287,17 @@ public struct RoamingStoreState: Codable, Hashable, Sendable {
 }
 
 // What a join that took a replacing chain leaves to do until it ends (ADR-0260 point 7): the chains this Mac held, oldest
-// first, and the roster the machines' new epochs begin at or after, when those chains named a Mac or a recovery
-// recipient that the new chain's newest roster doesn't.
+// first.
 public struct RoamingRejoin: Codable, Hashable, Sendable {
     public var replaced: [RoamingReplacedChain]
-    public var newEpochsFrom: UInt64?
 
-    public init(replaced: [RoamingReplacedChain], newEpochsFrom: UInt64?) {
+    public init(replaced: [RoamingReplacedChain]) {
         self.replaced = replaced
-        self.newEpochsFrom = newEpochsFrom
+    }
+
+    // The first roster another chain replaced: the epochs begun before it are the ones the chains may share.
+    public var fork: UInt64? {
+        replaced.map(\.number).min()
     }
 }
 

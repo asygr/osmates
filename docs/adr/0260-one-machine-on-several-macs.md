@@ -324,7 +324,9 @@ date: 2026-12-17
        each Mac's name: the store holds no name in the clear, and nobody with the store's credential can relabel a Mac;
      - in a roster that removes a Mac, `removed`: that Mac's device ID and, for each machine of the store, the
        pointer's sequence and digest, the manifest's digest and the digest of each key protector the removed Mac
-       signed.
+       signed;
+     - in the roster of a join that took a replacing chain, `endsEpochs`: every key epoch begun before it is spent
+       (point 15).
    - **Each signed by the one before.** Roster 1 is signed by the store's recovery key (point 15). Roster `n` is
      signed by a Mac of roster `n - 1` or by its recovery key, and one that names a new recovery recipient by that new
      recovery key too. Each is created once, at `rosters/<n>.json`: of two changes at once, the second finds `exists`,
@@ -333,9 +335,9 @@ date: 2026-12-17
      - Every signature's `kid` is its key's RFC 7638 thumbprint. A device ID travels in a payload, never in a header.
      - A roster's protected headers are `alg` and `kid`. Its payload is `format`, `store`, `number`, `previous` (none
        in roster 1), `recovery` (`agreementKey` and `signingKey`, as JWKs), `macs` (each `device`, `keyKind`,
-       `agreementKey`, `signingKey` and `approvedBy`, none for a Mac that the recovery key let in), `names` and
-       `removed`. The plaintext of `names` is `store`, `number` and `names`, from device ID to name, so it opens only
-       as its own roster's.
+       `agreementKey`, `signingKey` and `approvedBy`, none for a Mac that the recovery key let in), `names`, `removed`
+       and `endsEpochs`. The plaintext of `names` is `store`, `number` and `names`, from device ID to name, so it opens
+       only as its own roster's.
      - A request to join is a JWS in the Flattened JSON Serialization whose protected header carries its signing key as
        `jwk` beside its `kid`: it proves the request holds that key, and the fingerprints prove whose it is. Its
        payload is `format`, `store`, `device`, `keyKind`, `agreementKey`, `signingKey`, `roster` and `name`, a JWE whose
@@ -400,17 +402,14 @@ date: 2026-12-17
        of an epoch that takes a checkpoint after the join began, and every checkpoint this Mac sent before it stays its
        own to open. Each step reads what the store has and does only what is left, so a failure anywhere leaves the rest
        to the next join or machine request.
-     - **First, new epochs.** When a chain this Mac held named, from the roster before its replaced one on, a Mac other
-       than this one or a recovery recipient that the new newest roster doesn't, which may hold the key of any machine's
-       epoch, each machine takes a new one, sealed for the newest roster above every epoch in the store and every one
-       this Mac holds a key of. Its Mac takes it at its next checkpoint. A machine keeps instead its newest epoch that
-       the new chain accepts when that one began at the roster the join took or later, with no epoch above it that only
-       a held chain accepts, so a retry, after another Mac changed the roster too, starts no second one.
+     - **First, the floor.** A Mac only a replaced chain named may hold the key of any epoch begun before the first
+       replaced roster. The join's roster carries `endsEpochs`, which spends every one of them (point 15), unless the
+       chain's floor is already there. A join that stopped before its roster has the next one, which this Mac signs
+       before it seals anything for the new chain.
      - **Then, the older epochs.** Each key protector that a held chain accepted and this Mac opens is sealed again for
-       the newest roster, whoever signed it, unless it is above its machine's new epoch: only someone with the store's
-       credential put one there since, and its key would reach the new chain. An epoch begun from the first replaced
-       roster on begins at the roster before, the last every chain holds, so a removal the new chain made starts a new
-       epoch.
+       the newest roster, whoever signed it, so that the checkpoints sent in it still open. One only a replaced chain
+       accepted begins in its new seal at the last roster every chain holds or earlier, so it stays spent: a key
+       protector someone with the store's credential put there, at any number, never takes a checkpoint.
    - **Machines go on** under the chain this Mac verified while a roster after it doesn't verify, or one after it or
      the newest one is gone: a checkpoint, a park or a move is signed for, and checked against, the rosters this Mac
      holds. A newer
@@ -447,8 +446,8 @@ date: 2026-12-17
        by its SHA-256, that manifest and the ones before it that it names, and those key
        protectors. A checkpoint it made before its removal still moves, and nothing it writes after counts.
      - A Mac parks its machines before it removes itself: osmatesd refuses the removal while a machine's pointer names
-       this Mac or a write of it is unresolved, since once out of the roster it can't park them. The next checkpoint
-       of every machine starts a new key epoch (point 15).
+       this Mac or a write of it is unresolved, since once out of the roster it can't park them. The roster spends
+       every key epoch begun before it, so the next checkpoint of every machine starts a new one (point 15).
 8. **Moving a machine here.** `roam move-here`, on a Mac of the roster, of a parked machine.
    1. **Prefetch,** read-only and at any time, also while another Mac has the machine: the chunks of the newest
       manifest that the Mac's index lacks. The machine's Mac has nothing to fetch; a fork, whose bundle still names it,
@@ -517,8 +516,8 @@ date: 2026-12-17
      2. The changed chunks (point 18).
      3. The chunks the store lacks, by `create`: chunks not in the last manifest and not yet sent in this job. `exists`
         is fine.
-     4. The small files, then the manifest, under the current epoch: the newest whose key protector this Mac accepts,
-        or a new one when point 15 starts it. A newer epoch found here starts the checkpoint again under it.
+     4. The small files, then the manifest, under the current epoch, which point 15 picks for every send: a park's and
+        `roam enable`'s first checkpoint too.
      5. The pointer: this Mac, the new manifest, `sequence + 1` (point 6).
      6. When step 3 began within two minutes of a pointer write of this Mac that carried `forcedFrom`, counted on
         `mach_continuous_time` from the 200 or the read that settled that write: a `head`, two minutes after it, of
@@ -703,15 +702,25 @@ date: 2026-12-17
         `recovery-key create --store <store>` signs a roster that names the new recipient, as a Mac of the roster and
         with the new key, and puts the new recipient in every key protector of the store.
     - **Key epochs.**
-      - A checkpoint starts a new epoch when a roster newer than the one the current epoch began under removed a Mac
-        or named another recovery recipient: a new machine key, sealed to the newest roster in
-        `keys/<epoch + 1>.json`, created once. Chunk IDs change with it, so that checkpoint sends each disk whole once
-        and seals the TPM's state with the new key. A join that took a replacing chain may start the next epoch
-        itself (point 7): the machine's Mac takes it at its next checkpoint.
+      - **The floor.** A roster that removes a Mac, names another recovery recipient or carries `endsEpochs` (point 7)
+        spends every epoch begun before it. The newest such roster is the chain's floor.
+      - **The current epoch,** one rule for every send: `roam enable`, a checkpoint and a park. It is the newest epoch
+        whose key protector this Mac accepts and opens, when that epoch began at the floor or later, its recipients are
+        the newest roster's Macs and recovery recipient, and no epoch of the machine's local key protector is above it
+        or holds another key at its number. A key protector sealed for a roster past the newest this Mac holds has the
+        rosters read again first, and a newer build's as the newest stops the send with `keyProtectorTooNew`.
+      - **Otherwise the machine's Mac starts the next one,** the only Mac that does: a new machine key, sealed to the
+        newest roster at a number one above every epoch listed in the store and every one its local key protector
+        holds, created once. Another Mac's key protector that took the number first is weighed as the store's newest.
+        Chunk IDs change with the epoch, so that send carries each disk whole once and seals the TPM's state with the
+        new key. `roam enable` of a machine that never roamed starts one above its local epoch.
+      - **No local key is replaced.** A key of the local key protector stays the key of its epoch, since the TPM's
+        state of each snapshot is sealed with it (point 16): a number this Mac holds is never taken again, and a key
+        protector in the store with another key at that number is never this Mac's current epoch.
       - A local key protector keeps the key of every epoch a snapshot on this Mac uses, so a revert to an older
         snapshot opens.
       - A removed Mac, or a replaced recovery key, still opens the objects of the epochs it was a recipient of until
-        history deletes them.
+        history deletes them, and none that a send took after the floor that spent them.
     - **The last resort** for a Windows machine whose BitLocker is on is its BitLocker recovery key, which Microsoft
       keeps in the Microsoft account.
 16. **The TPM's state is sealed at rest, for every Windows machine, in every edition.**

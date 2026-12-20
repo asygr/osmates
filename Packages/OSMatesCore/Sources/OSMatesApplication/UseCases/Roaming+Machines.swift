@@ -90,26 +90,13 @@ extension Roaming {
             try keep(context)
             try await library.setRoaming(.init(store: store, roamingID: roamingID, mac: nil), of: bundle.id)
         }
-        let local = try await library.machineKeys(of: bundle.id)
-        let epoch = local.epochs.keys.max() ?? MachineKeys.firstEpoch
-        guard let keyData = local.epochs[epoch], let machineKey = MachineKey(keyData) else {
-            throw ServiceError.tpmKeyUnavailable(machine: machine.name)
-        }
-        let chain = try context.session.chain()
-        let protector = try RoamingKeyProtector.seal(
-            keyData, roamingID: roamingID, epoch: epoch, began: chain.newest.number, for: chain.newest,
-            signedBy: context.signer)
-        guard try await putKeyProtector(protector, key: keyData, in: &context) == keyData else {
-            throw ServiceError.roaming(
-                .storeDamaged(store: store, reason: "\(machine.name)'s key in the store isn't this Mac's"))
-        }
-        try await library.sealKeys(local, of: bundle.id, to: try recipients(chain.newest))
+        let epoch = try await currentEpoch(bundle, in: &context)
         let sequence = context.record.highest + 1
         holdAwake(machine.name)
         defer { releaseAwake() }
         let sent = try await send(
-            bundle, epoch: (epoch, machineKey), sequence: sequence, previous: context.record.pointer?.manifest,
-            in: &context, progress: progress)
+            bundle, epoch: epoch, sequence: sequence, previous: context.record.pointer?.manifest, in: &context,
+            progress: progress)
         let pointer = RoamingPointer(
             roamingID: roamingID, sequence: sequence, mac: me, manifest: sent.digest, checkpointAt: sent.manifest.madeAt
         )
@@ -282,39 +269,57 @@ extension Roaming {
         }
     }
 
-    // The newest epoch this Mac accepts, or the next one when a roster since it began removed a Mac or named another
-    // recovery recipient, with the local key protector and the TPM's state sealed again to it (ADR-0260 point 15).
+    // The epoch a checkpoint goes out in, `roam enable`'s first one included (ADR-0260 point 15): the newest one this
+    // Mac accepts while it began at or after the newest roster that ended every earlier epoch, it is sealed to the
+    // newest roster's Macs, this Mac opens it and holds no other key of its number or a later one. Otherwise the next
+    // one, above every epoch in the store and on this Mac, with a new key. Either joins the local key protector, whose
+    // keys stay as they are, and the TPM's state is sealed again with it.
     private func currentEpoch(_ bundle: RoamingBundle, in context: inout MachineContext) async throws -> (
         UInt64, MachineKey
     ) {
         let local = try await library.machineKeys(of: bundle.id)
-        guard let current = try await storeKeys(context).first, let currentKey = MachineKey(current.key) else {
-            throw ServiceError.roaming(
-                .storeDamaged(store: context.store, reason: "\(context.name) has no key this Mac opens"))
-        }
-        let chain = try context.session.chain()
-        let changed = chain.rosters.contains { roster in
-            guard roster.number > current.protector.began, let before = chain.roster(roster.number - 1) else {
-                return false
+        let localTop = local.epochs.keys.max() ?? 0
+        var followed = false
+        for _ in 1...Self.attempts {
+            var found = try await storeEpochs(context)
+            // One sealed for a roster past the newest has the rosters read again first, as `putKeyProtector` does.
+            let held = try context.session.chain().newest.number
+            if !followed, found.contains(where: { ($0.protector?.roster ?? 0) > held }) {
+                followed = true
+                switch try await refresh(&context.session, forChange: false) {
+                case .rosterUnverified?, .rosterRollback?, .rosterMissing?, nil: break
+                case let problem?: throw ServiceError.roaming(problem)
+                }
+                found = try await storeEpochs(context)
             }
-            return roster.removed != nil || roster.recovery != before.recovery
-        }
-        guard changed else {
-            if local.epochs[current.epoch] != current.key {
-                try await seal(local, adding: (current.epoch, current.key), bundle: bundle, chain: chain)
+            let chain = try context.session.chain()
+            if found.first?.isNewer == true {
+                throw ServiceError.roaming(.keyProtectorTooNew(store: context.store, machine: context.name))
             }
-            return (current.epoch, currentKey)
+            if let current = found.first(where: { $0.accepted != nil }), let protector = current.accepted,
+                let key = current.key, let machineKey = MachineKey(key), protector.began >= chain.epochsFrom,
+                Set(protector.recipients) == chain.newest.recipients, current.epoch >= localTop,
+                local.epochs[current.epoch].map({ $0 == key }) ?? true
+            {
+                if local.epochs[current.epoch] == nil {
+                    try await seal(local, adding: (current.epoch, key), bundle: bundle, chain: chain)
+                }
+                return (current.epoch, machineKey)
+            }
+            let top = max(localTop, found.first?.epoch ?? 0)
+            let made = MachineKey.make()
+            let protector = try RoamingKeyProtector.seal(
+                made, roamingID: context.roamingID, epoch: top + 1, began: chain.newest.number, for: chain.newest,
+                signedBy: context.signer)
+            // Another Mac's protector that took the number is weighed as the store's newest, from the start.
+            guard try await putKeyProtector(protector, key: made, in: &context) == made,
+                let madeKey = MachineKey(made)
+            else { continue }
+            try await seal(local, adding: (top + 1, made), bundle: bundle, chain: chain)
+            return (top + 1, madeKey)
         }
-        // Never an epoch this Mac holds a key of, whose checkpoints that key opens.
-        let next = max(current.epoch, local.epochs.keys.max() ?? 0) + 1
-        let made = MachineKey.make()
-        let protector = try RoamingKeyProtector.seal(
-            made, roamingID: context.roamingID, epoch: next, began: chain.newest.number, for: chain.newest,
-            signedBy: context.signer)
-        let key = try await putKeyProtector(protector, key: made, in: &context)
-        guard let nextKey = MachineKey(key) else { throw ServiceError.tpmKeyUnavailable(machine: context.name) }
-        try await seal(local, adding: (next, key), bundle: bundle, chain: chain)
-        return (next, nextKey)
+        throw ServiceError.roaming(
+            .storeUnavailable(store: context.store, reason: "\(context.name)'s key epochs kept changing"))
     }
 
     private func seal(
