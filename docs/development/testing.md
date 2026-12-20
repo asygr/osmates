@@ -59,11 +59,12 @@ each in `swift test` runs of its own:
      long marking them took, the figure ADR-0129 records. It adds 5,000 rows to your quarantine database. The unit run
      marks a tree of 50 files instead.
 4. `make test-fuzz-corpus`: the fuzz targets' committed corpus and seeded mutations ([Swift targets](#swift-targets)).
-5. `make test-roaming-model`: `RoamingModelTests` over the seeds of `ROAMING_SEEDS` (`1-200`), one at a time, instead
-   of the eight `make test-swift` runs (`OSMATES_ROAMING_SEEDS` sets them). Each seed is a random run of three Macs over
-   two machines, with someone who plants or deletes the store's objects. It checks after every step who holds each
-   checkpoint's key, and at the end that every machine goes on ([ADR-0260](../adr/0260-one-machine-on-several-macs.md)).
-   A failure prints its seed and steps, and `make test-roaming-model ROAMING_SEEDS=<seed>` replays it.
+5. `make test-roaming-model`: `RoamingModelTests` over the seeds of `ROAMING_SEEDS` (`1-200`), one at a time, instead of
+   the ones `make test-swift` runs (`OSMATES_ROAMING_SEEDS` sets them). Each seed is a random run of three Macs over two
+   machines, with someone who plants or deletes the store's objects. After every step it checks who holds each
+   checkpoint's key, and that only a forced move gave the machine older disks; at the end, that every machine goes on
+   ([ADR-0260](../adr/0260-one-machine-on-several-macs.md)). A failure prints its seed and steps, and
+   `make test-roaming-model ROAMING_SEEDS=<seed>` replays it.
 
 `make test-agent` needs no build of the package. It runs `cargo test --locked` for the guest agent, then the tests of
 `osmates-agent/macos/capture` and of `scripts/test/metal-probe`, one of whose tests runs on the Mac's GPU and skips
