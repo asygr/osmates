@@ -148,6 +148,13 @@
     {
       "target" : {
         "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesRoamingTests",
+        "name" : "OSMatesRoamingTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
         "identifier" : "OSMatesSBOMTests",
         "name" : "OSMatesSBOMTests"
       }
