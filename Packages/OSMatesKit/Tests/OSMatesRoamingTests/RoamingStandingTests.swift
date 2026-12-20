@@ -214,6 +214,23 @@ import Testing
     }
 
     // Studio, Air and Mini with box, each step a request as a person makes it, but for what a backup puts back.
+    // The move here that ended an enable lost its answer too, and a status read its pointer before someone deleted it:
+    // the disks here are still the ones from before Air's work.
+    @Test(arguments: [Operation.enable, .disable, .disableHere])
+    func aStatusThatReadAMoveHeresPointerEndsTheEnable(_ operation: Operation) async throws {
+        let scene = try await Scene(.enableWhoseAnswerWasLost)
+        try await scene.workOnAir(parks: true)
+        scene.loseAnswers()
+        _ = await Machines.problem { try await scene.studio.moveHere(Self.roamingID) }
+        #expect(try await scene.studio.status().first?.place == .moving)
+        scene.fake.delete(at: Self.pointerKey)
+
+        await #expect(throws: ServiceError.roaming(.parked(machine: "box"))) { try await scene.run(operation) }
+
+        #expect(try await scene.studio.moveHere("box").place == .thisMac)
+        #expect(scene.studio.library.machine(scene.id)?.disks["disk.img"]?.bytes == Machines.disk([3]).bytes)
+    }
+
     struct Scene {
         let studio = Mac("Studio", makeRoamingID: { RoamingStandingTests.roamingID })
         let air = Mac("Air")
@@ -344,7 +361,7 @@ import Testing
 
         // Where the store keeps the chunk Air wrote.
         @discardableResult
-        private func workOnAir(parks: Bool) async throws -> String {
+        func workOnAir(parks: Bool) async throws -> String {
             await studio.roaming.historiesEnded()
             _ = try await air.moveHere(roamingID, force: try await air.status().first?.forced)
             air.clock.advance(by: .seconds(121))
@@ -363,7 +380,7 @@ import Testing
             }
         }
 
-        private func loseAnswers() {
+        func loseAnswers() {
             Self.loseAnswers(fake)
         }
 

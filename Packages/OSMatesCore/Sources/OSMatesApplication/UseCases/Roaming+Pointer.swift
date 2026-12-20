@@ -123,11 +123,14 @@ extension Roaming {
                         once: "pointer \(context.roamingID) \(signed.sha256)", in: &context.session)
                     return .rolledBack(pointer, signed, etag: etag)
                 }
-                let kept = context.record.pointer
-                let written =
-                    kept?.sha256 == signed.sha256 && kept?.written == true
-                    || context.record.unresolved.contains { $0.writeID == pointer.writeID }
-                context.record.pointer = Self.kept(pointer, signed, etag: etag, written: written)
+                let kept = Self.kept(pointer, signed, etag: etag)
+                if let pending = context.record.unresolved.first(where: { $0.writeID == pointer.writeID }) {
+                    context.record.wrote(kept, as: pending.kind)
+                } else if context.record.pointer?.sha256 == kept.sha256 {
+                    context.record.pointer?.etag = etag
+                } else {
+                    context.record.pointer = kept
+                }
                 try keep(context)
             }
             return read
@@ -177,24 +180,21 @@ extension Roaming {
         }
     }
 
-    private static func kept(_ pointer: RoamingPointer, _ signed: SignedRoamingPointer, etag: String, written: Bool)
+    private static func kept(_ pointer: RoamingPointer, _ signed: SignedRoamingPointer, etag: String)
         -> RoamingMachineState.Pointer
     {
         RoamingMachineState.Pointer(
             sequence: pointer.sequence, sha256: signed.sha256, etag: etag, mac: pointer.mac,
-            manifest: pointer.manifest, checkpointAt: pointer.checkpointAt, written: written)
+            manifest: pointer.manifest, checkpointAt: pointer.checkpointAt, written: false)
     }
 
     private func landed(
         _ pointer: RoamingPointer, _ signed: SignedRoamingPointer, etag: String, kind: RoamingPointerWrite.Kind,
         in context: inout MachineContext
     ) throws {
-        context.record.pointer = Self.kept(pointer, signed, etag: etag, written: true)
+        context.record.wrote(Self.kept(pointer, signed, etag: etag), as: kind)
         context.record.highest = max(context.record.highest, pointer.sequence)
         context.record.unresolved = []
-        if kind != .enable {
-            context.record.enabling = false
-        }
         let forced = pointer.mac == context.me && (kind == .forcedMove || pointer.forcedFrom != nil)
         if forced {
             context.record.forcedWrite = clock.date

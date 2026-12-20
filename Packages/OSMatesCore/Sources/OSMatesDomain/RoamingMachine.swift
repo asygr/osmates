@@ -122,6 +122,15 @@ public struct RoamingMachineState: Codable, Hashable, Sendable {
         self.verifiesObjects = verifiesObjects
         self.forcedWrite = forcedWrite
     }
+
+    // The store holds `landed`, which this Mac wrote as `kind`: any but an enable's ends the enable.
+    public mutating func wrote(_ landed: Pointer, as kind: RoamingPointerWrite.Kind) {
+        pointer = landed
+        pointer?.written = true
+        if kind != .enable {
+            enabling = false
+        }
+    }
 }
 
 // Whether the disks of a machine's bundle here are its current ones, by the bundle's `roaming` and this Mac's record
