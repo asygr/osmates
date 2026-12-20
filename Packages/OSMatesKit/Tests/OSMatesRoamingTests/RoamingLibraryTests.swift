@@ -34,6 +34,7 @@ import Testing
         let supervisor: VirtualMachineSupervisor
         let launcher: FakeWorkerLauncher
         let mac: Mac
+        let noted: FakeMachineEventSink
 
         var roaming: Roaming { mac.roaming }
 
@@ -66,7 +67,9 @@ import Testing
             bundles: LibraryRoamingBundles(
                 supervisor: supervisor, files: files(store), libtpmsProfile: "default-v1"), after: stopped?.mac)
         await supervisor.followRoaming(with: mac.roaming)
-        return Place(store: store, library: library, supervisor: supervisor, launcher: launcher, mac: mac)
+        let noted = FakeMachineEventSink()
+        await supervisor.notify(with: noted)
+        return Place(store: store, library: library, supervisor: supervisor, launcher: launcher, mac: mac, noted: noted)
     }
 
     static let chunk = RoamingMachineTests.chunk
@@ -121,24 +124,13 @@ import Testing
         await RoamingMachineTests.problem(body)
     }
 
-    static func eventually(_ condition: () -> Bool) async throws {
-        for _ in 0..<500 where !condition() {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        #expect(condition())
-    }
-
-    // The machine's events once one is `kind`, or after five seconds.
-    static func events(of name: String, on place: Place, until kind: VirtualMachineEvent.Kind) async throws
-        -> [VirtualMachineEvent.Kind]
-    {
-        var kinds: [VirtualMachineEvent.Kind] = []
-        for _ in 0..<500 {
-            kinds = try await place.supervisor.events(after: nil, of: name, waiting: .zero).map(\.kind)
-            if kinds.contains(kind) { break }
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        return kinds
+    // The machine's events once one is as `matches` says.
+    static func events(
+        of name: String, on place: Place, until matches: @escaping @Sendable (VirtualMachineEvent.Kind) -> Bool
+    ) async throws -> [VirtualMachineEvent.Kind] {
+        let noted = place.noted
+        #expect(await noted.changes.until { _ in noted.events.contains { $0.name == name && matches($0.kind) } })
+        return try await place.supervisor.events(after: nil, of: name, waiting: .zero).map(\.kind)
     }
 
     func following(_ place: Place) -> Task<Void, Never> {
@@ -509,7 +501,7 @@ import Testing
 
         #expect(await fake.answers.until { _ in (try? RoamingMachineTests.pointer(fake, roamingID).sequence) == 2 })
         #expect(try await a.library.snapshots(of: try await a.machine("win")).count == 2)
-        let kinds = try await Self.events(of: "win", on: a, until: .roamEnded(at: .thisMac))
+        let kinds = try await Self.events(of: "win", on: a) { $0 == .roamEnded(at: .thisMac) }
         #expect(kinds.contains { if case .roamStarted = $0 { true } else { false } })
         #expect(kinds.contains(.roamEnded(at: .thisMac)), "the checkpoint left it here")
         a.mac.settings.setCheckpointsAtShutdown(false)
@@ -534,13 +526,11 @@ import Testing
         Self.state(.running, of: machine, on: a, 1)
         Self.state(.stopped, of: machine, on: a, 2)
 
-        var failure: Explanation?
-        for _ in 0..<500 where failure == nil {
-            let kinds = try await a.supervisor.events(after: nil, of: "win", waiting: .zero).map(\.kind)
-            failure =
-                kinds.lazy.compactMap { if case .roamingCheckpointFailed(let why) = $0 { why } else { nil } }.first
-            try await Task.sleep(for: .milliseconds(10))
+        let kinds = try await Self.events(of: "win", on: a) {
+            if case .roamingCheckpointFailed = $0 { true } else { false }
         }
+        let failure =
+            kinds.lazy.compactMap { if case .roamingCheckpointFailed(let why) = $0 { why } else { nil } }.first
         #expect(failure?.code == "roaming", "\(String(describing: failure))")
     }
 
@@ -550,7 +540,9 @@ import Testing
         let b = await place("Air")
         _ = try await RoamingMachineTests.store(a.mac, b.mac)
         let machine = try await windows("win", on: a)
+        let other = try await windows("dev", on: a)
         let roamingID = try await a.mac.enable("win").roamingID
+        _ = try await a.mac.enable("dev")
         await a.roaming.historiesEnded()
         let following = following(a)
         defer { following.cancel() }
@@ -561,11 +553,14 @@ import Testing
         _ = try await b.mac.moveHere(roamingID, force: RoamingPointer.Force(mac: try a.mac.me, sequence: 1))
         a.mac.clock.advance(by: .seconds(15 * 60))
 
-        let kinds = try await Self.events(of: "win", on: a, until: .roamingMovedAway(to: "Air"))
+        let kinds = try await Self.events(of: "win", on: a) { $0 == .roamingMovedAway(to: "Air") }
         #expect(kinds.filter { $0 == .roamingMovedAway(to: "Air") }.count == 1)
         #expect(await a.roaming.kept(try await a.machine("win"))?.place == .fork)
         Self.state(.stopped, of: machine, on: a, 2)
-        try await Task.sleep(for: .milliseconds(200))
+        // Stops are taken in order: the fork's checkpoint would start before this one ends.
+        Self.state(.running, of: other, on: a, 3)
+        Self.state(.stopped, of: other, on: a, 4)
+        _ = try await Self.events(of: "dev", on: a) { $0 == .roamEnded(at: .thisMac) }
         let after = try await a.supervisor.events(after: nil, of: "win", waiting: .zero).map(\.kind)
         #expect(!after.contains { if case .roamStarted = $0 { true } else { false } }, "no checkpoint of a fork")
     }

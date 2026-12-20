@@ -3,7 +3,6 @@ import Foundation
 import OSMatesApplication
 import OSMatesDomain
 import OSMatesTesting
-import Synchronization
 import Testing
 
 @testable import OSMatesImages
@@ -715,15 +714,15 @@ import Testing
         let roamingID = try await a.enable("box").roamingID
         await a.roaming.historiesEnded()
         let configuration = try #require(a.library.machine(id)?.configuration)
-        let sent = Mutex(false)
+        let sent = CountWatch()
         let answer = DispatchSemaphore(value: 0)
         fake.before("PUT", at: Self.pointerKey(roamingID)) {
-            sent.withLock { $0 = true }
+            sent.add()
             _ = answer.wait(timeout: .now() + 10)
         }
 
         let checkpoint = Task { try await a.checkpoint("box") }
-        try await RoamingLibraryTests.eventually { sent.withLock { $0 } }
+        #expect(await sent.until { $0 == 1 })
         let writing = await a.roaming.kept(configuration)
         answer.signal()
         _ = try await checkpoint.value
