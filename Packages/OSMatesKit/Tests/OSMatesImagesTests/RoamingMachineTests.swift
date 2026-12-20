@@ -1337,18 +1337,7 @@ import Testing
         let me = try a.me
         let before = a.records.all
         let held = try #require(before.first?.rosters)
-        func objects() -> [String: Data] {
-            Dictionary(uniqueKeysWithValues: fake.keys.compactMap { key in fake.object(at: key).map { (key, $0) } })
-        }
-        @Sendable func have(_ objects: [String: Data]) {
-            for key in fake.keys where objects[key] == nil {
-                fake.delete(at: key)
-            }
-            for (key, data) in objects {
-                fake.put(data, at: key)
-            }
-        }
-        var unforked = objects()
+        var unforked = Self.contents(fake)
         for (index, roster) in held.enumerated() {
             unforked[RoamingTests.key(RoamingObjectKey.roster(UInt64(index + 1)))] = roster
         }
@@ -1356,11 +1345,11 @@ import Testing
         let joined = a.records.all
         // Another Mac's approval seals box's epochs for a roster past the ones Studio held before.
         try await RoamingTests.joined(Mac("Book"), fake, approvedBy: b)
-        let replaced = objects()
-        have(unforked)
+        let replaced = Self.contents(fake)
+        Self.restore(unforked, in: fake)
         try a.records.save(before, device: me)
         fake.before("GET", at: RoamingTests.key(RoamingObjectKey.keyProtector(forked.boxID, epoch: 3))) {
-            have(replaced)
+            Self.restore(replaced, in: fake)
             try? a.records.save(joined, device: me)
         }
         a.library.change(forked.box) { $0.disks["disk.img"] = Self.disk([4]) }
@@ -1505,6 +1494,19 @@ import Testing
     }
 
     // The epochs whose key protector the store has for a machine.
+    static func contents(_ fake: FakeS3) -> [String: Data] {
+        Dictionary(uniqueKeysWithValues: fake.keys.compactMap { key in fake.object(at: key).map { (key, $0) } })
+    }
+
+    static func restore(_ contents: [String: Data], in fake: FakeS3) {
+        for key in fake.keys where contents[key] == nil {
+            fake.delete(at: key)
+        }
+        for (key, data) in contents {
+            fake.put(data, at: key)
+        }
+    }
+
     static func epochs(_ fake: FakeS3, _ roamingID: String) -> [UInt64] {
         fake.keys.compactMap { key in
             RoamingObjectKey.keyProtectorPlace(String(key.dropFirst(RoamingTests.prefix.count + 1)))
@@ -1699,6 +1701,31 @@ import Testing
         #expect(a.library.machine(id)?.index?.epoch == 3)
         let recipients = try Self.keyProtector(fake, roamingID, epoch: 3).recipients
         #expect(!recipients.contains(try b.device.recipient.kid))
+    }
+
+    // Air removes Studio and lets Mini in while Studio's checkpoint reads box's key protectors. Studio reads the rosters
+    // again and stops there: it starts no epoch, and its copy's keys stay sealed to it (ADR-0260 points 7 and 15).
+    @Test func aSendStopsAtARosterThatLeavesThisMacOut() async throws {
+        let a = Mac("Studio")
+        let b = Mac("Air")
+        let fake = try await Self.store(a, b)
+        let id = Self.linux("box", on: a, chunks: [1])
+        let roamingID = try await a.enable("box").roamingID
+        await a.roaming.historiesEnded()
+        let before = Self.contents(fake)
+        _ = try await b.remove(a)
+        try await RoamingTests.joined(Mac("Mini"), fake, approvedBy: b)
+        let after = Self.contents(fake)
+        Self.restore(before, in: fake)
+        fake.before("GET", at: RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: 2))) {
+            Self.restore(after, in: fake)
+        }
+
+        let problem = await Self.problem { try await a.checkpoint("box") }
+
+        #expect(problem == .deviceNotApproved(store: "home"))
+        #expect(Self.epochs(fake, roamingID) == [2])
+        #expect(a.library.machine(id)?.recipients.contains(try a.device.recipient.kid) == true)
     }
 
     // Air let Mini in, and its seal of box's epoch for Mini stopped: Studio's checkpoint seals the epoch again for the

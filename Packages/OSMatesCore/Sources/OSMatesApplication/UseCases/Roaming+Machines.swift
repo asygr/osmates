@@ -280,10 +280,7 @@ extension Roaming {
             let held = try context.session.chain().newest.number
             if !followed, found.contains(where: { ($0.protector?.roster ?? 0) > held }) {
                 followed = true
-                switch try await refresh(&context.session, forChange: false) {
-                case .rosterUnverified?, .rosterRollback?, .rosterMissing?, nil: break
-                case let problem?: throw ServiceError.roaming(problem)
-                }
+                try await refreshAsMember(&context.session)
                 found = try await storeEpochs(context)
             }
             // A removal or an approval this Mac made since the send began counts for it too.

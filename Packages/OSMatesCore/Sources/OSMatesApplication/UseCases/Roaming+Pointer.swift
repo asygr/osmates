@@ -43,15 +43,21 @@ extension Roaming {
     // took a replacing chain left to do ends first.
     func context(_ store: String, roamingID: String, name: String) async throws -> MachineContext {
         var session = try await open(store)
+        try await refreshAsMember(&session)
+        try await finishRejoin(&session)
+        return MachineContext(
+            session: session, record: session.state.machine(roamingID) ?? RoamingMachineState(roamingID: roamingID),
+            name: name)
+    }
+
+    // The rosters read again for a machine's request, which goes on by the ones this Mac holds where the store's are
+    // missing or don't verify, and stops where they leave this Mac out.
+    func refreshAsMember(_ session: inout Session) async throws {
         switch try await refresh(&session, forChange: false) {
         case .rosterUnverified?, .rosterRollback?, .rosterMissing?, nil: break
         case let problem?: throw ServiceError.roaming(problem)
         }
         _ = try session.member()
-        try await finishRejoin(&session)
-        return MachineContext(
-            session: session, record: session.state.machine(roamingID) ?? RoamingMachineState(roamingID: roamingID),
-            name: name)
     }
 
     // A machine's record, written alone, so that a session's copy of the store never overwrites it.
@@ -332,10 +338,7 @@ extension Roaming {
                 found.roster > (try context.session.chain()).newest.number
             {
                 followed = true
-                switch try await refresh(&context.session, forChange: false) {
-                case .rosterUnverified?, .rosterRollback?, .rosterMissing?, nil: break
-                case let problem?: throw ServiceError.roaming(problem)
-                }
+                try await refreshAsMember(&context.session)
             }
             let chain = try context.session.chain()
             if let found = try? RoamingKeyProtector(json: read.data),
