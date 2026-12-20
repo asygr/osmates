@@ -16,10 +16,10 @@ final class BoundedExchange: NSObject, URLSessionDataDelegate, Sendable {
         var continuation: CheckedContinuation<(Data, HTTPURLResponse), any Error>?
     }
 
-    private let limit: Int
-    private let errorLimit: Int
+    let limit: Int
+    let errorLimit: Int
     private let redirect: Redirect
-    private let overflow: Overflow
+    let overflow: Overflow
     private let state = Mutex(State())
 
     init(limit: Int, errorLimit: Int, redirect: @escaping Redirect, overflow: @escaping Overflow) {

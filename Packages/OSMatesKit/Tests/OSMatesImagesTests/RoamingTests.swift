@@ -13,6 +13,16 @@ import Testing
 @Suite(.timeLimit(.minutes(1))) struct RoamingTests {
     static let prefix = "osmates"
 
+    // The S3 client over the fake buckets, with no URLSession: every URLSession request of a process takes one lock of
+    // AppSSO's, so these tests' thousands held up every other test that downloads. S3ClientTests goes through one.
+    static let stores = S3RoamingStores(backoff: .zero) { request, bounds in
+        try Task.checkCancellation()
+        let (body, response) = try FakeS3.exchange(request)
+        let bound = (200..<300).contains(response.statusCode) ? bounds.limit : bounds.errorLimit
+        guard body.count <= bound else { throw bounds.overflow(response.statusCode, bound) }
+        return (body, response)
+    }
+
     // One Mac: its keys, records, credentials, trail, library and clock. A machine library of its own takes the place
     // of the bundles in memory.
     final class Mac: Sendable {
@@ -39,7 +49,7 @@ import Testing
             roaming = Roaming(
                 deviceKeys: keys, host: FakeHostIdentity(computerName: name), records: records,
                 credentials: credentials,
-                connector: S3RoamingStores(configuration: FakeS3.configuration, backoff: .zero),
+                connector: RoamingTests.stores,
                 editions: Editions.over(self.edition), build: build, version: version, audit: audit,
                 bundles: bundles ?? library, chunkCache: chunks,
                 settings: settings, clock: RoamingClock(clock), awake: awake, libtpmsProfiles: ["default-v1"],

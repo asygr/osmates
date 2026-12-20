@@ -117,6 +117,33 @@ public final class FakeS3: Sendable {
 
     static let served = Mutex<[String: FakeS3]>([:])
 
+    // A request to a fake bucket's host and its answer, as URLSession gives them. A host no fake bucket serves isn't
+    // found.
+    public static func exchange(_ request: URLRequest) throws -> (Data, HTTPURLResponse) {
+        guard let url = request.url, let host = url.host(), let bucket = served.withLock({ $0[host] }) else {
+            throw URLError(.cannotFindHost)
+        }
+        let answer = bucket.respond(
+            method: request.httpMethod ?? "GET", url: url, headers: request.allHTTPHeaderFields ?? [:],
+            body: request.httpBody ?? Data())
+        switch answer {
+        case .lost:
+            throw URLError(.timedOut)
+        case .redirect(let target):
+            return (Data(), try response(307, ["Location": target.absoluteString], for: url))
+        case .response(let status, let headers, let body):
+            return (body, try response(status, headers, for: url))
+        }
+    }
+
+    private static func response(_ status: Int, _ headers: [String: String], for url: URL) throws -> HTTPURLResponse {
+        guard
+            let response = HTTPURLResponse(
+                url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)
+        else { throw URLError(.badServerResponse) }
+        return response
+    }
+
     // MARK: - What a test sets and reads
 
     public func failNext(_ failures: [Failure]) {
@@ -422,8 +449,8 @@ public final class FakeS3: Sendable {
     }
 }
 
-// Hands a request for a fake bucket's host to it, and its answer back to URLSession. It takes every request, so none
-// of a test leaves the process: a host no fake bucket serves isn't found.
+// Hands URLSession's requests to the fake buckets and their answers back. It takes every request, so none of a test
+// leaves the process.
 final class FakeS3Protocol: URLProtocol, @unchecked Sendable {
     // Unchecked: URLProtocol is used by one loading thread at a time, and nothing here is kept after startLoading.
 
@@ -436,41 +463,26 @@ final class FakeS3Protocol: URLProtocol, @unchecked Sendable {
     }
 
     override func startLoading() {
-        guard let url = request.url, let host = url.host(), let bucket = FakeS3.served.withLock({ $0[host] }) else {
-            client?.urlProtocol(self, didFailWithError: URLError(.cannotFindHost))
-            return
+        var asked = request
+        if asked.httpBody == nil {
+            asked.httpBody = Self.read(request.httpBodyStream)
         }
-        let answer = bucket.respond(
-            method: request.httpMethod ?? "GET", url: url, headers: request.allHTTPHeaderFields ?? [:],
-            body: request.httpBody ?? Self.read(request.httpBodyStream))
-        switch answer {
-        case .lost:
-            client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
-        case .redirect(let target):
-            guard
-                let response = HTTPURLResponse(
-                    url: url, statusCode: 307, httpVersion: "HTTP/1.1",
-                    headerFields: ["Location": target.absoluteString])
-            else { return }
-            var redirected = request
-            redirected.url = target
-            client?.urlProtocol(self, wasRedirectedTo: redirected, redirectResponse: response)
-            // A session that refuses the redirect takes the 307 itself as the answer.
-            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-            client?.urlProtocolDidFinishLoading(self)
-        case .response(let status, let headers, let body):
-            guard
-                let response = HTTPURLResponse(
-                    url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)
-            else {
-                client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
-                return
+        do {
+            let (body, response) = try FakeS3.exchange(asked)
+            if response.statusCode == 307, let target = response.value(forHTTPHeaderField: "Location").flatMap(URL.init)
+            {
+                var redirected = request
+                redirected.url = target
+                client?.urlProtocol(self, wasRedirectedTo: redirected, redirectResponse: response)
             }
+            // A session that refuses the redirect takes the 307 itself as the answer.
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             if !body.isEmpty {
                 client?.urlProtocol(self, didLoad: body)
             }
             client?.urlProtocolDidFinishLoading(self)
+        } catch {
+            client?.urlProtocol(self, didFailWithError: error)
         }
     }
 

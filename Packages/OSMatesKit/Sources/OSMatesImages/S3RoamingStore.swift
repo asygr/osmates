@@ -7,14 +7,23 @@ public struct S3RoamingStores: RoamingStoreConnector {
     private let configuration: URLSessionConfiguration
     private let userAgent: String
     private let backoff: Duration
+    private let exchange: S3Client.Exchange?
 
     public init(
         configuration: URLSessionConfiguration = .ephemeral, userAgent: String = "OSMates",
         backoff: Duration = .seconds(1)
     ) {
+        self.init(configuration: configuration, userAgent: userAgent, backoff: backoff, exchange: nil)
+    }
+
+    init(
+        configuration: URLSessionConfiguration = .ephemeral, userAgent: String = "OSMates", backoff: Duration,
+        exchange: S3Client.Exchange?
+    ) {
         self.configuration = configuration
         self.userAgent = userAgent
         self.backoff = backoff
+        self.exchange = exchange
     }
 
     public func store(at location: RoamingStoreLocation, name: String, credential: RoamingCredential) throws
@@ -27,7 +36,7 @@ public struct S3RoamingStores: RoamingStoreConnector {
             let client = try S3Client(
                 bucket: bucket,
                 credential: S3Credential(accessKeyID: credential.accessKeyID, secret: credential.secret),
-                configuration: configuration, userAgent: userAgent, backoff: backoff)
+                configuration: configuration, userAgent: userAgent, backoff: backoff, exchange: exchange)
             return S3RoamingStore(client: client, prefix: location.prefix, name: name)
         } catch {
             throw S3RoamingStore.problem(error, store: name)

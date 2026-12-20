@@ -13,8 +13,12 @@ final class S3Client: Sendable {
     private static let logger = Logger(subsystem: "com.osmates.OSMates", category: "images")
 
     let bucket: S3Bucket
+    // One request to its bounded answer: a URLSession's, or a test's own bucket without one.
+    typealias Exchange = @Sendable (URLRequest, BoundedExchange) async throws -> (Data, HTTPURLResponse)
+
     private let signer: SignatureV4
-    private let session: URLSession
+    private let session: URLSession?
+    private let exchange: Exchange
     private let userAgent: String
     private let backoff: Duration
     private let mostPages: Int
@@ -23,7 +27,8 @@ final class S3Client: Sendable {
     // largest disk. Listings that reach across machines list their prefixes instead.
     init(
         bucket: S3Bucket, credential: S3Credential, configuration: URLSessionConfiguration = .ephemeral,
-        userAgent: String = "OSMates", backoff: Duration = .seconds(1), mostPages: Int = 4096
+        userAgent: String = "OSMates", backoff: Duration = .seconds(1), mostPages: Int = 4096,
+        exchange: Exchange? = nil
     ) throws {
         try bucket.check()
         self.bucket = bucket
@@ -31,6 +36,11 @@ final class S3Client: Sendable {
         self.backoff = backoff
         self.mostPages = mostPages
         signer = SignatureV4(credential: credential, region: bucket.region, service: "s3")
+        if let exchange {
+            session = nil
+            self.exchange = exchange
+            return
+        }
         // No credential store, cookies or cache: the signature goes only as a request's own header.
         let configuration = configuration.copy() as? URLSessionConfiguration ?? .ephemeral
         configuration.urlCredentialStorage = nil
@@ -38,11 +48,13 @@ final class S3Client: Sendable {
         configuration.httpShouldSetCookies = false
         configuration.urlCache = nil
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
-        session = URLSession(configuration: configuration)
+        let session = URLSession(configuration: configuration)
+        self.session = session
+        self.exchange = { request, bounds in try await bounds.run(request, in: session) }
     }
 
     deinit {
-        session.finishTasksAndInvalidate()
+        session?.finishTasksAndInvalidate()
     }
 
     // MARK: - Objects
@@ -212,7 +224,7 @@ final class S3Client: Sendable {
 
             let answer: (Data, HTTPURLResponse)
             do {
-                answer = try await Self.exchange(limit: limit).run(request, in: session)
+                answer = try await exchange(request, Self.bounds(limit: limit))
             } catch let error as S3Error {
                 throw error
             } catch is CancellationError {
@@ -253,7 +265,7 @@ final class S3Client: Sendable {
 
     // A redirect is never followed: the signature covers the host, and the next host would get the request's
     // Authorization (ADR-0260 point 3).
-    private static func exchange(limit: Int) -> BoundedExchange {
+    private static func bounds(limit: Int) -> BoundedExchange {
         BoundedExchange(
             limit: limit, errorLimit: errorBodyLimit, redirect: { _ in nil },
             overflow: { status, bound in
