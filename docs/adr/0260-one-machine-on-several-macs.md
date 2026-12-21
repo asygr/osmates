@@ -562,8 +562,15 @@ date: 2026-12-17
         machine, so one that restarts within the two minutes counts the rest on the Mac's clock, and a clock that went
         back counts the whole two minutes again.
    - A `movedAway` at step 5 means a forced move took the machine (point 11).
-   - The Mac stays awake until it ends. A checkpoint that stopped goes on later from what the store has, as a push
-     does in ADR-0186. A checkpoint ends the machine's history job before step 3 (point 25).
+   - The Mac stays awake until it ends. A checkpoint ends the machine's history job before step 3 (point 25).
+   - A checkpoint that stops before step 5 sent none, and deletes its snapshot, which the trail records with why it
+     went. It goes on later from what the store has, as a push does in ADR-0186, with a snapshot of its own.
+   - Once step 5's write may have reached the store, the snapshot stays, since the pointer may name it: a write left
+     unresolved, refused or stopped included.
+   - osmatesd's record of the machine names the snapshot from step 1 until it keeps step 5's write. A stop that osmatesd
+     doesn't live through leaves the snapshot, which the machine's next checkpoint or disable on this Mac deletes. A
+     snapshot the record doesn't name is never deleted this way, so a disable, whose record goes, and an enable again,
+     with a new `roamingID`, leave older checkpoints alone.
 10. **Park,** of a machine that is shut down, not suspended.
     - A last checkpoint, which starts no history job (point 25), then the pointer names no Mac.
     - On this Mac:

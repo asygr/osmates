@@ -408,8 +408,14 @@ extension Roaming {
         let verifying = context.record.verifiesObjects
         let last = verifying ? [] : try await lastChunks(bundle, epoch: epoch, previous: previous, in: context)
         await progress(JobProgress(fraction: 0, message: "Taking \(host: context.name)'s checkpoint"))
+        if let left = context.record.sending {
+            await library.discardCheckpoint(left, of: bundle.id)
+            context.record.sending = nil
+        }
         let files = try await library.checkpoint(bundle.id, sequence: sequence)
         do {
+            context.record.sending = files.snapshot
+            try keep(context)
             let began = clock.now
             let roamingID = context.roamingID
             let total = files.disks.reduce(UInt64(0)) { $0 + $1.size }
@@ -459,9 +465,13 @@ extension Roaming {
                 libtpmsProfile: files.libtpmsProfile, hardware: files.hardware, madeAt: Self.wholeSeconds(clock.date))
             let sealed = try manifest.sealed(by: context.signer, manifestKey: epoch.1.manifestKey)
             _ = try await put(RoamingObjectKey.manifest(context.roamingID, sealed.digest), sealed.object, in: &context)
+            // The pointer write keeps the record without it before its request leaves: a pointer may name it from then.
+            context.record.sending = nil
             return Sent(digest: sealed.digest, manifest: manifest, files: files, existing: existing, began: began)
         } catch {
-            await files.close()
+            await files.discard()
+            context.record.sending = nil
+            try? keep(context)
             throw error
         }
     }
@@ -1292,6 +1302,9 @@ extension Roaming {
             }
         case .parking, .arriving, .parked, .fork: try refuse(standing, read, in: context)
         }
+        if let left = context.record.sending {
+            await library.discardCheckpoint(left, of: bundle.id)
+        }
         for object in try await list(RoamingObjectKey.machine(context.roamingID), in: context.session) {
             try await context.session.store.delete(object.key)
         }
@@ -1323,6 +1336,9 @@ extension Roaming {
         case .parking, .arriving, .parked, .fork: throw ServiceError.roaming(.parked(machine: bundle.name))
         }
         await endHistory(roaming.roamingID)
+        if let left = record?.sending {
+            await library.discardCheckpoint(left, of: bundle.id)
+        }
         try await library.sealKeys(try await library.machineKeys(of: bundle.id), of: bundle.id, to: [])
         try await library.setIndex(nil, of: bundle.id)
         try await library.setRoaming(nil, of: bundle.id)

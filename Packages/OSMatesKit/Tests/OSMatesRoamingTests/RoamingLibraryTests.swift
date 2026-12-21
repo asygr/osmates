@@ -35,6 +35,8 @@ import Testing
         let launcher: FakeWorkerLauncher
         let mac: Mac
         let noted: FakeMachineEventSink
+        // The supervisor's trail; the Mac has roaming's.
+        let trail: FakeAuditRecorder
 
         var roaming: Roaming { mac.roaming }
 
@@ -59,9 +61,11 @@ import Testing
         let keys = stopped?.mac.keys ?? FakeDeviceKeyStore()
         let library = MachineLibrary.fake(store: store, deviceKeys: keys)
         let launcher = FakeWorkerLauncher()
+        let trail = FakeAuditRecorder()
         let supervisor = VirtualMachineSupervisor(
             networks: FakeNetworkProvider(), launcher: launcher, library: library,
-            hostNetwork: FakeHostNetwork(), processes: FakeProcessMonitor(), processIdentifier: 1, version: "1")
+            hostNetwork: FakeHostNetwork(), processes: FakeProcessMonitor(), processIdentifier: 1, version: "1",
+            audit: trail)
         let mac = Mac(
             name, keptCheckpoints: keptCheckpoints, keys: keys,
             bundles: LibraryRoamingBundles(
@@ -69,7 +73,9 @@ import Testing
         await supervisor.followRoaming(with: mac.roaming)
         let noted = FakeMachineEventSink()
         await supervisor.notify(with: noted)
-        return Place(store: store, library: library, supervisor: supervisor, launcher: launcher, mac: mac, noted: noted)
+        return Place(
+            store: store, library: library, supervisor: supervisor, launcher: launcher, mac: mac, noted: noted,
+            trail: trail)
     }
 
     static let chunk = RoamingMachineTests.chunk
@@ -305,6 +311,132 @@ import Testing
         let seen = try #require(await a.roaming.kept(left))
         #expect(seen.place == .anotherMac && seen.macName == "Air" && seen.sequence == 4)
         #expect(try RoamingMachineTests.pointer(fake, enabled.roamingID).mac == (try b.mac.me))
+    }
+
+    // A checkpoint that stopped while it sent, a first one too, leaves no snapshot of a checkpoint: the one that goes on
+    // takes its own, and the trail says why each went (ADR-0260 point 9, ADR-0079).
+    @Test func aCheckpointThatStoppedLeavesNoSnapshot() async throws {
+        let a = await place("Studio")
+        _ = try await RoamingMachineTests.store(a.mac)
+        _ = try await windows("win", on: a)
+        func stopped(_ request: RoamingRequest) async {
+            let sending = Task {
+                try await a.roaming.roaming(request) { progress in
+                    if (progress.fraction ?? 0) > 0 { withUnsafeCurrentTask { $0?.cancel() } }
+                }
+            }
+            _ = await sending.result
+        }
+        func origins() async throws -> [SnapshotOrigin] {
+            try await a.library.snapshots(of: try await a.machine("win")).map(\.origin)
+        }
+
+        await stopped(.enable(machine: "win", store: "home"))
+        #expect(try await origins().isEmpty)
+        _ = try await a.mac.enable("win")
+        await stopped(.checkpoint(machine: "win"))
+
+        #expect(try await origins() == [.checkpoint(sequence: 1)])
+        let discarded = a.trail.notes.compactMap { note -> (SnapshotOrigin, Bool)? in
+            if case .checkpointDiscarded(_, let snapshot, let interrupted) = note {
+                (snapshot.origin, interrupted)
+            } else {
+                nil
+            }
+        }
+        #expect(discarded.map(\.0) == [.checkpoint(sequence: 1), .checkpoint(sequence: 2)])
+        #expect(discarded.allSatisfy { !$0.1 })
+        _ = try await a.mac.checkpoint("win")
+        #expect(try await origins() == [.checkpoint(sequence: 1), .checkpoint(sequence: 2)])
+    }
+
+    // Each way a checkpoint's pointer write may have reached the store: refused, its answer lost after or before the
+    // store took it, or the job stopped once the store took it and before its answer came.
+    enum PointerAnswer: CaseIterable, Sendable {
+        case refused, lostAfterLanding, lost, cancelled
+    }
+
+    // A checkpoint whose pointer write may have landed keeps its snapshot, which that pointer may name, and the next
+    // checkpoint keeps it too (ADR-0260 points 6 and 9).
+    @Test(arguments: PointerAnswer.allCases)
+    func aCheckpointWhosePointerMayHaveLandedKeepsItsSnapshot(_ answer: PointerAnswer) async throws {
+        let a = await place("Studio")
+        let fake = try await RoamingMachineTests.store(a.mac)
+        _ = try await windows("win", on: a)
+        let roamingID = try await a.mac.enable("win").roamingID
+        await a.roaming.historiesEnded()
+        let key = RoamingMachineTests.pointerKey(roamingID)
+        let sending = Mutex<Task<RoamingReply, any Error>?>(nil)
+        switch answer {
+        case .refused: fake.failNext([.status(403)], method: "PUT", at: key)
+        case .lostAfterLanding:
+            fake.failNext(
+                [.lostAnswer(committed: true)]
+                    + Array(repeating: .lostAnswer(committed: false), count: S3Client.attempts - 1),
+                method: "PUT", at: key)
+        case .lost:
+            fake.failNext(
+                Array(repeating: .lostAnswer(committed: false), count: S3Client.attempts), method: "PUT", at: key)
+        case .cancelled:
+            fake.failNext([.lostAnswer(committed: true)], method: "PUT", at: key)
+            fake.before("PUT", at: key) { sending.withLock { $0?.cancel() } }
+        }
+        let checkpoint = Task { try await a.roaming.roaming(.checkpoint(machine: "win")) { _ in } }
+        sending.withLock { $0 = checkpoint }
+        _ = await checkpoint.result
+        let record = try #require(a.mac.record(roamingID))
+        #expect(record.unresolved.count == 1 || record.pointer?.sequence == 2, "the write is unresolved or landed")
+        let kept = try await a.library.snapshots(of: try await a.machine("win"))
+        #expect(kept.map(\.origin) == [.checkpoint(sequence: 1), .checkpoint(sequence: 2)])
+
+        _ = try await a.mac.checkpoint("win")
+
+        let after = try await a.library.snapshots(of: try await a.machine("win")).map(\.id)
+        #expect(after.starts(with: kept.map(\.id)) && after.count == 3)
+        #expect(!a.trail.notes.contains { if case .checkpointDiscarded = $0 { true } else { false } })
+    }
+
+    // How a machine goes on after osmatesd stopped while it sent a checkpoint.
+    enum AfterTheStop: CaseIterable, Sendable {
+        case checkpoint, disable, disableHere
+    }
+
+    // A checkpoint that osmatesd stopped during, before its pointer, leaves its snapshot, which this Mac's record names:
+    // the machine's next checkpoint or disable here deletes it, and the trail says why (ADR-0260 point 9).
+    @Test(arguments: AfterTheStop.allCases)
+    func theSnapshotOfACheckpointOsmatesdStoppedDuringGoesNext(_ next: AfterTheStop) async throws {
+        let hanging = HangingFiles.Switch()
+        let a = await place("Studio", files: { HangingFiles($0, hanging) })
+        _ = try await RoamingMachineTests.store(a.mac)
+        _ = try await windows("win", on: a)
+        _ = try await a.mac.enable("win")
+        await a.roaming.historiesEnded()
+        hanging.isOn = true
+        let stopped = Task { try await a.roaming.roaming(.checkpoint(machine: "win")) { _ in } }
+        _ = await hanging.reads.until { $0 > 0 }
+        let left = try #require(try await a.library.snapshots(of: try await a.machine("win")).last)
+        #expect(left.origin == .checkpoint(sequence: 2))
+
+        let b = await place("Studio", after: a)
+        switch next {
+        case .checkpoint: _ = try await b.mac.checkpoint("win")
+        case .disable: _ = try await b.roaming.roaming(.disable(machine: "win", local: false))
+        case .disableHere: _ = try await b.roaming.roaming(.disable(machine: "win", local: true))
+        }
+
+        let after = try await b.library.snapshots(of: try await b.machine("win"))
+        #expect(!after.map(\.id).contains(left.id))
+        #expect(
+            after.map(\.origin) == [.checkpoint(sequence: 1)] + (next == .checkpoint ? [.checkpoint(sequence: 2)] : []))
+        let discarded = b.trail.notes.compactMap { note -> (UUID, Bool)? in
+            if case .checkpointDiscarded(_, let snapshot, let interrupted) = note {
+                (snapshot.id, interrupted)
+            } else {
+                nil
+            }
+        }
+        #expect(discarded.map(\.0) == [left.id] && discarded.allSatisfy(\.1))
+        withExtendedLifetime(stopped) {}
     }
 
     // The bundle names this Mac last, so one whose enable stopped looks parked: what to do about it is another thing
@@ -580,5 +712,81 @@ import Testing
 
         #expect(RoamingMachineTests.objects(fake, "manifests").count == 2)
         #expect(RoamingMachineTests.objects(fake, "chunks").count == 3, "chunk 5 and the last two fills")
+    }
+}
+
+// A library's files whose snapshot reads, once `isOn`, never return, as for an osmatesd that stopped there.
+final class HangingFiles: RoamingBundleFiles {
+    final class Switch: Sendable {
+        private let on = Mutex(false)
+        let reads = CountWatch()
+        fileprivate let never = AsyncStream<Void>.makeStream()
+
+        var isOn: Bool {
+            get { on.withLock { $0 } }
+            set { on.withLock { $0 = newValue } }
+        }
+    }
+
+    private struct Opened: OpenedRoamingSnapshot {
+        let opened: any OpenedRoamingSnapshot
+        let hanging: Switch
+
+        var disks: [RoamingDiskSize] { opened.disks }
+        var files: [String: Data] { opened.files }
+
+        func read(disk: String, at offset: UInt64, length: Int) async throws -> Data? {
+            if hanging.isOn {
+                hanging.reads.add()
+                for await _ in hanging.never.stream {}
+            }
+            return try await opened.read(disk: disk, at: offset, length: length)
+        }
+
+        func close() async {
+            await opened.close()
+        }
+    }
+
+    private let files: FileRoamingBundleFiles
+    private let hanging: Switch
+
+    init(_ store: FileMachineStore, _ hanging: Switch) {
+        files = FileRoamingBundleFiles(store: store)
+        self.hanging = hanging
+    }
+
+    func open(_ snapshot: UUID, of machine: VirtualMachineID) async throws -> any OpenedRoamingSnapshot {
+        Opened(opened: try await files.open(snapshot, of: machine), hanging: hanging)
+    }
+
+    func stage(_ snapshot: UUID, of machine: VirtualMachineID, disks: [RoamingDiskSize]) async throws
+        -> any StagedRoamingSnapshot
+    {
+        try await files.stage(snapshot, of: machine, disks: disks)
+    }
+
+    func createBundle(_ configuration: MachineConfiguration, disks: [RoamingDiskSize], volume: String?) async throws {
+        try await files.createBundle(configuration, disks: disks, volume: volume)
+    }
+
+    func index(of machine: VirtualMachineID) async throws -> RoamingIndex? {
+        try await files.index(of: machine)
+    }
+
+    func setIndex(_ index: RoamingIndex?, of machine: VirtualMachineID) async throws {
+        try await files.setIndex(index, of: machine)
+    }
+
+    func hasRun(_ machine: VirtualMachineID) async -> Bool {
+        await files.hasRun(machine)
+    }
+
+    func setRun(_ ran: Bool, of machine: VirtualMachineID) async throws {
+        try await files.setRun(ran, of: machine)
+    }
+
+    func synchronizeDisks(of machine: VirtualMachineID) async throws {
+        try await files.synchronizeDisks(of: machine)
     }
 }

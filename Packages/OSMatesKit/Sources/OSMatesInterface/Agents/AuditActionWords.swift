@@ -260,6 +260,7 @@ public enum AuditActionWords {
         case "recordingClosed": String(localized: "Recording ended", bundle: .module)
         case "recordingRemoved": String(localized: "Recording removed", bundle: .module)
         case "snapshotsPruned": String(localized: "Old snapshots deleted", bundle: .module)
+        case "checkpointDiscarded": String(localized: "Unsent checkpoint deleted", bundle: .module)
         case "macOSChanged": String(localized: "macOS version changed", bundle: .module)
         case "firmwareUpdated": String(localized: "Firmware updated", bundle: .module)
         case "auditExported": String(localized: "Audit trail exported", bundle: .module)
