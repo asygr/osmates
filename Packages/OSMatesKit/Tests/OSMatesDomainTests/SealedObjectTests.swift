@@ -73,6 +73,18 @@ import Testing
             let again = try key.sealChunk(plaintext, roamingID: Self.roamingID)
             #expect(again.id == id)
             #expect(again.object != object)
+            let known = try key.sealChunk(plaintext, id: id, roamingID: Self.roamingID)
+            #expect(try key.openChunk(known, id: id, roamingID: Self.roamingID, largest: 4 << 20) == plaintext)
+        }
+    }
+
+    // A sender that passes another chunk's ID makes an object that opens as no chunk.
+    @Test func aChunkSealedUnderAnotherIDDoesNotOpen() throws {
+        let key = try #require(Self.key)
+        let other = key.chunkID(of: Data([7]))
+        let object = try key.sealChunk(Self.text, id: other, roamingID: Self.roamingID)
+        #expect(throws: SealedObject.Problem.wrongChunk) {
+            try key.openChunk(object, id: other, roamingID: Self.roamingID, largest: 4 << 20)
         }
     }
 

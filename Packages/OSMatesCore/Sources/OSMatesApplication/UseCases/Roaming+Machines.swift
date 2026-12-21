@@ -448,7 +448,7 @@ extension Roaming {
                         let key = RoamingObjectKey.chunk(context.roamingID, id)
                         if try await !create(
                             key, verifying: verifying, in: &context,
-                            { try epoch.1.sealChunk(data, roamingID: roamingID).object })
+                            { try epoch.1.sealChunk(data, id: id, roamingID: roamingID) })
                         {
                             existing[key] = .chunk(disk: disk.name, offset: offset, length: length)
                         }

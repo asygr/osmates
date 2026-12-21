@@ -122,10 +122,15 @@ extension MachineKey {
         return ChunkID(bytes: Data(HMAC<SHA256>.authenticationCode(for: plaintext, using: chunkIDKey)))
     }
 
-    // Sealed with chunkKey, its associated data the roamingID, the chunk's ID and the codec.
     public func sealChunk(_ plaintext: Data, roamingID: String) throws -> (id: ChunkID, object: Data) {
         let id = chunkID(of: plaintext)
-        return (id, try SealedObject.seal(plaintext, key: chunkKey, fields: [Data(roamingID.utf8), id.bytes]))
+        return (id, try sealChunk(plaintext, id: id, roamingID: roamingID))
+    }
+
+    // Sealed with chunkKey, its associated data the roamingID, the chunk's ID and the codec. `id` is
+    // `chunkID(of: plaintext)`, which a sender has already hashed.
+    public func sealChunk(_ plaintext: Data, id: ChunkID, roamingID: String) throws -> Data {
+        try SealedObject.seal(plaintext, key: chunkKey, fields: [Data(roamingID.utf8), id.bytes])
     }
 
     // `largest` is the manifest's chunk size.
