@@ -11,7 +11,11 @@ enum RoamingRecovery {
     static let performed: Set<RecoveryAction.Kind> = [.openPage, .accountSettings, .openDateAndTime, .checkForUpdates]
 
     static func explanation(_ error: any Error, performing kinds: Set<RecoveryAction.Kind> = performed) -> Explanation {
-        var shown = Explanation(error)
+        explanation(Explanation(error), performing: kinds)
+    }
+
+    static func explanation(_ explanation: Explanation, performing kinds: Set<RecoveryAction.Kind>) -> Explanation {
+        var shown = explanation
         shown.actions = shown.actions.filter { kinds.contains($0.kind) }
         return shown
     }

@@ -7986,12 +7986,12 @@
     "The snapshot’s screen could not be shown" : {
 
     },
-    "The store keeps “%@”’s checkpoints and pointer. Another Mac of “%@” can still force its move, and then two copies run: this one, and that Mac’s from the last checkpoint." : {
+    "The store keeps “%@”’s checkpoints and pointer. Another Mac of “%@” can still move it, by force, or plainly when a park of it here may have landed, and then two copies run: this one, and that Mac’s from the last checkpoint." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "The store keeps “%1$@”’s checkpoints and pointer. Another Mac of “%2$@” can still force its move, and then two copies run: this one, and that Mac’s from the last checkpoint."
+            "value" : "The store keeps “%1$@”’s checkpoints and pointer. Another Mac of “%2$@” can still move it, by force, or plainly when a park of it here may have landed, and then two copies run: this one, and that Mac’s from the last checkpoint."
           }
         }
       }

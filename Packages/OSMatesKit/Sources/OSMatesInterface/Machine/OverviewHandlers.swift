@@ -14,6 +14,8 @@ public struct OverviewHandlers {
     public var cancelMove: @MainActor (LibraryEntry) -> Void
     public var cancelExport: @MainActor (LibraryEntry) -> Void
     public var cancelRoam: @MainActor (LibraryEntry) -> Void
+    // Stop Roaming…, `true` on this Mac only, for a machine whose first checkpoint stopped (ADR-0260 point 23).
+    public var stopRoaming: @MainActor (LibraryEntry, Bool) -> Void
     // An ISO or CDR file dropped on the Discs section (ADR-0152).
     public var insertDisc: @MainActor (URL, LibraryEntry) -> Void
     // Settings at ssh by Name, which writes the Include in ~/.ssh/config (ADR-0056).
@@ -31,6 +33,7 @@ public struct OverviewHandlers {
         cancelMove: @escaping @MainActor (LibraryEntry) -> Void = { _ in },
         cancelExport: @escaping @MainActor (LibraryEntry) -> Void = { _ in },
         cancelRoam: @escaping @MainActor (LibraryEntry) -> Void = { _ in },
+        stopRoaming: @escaping @MainActor (LibraryEntry, Bool) -> Void = { _, _ in },
         insertDisc: @escaping @MainActor (URL, LibraryEntry) -> Void = { _, _ in },
         turnOnSSHByName: @escaping @MainActor () -> Void = {}, refreshInfo: @escaping @MainActor () -> Void = {},
         chooseFile: @escaping @MainActor (LibraryEntry) -> Void = { _ in },
@@ -42,6 +45,7 @@ public struct OverviewHandlers {
         self.cancelMove = cancelMove
         self.cancelExport = cancelExport
         self.cancelRoam = cancelRoam
+        self.stopRoaming = stopRoaming
         self.insertDisc = insertDisc
         self.turnOnSSHByName = turnOnSSHByName
         self.refreshInfo = refreshInfo

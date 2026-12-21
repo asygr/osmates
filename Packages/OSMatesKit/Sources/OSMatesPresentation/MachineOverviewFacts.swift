@@ -62,9 +62,16 @@ public struct MachineOverviewFacts: Hashable, Sendable {
         return entry.configuration?.workspace?.outstanding
     }
 
-    // What osmatesd knows is wrong with a roaming machine's pointer, with its next step (ADR-0260 point 23).
+    // What osmatesd knows is wrong with a roaming machine, with its next step, which a roam job that runs may be
+    // (ADR-0260 point 23).
     public var roamingProblem: Explanation? {
-        entry.configuration?.roamingStatus?.problem
+        entry.roam == nil ? entry.configuration?.roamingStatus?.problem : nil
+    }
+
+    // A machine whose first checkpoint stopped stops roaming from the Overview: Machine Settings doesn't open for it.
+    public var stopsRoaming: Bool {
+        guard entry.roam == nil, let status = entry.configuration?.roamingStatus else { return false }
+        return RoamingPlace(status) == .enabling
     }
 
     // The library's own actions of a failure, as buttons beside it (ADR-0104).

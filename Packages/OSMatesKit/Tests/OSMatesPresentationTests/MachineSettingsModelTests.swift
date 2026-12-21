@@ -67,6 +67,77 @@ import Testing
         return model
     }
 
+    // `dev` roams through "home", and osmatesd's status of it says `problem`.
+    func roaming(_ place: RoamingMachineStatus.Place, problem: Explanation?) async throws -> MachineConfiguration {
+        var machine = try await machine()
+        machine.roaming = MachineRoaming(store: "home", roamingID: "r1", mac: "me")
+        try await store.update(machine)
+        await follow(place, problem: problem)
+        return machine
+    }
+
+    func follow(_ place: RoamingMachineStatus.Place, problem: Explanation?) async {
+        await supervisor.followRoaming(
+            with: KeptPlace(
+                RoamingMachineStatus(store: "home", roamingID: "r1", machine: "dev", place: place, problem: problem)))
+    }
+
+    nonisolated static let roamAgain = RecoveryAction.roam(machine: "dev", store: "home")
+    nonisolated static let offline = RoamingProblem.storeUnavailable(store: "home", reason: "offline")
+    nonisolated static let unverified = RoamingProblem.objectUnverified(store: "home", key: "pointer.json", reason: "")
+    nonisolated static let unverifiedHere = Explanation(
+        problem: ServiceError.roaming(unverified).explanation.problem, actions: [roamAgain])
+
+    nonisolated static func explained(_ problem: RoamingProblem) -> Explanation {
+        ServiceError.roaming(problem).explanation
+    }
+
+    // A request's failure without a step of its own offers the machine's (ADR-0260 point 26): Stop Roaming… over a
+    // pointer that doesn't verify, or Roam Again with the store out of reach, still leaves Roam Again.
+    @Test(
+        arguments: [
+            (RoamingMachineStatus.Place.enabling, explained(.enableStopped(store: "home", machine: "dev"))),
+            (.enabling, explained(offline)), (.enabling, nil),
+            (.thisMac, explained(.pointerGone(store: "home", machine: "dev"))), (.thisMac, unverifiedHere),
+            (.thisMac, nil),
+        ] as [(RoamingMachineStatus.Place, Explanation?)],
+        [
+            (offline, nil), (unverified, nil),
+            (.storeRefused(store: "home", status: 403, code: "AccessDenied", reason: ""), nil),
+            (.storeRefused(store: "home", status: 403, code: "RequestTimeTooSkewed", reason: ""), .openDateAndTime),
+            (.pointerGone(store: "home", machine: "dev"), roamAgain),
+        ] as [(RoamingProblem, RecoveryAction?)])
+    func aFailedRoamRequestKeepsTheMachinesNextStep(
+        _ standing: (place: RoamingMachineStatus.Place, problem: Explanation?),
+        _ request: (failure: RoamingProblem, step: RecoveryAction?)
+    ) async throws {
+        let model = try await model(try await roaming(standing.place, problem: standing.problem))
+        let step = standing.place == .thisMac && standing.problem == nil ? nil : Self.roamAgain
+        #expect(model.roamingProblem?.actions ?? [] == (standing.problem == nil ? [] : [Self.roamAgain]))
+
+        model.roamingFailure = ServiceError.roaming(request.failure)
+
+        let shown = try #require(model.roamingProblem)
+        #expect(shown.problem == ServiceError.roaming(request.failure).explanation.problem)
+        #expect(shown.actions == [request.step ?? step].compactMap(\.self))
+    }
+
+    // It shows until osmatesd's status of the machine changes, and any other change of the machine keeps it.
+    @Test func aFailedRoamRequestShowsUntilTheMachinesStatusChanges() async throws {
+        var machine = try await roaming(.thisMac, problem: nil)
+        let model = try await model(machine)
+        model.roamingFailure = ServiceError.roaming(Self.offline)
+        machine.memorySize = 3 << 30
+        try await store.update(machine)
+        #expect(await model.load())
+        #expect(model.configuration?.memorySize == 3 << 30 && model.roamingFailure != nil)
+
+        await follow(.thisMac, problem: Self.explained(.pointerGone(store: "home", machine: "dev")))
+        #expect(await model.load())
+
+        #expect(model.roamingFailure == nil && model.roamingProblem?.actions == [Self.roamAgain])
+    }
+
     @Test func hardwareIsEditableOnlyWhileStopped() async throws {
         let machine = try await machine()
         #expect(try await model(machine).isHardwareEditable)

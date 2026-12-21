@@ -57,6 +57,14 @@ import Testing
         #expect(Self.machine(nil).refusal(of: .moveHere) == .notRoaming && Self.machine(nil).allows(.makeTemplate))
     }
 
+    // `roam disable`, either way, ends roaming only where the disks are the machine's.
+    @Test func onlyTheMachinesOwnDisksStopRoaming() {
+        let stopping =
+            [RoamingPlace.here, .enabling, .parked, .elsewhere(mac: nil, since: nil), .fork(mac: nil)]
+            + [.arriving, .missing(store: "home"), .unknown]
+        #expect(stopping.filter(\.stopsRoaming) == [.here, .enabling])
+    }
+
     @Test func anAwayMachineIsAwayInPlaceOfOff() {
         let parked = MachineCondition(phase: .stopped, origin: .library, roaming: .parked)
         #expect(MachineStatus(parked).phase == .away(.parked))

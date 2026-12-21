@@ -46,7 +46,7 @@ struct GeneralPane: View {
                 ReachSection(model: model, reach: reach)
             }
             if let configuration = model.configuration, RoamingSection.isShown(for: configuration) {
-                RoamingSection(configuration: configuration)
+                RoamingSection(model: model, configuration: configuration)
             }
         }
         .formStyle(.grouped)

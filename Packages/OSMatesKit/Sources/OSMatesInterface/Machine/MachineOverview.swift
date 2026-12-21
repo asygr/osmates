@@ -242,7 +242,7 @@ struct MachineNotices: View {
             }
         }
         if let status = entry.configuration?.roamingStatus {
-            roaming(status)
+            OverviewRoaming(facts: facts, status: status)
         }
         if let reason = facts.keptReason {
             Notice(
@@ -288,15 +288,39 @@ struct MachineNotices: View {
         }
     }
 
-    private static let warning = "exclamationmark.triangle.fill"
+    static let warning = "exclamationmark.triangle.fill"
 
-    // Where a roaming machine is, from the pointer this Mac kept, and a problem reading it (ADR-0260 point 23).
-    @ViewBuilder private func roaming(_ status: RoamingMachineStatus) -> some View {
+    // What holds a paused machine and what it waits for; a pause of the person's needs no words.
+    private var pauseDetail: String? {
+        guard case .paused(let detail) = facts.entry.state, facts.entry.pauseReason != .person else { return nil }
+        return MachineStatus.pausedDetail(facts.entry.pauseReason) ?? detail
+    }
+
+    // The words of these say all there is.
+    private static func isNamed(_ network: GuestNetwork) -> Bool {
+        switch network {
+        case .off, .detached, .restricted: true
+        default: false
+        }
+    }
+}
+
+// Where a roaming machine is, from the pointer this Mac kept, and osmatesd's problem with it. One whose first checkpoint
+// stopped, with no roam job, can stop roaming beside Roam Again: Machine Settings doesn't open for it (ADR-0260
+// point 23).
+struct OverviewRoaming: View {
+    @Environment(\.libraryHandlers) private var handlers
+    @Environment(\.overviewHandlers) private var overview
+    let facts: MachineOverviewFacts
+    let status: RoamingMachineStatus
+    @State private var stopping: Bool?
+
+    var body: some View {
         let isRunning = facts.entry.condition.phase.isUnderway
         if let words = OverviewWords.roaming(status, isRunning: isRunning) {
             let identifier = "overview.roaming.\(status.place.rawValue)"
             if status.place == .fork {
-                Notice(warning: Self.warning, title: words.title, text: words.text, identifier: identifier) {
+                Notice(warning: MachineNotices.warning, title: words.title, text: words.text, identifier: identifier) {
                     if !isRunning {
                         ForEach(facts.items([.delete], offers: handlers.offers)) { item in
                             MachineActionButton(item: item, entry: facts.entry)
@@ -310,22 +334,18 @@ struct MachineNotices: View {
             }
         }
         if let problem = facts.roamingProblem {
-            ExplanationView(problem) { overview.recover($0, facts.entry) }
-                .accessibilityIdentifier("overview.roaming.problem")
-        }
-    }
-
-    // What holds a paused machine and what it waits for; a pause of the person's needs no words.
-    private var pauseDetail: String? {
-        guard case .paused(let detail) = facts.entry.state, facts.entry.pauseReason != .person else { return nil }
-        return MachineStatus.pausedDetail(facts.entry.pauseReason) ?? detail
-    }
-
-    // The words of these say all there is.
-    private static func isNamed(_ network: GuestNetwork) -> Bool {
-        switch network {
-        case .off, .detached, .restricted: true
-        default: false
+            ExplanationView(
+                problem, perform: { overview.recover($0, facts.entry) }, hasMore: facts.stopsRoaming
+            ) {
+                if facts.stopsRoaming {
+                    StopRoamingButtons(
+                        stopping: $stopping, isEnabled: handlers.isAvailable, identifier: "overview.roaming")
+                }
+            }
+            .accessibilityIdentifier("overview.roaming.problem")
+            .stopRoamingDialog($stopping, machine: facts.entry.name, store: status.store) {
+                overview.stopRoaming(facts.entry, $0)
+            }
         }
     }
 }

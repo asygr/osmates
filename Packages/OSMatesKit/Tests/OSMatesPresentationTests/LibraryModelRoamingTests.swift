@@ -437,6 +437,33 @@ extension LibraryModelTests {
         running.cancel()
     }
 
+    // A first checkpoint that stopped stops roaming from the Overview, which Machine Settings can't open for; not while
+    // a roam job runs, and not for a machine here, whose Machine Settings opens.
+    @Test func aMachineWhoseFirstCheckpointStoppedStopsRoamingFromTheOverview() async throws {
+        let stopped = ServiceError.roaming(.enableStopped(store: "home", machine: "dev")).explanation
+        try await roamingMachine(.enabling, problem: stopped)
+        let jobs = RoamJobs(holding: true)
+        let model = roamingModel(ScriptedRoamingService(), jobs: jobs)
+        let running = try await run(model)
+        let ssh = MachineOverviewFacts.SSH(command: "ssh dev", hostName: "dev", byName: true)
+        let entry = try #require(item(model, "dev"))
+        #expect(MachineOverviewFacts(entry: entry, ssh: ssh).stopsRoaming)
+        #expect(!entry.actions.allows(.openSettings))
+
+        let roaming = Task { await model.roam(entry, through: "home") }
+        try await observing { item(model, "dev")?.roam != nil }
+        let busy = MachineOverviewFacts(entry: try #require(item(model, "dev")), ssh: ssh)
+        #expect(!busy.stopsRoaming && busy.roamingProblem == nil)
+        jobs.endHeld()
+        _ = await roaming.value
+
+        await supervisor.followRoaming(
+            with: KeptPlace(RoamingMachineStatus(store: "home", roamingID: "r1", machine: "dev", place: .thisMac)))
+        try await model.reloadListing()
+        #expect(!MachineOverviewFacts(entry: try #require(item(model, "dev")), ssh: ssh).stopsRoaming)
+        running.cancel()
+    }
+
     // Not Now hides the offer before osmatesd answers, which it may take minutes to, and the library's alert says why
     // a put-off failed. A newer roster's key is another offer.
     @Test func notNowHidesTheOfferAtOnceAndTheLibrarySaysItsFailure() async throws {

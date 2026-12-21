@@ -53,4 +53,9 @@ public enum RoamingPlace: Hashable, Sendable {
         case .here, .enabling, .missing, .unknown: false
         }
     }
+
+    // `roam disable`, with the store or on this Mac alone, ends roaming only where the disks are the machine's.
+    public var stopsRoaming: Bool {
+        self == .here || self == .enabling
+    }
 }
