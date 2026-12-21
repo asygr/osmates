@@ -20,7 +20,94 @@ public enum OverviewWords {
         case .noDisc: String(localized: "Its drive is empty.", bundle: .module)
         case .origin(.template):
             String(localized: "A template never changes. Turn it back into a machine first.", bundle: .module)
+        case .roaming(let place): away(place)
+        case .roams: String(localized: "A machine that roams can’t be a template.", bundle: .module)
+        case .roamJob: String(localized: "Its checkpoint or move isn’t done yet.", bundle: .module)
         default: nil
+        }
+    }
+
+    // A roaming machine's notice: where it is and what that means for this copy; none for one here (ADR-0260 point 23).
+    public static func roaming(_ status: RoamingMachineStatus, isRunning: Bool) -> (title: String, text: String)? {
+        let mac = status.macName.map { "“\($0)”" }
+        switch status.place {
+        case .parked:
+            return (
+                String(localized: "Parked in “\(status.store)”", bundle: .module),
+                String(
+                    localized: "Its disks wait here. Any Mac of the store can move it, and this one can move it back.",
+                    bundle: .module)
+            )
+        case .anotherMac:
+            let title =
+                mac.map { String(localized: "On \($0)", bundle: .module) }
+                ?? String(localized: "On another Mac", bundle: .module)
+            guard let sequence = status.sequence, let at = status.checkpointAt else {
+                return (title, String(localized: "Move it here to start it on this Mac.", bundle: .module))
+            }
+            let when = Formats.moment(at, context: .middleOfSentence)
+            return (
+                title,
+                String(
+                    localized:
+                        "Its last checkpoint is \(sequence), from \(when). Move it here to start it on this Mac.",
+                    bundle: .module)
+            )
+        case .fork:
+            let runner = mac ?? String(localized: "Another Mac", bundle: .module)
+            let title = String(localized: "A forced move took this machine", bundle: .module)
+            let text =
+                isRunning
+                ? String(
+                    localized: """
+                        \(runner) runs it now. This copy stops sending checkpoints. Shut it down, then delete it or \
+                        move the machine back.
+                        """, bundle: .module)
+                : String(
+                    localized:
+                        "\(runner) runs it now. This copy keeps what it had, but it no longer starts as the machine.",
+                    bundle: .module)
+            return (title, text)
+        case .missing:
+            return (
+                String(localized: "No pointer in “\(status.store)”", bundle: .module),
+                String(
+                    localized:
+                        "This copy doesn’t start. Roam Again on the Mac that has the machine makes its pointer again.",
+                    bundle: .module)
+            )
+        case .thisMac, .enabling, .moving:
+            return nil
+        }
+    }
+
+    public static func cancelHelp(_ roam: LibraryEntry.RoamJob) -> String {
+        switch roam.kind {
+        case .checkpoint, .park:
+            String(localized: "Stop sending; the next checkpoint sends what this one didn’t", bundle: .module)
+        case .enable:
+            String(
+                localized: "Stop sending; the machine doesn’t start until you roam it again or stop roaming",
+                bundle: .module)
+        default: String(localized: "Stop; the machine stays where it is", bundle: .module)
+        }
+    }
+
+    // Why a roaming machine that isn't here neither starts nor changes, naming the Mac that has it (ADR-0260 point 23).
+    public static func away(_ place: RoamingPlace) -> String? {
+        switch place {
+        case .parked: String(localized: "It’s parked. Move it here first.", bundle: .module)
+        case .elsewhere(let mac?, _): String(localized: "It’s on “\(mac)”. Move it here first.", bundle: .module)
+        case .elsewhere(nil, _): String(localized: "It’s on another Mac. Move it here first.", bundle: .module)
+        case .fork(let mac?):
+            String(localized: "A forced move took it to “\(mac)”. This copy no longer starts.", bundle: .module)
+        case .fork(nil):
+            String(localized: "A forced move took it to another Mac. This copy no longer starts.", bundle: .module)
+        case .enabling: String(localized: "Its first checkpoint isn’t done.", bundle: .module)
+        case .arriving: String(localized: "It’s moving here.", bundle: .module)
+        case .missing: String(localized: "Its store holds no pointer for it.", bundle: .module)
+        case .unknown: String(localized: "This Mac can’t read where it is.", bundle: .module)
+        case .here: nil
         }
     }
 

@@ -19,6 +19,7 @@ final class AppLifetime {
     private let showWaitingQuestion: @MainActor () -> Void
     private var isStarted = false
     private var activations: (any NSObjectProtocol)?
+    private var menuToolTips: (any NSObjectProtocol)?
 
     init(
         library: LibraryModel, approvals: ApprovalModel, update: UpdateModel, registration: ServiceRegistration,
@@ -46,6 +47,7 @@ final class AppLifetime {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.becameActive() }
         }
+        menuToolTips = MachineMenuToolTips.follow(library)
         // The launch's check, whichever window opens first: the library or the welcome, which keeps the library hidden
         // (ADR-0236). It finds osmatesd of an earlier build and says which copy runs the service.
         Task { await update.check() }
@@ -76,6 +78,7 @@ final class AppLifetime {
         showWaitingQuestion()
         registration.refresh()
         Task { await library.appBecameActive() }
+        Task { await library.refreshRoaming() }
         Task { await update.check() }
         Task { await commandLine.refresh() }
     }

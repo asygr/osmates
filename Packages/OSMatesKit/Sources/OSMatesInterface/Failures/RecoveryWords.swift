@@ -41,6 +41,12 @@ extension RecoveryAction {
         case .authorize(_, .newTPM): String(localized: "Give It a New TPM…", bundle: .module)
         case .cloneWithTPM(_, _, .copy): String(localized: "Copy the TPM", bundle: .module)
         case .cloneWithTPM(_, _, .replace): String(localized: "New TPM", bundle: .module)
+        case .moveHere(_, false): String(localized: "Move Here…", bundle: .module)
+        case .moveHere(_, true): String(localized: "Take Here…", bundle: .module)
+        case .roam: String(localized: "Roam Again", bundle: .module)
+        case .roamingSettings: String(localized: "Roaming Settings…", bundle: .module)
+        case .openDateAndTime: String(localized: "Open Date & Time Settings", bundle: .module)
+        case .checkForUpdates: String(localized: "Check for Updates…", bundle: .module)
         }
     }
 }

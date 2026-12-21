@@ -20,6 +20,15 @@ public struct NoticeID: RawRepresentable, Codable, Hashable, Sendable, CustomStr
     public static func macOSSave(_ machine: VirtualMachineID, offered: MacOSVersion?) -> NoticeID {
         NoticeID(rawValue: "macos-save-\(machine)-\(offered?.description ?? "update")")
     }
+    // A roaming machine's fork, rollback and failed checkpoint at shutdown, each told again in place of the last
+    // (ADR-0260 points 6, 9 and 11).
+    public static func movedAway(_ machine: VirtualMachineID) -> NoticeID {
+        NoticeID(rawValue: "moved-away-\(machine)")
+    }
+    public static func rollback(_ machine: VirtualMachineID) -> NoticeID { NoticeID(rawValue: "rollback-\(machine)") }
+    public static func checkpoint(_ machine: VirtualMachineID) -> NoticeID {
+        NoticeID(rawValue: "checkpoint-\(machine)")
+    }
     public static let room = NoticeID(rawValue: "room")
     // The Mac's memory, one notice whatever the machines (ADR-0170).
     public static let hostMemory = NoticeID(rawValue: "host-memory")
@@ -42,7 +51,10 @@ public struct NoticeID: RawRepresentable, Codable, Hashable, Sendable, CustomStr
     // A diff's and a share's changed files stay; the others go with what they say.
     public var isWithdrawable: Bool {
         self == .room || self == .hostMemory || self == .update
-            || ["ready-", "creation-", "hang-", "login-", "memory-", "watchdog-", "macos-save-"].contains {
+            || [
+                "ready-", "creation-", "hang-", "login-", "memory-", "watchdog-", "macos-save-", "moved-away-",
+                "rollback-", "checkpoint-",
+            ].contains {
                 rawValue.hasPrefix($0)
             }
     }
@@ -84,6 +96,15 @@ public enum NoticeSubject: Codable, Hashable, Sendable {
     case returnPathsChanged(machine: VirtualMachineID, name: String, changes: [ReturnPathChange], count: Int)
     // osmatesd's check of the appcast found a newer release (ADR-0240).
     case updateAvailable(ReleaseOffer)
+    // A forced move took a roaming machine that runs here to another Mac, named by its name or device ID (ADR-0260
+    // point 11).
+    case roamingMovedAway(machine: VirtualMachineID, name: String, to: String?)
+    // Someone with the store's credential put back checkpoint `found` over `held`; this Mac wrote its own again when
+    // `answered`, else it refused it (ADR-0260 point 6).
+    case roamingRollback(
+        machine: VirtualMachineID, name: String, store: String, held: UInt64, found: UInt64, answered: Bool)
+    // A roaming machine's checkpoint at shutdown failed (ADR-0260 point 9).
+    case roamingCheckpointFailed(machine: VirtualMachineID, name: String, explanation: Explanation)
 }
 
 public struct Notice: Codable, Hashable, Sendable, Identifiable {
@@ -146,7 +167,8 @@ public struct Notice: Codable, Hashable, Sendable, Identifiable {
             .notStartedWhenReady(let machine, _, _),
             .overMemoryBudget(let machine, _, _), .stoppedByWatchdog(let machine, _, _),
             .macOSUpdateNotSaved(let machine, _, _, _),
-            .returnPathsChanged(let machine, _, _, _):
+            .returnPathsChanged(let machine, _, _, _), .roamingMovedAway(let machine, _, _),
+            .roamingRollback(let machine, _, _, _, _, _), .roamingCheckpointFailed(let machine, _, _):
             machine
         case .roomRunningLow, .pausedForRoom, .macLowOnMemory, .updateAvailable:
             nil
@@ -190,6 +212,10 @@ public struct Notice: Codable, Hashable, Sendable, Identifiable {
             "\(name) wasn’t saved before \(offered.map { "macOS \($0)" } ?? "a macOS update")"
         case .returnPathsChanged(_, let name, _, _): "\(name) changed files this Mac can run"
         case .updateAvailable: "Update available"
+        case .roamingMovedAway(_, let name, let to?): "“\(name)” moved to “\(to)”"
+        case .roamingMovedAway(_, let name, nil): "“\(name)” moved to another Mac"
+        case .roamingRollback(_, let name, _, _, _, _): "“\(name)”’s store went back to an older checkpoint"
+        case .roamingCheckpointFailed(_, let name, _): "“\(name)” could not take a checkpoint"
         }
     }
 
@@ -223,6 +249,13 @@ public struct Notice: Codable, Hashable, Sendable, Identifiable {
                 + " OSMates tries again in 30 minutes. Until then, installing the update has no way back."
         case .returnPathsChanged(_, _, let changes, let count): Self.returnPaths(changes, count: count)
         case .updateAvailable(let offer): "OSMates \(offer.shown) is available."
+        case .roamingMovedAway: "A forced move took it. This copy no longer sends checkpoints."
+        case .roamingRollback(_, _, let store, let held, let found, let answered):
+            "Someone with “\(store)”’s credential put back checkpoint \(found) over checkpoint \(held). "
+                + (answered
+                    ? "This Mac wrote its own again, so the machine stays here."
+                    : "This Mac refused it and keeps checkpoint \(held) as the newest.")
+        case .roamingCheckpointFailed(_, _, let explanation): explanation.description
         }
     }
 
@@ -282,7 +315,7 @@ public struct Notice: Codable, Hashable, Sendable, Identifiable {
             case .ready(_, let name, _): [.start(machine: name, withoutNetwork: false, queue: false)]
             case .creationStopped(_, _, let explanation), .notStartedAtLogin(_, _, let explanation),
                 .notStartedWhenReady(_, _, let explanation),
-                .stoppedByWatchdog(_, _, let explanation):
+                .stoppedByWatchdog(_, _, let explanation), .roamingCheckpointFailed(_, _, let explanation):
                 explanation.actions
             default: []
             }

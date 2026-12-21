@@ -156,7 +156,10 @@ public actor Notices: MachineEventSink, NoticeService {
             refusedWatchdogs.remove(id)
             disarm(id)
             dropMemoryOver(id)
-            for notice in [NoticeID.ready(id), .creation(id), .hang(id), .login(id), .memory(id), .watchdog(id)] {
+            for notice in [
+                NoticeID.ready(id), .creation(id), .hang(id), .login(id), .memory(id), .watchdog(id), .movedAway(id),
+                .rollback(id), .checkpoint(id),
+            ] {
                 withdraw(notice)
             }
             for notice in notices.values where notice.machine == id && notice.id.isMacOSSave {
@@ -235,6 +238,23 @@ public actor Notices: MachineEventSink, NoticeService {
                 .returnPathsChanged(
                     machine: id, name: event.name, changes: Array(report.changes.prefix(Notice.shownReturnPaths)),
                     count: report.count))
+        // A roaming machine's, told on every Mac that has it, an agent's too: the store is the person's (ADR-0260).
+        case .roamingMovedAway(let to):
+            publish(.movedAway(id), .roamingMovedAway(machine: id, name: event.name, to: to))
+        // The machine's Mac refuses a rolled-back pointer at a read, then answers it at its next checkpoint: the answer
+        // takes the refusal's place at once.
+        case .roamingRollback(let store, let held, let found, let answered):
+            publish(
+                .rollback(id),
+                .roamingRollback(
+                    machine: id, name: event.name, store: store, held: held, found: found, answered: answered),
+                repeatingAfter: ["\(NoticeID.rollback(id))-\(found)-\(answered)"])
+        case .roamingCheckpointFailed(let explanation):
+            publish(.checkpoint(id), .roamingCheckpointFailed(machine: id, name: event.name, explanation: explanation))
+        // A job that left the machine here or parked it from here sent its checkpoint, and this copy is the machine.
+        case .roamEnded(.thisMac?), .roamEnded(.parked?):
+            withdraw(.checkpoint(id))
+            withdraw(.movedAway(id))
         default:
             break
         }

@@ -33,12 +33,19 @@ enum LibraryActions {
         switch action {
         case .accountSettings:
             settings.show(.account, with: openWindow)
+        case .roamingSettings:
+            settings.show(.roaming, with: openWindow)
+        case .checkForUpdates:
+            OSMatesApp.updater.checkForUpdates()
         case .delete:
             guard let item else { return }
             Task { await Confirmation.delete(item, in: model) }
         case .startFromDisk(_, let inRecovery):
             guard let item else { return }
             Task { await Confirmation.startFromDisk(item, inRecovery: inRecovery, in: model) }
+        case .moveHere:
+            guard let item else { return }
+            Task { await model.moveHere(item) { await Confirmation.forcedMove($0) } }
         case .insertDisc:
             guard let item else { return }
             DiscPanel.choose(for: item.name, changing: item.disc != nil) { file in

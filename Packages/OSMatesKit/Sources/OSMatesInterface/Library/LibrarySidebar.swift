@@ -128,11 +128,14 @@ public struct MachineSidebarRow: View {
         }
     }
 
+    // A roaming machine's line names a Mac and a time, which a narrow sidebar cuts.
     private var status: some View {
-        Text(verbatim: LibraryWords.status(of: entry))
+        let line = LibraryWords.status(of: entry)
+        return Text(verbatim: line)
             .font(.subheadline)
             .foregroundStyle(.secondary)
             .lineLimit(1)
+            .help(line)
     }
 
     private var icon: some View {

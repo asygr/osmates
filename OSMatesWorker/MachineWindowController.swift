@@ -1145,7 +1145,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         // A template never runs, so its window never offers what the library does with one (ADR-0161).
         case .showWindow, .openTerminal, .openVSCode, .compactDisk, .exportDisk, .stopCreating, .resumeCreation,
             .delete, .moveToVolume, .showInFinder, .rename, .makeTemplate, .removeTemplate, .newFromTemplate,
-            .updateMacOS:
+            .updateMacOS, .checkpoint, .park, .moveHere:
             break
         }
     }

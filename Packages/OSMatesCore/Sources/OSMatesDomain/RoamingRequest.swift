@@ -38,6 +38,8 @@ public enum RoamingRequest: Codable, Hashable, Sendable {
     case removeStore(String)
     // This Mac's new access key to a store it has, which must open the same store.
     case replaceCredential(store: String, accessKeyID: String, secret: String)
+    // Each store as this Mac keeps it, read without the network.
+    case stores
     // A store is named when this Mac has more than one.
     case devices(store: String?)
     // The fingerprint the person confirmed, 16 digits at least: the request is approved only while it shows it.
@@ -48,8 +50,11 @@ public enum RoamingRequest: Codable, Hashable, Sendable {
     // This Mac has no recovery key of its own: the store's newest roster's covers its machines that don't roam.
     // `roster` is the one whose key the person was shown, which the newest must still name.
     case useRecoveryKey(store: String, roster: UInt64?)
+    // The person put off the store's recovery key that `roster` names: it isn't offered again until another roster
+    // names another key.
+    case dismissRecoveryOffer(store: String, roster: UInt64)
     // The first checkpoint of a machine of this Mac's library, which then roams with this Mac as its Mac; or, after
-    // `storeDamaged`, its pointer made again.
+    // `pointerGone`, its pointer made again.
     case enable(machine: String, store: String)
     case checkpoint(machine: String)
     case park(machine: String)
@@ -69,15 +74,16 @@ public enum RoamingRequest: Codable, Hashable, Sendable {
         switch self {
         case .addStore, .replaceRecoveryKey, .replaceCredential: true
         case .join(_, let recoveryKey): recoveryKey != nil
-        case .testStore, .removeStore, .devices, .approve, .removeDevice, .useRecoveryKey, .enable, .checkpoint, .park,
-            .moveHere, .prefetch, .status, .disable, .setCheckpointAtShutdown:
+        case .testStore, .removeStore, .stores, .devices, .approve, .removeDevice, .useRecoveryKey,
+            .dismissRecoveryOffer, .enable, .checkpoint, .park, .moveHere, .prefetch, .status, .disable,
+            .setCheckpointAtShutdown:
             false
         }
     }
 
     public var isChange: Bool {
         switch self {
-        case .devices, .status: false
+        case .stores, .devices, .status: false
         default: true
         }
     }
@@ -91,10 +97,11 @@ public enum RoamingRequest: Codable, Hashable, Sendable {
         switch self {
         case .addStore(let addition, _, _): addition.name
         case .testStore(let name), .removeStore(let name), .replaceCredential(let name, _, _), .join(let name, _),
-            .replaceRecoveryKey(let name, _), .useRecoveryKey(let name, _), .enable(_, let name):
+            .replaceRecoveryKey(let name, _), .useRecoveryKey(let name, _), .dismissRecoveryOffer(let name, _),
+            .enable(_, let name):
             name
         case .devices(let store), .approve(_, let store, _), .removeDevice(_, let store): store
-        case .checkpoint, .park, .moveHere, .prefetch, .status, .disable, .setCheckpointAtShutdown: nil
+        case .stores, .checkpoint, .park, .moveHere, .prefetch, .status, .disable, .setCheckpointAtShutdown: nil
         }
     }
 
@@ -112,8 +119,8 @@ public enum RoamingRequest: Codable, Hashable, Sendable {
             .prefetch(let machine), .disable(let machine, _):
             machine
         case .status(let machine): machine
-        case .addStore, .testStore, .removeStore, .replaceCredential, .devices, .approve, .removeDevice, .join,
-            .replaceRecoveryKey, .useRecoveryKey, .setCheckpointAtShutdown:
+        case .addStore, .testStore, .removeStore, .replaceCredential, .stores, .devices, .approve, .removeDevice,
+            .join, .replaceRecoveryKey, .useRecoveryKey, .dismissRecoveryOffer, .setCheckpointAtShutdown:
             nil
         }
     }
@@ -122,6 +129,7 @@ public enum RoamingRequest: Codable, Hashable, Sendable {
 public enum RoamingReply: Codable, Hashable, Sendable {
     case storeAdded(RoamingStoreAdded)
     case store(RoamingStoreSummary)
+    case stores([RoamingStoreSummary])
     case devices([RoamingDevices])
     case rosterChanged(RoamingRosterChange)
     case join(RoamingJoin)
@@ -152,6 +160,17 @@ public struct RoamingStoreSummary: Codable, Hashable, Sendable {
         self.roster = roster
         self.joined = joined
         self.requested = requested
+    }
+}
+
+// Roaming on this Mac as osmatesd's status carries it to the app, read without a store (ADR-0260 points 9 and 23).
+public struct RoamingServiceStatus: Codable, Hashable, Sendable {
+    public var checkpointsAtShutdown: Bool
+    public var stores: Int
+
+    public init(checkpointsAtShutdown: Bool, stores: Int) {
+        self.checkpointsAtShutdown = checkpointsAtShutdown
+        self.stores = stores
     }
 }
 
@@ -411,7 +430,10 @@ extension AuditDetail {
             if local {
                 detail["local"] = AuditValue(true)
             }
-        case .testStore, .removeStore, .replaceCredential, .devices, .enable, .checkpoint, .park, .prefetch, .status:
+        case .dismissRecoveryOffer(_, let roster):
+            detail["roster"] = AuditValue(roster)
+        case .testStore, .removeStore, .replaceCredential, .stores, .devices, .enable, .checkpoint, .park, .prefetch,
+            .status:
             break
         }
         if let machine = request.machine {

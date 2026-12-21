@@ -57,6 +57,7 @@ public final class FakeRoamingBundles: RoamingBundles {
         var failsPark = false
         var storeRecoveries: [RecoveryRecipient] = []
         var lookup: (@Sendable () -> Void)?
+        var events: [(VirtualMachineID, VirtualMachineEvent.Kind)] = []
     }
 
     final class Shared: Sendable {
@@ -136,6 +137,7 @@ public final class FakeRoamingBundles: RoamingBundles {
     public var seedReads: Int { state.withLock { $0.seedReads } }
     // Each store's recovery recipient the machines that don't roam were sealed to again.
     public var storeRecoveries: [RecoveryRecipient] { state.withLock { $0.storeRecoveries } }
+    public var events: [(VirtualMachineID, VirtualMachineEvent.Kind)] { state.withLock { $0.events } }
 
     // A reception whose volume fills after this many chunk writes.
     public func failReceive(afterWrites count: Int?) {
@@ -268,12 +270,16 @@ public final class FakeRoamingBundles: RoamingBundles {
         try await indexes.noteChange(of: machine)
     }
 
-    public func resealToStoreRecovery(_ recipient: RecoveryRecipient) async throws -> RecoveryKeyResealing {
+    public func resealToStoreRecovery(_ used: StoreRecoveryRecipient) async throws -> RecoveryKeyResealing {
         state.withLock { state in
-            state.storeRecoveries.append(recipient)
+            state.storeRecoveries.append(used.recipient)
             let local = state.machines.values.filter { $0.configuration.roaming == nil }
             return RecoveryKeyResealing(resealed: local.count, notResealed: [])
         }
+    }
+
+    public func note(_ event: VirtualMachineEvent.Kind, of machine: VirtualMachineID) async {
+        state.withLock { $0.events.append((machine, event)) }
     }
 
     func changing<T: Sendable>(_ id: VirtualMachineID, _ body: (inout Machine) throws -> T) throws -> T {
@@ -407,7 +413,7 @@ public final class FakeRoamingBundles: RoamingBundles {
 }
 
 public final class FakeRoamingSettings: RoamingSettings {
-    private let state = Mutex((atShutdown: true, kept: 7, storeOffer: StoreRecoveryOffer?.none))
+    private let state = Mutex((atShutdown: true, kept: 7, storeOffer: KeptStoreRecoveryOffer?.none))
     // Counted before the answer goes back, so a test knows a shutdown was looked at.
     public let shutdownReads = CountWatch()
 
@@ -426,9 +432,9 @@ public final class FakeRoamingSettings: RoamingSettings {
 
     public var keptCheckpoints: Int { state.withLock { $0.kept } }
 
-    public var storeRecoveryOffer: StoreRecoveryOffer? { state.withLock { $0.storeOffer } }
+    public var storeRecoveryOffer: KeptStoreRecoveryOffer? { state.withLock { $0.storeOffer } }
 
-    public func setStoreRecoveryOffer(_ offer: StoreRecoveryOffer?) {
+    public func setStoreRecoveryOffer(_ offer: KeptStoreRecoveryOffer?) {
         state.withLock { $0.storeOffer = offer }
     }
 }

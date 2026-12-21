@@ -4,12 +4,14 @@ import OSMatesDomain
 import OSMatesExpectations
 import OSMatesPresentation
 import OSMatesTesting
+import Observation
 import Testing
 
 // The app posts osmatesd's notices, but what the person already looks at (ADR-0110 point 9).
 @MainActor
 @Suite(.timeLimit(.minutes(1))) struct NoticeModelTests {
     @MainActor
+    @Observable
     final class Center {
         var posted: [NoticeID] = []
         var skipped: [NoticeID] = []
@@ -140,6 +142,37 @@ import Testing
         try await eventually(timeout: .seconds(5)) {
             center.posted == [.room, Self.diffID, .login(Self.machine), .watchdog(Self.machine)]
         }
+    }
+
+    // The library shows a rollback's alert while OSMates is in front; a fork and a failed checkpoint post always
+    // (ADR-0260 point 23).
+    @Test func skipsARollbackOnlyWhileTheAppIsActive() async throws {
+        looks.appIsActive = true
+        let model = makeModel()
+        let running = Task { await model.run() }
+        defer { running.cancel() }
+        let rollback = Self.notice(
+            6,
+            .roamingRollback(machine: Self.machine, name: "win", store: "home", held: 5, found: 3, answered: false),
+            id: .rollback(Self.machine))
+        let movedAway = Self.notice(
+            7, .roamingMovedAway(machine: Self.machine, name: "win", to: "Air"), id: .movedAway(Self.machine))
+        let failure = Explanation(problem: "No store.")
+        let checkpoint = Self.notice(
+            8, .roamingCheckpointFailed(machine: Self.machine, name: "win", explanation: failure),
+            id: .checkpoint(Self.machine))
+
+        await service.add([rollback, movedAway, checkpoint])
+        try await observing { center.posted == [.movedAway(Self.machine), .checkpoint(Self.machine)] }
+        #expect(center.skipped == [.rollback(Self.machine)])
+
+        looks.appIsActive = false
+        let other = VirtualMachineID()
+        let later = Self.notice(
+            9, .roamingRollback(machine: other, name: "dev", store: "home", held: 2, found: 1, answered: true),
+            id: .rollback(other))
+        await service.add([later])
+        try await observing { center.posted.last == .rollback(other) }
     }
 
     // The machine's window shows no figure, so the warning posts even with it in front (ADR-0149).

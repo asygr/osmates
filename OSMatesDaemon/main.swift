@@ -540,7 +540,7 @@ if installed.own != .replaced {
     }
     Task {
         await supervisor.notify(with: roaming)
-        await roaming.followRuns()
+        await roaming.followRuns(jobs: jobs)
     }
     Task {
         await supervisor.watchShares(with: shareWatch)

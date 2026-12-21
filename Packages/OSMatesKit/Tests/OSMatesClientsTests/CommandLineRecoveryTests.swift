@@ -154,6 +154,18 @@ import Testing
         #expect(CommandLineRecovery.command(for: .delete(name: "a b")) == "osmates vm delete 'a b'")
     }
 
+    @Test func aRoamingStepIsItsRoamCommand() {
+        #expect(
+            CommandLineRecovery.command(for: .moveHere(machine: "my win", force: true))
+                == "osmates roam move-here 'my win' --force")
+        #expect(
+            CommandLineRecovery.command(for: .moveHere(machine: "win", force: false)) == "osmates roam move-here win")
+        #expect(
+            CommandLineRecovery.command(for: .roamingSettings(store: "home"))
+                == "osmates roam devices list --store home")
+        #expect(CommandLineRecovery.action(for: .openDateAndTime).command == nil)
+    }
+
     // ADR-0152: a disc the guest keeps exits 75 with the same command forced.
     @Test func aHeldDiscExitsSeventyFiveWithItsForcedCommand() {
         let eject = ServiceError.discHeldByGuest(

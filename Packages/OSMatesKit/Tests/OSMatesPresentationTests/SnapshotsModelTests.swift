@@ -322,6 +322,21 @@ import Testing
         #expect(!model.canTakeSnapshot && !model.canRevert)
     }
 
+    // Another Mac has the machine: its snapshots here wait, listed and deleted, until it moves back (ADR-0260 point 10).
+    @Test func aRoamingMachineAwayIsNeitherSnapshottedNorReverted() async throws {
+        var machine = try await machine()
+        _ = try await supervisor.createSnapshot(of: "dev", named: "clean", includingMemory: false)
+        machine.roaming = MachineRoaming(store: "home", roamingID: "r1", mac: "me")
+        try await store.update(machine)
+        await supervisor.followRoaming(
+            with: KeptPlace(RoamingMachineStatus(store: "home", roamingID: "r1", machine: "dev", place: .parked)))
+
+        let model = try await model(machine)
+
+        #expect(model.awayPlace == .parked && !model.canTakeSnapshot && !model.canRevert)
+        #expect(model.snapshots.map(\.record.name) == ["clean"])
+    }
+
     @Test func noSecondSnapshotWhileOneIsTaken() async throws {
         let machine = try await machine()
         let model = try await model(machine)

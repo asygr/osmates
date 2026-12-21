@@ -158,6 +158,9 @@ extension MachineAction {
         case .makeTemplate: "square.stack"
         case .removeTemplate: "arrow.uturn.backward.circle"
         case .newFromTemplate: "plus.square.on.square"
+        case .checkpoint: "arrow.up.circle"
+        case .park: "parkingsign"
+        case .moveHere: "arrow.down.circle"
         }
     }
 }

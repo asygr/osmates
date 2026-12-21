@@ -60,6 +60,7 @@ struct OSMatesApp: App {
     @State private var commandLine: CommandLineModel
     @State private var reports: ReportsModel
     @State private var remote: RemoteSettingsModel
+    @State private var roaming: RoamingSettingsModel
     @State private var pairing: PairingModel
     @State private var nearbyMacs = NearbyMacsModel(nearby: BonjourNearbyMacs())
     @State private var remoteMacs: RemoteMacsModel
@@ -98,7 +99,7 @@ struct OSMatesApp: App {
                 askForAttention: { _ = NSApp.requestUserAttention(.informationalRequest) }),
             hostLocale: SystemHostLocale(), macAccountPolicy: SystemMacAccountPolicy(),
             importSources: BookmarkedImportSources(), discChoice: HostDiscImages.chosen,
-            organizationImages: service, registryLogins: Self.registryLogins)
+            organizationImages: service, registryLogins: Self.registryLogins, roaming: service)
         library.rowWords = LibraryWords.rowWords
         library.asksToNotify = { await notifications.authorization.ask() }
         _library = State(initialValue: library)
@@ -181,6 +182,8 @@ struct OSMatesApp: App {
         _reports = State(initialValue: reports)
         _remote = State(
             initialValue: RemoteSettingsModel(service: service, devices: service, passkeys: service, cloud: service))
+        _roaming = State(
+            initialValue: RoamingSettingsModel(service: service, status: { (try? await service.status())?.roaming }))
         // A cloud client waits for the person's approval here, in a window of its own (ADR-0194).
         let cloudConsents = CloudConsentsModel(
             service: service,
@@ -517,6 +520,9 @@ struct OSMatesApp: App {
         WindowGroup("Machine Settings", id: MachineSettingsWindow.id, for: VirtualMachineID.self) { $machine in
             if let machine {
                 MachineSettingsWindow(machine: machine)
+                    .environment(library)
+                    .environment(roaming)
+                    .environment(Self.updater)
                     .environment(navigation)
                     .environment(settings)
                     .environment(requests)
@@ -590,6 +596,7 @@ struct OSMatesApp: App {
                 .environment(commandLine)
                 .environment(reports)
                 .environment(remote)
+                .environment(roaming)
                 .environment(pairing)
                 .environment(nearbyMacs)
                 .environment(agentApps)

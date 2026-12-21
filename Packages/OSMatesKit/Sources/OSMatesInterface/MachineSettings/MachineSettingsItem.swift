@@ -6,7 +6,7 @@ import SwiftUI
 // What a machine's Settings window searches: a setting, or a section of them, in its pane's order. Each shows only for
 // the machines whose pane draws it, as `isShown(by:screen:)` says (ADR-0219).
 public enum MachineSettingsItem: String, SettingsIndexEntry {
-    case name, hostName, reach
+    case name, hostName, reach, roaming
     case processors, memory, engine, processorName, firmware, rosetta, secureBoot, nestedVirtualization
     case disk
     case displaySize, retina, displayCount, highDynamicRange, acceleratedGraphics, appLaunchers
@@ -31,7 +31,7 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
 
     public var pane: MachineSettingsPane {
         switch self {
-        case .name, .hostName, .reach: .general
+        case .name, .hostName, .reach, .roaming: .general
         case .processors, .memory, .engine, .processorName, .firmware, .rosetta, .secureBoot, .nestedVirtualization:
             .hardware
         case .disk: .storage
@@ -51,8 +51,8 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
 
     public var kind: SettingsEntryKind {
         switch self {
-        case .reach, .engine, .firmware, .disk, .identity, .portForwards, .sharedFolders, .usbDevices, .permissions,
-            .credentials:
+        case .reach, .roaming, .engine, .firmware, .disk, .identity, .portForwards, .sharedFolders, .usbDevices,
+            .permissions, .credentials:
             .section
         default: .row
         }
@@ -64,6 +64,7 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
         case .name: LocalizedStringResource("Name", bundle: Self.bundle)
         case .hostName: LocalizedStringResource("Host Name", bundle: Self.bundle)
         case .reach: LocalizedStringResource("What It Reaches", bundle: Self.bundle)
+        case .roaming: LocalizedStringResource("Roaming", bundle: Self.bundle)
         case .processors: LocalizedStringResource("CPUs", bundle: Self.bundle)
         case .memory: LocalizedStringResource("Memory", bundle: Self.bundle)
         case .engine: LocalizedStringResource("Engine", bundle: Self.bundle)
@@ -141,6 +142,14 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
                 LocalizedStringResource("access", bundle: Self.bundle),
                 LocalizedStringResource("sandbox", bundle: Self.bundle),
                 LocalizedStringResource("security", bundle: Self.bundle),
+            ]
+        case .roaming:
+            [
+                LocalizedStringResource("store", bundle: Self.bundle),
+                LocalizedStringResource("move", bundle: Self.bundle),
+                LocalizedStringResource("Macs", bundle: Self.bundle),
+                LocalizedStringResource("checkpoint", bundle: Self.bundle),
+                LocalizedStringResource("stop roaming", bundle: Self.bundle),
             ]
         case .memory: [LocalizedStringResource("RAM", bundle: Self.bundle)]
         case .engine:
@@ -432,6 +441,7 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
         case .clipboard: model.offersClipboard && model.configuration != nil
         case .dragAndDrop: model.offersDragAndDrop
         case .reach: model.reach != nil
+        case .roaming: model.configuration.map(RoamingSection.isShown) ?? false
         case .camera, .macCamera: model.hasCamera
         case .securityKey: model.hasSecurityKey
         case .guestRequests: model.offersGuestRequests && model.agents != nil

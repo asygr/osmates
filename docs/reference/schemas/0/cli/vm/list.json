@@ -1400,6 +1400,9 @@
         "move": {
           "$ref": "#/$defs/JobID"
         },
+        "roam": {
+          "$ref": "#/$defs/JobID"
+        },
         "space": {
           "$ref": "#/$defs/MachineSpace"
         },
@@ -2467,6 +2470,12 @@
         },
         "store": {
           "type": "string"
+        },
+        "storedName": {
+          "type": "string"
+        },
+        "system": {
+          "$ref": "#/$defs/GuestOperatingSystem"
         },
         "unverified": {
           "$ref": "#/$defs/RoamingMachineStatus.Checkpoint"

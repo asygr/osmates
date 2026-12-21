@@ -114,13 +114,19 @@ extension Roaming {
                         || (pointer.sequence == kept.sequence && signed.sha256 != kept.sha256)
                 {
                     try keep(context)
-                    try noteNow(
+                    let isNew = try noteNow(
                         RoamingSecurityEvent(
                             store: context.store, kind: .pointerRollback,
                             roster: try context.session.chain().newest.number,
                             reason: "sequence \(pointer.sequence) after \(kept.sequence)", roamingID: context.roamingID,
                             sequence: pointer.sequence),
                         once: "pointer \(context.roamingID) \(signed.sha256)", in: &context.session)
+                    if isNew {
+                        await noteMachine(
+                            .roamingRollback(
+                                store: context.store, held: kept.sequence, found: pointer.sequence, answered: false),
+                            roamingID: context.roamingID)
+                    }
                     return .rolledBack(pointer, signed, etag: etag)
                 }
                 let kept = Self.kept(pointer, signed, etag: etag)
@@ -132,6 +138,7 @@ extension Roaming {
                     context.record.pointer = kept
                 }
                 try keep(context)
+                readProblems[context.roamingID] = nil
             }
             return read
         }
@@ -200,6 +207,7 @@ extension Roaming {
             context.record.forcedWrite = clock.date
         }
         try keep(context)
+        readProblems[context.roamingID] = nil
         if forced {
             forcedWrites[context.roamingID] = clock.now
         }
@@ -277,6 +285,14 @@ extension Roaming {
             case .unverified, .rolledBack: try movedAway(read, in: context)
             }
         }
+    }
+
+    // What became of the pointer that the machine's Mac meant to replace (ADR-0260 point 6).
+    func lost(_ read: PointerRead, in context: MachineContext) throws -> Never {
+        if case .missing = read {
+            throw ServiceError.roaming(.pointerGone(store: context.store, machine: context.name))
+        }
+        try movedAway(read, in: context)
     }
 
     // What a pointer that isn't this Mac's write says to a Mac that held the machine.

@@ -146,7 +146,7 @@ private struct SnapshotPicture: View {
                     .resizable()
                     .aspectRatio(contentMode: .fill)
             } else if !details.hasScreen {
-                Image(systemName: "power")
+                Image(systemName: SnapshotWords.symbolName(of: details.record.origin))
                     .font(.title2)
                     .foregroundStyle(.secondary)
             }

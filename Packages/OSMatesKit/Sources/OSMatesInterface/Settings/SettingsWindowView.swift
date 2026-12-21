@@ -59,6 +59,7 @@ public struct SettingsWindowView: View {
         case .agents: AgentsSettingsView()
         case .commandLine: CommandLineSettingsView()
         case .remote: RemoteSettingsView()
+        case .roaming: RoamingSettingsView()
         case .storage: StorageSettingsView()
         case .updates: UpdatesSettingsView()
         case .privacy: PrivacySettingsView(privacyPolicy: privacyPolicy)

@@ -144,6 +144,7 @@ public final class MachineSettingsModel {
     // osmatesd's last answer given while none of the window's changes waited; `configuration` adds those since.
     public private(set) var info: MachineInfo? {
         didSet {
+            if info?.configuration?.roamingStatus != oldValue?.configuration?.roamingStatus { roamingFailure = nil }
             if let info {
                 storage.update(info)
                 firmware.update(info)
@@ -196,6 +197,8 @@ public final class MachineSettingsModel {
     public var keepConfirmation: KeepConfirmation?
     // A change that failed other than by osmatesd's refusal, which an alert shows.
     public var failure: (any Error)?
+    // Why roaming didn't start or stop here, until osmatesd's status of the machine changes (ADR-0260 point 23).
+    public var roamingFailure: (any Error)?
     // What a running machine did with the window's last display change, when the guest did not show it (ADR-0044).
     public private(set) var displayResult: DisplayResizeResult?
 
@@ -268,6 +271,14 @@ public final class MachineSettingsModel {
             }
         }
         return configuration
+    }
+
+    // What went wrong with its roaming, a request's failure first, with its next step (ADR-0260 point 26).
+    public var roamingProblem: Explanation? {
+        let status = info?.configuration?.roamingStatus
+        guard let roamingFailure else { return status?.problem }
+        let failure = Explanation(roamingFailure)
+        return status?.withNextStep(failure) ?? failure
     }
 
     public var name: String {
@@ -1449,6 +1460,9 @@ public final class WindowRequests {
     public func endUpdateMacOSSheet() {
         updateMacOSSheet = nil
     }
+
+    // File > Move Machine Here…, which the library window takes as its sheet (ADR-0260 point 23).
+    public var moveHereSheet: MoveHereModel?
 
     public func takeSnapshotSheet(of machine: VirtualMachineID) -> Bool {
         snapshotSheets.remove(machine) != nil

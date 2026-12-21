@@ -1270,6 +1270,12 @@
         "store": {
           "type": "string"
         },
+        "storedName": {
+          "type": "string"
+        },
+        "system": {
+          "$ref": "#/$defs/GuestOperatingSystem"
+        },
         "unverified": {
           "$ref": "#/$defs/RoamingMachineStatus.Checkpoint"
         }

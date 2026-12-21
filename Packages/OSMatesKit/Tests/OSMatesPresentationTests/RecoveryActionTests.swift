@@ -46,4 +46,19 @@ import Testing
     @Test func onlyTheRegistrationPerformsIt() {
         #expect(!LibraryEntry.libraryActions.contains(.openLoginItems))
     }
+
+    // Each roaming problem's next step shows on the library's alert (ADR-0260 point 26).
+    @Test func theLibraryOffersARoamingProblemsNextStep() {
+        func actions(_ problem: RoamingProblem) -> [RecoveryAction] {
+            RecoverableFailure(
+                title: "t", error: ServiceError.roaming(problem), performing: LibraryEntry.libraryActions
+            )
+            .actions
+        }
+        #expect(actions(.parked(machine: "win")).map(\.kind) == [.moveHere])
+        #expect(actions(.unknownStore("home")) == [.roamingSettings(store: nil)])
+        #expect(
+            actions(.storeRefused(store: "home", status: 403, code: "RequestTimeTooSkewed", reason: ""))
+                == [.openDateAndTime])
+    }
 }

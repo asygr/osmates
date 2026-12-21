@@ -26,6 +26,9 @@ public enum RoamingProblem: Error, Codable, Hashable, Sendable, CustomStringConv
     case pointerLost(store: String, machine: String, mac: String?, sequence: UInt64)
     // A `roam enable` here that hasn't ended: the machine doesn't start until it does, or its roaming ends.
     case enableStopped(store: String, machine: String)
+    // The store holds no pointer for a machine whose disks are this Mac's, and no other Mac took it since: `roam
+    // enable` makes the pointer again.
+    case pointerGone(store: String, machine: String)
     // A write of the machine's pointer has no answer yet; the next request that reaches the store sends it again.
     case writeUnresolved(store: String, machine: String)
     // The store holds an older pointer or manifest than this Mac kept, at `found`.
@@ -61,7 +64,7 @@ public enum RoamingProblem: Error, Codable, Hashable, Sendable, CustomStringConv
         case .unknownStore(let name):
             Explanation(
                 problem: "This Mac has no store named \(host: name).", suggestion: "Add the store first.",
-                kind: .wrongInput)
+                actions: [.roamingSettings(store: nil)], kind: .wrongInput)
         case .storeLacksConditionalWrites(let store, let reason):
             Explanation(
                 problem: "\(host: store) doesn't check the conditions of its writes: \(host: reason).",
@@ -76,7 +79,7 @@ public enum RoamingProblem: Error, Codable, Hashable, Sendable, CustomStringConv
             Explanation(
                 problem: "\(host: store) refused the request: this Mac's clock is off.",
                 suggestion: "Set the date and time automatically in System Settings, then try again.",
-                kind: .wrongInput)
+                actions: [.openDateAndTime], kind: .wrongInput)
         case .storeRefused(let store, let status?, let code, let reason):
             Explanation(
                 problem: "\(host: store) answered \(status)" + (code.isEmpty ? "" : ", \(guest: code)")
@@ -99,7 +102,7 @@ public enum RoamingProblem: Error, Codable, Hashable, Sendable, CustomStringConv
                     + "\(host: store) says.",
                 suggestion: "Park it on that Mac, or force its move here: what that Mac did since its last checkpoint "
                     + "is then lost to this copy.",
-                kind: .wrongInput)
+                actions: [.moveHere(machine: machine, force: true)], kind: .wrongInput)
         case .movedAway(let store, let machine, let to):
             Explanation(
                 problem: to.map {
@@ -109,11 +112,12 @@ public enum RoamingProblem: Error, Codable, Hashable, Sendable, CustomStringConv
                     + "starts as it.",
                 suggestion: "Delete this copy, clone it into a machine of its own, or force the machine's move back "
                     + "here.",
-                kind: .wrongInput)
+                actions: [.delete(name: machine), .moveHere(machine: machine, force: true)], kind: .wrongInput)
         case .parked(let machine):
             Explanation(
                 problem: "\(host: machine) is parked on this Mac: its disks wait here for its next move.",
-                suggestion: "Move the machine here first.", kind: .wrongInput)
+                suggestion: "Move the machine here first.", actions: [.moveHere(machine: machine, force: false)],
+                kind: .wrongInput)
         case .pointerLost(let store, let machine, let mac?, let sequence):
             Explanation(
                 problem: "\(host: store) holds no pointer for \(host: machine), and \(host: mac) took checkpoint "
@@ -131,7 +135,14 @@ public enum RoamingProblem: Error, Codable, Hashable, Sendable, CustomStringConv
             Explanation(
                 problem: "\(host: machine)'s first checkpoint to \(host: store) hasn't ended, and it doesn't start "
                     + "until it does.",
-                suggestion: "Enable roaming for it again, which sends what is left, or disable it.", kind: .wrongInput)
+                suggestion: "Enable roaming for it again, which sends what is left, or disable it.",
+                actions: [.roam(machine: machine, store: store)], kind: .wrongInput)
+        case .pointerGone(let store, let machine):
+            Explanation(
+                problem: "\(host: machine)'s pointer is gone from \(host: store).",
+                suggestion: "Someone with the store's credential may have deleted it. Enable roaming for the machine "
+                    + "again, which makes the pointer again.",
+                actions: [.roam(machine: machine, store: store)], kind: .failed)
         case .writeUnresolved(let store, let machine):
             Explanation(
                 problem: "A write of \(host: machine)'s pointer to \(host: store) has no answer yet.",
@@ -142,17 +153,17 @@ public enum RoamingProblem: Error, Codable, Hashable, Sendable, CustomStringConv
                 problem: "\(host: store) holds checkpoint \(found) of \(host: machine), older than checkpoint \(held) "
                     + "this Mac saw: someone with the store's credential put back an older pointer.",
                 suggestion: "The machine's Mac writes its own pointer again at its next start or checkpoint.",
-                kind: .failed)
+                actions: [.roamingSettings(store: store)], kind: .failed)
         case .manifestTooNew(let store, let machine, let oldestReader):
             Explanation(
                 problem:
                     "\(host: machine)'s checkpoint in \(host: store) needs OSMates \(host: oldestReader) or later.",
-                suggestion: "Update OSMates on this Mac, then try again.", kind: .failed)
+                suggestion: "Update OSMates on this Mac, then try again.", actions: [.checkForUpdates], kind: .failed)
         case .deviceNotApproved(let store):
             Explanation(
                 problem: "This Mac isn't one of \(host: store)'s Macs yet.",
                 suggestion: "Approve it on a Mac of the store, or join with the store's recovery key.",
-                kind: .wrongInput)
+                actions: [.roamingSettings(store: store)], kind: .wrongInput)
         case .rosterRollback(let store, let held):
             Explanation(
                 problem:
@@ -186,11 +197,11 @@ public enum RoamingProblem: Error, Codable, Hashable, Sendable, CustomStringConv
         case .rosterTooNew(let store, let number):
             Explanation(
                 problem: "Roster \(number) of \(host: store) is in a format a newer OSMates writes.",
-                suggestion: "Update OSMates on this Mac, then try again.", kind: .failed)
+                suggestion: "Update OSMates on this Mac, then try again.", actions: [.checkForUpdates], kind: .failed)
         case .keyProtectorTooNew(let store, let machine):
             Explanation(
                 problem: "\(host: machine)'s key in \(host: store) is in a format a newer OSMates writes.",
-                suggestion: "Update OSMates on this Mac, then try again.", kind: .failed)
+                suggestion: "Update OSMates on this Mac, then try again.", actions: [.checkForUpdates], kind: .failed)
         case .objectUnverified(let store, let key, let reason) where RoamingObjectKey.pointerOwner(key) != nil:
             Explanation(
                 problem: "\(host: key) in \(host: store), which says which Mac has the machine, doesn't verify: "

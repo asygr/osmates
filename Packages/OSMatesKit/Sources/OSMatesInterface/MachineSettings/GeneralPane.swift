@@ -45,6 +45,9 @@ struct GeneralPane: View {
             if let reach = model.reach {
                 ReachSection(model: model, reach: reach)
             }
+            if let configuration = model.configuration, RoamingSection.isShown(for: configuration) {
+                RoamingSection(model: model, configuration: configuration)
+            }
         }
         .formStyle(.grouped)
         .sheet(isPresented: $isEditingHostName) {

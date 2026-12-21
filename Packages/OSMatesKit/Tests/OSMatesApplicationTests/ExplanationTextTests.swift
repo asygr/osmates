@@ -249,9 +249,9 @@ import Testing
                         .wrongInput
                     case .storeRefused(_, let status, let code, _):
                         status == nil || code == "RequestTimeTooSkewed" ? .wrongInput : .failed
-                    case .storeDamaged, .rosterRollback, .rosterMissing, .rosterUnverified, .rosterReplaced,
-                        .rosterReadmits, .rosterTooNew, .objectUnverified, .notARecipient, .keyProtectorTooNew,
-                        .rollbackRefused, .manifestTooNew:
+                    case .storeDamaged, .pointerGone, .rosterRollback, .rosterMissing, .rosterUnverified,
+                        .rosterReplaced, .rosterReadmits, .rosterTooNew, .objectUnverified, .notARecipient,
+                        .keyProtectorTooNew, .rollbackRefused, .manifestTooNew:
                         .failed
                     }
                 #expect(error.explanation.kind == kind, "\(problem)")
@@ -259,6 +259,35 @@ import Testing
             }
             #expect(error.explanation.kind == expected, "\(error.caseName)")
         }
+    }
+
+    // ADR-0104, ADR-0260 point 26: what each roaming problem offers, the same on every surface.
+    @Test func roamingProblemsOfferTheirSteps() {
+        let actions: [RoamingProblem: [RecoveryAction]] = [
+            .unknownStore("home"): [.roamingSettings(store: nil)],
+            .storeRefused(store: "home", status: 403, code: "RequestTimeTooSkewed", reason: ""): [.openDateAndTime],
+            .storeRefused(store: "home", status: 403, code: "AccessDenied", reason: ""): [],
+            .onAnotherMac(store: "home", machine: "win", mac: "ab", name: "Air", since: .now, sequence: 4): [
+                .moveHere(machine: "win", force: true)
+            ],
+            .movedAway(store: "home", machine: "win", to: "Air"): [
+                .delete(name: "win"), .moveHere(machine: "win", force: true),
+            ],
+            .parked(machine: "win"): [.moveHere(machine: "win", force: false)],
+            .enableStopped(store: "home", machine: "win"): [.roam(machine: "win", store: "home")],
+            .pointerGone(store: "home", machine: "win"): [.roam(machine: "win", store: "home")],
+            .rollbackRefused(store: "home", machine: "win", held: 5, found: 3): [.roamingSettings(store: "home")],
+            .deviceNotApproved(store: "home"): [.roamingSettings(store: "home")],
+            .manifestTooNew(store: "home", machine: "win", oldestReader: "2.0"): [.checkForUpdates],
+            .rosterTooNew(store: "home", number: 4): [.checkForUpdates],
+            .keyProtectorTooNew(store: "home", machine: "win"): [.checkForUpdates],
+            .storeUnavailable(store: "home", reason: "offline"): [],
+        ]
+        for (problem, expected) in actions {
+            #expect(problem.explanation.actions == expected, "\(problem)")
+        }
+        #expect(RecoveryAction.moveHere(machine: "win", force: true).isDestructive)
+        #expect(!RecoveryAction.moveHere(machine: "win", force: false).isDestructive)
     }
 
     // ADR-0148: the network's kind and the machines on it, or the spec file's settings, and what to choose instead.

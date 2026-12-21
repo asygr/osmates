@@ -273,10 +273,11 @@ date: 2026-12-17
      - 200: the write is this Mac's, and its ETag the one the next write names.
      - 412: a read settles the write, and a pointer that isn't this Mac's write says what changed.
      - 404: the pointer is gone, which only `roam disable` on the machine's Mac or someone with the store's credential
-       does. On the machine's Mac (point 12) it is `storeDamaged`: the machine goes on starting there, and `roam
-       enable`, once the person confirms, creates the pointer again one above the highest sequence this Mac kept. Its
-       checkpoint heads every object its manifest names and creates the missing ones again, since whoever deleted the
-       pointer, or a `roam disable` that stopped, may have deleted them too.
+       does. On the machine's Mac (point 12), which finds it gone at a read or at its own write, it is `pointerGone`:
+       the machine goes on starting there, and `roam enable`, once the person confirms, creates the pointer again one
+       above the highest sequence this Mac kept. Its checkpoint heads every object its manifest names and creates the
+       missing ones again, since whoever deleted the pointer, or a `roam disable` that stopped, may have deleted them
+       too. A move here of a parked copy or a fork, and a park that stopped, refuse with `storeDamaged`.
      - A Mac that was off or offline through a forced move still keeps its own write as the newest pointer. So before
        `roam enable` creates the pointer again, and before `roam disable` refuses, it lists `manifests/`. One it opens
        and verifies above its kept pointer's sequence, signed by another Mac of the store with an epoch's key, means
@@ -288,7 +289,7 @@ date: 2026-12-17
        a newer build's included, counts for nothing: anyone with the store's credential can put an object there, or
        delete the key protector that opens one.
      - `roam disable` deletes the machine's objects only after a read of the pointer that names this Mac as its own
-       write. Without the pointer it refuses with `storeDamaged`, until `roam enable` made the pointer again or
+       write. Without the pointer it refuses with `pointerGone`, until `roam enable` made the pointer again or
        `roam disable --local` (point 22) ends roaming here alone.
      - Another Mac shows the machine as missing from the store, and its bundle stays parked. The one other Mac that
        creates the pointer is the one whose own `roam enable` hasn't ended, which its record of the machine says: its
@@ -755,7 +756,9 @@ date: 2026-12-17
           it, `osmates status` shows it, and `recovery-key use --store <store> --roster <n>` takes that roster's key,
           only while the newest roster still names it, and seals the machines that don't roam to it: a key another Mac
           chose after the person read the offer waits for its own. Without `--roster` it takes the newest roster's.
-          Making the Mac's own key, or removing the store, ends the offer.
+          Making the Mac's own key, or removing the store, ends the offer. The app's Not Now puts it off: osmatesd
+          keeps it, out of its status, until a newer roster names another key.
+        - osmatesd's status names the store whose key this Mac uses, while it has none of its own.
       - **Making one.** The command line and the app make the key and show it before osmatesd keeps its recipient, so no
         key is kept that the person never saw, whatever fails after. osmatesd keeps it in the keychain first, a failure
         leaving the Mac as it was, then puts it in each local key protector this Mac opens, a creation's included, and
@@ -1056,7 +1059,7 @@ date: 2026-12-17
         copy stays parked.
     - **Machines:**
       - `roam enable <machine> <store>`: the first checkpoint, with this Mac as the machine's Mac, or the pointer made
-        again after `storeDamaged` or `objectUnverified` (point 6);
+        again after `pointerGone` or `objectUnverified` (point 6);
       - `roam checkpoint <machine>`, `roam park <machine>`, `roam prefetch <roamingID|name>` (point 8 step 1), and
         `roam move-here <roamingID|name> [<name>] [--volume <volume>] [--force]`;
       - `roam status [<machine>] [--json]`: this Mac's roaming machines, and the machines of its stores it can open;
@@ -1084,16 +1087,55 @@ date: 2026-12-17
       `osmates vm clone <machine> <name> --tpm copy|replace`.
     - A recovery key is read from standard input, or the terminal without echo, never from an argument.
     - The trail records the store's name, the `roamingID`, the sequence and the manifest's digest, never a secret.
-23. **The app.** In the second pull request.
-    - **The library:** "On this Mac", "On <Mac> since <time>" or "Parked" beside a roaming machine. Start is disabled on
-      a Mac that doesn't have it, and its help names the Mac that does.
-    - **The Machine menu:** Checkpoint Now and Park…. **The File menu:** Move Machine Here….
-    - **The forced move's alert** names the last checkpoint, its time and the fork it makes. **The rollback's alert**
-      says that someone with the store's credential put back an older pointer, and what this Mac did about it.
-    - **Settings > Roaming:** the stores, their tiers and fingerprints, the approved Macs with their fingerprints, the
-      requests to join with their names, and "Checkpoint when the machine shuts down". **Settings > General:** the
-      recovery key, in every edition: Create Recovery Key…, or Replace Recovery Key… once the Mac has one.
-    - **The Snapshots view** shows the origins `checkpoint` and `received`.
+23. **The app.** Each request and job of points 21 and 22 has its place, and each failure shows where it was asked, with
+    its next step (point 26).
+    - **The library:** a roaming machine's row says where point 12's `roam status` does: "Parked", "On <Mac> since
+      <time>", "Moved to <Mac>", "First Checkpoint Not Done", "Moving Here", "No Pointer in Its Store" or "<state> on
+      this Mac", and a roam job's step while one runs. A machine whose disks here aren't the machine's, or are until its
+      first checkpoint ends, doesn't start, change, open Machine Settings or become a template, and each refused
+      action's help says why, naming the Mac that has it, in the Machine menu as the item's tooltip too.
+    - **The Overview:** where the machine is, with Delete… for the copy a forced move left here, and the roam job's
+      progress with Cancel or, with none running, osmatesd's problem with the machine and its next step (point 26):
+      Roam Again, which is `roam enable`, or Take Here…, a forced move. Move Here… heads it where `roam move-here`
+      moves it: parked, on another Mac, a fork, or a move here that stopped, which it goes on with. A first checkpoint
+      that stopped also has Stop Roaming… and Stop Roaming on This Mac Only… beside Roam Again, with Machine Settings'
+      alerts, since Machine Settings doesn't open for it. Cancel of a first checkpoint says that the machine doesn't
+      start until it roams again or stops roaming. A copy whose store holds no pointer for it has no next step.
+    - **The Machine menu:** Checkpoint Now and Park…, which the library's context menu shows too when they apply, with
+      Move Here…. **The File menu:** Move Machine Here…, a sheet of the stores' machines that Move Here… would take,
+      by store, with Download Ahead for one on another Mac whose pointer verifies, a name and a volume for a machine
+      new to this Mac, and the job's progress with Stop. A machine that this Mac has by the time the move reads its
+      pointer again doesn't move, and the sheet lists it no more.
+    - **The alerts:** Park… names the store. The forced move's alert asks what `roam move-here --force` does: the Mac,
+      by its name or else its device ID, and the checkpoint it takes, with its time, or, for a pointer that doesn't
+      verify, the newest checkpoint that does; and the work since that the copy here loses. The rollback's alert says
+      that someone with the store's credential put back an older checkpoint, and what this Mac did about it: on the
+      library window while the app is in front, a notification otherwise. A fork found while the machine runs is a
+      notification and the Overview's notice. It and a failed checkpoint's notification go once a roam job leaves the
+      machine on this Mac or parks it.
+    - **Settings > Roaming:** each store with its provider, location, fingerprint and problem, and Test Store, which
+      says that the store passed until the next request to one, Replace Access Key…, Replace Recovery Key… and Remove
+      Store…; its approved Macs with their fingerprints and Remove…; its requests to join with Approve…, whose sheet
+      shows both fingerprints to compare. A store this Mac hasn't joined has Ask to Join, or this Mac's waiting request
+      with Check Again, and Join with Recovery Key…. Add Store… shows a new store's recovery key before it sends it,
+      asks to join a store with Macs, or joins with the store's recovery key. Then "Checkpoint when the machine shuts
+      down".
+    - **Recovery keys:** **Settings > General** has Create Recovery Key…, or Replace Recovery Key… once the Mac has one,
+      in every edition, and names the store whose key the Mac uses. The library offers a store's key once for each
+      roster, with Use Store's Key, which says in place why osmatesd refused it, Create My Own… and Not Now, which
+      closes the offer without waiting for osmatesd: the library's alert says why a put-off failed, and the offer comes
+      back when the app next opens.
+    - **The Snapshots view** marks the origins `checkpoint` and `received` by their way, and doesn't revert a machine
+      away from this Mac.
+    - **Machine Settings > General:** Roam Through… a joined store, for a Windows or Linux machine. For a roaming
+      machine, its store, where it is and, with no roam job running, osmatesd's problem with it, or a failed request's
+      until osmatesd's status of the machine changes, with the next step (point 26). Where its disks are the machine's,
+      `here`, or `enabling` in a window that was open when it started to roam, Stop Roaming…, whose alert says that its
+      checkpoints leave the store, and Stop Roaming on This Mac Only…, whose alert says that the store keeps its
+      checkpoints and pointer, and that another Mac can still move it, by force or plainly when a park of it here may
+      have landed, and then a second copy runs.
+    - **Editions (point 20):** Add Store…, Ask to Join, Join with Recovery Key…, Approve… and Roam Through… need Pro and
+      say so under them. Every other control stays on, and osmatesd's refusal of a move offers See Plans.
 24. **Agents.**
     - `vm_list`, `vm_info` and `vm_snapshots` give a roaming machine's `roaming`, read-only, and `roamingStatus`: the
       store, where the machine is, the Mac that has it with its name and the sequence, as this Mac last read the
@@ -1132,8 +1174,17 @@ date: 2026-12-17
       - A failed connection, and a 429 or 5xx at the last attempt, are `storeUnavailable`.
       - An access key that stopped working gives `storeRefused` at every request. `roam store credential` replaces
         it, and `roam disable --local` ends roaming here without the store, after which `roam store remove` goes on.
-    - **The machine's Mac:** `onAnotherMac(mac:since:)`, `movedAway`, `parked`, `enableStopped`, `pointerLost`,
-      `writeUnresolved`, `rollbackRefused` and `manifestTooNew`.
+    - **The machine's Mac:** `onAnotherMac(mac:since:)`, `movedAway`, `parked`, `enableStopped`, `pointerGone`,
+      `pointerLost`, `writeUnresolved`, `rollbackRefused` and `manifestTooNew`. `enableStopped`, and `pointerGone` for
+      a pointer gone while the disks here are the machine's, offer `roam(machine:store:)`, which is `roam enable`
+      again.
+    - **The next step** of a roaming machine follows its standing: its status's problem, on every surface, and a
+      request's failure in Machine Settings offer their own steps, or else the machine's.
+      - `enabling`: `roam`, until the first checkpoint ends.
+      - Any other: the step of what the last read of the pointer found. For one that is gone on the machine's Mac, that
+        is `pointerGone` with `roam`, and for one that doesn't verify, `objectUnverified` with `roam` on the machine's
+        Mac and `moveHere(force:)` on any other. A read that fails, as with the store out of reach, keeps it, and one
+        that finds nothing wrong, or this Mac's next write of the pointer, ends it.
     - **Macs and keys:** `deviceNotApproved`, `rosterRollback`, `rosterMissing`, `rosterUnverified`, `rosterReplaced`,
       `rosterReadmits`, `rosterTooNew`, `objectUnverified`, `keyProtectorTooNew`, `notARecipient` and
       `recoveryKeyInvalid`.

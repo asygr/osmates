@@ -145,6 +145,7 @@ extension AgentGateTests {
         let gate = world.gate(try await world.session())
 
         #expect(try await gate.status().imageCache == nil)
+        #expect(try await gate.status().roaming == nil)
         #expect(try await world.supervisor.status().imageCache != nil, "the person's has it")
     }
 }

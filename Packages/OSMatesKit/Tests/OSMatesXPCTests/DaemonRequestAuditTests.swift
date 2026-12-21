@@ -412,7 +412,7 @@ import Testing
             .status(machine: "win"), .disable(machine: "win", local: false), .setCheckpointAtShutdown(false),
             .useRecoveryKey(store: "home", roster: nil), .prefetch(machine: "win"),
             .replaceCredential(store: "home", accessKeyID: "AKIDNEW", secret: Self.secret),
-            .disable(machine: "win", local: true),
+            .disable(machine: "win", local: true), .stores, .dismissRecoveryOffer(store: "home", roster: 3),
         ]
         for request in requests {
             let sent = DaemonRequest.roaming(request)
@@ -447,6 +447,8 @@ import Testing
         #expect(credential.op == "roam.replaceCredential" && credential.detail == ["store": "home"])
         let local = try #require(DaemonRequest.roaming(requests[19]).auditCall(by: .person))
         #expect(local.op == "roam.disable" && local.detail == ["machine": "win", "local": true])
+        let dismissed = try #require(DaemonRequest.roaming(requests[21]).auditCall(by: .app))
+        #expect(dismissed.op == "roam.dismissRecoveryOffer" && dismissed.detail == ["store": "home", "roster": 3])
     }
 
     // A credential's requests name it, its hosts and its machine, and never carry its value into the trail or a

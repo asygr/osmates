@@ -10,6 +10,7 @@ struct LibraryFocus {
     var handlers: LibraryHandlers
     var newMachine: () -> Void
     var open: () -> Void
+    var moveHere: () -> Void
 }
 
 extension FocusedValues {
@@ -31,6 +32,9 @@ struct LibraryCommands: Commands {
             Button(LibraryWords.open) { library?.open() }
                 .keyboardShortcut("o")
                 .disabled(library?.handlers.isAvailable != true)
+            Button("Move Machine Here…") { library?.moveHere() }
+                .disabled(library?.handlers.isAvailable != true)
+                .accessibilityIdentifier("file.moveMachineHere")
         }
         CommandGroup(after: .textEditing) {
             Button("Find") { find?() }
@@ -129,6 +133,9 @@ struct LibraryPerformer {
         case .makeTemplate: Task { await model.makeTemplate(entry) }
         case .removeTemplate: Task { await model.removeTemplate(entry) }
         case .newFromTemplate: requests.requestCreator(template: entry.id)
+        case .checkpoint: Task { await model.checkpoint(entry) }
+        case .park: Task { await Confirmation.park(entry, in: model) }
+        case .moveHere: Task { await model.moveHere(entry) { await Confirmation.forcedMove($0) } }
         // The library is where this is.
         case .showInLibrary: break
         }

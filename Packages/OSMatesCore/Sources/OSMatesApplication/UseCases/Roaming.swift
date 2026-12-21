@@ -49,6 +49,9 @@ public actor Roaming: RoamingService {
     let stateIncoming: AsyncStream<VirtualMachineEvent>.Continuation
     var runStates: [VirtualMachineID: VirtualMachineState] = [:]
     var runReads: [VirtualMachineID: Task<Void, Never>] = [:]
+    // What the status's last read of each machine's pointer found wrong, by roamingID, which the listing shows
+    // (ADR-0260 point 23).
+    var readProblems: [String: RoamingMachineStatus] = [:]
 
     // `build` names this OSMates build, whose probe runs again once it changes, and `version` is its version, which a
     // manifest's oldest reader is compared with.
@@ -146,6 +149,8 @@ public actor Roaming: RoamingService {
         case .removeStore(let name): try await removeStore(name)
         case .replaceCredential(let name, let accessKeyID, let secret):
             .store(try await replaceCredential(name, accessKeyID: accessKeyID, secret: secret))
+        case .stores:
+            .stores(try stores().map { summary($0, keys: try keys()) })
         case .devices(let store): .devices(try await devices(store: store))
         case .approve(let device, let store, let fingerprint):
             .rosterChanged(try await approve(device, store: store, fingerprint: fingerprint))
@@ -153,6 +158,7 @@ public actor Roaming: RoamingService {
         case .join(let store, let recoveryKey): .join(try await join(store, recoveryKey: recoveryKey))
         case .replaceRecoveryKey(let store, let secret): .rosterChanged(try await replaceRecoveryKey(store, secret))
         case .useRecoveryKey(let store, let roster): .rosterChanged(try await useRecoveryKey(store, shown: roster))
+        case .dismissRecoveryOffer(let store, let roster): try dismissRecoveryOffer(store, roster: roster)
         case .enable, .checkpoint, .park, .moveHere, .prefetch, .status, .disable, .setCheckpointAtShutdown:
             try await serveMachines(request) { _ in }
         }
@@ -332,7 +338,7 @@ public actor Roaming: RoamingService {
         }
         recorded.removeAll { $0.name == name }
         try records.save(recorded, device: keys().deviceID.hexText)
-        if settings?.storeRecoveryOffer?.store == name {
+        if settings?.storeRecoveryOffer?.offer.store == name {
             settings?.setStoreRecoveryOffer(nil)
         }
         return .done
@@ -1138,19 +1144,30 @@ public actor Roaming: RoamingService {
 
     // An event noted on the store's record as it is now, which the session then takes: a request that ran meanwhile
     // may have saved rosters or noted keys since this one read it.
-    func noteNow(_ event: RoamingSecurityEvent, once key: String? = nil, in session: inout Session) throws {
-        if let state = try changeRecord(session.state.name, { note(event, once: key, in: &$0) }) {
+    @discardableResult
+    func noteNow(_ event: RoamingSecurityEvent, once key: String? = nil, in session: inout Session) throws -> Bool {
+        var isNew = false
+        if let state = try changeRecord(session.state.name, { isNew = note(event, once: key, in: &$0) }) {
             session.state = state
         }
+        return isNew
     }
 
     // An event that lasts, such as a roster that doesn't verify, is recorded once until the store is as this Mac
     // verified it again; what this Mac did about it is recorded each time.
-    func note(_ event: RoamingSecurityEvent, once key: String? = nil, in state: inout RoamingStoreState) {
+    @discardableResult
+    func note(_ event: RoamingSecurityEvent, once key: String? = nil, in state: inout RoamingStoreState) -> Bool {
         if let key {
-            guard state.noted.insert(key).inserted else { return }
+            guard state.noted.insert(key).inserted else { return false }
         }
         audit?.note(.roamingSecurity(event))
+        return true
+    }
+
+    // An event of the library's machine that roams as `roamingID`, which the listing and the notices take.
+    func noteMachine(_ event: VirtualMachineEvent.Kind, roamingID: String) async {
+        guard let bundles, let bundle = await bundles.machine(roamingID: roamingID) else { return }
+        await bundles.note(event, of: bundle.configuration.id)
     }
 
     // MARK: - Key protectors

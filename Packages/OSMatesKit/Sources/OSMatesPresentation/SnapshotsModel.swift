@@ -321,7 +321,8 @@ public final class SnapshotsModel {
             isListed: true, engine: info.configuration?.engine, system: info.configuration?.operatingSystem,
             hasDisplay: info.configuration?.display != nil, hasWorker: info.status.workerProcessIdentifier != nil,
             agent: info.status.control.map { MachineCondition.Agent(name: $0.name, isPaused: $0.isPaused) },
-            isSnapshotPending: isSnapshotPending)
+            isSnapshotPending: isSnapshotPending,
+            roaming: RoamingPlace(info.configuration?.roaming, status: info.configuration?.roamingStatus))
     }
 
     // MARK: - Screens
@@ -442,9 +443,14 @@ public final class SnapshotsModel {
         state == .running || state == .paused || state == .starting
     }
 
-    // A template's snapshots are listed, renamed, kept and deleted, never reverted to (ADR-0161 point 3).
+    // A template's snapshots are listed, renamed, kept and deleted, never reverted to (ADR-0161 point 3), and so are a
+    // roaming machine's while another Mac has it (ADR-0260 point 10).
     public var canRevert: Bool {
-        isLoaded && pending == nil && condition.origin != .template
+        isLoaded && pending == nil && condition.origin != .template && awayPlace == nil
+    }
+
+    public var awayPlace: RoamingPlace? {
+        condition.roaming.flatMap { $0.isAway ? $0 : nil }
     }
 
     public func revert(to target: SnapshotRecord) async {

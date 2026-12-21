@@ -121,8 +121,9 @@ extension MachineLibrary {
 
     // A store's recovery recipient, which this Mac's keychain names already, in place of the one each local key
     // protector of a machine that doesn't roam has.
-    public func resealToStoreRecovery(_ recipient: RecoveryRecipient) async throws -> RecoveryKeyResealing {
-        await reseal(try await coveredByRecovery(), to: recipient)
+    public func resealToStoreRecovery(_ used: StoreRecoveryRecipient) async throws -> RecoveryKeyResealing {
+        storeRecoveryUsed.withLock { $0 = .some(used.store) }
+        return await reseal(try await coveredByRecovery(), to: used.recipient)
     }
 
     private typealias Covered = (id: VirtualMachineID, name: String, bundle: MachineBundle)
@@ -214,8 +215,25 @@ extension MachineLibrary {
     public nonisolated var recoveryKeyOffer: RecoveryKeyOffer? { settings.recoveryKeyOffer }
 
     public nonisolated var recoveryKeyStatus: RecoveryKeyStatus {
-        RecoveryKeyStatus(
-            made: hasRecoveryKey(), offer: settings.recoveryKeyOffer, storeOffer: settings.storeRecoveryOffer)
+        let made = hasRecoveryKey()
+        return RecoveryKeyStatus(
+            made: made, offer: settings.recoveryKeyOffer,
+            storeOffer: settings.storeRecoveryOffer.flatMap { $0.isDismissed ? nil : $0.offer },
+            storeKey: made == false ? storeRecoveryStore() : nil)
+    }
+
+    private nonisolated func storeRecoveryStore() -> String? {
+        if let known = storeRecoveryUsed.withLock({ $0 }) { return known }
+        let used: String?
+        do {
+            used = try deviceKeyStore.storeRecoveryRecipient()?.store
+        } catch {
+            return nil
+        }
+        return storeRecoveryUsed.withLock { known in
+            known = known ?? .some(used)
+            return known ?? nil
+        }
     }
 
     // Read once and then kept, since only `recovery-key create` sets it; nil while the keychain doesn't answer.

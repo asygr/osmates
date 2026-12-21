@@ -816,6 +816,18 @@
       ],
       "type": "string"
     },
+    "RoamingMachineStatus.Place": {
+      "enum": [
+        "thisMac",
+        "anotherMac",
+        "parked",
+        "fork",
+        "moving",
+        "enabling",
+        "missing"
+      ],
+      "type": "string"
+    },
     "RosettaAvailability": {
       "enum": [
         "installed",
@@ -2498,6 +2510,109 @@
           },
           "required": [
             "moveEnded"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "roamStarted": {
+              "properties": {
+                "job": {
+                  "$ref": "#/$defs/JobID"
+                }
+              },
+              "required": [
+                "job"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "roamStarted"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "roamEnded": {
+              "properties": {
+                "at": {
+                  "$ref": "#/$defs/RoamingMachineStatus.Place"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "roamEnded"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "roamingMovedAway": {
+              "properties": {
+                "to": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "roamingMovedAway"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "roamingRollback": {
+              "properties": {
+                "answered": {
+                  "type": "boolean"
+                },
+                "found": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "held": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "store": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "answered",
+                "found",
+                "held",
+                "store"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "roamingRollback"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "roamingCheckpointFailed": {
+              "properties": {
+                "error": {
+                  "$ref": "#/$defs/Explanation"
+                }
+              },
+              "required": [
+                "error"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "roamingCheckpointFailed"
           ],
           "type": "object"
         },

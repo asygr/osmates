@@ -140,6 +140,10 @@ public struct MachineCondition: Hashable, Sendable {
     public var usesMicrophone: Bool
     // The volume of a library machine on another than the startup one (ADR-0159).
     public var volume: String?
+    // Nil for a machine that doesn't roam (ADR-0260 point 23).
+    public var roaming: RoamingPlace?
+    // A checkpoint, a park or a move of it that runs as a job.
+    public var isRoamJobRunning: Bool
 
     public init(
         phase: Phase, pauseReason: PauseReason? = nil, origin: Origin? = .library, isListed: Bool = false,
@@ -152,7 +156,8 @@ public struct MachineCondition: Hashable, Sendable {
         shutdownWait: ShutdownWait? = nil, isShutDownRequested: Bool = false, isShutDownUnanswered: Bool = false,
         isSuspending: Bool = false, isInstallingDrivers: Bool = false, showsBasicDisplay: Bool = false,
         isInRecovery: Bool = false, isVulkanOffUntilRestart: Bool = false, otherBuild: String? = nil,
-        network: GuestNetwork? = nil, usesMicrophone: Bool = false, volume: String? = nil
+        network: GuestNetwork? = nil, usesMicrophone: Bool = false, volume: String? = nil,
+        roaming: RoamingPlace? = nil, isRoamJobRunning: Bool = false
     ) {
         self.phase = phase
         self.pauseReason = pauseReason
@@ -189,6 +194,8 @@ public struct MachineCondition: Hashable, Sendable {
         self.network = network
         self.usesMicrophone = usesMicrophone
         self.volume = volume
+        self.roaming = roaming
+        self.isRoamJobRunning = isRoamJobRunning
     }
 
     public var isPausedByThePerson: Bool {
@@ -232,7 +239,9 @@ extension MachineCondition {
             hasDiscDrive: entry.configuration != nil, hasDisc: entry.disc != nil,
             isCompacting: entry.compaction != nil, isExporting: entry.export != nil, isMoving: entry.move != nil,
             isInstallationPaused: entry.installationPause != nil, shutdownWait: entry.shutdownWait,
-            network: entry.network, usesMicrophone: entry.microphone?.reachesGuest == true, volume: entry.volume)
+            network: entry.network, usesMicrophone: entry.microphone?.reachesGuest == true, volume: entry.volume,
+            roaming: RoamingPlace(entry.configuration?.roaming, status: entry.configuration?.roamingStatus),
+            isRoamJobRunning: entry.roam != nil)
     }
 
     // The machine's window: its worker's report, with what the window knows of it and a start it waits for. Without

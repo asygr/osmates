@@ -14,6 +14,8 @@ public struct MachineStatus: Hashable, Sendable {
         case stopping, stopped, failed, suspended
         // Its volume, which is not attached (ADR-0159).
         case offline(volume: String?)
+        // A roaming machine whose disks are here while the machine isn't (ADR-0260 point 23).
+        case away(RoamingPlace)
     }
 
     public enum Overlay: Hashable, Sendable {
@@ -37,6 +39,8 @@ public struct MachineStatus: Hashable, Sendable {
         case agent(name: String, isPaused: Bool)
         case recorded
         case microphone
+        // A roaming machine on this Mac.
+        case roamsHere
     }
 
     public var phase: Phase
@@ -57,6 +61,9 @@ public struct MachineStatus: Hashable, Sendable {
             case .suspended: .suspended
             case .offline: .offline(volume: condition.volume)
             }
+        if let place = condition.roaming, place.isAway, condition.phase == .stopped {
+            phase = .away(place)
+        }
         overlays = Self.overlays(of: condition)
     }
 
@@ -97,6 +104,9 @@ public struct MachineStatus: Hashable, Sendable {
         }
         if condition.usesMicrophone {
             overlays.append(.microphone)
+        }
+        if condition.roaming == .here {
+            overlays.append(.roamsHere)
         }
         return overlays
     }

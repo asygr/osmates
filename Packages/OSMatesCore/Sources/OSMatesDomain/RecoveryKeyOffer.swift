@@ -22,16 +22,21 @@ public struct RecoveryKeyResealing: Codable, Hashable, Sendable {
 }
 
 // Whether this Mac has its own recovery key, nil while its keychain doesn't answer, the offer of one the app shows next,
-// and a store's recovery recipient that waits for the person.
+// a store's recovery recipient that waits for the person, and the store whose recovery key covers this Mac's machines
+// that don't roam while it has none of its own.
 public struct RecoveryKeyStatus: Codable, Hashable, Sendable {
     public var made: Bool?
     public var offer: RecoveryKeyOffer?
     public var storeOffer: StoreRecoveryOffer?
+    public var storeKey: String?
 
-    public init(made: Bool?, offer: RecoveryKeyOffer? = nil, storeOffer: StoreRecoveryOffer? = nil) {
+    public init(
+        made: Bool?, offer: RecoveryKeyOffer? = nil, storeOffer: StoreRecoveryOffer? = nil, storeKey: String? = nil
+    ) {
         self.made = made
         self.offer = offer
         self.storeOffer = storeOffer
+        self.storeKey = storeKey
     }
 }
 
@@ -48,7 +53,7 @@ public struct StoreRecoveryRecipient: Codable, Hashable, Sendable {
 }
 
 // The store's roster that names a recovery recipient another Mac chose, which this Mac's machines that don't roam take
-// only once the person says so.
+// only once the person says so. One the person put off isn't offered again until a roster names another key.
 public struct StoreRecoveryOffer: Codable, Hashable, Sendable {
     public var store: String
     public var roster: UInt64

@@ -265,10 +265,13 @@ public actor JobQueue {
             return .pulled(try await images.pull(request, progress: progress))
         case .roam(let request):
             guard let roaming else { throw Roaming.noMachines }
-            guard case .machine(let status) = try await roaming.roaming(request, progress: progress) else {
-                throw ServiceError.invalidInput("A roaming job answers with its machine.")
-            }
-            return .roamed(status)
+            return .roamed(
+                try await service.roam(job: id, request: request) {
+                    guard case .machine(let status) = try await roaming.roaming(request, progress: progress) else {
+                        throw ServiceError.invalidInput("A roaming job answers with its machine.")
+                    }
+                    return status
+                })
         case .updateMacOS(let machine, let label, let install):
             guard let macOSUpdates else { throw ServiceError.invalidInput("This osmatesd does not update macOS.") }
             return .macOSUpdate(

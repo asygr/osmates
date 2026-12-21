@@ -140,7 +140,8 @@ public enum MCPRecovery {
         // arguments, so its sentence asks for the same call again.
         case .setPassword, .renewHostKey, .listImages, .openPage, .openLoginItems, .changeDiscAnyway, .insertDisc,
             .accountSettings, .updateFirmwareWithoutAgent, .compactDisk, .goAheadWhileRunning(_, .clone),
-            .goAheadWhileRunning(_, .deleteSnapshot), .authorize, .cloneWithTPM:
+            .goAheadWhileRunning(_, .deleteSnapshot), .authorize, .cloneWithTPM, .moveHere, .roam, .roamingSettings,
+            .openDateAndTime, .checkForUpdates:
             return ([], [])
         }
     }
@@ -156,6 +157,11 @@ public enum MCPRecovery {
                 return "Ask the person to turn on OSMates in System Settings > General > Login Items & Extensions."
             case .accountSettings:
                 return "Ask the person to look at OSMates Settings > Account."
+            case .roamingSettings:
+                return "Ask the person to \(action.purpose), in OSMates Settings > Roaming."
+            case .openDateAndTime:
+                return "Ask the person to turn on Set time and date automatically in System Settings > General > "
+                    + "Date & Time."
             case .goAheadWhileRunning(_, .clone):
                 return "To \(action.purpose), call vm_clone again with the same arguments and force true."
             case .cloneWithTPM(_, _, let choice):

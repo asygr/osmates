@@ -241,6 +241,9 @@ struct MachineNotices: View {
                 Notice(symbol: "network.slash", text: title, identifier: "overview.network")
             }
         }
+        if let status = entry.configuration?.roamingStatus {
+            OverviewRoaming(facts: facts, status: status)
+        }
         if let reason = facts.keptReason {
             Notice(
                 symbol: "tray.full", title: OverviewWords.kept(because: reason), text: OverviewWords.keptDetail,
@@ -285,7 +288,7 @@ struct MachineNotices: View {
         }
     }
 
-    private static let warning = "exclamationmark.triangle.fill"
+    static let warning = "exclamationmark.triangle.fill"
 
     // What holds a paused machine and what it waits for; a pause of the person's needs no words.
     private var pauseDetail: String? {
@@ -298,6 +301,51 @@ struct MachineNotices: View {
         switch network {
         case .off, .detached, .restricted: true
         default: false
+        }
+    }
+}
+
+// Where a roaming machine is, from the pointer this Mac kept, and osmatesd's problem with it. One whose first checkpoint
+// stopped, with no roam job, can stop roaming beside Roam Again: Machine Settings doesn't open for it (ADR-0260
+// point 23).
+struct OverviewRoaming: View {
+    @Environment(\.libraryHandlers) private var handlers
+    @Environment(\.overviewHandlers) private var overview
+    let facts: MachineOverviewFacts
+    let status: RoamingMachineStatus
+    @State private var stopping: Bool?
+
+    var body: some View {
+        let isRunning = facts.entry.condition.phase.isUnderway
+        if let words = OverviewWords.roaming(status, isRunning: isRunning) {
+            let identifier = "overview.roaming.\(status.place.rawValue)"
+            if status.place == .fork {
+                Notice(warning: MachineNotices.warning, title: words.title, text: words.text, identifier: identifier) {
+                    if !isRunning {
+                        ForEach(facts.items([.delete], offers: handlers.offers)) { item in
+                            MachineActionButton(item: item, entry: facts.entry)
+                        }
+                    }
+                }
+            } else {
+                Notice(
+                    symbol: MachineStatus.Phase.away(RoamingPlace(status)).symbolName, title: words.title,
+                    text: words.text, identifier: identifier)
+            }
+        }
+        if let problem = facts.roamingProblem {
+            ExplanationView(
+                problem, perform: { overview.recover($0, facts.entry) }, hasMore: facts.stopsRoaming
+            ) {
+                if facts.stopsRoaming {
+                    StopRoamingButtons(
+                        stopping: $stopping, isEnabled: handlers.isAvailable, identifier: "overview.roaming")
+                }
+            }
+            .accessibilityIdentifier("overview.roaming.problem")
+            .stopRoamingDialog($stopping, machine: facts.entry.name, store: status.store) {
+                overview.stopRoaming(facts.entry, $0)
+            }
         }
     }
 }
@@ -331,6 +379,12 @@ struct OverviewJobs: View {
                 identifier: "overview.compaction"
             ) { overview.cancelCompaction(entry) }
         }
+        if let roam = entry.roam {
+            JobProgressRow(
+                title: Text(verbatim: roam.title), fraction: roam.fraction, message: roam.message,
+                cancelHelp: OverviewWords.cancelHelp(roam), identifier: "overview.roamJob"
+            ) { overview.cancelRoam(entry) }
+        }
     }
 }
 
@@ -338,7 +392,8 @@ struct OverviewJobs: View {
 struct JobProgressRow: View {
     @Environment(\.libraryHandlers) private var handlers
     let title: Text
-    let fraction: Double
+    // Nil while the job can't say how far it is.
+    let fraction: Double?
     var message = ""
     let cancelHelp: String
     let identifier: String
@@ -350,7 +405,7 @@ struct JobProgressRow: View {
                 title
                     .font(.headline)
             } currentValueLabel: {
-                Text(verbatim: message.isEmpty ? Formats.percent(fraction) : message)
+                Text(verbatim: message.isEmpty ? fraction.map { Formats.percent($0) } ?? "" : message)
             }
             Button(String(localized: "Cancel", bundle: .module), action: cancel)
                 .controlSize(.large)

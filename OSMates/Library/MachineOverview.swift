@@ -36,6 +36,14 @@ struct LibraryMachineOverview: View {
             cancelCompaction: { entry in Task { await model.cancelCompaction(entry) } },
             cancelMove: { entry in Task { await model.cancelMove(entry) } },
             cancelExport: { entry in Task { await model.cancelExport(entry) } },
+            cancelRoam: { entry in Task { await model.cancelRoam(entry) } },
+            stopRoaming: { entry, local in
+                Task {
+                    if let error = await model.stopRoaming(entry, local: local) {
+                        model.report(.stopRoaming, machine: entry.name, error: error)
+                    }
+                }
+            },
             insertDisc: { file, entry in Task { await model.insertDisc(file, into: entry) } },
             turnOnSSHByName: { settings.show(.sshByName, with: openWindow) },
             refreshInfo: { model.refreshInfo() },

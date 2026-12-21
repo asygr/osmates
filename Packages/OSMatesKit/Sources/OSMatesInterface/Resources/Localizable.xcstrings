@@ -88,6 +88,9 @@
     "%@ doesn’t take reports from its Macs." : {
 
     },
+    "%@ downloaded" : {
+
+    },
     "%@ downloaded while “%@” was away is on your startup disk." : {
       "localizations" : {
         "en" : {
@@ -183,6 +186,9 @@
         }
       }
     },
+    "%@ on this Mac" : {
+      "comment" : "A roaming machine's phase on its Mac, as Running on this Mac"
+    },
     "%@ on “%@”" : {
       "localizations" : {
         "en" : {
@@ -218,6 +224,12 @@
           }
         }
       }
+    },
+    "%@ runs it now. This copy keeps what it had, but it no longer starts as the machine." : {
+
+    },
+    "%@ runs it now. This copy stops sending checkpoints. Shut it down, then delete it or move the machine back." : {
+
     },
     "%@ runs this copy. If you move OSMates, open it once and it fixes the link." : {
 
@@ -388,6 +400,9 @@
     "%@, recorded" : {
 
     },
+    "%@, this Mac" : {
+
+    },
     "%@, to the Mac, %@" : {
       "localizations" : {
         "en" : {
@@ -407,6 +422,9 @@
           }
         }
       }
+    },
+    "%@, which documents conditional writes" : {
+
     },
     "%@, with your product key" : {
 
@@ -604,6 +622,17 @@
     "%lld waiting" : {
       "comment" : "Questions of agents that wait for an answer"
     },
+    "%llu, from %@" : {
+      "comment" : "A checkpoint and its time",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$llu, from %2$@"
+          }
+        }
+      }
+    },
     "(what the guest said is left out)" : {
 
     },
@@ -646,25 +675,16 @@
     "8 Hours" : {
 
     },
-    "a checkpoint received" : {
-
-    },
-    "a checkpoint sent" : {
-
-    },
     "A FIDO2 security key for passkeys in Windows and Linux. Each time a site uses it, OSMates asks you on this Mac, with Touch ID or your password." : {
 
     },
     "A Jinja template" : {
 
     },
+    "A Key I Have" : {
+
+    },
     "A MIME document" : {
-
-    },
-    "A roaming machine’s pointer written" : {
-
-    },
-    "A roaming store changed unexpectedly" : {
 
     },
     "A URL and a checksum are for a disk image's URL." : {
@@ -725,6 +745,15 @@
     "A file changed meanwhile, so nothing was written to it. This is the change now." : {
 
     },
+    "A forced move took it to another Mac. This copy no longer starts." : {
+
+    },
+    "A forced move took it to “%@”. This copy no longer starts." : {
+
+    },
+    "A forced move took this machine" : {
+
+    },
     "A host name has 1 to 63 lowercase letters, digits and hyphens, and doesn’t start or end with a hyphen." : {
 
     },
@@ -738,6 +767,15 @@
 
     },
     "A machine made with the agent sandbox preset never keeps it." : {
+
+    },
+    "A machine of this Mac has this name." : {
+
+    },
+    "A machine that roams can’t be a template." : {
+
+    },
+    "A machine that roams sends checkpoints to a store, and any Mac of the store can move it. One Mac runs it at a time." : {
 
     },
     "A machine’s own logs" : {
@@ -773,6 +811,9 @@
     "A new machine's disk has at most %@." : {
 
     },
+    "A new store needs a recovery key. No Mac keeps it: it opens the store’s machines if every Mac is lost." : {
+
+    },
     "A paired Mac" : {
 
     },
@@ -800,6 +841,12 @@
     "A renewal gives Pro to releases dated from the day you pay." : {
 
     },
+    "A roaming machine’s pointer written" : {
+
+    },
+    "A roaming store changed unexpectedly" : {
+
+    },
     "A script" : {
 
     },
@@ -816,6 +863,9 @@
 
     },
     "A small Linux machine agents copy for each task. It shares the Debian download." : {
+
+    },
+    "A store that passed the test" : {
 
     },
     "A system UUID is Windows'; this machine keeps its identity or takes a new one." : {
@@ -837,6 +887,9 @@
 
     },
     "About %@" : {
+
+    },
+    "Access Key ID" : {
 
     },
     "Access Limit" : {
@@ -905,6 +958,12 @@
     "Add Shared Folder" : {
 
     },
+    "Add Store" : {
+
+    },
+    "Add Store…" : {
+
+    },
     "Add a Credential" : {
 
     },
@@ -912,6 +971,9 @@
 
     },
     "Add a Passkey…" : {
+
+    },
+    "Add a Store" : {
 
     },
     "Add a credential" : {
@@ -932,10 +994,19 @@
     "Add a runner pool" : {
 
     },
+    "Add a store in Roaming settings to move machines between your Macs." : {
+
+    },
+    "Add a store in Settings > Roaming first." : {
+
+    },
     "Add a token or password for a service. A machine you grant it to holds only a placeholder." : {
 
     },
     "Add a token or password, which stays in your Keychain" : {
+
+    },
+    "Add an S3 bucket as a store. A machine then moves to any Mac of the store, one Mac at a time." : {
 
     },
     "Add to the PATH" : {
@@ -1212,6 +1283,9 @@
     "Always Allow" : {
 
     },
+    "An S3 bucket that keeps your roaming machines, encrypted." : {
+
+    },
     "An agent" : {
 
     },
@@ -1231,6 +1305,15 @@
 
     },
     "An unidentified program" : {
+
+    },
+    "Another Mac" : {
+
+    },
+    "Another Mac made “%@” meanwhile. Your new key isn’t used." : {
+
+    },
+    "Another Mac of the store chose it, in roster %llu. This Mac has no key of its own, so its machines that don’t roam would open with that one too." : {
 
     },
     "Another OSMates Runs the Service" : {
@@ -1306,7 +1389,25 @@
     "Applying…" : {
 
     },
+    "Approve" : {
+
+    },
     "Approve a Mac for a roaming store" : {
+
+    },
+    "Approve a Mac whose name doesn’t open?" : {
+
+    },
+    "Approve it only if that Mac shows the same two keys." : {
+
+    },
+    "Approve “%@”?" : {
+
+    },
+    "Approve “%@”…" : {
+
+    },
+    "Approve…" : {
 
     },
     "Apps Only" : {
@@ -1331,6 +1432,12 @@
 
     },
     "Ask the machine’s system to shut down" : {
+
+    },
+    "Ask to Join" : {
+
+    },
+    "Ask to join “%@”" : {
 
     },
     "Ask your own coding agent to work on the machine" : {
@@ -1361,6 +1468,9 @@
 
     },
     "Asks again first" : {
+
+    },
+    "Asks to Join: %@" : {
 
     },
     "At %lld%%, the window shows it at half that many points." : {
@@ -1508,6 +1618,12 @@
     "Bring Its Other Disks" : {
 
     },
+    "Bring the machine to this Mac from its store" : {
+
+    },
+    "Bucket" : {
+
+    },
     "Build" : {
 
     },
@@ -1534,18 +1650,6 @@
 
     },
     "Built into the guest agent for macOS" : {
-
-    },
-    "Change checkpoints when a roaming machine shuts down" : {
-
-    },
-    "Checkpoint %llu, received from the machine’s store" : {
-
-    },
-    "Checkpoint %llu, sent to the machine’s store" : {
-
-    },
-    "Checkpoint a roaming machine" : {
 
     },
     "CLI" : {
@@ -1659,6 +1763,9 @@
     "Change backups of machines" : {
 
     },
+    "Change checkpoints when a roaming machine shuts down" : {
+
+    },
     "Change connections later in Settings > Agents. Agents that only run shell commands use the osmates command, which you turn on in Settings > Command Line." : {
 
     },
@@ -1729,13 +1836,22 @@
     "Changing “%@”" : {
 
     },
+    "Check Again" : {
+
+    },
     "Check Now" : {
 
     },
     "Check a file" : {
 
     },
+    "Check again whether “%@” approved this Mac" : {
+
+    },
     "Check each setting. Nothing is created until you click Create." : {
+
+    },
+    "Check for Updates…" : {
 
     },
     "Check for updates automatically" : {
@@ -1775,6 +1891,24 @@
 
     },
     "Checking “%@”…" : {
+
+    },
+    "Checkpoint %llu, received from the machine’s store" : {
+
+    },
+    "Checkpoint %llu, sent to the machine’s store" : {
+
+    },
+    "Checkpoint Now" : {
+
+    },
+    "Checkpoint a roaming machine" : {
+
+    },
+    "Checkpoint when the machine shuts down" : {
+
+    },
+    "Checkpoints from now on open with the new key alone. The old one opens older checkpoints until the store deletes them." : {
 
     },
     "Checksum" : {
@@ -2211,6 +2345,9 @@
     "Create Machines" : {
 
     },
+    "Create My Own…" : {
+
+    },
     "Create Passkey" : {
 
     },
@@ -2218,6 +2355,9 @@
 
     },
     "Create Recovery Key…" : {
+
+    },
+    "Create Store" : {
 
     },
     "Create Your First Machine" : {
@@ -2236,6 +2376,9 @@
       "comment" : "The site, as the guest names it"
     },
     "Create machines" : {
+
+    },
+    "Create “%@”" : {
 
     },
     "Create, clone and run throwaway machines" : {
@@ -2336,6 +2479,9 @@
 
     },
     "Delete a snapshot" : {
+
+    },
+    "Delete its access key at your storage provider first. With it, a removed Mac can still read and delete the store’s objects." : {
 
     },
     "Delete the machine and its snapshots" : {
@@ -2496,6 +2642,9 @@
     "Download" : {
 
     },
+    "Download Ahead" : {
+
+    },
     "Download OSMates again." : {
 
     },
@@ -2506,6 +2655,9 @@
 
     },
     "Download from Microsoft…" : {
+
+    },
+    "Download what a move would, so the move takes less time" : {
 
     },
     "Downloaded" : {
@@ -2521,6 +2673,9 @@
 
     },
     "Downloading" : {
+
+    },
+    "Downloading Ahead" : {
 
     },
     "Downloading the iOS Simulator" : {
@@ -2596,6 +2751,9 @@
     "Each Copy Uses" : {
 
     },
+    "Each Mac of the store shows the same." : {
+
+    },
     "Each app in the machine’s Start menu gets an app in the Applications folder, with its own Dock icon, that opens it in Mac windows of its own. Turning this off removes them." : {
 
     },
@@ -2648,6 +2806,9 @@
         }
       }
     },
+    "Endpoint" : {
+
+    },
     "Engine" : {
 
     },
@@ -2679,6 +2840,9 @@
 
     },
     "Every Hour" : {
+
+    },
+    "Every machine in your stores is on this Mac." : {
 
     },
     "Every machine the trail knows, also deleted ones." : {
@@ -2753,6 +2917,9 @@
     "Finder" : {
 
     },
+    "Fingerprint" : {
+
+    },
     "Finish Moving" : {
 
     },
@@ -2781,6 +2948,9 @@
 
     },
     "Firmware updated" : {
+
+    },
+    "First Checkpoint Not Done" : {
 
     },
     "First Seen" : {
@@ -2818,10 +2988,16 @@
     "For Your Agents" : {
 
     },
+    "For a store this Mac can’t reach" : {
+
+    },
     "For its session" : {
 
     },
     "For one client, which shows it to connect." : {
+
+    },
+    "For providers that put the bucket in the path." : {
 
     },
     "For this session" : {
@@ -3536,6 +3712,12 @@
     "Its browsers are signed out now and get no more notifications. Add it again to sign in." : {
 
     },
+    "Its checkpoint or move isn’t done yet." : {
+
+    },
+    "Its checkpoints leave “%@”, and it stays on this Mac as a machine that doesn’t roam." : {
+
+    },
     "Its clients’ sessions end now, with their hold on machines. A client needs a new token to connect again." : {
 
     },
@@ -3572,10 +3754,19 @@
     "Its disk, its snapshots and its saved password are deleted. You can’t undo this." : {
 
     },
+    "Its disks wait here. Any Mac of the store can move it, and this one can move it back." : {
+
+    },
     "Its drive is empty." : {
 
     },
+    "Its first checkpoint isn’t done." : {
+
+    },
     "Its folder, or one of its disk files." : {
+
+    },
+    "Its key" : {
 
     },
     "Its key is %@. “%@” shows this Mac’s key beside the code." : {
@@ -3588,6 +3779,19 @@
         }
       }
     },
+    "Its last checkpoint is %llu, from %@. Move it here to start it on this Mac." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Its last checkpoint is %1$llu, from %2$@. Move it here to start it on this Mac."
+          }
+        }
+      }
+    },
+    "Its machines can move to any Mac you add to it." : {
+
+    },
     "Its machines show under Remote Macs in the library." : {
 
     },
@@ -3595,6 +3799,9 @@
 
     },
     "Its network is off until OSMates restarts it. Programs in it quit." : {
+
+    },
+    "Its objects stay at the provider, and its other Macs keep using it." : {
 
     },
     "Its passkeys are erased, and sites can’t sign in with them anymore." : {
@@ -3649,6 +3856,9 @@
     "Its spec file keeps no disc: change it while the machine runs." : {
 
     },
+    "Its store holds no pointer for it." : {
+
+    },
     "Its system stopped with an error" : {
 
     },
@@ -3673,6 +3883,18 @@
     "It’s copied and checked before it leaves this disk." : {
 
     },
+    "It’s moving here." : {
+
+    },
+    "It’s on another Mac. Move it here first." : {
+
+    },
+    "It’s on “%@”. Move it here first." : {
+
+    },
+    "It’s parked. Move it here first." : {
+
+    },
     "It’s saved as a snapshot first. Nothing is installed if that fails." : {
 
     },
@@ -3685,7 +3907,22 @@
     "Job" : {
 
     },
+    "Join" : {
+
+    },
     "Join a roaming store" : {
+
+    },
+    "Join with Recovery Key…" : {
+
+    },
+    "Join “%@”" : {
+
+    },
+    "Join “%@” with Its Recovery Key" : {
+
+    },
+    "Join “%@” with its recovery key…" : {
 
     },
     "KVM" : {
@@ -3865,6 +4102,12 @@
 
     },
     "Lets the machine run its own hypervisor, such as WSL2 in Windows or KVM in Linux. Needs a Mac with an M3 chip or later." : {
+
+    },
+    "Letters, digits, -, _, . and / between names." : {
+
+    },
+    "Letters, digits, dots, dashes and underscores, up to 64." : {
 
     },
     "License" : {
@@ -4078,6 +4321,9 @@
     "Machines for my AI agents" : {
 
     },
+    "Machines in your stores that aren’t on this Mac." : {
+
+    },
     "Machines made on that Mac show here." : {
 
     },
@@ -4094,6 +4340,12 @@
 
     },
     "Macs" : {
+
+    },
+    "Macs of a store" : {
+
+    },
+    "Macs of “%@”" : {
 
     },
     "Macs you pair with this one see its machines and answer its questions, on the same network or through your own VPN. Your machines can’t reach it." : {
@@ -4210,13 +4462,13 @@
     "Move" : {
 
     },
-    "Move a machine through a roaming store" : {
-
-    },
-    "Move a roaming machine here" : {
-
-    },
     "Move Here" : {
+
+    },
+    "Move Here…" : {
+
+    },
+    "Move Machines Between Your Macs" : {
 
     },
     "Move OSMates to Applications" : {
@@ -4225,7 +4477,19 @@
     "Move Them to “%@”" : {
 
     },
+    "Move a Machine Here" : {
+
+    },
+    "Move a machine through a roaming store" : {
+
+    },
+    "Move a roaming machine here" : {
+
+    },
     "Move downloaded images" : {
+
+    },
+    "Move it here to start it on this Mac." : {
 
     },
     "Move the machine to another volume" : {
@@ -4248,6 +4512,15 @@
 
     },
     "Move “%@”" : {
+
+    },
+    "Moved to Another Mac" : {
+
+    },
+    "Moved to “%@”" : {
+
+    },
+    "Moving Here" : {
 
     },
     "Moving images" : {
@@ -4358,6 +4631,9 @@
     "New Network…" : {
 
     },
+    "New Recovery Key" : {
+
+    },
     "New Shared Network" : {
 
     },
@@ -4430,6 +4706,9 @@
     "No Machines Running" : {
 
     },
+    "No Machines to Move" : {
+
+    },
     "No Network" : {
 
     },
@@ -4437,6 +4716,9 @@
 
     },
     "No Output" : {
+
+    },
+    "No Pointer in Its Store" : {
 
     },
     "No Problem Found" : {
@@ -4475,6 +4757,9 @@
     "No Step Selected" : {
 
     },
+    "No Stores" : {
+
+    },
     "No Traffic Yet" : {
 
     },
@@ -4501,6 +4786,9 @@
       }
     },
     "No machine can start until you turn it on again here. OSMates doesn’t turn it on by itself." : {
+
+    },
+    "No pointer in “%@”" : {
 
     },
     "No refusals are recorded in the machine’s recent traffic." : {
@@ -4534,6 +4822,9 @@
 
     },
     "Not Found" : {
+
+    },
+    "Not Joined" : {
 
     },
     "Not Now" : {
@@ -4860,6 +5151,9 @@
     "OSMates keeps it in your Keychain, creates your account with it and uses it once to install its guest agent. An IPSW older than macOS 27 runs Setup Assistant instead." : {
 
     },
+    "OSMates keeps it in your Keychain." : {
+
+    },
     "OSMates keeps the password in your Keychain and gives it to Software Update in the machine." : {
 
     },
@@ -4867,6 +5161,9 @@
 
     },
     "OSMates keeps what agents see and do on this machine for 14 days, outside Time Machine: the screenshots they take, the screen after each of their steps, their programs’ output, the machine’s network log and, with video, the display without sound. With Trajectory, also every input the agent sends, its typed and pasted text included, and a tree after each step. OSMates takes screens and video of its own only while an agent holds the machine, never while you have it. Agents can’t read recordings through OSMates; programs that run as you, an agent’s shell included, can." : {
+
+    },
+    "OSMates makes one and shows it once." : {
 
     },
     "OSMates may have sealed some machines to this key already. Keep it, and try again." : {
@@ -4917,6 +5214,12 @@
     "OSMates sees this machine’s traffic only while its network access is limited." : {
 
     },
+    "OSMates sends its first checkpoint, the whole machine, to the store. It stays on this Mac." : {
+
+    },
+    "OSMates sends its last checkpoint to “%@”. Then any Mac of the store can move it, and it doesn’t start here until it comes back." : {
+
+    },
     "OSMates sends reports only if you turn them on." : {
 
     },
@@ -4924,6 +5227,9 @@
 
     },
     "OSMates shows the key once and keeps no copy. Keep it off this Mac, where you keep passwords." : {
+
+    },
+    "OSMates shows the key once and keeps no copy. Keep it off your Macs, where you keep passwords." : {
 
     },
     "OSMates stopped before it closed the recording." : {
@@ -4936,6 +5242,9 @@
 
     },
     "OSMates stopped." : {
+
+    },
+    "OSMates tests its writes before it keeps the store." : {
 
     },
     "OSMates types only on the US layout, so it pastes text there." : {
@@ -4980,7 +5289,26 @@
     "On" : {
 
     },
+    "On %@" : {
+
+    },
+    "On Another Mac" : {
+
+    },
     "On This Mac" : {
+
+    },
+    "On a Mac of the store, approve this Mac. Both show this Mac’s key %@ and the store’s %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "On a Mac of the store, approve this Mac. Both show this Mac’s key %1$@ and the store’s %2$@."
+          }
+        }
+      }
+    },
+    "On a Mac of “%@”, open Settings > Roaming and approve this Mac. Both show the same two keys." : {
 
     },
     "On a computer or phone with internet, sign in to your TablePro Account at %@, then choose Devices > Create offline file. Enter this Mac’s machine ID there, then import the file it makes." : {
@@ -4989,7 +5317,16 @@
     "On a computer or phone with internet, sign in to your TablePro Account, then choose Devices > Create offline file. Enter this Mac’s machine ID there, then import the file it makes." : {
 
     },
+    "On another Mac" : {
+
+    },
+    "On another Mac since %@" : {
+      "comment" : "A roaming machine on a Mac whose name doesn't open here"
+    },
     "On new machines it may only create, clone and run throwaway machines." : {
+
+    },
+    "On that Mac, Settings > Roaming shows both under “%@”." : {
 
     },
     "On the answer disc of new Windows machines" : {
@@ -4998,11 +5335,25 @@
     "On the other Mac, choose Connect to a Mac… in Settings > Remote and pick this Mac." : {
 
     },
+    "On this Mac" : {
+
+    },
     "On this network" : {
 
     },
     "On “%@”" : {
 
+    },
+    "On “%@” since %@" : {
+      "comment" : "A roaming machine on another Mac, and the time of its last checkpoint",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "On “%1$@” since %2$@"
+          }
+        }
+      }
     },
     "Once a day: versions, the Mac’s model and memory, and counts of machines, starts and crashes." : {
 
@@ -5051,6 +5402,9 @@
     },
     "Open App" : {
       "comment" : "A Dock menu's submenu of the apps in the machine, which opens the one chosen"
+    },
+    "Open Date & Time Settings" : {
+
     },
     "Open Desktop & Dock Settings" : {
 
@@ -5184,9 +5538,6 @@
     "Overview" : {
 
     },
-    "Park a roaming machine" : {
-
-    },
     "PATH" : {
 
     },
@@ -5229,6 +5580,27 @@
     "Parameter" : {
 
     },
+    "Park" : {
+
+    },
+    "Park a roaming machine" : {
+
+    },
+    "Park “%@”?" : {
+
+    },
+    "Parked" : {
+
+    },
+    "Parked in “%@”" : {
+
+    },
+    "Parking" : {
+
+    },
+    "Park…" : {
+
+    },
     "Partly for its session" : {
 
     },
@@ -5248,6 +5620,9 @@
 
     },
     "Paste the system UUID Prepare for OSMates printed, or give it a new identity." : {
+
+    },
+    "Path-Style Addresses" : {
 
     },
     "Pause" : {
@@ -5318,6 +5693,9 @@
 
     },
     "Prefetch a roaming machine" : {
+
+    },
+    "Prefix" : {
 
     },
     "Prepare the Old Machine" : {
@@ -5405,6 +5783,9 @@
     "Protocol" : {
 
     },
+    "Provider" : {
+
+    },
     "Public Keys" : {
 
     },
@@ -5421,6 +5802,9 @@
 
     },
     "Put a disc image in the machine’s drive" : {
+
+    },
+    "Put off a roaming store’s recovery key" : {
 
     },
     "QR code of the link" : {
@@ -5552,6 +5936,9 @@
     "Reading the trail’s machines…" : {
 
     },
+    "Reading your stores…" : {
+
+    },
     "Ready for %@" : {
 
     },
@@ -5665,6 +6052,9 @@
     "Remove Shared Folder" : {
 
     },
+    "Remove Store…" : {
+
+    },
     "Remove a Mac from a roaming store" : {
 
     },
@@ -5688,6 +6078,19 @@
     },
     "Remove “%@” from the account?" : {
 
+    },
+    "Remove “%@” from this Mac?" : {
+
+    },
+    "Remove “%@” from “%@”?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Remove “%1$@” from “%2$@”?"
+          }
+        }
+      }
     },
     "Remove “%@”?" : {
 
@@ -5737,6 +6140,12 @@
     "Renewed late" : {
 
     },
+    "Replace" : {
+
+    },
+    "Replace Access Key…" : {
+
+    },
     "Replace Recovery Key" : {
 
     },
@@ -5749,10 +6158,22 @@
     "Replace a roaming store’s recovery key" : {
 
     },
+    "Replace the Access Key of “%@”" : {
+
+    },
+    "Replace the access key of “%@”…" : {
+
+    },
+    "Replace the recovery key of “%@”…" : {
+
+    },
     "Replace the value" : {
 
     },
     "Replace this form with the file’s" : {
+
+    },
+    "Replace “%@”’s Recovery Key" : {
 
     },
     "Report" : {
@@ -5951,6 +6372,27 @@
     "Revoke…" : {
 
     },
+    "Roam" : {
+
+    },
+    "Roam Again" : {
+
+    },
+    "Roam Through…" : {
+
+    },
+    "Roam “%@” Through a Store" : {
+
+    },
+    "Roaming" : {
+
+    },
+    "Roaming Settings…" : {
+
+    },
+    "Roaming could not change" : {
+
+    },
     "Root and administrators in “%@” run osmates-agent host, and so can agents allowed to run programs as an administrator in it. A revert saves “%@” first as its snapshot policy says." : {
       "localizations" : {
         "en" : {
@@ -6010,6 +6452,9 @@
 
     },
     "Runs on %@" : {
+
+    },
+    "S3" : {
 
     },
     "SSH" : {
@@ -6166,6 +6611,9 @@
         }
       }
     },
+    "Sealing the machines to the store’s key" : {
+
+    },
     "Search" : {
 
     },
@@ -6188,6 +6636,9 @@
 
     },
     "Seats in %@" : {
+
+    },
+    "Secret Access Key" : {
 
     },
     "Secure Boot" : {
@@ -6220,6 +6671,9 @@
     "Send Keys" : {
 
     },
+    "Send a last checkpoint and leave the machine for any of the store’s Macs" : {
+
+    },
     "Send crash reports" : {
 
     },
@@ -6230,6 +6684,9 @@
 
     },
     "Send usage statistics" : {
+
+    },
+    "Send what changed to the machine’s store" : {
 
     },
     "Sent" : {
@@ -6290,6 +6747,9 @@
 
     },
     "Settings Can’t Be Read" : {
+
+    },
+    "Several stores can share a bucket under other prefixes." : {
 
     },
     "Share of the machine’s CPU time it did not spend waiting, over the last 5 seconds." : {
@@ -6598,8 +7058,21 @@
     "Some details may be out of date" : {
 
     },
+    "Some machines keep their recovery key" : {
+
+    },
     "Someone at the machine’s screen approves it within 60 seconds" : {
 
+    },
+    "Someone may have changed which Mac has it: its pointer in “%@” doesn’t verify. This Mac takes its newest checkpoint that does, %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Someone may have changed which Mac has it: its pointer in “%1$@” doesn’t verify. This Mac takes its newest checkpoint that does, %2$@."
+          }
+        }
+      }
     },
     "Sort" : {
 
@@ -6629,9 +7102,6 @@
 
     },
     "Start From Disk…" : {
-
-    },
-    "Start roaming a machine" : {
 
     },
     "Start Without Network" : {
@@ -6673,6 +7143,9 @@
     "Start pairing" : {
 
     },
+    "Start roaming a machine" : {
+
+    },
     "Start the machine" : {
 
     },
@@ -6707,6 +7180,9 @@
 
     },
     "Starting macOS for the first time" : {
+
+    },
+    "Starting to Roam" : {
 
     },
     "Starting “%@”…" : {
@@ -6758,6 +7234,18 @@
     "Stop Creating…" : {
 
     },
+    "Stop Roaming" : {
+
+    },
+    "Stop Roaming on This Mac Only" : {
+
+    },
+    "Stop Roaming on This Mac Only…" : {
+
+    },
+    "Stop Roaming…" : {
+
+    },
     "Stop compacting; the disk stays as it was" : {
 
     },
@@ -6782,6 +7270,18 @@
     "Stop roaming a machine" : {
 
     },
+    "Stop roaming “%@” on this Mac only?" : {
+
+    },
+    "Stop roaming “%@”?" : {
+
+    },
+    "Stop sending; the machine doesn’t start until you roam it again or stop roaming" : {
+
+    },
+    "Stop sending; the next checkpoint sends what this one didn’t" : {
+
+    },
     "Stop setting up “%@”?" : {
 
     },
@@ -6794,10 +7294,22 @@
     "Stop waiting to start" : {
 
     },
+    "Stop; the machine stays where it is" : {
+
+    },
     "Stopping" : {
 
     },
+    "Stopping Roaming" : {
+
+    },
     "Storage" : {
+
+    },
+    "Store" : {
+
+    },
+    "Stores" : {
 
     },
     "Suspend" : {
@@ -6851,6 +7363,12 @@
     "Take Control" : {
 
     },
+    "Take Here…" : {
+
+    },
+    "Take Machine" : {
+
+    },
     "Take Snapshot" : {
 
     },
@@ -6890,6 +7408,22 @@
     "Take the workspace’s changes" : {
 
     },
+    "Take “%@” Here?" : {
+
+    },
+    "Take “%@” from another Mac?" : {
+
+    },
+    "Take “%@” from “%@”?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Take “%1$@” from “%2$@”?"
+          }
+        }
+      }
+    },
     "Taken as you opened %@ at %@" : {
       "localizations" : {
         "en" : {
@@ -6910,6 +7444,12 @@
 
     },
     "Taking Snapshot" : {
+
+    },
+    "Taking a Checkpoint" : {
+
+    },
+    "Talking to the store" : {
 
     },
     "Target of “%@”" : {
@@ -6936,13 +7476,25 @@
     "Terms of Service" : {
 
     },
+    "Test Store" : {
+
+    },
     "Test a roaming store" : {
 
     },
     "Test matrix" : {
 
     },
+    "Test “%@”" : {
+
+    },
+    "Testing the key" : {
+
+    },
     "Text" : {
+
+    },
+    "That isn’t a recovery key." : {
 
     },
     "That isn’t the code. ^[%lld try](inflect: true) left." : {
@@ -6958,6 +7510,12 @@
 
     },
     "The Mac Is Asleep" : {
+
+    },
+    "The Mac could not be approved" : {
+
+    },
+    "The Mac could not be removed" : {
 
     },
     "The Mac couldn’t be removed from the account." : {
@@ -7142,6 +7700,9 @@
     "The display language's region, as this Mac's region has no format in Windows." : {
 
     },
+    "The download goes on if you close this." : {
+
+    },
     "The draft failed: %@" : {
 
     },
@@ -7209,6 +7770,9 @@
 
     },
     "The installation stopped, as when the Mac restarts. Resume starts it over." : {
+
+    },
+    "The key the store was made with. This Mac joins without an approval." : {
 
     },
     "The keychain was told not to give this Mac’s key to OSMates. Choose Allow… to be asked again, or make a new key, which every paired Mac pairs with again." : {
@@ -7337,6 +7901,9 @@
     "The memory “%@” saved is left out. Reverting to the snapshot starts it again from its disks." : {
 
     },
+    "The move goes on if you close this." : {
+
+    },
     "The name is what the client calls itself. Allow it only if you just added OSMates as a connector there and its codes go where you expect. It asks you again before it uses a machine." : {
 
     },
@@ -7417,6 +7984,22 @@
 
     },
     "The snapshot’s screen could not be shown" : {
+
+    },
+    "The store keeps “%@”’s checkpoints and pointer. Another Mac of “%@” can still move it, by force, or plainly when a park of it here may have landed, and then two copies run: this one, and that Mac’s from the last checkpoint." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The store keeps “%1$@”’s checkpoints and pointer. Another Mac of “%2$@” can still move it, by force, or plainly when a park of it here may have landed, and then two copies run: this one, and that Mac’s from the last checkpoint."
+          }
+        }
+      }
+    },
+    "The store may have been made with this key. Keep it until you know." : {
+
+    },
+    "The store’s key" : {
 
     },
     "The system volume didn’t grow yet: %@. It tries again at the next start." : {
@@ -7500,10 +8083,16 @@
     "This Mac" : {
 
     },
+    "This Mac can’t read where it is." : {
+
+    },
     "This Mac can’t run virtual machines." : {
 
     },
     "This Mac connects to it at %@" : {
+
+    },
+    "This Mac could not ask to join “%@”" : {
 
     },
     "This Mac couldn’t sign out." : {
@@ -7567,6 +8156,9 @@
         }
       }
     },
+    "This Mac has a store by this name." : {
+
+    },
     "This Mac has no such keyboard layout of Apple's." : {
 
     },
@@ -7598,6 +8190,12 @@
 
     },
     "This Mac signs out, and its place is free for another Mac. It runs OSMates Free until it signs in again, and machines that run keep running." : {
+
+    },
+    "This Mac takes it as of checkpoint %@: what that Mac did since is lost to this copy, and a copy running there goes on until that Mac reads the pointer." : {
+
+    },
+    "This Mac uses “%@”’s recovery key for its machines that don’t roam. A key of its own replaces it." : {
 
     },
     "This Mac waits until %@." : {
@@ -7672,10 +8270,25 @@
     "This Mac’s activation file holds its plan until then. Sign in, or import a newer file, to keep it after that." : {
 
     },
+    "This Mac’s key" : {
+
+    },
     "This Mac’s key is gone from the login keychain. A new key works once every paired Mac pairs again." : {
 
     },
     "This Mac’s license ended on %@. Machines that run keep running, and the settings stay, so renewing turns Pro on again." : {
+
+    },
+    "This Mac’s own access key. Each Mac of the store has its own." : {
+
+    },
+    "This Mac’s own key to the bucket. Delete the old one at your provider once this works." : {
+
+    },
+    "This Mac’s request could not be read" : {
+
+    },
+    "This Mac’s request isn’t in the store. Check Again sends it again." : {
 
     },
     "This Network" : {
@@ -7694,6 +8307,9 @@
 
     },
     "This copy" : {
+
+    },
+    "This copy doesn’t start. Roam Again on the Mac that has the machine makes its pointer again." : {
 
     },
     "This copy has no account sign-in. The official app from osmates.com signs in." : {
@@ -7806,6 +8422,9 @@
 
     },
     "This step recorded no screen, video or output." : {
+
+    },
+    "This store has Macs already. One of them approves this Mac, or you join with the store’s recovery key." : {
 
     },
     "This system cannot show that display." : {
@@ -7999,6 +8618,9 @@
     "Type and click as “%@”, an administrator" : {
 
     },
+    "Type one you kept, such as this Mac’s." : {
+
+    },
     "Type text" : {
 
     },
@@ -8070,6 +8692,9 @@
 
     },
     "Unknown" : {
+
+    },
+    "Unknown Mac" : {
 
     },
     "Unknown build" : {
@@ -8177,9 +8802,6 @@
     "Use 1 to 32 letters, digits, dots, underscores and hyphens, not starting with a hyphen." : {
 
     },
-    "Use a roaming store’s recovery key" : {
-
-    },
     "Use Checksum File" : {
 
     },
@@ -8195,10 +8817,16 @@
     "Use Recovery Key…" : {
 
     },
+    "Use Store’s Key" : {
+
+    },
     "Use a password without a line break." : {
 
     },
     "Use a password without tabs or line breaks." : {
+
+    },
+    "Use a roaming store’s recovery key" : {
 
     },
     "Use a shorter password, of at most %lld bytes." : {
@@ -8247,6 +8875,9 @@
 
     },
     "Use “%@” again" : {
+
+    },
+    "Use “%@”’s recovery key on this Mac?" : {
 
     },
     "Used In" : {
@@ -8348,6 +8979,9 @@
     "Waiting for %@ to unlock the screen" : {
 
     },
+    "Waiting for Approval" : {
+
+    },
     "Waiting for Touch ID or your password" : {
 
     },
@@ -8433,6 +9067,9 @@
     "What agents and you do with machines shows here." : {
 
     },
+    "What another Mac did since is lost to this copy, and a copy running there goes on until that Mac reads the pointer." : {
+
+    },
     "What changes" : {
 
     },
@@ -8472,6 +9109,9 @@
     "What the snapshot’s files take on this Mac, blocks they share with the machine’s disk included." : {
 
     },
+    "What this Mac calls it." : {
+
+    },
     "What you turn off stops at its next call." : {
 
     },
@@ -8484,6 +9124,9 @@
           }
         }
       }
+    },
+    "When a roaming machine shuts down on this Mac, OSMates sends what changed to its store. Another Mac can then take it from there." : {
+
     },
     "When an OSMates program crashes or the app stops responding." : {
 
@@ -8501,6 +9144,9 @@
 
     },
     "When you quit a machine" : {
+
+    },
+    "Where" : {
 
     },
     "Which agents may use “%@”, and what each may do, are in the library’s Permissions." : {
@@ -8636,6 +9282,9 @@
 
     },
     "Working" : {
+
+    },
+    "Working with Its Store" : {
 
     },
     "Workspace changes taken" : {
@@ -8838,6 +9487,12 @@
     "a camera" : {
 
     },
+    "a checkpoint received" : {
+
+    },
+    "a checkpoint sent" : {
+
+    },
     "a credential is granted for the host" : {
 
     },
@@ -8859,6 +9514,9 @@
     "access" : {
 
     },
+    "access key" : {
+
+    },
     "activate" : {
 
     },
@@ -8872,6 +9530,9 @@
 
     },
     "analytics" : {
+
+    },
+    "approve" : {
 
     },
     "as after a power cut" : {
@@ -8952,6 +9613,9 @@
     "brightness" : {
 
     },
+    "bucket" : {
+
+    },
     "by %@" : {
 
     },
@@ -8968,6 +9632,9 @@
 
     },
     "check for updates" : {
+
+    },
+    "checkpoint" : {
 
     },
     "cloud-init applies it at the first start with OSMates’ account and agent, before the desktop is installed. Where both set a value, yours wins." : {
@@ -9173,6 +9840,9 @@
     "its network access changed" : {
 
     },
+    "join" : {
+
+    },
     "keep" : {
 
     },
@@ -9336,6 +10006,9 @@
     "monitors" : {
 
     },
+    "move" : {
+
+    },
     "nested virtualization" : {
 
     },
@@ -9411,6 +10084,9 @@
     "processors" : {
 
     },
+    "provider" : {
+
+    },
     "quit" : {
 
     },
@@ -9426,10 +10102,16 @@
     "recordings" : {
 
     },
+    "recovery key" : {
+
+    },
     "register" : {
 
     },
     "remembered" : {
+
+    },
+    "remove" : {
 
     },
     "rename" : {
@@ -9445,6 +10127,9 @@
 
     },
     "reports" : {
+
+    },
+    "requests" : {
 
     },
     "resize" : {
@@ -9466,6 +10151,21 @@
 
     },
     "revoke" : {
+
+    },
+    "roaming.place.unknown" : {
+      "comment" : "Where a roaming machine is",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Unknown"
+          }
+        }
+      }
+    },
+    "roster" : {
 
     },
     "rules" : {
@@ -9507,6 +10207,9 @@
     "see the screen" : {
 
     },
+    "send" : {
+
+    },
     "sent" : {
 
     },
@@ -9523,6 +10226,9 @@
 
     },
     "shim" : {
+
+    },
+    "shut down" : {
 
     },
     "sign in" : {
@@ -9576,6 +10282,12 @@
       "comment" : "After a creation's step that can't tell how far it is, as started 4 minutes ago"
     },
     "status" : {
+
+    },
+    "stop roaming" : {
+
+    },
+    "store" : {
 
     },
     "studio.local or 100.64.0.2" : {
@@ -9836,6 +10548,9 @@
     "“%@” continued where it was suspended." : {
 
     },
+    "“%@” could not be removed" : {
+
+    },
     "“%@” couldn’t be created." : {
 
     },
@@ -9846,6 +10561,9 @@
 
     },
     "“%@” didn’t answer as the Agent Client Protocol asks." : {
+
+    },
+    "“%@” didn’t pass the test" : {
 
     },
     "“%@” didn’t start: %@" : {
@@ -10059,6 +10777,9 @@
 
     },
     "“%@” opens in the creator once the background service answers." : {
+
+    },
+    "“%@” passed: it refuses a second create of one object, and isn’t public." : {
 
     },
     "“%@” quit on signal %lld." : {

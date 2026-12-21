@@ -104,6 +104,10 @@ final class NoticeNotifications {
     }
 
     func skipped(_ notice: Notice) {
+        // The library tells it instead (ADR-0260 point 23).
+        if case .roamingRollback = notice.subject {
+            library?.rollback = notice
+        }
         #if DEBUG
             NoticeLog.write("skip", id: notice.id.rawValue)
         #endif

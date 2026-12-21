@@ -57,6 +57,10 @@ struct SnapshotInspector: View {
                     // The row's, which the keyboard reaches here: Tab doesn't go into a list's rows.
                     Button(String(localized: "Revert…", bundle: .module)) { revert(details) }
                         .disabled(!model.canRevert)
+                        .help(
+                            model.awayPlace.flatMap(OverviewWords.away)
+                                ?? String(localized: "Return the machine to this snapshot", bundle: .module)
+                        )
                         .accessibilityIdentifier("snapshots.inspector.revert")
                 }
             }

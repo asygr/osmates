@@ -248,6 +248,9 @@
         "offer": {
           "$ref": "#/$defs/RecoveryKeyOffer"
         },
+        "storeKey": {
+          "type": "string"
+        },
         "storeOffer": {
           "$ref": "#/$defs/StoreRecoveryOffer"
         }
@@ -273,6 +276,21 @@
       "required": [
         "build",
         "version"
+      ],
+      "type": "object"
+    },
+    "RoamingServiceStatus": {
+      "properties": {
+        "checkpointsAtShutdown": {
+          "type": "boolean"
+        },
+        "stores": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "checkpointsAtShutdown",
+        "stores"
       ],
       "type": "object"
     },
@@ -318,6 +336,9 @@
         },
         "recoveryKey": {
           "$ref": "#/$defs/RecoveryKeyStatus"
+        },
+        "roaming": {
+          "$ref": "#/$defs/RoamingServiceStatus"
         },
         "runningNetworks": {
           "items": {

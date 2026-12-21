@@ -440,6 +440,7 @@ public enum ServiceErrorSamples {
                 .roaming(.pointerLost(store: "home", machine: "win", mac: "Studio", sequence: 7)),
                 .roaming(.pointerLost(store: "home", machine: "win", mac: nil, sequence: 7)),
                 .roaming(.enableStopped(store: "home", machine: "win")),
+                .roaming(.pointerGone(store: "home", machine: "win")),
                 .roaming(.writeUnresolved(store: "home", machine: "win")),
                 .roaming(.rollbackRefused(store: "home", machine: "win", held: 12, found: 9)),
                 .roaming(.manifestTooNew(store: "home", machine: "win", oldestReader: "0.9.0")),
@@ -717,6 +718,11 @@ public enum RecoveryActionSamples {
         case .goAheadWhileRunning: .goAheadWhileRunning(machine: "win", .snapshot(name: "before", memory: true))
         case .authorize: .authorize(machine: "win", .recoveryKey)
         case .cloneWithTPM: .cloneWithTPM(machine: "win", clone: "win copy", .copy)
+        case .moveHere: .moveHere(machine: "win", force: false)
+        case .roam: .roam(machine: "win", store: "home")
+        case .roamingSettings: .roamingSettings(store: "home")
+        case .openDateAndTime: .openDateAndTime
+        case .checkForUpdates: .checkForUpdates
         }
     }
 
@@ -734,5 +740,7 @@ public enum RecoveryActionSamples {
         .goAheadWhileRunning(machine: "win", .deleteSnapshot("before")),
         .authorize(machine: "win", .newTPM),
         .cloneWithTPM(machine: "win", clone: "win copy", .replace),
+        .moveHere(machine: "win", force: true),
+        .roamingSettings(store: nil),
     ]
 }
