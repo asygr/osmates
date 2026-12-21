@@ -63,9 +63,14 @@ public final class MoveHereModel: Identifiable {
         needsBundle && library.items.contains { $0.name == name }
     }
 
-    // Another Mac has it: the move asks first, and it can download ahead.
+    // Another Mac has it, or its pointer doesn't verify: the move asks first.
     public var isElsewhere: Bool {
-        chosen.map { $0.place == .anotherMac || $0.place == .fork } ?? false
+        chosen.map { $0.place == .anotherMac || $0.place == .fork || $0.unverified != nil } ?? false
+    }
+
+    // A download ahead reads the checkpoint the pointer names, so only one that verifies.
+    public var canDownloadAhead: Bool {
+        chosen.map { $0.place == .anotherMac && $0.unverified == nil } ?? false
     }
 
     // A roam job of the chosen machine runs, started here or elsewhere.

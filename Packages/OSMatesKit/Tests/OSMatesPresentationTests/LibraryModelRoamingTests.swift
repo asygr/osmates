@@ -141,6 +141,64 @@ extension LibraryModelTests {
         running.cancel()
     }
 
+    // A pointer that doesn't verify moves only by force, from a parked copy too, after the question, which names the
+    // newest checkpoint that verifies. osmatesd takes that checkpoint, so the force names no Mac or sequence.
+    @Test func aPointerThatDoesntVerifyMovesByForceAfterTheQuestion() async throws {
+        let roaming = ScriptedRoamingService()
+        var unverified = Self.away(.anotherMac)
+        unverified.mac = nil
+        unverified.macName = nil
+        unverified.unverified = .init(sequence: 3, madeAt: .now)
+        roaming.answer(.status(machine: "r1"), with: .machines([unverified]))
+        let jobs = RoamJobs()
+        let model = roamingModel(roaming, jobs: jobs)
+        let running = try await run(model)
+        var parked = Self.away(.parked)
+        parked.unverified = unverified.unverified
+
+        let asked = Mutex<[UInt64?]>([])
+        let outcome = await model.moveHere(parked, name: nil, volume: nil) { status in
+            asked.withLock { $0.append(status.unverified?.sequence) }
+            return true
+        }
+
+        guard case .moved = outcome else {
+            Issue.record("\(outcome)")
+            return
+        }
+        #expect(asked.withLock { $0 } == [3])
+        let force = RoamingPointer.Force(mac: "", sequence: 0)
+        #expect(jobs.started == [.roam(.moveHere(machine: "r1", name: nil, volume: nil, force: force))])
+        running.cancel()
+    }
+
+    // One this Mac has by the time it is read again, its pointer verified or not, doesn't move, and the sheet lists it
+    // no more: its status offers Roam Again, which keeps its disks here.
+    @Test(arguments: [RoamingMachineStatus.Place.thisMac, .enabling], [true, false])
+    func oneThisMacHasMeanwhileDoesntMove(_ place: RoamingMachineStatus.Place, verifies: Bool) async throws {
+        let roaming = ScriptedRoamingService()
+        roaming.answer(.status(machine: nil), with: .machines([Self.away(.anotherMac)]))
+        let jobs = RoamJobs()
+        let model = roamingModel(roaming, jobs: jobs)
+        let running = try await run(model)
+        let sheet = MoveHereModel(library: model)
+        await sheet.load()
+        sheet.selection = "r1"
+        var here = Self.away(place)
+        here.unverified = verifies ? nil : .init(sequence: 3, madeAt: .now)
+        roaming.answer(.status(machine: "r1"), with: .machines([here]))
+        roaming.answer(.status(machine: nil), with: .machines([here]))
+
+        await sheet.moveHere { _ in
+            Issue.record("no question for a machine this Mac has")
+            return true
+        }
+
+        #expect(jobs.started.isEmpty && !sheet.isDone && sheet.problem == nil)
+        #expect(sheet.machines.isEmpty && sheet.chosen == nil)
+        running.cancel()
+    }
+
     // osmatesd's `onAnotherMac`: another Mac wrote the pointer between the read and the write.
     @Test func aPointerTakenMeanwhileAsksAgainWithItsNewSequence() async throws {
         try await roamingMachine(.parked)
@@ -230,6 +288,25 @@ extension LibraryModelTests {
         sheet.isShown = false
         await sheet.moveHere { _ in true }
         #expect(model.failure?.action == .moveHere && model.failure?.machine == "Windows 11")
+        running.cancel()
+    }
+
+    // One whose pointer doesn't verify is taken, not moved, and downloads nothing ahead, as osmatesd refuses it.
+    @Test func theSheetTakesAMachineWhosePointerDoesntVerify() async throws {
+        let roaming = ScriptedRoamingService()
+        var unverified = Self.away(.parked)
+        unverified.roamingID = "r2"
+        unverified.unverified = .init(sequence: 3, madeAt: .now)
+        roaming.answer(.status(machine: nil), with: .machines([Self.away(.anotherMac), unverified]))
+        let model = roamingModel(roaming, jobs: RoamJobs())
+        let running = try await run(model)
+        let sheet = MoveHereModel(library: model)
+        await sheet.load()
+
+        sheet.selection = "r1"
+        #expect(sheet.isElsewhere && sheet.canDownloadAhead)
+        sheet.selection = "r2"
+        #expect(sheet.isElsewhere && !sheet.canDownloadAhead)
         running.cancel()
     }
 

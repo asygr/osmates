@@ -107,7 +107,8 @@ import Testing
         #expect(OverviewWords.roaming(away, isRunning: false)?.title == "Parked in “home”")
     }
 
-    // The forced move names the Mac, the checkpoint it takes and when it was sent, and an unverified pointer.
+    // The forced move asks as `osmates roam move-here --force` does: the Mac and the checkpoint it takes, or for a pointer
+    // that doesn't verify the newest checkpoint that does, and what the copy here loses.
     @Test func theAlertsSayWhatAParkAndAForcedMoveCost() throws {
         let park = ConfirmationWords.park(machine: "win", store: "home")
         #expect(park.title == "Park “win”?" && park.message.contains("“home”") && park.action == "Park")
@@ -117,11 +118,19 @@ import Testing
         let move = ConfirmationWords.forcedMove(status)
         #expect(move.title == "Take “win” from “Studio”?" && move.action == "Take Machine")
         #expect(move.message.hasPrefix("This Mac takes it as of checkpoint 7, from today"))
+        #expect(move.message.hasSuffix("a copy running there goes on until that Mac reads the pointer."))
         #expect(!move.message.contains("doesn’t verify"))
         status.macName = nil
+        status.mac = "ab12"
+        #expect(ConfirmationWords.forcedMove(status).title == "Take “win” from “ab12”?", "the CLI's device ID")
         status.unverified = .init(sequence: 6, madeAt: .now)
         let unverified = ConfirmationWords.forcedMove(status)
-        #expect(unverified.title == "Take “win” from another Mac?" && unverified.message.contains("doesn’t verify"))
+        #expect(unverified.title == "Take “win” Here?" && unverified.action == "Take Machine")
+        #expect(
+            unverified.message.hasPrefix(
+                "Someone may have changed which Mac has it: its pointer in “home” doesn’t verify. This Mac takes its "
+                    + "newest checkpoint that does, 6, from today"))
+        #expect(unverified.message.hasSuffix("goes on until that Mac reads the pointer."))
         for words in [park, move, unverified] {
             #expect(!(words.title + words.message).contains("—"))
         }

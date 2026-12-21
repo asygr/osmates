@@ -183,7 +183,7 @@ public struct MoveHereSheet: View {
         } else {
             Button(String(localized: "Cancel", bundle: .module), role: .cancel) { dismiss() }
                 .keyboardShortcut(.cancelAction)
-            if model.chosen?.place == .anotherMac {
+            if model.canDownloadAhead {
                 Button(String(localized: "Download Ahead", bundle: .module)) {
                     Task { await model.downloadAhead() }
                 }

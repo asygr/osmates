@@ -622,6 +622,17 @@
     "%lld waiting" : {
       "comment" : "Questions of agents that wait for an answer"
     },
+    "%llu, from %@" : {
+      "comment" : "A checkpoint and its time",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$llu, from %2$@"
+          }
+        }
+      }
+    },
     "(what the guest said is left out)" : {
 
     },
@@ -7053,6 +7064,16 @@
     "Someone at the machine’s screen approves it within 60 seconds" : {
 
     },
+    "Someone may have changed which Mac has it: its pointer in “%@” doesn’t verify. This Mac takes its newest checkpoint that does, %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Someone may have changed which Mac has it: its pointer in “%1$@” doesn’t verify. This Mac takes its newest checkpoint that does, %2$@."
+          }
+        }
+      }
+    },
     "Sort" : {
 
     },
@@ -7385,6 +7406,9 @@
 
     },
     "Take the workspace’s changes" : {
+
+    },
+    "Take “%@” Here?" : {
 
     },
     "Take “%@” from another Mac?" : {
@@ -7978,9 +8002,6 @@
     "The store’s key" : {
 
     },
-    "The store’s pointer doesn’t verify: someone may have changed it. This Mac takes the newest checkpoint it can verify." : {
-
-    },
     "The system volume didn’t grow yet: %@. It tries again at the next start." : {
 
     },
@@ -8171,15 +8192,8 @@
     "This Mac signs out, and its place is free for another Mac. It runs OSMates Free until it signs in again, and machines that run keep running." : {
 
     },
-    "This Mac takes it as of checkpoint %llu, from %@." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "This Mac takes it as of checkpoint %1$llu, from %2$@."
-          }
-        }
-      }
+    "This Mac takes it as of checkpoint %@: what that Mac did since is lost to this copy, and a copy running there goes on until that Mac reads the pointer." : {
+
     },
     "This Mac uses “%@”’s recovery key for its machines that don’t roam. A key of its own replaces it." : {
 
@@ -9053,6 +9067,9 @@
     "What agents and you do with machines shows here." : {
 
     },
+    "What another Mac did since is lost to this copy, and a copy running there goes on until that Mac reads the pointer." : {
+
+    },
     "What changes" : {
 
     },
@@ -9072,9 +9089,6 @@
 
     },
     "What it may do here lasts for its session; Save keeps it for the time chosen." : {
-
-    },
-    "What that Mac did since is lost to this copy. If it runs there, it goes on until that Mac reads the store, and then it’s a copy that no longer starts as the machine." : {
 
     },
     "What the agent may do did not change" : {

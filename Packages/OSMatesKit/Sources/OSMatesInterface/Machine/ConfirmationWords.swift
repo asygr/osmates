@@ -153,38 +153,43 @@ public struct ConfirmationWords: Hashable, Sendable {
             action: String(localized: "Park", bundle: .module))
     }
 
-    // What a forced move here costs: the other Mac's work since its newest checkpoint, and a copy there that goes on
-    // until it reads the store (ADR-0260 point 11).
+    // What a forced move here takes and costs, as `osmates roam move-here --force` asks it: the checkpoint, and the work
+    // since that the copy here loses (ADR-0260 point 11).
     public static func forcedMove(_ status: RoamingMachineStatus) -> ConfirmationWords {
         let machine = status.name
-        let title =
-            if let mac = status.macName {
-                String(localized: "Take “\(machine)” from “\(mac)”?", bundle: .module)
-            } else {
-                String(localized: "Take “\(machine)” from another Mac?", bundle: .module)
-            }
-        var message: [String] = []
-        if let sequence = status.sequence, let at = status.checkpointAt {
-            let when = Formats.moment(at, context: .middleOfSentence)
-            message.append(
-                String(localized: "This Mac takes it as of checkpoint \(sequence), from \(when).", bundle: .module))
+        func checkpoint(_ sequence: UInt64, _ date: Date?) -> String {
+            guard let date else { return "\(sequence)" }
+            let when = Formats.moment(date, context: .middleOfSentence)
+            return String(localized: "\(sequence), from \(when)", bundle: .module, comment: "A checkpoint and its time")
         }
-        message.append(
-            String(
+        let action = String(localized: "Take Machine", bundle: .module)
+        guard let unverified = status.unverified else {
+            let title =
+                (status.macName ?? status.mac).map {
+                    String(localized: "Take “\(machine)” from “\($0)”?", bundle: .module)
+                }
+                ?? String(localized: "Take “\(machine)” from another Mac?", bundle: .module)
+            let taken = checkpoint(status.sequence ?? 0, status.checkpointAt)
+            let message = String(
                 localized: """
-                    What that Mac did since is lost to this copy. If it runs there, it goes on until that Mac reads \
-                    the store, and then it’s a copy that no longer starts as the machine.
-                    """, bundle: .module))
-        if status.unverified != nil {
-            message.append(
-                String(
-                    localized: """
-                        The store’s pointer doesn’t verify: someone may have changed it. This Mac takes the newest \
-                        checkpoint it can verify.
-                        """, bundle: .module))
+                    This Mac takes it as of checkpoint \(taken): what that Mac did since is lost to this copy, and a copy running \
+                    there goes on until that Mac reads the pointer.
+                    """, bundle: .module)
+            return ConfirmationWords(title: title, message: message, action: action)
         }
+        let taken = checkpoint(unverified.sequence, unverified.madeAt)
+        let lost = String(
+            localized: """
+                What another Mac did since is lost to this copy, and a copy running there goes on until that Mac reads \
+                the pointer.
+                """, bundle: .module)
+        let message = String(
+            localized: """
+                Someone may have changed which Mac has it: its pointer in “\(status.store)” doesn’t verify. This Mac \
+                takes its newest checkpoint that does, \(taken).
+                """, bundle: .module)
         return ConfirmationWords(
-            title: title, message: message.joined(separator: " "),
-            action: String(localized: "Take Machine", bundle: .module))
+            title: String(localized: "Take “\(machine)” Here?", bundle: .module), message: message + " " + lost,
+            action: action)
     }
 }

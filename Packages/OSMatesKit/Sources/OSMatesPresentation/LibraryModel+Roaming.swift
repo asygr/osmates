@@ -32,9 +32,11 @@ extension LibraryModel {
         }
     }
 
-    // A parked machine moves at once. One that another Mac has, or took from this copy, is read again first, so that
-    // the question names the pointer as it is; a pointer that changed between that read and the write asks once more,
-    // and a second change is the move's failure. A machine whose roam job runs, from any surface, doesn't move.
+    // A parked machine moves at once. Any other, and one whose pointer didn't verify, is read again first: one that
+    // another Mac has, took from this copy, or whose pointer doesn't verify moves by force after the question, which
+    // names the pointer as it is, and one this Mac has meanwhile doesn't move, its status offering Roam Again. A pointer
+    // that changed between that read and the write asks once more, and a second change is the move's failure. A machine
+    // whose roam job runs, from any surface, doesn't move.
     public func moveHere(
         _ status: RoamingMachineStatus, name: String?, volume: String?, of id: VirtualMachineID? = nil,
         asking: ForcedMoveQuestion
@@ -43,7 +45,7 @@ extension LibraryModel {
         var known = status
         for pass in 0..<2 {
             var force: RoamingPointer.Force?
-            if known.place != .parked {
+            if known.place != .parked || known.unverified != nil {
                 let fresh: RoamingMachineStatus
                 do {
                     guard let read = try await readRoaming(known.roamingID) else { return .stopped }
@@ -52,11 +54,13 @@ extension LibraryModel {
                     return .failed(error)
                 }
                 known = fresh
-                if fresh.place == .anotherMac || fresh.place == .fork {
-                    guard let mac = fresh.mac, let sequence = fresh.sequence, await asking(fresh) else {
-                        return .stopped
-                    }
-                    force = RoamingPointer.Force(mac: mac, sequence: sequence)
+                if fresh.place == .thisMac || fresh.place == .enabling {
+                    await refreshRoaming(now: true)
+                    return .stopped
+                }
+                if let forced = fresh.forced {
+                    guard await asking(fresh) else { return .stopped }
+                    force = forced
                 }
             }
             let request = RoamingRequest.moveHere(machine: known.roamingID, name: name, volume: volume, force: force)
