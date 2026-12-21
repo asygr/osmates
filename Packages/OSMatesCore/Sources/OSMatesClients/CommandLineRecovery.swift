@@ -119,6 +119,7 @@ public enum CommandLineRecovery {
         case .cloneWithTPM(let machine, let clone, let choice):
             "osmates vm clone \(word(machine)) \(word(clone)) --tpm \(choice.rawValue)"
         case .moveHere(let machine, let force): "osmates roam move-here \(word(machine))" + (force ? " --force" : "")
+        case .roam(let machine, let store): "osmates roam enable \(word(machine)) \(word(store))"
         case .roamingSettings(let store): "osmates roam devices list" + (store.map { " --store \(word($0))" } ?? "")
         case .openDateAndTime: "turn on Set time and date automatically in System Settings > General > Date & Time."
         case .checkForUpdates: "choose Check for Updates… in the OSMates menu."

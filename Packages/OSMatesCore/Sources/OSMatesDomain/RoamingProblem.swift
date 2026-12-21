@@ -132,7 +132,8 @@ public enum RoamingProblem: Error, Codable, Hashable, Sendable, CustomStringConv
             Explanation(
                 problem: "\(host: machine)'s first checkpoint to \(host: store) hasn't ended, and it doesn't start "
                     + "until it does.",
-                suggestion: "Enable roaming for it again, which sends what is left, or disable it.", kind: .wrongInput)
+                suggestion: "Enable roaming for it again, which sends what is left, or disable it.",
+                actions: [.roam(machine: machine, store: store)], kind: .wrongInput)
         case .writeUnresolved(let store, let machine):
             Explanation(
                 problem: "A write of \(host: machine)'s pointer to \(host: store) has no answer yet.",

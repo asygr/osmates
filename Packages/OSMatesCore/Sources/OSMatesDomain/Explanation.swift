@@ -143,6 +143,9 @@ public enum RecoveryAction: Codable, Hashable, Sendable {
     // A roaming machine moved to this Mac; `force` takes it from the Mac that has it, as of its newest checkpoint
     // (ADR-0260 points 10 and 11).
     case moveHere(machine: String, force: Bool)
+    // Roaming enabled again for a machine whose disks are here, which makes the pointer its store lost, or ends a first
+    // checkpoint that stopped (ADR-0260 points 6 and 12).
+    case roam(machine: String, store: String)
     // This Mac's stores and their Macs, in Settings > Roaming, or one store's (ADR-0260 point 23).
     case roamingSettings(store: String?)
     // System Settings > General > Date & Time, where the person sets the clock automatically.
@@ -172,8 +175,8 @@ public enum RecoveryAction: Codable, Hashable, Sendable {
         case start, startFromDisk, shutDown, resumeCreation, delete, signIn, setPassword, renewHostKey
         case snapshotWithoutMemory, pushWorkspace, listImages, openPage, openLoginItems, captureScreen
         case changeDiscAnyway, insertDisc, accountSettings, updateFirmwareWithoutAgent, revert
-        case compactDisk, goAheadWhileRunning, authorize, cloneWithTPM, moveHere, roamingSettings, openDateAndTime
-        case checkForUpdates
+        case compactDisk, goAheadWhileRunning, authorize, cloneWithTPM, moveHere, roam, roamingSettings
+        case openDateAndTime, checkForUpdates
     }
 
     public var kind: Kind {
@@ -202,6 +205,7 @@ public enum RecoveryAction: Codable, Hashable, Sendable {
         case .authorize: .authorize
         case .cloneWithTPM: .cloneWithTPM
         case .moveHere: .moveHere
+        case .roam: .roam
         case .roamingSettings: .roamingSettings
         case .openDateAndTime: .openDateAndTime
         case .checkForUpdates: .checkForUpdates
@@ -215,7 +219,7 @@ public enum RecoveryAction: Codable, Hashable, Sendable {
             .pushWorkspace(let name), .resumeCreation(let name, _), .delete(let name), .captureScreen(let name),
             .changeDiscAnyway(let name, _), .insertDisc(let name), .updateFirmwareWithoutAgent(let name),
             .revert(let name, _), .compactDisk(let name), .goAheadWhileRunning(let name, _),
-            .authorize(let name, _), .cloneWithTPM(let name, _, _), .moveHere(let name, _):
+            .authorize(let name, _), .cloneWithTPM(let name, _, _), .moveHere(let name, _), .roam(let name, _):
             name
         case .listImages, .openPage, .openLoginItems, .accountSettings, .roamingSettings, .openDateAndTime,
             .checkForUpdates:
@@ -271,6 +275,7 @@ public enum RecoveryAction: Codable, Hashable, Sendable {
         case .cloneWithTPM(let machine, _, .replace): "clone \(machine) with a new TPM"
         case .moveHere(let machine, false): "move \(machine) to this Mac"
         case .moveHere(let machine, true): "take \(machine) to this Mac from the Mac that has it"
+        case .roam(let machine, let store): "enable roaming for \(machine) through \(store) again"
         case .roamingSettings(nil): "see this Mac's stores and their Macs"
         case .roamingSettings(let store?): "see \(store)'s Macs and the requests to join it"
         case .openDateAndTime: "set this Mac's date and time automatically"

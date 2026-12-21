@@ -315,6 +315,25 @@ extension LibraryModelTests {
         running.cancel()
     }
 
+    // A first checkpoint that stopped offers Roam Again on the Overview, which enables the machine again.
+    @Test func roamAgainEnablesTheMachineAgain() async throws {
+        let stopped = ServiceError.roaming(.enableStopped(store: "home", machine: "dev")).explanation
+        try await roamingMachine(.enabling, problem: stopped)
+        let jobs = RoamJobs()
+        let model = roamingModel(ScriptedRoamingService(), jobs: jobs)
+        let running = try await run(model)
+        let entry = try #require(item(model, "dev"))
+        let facts = MachineOverviewFacts(
+            entry: entry, ssh: MachineOverviewFacts.SSH(command: "ssh dev", hostName: "dev", byName: true))
+        #expect(facts.roamingProblem?.actions == [.roam(machine: "dev", store: "home")])
+
+        _ = await model.perform(.roam(machine: "dev", store: "home"), onMachine: entry.id)
+
+        #expect(jobs.started == [.roam(.enable(machine: "dev", store: "home"))])
+        #expect(model.failure == nil)
+        running.cancel()
+    }
+
     // Not Now hides the offer before osmatesd answers, which it may take minutes to, and the library's alert says why
     // a put-off failed. A newer roster's key is another offer.
     @Test func notNowHidesTheOfferAtOnceAndTheLibrarySaysItsFailure() async throws {

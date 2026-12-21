@@ -140,7 +140,7 @@ public enum MCPRecovery {
         // arguments, so its sentence asks for the same call again.
         case .setPassword, .renewHostKey, .listImages, .openPage, .openLoginItems, .changeDiscAnyway, .insertDisc,
             .accountSettings, .updateFirmwareWithoutAgent, .compactDisk, .goAheadWhileRunning(_, .clone),
-            .goAheadWhileRunning(_, .deleteSnapshot), .authorize, .cloneWithTPM, .moveHere, .roamingSettings,
+            .goAheadWhileRunning(_, .deleteSnapshot), .authorize, .cloneWithTPM, .moveHere, .roam, .roamingSettings,
             .openDateAndTime, .checkForUpdates:
             return ([], [])
         }

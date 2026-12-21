@@ -718,6 +718,7 @@ public enum RecoveryActionSamples {
         case .authorize: .authorize(machine: "win", .recoveryKey)
         case .cloneWithTPM: .cloneWithTPM(machine: "win", clone: "win copy", .copy)
         case .moveHere: .moveHere(machine: "win", force: false)
+        case .roam: .roam(machine: "win", store: "home")
         case .roamingSettings: .roamingSettings(store: "home")
         case .openDateAndTime: .openDateAndTime
         case .checkForUpdates: .checkForUpdates

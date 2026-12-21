@@ -274,6 +274,7 @@ import Testing
                 .delete(name: "win"), .moveHere(machine: "win", force: true),
             ],
             .parked(machine: "win"): [.moveHere(machine: "win", force: false)],
+            .enableStopped(store: "home", machine: "win"): [.roam(machine: "win", store: "home")],
             .rollbackRefused(store: "home", machine: "win", held: 5, found: 3): [.roamingSettings(store: "home")],
             .deviceNotApproved(store: "home"): [.roamingSettings(store: "home")],
             .manifestTooNew(store: "home", machine: "win", oldestReader: "2.0"): [.checkForUpdates],

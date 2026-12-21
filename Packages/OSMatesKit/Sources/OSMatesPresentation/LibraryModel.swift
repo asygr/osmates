@@ -831,6 +831,10 @@ public final class LibraryModel {
             return URL(string: "x-apple.systempreferences:com.apple.Date-Time-Settings.extension")
         case .changeDiscAnyway(_, let change):
             if let item { await changeDisc(change, of: item) }
+        case .roam(_, let store):
+            if let item, let error = await roam(item, through: store) {
+                report(.roam, machine: item.name, error: error)
+            }
         // The view chooses the disc for Insert Disc….
         case .shutDown, .signIn, .setPassword, .snapshotWithoutMemory, .pushWorkspace, .listImages, .openLoginItems,
             .captureScreen, .insertDisc, .accountSettings, .updateFirmwareWithoutAgent, .revert, .compactDisk,
