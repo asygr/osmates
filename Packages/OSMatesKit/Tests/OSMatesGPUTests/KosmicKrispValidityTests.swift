@@ -29,6 +29,48 @@ extension KosmicKrispFeatureTests {
         #expect(loaded == (0..<8).map { UInt32(100 + $0 * 4) })
     }
 
+    // Metal masks the count of an 8 or 16-bit scalar's shift as a 32-bit one's, and NIR takes a mask to the width away.
+    @Test(.enabled(if: KosmicKrispFeatureTests.hasMetal4), arguments: [8, 16])
+    func shiftsSmallIntegersByACountOfTheirWidth(bits: UInt32) throws {
+        var features = VkPhysicalDeviceFeatures()
+        features.shaderInt16 = VK_TRUE
+        let device = try VulkanDevice(VulkanInstance.bundledKosmicKrisp(), features: features, int8: true)
+        let mask: UInt32 = 1 << bits - 1
+        let x = 0xB6D3 & mask
+        let rotations = (0..<32).map { $0 % (bits - 1) + 1 }
+        let (buffer, contents) = try device.hostBuffer(size: 640)
+        for (word, value) in ([x] + rotations).enumerated() {
+            contents.storeBytes(of: value, toByteOffset: word * 4, as: UInt32.self)
+        }
+
+        let (set, setLayout) = try device.storageBufferSet(buffer)
+        let layout = try device.pipelineLayout(setLayout: setLayout)
+        let pipeline = try device.computePipeline(SPIRVModule.shiftsSmallIntegers(bits: bits), layout: layout)
+        try device.submit { commands in
+            try commands.bind(pipeline, at: VK_PIPELINE_BIND_POINT_COMPUTE)
+            try commands.bind(set, layout: layout, at: VK_PIPELINE_BIND_POINT_COMPUTE)
+            try commands.dispatch(groups: 1)
+            try commands.computeWritesVisibleToTheHost()
+        }
+
+        let results = (64..<160).map { contents.load(fromByteOffset: $0 * 4, as: UInt32.self) }
+        #expect(results[0..<32].elementsEqual((0..<32).map { x << ($0 % bits) & mask }))
+        #expect(results[32..<64].elementsEqual((0..<32).map { x >> ($0 % bits) }))
+        #expect(results[64..<96].elementsEqual(rotations.map { (x << $0 | x >> (bits - $0)) & mask }))
+    }
+
+    @Test(.enabled(if: KosmicKrispFeatureTests.hasMetal4)) func refusesInlineAssembly() throws {
+        let device = try VulkanDevice(VulkanInstance.bundledKosmicKrisp())
+        let layout = try device.pipelineLayout()
+
+        #expect(throws: Never.self) {
+            try device.computePipeline(SPIRVModule.doesNothing(withInlineAssembly: false), layout: layout)
+        }
+        #expect(throws: VulkanFailure.self) {
+            try device.computePipeline(SPIRVModule.doesNothing(withInlineAssembly: true), layout: layout)
+        }
+    }
+
     @Test(.enabled(if: KosmicKrispFeatureTests.hasMetal4)) func refusesTheCounterOfABinarySemaphore() throws {
         let device = try VulkanDevice(VulkanInstance.bundledKosmicKrisp())
         var info = VkSemaphoreCreateInfo()
