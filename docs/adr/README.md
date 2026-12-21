@@ -192,7 +192,7 @@ and 0137 to 0140 were never used.
 | 0180 | [Shortcuts, Spotlight and Siri start, stop, suspend and snapshot library machines through the app's App Intents](0180-app-intents-for-library-machines.md) | accepted |
 | 0181 | [The app's Mac programs run with Enhanced Security, memory tagging in soft mode, and pointer authentication where every library has an arm64e slice](0181-enhanced-security-for-mac-programs.md) | accepted |
 | 0182 | [Programs outside OSMates drive it through its command line: agents with `osmates agent call`, the person's tools with `--json` commands](0182-outside-programs-drive-the-command-line.md) | accepted |
-| 0183 | [A change to another project's code is a commit on OSMates' fork of it, and the build takes that commit](0183-third-party-changes-in-forks.md) | accepted |
+| 0183 | [A change to another project's code is a commit on OSMates' fork of it, and the build takes that commit](0183-third-party-changes-in-forks.md) | superseded by ADR-0261 |
 | 0184 | [CI jobs run in throwaway clones: GitHub's runner with a just-in-time configuration in each clone, and GitLab Runner's custom executor on `osmates runner gitlab`](0184-ci-jobs-in-throwaway-clones.md) | accepted |
 | 0185 | [A test matrix runs one script in throwaway clones of several machines at once and writes a JUnit report](0185-test-matrix-with-junit-reports.md) | accepted |
 | 0186 | [A template goes through any OCI registry as an artifact of 32 MiB chunks, and a pull is checked whole before it joins the library](0186-templates-through-oci-registries.md) | accepted |
@@ -268,3 +268,4 @@ and 0137 to 0140 were never used.
 | 0258 | [New Machine asks only what a system needs, beside the list of systems](0258-new-machine-asks-only-what-a-system-needs.md) | accepted |
 | 0259 | [Dialogs are as tall as what they ask, and Agents are plain pages](0259-dialogs-and-agents-pages-are-plain-pages.md) | accepted |
 | 0260 | [A Windows or Linux machine moves between a person's Macs, on one Mac at a time, through their own S3-compatible bucket, and a Windows machine's TPM state is sealed at rest and chosen at each clone](0260-one-machine-on-several-macs.md) | proposed |
+| 0261 | [A change to another project's code is a commit on OSMates' fork of it, stays in the fork, and the build takes that commit](0261-fork-changes-stay-in-forks.md) | accepted |
