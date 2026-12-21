@@ -1,4 +1,5 @@
 import OSMatesApplication
+import OSMatesDomain
 
 // A failure of the XPC transport itself, as opposed to a `ServiceError` reported by the daemon.
 public enum XPCTransportError: Error, Sendable, Equatable {
@@ -15,7 +16,7 @@ extension XPCTransportError: CustomStringConvertible {
         case .connectionFailed(let detail):
             "Cannot connect to osmatesd: \(detail)"
         case .transportFailed(let detail):
-            "The connection to osmatesd ended before it answered (\(detail)), so what was asked may have been done; "
+            "The connection to osmatesd ended before it answered (\(detail.clause)), so what was asked may have been done; "
                 + "check before asking again."
         case .malformedMessage(let detail):
             "Malformed message: \(detail)"

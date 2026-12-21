@@ -383,7 +383,7 @@ public enum CreatorWords {
                     "cloud-init would ignore this file: it is no MIME document and starts with none of #cloud-config, #!, #include and the other types cloud-init reads.",
                 bundle: .module)
         case .userDataCompression(let reason):
-            String(localized: "The gzip file cannot be read: \(reason).", bundle: .module)
+            String(localized: "The gzip file cannot be read: \(reason.clause).", bundle: .module)
         case .userDataNotForSystem:
             String(localized: "User-data is for Linux machines.", bundle: .module)
         case .machineRequired:

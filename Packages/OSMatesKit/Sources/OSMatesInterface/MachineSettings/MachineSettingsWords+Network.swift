@@ -125,15 +125,8 @@ extension MachineSettingsWords {
         case .allowed(let rule):
             String(localized: "“\(rule.description)” is allowed already.", bundle: .module)
         case .refused(let error):
-            String(localized: "OSMates can’t read this destination: \(clause(of: error)).", bundle: .module)
+            String(localized: "OSMates can’t read this destination: \(error.description.clause).", bundle: .module)
         }
-    }
-
-    // The domain's words without their own period, which the sentence ends.
-    private static func clause(of error: EgressRuleError) -> String {
-        var clause = error.description
-        while clause.hasSuffix(".") { clause.removeLast() }
-        return clause
     }
 
     // The Mac's end of a forward, then where it goes in the machine.

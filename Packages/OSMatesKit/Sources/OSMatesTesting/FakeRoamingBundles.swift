@@ -36,6 +36,8 @@ public final class FakeRoamingBundles: RoamingBundles {
         public var isSuspended = false
         public var ranSinceIndex = false
         public var snapshots: [SnapshotOrigin] = []
+        // Each snapshot's identifier, in the same order.
+        public var snapshotIDs: [UUID] = []
         public var libtpmsProfile: String?
         public var savesBeforeReceive = 0
         public var generationIDs = 0
@@ -206,8 +208,10 @@ public final class FakeRoamingBundles: RoamingBundles {
     }
 
     public func checkpoint(_ machine: VirtualMachineID, sequence: UInt64) async throws -> any RoamingCheckpointFiles {
+        let snapshot = UUID()
         let taken = try changing(machine) { machine in
             machine.snapshots.append(.checkpoint(sequence: sequence))
+            machine.snapshotIDs.append(snapshot)
             return machine
         }
         indexes.noteCheckpoint(of: machine, isExact: !taken.isRunning && !taken.isSuspended)
@@ -217,7 +221,7 @@ public final class FakeRoamingBundles: RoamingBundles {
         files[RoamingFileName.configuration] = try settings.encoded()
         let configuration = taken.configuration
         return Checkpoint(
-            owner: self,
+            owner: self, machine: machine, snapshot: snapshot,
             disks: taken.disks.keys.sorted().map { RoamingDiskSize(name: $0, size: taken.disks[$0]?.size ?? 0) },
             bytes: taken.disks, files: files,
             hardware: MachineHardware(
@@ -286,8 +290,20 @@ public final class FakeRoamingBundles: RoamingBundles {
         try state.changing(id, body)
     }
 
+    public func discardCheckpoint(_ snapshot: UUID, of machine: VirtualMachineID) async {
+        _ = try? changing(machine) { machine in
+            guard let index = machine.snapshotIDs.firstIndex(of: snapshot),
+                case .checkpoint = machine.snapshots[index]
+            else { return }
+            machine.snapshots.remove(at: index)
+            machine.snapshotIDs.remove(at: index)
+        }
+    }
+
     final class Checkpoint: RoamingCheckpointFiles {
         let owner: FakeRoamingBundles
+        let machine: VirtualMachineID
+        let snapshot: UUID
         let disks: [RoamingDiskSize]
         let bytes: [String: Disk]
         let files: [String: Data]
@@ -296,10 +312,12 @@ public final class FakeRoamingBundles: RoamingBundles {
         private let closed = Mutex(false)
 
         init(
-            owner: FakeRoamingBundles, disks: [RoamingDiskSize], bytes: [String: Disk], files: [String: Data],
-            hardware: MachineHardware, libtpmsProfile: String?
+            owner: FakeRoamingBundles, machine: VirtualMachineID, snapshot: UUID, disks: [RoamingDiskSize],
+            bytes: [String: Disk], files: [String: Data], hardware: MachineHardware, libtpmsProfile: String?
         ) {
             self.owner = owner
+            self.machine = machine
+            self.snapshot = snapshot
             self.disks = disks
             self.bytes = bytes
             self.files = files
@@ -322,6 +340,11 @@ public final class FakeRoamingBundles: RoamingBundles {
             if first {
                 owner.state.withLock { $0.openCheckpoints -= 1 }
             }
+        }
+
+        func discard() async {
+            await close()
+            await owner.discardCheckpoint(snapshot, of: machine)
         }
     }
 
@@ -398,6 +421,7 @@ public final class FakeRoamingBundles: RoamingBundles {
                     kept[RoamingFileName.configuration] = nil
                     machine.files = kept
                     machine.snapshots.append(.received(sequence: sequence))
+                    machine.snapshotIDs.append(UUID())
                     if saveBefore { machine.savesBeforeReceive += 1 }
                     machine.generationIDs += 1
                     machine.libtpmsProfile = arrival.manifest.libtpmsProfile

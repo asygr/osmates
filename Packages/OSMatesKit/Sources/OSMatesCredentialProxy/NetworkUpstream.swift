@@ -134,7 +134,8 @@ public struct NetworkUpstream: UpstreamConnecting {
         case .posix(.ECONNREFUSED):
             return UpstreamFailure(.connectionRefused, "\(host.name) refused the connection.")
         default:
-            return UpstreamFailure(.destinationUnavailable, "\(host.name) could not be reached: \(error).")
+            return UpstreamFailure(
+                .destinationUnavailable, "\(host.name) could not be reached: \(String(describing: error).clause).")
         }
     }
 

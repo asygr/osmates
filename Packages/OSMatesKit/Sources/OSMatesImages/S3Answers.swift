@@ -1,4 +1,5 @@
 import Foundation
+import OSMatesDomain
 
 // What a PUT with If-None-Match: * did. Every answer but `written` left the store as it was.
 enum S3Create: Hashable, Sendable {
@@ -71,15 +72,15 @@ enum S3Error: Error, Hashable, Sendable, CustomStringConvertible {
         case .refused(let status, let code, let message):
             ["The store answered \(status)", code, message].filter { !$0.isEmpty }.joined(separator: ": ") + "."
         case .unreachable(let reason):
-            "The store can't be reached: \(reason)."
+            "The store can't be reached: \(reason.clause)."
         case .unexpectedAnswer(let status, let reason):
-            "The store's answer, \(status), can't be used: \(reason)."
+            "The store's answer, \(status), can't be used: \(reason.clause)."
         case .withheld(_, let reason):
             "The store's object \(reason)."
         case .insecure(let endpoint):
             "\(endpoint) is plain HTTP away from this Mac."
         case .invalidBucket(let reason):
-            "The bucket can't be used: \(reason)."
+            "The bucket can't be used: \(reason.clause)."
         case .invalidKey(let key):
             "\(key) can't be an object's key."
         }

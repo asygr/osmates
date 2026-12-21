@@ -559,7 +559,7 @@ public enum DisplayResizePending: Codable, Hashable, Sendable, CustomStringConve
     public var description: String {
         switch self {
         case .noDriver(let reason):
-            "no display driver took the size (\(reason)); the guest gets it when its driver starts next."
+            "no display driver took the size (\(reason.clause)); the guest gets it when its driver starts next."
         case .noAgent:
             "the guest agent is not connected; Windows changes its mode once the agent answers, and draws at a new "
                 + "scale from the sign-in after that."

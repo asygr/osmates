@@ -65,31 +65,45 @@ public struct LibraryRoamingBundles: RoamingBundles {
         let (configuration, snapshot) = try await supervisor.takeCheckpoint(of: machine, sequence: sequence) {
             indexes.noteCheckpoint(of: machine, isExact: $0)
         }
-        let opened = try await files.open(snapshot.id, of: machine)
-        var small = opened.files
-        if let state = small[RoamingFileName.tpmState], TPMStateFile.version(of: state) != 2 {
-            await opened.close()
+        let opened: any OpenedRoamingSnapshot
+        do {
+            opened = try await files.open(snapshot.id, of: machine)
+        } catch {
+            await supervisor.discardCheckpoint(snapshot.id, of: machine, interrupted: false)
+            throw error
+        }
+        var checkpoint = Checkpoint(
+            supervisor: supervisor, machine: machine, taken: snapshot, opened: opened, files: opened.files,
+            libtpmsProfile: configuration.hasTPM ? libtpmsProfile : nil)
+        if let state = checkpoint.files[RoamingFileName.tpmState], TPMStateFile.version(of: state) != 2 {
+            await checkpoint.discard()
             throw ServiceError.invalidInput(
                 "\(configuration.name)'s TPM state isn't sealed yet: start it and shut it down once, then try again.")
         }
         do {
-            small[RoamingFileName.configuration] = try configuration.forImage().encoded()
+            checkpoint.files[RoamingFileName.configuration] = try configuration.forImage().encoded()
         } catch {
-            await opened.close()
+            await checkpoint.discard()
             throw ServiceError.storageFailed(String(describing: error))
         }
-        return Checkpoint(
-            opened: opened, files: small, hardware: snapshot.hardware,
-            libtpmsProfile: configuration.hasTPM ? libtpmsProfile : nil)
+        return checkpoint
+    }
+
+    public func discardCheckpoint(_ snapshot: UUID, of machine: VirtualMachineID) async {
+        await supervisor.discardCheckpoint(snapshot, of: machine, interrupted: true)
     }
 
     private struct Checkpoint: RoamingCheckpointFiles {
+        let supervisor: VirtualMachineSupervisor
+        let machine: VirtualMachineID
+        let taken: SnapshotRecord
         let opened: any OpenedRoamingSnapshot
-        let files: [String: Data]
-        let hardware: MachineHardware
+        var files: [String: Data]
         let libtpmsProfile: String?
 
         var disks: [RoamingDiskSize] { opened.disks }
+        var hardware: MachineHardware { taken.hardware }
+        var snapshot: UUID { taken.id }
 
         func read(disk: String, at offset: UInt64, length: Int) async throws -> Data? {
             try await opened.read(disk: disk, at: offset, length: length)
@@ -97,6 +111,11 @@ public struct LibraryRoamingBundles: RoamingBundles {
 
         func close() async {
             await opened.close()
+        }
+
+        func discard() async {
+            await opened.close()
+            await supervisor.discardCheckpoint(taken.id, of: machine, interrupted: false)
         }
     }
 

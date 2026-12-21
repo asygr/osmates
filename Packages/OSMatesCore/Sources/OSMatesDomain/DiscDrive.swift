@@ -146,7 +146,7 @@ public enum DiscRefusal: Error, Codable, Hashable, Sendable {
             "\(name) is on another volume than the machine, and Apple Virtualization reads a disc only from the "
                 + "machine's volume: copy it there first."
         case .missing: "\(name) is not there any more."
-        case .unreadable(let reason): "\(name) cannot be read: \(reason)."
+        case .unreadable(let reason): "\(name) cannot be read: \(reason.clause)."
         case .askingPermission(let folder):
             "macOS is asking whether OSMates may read \(folder): answer it, then insert the disc again."
         case .notAllowed(let folder):

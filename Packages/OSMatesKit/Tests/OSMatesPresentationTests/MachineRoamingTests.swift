@@ -57,6 +57,18 @@ import Testing
         #expect(Self.machine(nil).refusal(of: .moveHere) == .notRoaming && Self.machine(nil).allows(.makeTemplate))
     }
 
+    // The Machine menu has the context menu's roaming items, on where the context menu shows them and off elsewhere
+    // (ADR-0260 point 23).
+    @Test(arguments: away + [.here, .unknown]) func theMachineMenuOffersWhatTheContextMenuShows(_ place: RoamingPlace) {
+        let roaming: [MachineAction] = [.checkpoint, .park, .moveHere]
+        for actions in [Self.machine(place), Self.machine(place, job: true)] {
+            let menu = actions.items(in: .machineMenu).joined().filter { roaming.contains($0.action) }
+            let context = actions.items(in: .libraryContextMenu).joined().filter { roaming.contains($0.action) }
+            #expect(menu.map(\.action) == roaming, "\(place)")
+            #expect(menu.filter(\.isEnabled).map(\.action) == context.map(\.action), "\(place)")
+        }
+    }
+
     // `roam disable`, either way, ends roaming only where the disks are the machine's.
     @Test func onlyTheMachinesOwnDisksStopRoaming() {
         let stopping =

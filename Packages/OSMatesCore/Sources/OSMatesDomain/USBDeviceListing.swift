@@ -92,8 +92,8 @@ public enum USBAvailability: Codable, Hashable, Sendable {
         case .ready: "It takes the devices given to OSMates."
         case .notRunning: "It takes devices while it runs: macOS gives them to a running machine."
         case .notNow(let reason): reason.sentence
-        case .refused(let refusal): "It takes no USB device in this run: \(refusal.reason)."
-        case .unavailable(let reason): "macOS gives OSMates no USB device: \(reason)."
+        case .refused(let refusal): "It takes no USB device in this run: \(refusal.reason.clause)."
+        case .unavailable(let reason): "macOS gives OSMates no USB device: \(reason.clause)."
         case .needsMacOS(let minimum):
             "This Mac doesn't offer \(MacOSFeature.usbPassthrough.spoken ?? ""), which needs macOS "
                 + "\(minimum.shortDescription) or later."

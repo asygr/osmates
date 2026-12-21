@@ -118,7 +118,7 @@ import Testing
                 [.makeTemplate, .newFromTemplate],
                 [.openSettings, .isolate, .showActivity, .showRecordings, .askAgent],
                 [.rename, .showInFinder, .moveToVolume],
-                [.checkpoint, .park],
+                [.checkpoint, .park, .moveHere],
                 [.delete],
             ])
         #expect(

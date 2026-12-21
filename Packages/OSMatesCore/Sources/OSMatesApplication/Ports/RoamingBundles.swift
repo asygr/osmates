@@ -18,6 +18,8 @@ public protocol RoamingBundles: Sendable {
         async throws
     // A snapshot of origin `checkpoint`, taken as a clone of a running machine takes its disks, and opened.
     func checkpoint(_ machine: VirtualMachineID, sequence: UInt64) async throws -> any RoamingCheckpointFiles
+    // The snapshot of a checkpoint that a stop osmatesd didn't live through left unsent, deleted where it is still one.
+    func discardCheckpoint(_ snapshot: UUID, of machine: VirtualMachineID) async
     // A staged snapshot of the machine, a new bundle when `machine` is nil, whose disks are cloned from the seed.
     func receive(_ checkpoint: RoamingArrival, into machine: VirtualMachineID?) async throws -> any RoamingReception
     // The TPM's state and the local key protector deleted, and `roaming` naming no Mac; the disks and the index stay.
@@ -60,9 +62,12 @@ public protocol RoamingCheckpointFiles: Sendable {
     var files: [String: Data] { get }
     var hardware: MachineHardware { get }
     var libtpmsProfile: String? { get }
+    var snapshot: UUID { get }
     // nil where the disk holds a hole, which reads as zeros (SEEK_DATA).
     func read(disk: String, at offset: UInt64, length: Int) async throws -> Data?
     func close() async
+    // Closes and deletes the snapshot: a checkpoint stopped before its pointer sent none (ADR-0260 point 9).
+    func discard() async
 }
 
 public struct RoamingDiskSize: Hashable, Sendable {

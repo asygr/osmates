@@ -578,11 +578,7 @@ extension ServiceError: CustomStringConvertible {
 
     private static func nobodySignedIn(at machine: String?, agentSaid reason: String?) -> HostText {
         guard let reason else { return "Nobody is signed in at \(host: screen(of: machine))." }
-        return "Nobody is signed in at \(host: screen(of: machine)) (the guest agent said \(guest: ending(reason)))."
-    }
-
-    private static func ending(_ text: String) -> String {
-        text.hasSuffix(".") ? String(text.dropLast()) : text
+        return "Nobody is signed in at \(host: screen(of: machine)) (the guest agent said \(guest: reason.clause))."
     }
 
     // A network library machines name is theirs, with its record's settings when it has fixed addresses.
@@ -850,9 +846,9 @@ extension ServiceError: CustomStringConvertible {
         case .machineStopping(let name):
             Self.said("\(name) is stopping.")
         case .machinePaused(let name, let detail, let reason):
-            Self.waits("\(name) is paused: \(Self.ending(detail)).", Self.whilePaused(reason))
+            Self.waits("\(name) is paused: \(detail.clause).", Self.whilePaused(reason))
         case .notPausedByPerson(let name, let reason):
-            Self.said("\(name) cannot resume while \(reason).")
+            Self.said("\(name) cannot resume while \(reason.clause).")
         case .notPaused(let name):
             Self.said("\(name) is not paused.")
         case .networkUnavailable(let machine, let problem):
@@ -905,7 +901,7 @@ extension ServiceError: CustomStringConvertible {
             Self.said("The snapshot could not be taken: \(reason)")
         case .memoryNotSaved(let name, let reason):
             Explanation(
-                problem: "\(name)'s memory cannot be saved: \(Self.ending(reason)).",
+                problem: "\(name)'s memory cannot be saved: \(reason.clause).",
                 suggestion: "A snapshot without memory can be taken.", actions: [.snapshotWithoutMemory(machine: name)])
         case .invalidGuestRequest(let reason):
             Self.said("The request to the guest is invalid: \(reason)")
@@ -967,7 +963,7 @@ extension ServiceError: CustomStringConvertible {
         case .staleElement(let ref, let reason):
             Explanation(
                 problem: "Element \(host: ref) is no longer in the guest's accessibility tree: "
-                    + "\(guest: Self.ending(reason)).",
+                    + "\(guest: reason.clause).",
                 suggestion: "Read the elements again.")
         case .noSuchElementRead(let read):
             Explanation(
@@ -1043,7 +1039,7 @@ extension ServiceError: CustomStringConvertible {
             problem.explanation
         case .invalidEgressRule(let rule, let reason):
             Explanation(
-                problem: "\(rule) is not an egress rule: \(reason).",
+                problem: "\(rule) is not an egress rule: \(reason.clause).",
                 suggestion: "Write it as [tcp |udp ]destination[:ports], as example.com or tcp host:8080.",
                 kind: .wrongInput)
         case .noEgressLog(let machine):
@@ -1089,14 +1085,14 @@ extension ServiceError: CustomStringConvertible {
             Self.nothingToStartFrom(machine, disc: disc, reason: reason)
         case .usbDeviceRefused(let machine, let device, let reason, let remembered):
             Explanation(
-                problem: "\(machine) does not take \(device): \(reason.reason).",
+                problem: "\(machine) does not take \(device): \(reason.reason.clause).",
                 suggestion: remembered
                     ? "It remembers \(device) now: shut it down and start it again, and the device goes in once it "
                         + "runs." : nil,
                 actions: remembered ? [.shutDown(machine: machine)] : [], kind: .wrongInput)
         case .usbDeviceNotAttached(let machine, let device, let reason):
             Explanation(
-                problem: "\(device) did not go into \(machine): \(reason.reason).",
+                problem: "\(device) did not go into \(machine): \(reason.reason.clause).",
                 kind: reason == .inUse || reason == .notReady ? .temporary : .failed)
         case .noSuchUSBDevice(let device, let given):
             Explanation(
@@ -1260,11 +1256,11 @@ extension ServiceError: CustomStringConvertible {
         case .diskBeingGrown(let name, let job):
             Self.waits("\(name)'s disk is growing (job \(job)).", "Wait for it, or cancel it.")
         case .diskLayoutNotGrowable(let name, let reason):
-            Self.said("\(name)'s disk cannot grow: \(reason).")
+            Self.said("\(name)'s disk cannot grow: \(reason.clause).")
         case .diskGrowthNeedsClones(let name, let volume):
             Self.said("\(name)'s disk grows only on a volume that can clone files, and \(volume) cannot.")
         case .installationEnded(let reason):
-            Self.said("osmatesd does not take the installation back: \(reason).")
+            Self.said("osmatesd does not take the installation back: \(reason.clause).")
         case .sshUnavailable(let reason):
             Self.said(reason)
         case .guestAgentSilent(let silence):
@@ -1302,7 +1298,7 @@ extension ServiceError: CustomStringConvertible {
             Self.said("The guest agent could not connect (\(host: failure.rawValue)): \(guest: reason)")
         case .noSuchGuestTunnel(let reason):
             Self.said(
-                "The guest agent no longer holds the tunnel and says \(guest: Self.ending(reason)): it or the guest "
+                "The guest agent no longer holds the tunnel and says \(guest: reason.clause): it or the guest "
                     + "restarted, or its memory was restored.")
         case .sshHostKeyChanged(let name):
             Explanation(
@@ -1312,7 +1308,7 @@ extension ServiceError: CustomStringConvertible {
                 actions: [.renewHostKey(machine: name)])
         case .sshHostKeysUnreadable(let name, let reason):
             Explanation(
-                problem: "The host keys pinned for \(name) cannot be read, so ssh is refused: \(Self.ending(reason)).",
+                problem: "The host keys pinned for \(name) cannot be read, so ssh is refused: \(reason.clause).",
                 suggestion: "Accept the keys its guest reports now as its new host key.",
                 actions: [.renewHostKey(machine: name)])
         case .settingOutOfRange(let reason):
@@ -1352,17 +1348,17 @@ extension ServiceError: CustomStringConvertible {
         case .recoveryRefused(let name, let reason):
             Self.recoveryRefused(name, reason)
         case .cannotSuspend(let name, let reason):
-            Self.said("\(name) cannot be suspended: \(reason).")
+            Self.said("\(name) cannot be suspended: \(reason.clause).")
         case .suspensionUnreadable(let name, let reason):
             Explanation(
-                problem: "\(name) is suspended, but its saved memory cannot be resumed: \(Self.ending(reason)).",
+                problem: "\(name) is suspended, but its saved memory cannot be resumed: \(reason.clause).",
                 suggestion: "Start it from its disk, which discards the saved memory.",
                 actions: [.startFromDisk(machine: name)])
         case .suspensionNotRestored(let name, let engine, let savedOn?, let runningOn?, let reason)
         where savedOn != runningOn:
             Explanation(
                 problem:
-                    "\(name) stays suspended: its saved memory did not load (\(Self.ending(reason))). It was saved "
+                    "\(name) stays suspended: its saved memory did not load (\(reason.clause)). It was saved "
                     + "on macOS \(savedOn), and this Mac now runs \(runningOn); "
                     + (engine == .virtualization
                         ? "Apple Virtualization does not load memory saved before some updates."
@@ -1371,7 +1367,7 @@ extension ServiceError: CustomStringConvertible {
                 actions: [.startFromDisk(machine: name)])
         case .suspensionNotRestored(let name, _, _, _, let reason):
             Explanation(
-                problem: "\(name) stays suspended: its saved memory did not load (\(Self.ending(reason))).",
+                problem: "\(name) stays suspended: its saved memory did not load (\(reason.clause)).",
                 suggestion: "Start it again, or start it from its disk, which discards the saved memory.",
                 actions: [.start(machine: name, withoutNetwork: false, queue: false), .startFromDisk(machine: name)])
         case .hardwareModelUnsupported(let name, let installedOn, let runningOn):
@@ -1398,7 +1394,7 @@ extension ServiceError: CustomStringConvertible {
             Self.waits("\(identity) is another build of OSMates than this program's.")
         case .serviceUnreachable(let reason):
             Explanation(
-                problem: "osmatesd cannot be reached: \(guest: Self.ending(reason)).",
+                problem: "osmatesd cannot be reached: \(guest: reason.clause).",
                 suggestion: "Open OSMates if it is not open, then try again.")
         case .machineInUse(let name, let holder):
             Explanation(
@@ -1407,17 +1403,17 @@ extension ServiceError: CustomStringConvertible {
                 suggestion: "Suspend it or quit its window, then start it.")
         case .auditUnavailable(let reason):
             Self.said(
-                "osmatesd cannot record this in its audit trail (\(reason)), so agents' requests are refused until it "
+                "osmatesd cannot record this in its audit trail (\(reason.clause)), so agents' requests are refused until it "
                     + "can.")
         case .remoteUnavailable(let reason):
-            Self.said("Remote is unavailable: \(reason).")
+            Self.said("Remote is unavailable: \(reason.clause).")
         case .remoteTokenRefused:
             Explanation(
                 problem: "The client's token isn't one made on this Mac, or it was revoked or has expired.",
                 suggestion: "Make a token in Settings > Remote and give it to the client.")
         case .deviceNotAllowed(let reason):
             Explanation(
-                problem: "The other Mac isn't allowed: \(guest: Self.ending(reason)).",
+                problem: "The other Mac isn't allowed: \(guest: reason.clause).",
                 suggestion: "Pair the two Macs again from Settings > Remote on the Mac that has the machines.")
         case .deviceProtocolMismatch(let update):
             Explanation(

@@ -294,7 +294,7 @@ public enum DesktopLayoutError: Error, Hashable, Sendable, CustomStringConvertib
 
     public var description: String {
         switch self {
-        case .invalid(let reason): "The guest agent's display layout was not used: \(reason)."
+        case .invalid(let reason): "The guest agent's display layout was not used: \(reason.clause)."
         }
     }
 }

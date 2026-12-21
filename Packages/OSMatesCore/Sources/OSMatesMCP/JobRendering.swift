@@ -191,7 +191,7 @@ extension VirtualMachineToolbox {
                 "Copied \(record.folder) into \(machine) as its workspace at \(record.guestPath): \(record.files) files, "
                 + "\(record.bytes) bytes."
             if let reason = record.historyLeftOut {
-                text += " Its .git has no history: \(reason)."
+                text += " Its .git has no history: \(reason.clause)."
             }
             if !record.leftOut.isEmpty {
                 text += " Left out: " + record.leftOut.map { "\($0.path) (\($0.reason))" }.joined(separator: ", ") + "."
@@ -373,7 +373,7 @@ extension VirtualMachineToolbox {
         }
         if !report.leftOut.isEmpty {
             lines.append(
-                "Left out: " + listed(report.leftOut) { "\(guest: $0.path) (\(guest: clause($0.reason)))" }
+                "Left out: " + listed(report.leftOut) { "\(guest: $0.path) (\(guest: $0.reason.clause))" }
                     + ".")
         }
         if !report.collisions.isEmpty {

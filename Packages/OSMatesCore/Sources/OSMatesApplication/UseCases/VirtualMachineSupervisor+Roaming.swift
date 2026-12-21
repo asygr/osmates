@@ -86,6 +86,20 @@ extension VirtualMachineSupervisor {
         return (machine, snapshot)
     }
 
+    // A snapshot is a checkpoint only once it is sent (ADR-0079), and a checkpoint that stopped before its pointer goes
+    // on later with a snapshot of its own (ADR-0260 point 9); `interrupted` is one a stop osmatesd didn't live through
+    // left. The trail records it as it does retention's deletes. One that can't be deleted stays.
+    func discardCheckpoint(_ id: UUID, of machineID: VirtualMachineID, interrupted: Bool) async {
+        guard let machine = await library.machine(id: machineID),
+            let snapshot = try? await library.snapshots(of: machine).first(where: { $0.id == id }),
+            case .checkpoint = snapshot.origin,
+            (try? await library.deleteSnapshot(snapshot, of: machine)) != nil
+        else { return }
+        append(.snapshotsChanged, for: machineID, name: machine.name)
+        let audited = AuditMachine(id: machine.id, name: machine.name)
+        audit?.note(.checkpointDiscarded(machine: audited, snapshot: snapshot, interrupted: interrupted))
+    }
+
     // Parked, with its settings and empty disks, after the checks a creation's identity and names get: an identifier a
     // machine or a creation holds, and a name or host name in use, are refused, and a Keychain item a delete left
     // under the identifier goes first (ADR-0260 point 8 step 4).

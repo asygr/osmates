@@ -55,6 +55,9 @@ public enum AuditNote: Hashable, Sendable {
     // A snapshot osmatesd took by itself, and those its retention deleted.
     case snapshot(machine: AuditMachine, snapshot: SnapshotRecord)
     case snapshotsPruned(machine: AuditMachine, snapshots: [SnapshotRecord])
+    // A checkpoint's snapshot that no pointer names, deleted: its send stopped, or, `interrupted`, a stop osmatesd
+    // didn't live through left it (ADR-0260 point 9).
+    case checkpointDiscarded(machine: AuditMachine, snapshot: SnapshotRecord, interrupted: Bool)
     // A daily export osmatesd ran, refused or could not write (ADR-0196).
     case auditExport(AuditExportRun)
     // A roster that only someone with a store's credential could have put there or taken away (ADR-0260 point 7).

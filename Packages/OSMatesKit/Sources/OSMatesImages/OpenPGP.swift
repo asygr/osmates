@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import OSMatesDomain
 import Security
 
 // Vendors' OpenPGP signatures (RFC 9580): version 4 RSA with SHA-256 to SHA-512; anything else is refused.
@@ -376,7 +377,7 @@ enum OpenPGPError: Error, Equatable {
 extension OpenPGPError: CustomStringConvertible {
     var description: String {
         switch self {
-        case .malformed(let what): "The OpenPGP data is malformed: \(what)."
+        case .malformed(let what): "The OpenPGP data is malformed: \(what.clause)."
         case .unsupported(let what): "OpenPGP \(what) is not supported."
         case .unknownSigner: "The checksums are not signed by the vendor's key."
         case .badSignature: "The vendor's signature on the checksums does not verify."

@@ -823,7 +823,7 @@ extension VirtualMachineToolbox {
             case .registered(byGuest: false): return "Rosetta: on; the guest runs x86_64 Linux programs through it."
             case .registered(byGuest: true):
                 return "Rosetta: on; the guest runs x86_64 Linux programs through its own entry for it."
-            case .failed(let reason): return "Rosetta: on, but the guest did not set it up: \(guest: reason)."
+            case .failed(let reason): return "Rosetta: on, but the guest did not set it up: \(guest: reason.clause)."
             }
         }
     }
@@ -1139,7 +1139,7 @@ extension VirtualMachineToolbox {
             line += " at commit \(host: String(commit.prefix(12)))"
         }
         if let reason = workspace.historyLeftOut {
-            line += "; without history: \(host: clause(reason))"
+            line += "; without history: \(host: reason.clause)"
         }
         if let diff = workspace.lastDiff {
             line += HostText(
@@ -1148,7 +1148,7 @@ extension VirtualMachineToolbox {
         }
         if let outstanding = workspace.outstanding {
             line +=
-                ". Kept with its diff not taken, \(guest: clause(outstanding)); take it with `osmates "
+                ". Kept with its diff not taken, \(guest: outstanding.clause); take it with `osmates "
                 + "workspace diff \(host: machine)` or delete the machine"
         }
         return line + "."
@@ -1173,7 +1173,7 @@ extension VirtualMachineToolbox {
         }
         let served = statuses.filter { $0.problem == nil }
         let unseen = statuses.compactMap { status -> HostText? in
-            status.problem.map { "\(host: status.share.name) (\(guest: clause($0)))" }
+            status.problem.map { "\(host: status.share.name) (\(guest: $0.clause))" }
         }
         var line: HostText = "Shares" + (root.map { ", under \(guest: $0) in the guest" } ?? "") + ": "
         line +=
@@ -1186,10 +1186,10 @@ extension VirtualMachineToolbox {
         if let reason = unmounted.first?.unmounted {
             line +=
                 "; the guest has not mounted \(host: unmounted.map(\.share.name).joined(separator: ", ")) ("
-                + HostText(guest: clause(reason)) + ")"
+                + HostText(guest: reason.clause) + ")"
         }
         if let reason = served.lazy.compactMap(\.eventsOff).first {
-            line += "; the Mac's changes no longer reach the guest's watchers (\(guest: clause(reason)))"
+            line += "; the Mac's changes no longer reach the guest's watchers (\(guest: reason.clause))"
         }
         return line + "."
     }
@@ -1389,7 +1389,7 @@ extension VirtualMachineToolbox {
         do {
             return try EgressRule(text)
         } catch {
-            throw ToolError("\(text) is not an egress rule: \(error.description).")
+            throw ToolError("\(text) is not an egress rule: \(error.description.clause).")
         }
     }
 
@@ -1432,7 +1432,7 @@ extension VirtualMachineToolbox {
             if !carry.leftOut.isEmpty {
                 line +=
                     "; left out: "
-                    + carry.leftOut.map { "\(host: $0.part.rawValue) (\(guest: clause($0.reason)))" }
+                    + carry.leftOut.map { "\(host: $0.part.rawValue) (\(guest: $0.reason.clause))" }
                     .joined(separator: ", ")
             }
         }
@@ -1447,23 +1447,18 @@ extension VirtualMachineToolbox {
         case .ready(let user): "ready for \(guest: user)"
         case .waitingForSignIn: "waiting for someone to sign in"
         case .locked(let user): "waiting for \(guest: user) to unlock the screen"
-        case .unavailable(let reason): "not available: \(guest: clause(reason))"
+        case .unavailable(let reason): "not available: \(guest: reason.clause)"
         case .copying(let direction, let fraction):
             HostText(
                 host: "copying to \(direction == .toGuest ? "the guest" : "the Mac")"
                     + (fraction.map { String(format: ", %.0f%%", $0 * 100) } ?? ""))
-        case .failed(let reason): "failed: \(guest: clause(reason))"
+        case .failed(let reason): "failed: \(guest: reason.clause)"
         }
     }
 
     // The state and its detail, which may be a sentence of its own, to end a sentence with.
     public static func state(of status: VirtualMachineStatus) -> String {
-        status.state.rawValue + (status.detail.map { ": \(clause($0))" } ?? "")
-    }
-
-    // A reason is a sentence, and goes inside a longer one here.
-    static func clause(_ reason: String) -> String {
-        reason.hasSuffix(".") ? String(reason.dropLast()) : reason
+        status.state.rawValue + (status.detail.map { ": \($0.clause)" } ?? "")
     }
 
     // A new machine has its template's defaults where the arguments say nothing; `resume` runs a recorded creation

@@ -443,6 +443,15 @@ public actor AuditTrail: AuditRecorder {
                     record: record(
                         .event, by: .osmatesd, machine: machine, op: "snapshotsPruned",
                         detail: ["snapshots": .texts(snapshots.map(\.id.uuidString))])))
+        case .checkpointDiscarded(let machine, let snapshot, let interrupted):
+            submit(
+                Pending(
+                    record: record(
+                        .event, by: .osmatesd, machine: machine, op: "checkpointDiscarded",
+                        detail: [
+                            "snapshot": AuditValue(snapshot.id.uuidString), "name": AuditValue(snapshot.name),
+                            "reason": AuditValue(interrupted ? "osmatesdEnded" : "stopped"),
+                        ])))
         case .auditExport(let run):
             var pending = Pending(
                 record: record(.event, by: .osmatesd, op: "auditExported", detail: AuditDetail.export(run)))

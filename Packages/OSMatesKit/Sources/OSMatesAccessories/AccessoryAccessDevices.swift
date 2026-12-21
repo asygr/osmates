@@ -163,17 +163,15 @@ public final class AccessoryAccessDevices: NSObject, USBAccessories, AAUSBAccess
     static func reason(_ error: any Error) -> String {
         let error = error as NSError
         guard error.domain == AAErrorDomain, let code = AAError.Code(rawValue: error.code) else {
-            let words = error.localizedFailureReason ?? error.localizedDescription
-            return words.hasSuffix(".") ? String(words.dropLast()) : words
+            return (error.localizedFailureReason ?? error.localizedDescription).clause
         }
         switch code {
         case .accessoryListenerAlreadyRegistered: return "another follower has the devices"
         case .accessoryNotAccessible: return "macOS gives the devices to another app now"
         case .invalidAccessoryState: return "macOS has the devices in a state they cannot be followed in"
         default:
-            let words = error.localizedFailureReason ?? error.localizedDescription
             return "macOS's accessory service did not answer: "
-                + (words.hasSuffix(".") ? String(words.dropLast()) : words)
+                + (error.localizedFailureReason ?? error.localizedDescription).clause
         }
     }
 }

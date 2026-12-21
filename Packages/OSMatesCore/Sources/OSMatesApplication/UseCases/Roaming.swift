@@ -49,8 +49,8 @@ public actor Roaming: RoamingService {
     let stateIncoming: AsyncStream<VirtualMachineEvent>.Continuation
     var runStates: [VirtualMachineID: VirtualMachineState] = [:]
     var runReads: [VirtualMachineID: Task<Void, Never>] = [:]
-    // What the status's last read of each machine's pointer found wrong, by roamingID, which the listing shows
-    // (ADR-0260 point 23).
+    // What the status's last read of each machine's pointer found wrong, a pointer gone included, by roamingID, which
+    // the listing shows (ADR-0260 point 23).
     var readProblems: [String: RoamingMachineStatus] = [:]
 
     // `build` names this OSMates build, whose probe runs again once it changes, and `version` is its version, which a

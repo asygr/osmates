@@ -54,7 +54,7 @@ extension VirtualizationError: CustomStringConvertible {
         case .variableStoreUnavailable(let path, let reason):
             "Cannot open or create the EFI variable store at \(path): \(reason)"
         case .secureBootUnavailable(let path, let reason):
-            "The firmware's variable store \(path) did not take Secure Boot: \(reason). With Secure Boot off in its "
+            "The firmware's variable store \(path) did not take Secure Boot: \(reason.clause). With Secure Boot off in its "
                 + "settings, the machine starts without it."
         case .secureBootNeedsMacOS:
             "\(HostMacOS.unavailable(.linuxSecureBootOnVirtualization)) Turn it off in the machine's settings to start it."
@@ -90,7 +90,7 @@ extension VirtualizationError: CustomStringConvertible {
             "macOS could not be installed: \(reason)"
         case .saveRefusedWithShares(let shares, let reason):
             "The machine's memory was not saved while it serves its shares \(shares.joined(separator: ", ")): "
-                + "\(reason.hasSuffix(".") ? String(reason.dropLast()) : reason). Take the shares away in the "
+                + "\(reason.clause). Take the shares away in the "
                 + "machine's settings, or take a snapshot without memory."
         case .sharesUnavailable:
             "The machine's configuration has no share device tagged \(SharedFolder.tag), which the builder gives "
