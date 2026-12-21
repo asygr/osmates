@@ -66,18 +66,16 @@ extension Roaming: RoamingRuns, MachineEventSink {
         let names = try? chains.chain(of: state.rosters, store: state.name).newest.names(
             kid: keys.recipient.kid, key: keys.agreementKey)
         let read = readProblems[roaming.roamingID]
-        // A write with no answer holds the machine's start: osmatesd knows it without a read. One whose request is
-        // still under way has its answer to come.
-        let isWriting = machineRequests[machine.name] != nil || machineRequests[roaming.roamingID] != nil
-        let unresolved =
-            record.unresolved.isEmpty || isWriting
-            ? nil : ServiceError.roaming(.writeUnresolved(store: roaming.store, machine: machine.name)).explanation
+        // A first checkpoint that stopped, or a write with no answer, holds the machine's start: osmatesd knows it
+        // without a read.
+        let standing = RoamingStanding(roaming, record: record, me: keys.deviceID.hexText)
+        let stopped = stopped(standing, record, store: roaming.store, name: machine.name)
         return RoamingMachineStatus(
             store: roaming.store, roamingID: roaming.roamingID, machine: machine.name,
             place: Self.place(roaming, record: record, me: keys), mac: mac,
             macName: mac.flatMap { names?[$0] }, sequence: record.pointer?.sequence,
             checkpointAt: record.pointer?.checkpointAt,
-            problem: read?.problem ?? unresolved,
+            problem: read?.problem ?? stopped,
             unverified: read?.unverified)
     }
 

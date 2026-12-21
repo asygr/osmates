@@ -260,6 +260,22 @@ public struct RoamingMachineStatus: Codable, Hashable, Sendable {
         self.prefetched = prefetched
         self.problem = problem
         self.unverified = unverified
+        // Once every other field is set: the next step follows the place.
+        self.problem = problem.map(withNextStep)
+    }
+
+    // What a person does next where the machine stands, whatever else goes wrong meanwhile (ADR-0260 point 26).
+    public var nextStep: RecoveryAction? {
+        if place == .enabling { return .roam(machine: name, store: store) }
+        return problem?.actions.first { $0.kind == .roam || $0.kind == .moveHere }
+    }
+
+    // A problem with the machine offers its own steps, or else the machine's.
+    public func withNextStep(_ problem: Explanation) -> Explanation {
+        guard problem.actions.isEmpty, let nextStep else { return problem }
+        var stepped = problem
+        stepped.actions = [nextStep]
+        return stepped
     }
 
     // The library's name, else the checkpoint's, else the roamingID.

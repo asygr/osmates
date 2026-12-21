@@ -54,7 +54,7 @@ public enum RoamingRequest: Codable, Hashable, Sendable {
     // names another key.
     case dismissRecoveryOffer(store: String, roster: UInt64)
     // The first checkpoint of a machine of this Mac's library, which then roams with this Mac as its Mac; or, after
-    // `storeDamaged`, its pointer made again.
+    // `pointerGone`, its pointer made again.
     case enable(machine: String, store: String)
     case checkpoint(machine: String)
     case park(machine: String)

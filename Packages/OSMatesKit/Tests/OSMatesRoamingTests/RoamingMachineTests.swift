@@ -162,6 +162,130 @@ import Testing
         #expect(read.problem == nil && read.unverified == nil)
     }
 
+    // This Mac never read a pointer of it that verified: the store's newest checkpoint still names the machine, and
+    // nothing says it's free to move, so it moves by force; on the machine's Mac, enabling it again replaces the
+    // pointer (ADR-0260 points 6, 11 and 23). One whose pointer the store won't give leaves the others listed.
+    @Test func aStatusNamesAMachineWhosePointerItNeverRead() async throws {
+        let (a, b) = (Mac("Studio"), Mac("Air"))
+        let fake = try await Self.store(a, b)
+        Self.linux("box", on: a, chunks: [1])
+        Self.linux("web", on: a, chunks: [2])
+        let box = try await a.enable("box").roamingID
+        let web = try await a.enable("web").roamingID
+        await a.roaming.historiesEnded()
+        fake.put(Data("{}".utf8), at: Self.pointerKey(box))
+        let pointer = Self.pointerKey(web)
+        fake.put(try #require(fake.object(at: pointer)), at: pointer, as: .customerKey)
+
+        let statuses = try await b.status()
+
+        let unverified = try #require(statuses.first { $0.roamingID == box })
+        #expect(unverified.place == .anotherMac && unverified.mac == nil && unverified.storedName == "box")
+        #expect(unverified.unverified?.sequence == 1 && unverified.forced != nil)
+        #expect(unverified.problem?.actions == [.moveHere(machine: box, force: true)])
+        let mine = try #require(try await a.status().first { $0.roamingID == box })
+        #expect(mine.place == .thisMac && mine.problem?.actions == [.roam(machine: "box", store: "home")])
+        let refused = try #require(statuses.first { $0.roamingID == web })
+        #expect(refused.place == .anotherMac && refused.unverified == nil && refused.forced == nil)
+        #expect(refused.problem?.problem.description.contains(RoamingObjectKey.pointer(web)) == true)
+    }
+
+    // A first checkpoint that stopped holds the machine's start: osmatesd says so with no read, but while one is under
+    // way (ADR-0260 point 12).
+    @Test func theKeptStatusSaysAFirstCheckpointStopped() async throws {
+        let scene = try await RoamingStandingTests.Scene(.enableThatNeverSentItsPointer)
+        let machine = try #require(scene.studio.library.machine(scene.id)?.configuration)
+        let stopped = ServiceError.roaming(.enableStopped(store: "home", machine: "box")).explanation
+
+        let kept = try #require(await scene.studio.roaming.kept(machine))
+        #expect(kept.place == .enabling && kept.problem == stopped)
+
+        let sent = CountWatch()
+        let answer = DispatchSemaphore(value: 0)
+        scene.fake.before("PUT", at: RoamingStandingTests.pointerKey) {
+            sent.add()
+            _ = answer.wait(timeout: .now() + 10)
+        }
+        let enabling = Task { try await scene.studio.enable("box") }
+        #expect(await sent.until { $0 == 1 })
+        let during = await scene.studio.roaming.kept(machine)
+        answer.signal()
+        _ = try await enabling.value
+        #expect(during?.place == .enabling && during?.problem == nil)
+    }
+
+    enum Standing: CaseIterable {
+        case enabling, hereWithNoPointer, hereUnverified, awayUnverified
+    }
+
+    enum Unread: CaseIterable {
+        case storeUnavailable, storeRefused, pointerUnavailable, pointerRefused
+
+        func fail(_ fake: FakeS3, at pointer: String) {
+            let unavailable = Array(repeating: FakeS3.Failure.status(503), count: 4)
+            switch self {
+            case .storeUnavailable: fake.failNext(unavailable)
+            case .storeRefused: fake.failNext([.status(403)])
+            case .pointerUnavailable: fake.failNext(unavailable, method: "GET", at: pointer)
+            case .pointerRefused: fake.failNext([.status(403)], method: "GET", at: pointer)
+            }
+        }
+    }
+
+    // Whatever keeps osmatesd from the pointer, the machine keeps its next step: Roam Again until its first checkpoint
+    // ends, else what the last read found (ADR-0260 point 26).
+    @Test(arguments: Standing.allCases, Unread.allCases)
+    func aMachineKeepsItsNextStepWhileItsPointerIsUnread(_ standing: Standing, _ unread: Unread) async throws {
+        let setup: RoamingStandingTests.Setup =
+            switch standing {
+            case .enabling: .enableThatNeverSentItsPointer
+            case .hereWithNoPointer, .hereUnverified: .here
+            case .awayUnverified: .parked
+            }
+        let scene = try await RoamingStandingTests.Scene(setup)
+        let (fake, pointer, mac) = (scene.fake, RoamingStandingTests.pointerKey, scene.studio)
+        switch standing {
+        case .enabling: break
+        case .hereWithNoPointer: fake.delete(at: pointer)
+        case .hereUnverified, .awayUnverified: fake.put(Data("{}".utf8), at: pointer)
+        }
+        let step =
+            standing == .awayUnverified
+            ? RecoveryAction.moveHere(machine: "box", force: true) : .roam(machine: "box", store: "home")
+        let read = try #require(try await mac.status().first?.problem)
+        #expect(read.actions == [step])
+
+        unread.fail(fake, at: pointer)
+        let problem = try #require(try await mac.status().first?.problem)
+
+        #expect(problem.problem != read.problem && problem.actions == [step], "\(problem)")
+        let machine = try #require(mac.library.machine(scene.id)?.configuration)
+        #expect(await mac.roaming.kept(machine)?.problem == problem)
+    }
+
+    // Once its pointer is there again, made here or put back, a store out of reach has no step.
+    @Test(arguments: [true, false]) func aNextStepGoesOnceThePointerIsBack(_ roamsAgain: Bool) async throws {
+        let scene = try await RoamingStandingTests.Scene(.here)
+        let (fake, key) = (scene.fake, RoamingStandingTests.pointerKey)
+        let pointer = try #require(fake.object(at: key))
+        fake.delete(at: key)
+        #expect(try await scene.studio.status().first?.problem?.actions.count == 1)
+        if roamsAgain {
+            _ = try await scene.studio.enable("box")
+        } else {
+            fake.put(pointer, at: key)
+            _ = try await scene.studio.checkpoint("box")
+        }
+        await scene.studio.roaming.historiesEnded()
+        let machine = try #require(scene.studio.library.machine(scene.id)?.configuration)
+        #expect(await scene.studio.roaming.kept(machine)?.problem == nil)
+
+        Unread.storeUnavailable.fail(fake, at: key)
+        let offline = try #require(try await scene.studio.status().first?.problem)
+
+        #expect(offline.actions.isEmpty, "\(offline)")
+    }
+
     @Test func twoMacsRacingAMoveHereLeaveOneWithTheMachine() async throws {
         let a = Mac("Studio")
         let b = Mac("Air")
@@ -275,7 +399,7 @@ import Testing
     }
 
     // ADR-0260 point 12's table: the machines of this Mac that roam through a store with no pointer for them, and the one
-    // whose move here stopped before its bundle was made.
+    // whose move here stopped before its bundle was made. On the machine's Mac, enabling it again makes the pointer.
     @Test func aStatusListsThisMacsMachinesWithoutAPointer() async throws {
         let (a, b) = (Mac("Studio"), Mac("Air"))
         let fake = try await Self.store(a, b)
@@ -287,21 +411,27 @@ import Testing
         fake.delete(at: Self.pointerKey(roamingID))
 
         let here = try #require(try await a.status().first)
-        let gone = RoamingProblem.storeDamaged(store: "home", reason: "box's pointer is gone")
+        let gone = RoamingProblem.pointerGone(store: "home", machine: "box")
         #expect(
             here.place == .thisMac && here.machine == "box" && here.problem == ServiceError.roaming(gone).explanation)
+        #expect(here.problem?.actions == [.roam(machine: "box", store: "home")])
+        let machine = try #require(a.library.machine(id)?.configuration)
+        #expect(await a.roaming.kept(machine)?.problem == here.problem)
         #expect(await Self.problem { try await a.checkpoint("box") } == gone)
         #expect(try await b.status().isEmpty)
 
         fake.put(pointer, at: Self.pointerKey(roamingID))
+        #expect(try await a.status().first?.problem == nil)
         _ = try await a.park("box")
         b.chunks.setAvailable(0)
         fake.failNext(Array(repeating: .status(503), count: 4), method: "GET", at: chunk)
         _ = await Self.problem { try await b.moveHere(roamingID) }
         fake.delete(at: Self.pointerKey(roamingID))
 
-        #expect(try await b.status().map(\.place) == [.moving])
-        #expect(try await a.status().map(\.place) == [.missing])
+        let stopped = try #require(try await b.status().first)
+        #expect(stopped.place == .moving && stopped.storedName == "box" && stopped.problem == nil)
+        let parked = try #require(try await a.status().first)
+        #expect(parked.place == .missing && parked.problem == nil)
         #expect(try await b.moveHere("box").place == .thisMac)
     }
 
@@ -731,22 +861,34 @@ import Testing
         #expect(writing != nil && writing?.problem == nil)
     }
 
-    @Test func aDeletedPointerIsStoreDamagedAndEnableMakesItAgainAboveTheHighest() async throws {
+    // Deleted while the machine's Mac writes it: a park's own write follows its last checkpoint's (ADR-0260 point 6).
+    @Test(arguments: [RoamingPointerWrite.Kind.checkpoint, .park, .enable])
+    func aPointerDeletedDuringAWriteIsGoneAndEnableMakesItAgainAboveTheHighest(_ kind: RoamingPointerWrite.Kind)
+        async throws
+    {
         let a = Mac("Studio")
         let fake = try await Self.store(a)
         Self.linux("box", on: a, chunks: [1])
         let roamingID = try await a.enable("box").roamingID
         _ = try await a.checkpoint("box")
-        fake.before("PUT", at: Self.pointerKey(roamingID)) { fake.delete(at: Self.pointerKey(roamingID)) }
+        await a.roaming.historiesEnded()
+        let key = Self.pointerKey(roamingID)
+        if kind == .park { fake.before("PUT", at: key) {} }
+        if kind == .enable { fake.put(Data("{}".utf8), at: key) }
+        fake.before("PUT", at: key) { fake.delete(at: key) }
 
-        let damaged = await Self.problem { try await a.checkpoint("box") }
-
-        guard case .storeDamaged = damaged else {
-            Issue.record("\(String(describing: damaged))")
-            return
+        let gone = await Self.problem {
+            switch kind {
+            case .park: try await a.park("box")
+            case .enable: try await a.enable("box")
+            default: try await a.checkpoint("box")
+            }
         }
+
+        #expect(gone == .pointerGone(store: "home", machine: "box"))
+        #expect(gone?.explanation.actions == [.roam(machine: "box", store: "home")])
         let again = try await a.enable("box")
-        #expect(again.place == .thisMac && again.sequence == 3)
+        #expect(again.place == .thisMac && again.sequence == (kind == .park ? 4 : 3))
     }
 
     // Deleted, or with something that isn't one in its place. Whoever did it, or a disable that stopped, may have
@@ -995,7 +1137,8 @@ import Testing
     }
 
     // Without the pointer, nothing tells the machine's Mac that the store's objects are its machine's alone: its
-    // disable deletes none of them, and goes on once its enable made the pointer again (ADR-0260 point 6).
+    // disable deletes none of them and offers to enable the machine again, and goes on once that enable made the
+    // pointer again (ADR-0260 point 6).
     @Test func aDisableWithoutThePointerDeletesNothing() async throws {
         let a = Mac("Studio")
         let fake = try await Self.store(a)
@@ -1007,7 +1150,8 @@ import Testing
 
         let refused = await Self.problem { try await a.machine(.disable(machine: "box", local: false)) }
 
-        #expect(refused == .storeDamaged(store: "home", reason: "box's pointer is gone"))
+        #expect(refused == .pointerGone(store: "home", machine: "box"))
+        #expect(refused?.explanation.actions == [.roam(machine: "box", store: "home")])
         #expect(fake.keys.filter { $0.contains("/machines/\(roamingID)/") } == kept)
         _ = try await a.enable("box")
         await a.roaming.historiesEnded()

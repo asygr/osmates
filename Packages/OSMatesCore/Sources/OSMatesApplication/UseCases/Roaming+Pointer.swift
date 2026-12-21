@@ -138,6 +138,7 @@ extension Roaming {
                     context.record.pointer = kept
                 }
                 try keep(context)
+                readProblems[context.roamingID] = nil
             }
             return read
         }
@@ -206,6 +207,7 @@ extension Roaming {
             context.record.forcedWrite = clock.date
         }
         try keep(context)
+        readProblems[context.roamingID] = nil
         if forced {
             forcedWrites[context.roamingID] = clock.now
         }
@@ -283,6 +285,14 @@ extension Roaming {
             case .unverified, .rolledBack: try movedAway(read, in: context)
             }
         }
+    }
+
+    // What became of the pointer that the machine's Mac meant to replace (ADR-0260 point 6).
+    func lost(_ read: PointerRead, in context: MachineContext) throws -> Never {
+        if case .missing = read {
+            throw ServiceError.roaming(.pointerGone(store: context.store, machine: context.name))
+        }
+        try movedAway(read, in: context)
     }
 
     // What a pointer that isn't this Mac's write says to a Mac that held the machine.

@@ -249,9 +249,9 @@ import Testing
                         .wrongInput
                     case .storeRefused(_, let status, let code, _):
                         status == nil || code == "RequestTimeTooSkewed" ? .wrongInput : .failed
-                    case .storeDamaged, .rosterRollback, .rosterMissing, .rosterUnverified, .rosterReplaced,
-                        .rosterReadmits, .rosterTooNew, .objectUnverified, .notARecipient, .keyProtectorTooNew,
-                        .rollbackRefused, .manifestTooNew:
+                    case .storeDamaged, .pointerGone, .rosterRollback, .rosterMissing, .rosterUnverified,
+                        .rosterReplaced, .rosterReadmits, .rosterTooNew, .objectUnverified, .notARecipient,
+                        .keyProtectorTooNew, .rollbackRefused, .manifestTooNew:
                         .failed
                     }
                 #expect(error.explanation.kind == kind, "\(problem)")
@@ -275,6 +275,7 @@ import Testing
             ],
             .parked(machine: "win"): [.moveHere(machine: "win", force: false)],
             .enableStopped(store: "home", machine: "win"): [.roam(machine: "win", store: "home")],
+            .pointerGone(store: "home", machine: "win"): [.roam(machine: "win", store: "home")],
             .rollbackRefused(store: "home", machine: "win", held: 5, found: 3): [.roamingSettings(store: "home")],
             .deviceNotApproved(store: "home"): [.roamingSettings(store: "home")],
             .manifestTooNew(store: "home", machine: "win", oldestReader: "2.0"): [.checkForUpdates],
