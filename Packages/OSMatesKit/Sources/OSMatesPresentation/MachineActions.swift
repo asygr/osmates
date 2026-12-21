@@ -519,7 +519,7 @@ public enum ActionPlacement: String, Hashable, Sendable, CaseIterable {
                     .action(.openSettings), .action(.isolate), .action(.showActivity), .action(.showRecordings),
                     .action(.askAgent)),
                 shown(.action(.rename), .action(.showInFinder), .action(.moveToVolume)),
-                shown(.action(.checkpoint), .action(.park)),
+                shown(.action(.checkpoint), .action(.park), .action(.moveHere)),
                 shown(.action(.delete)),
             ]
         case .menuBarExtra:

@@ -1108,11 +1108,12 @@ date: 2026-12-17
       that stopped also has Stop Roaming… and Stop Roaming on This Mac Only… beside Roam Again, with Machine Settings'
       alerts, since Machine Settings doesn't open for it. Cancel of a first checkpoint says that the machine doesn't
       start until it roams again or stops roaming. A copy whose store holds no pointer for it has no next step.
-    - **The Machine menu:** Checkpoint Now and Park…, which the library's context menu shows too when they apply, with
-      Move Here…. **The File menu:** Move Machine Here…, a sheet of the stores' machines that Move Here… would take,
-      by store, with Download Ahead for one on another Mac whose pointer verifies, a name and a volume for a machine
-      new to this Mac, and the job's progress with Stop. A machine that this Mac has by the time the move reads its
-      pointer again doesn't move, and the sheet lists it no more.
+    - **The Machine menu:** Checkpoint Now and Park…, on for a machine here, and Move Here…, on where `roam move-here`
+      moves it, each off elsewhere; the library's context menu shows each only where it is on. **The File menu:** Move
+      Machine Here…, a sheet of the stores' machines that Move Here… would take, by store, with Download Ahead for one
+      on another Mac whose pointer verifies, a name and a volume for a machine new to this Mac, and the job's progress
+      with Stop. A machine that this Mac has by the time the move reads its pointer again doesn't move, and the sheet
+      lists it no more.
     - **The alerts:** Park… names the store. The forced move's alert asks what `roam move-here --force` does: the Mac,
       by its name or else its device ID, and the checkpoint it takes, with its time, or, for a pointer that doesn't
       verify, the newest checkpoint that does; and the work since that the copy here loses. The rollback's alert says

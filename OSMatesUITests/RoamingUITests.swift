@@ -120,7 +120,7 @@ final class RoamingUITests: UITestCase {
 
         let menu = app.menuBars.menuBarItems["Machine"]
         menu.click()
-        for title in ["Checkpoint Now", "Park…"] {
+        for title in ["Checkpoint Now", "Park…", "Move Here…"] {
             let item = menu.menuItems[title]
             XCTAssertTrue(item.exists, title)
             XCTAssertFalse(item.isEnabled, title)
