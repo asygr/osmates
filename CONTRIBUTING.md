@@ -30,7 +30,7 @@ To build and test the app, you need an Apple silicon Mac with macOS 27, Xcode 27
 ([ADR-0221](docs/adr/0221-current-and-previous-macos.md)), and every suite runs on 27. From the repository root:
 
 ```sh
-brew install autoconf automake libtool meson ninja cmake pkgconf python@3.14 llvm spirv-llvm-translator spirv-tools
+brew install autoconf automake libtool meson ninja cmake pkgconf python@3.14 llvm spirv-llvm-translator spirv-tools bison
 xcodebuild -downloadComponent MetalToolchain
 make check
 ```

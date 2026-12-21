@@ -194,6 +194,8 @@ programs, as library validation takes no library without a team. The revisions a
   `brew install llvm spirv-llvm-translator spirv-tools`. Homebrew keeps LLVM off the `PATH`; the script finds it
   through `brew --prefix llvm`, or `LLVM_CONFIG` names its `llvm-config`. They build the driver's own shaders and stay
   out of the driver.
+- Bison 3.7 or later for Mesa's SPIR-V parser; macOS ships 2.3, which it rejects: `brew install bison`. It is keg-only,
+  so the script puts Homebrew's on the `PATH`.
 - Xcode's Metal Toolchain: `xcodebuild -downloadComponent MetalToolchain`.
 - Up to 30 GB of free disk. The script fetches depot_tools, then ANGLE and its dependencies with gclient, into
   `.build/virgl` and keeps them for the next build, with the caches and state of depot_tools' tools;
