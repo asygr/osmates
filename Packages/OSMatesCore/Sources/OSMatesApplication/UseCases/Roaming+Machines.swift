@@ -684,6 +684,12 @@ extension Roaming {
                 etag: etag, in: &context)
             if let forcedFrom {
                 noteForced("taken from \(forcedFrom.mac) at \(forcedFrom.sequence)", in: &context)
+            } else if let bundle, let index = try await library.index(of: bundle.id),
+                index.manifest == target.digest, index.device == context.me
+            {
+                // Back on the Mac whose index names the checkpoint, the move takes its chunks from the bundle: the next
+                // checkpoint heads every object, so that one a move elsewhere found missing is created again (point 8).
+                context.record.verifiesObjects = true
             }
             return try await arrive(
                 target, vetted: vetted, bundle: bundle, name: name, volume: volume, in: &context, progress)
