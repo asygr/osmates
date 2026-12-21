@@ -27,6 +27,7 @@ struct ActivityTableTimingTests {
             var busy: Double
             var blocked: Double
             var uninterruptible: Double
+            var queued: Double
             var starvedBefore: Double
             var sampledAfter: Double
         }
@@ -36,6 +37,8 @@ struct ActivityTableTimingTests {
             var busy: Double
             var blocked: Double
             var uninterruptible: Double
+            // Summed over the process's threads, not the main thread's alone.
+            var queued: Double
             var own: Double
             var pings: Int
             var sampledEvery: Double
@@ -60,6 +63,7 @@ struct ActivityTableTimingTests {
             var sample: Sample
             var blocked: UInt64
             var uninterruptible: UInt64
+            var queued: UInt64
         }
 
         private let pings = Mutex<[Ping]>([])
@@ -72,6 +76,8 @@ struct ActivityTableTimingTests {
         private let uninterruptible = Atomic<UInt64>(0)
         // Blocked time at the main thread's last answer: the wait under way is what came since.
         private let blockedAtAnswer = Atomic<UInt64>(0)
+        // Nanoseconds the process's threads were ready for a core and had none, read with each sample.
+        private let queued = Atomic<UInt64>(0)
         private let stacks = Mutex<[Stack]>([])
 
         // A wait this long has the main thread's frames read once, which a held step names.
@@ -100,6 +106,7 @@ struct ActivityTableTimingTests {
                 var stacked = 0
                 while running.load(ordering: .relaxed) {
                     var sample = Self.sample(of: main)
+                    queued.store(Self.processQueued(), ordering: .relaxed)
                     // Coalesced timers wake a polling main thread with the probe: 200 µs later it waits again.
                     if !sample.isWaiting {
                         usleep(200)
@@ -141,12 +148,14 @@ struct ActivityTableTimingTests {
                     let index = sent
                     let asked = Mark(
                         sample: sample, blocked: blocked.load(ordering: .relaxed),
-                        uninterruptible: uninterruptible.load(ordering: .relaxed))
+                        uninterruptible: uninterruptible.load(ordering: .relaxed),
+                        queued: queued.load(ordering: .relaxed))
                     let starvedBefore = Double(starved) / 1e9
                     DispatchQueue.main.async {
                         let answer = Mark(
                             sample: Self.sample(of: main), blocked: self.blocked.load(ordering: .relaxed),
-                            uninterruptible: self.uninterruptible.load(ordering: .relaxed))
+                            uninterruptible: self.uninterruptible.load(ordering: .relaxed),
+                            queued: self.queued.load(ordering: .relaxed))
                         self.answered.store(index, ordering: .relaxed)
                         self.blockedAtAnswer.store(answer.blocked, ordering: .relaxed)
                         let from = self.lastAnswer.withLock { previous in
@@ -158,6 +167,7 @@ struct ActivityTableTimingTests {
                             busy: answer.sample.cpu - from.sample.cpu,
                             blocked: Double(answer.blocked - from.blocked) / 1e9,
                             uninterruptible: Double(answer.uninterruptible - from.uninterruptible) / 1e9,
+                            queued: max(0, Double(answer.queued) - Double(from.queued)) / 1e9,
                             starvedBefore: starvedBefore, sampledAfter: sampledAfter)
                         self.pings.withLock { $0.append(ping) }
                     }
@@ -189,7 +199,7 @@ struct ActivityTableTimingTests {
             return Held(
                 late: within.map { $0.answered - $0.waitedFrom }.max() ?? .infinity,
                 busy: within.map(\.busy).max() ?? 0, blocked: within.map(\.blocked).max() ?? 0,
-                uninterruptible: within.map(\.uninterruptible).max() ?? 0,
+                uninterruptible: within.map(\.uninterruptible).max() ?? 0, queued: within.map(\.queued).max() ?? 0,
                 own: within.map(own).max() ?? .infinity, pings: within.count,
                 sampledEvery: within.map(\.sampledAfter).max() ?? .infinity, stacks: symbols)
         }
@@ -284,6 +294,21 @@ struct ActivityTableTimingTests {
             return "\(image) \(String(cString: name)) + \(address - UInt(bitPattern: start))"
         }
 
+        // The process's runnable time includes its threads' time on a core, in Mach time units as its CPU time is.
+        private static func processQueued() -> UInt64 {
+            var info = rusage_info_v4()
+            let result = withUnsafeMutablePointer(to: &info) {
+                $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
+                    proc_pid_rusage(getpid(), RUSAGE_INFO_V4, $0)
+                }
+            }
+            var timebase = mach_timebase_info_data_t()
+            guard result == 0, mach_timebase_info(&timebase) == KERN_SUCCESS else { return 0 }
+            let ran = info.ri_user_time + info.ri_system_time
+            return (info.ri_runnable_time - min(ran, info.ri_runnable_time)) * UInt64(timebase.numer)
+                / UInt64(timebase.denom)
+        }
+
         private static func sample(of thread: thread_act_t) -> Sample {
             let at = now
             var info = thread_basic_info()
@@ -320,7 +345,8 @@ struct ActivityTableTimingTests {
 
     static func words(_ held: MainThreadProbe.Held) -> String {
         "main thread held at most \(ms(held.own)) (busy \(ms(held.busy)), blocked \(ms(held.blocked)), "
-            + "uninterruptible \(ms(held.uninterruptible))), late at most \(ms(held.late)), \(held.pings) pings, "
+            + "uninterruptible \(ms(held.uninterruptible))), process-wide waiting for a core at most \(ms(held.queued)), "
+            + "late at most \(ms(held.late)), \(held.pings) pings, "
             + "sampled every \(ms(held.sampledEvery)) at most, " + load + stacks(held)
     }
 
@@ -745,8 +771,9 @@ struct ActivityTableTimingTests {
         report.append(
             "the library window's sidebar symbol, empty state and search field, the process's first: busy "
                 + "\(Self.ms(firsts.busy)), "
-                + "blocked \(Self.ms(firsts.blocked)), uninterruptible \(Self.ms(firsts.uninterruptible)), late "
-                + "\(Self.ms(firsts.late)), \(Self.load)")
+                + "blocked \(Self.ms(firsts.blocked)), uninterruptible \(Self.ms(firsts.uninterruptible)), "
+                + "process-wide waiting for a core \(Self.ms(firsts.queued)), late \(Self.ms(firsts.late)), "
+                + Self.load)
 
         // The process's first build of these views pages in their code, which a loaded runner's disk answers late.
         let warming = activity()
@@ -779,7 +806,8 @@ struct ActivityTableTimingTests {
         report.append(
             "Activity and Other Machine… opened once over a model of their own, the process's first: busy "
                 + "\(Self.ms(first.busy)), blocked \(Self.ms(first.blocked)), uninterruptible "
-                + "\(Self.ms(first.uninterruptible)), late \(Self.ms(first.late)), \(Self.load)")
+                + "\(Self.ms(first.uninterruptible)), process-wide waiting for a core \(Self.ms(first.queued)), late "
+                + "\(Self.ms(first.late)), \(Self.load)")
 
         func update() {
             draw(measured)
@@ -1002,7 +1030,8 @@ struct ActivityTableTimingTests {
             let held = probe.held(from: start, to: end)
             report.append(
                 "\(name): read as \(Self.ms(held.own)) (busy \(Self.ms(held.busy)), blocked \(Self.ms(held.blocked)), "
-                    + "uninterruptible \(Self.ms(held.uninterruptible))), late at most \(Self.ms(held.late)), "
+                    + "uninterruptible \(Self.ms(held.uninterruptible))), process-wide waiting for a core "
+                    + "\(Self.ms(held.queued)), late at most \(Self.ms(held.late)), "
                     + "\(held.pings) pings, sampled every \(Self.ms(held.sampledEvery)) at most, \(Self.load)"
                     + Self.stacks(held))
             return held
