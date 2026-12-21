@@ -73,9 +73,9 @@ extension ImageError: CustomStringConvertible {
         case .windowsMediaUnread(let reason):
             "The Windows ISO could not be read: \(reason)"
         case .importFailed(let reason):
-            "The machine's reader failed: it \(reason)."
+            "The machine's reader failed: it \(reason.clause)."
         case .childFailed(let name, let reason):
-            "OSMates could not start \(name): \(reason)."
+            "OSMates could not start \(name): \(reason.clause)."
         }
     }
 }

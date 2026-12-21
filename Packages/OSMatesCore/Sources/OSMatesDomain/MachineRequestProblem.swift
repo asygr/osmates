@@ -265,7 +265,7 @@ public struct MachineRequestProblem: Codable, Hashable, Sendable, CustomStringCo
             "cloud-init would ignore this user-data: it is no MIME document, and it starts with none of #cloud-config, "
                 + "#!, #include, #cloud-boothook, ## template: jinja and the other types cloud-init reads."
         case .userDataCompression(let reason):
-            "The gzip file cannot be read: \(reason)."
+            "The gzip file cannot be read: \(reason.clause)."
         case .userDataNotForSystem:
             "User-data is for Linux machines."
         case .unsuitableMedia(let problem):

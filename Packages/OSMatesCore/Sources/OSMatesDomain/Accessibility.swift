@@ -454,8 +454,8 @@ public enum AccessibilityError: Error, Hashable, Sendable, CustomStringConvertib
     // A tree that breaks the protocol is described from what the guest sent (ADR-0102).
     public var text: HostText {
         switch self {
-        case .invalidRequest(let reason): "The request for the guest's elements is invalid: \(host: reason)."
-        case .invalidTree(let reason): "The guest agent sent elements that break the protocol: \(guest: reason)."
+        case .invalidRequest(let reason): "The request for the guest's elements is invalid: \(host: reason.clause)."
+        case .invalidTree(let reason): "The guest agent sent elements that break the protocol: \(guest: reason.clause)."
         }
     }
 

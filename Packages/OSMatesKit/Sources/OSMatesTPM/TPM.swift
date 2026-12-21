@@ -353,14 +353,14 @@ extension TPMError: CustomStringConvertible {
         case .failed(let call, let result):
             "libtpms could not start the TPM (\(call), result 0x\(String(result, radix: 16)))."
         case .damagedState(let file, let reason):
-            "The TPM's state in \(file) is damaged: \(reason). Revert the machine to a snapshot, or give it a new TPM, "
+            "The TPM's state in \(file) is damaged: \(reason.clause). Revert the machine to a snapshot, or give it a new TPM, "
                 + "which loses the keys its system keeps there, such as BitLocker's and Windows Hello's."
         case .damagedVolatileState(let reason):
-            "The TPM's state in the saved memory is damaged: \(reason)."
+            "The TPM's state in the saved memory is damaged: \(reason.clause)."
         case .unreadable(let file, let reason):
             "The TPM's state in \(file) cannot be read: \(reason)"
         case .unsaved(let file, let reason):
-            "The TPM cannot save its state to \(file): \(reason)."
+            "The TPM cannot save its state to \(file): \(reason.clause)."
         }
     }
 }

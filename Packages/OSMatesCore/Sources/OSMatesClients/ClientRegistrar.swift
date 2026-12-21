@@ -1,4 +1,5 @@
 import Foundation
+import OSMatesDomain
 import OSMatesProcess
 
 public struct ClientRegistrar: Sendable {
@@ -212,7 +213,7 @@ public struct ClientRegistrar: Sendable {
         do {
             return try body()
         } catch let error as SyntaxError {
-            throw ClientError.malformedFile(file, "line \(error.line): \(error.reason).")
+            throw ClientError.malformedFile(file, "line \(error.line): \(error.reason.clause).")
         }
     }
 

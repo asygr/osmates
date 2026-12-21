@@ -2309,7 +2309,7 @@ public actor VirtualMachineRunner {
             identity: identity,
             problem:
                 "The guest agent \(identity) could not be updated to the app's \(host: package.description), so it "
-                + "serves no requests: \(guest: reason). Starting the machine again tries again.",
+                + "serves no requests: \(guest: reason.clause). Starting the machine again tries again.",
             failedUpdate: reason, connection: connection)
     }
 

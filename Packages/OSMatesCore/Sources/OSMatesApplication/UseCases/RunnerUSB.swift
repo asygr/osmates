@@ -241,7 +241,8 @@ extension VirtualMachineRunner {
             do {
                 try await withLifecycleTurn { try await machine?.detachUSB(registryID: device.registryID) }
             } catch {
-                throw ServiceError.controlFailed("\(label) did not leave \(machineName): \(Self.usbReason(error)).")
+                throw ServiceError.controlFailed(
+                    "\(label) did not leave \(machineName): \(Self.usbReason(error).clause).")
             }
             usb.attached.remove(device.registryID)
             log("\(label) was detached.")
@@ -283,7 +284,7 @@ extension VirtualMachineRunner {
     }
 
     static func usbStayed(_ label: String, refusal: USBRefusal, error: any Error) -> String {
-        "\(label) stayed in the machine, as its detach failed (\(usbReason(error))): \(refusal.reason). OSMates turned "
+        "\(label) stayed in the machine, as its detach failed (\(usbReason(error).clause)): \(refusal.reason.clause). OSMates turned "
             + "the machine off."
     }
 

@@ -355,10 +355,8 @@ extension VirtualMachineSupervisor: WorkerCoordinator {
             throw ServiceError.installationEnded("\(spec.name)'s creation ended")
         }
         if let failure = creation.failure {
-            // The refusal's text ends the sentence with its own period.
-            let problem = failure.problem.description
-            let reason = problem.hasSuffix(".") ? String(problem.dropLast()) : problem
-            throw ServiceError.installationEnded("\(creation.name)'s creation failed: \(reason)")
+            throw ServiceError.installationEnded(
+                "\(creation.name)'s creation failed: \(failure.problem.description.clause)")
         }
         if let holder, holder != worker {
             throw ServiceError.installationEnded("another worker installs \(creation.name)")

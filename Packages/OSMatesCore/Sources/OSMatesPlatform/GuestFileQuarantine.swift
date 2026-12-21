@@ -1,5 +1,6 @@
 import CoreServices
 import Foundation
+import OSMatesDomain
 import Synchronization
 
 struct GuestFileQuarantine: Sendable {
@@ -39,7 +40,7 @@ struct GuestFileQuarantine: Sendable {
         } catch {
             throw HostFileError.unwritable(
                 destination,
-                "its volume does not take a quarantine (\(Self.reason(error))), so files from a guest are not copied "
+                "its volume does not take a quarantine (\(Self.reason(error).clause)), so files from a guest are not copied "
                     + "there; copy them to a folder on this Mac's disk")
         }
         guard let readBack else {

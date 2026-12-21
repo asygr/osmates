@@ -221,10 +221,10 @@ enum MachineSettingsWords {
         case .atNextStart: growsAtNextStart(system)
         case .waiting(let reason):
             String(
-                localized: "The system volume didn’t grow yet: \(reason). It tries again at the next start.",
+                localized: "The system volume didn’t grow yet: \(reason.clause). It tries again at the next start.",
                 bundle: .module)
         case .failed(let reason):
-            String(localized: "The system volume didn’t grow: \(reason).", bundle: .module)
+            String(localized: "The system volume didn’t grow: \(reason.clause).", bundle: .module)
         }
     }
 
@@ -304,7 +304,7 @@ enum MachineSettingsWords {
         case .pending(.noDriver(let reason)):
             String(
                 localized:
-                    "No display driver took \(size) yet (\(reason)). The machine gets it when its driver starts next.",
+                    "No display driver took \(size) yet (\(reason.clause)). The machine gets it when its driver starts next.",
                 bundle: .module)
         case .pending(.noAgent):
             String(localized: "The machine changes to \(size) once its OSMates agent answers.", bundle: .module)

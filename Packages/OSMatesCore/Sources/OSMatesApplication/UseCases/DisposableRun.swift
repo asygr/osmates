@@ -81,8 +81,9 @@ public struct DisposableRun: Sendable {
             await discard(clone, workspace: cancelled ? .discard : .take, progress: progress, steps: steps)
             guard !cancelled, request.workspace != nil, let diff = error as? WorkspaceDiffFailure else { throw error }
             throw ServiceError.workspaceRefused(
-                "The workspace's diff failed: \(diff.error). \(clone.name) stops taking it once more, and is kept "
-                    + "with its workspace if that fails too, until its diff is taken or it is deleted.")
+                "The workspace's diff failed: \(String(describing: diff.error).clause). \(clone.name) stops taking it "
+                    + "once more, and is kept with its workspace if that fails too, until its diff is taken or it is "
+                    + "deleted.")
         }
     }
 
@@ -296,7 +297,7 @@ public struct DisposableRun: Sendable {
                         "\(source) has no desktop: its guest reports no graphical session.")
                 }
                 throw ServiceError.controlFailed(
-                    "\(clone.name) did not settle for a program on the desktop: \(reason)."
+                    "\(clone.name) did not settle for a program on the desktop: \(reason.clause)."
                         + (silence.map { " \($0)" } ?? ""))
             }
             try await Task.sleep(for: Self.settlePoll)

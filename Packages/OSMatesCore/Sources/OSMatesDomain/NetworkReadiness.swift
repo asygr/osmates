@@ -133,7 +133,7 @@ public struct HostNetworkProblem: Codable, Hashable, Sendable, CustomStringConve
             "The network could not start: vmnet refused \(stepText): \(meaning) (\(status))."
         case .disconnected(let reason):
             "The network could not start: Apple Virtualization disconnected the machine's network as it started: "
-                + "\(reason.hasSuffix(".") ? String(reason.dropLast()) : reason)."
+                + "\(reason.clause)."
         case .socket(let code, let meaning) where step == .readHostAddresses:
             "The network could not start: OSMates could not read this Mac's addresses, which its filter keeps the "
                 + "machine from: \(meaning) (errno \(code))."

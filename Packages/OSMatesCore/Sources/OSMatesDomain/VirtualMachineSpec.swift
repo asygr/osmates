@@ -809,7 +809,7 @@ extension VirtualMachineSpecError: CustomStringConvertible {
         case .noDisplay:
             "A macOS machine needs a display."
         case .invalidProvisioning(let reason):
-            "The guest account cannot be provisioned: \(reason)."
+            "The guest account cannot be provisioned: \(reason.clause)."
         case .invalidConsoleInput(let field):
             "The console input's \(field) is empty or holds a control character."
         case .invalidIdentifier(let id):

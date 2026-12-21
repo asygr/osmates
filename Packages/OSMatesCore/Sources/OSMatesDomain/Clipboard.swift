@@ -616,7 +616,7 @@ extension ClipboardError: CustomStringConvertible {
         case .notAWindowsName(let name):
             "\(name.debugDescription) cannot be a file name in Windows; rename it on the Mac first."
         case .malformed(let reason):
-            "The clipboard's content does not fit the protocol: \(reason)."
+            "The clipboard's content does not fit the protocol: \(reason.clause)."
         }
     }
 }

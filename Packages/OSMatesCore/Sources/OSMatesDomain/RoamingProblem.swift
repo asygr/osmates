@@ -67,7 +67,7 @@ public enum RoamingProblem: Error, Codable, Hashable, Sendable, CustomStringConv
                 actions: [.roamingSettings(store: nil)], kind: .wrongInput)
         case .storeLacksConditionalWrites(let store, let reason):
             Explanation(
-                problem: "\(host: store) doesn't check the conditions of its writes: \(host: reason).",
+                problem: "\(host: store) doesn't check the conditions of its writes: \(host: reason.clause).",
                 suggestion: "Use a provider that documents conditional writes on PutObject. Two Macs could otherwise "
                     + "run one machine at once.",
                 kind: .wrongInput)
@@ -86,14 +86,14 @@ public enum RoamingProblem: Error, Codable, Hashable, Sendable, CustomStringConv
                     + (reason.isEmpty ? "." : ": \(guest: reason)"),
                 suggestion: "Check the store's endpoint, region, bucket and access key.", kind: .failed)
         case .storeRefused(let store, nil, _, let reason):
-            Explanation(problem: "\(host: store) can't be used: \(host: reason).", kind: .wrongInput)
+            Explanation(problem: "\(host: store) can't be used: \(host: reason.clause).", kind: .wrongInput)
         case .storeUnavailable(let store, let reason):
             Explanation(
-                problem: "\(host: store) can't be reached: \(host: reason).",
+                problem: "\(host: store) can't be reached: \(host: reason.clause).",
                 suggestion: "Check the Mac's connection, then try again.", kind: .temporary)
         case .storeDamaged(let store, let reason):
             Explanation(
-                problem: "\(host: store) is damaged: \(host: reason).",
+                problem: "\(host: store) is damaged: \(host: reason.clause).",
                 suggestion: "Someone with the store's credential may have deleted or changed its objects.",
                 kind: .failed)
         case .onAnotherMac(let store, let machine, let mac, let name, let since, _):
@@ -178,7 +178,8 @@ public enum RoamingProblem: Error, Codable, Hashable, Sendable, CustomStringConv
                 suggestion: "A change of the store's Macs on a Mac that holds it puts it back.", kind: .failed)
         case .rosterUnverified(let store, let number, let reason):
             Explanation(
-                problem: "Roster \(number) of \(host: store) doesn't verify: \(guest: reason). Only someone with the "
+                problem:
+                    "Roster \(number) of \(host: store) doesn't verify: \(guest: reason.clause). Only someone with the "
                     + "store's credential could have put it there.",
                 suggestion: "A change of the store's Macs on one of its Macs takes its place.", kind: .failed)
         case .rosterReplaced(let store, let number):

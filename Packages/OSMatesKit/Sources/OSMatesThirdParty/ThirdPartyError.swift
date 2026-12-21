@@ -1,4 +1,5 @@
 import Foundation
+import OSMatesDomain
 
 public enum ThirdPartyError: Error, Equatable, CustomStringConvertible {
     case invalidManifest(String, String)
@@ -21,7 +22,7 @@ public enum ThirdPartyError: Error, Equatable, CustomStringConvertible {
         case .unknownUsage(let component, let usage):
             "ThirdParty/\(component)/component.json names an unknown usage, \(usage)."
         case .malformedLicense(let expression, let reason):
-            "'\(expression)' is not an SPDX license expression: \(reason)."
+            "'\(expression)' is not an SPDX license expression: \(reason.clause)."
         case .missingLicenseFile(let crate):
             "The crate \(crate) has no license file beside its Cargo.toml."
         case .licenseOutsidePolicy(let package, let expression, let relationship):

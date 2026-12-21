@@ -182,8 +182,7 @@ public struct TrajectoryBatch: Sendable {
         switch deleted {
         case .success: return true
         case .failure(let error):
-            let said = ServiceError.text(of: error).description
-            let reason = said.hasSuffix(".") ? String(said.dropLast()) : said
+            let reason = ServiceError.text(of: error).description.clause
             problems.append(
                 "\(clone) could not be deleted: \(reason). osmatesd deletes it once this run ends, as its owner.")
             return false

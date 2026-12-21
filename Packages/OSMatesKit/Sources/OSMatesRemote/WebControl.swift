@@ -69,7 +69,7 @@ extension WebEndpoint {
         switch underWay.admit(work) {
         case .runs: break
         case .answeredWithTheOneUnderWay: return Self.error(409, "This Mac is still doing that.")
-        case .refused(let reason): return Self.error(409, "This Mac didn't take it: \(reason).")
+        case .refused(let reason): return Self.error(409, "This Mac didn't take it: \(reason.clause).")
         }
         defer { underWay.end(work) }
         do {

@@ -563,7 +563,7 @@ public enum ImageTransferProblem: Error, Codable, Hashable, Sendable, CustomStri
                 kind: status >= 500 ? .temporary : .failed)
         case .unreachable(let registry, let reason):
             Explanation(
-                problem: "\(registry) can't be reached: \(reason).",
+                problem: "\(registry) can't be reached: \(reason.clause).",
                 suggestion: "Check the Mac's connection, then try again: what was sent or received stays.",
                 kind: .temporary)
         case .insecure(let registry, let url):
@@ -572,7 +572,7 @@ public enum ImageTransferProblem: Error, Codable, Hashable, Sendable, CustomStri
                 suggestion: "Use a registry that signs in over HTTPS.", kind: .wrongInput)
         case .notAMachineImage(let reference, let reason):
             Explanation(
-                problem: "\(reference) isn't an OSMates machine image: \(reason).",
+                problem: "\(reference) isn't an OSMates machine image: \(reason.clause).",
                 suggestion: "Pull an image that a template was pushed as.", kind: .wrongInput)
         case .digestMismatch(let reference, let digest):
             Explanation(
@@ -590,7 +590,8 @@ public enum ImageTransferProblem: Error, Codable, Hashable, Sendable, CustomStri
                 suggestion: "Ask whoever publishes it to sign it with your organization's key.", kind: .wrongInput)
         case .badSignature(let reference, let reason):
             Explanation(
-                problem: "\(reference)'s signature doesn't hold: \(reason). Your organization allows only images "
+                problem:
+                    "\(reference)'s signature doesn't hold: \(reason.clause). Your organization allows only images "
                     + "signed with its keys (managed key ImageSigningKeys).",
                 suggestion: "Ask whoever publishes it to sign it with your organization's key.", kind: .wrongInput)
         }

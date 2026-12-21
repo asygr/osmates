@@ -146,7 +146,7 @@ public enum OverviewWords {
 
     // A throwaway clone osmatesd kept when it stopped, with osmatesd's reason as it gives it (ADR-0082 point 11).
     public static func kept(because reason: String) -> String {
-        String(localized: "Kept because \(reason).", bundle: .module)
+        String(localized: "Kept because \(reason.clause).", bundle: .module)
     }
 
     public static var keptDetail: String {

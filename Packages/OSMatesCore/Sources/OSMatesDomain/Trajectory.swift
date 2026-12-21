@@ -557,7 +557,7 @@ public enum TrajectoryBuilder {
             case "controlPaused": "The person paused \(holder) and has \(name)."
             case "personTookControl": "The person used \(name)'s window."
             case "controlResumed": "The person gave \(name) back to \(holder)."
-            case "controlEnded": "The lease of \(holder) ended: \(record.detail["reason"]?.string ?? "")."
+            case "controlEnded": "The lease of \(holder) ended: \(record.detail["reason"]?.string?.clause ?? "")."
             case "deleted": "\(name) was deleted."
             default: "\(name) is \(record.detail["state"]?.string ?? "changed")."
             }

@@ -22,6 +22,12 @@ import Testing
         #expect(try JSONDecoder().decode(Explanation.self, from: JSONEncoder().encode(explanation)) == explanation)
     }
 
+    // An error's description ends a sentence of its own, whose period goes when it joins a longer one.
+    @Test func aClauseLeavesOutItsSentencesPeriod() {
+        #expect("Could not connect to the server.".clause == "Could not connect to the server")
+        #expect("it answered 503".clause == "it answered 503")
+    }
+
     @Test func keepsTwoActionsAtMost() {
         let explanation = Explanation(
             problem: "p", actions: [.listImages, .openPage(.windowsArm64Download), .delete(name: "x")])

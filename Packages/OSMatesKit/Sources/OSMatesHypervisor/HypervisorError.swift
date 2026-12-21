@@ -1,4 +1,5 @@
 import Hypervisor
+import OSMatesDomain
 
 public enum HypervisorError: Error, Equatable, Sendable {
     case call(String, Int32)
@@ -33,7 +34,7 @@ extension HypervisorError: CustomStringConvertible {
         case .unsupported(let what):
             "The OSMates engine does not support \(what) yet."
         case .guestAgentUnreachable(let reason):
-            "The guest agent cannot be reached: \(reason)."
+            "The guest agent cannot be reached: \(reason.clause)."
         case .snapshotFailed(let reason):
             "The snapshot failed: \(reason)"
         case .overLimit(let what):

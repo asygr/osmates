@@ -225,7 +225,7 @@ extension MachineStatus {
         case .tpmStateUnsaved(let path, let reason):
             String(
                 localized:
-                    "\(path) cannot be written: \(reason). It continues by itself once it can.",
+                    "\(path) cannot be written: \(reason.clause). It continues by itself once it can.",
                 bundle: .module)
         case .hostAsleep: String(localized: "It continues by itself once the Mac is awake.", bundle: .module)
         case .person, nil: nil

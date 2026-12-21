@@ -94,7 +94,7 @@ public enum SecurityKeyStoreError: Error, Equatable, Sendable, CustomStringConve
 
     public var description: String {
         switch self {
-        case .damaged(let reason): "The security key's passkeys can't be read: \(reason)."
+        case .damaged(let reason): "The security key's passkeys can't be read: \(reason.clause)."
         }
     }
 }

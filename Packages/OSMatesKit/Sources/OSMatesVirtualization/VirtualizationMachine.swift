@@ -1349,7 +1349,7 @@ final class VirtualizationMachine: NSObject, RunningMachine {
             do {
                 try await controller.detach(device: device)
             } catch {
-                throw ServiceError.controlFailed("The disc did not leave \(name): \(error.frameworkReason).")
+                throw ServiceError.controlFailed("The disc did not leave \(name): \(error.frameworkReason.clause).")
             }
         }
         drives.put(nil, in: index)

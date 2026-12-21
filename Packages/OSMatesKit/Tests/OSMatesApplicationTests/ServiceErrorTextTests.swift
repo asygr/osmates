@@ -245,4 +245,32 @@ import Testing
         #expect(Explanation(Unreachable()).code == "serviceUnreachable")
         #expect(Explanation(Other()).code == nil)
     }
+
+    static let ownSentence = "The network connection was lost."
+
+    // Each explanation that ends its sentence after a reason, given one that ends a sentence of its own.
+    static let sentenceReasons: [ServiceError] = [
+        .roaming(.storeUnavailable(store: "home", reason: ownSentence)),
+        .roaming(.storeRefused(store: "home", status: nil, code: "", reason: ownSentence)),
+        .roaming(.storeDamaged(store: "home", reason: ownSentence)),
+        .roaming(.storeLacksConditionalWrites(store: "home", reason: ownSentence)),
+        .roaming(.rosterUnverified(store: "home", number: 2, reason: ownSentence)),
+        .imageTransfer(.unreachable(registry: "ghcr.io", reason: ownSentence)),
+        .imageTransfer(.notAMachineImage(reference: "ghcr.io/a/b", reason: ownSentence)),
+        .imageTransfer(.badSignature(reference: "ghcr.io/a/b", reason: ownSentence)),
+        .invalidEgressRule(rule: "x", reason: ownSentence),
+        .diskLayoutNotGrowable("win", reason: ownSentence),
+        .installationEnded(ownSentence),
+        .cannotSuspend("win", reason: ownSentence),
+        .remoteUnavailable(ownSentence),
+        .notPausedByPerson("win", ownSentence),
+        .discUnavailable(disc: "a.iso", reason: .unreadable(ownSentence)),
+    ]
+
+    // A reason that ends a sentence of its own, as macOS's errors do, joins the explanation's sentence with one
+    // period.
+    @Test(arguments: sentenceReasons) func aReasonThatEndsItsOwnSentenceJoinsWithOnePeriod(_ error: ServiceError) {
+        let text = Explanation(error).description
+        #expect(text.contains("The network connection was lost") && !text.contains(".."), "\(text)")
+    }
 }

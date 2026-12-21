@@ -423,7 +423,7 @@ extension VirtualMachineSupervisor {
                 } catch ServiceError.memoryNotSaved(_, let reason) {
                     let before = try await snapshot(of: machine, origin: origin, named: nil, includingMemory: false)
                     append(.automaticSnapshotWithoutMemory(reason: reason), for: machine.id, name: machine.name)
-                    return (before, "\(machine.name)'s memory was not saved first, because \(reason).")
+                    return (before, "\(machine.name)'s memory was not saved first, because \(reason.clause).")
                 }
             } catch {
                 throw ServiceError.snapshotFailed(

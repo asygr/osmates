@@ -170,11 +170,11 @@ public enum DiskImageProblem: Error, Codable, Hashable, Sendable, CustomStringCo
             "It uses qcow2 features OSMates does not read (incompatible bits \(String(bits, radix: 2))): convert it "
                 + "with qemu-img convert -O raw <file> disk.raw first."
         case .malformed(let reason):
-            "It is damaged: \(reason)."
+            "It is damaged: \(reason.clause)."
         case .truncated:
             "It ends early: the file is cut short."
         case .archive(let reason):
-            "Its archive is not one OSMates reads: \(reason)."
+            "Its archive is not one OSMates reads: \(reason.clause)."
         case .noDisk:
             "Its archive holds no disk.raw, and not exactly one file, so OSMates cannot tell which is the disk."
         case .noPartitionTable:
@@ -182,12 +182,12 @@ public enum DiskImageProblem: Error, Codable, Hashable, Sendable, CustomStringCo
         case .gptFor4096ByteSectors:
             "Its partition table is laid out for 4096-byte sectors, and a machine's disk has 512-byte sectors."
         case .damagedPrimaryGPT(let reason):
-            "Its primary partition table is damaged (\(reason)). The firmware would read the backup at the disk's "
+            "Its primary partition table is damaged (\(reason.clause)). The firmware would read the backup at the disk's "
                 + "last block, and a machine's disk grows past the image's end: repair it with sgdisk or gdisk first."
         case .noFATVolume:
             "No partition holds a FAT file system, where a machine's firmware looks for \\EFI\\BOOT\\BOOTAA64.EFI."
         case .damagedFATVolume(let reason):
-            "Its FAT volume is damaged: \(reason)."
+            "Its FAT volume is damaged: \(reason.clause)."
         case .x86Only:
             "It is an x86_64 image: it has \\EFI\\BOOT\\BOOTX64.EFI and no BOOTAA64.EFI. OSMates runs arm64 Linux: "
                 + "use the vendor's arm64 (aarch64) image."
