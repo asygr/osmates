@@ -1097,7 +1097,7 @@ extension Roaming {
         }
         // Each read replaces the last one's: a machine it no longer lists has no problem left.
         readProblems = [:]
-        for status in all where status.problem != nil {
+        for status in all where status.problem != nil || status.place == .missing {
             readProblems[status.roamingID] = status
         }
         guard let machine else { return all }

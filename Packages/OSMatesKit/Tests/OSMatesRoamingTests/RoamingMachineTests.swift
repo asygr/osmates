@@ -162,6 +162,52 @@ import Testing
         #expect(read.problem == nil && read.unverified == nil)
     }
 
+    // A parked copy whose pointer a read found gone is missing in the library too, naming no Mac or checkpoint, until a
+    // read finds the pointer again (ADR-0260 points 6 and 12).
+    @Test func theKeptStatusOfAParkedCopyIsMissingOnceAReadFindsNoPointer() async throws {
+        let (a, b) = (Mac("Studio"), Mac("Air"))
+        let fake = try await Self.store(a, b)
+        let id = Self.linux("box", on: a, chunks: [1])
+        let roamingID = try await a.enable("box").roamingID
+        _ = try await a.park("box")
+        let key = Self.pointerKey(roamingID)
+        let pointer = try #require(fake.object(at: key))
+        let machine = try #require(a.library.machine(id)?.configuration)
+        #expect(await a.roaming.kept(machine)?.place == .parked)
+
+        fake.delete(at: key)
+        let read = try #require(try await a.status().first)
+
+        let gone = try #require(await a.roaming.kept(machine))
+        #expect(read.place == .missing && gone == read)
+        fake.put(pointer, at: key)
+        _ = try await a.status()
+        let back = try #require(await a.roaming.kept(machine))
+        #expect(back.place == .parked && back.sequence != nil)
+    }
+
+    // A read that fails says nothing of where the machine is: a parked copy stays parked in the library, with the
+    // pointer this Mac kept and the read's problem (ADR-0260 point 12).
+    @Test func theKeptStatusOfAParkedCopyStaysParkedWhenAReadFails() async throws {
+        let (a, b) = (Mac("Studio"), Mac("Air"))
+        let fake = try await Self.store(a, b)
+        let id = Self.linux("box", on: a, chunks: [1])
+        let roamingID = try await a.enable("box").roamingID
+        _ = try await a.park("box")
+        let key = Self.pointerKey(roamingID)
+        let machine = try #require(a.library.machine(id)?.configuration)
+        let parked = try #require(await a.roaming.kept(machine))
+
+        for method in ["HEAD", "GET"] {
+            fake.failNext(Array(repeating: .status(403), count: 4), method: method, at: key)
+        }
+        let read = try #require(try await a.status().first)
+
+        let kept = try #require(await a.roaming.kept(machine))
+        #expect(read.problem != nil && kept.problem == read.problem)
+        #expect(kept.place == .parked && kept.sequence == parked.sequence && kept.sequence != nil)
+    }
+
     // This Mac never read a pointer of it that verified: the store's newest checkpoint still names the machine, and
     // nothing says it's free to move, so it moves by force; on the machine's Mac, enabling it again replaces the
     // pointer (ADR-0260 points 6, 11 and 23). One whose pointer the store won't give leaves the others listed.
