@@ -14,7 +14,8 @@ results=$PWD/.build/test-results
 SUITES='OSMatesStorageTests
 OSMatesImagesTests
 OSMatesDomainTests
-OSMatesPlatformTests HostDiscImagesTests|DiscCommandLineTests|LaunchAgentRegistrationTests'
+OSMatesPlatformTests HostDiscImagesTests|DiscCommandLineTests|LaunchAgentRegistrationTests
+OSMatesRoamingTests'
 
 case ${1:-} in
 pack)
@@ -57,6 +58,8 @@ test)
         rm -f "$events"
         set -- --event-stream-version 0 --event-stream-output-path "$events"
         [ -n "$filter" ] && set -- "$@" --filter "$filter"
+        # As in swift-tests.sh; it is the last of SUITES.
+        [ "$bundle" = OSMatesRoamingTests ] && export SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=3
         # Through env: /bin/sh, as a protected program, drops DYLD_ variables before its children see them.
         scripts/test/with-deadline.sh 600 env \
             DYLD_FRAMEWORK_PATH="$testing:$platform/Library/Frameworks:$platform/Library/PrivateFrameworks" \

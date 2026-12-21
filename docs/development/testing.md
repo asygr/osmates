@@ -6,12 +6,13 @@ Choose the unit, UI or fuzz checks for a change. Run `make check` before opening
 
 | Command | What it runs |
 |---|---|
-| `make check` | Lint and every test goal but `test-timing` and `test-fuzz-corpus`, before a push or pull request. |
+| `make check` | Lint and every test goal but `test-timing`, `test-fuzz-corpus` and `test-roaming-model`, before a push or pull request. |
 | `make test` | Every `test-` goal below, one after another; a goal that fails doesn't stop the next, and `make test` fails at the end. |
 | `make test-swift` | The package's unit tests. |
 | `make test-repository` | `RepositoryChecks`, the checks of the repository's scripts, docs, release files and module imports. |
 | `make test-timing` | The timing tests, alone. |
 | `make test-fuzz-corpus` | Each fuzz target's committed corpus and seeded mutations. |
+| `make test-roaming-model` | Random runs of a roaming store's Macs, one for each seed of `ROAMING_SEEDS` (`1-200`). |
 | `make test-agent` | The guest agent's Rust tests and the tests of its capture package and of `scripts/test/metal-probe`. |
 | `make test-scripts` | The release, appcast, cask, announcement, interface check and benchmark scripts' checks. |
 | `make test-sdk` | The SDKs' and integrations' suites. |
@@ -35,14 +36,14 @@ For other targets, see [Building](building.md#make-targets) or run `make help`.
 
 ## Unit tests
 
-`make test-build` builds the package's tests once with `swift build --build-tests`, and four goals run on that build,
+`make test-build` builds the package's tests once with `swift build --build-tests`, and five goals run on that build,
 each in `swift test` runs of its own:
 
-1. `make test-swift`: the unit tests, without the fuzz suites, `RepositoryChecks`, `OSMatesApplicationTests` and
-   `OSMatesHypervisorTests`, then those two targets at most 24 tests at a time
-   (`SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH`). Started all at once on CI's 3 cores, their tests queue behind
-   each other past the bounds of their waits ([Time in tests](#time-in-tests)). Both runs go before either fails the
-   goal.
+1. `make test-swift`: the unit tests, without the fuzz suites, `RepositoryChecks`, `OSMatesApplicationTests`,
+   `OSMatesHypervisorTests` and `OSMatesRoamingTests`, then the first two of those targets at most 24 tests at a time
+   (`SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH`), then the roaming one at most 3. Started all at once on CI's 3
+   cores, their tests queue behind each other past the bounds of their waits ([Time in tests](#time-in-tests)). All
+   three runs go before one fails the goal.
 2. `make test-repository`: `RepositoryChecks`, which tests no module of its own. It checks the scripts, the docs, the
    release files and what each module imports, such as `ReferenceTests`, `ReleaseNotesTests`, `ThreatModelTests` and
    `SharedModuleImportsTests`, so a change to a script or a doc is checked with this goal alone.
@@ -58,6 +59,12 @@ each in `swift test` runs of its own:
      long marking them took, the figure ADR-0129 records. It adds 5,000 rows to your quarantine database. The unit run
      marks a tree of 50 files instead.
 4. `make test-fuzz-corpus`: the fuzz targets' committed corpus and seeded mutations ([Swift targets](#swift-targets)).
+5. `make test-roaming-model`: `RoamingModelTests` over the seeds of `ROAMING_SEEDS` (`1-200`), one at a time, instead of
+   the ones `make test-swift` runs (`OSMATES_ROAMING_SEEDS` sets them). Each seed is a random run of three Macs over two
+   machines, with someone who plants or deletes the store's objects. After every step it checks who holds each
+   checkpoint's key, and that only a forced move gave the machine older disks; at the end, that every machine goes on
+   ([ADR-0260](../adr/0260-one-machine-on-several-macs.md)). A failure prints its seed and steps, and
+   `make test-roaming-model ROAMING_SEEDS=<seed>` replays it.
 
 `make test-agent` needs no build of the package. It runs `cargo test --locked` for the guest agent, then the tests of
 `osmates-agent/macos/capture` and of `scripts/test/metal-probe`, one of whose tests runs on the Mac's GPU and skips
@@ -86,20 +93,22 @@ A `test-scripts` or `test-sdk` check that fails doesn't stop the others; the goa
 
 ### Deadlines and hung tests
 
-Each `swift test` runs under `scripts/test/with-deadline.sh` with a deadline: 20 minutes for the unit tests, 8 for
-`OSMatesApplicationTests` and `OSMatesHypervisorTests`, 5 for the repository checks, 10 for the timing tests, 20 for the
-fuzz corpus, and 15 each for the capture and Metal packages, whose builds count in theirs. The two runs of
-`make test-swift` fit CI's 30 minutes for the step together. Past its deadline the script samples every test process of
-the run with `/usr/bin/sample`, prints the samples and keeps them in `.build/test-results`, ends the run and exits 124.
-For a run whose test process crashes, its events show the tests that were running.
+Each `swift test` runs under `scripts/test/with-deadline.sh` with a deadline: 15 minutes for the unit tests, 8 for
+`OSMatesApplicationTests` and `OSMatesHypervisorTests`, 5 for `OSMatesRoamingTests`, 5 for the repository checks, 10 for
+the timing tests, 20 for the fuzz corpus, 12 for the roaming model, and 15 each for the capture and Metal packages,
+whose builds count in theirs. The three runs of `make test-swift` fit CI's 30 minutes for the step together, and the
+roaming model its 15. Past its deadline the script samples every test process of the run with `/usr/bin/sample`, prints
+the samples and keeps them in `.build/test-results`, ends the run and exits 124. For a run whose test process crashes,
+its events show the tests that were running.
 
 Only the fuzz corpus run sets `SWIFT_BACKTRACE=enable=yes`, so that a child that traps prints its file and line. In the
 other runs the backtracer makes the slow-input exit tests of `FuzzRunnerTests` end with success, and makes macOS tools
 such as `tar` and `ssh-keygen` print a warning into the output their tests read.
 
 Each run also writes Swift Testing's events to `.build/test-results/<run>.jsonl` (`unit`, `application-hypervisor`,
-`repository`, `timing`, `fuzz`, `capture`, `metal`), one JSON line per event as it happens, so the file is whole up to
-the moment a run is ended. A goal replaces only its own runs' files. The tests a run started and never ended:
+`roaming`, `repository`, `timing`, `fuzz`, `roaming-model`, `capture`, `metal`), one JSON line per event as it happens,
+so the file is whole up to the moment a run is ended. A goal replaces only its own runs' files. The tests a run started
+and never ended:
 
 ```sh
 jq -r 'select(.kind == "event") | .payload | select(.kind == "testStarted" or .kind == "testEnded")
@@ -185,6 +194,11 @@ the Mac's clock, and with every `OSMatesApplicationTests` test started at once t
 of `OSMatesHypervisorTests` wait for a guest's thread to take keyboard reports, and with the target's 1,100 tests
 started at once on CI's 3 cores they waited 12 to 13 seconds for a turn, past `eventually`'s 10. Both targets run 24
 tests at a time. `VolumeMonitor` still waits on the Mac's clock too.
+
+The tests of `OSMatesRoamingTests` hardly wait: each works a core with signatures and encryption until it ends. In the
+process of `OSMatesImagesTests` they held the cores from its downloads and conversions, which passed their one-minute
+limits on CI. They run in a process of their own, 3 at a time, as many as CI's cores: a test's limit then counts its own
+work, not its turns behind the others.
 
 ### Other unit test settings
 
@@ -623,7 +637,7 @@ every job after Changes, and SDKs, Schemas, Docs links and Sign-off check it on 
 | Changes | Whether a pull request changes a file outside `sdk/` and `integrations/`, from the diff of its merge commit against the base, where a moved file counts at both paths; a push or a run by hand counts as one that does. |
 | Frameworks | That GitHub's cache holds libtpms, the GPU renderer and DXMT for their scripts and manifests; one it lacks is built and saved as soon as it is built, the renderer after ANGLE. Unit tests, Timing, Integration build and App start after it. |
 | Lint | `make lint`. |
-| Unit tests | `make api-baseline`, then on one build `make test-swift` with `APIBaselineTests`, `make test-repository` with `ReferenceTests` and `make test-fuzz-corpus`, each step also after another failed. Before them it packs the bundles macOS 26 runs, with this Xcode's Swift Testing. |
+| Unit tests | `make api-baseline`, then on one build `make test-swift` with `APIBaselineTests`, `make test-repository` with `ReferenceTests`, `make test-fuzz-corpus` and `make test-roaming-model`, each step also after another failed. Before them it packs the bundles macOS 26 runs, with this Xcode's Swift Testing. |
 | Timing | `make test-timing` on a build of its own, with the bounds a Mac has, then its figures in the log. Not a required check. |
 | macOS 26 | The host-side suites `scripts/test/previous-macos.sh` lists, from the Unit tests build, on macOS 26.7.2: disk images through `diskutil` and `hdiutil`, ISO, UDF and WIM files, the import readers, seed images and the private mount folder. Then App's Debug build opens to its library window ([ADR-0247](../adr/0247-host-tests-on-macos-26-in-ci.md)). |
 | Agent and scripts | `make test-agent` and `make test-scripts`, without the package's build. |

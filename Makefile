@@ -66,8 +66,9 @@ BENCH_APP     := $(DERIVED_DATA)/Build/Products/Release/OSMates.app
 # A stopped machine whose running clone `make mcp-conformance` also calls the tools that read a machine on.
 CONFORMANCE_MACHINE ?=
 
-# What `make test` runs, in turn; `make check` leaves out the timing tests and the fuzz corpus.
-TEST_GOALS    := test-swift test-repository test-timing test-fuzz-corpus test-agent test-scripts test-sdk
+# What `make test` runs, in turn; `make check` leaves out the timing tests, the fuzz corpus and the roaming sweep.
+TEST_GOALS    := test-swift test-repository test-timing test-fuzz-corpus test-roaming-model test-agent test-scripts \
+                 test-sdk
 SCRIPT_CHECKS := test-appcast.sh test-cask.sh test-release.sh test-announce.sh test-check-interface.sh test-benchmark.sh
 SDK_CHECKS    := test-sdk-python.sh test-sdk-typescript.sh test-vagrant.sh test-hermes.sh
 
@@ -123,8 +124,8 @@ SBOM_OUTPUT   ?= $(dir $(DMG))
 OUT           ?= .build/dmg/OSMates.dmg
 
 .PHONY: help all build edition build-tests agent agent-variant update-variant libtpms virgl dxmt test test-build \
-	test-swift test-repository test-timing test-fuzz-corpus test-agent test-scripts test-sdk hdr-look fuzz fuzz-names \
-	fuzz-swift fuzz-agent integration windows-base macos-base \
+	test-swift test-repository test-timing test-fuzz-corpus test-roaming-model test-agent test-scripts test-sdk \
+	hdr-look fuzz fuzz-names fuzz-swift fuzz-agent integration windows-base macos-base \
 	uitest contract soak soak-week benchmark mcp-conformance format lint check clean integration-locked \
 	windows-base-locked macos-base-locked uitest-locked contract-locked soak-locked soak-week-locked benchmark-locked \
 	mcp-conformance-locked tag release dmg sbom docs-reference api-baseline cask-check shell-check
@@ -210,7 +211,7 @@ $(DXMT): scripts/build/build-dxmt.sh $(DXMT_INPUTS)
 	scripts/build/build-dxmt.sh $@
 
 ## Each goal of TEST_GOALS, the next one also after one fails; make test fails at the end if any did.
-test: ## Run the unit, repository, timing, fuzz corpus, agent, script and SDK tests.
+test: ## Run the unit, repository, timing, fuzz corpus, roaming model, agent, script and SDK tests.
 	@$(MAKE) --no-print-directory -k $(TEST_GOALS)
 
 ## The package's tests, built once for the goals that run them.
@@ -235,6 +236,12 @@ test-timing: test-build ## Run the timing tests alone.
 ## traps prints where (ADR-0103).
 test-fuzz-corpus: test-build ## Run the fuzz targets’ corpus.
 	$(SWIFT_TESTS) fuzz-corpus
+
+## Random runs of a store's Macs over ROAMING_SEEDS, the first and the last seed, one at a time, where the unit tests
+## run eight; one seed, such as ROAMING_SEEDS=73, replays its run (ADR-0260).
+ROAMING_SEEDS ?= 1-200
+test-roaming-model: test-build ## Run the roaming model’s random runs over many seeds.
+	OSMATES_ROAMING_SEEDS=$(ROAMING_SEEDS) $(SWIFT_TESTS) roaming-model
 
 ## cargo test, which replays the agent's fuzz corpus (ADR-0103), then the tests of the agent's macOS capture package and
 ## of scripts/test/metal-probe; none of them needs the package's build.
@@ -577,8 +584,8 @@ lint: shell-check ## Check source formatting and conventions.
 	cd $(AGENT) && cargo clippy --locked --release --target aarch64-unknown-linux-musl -- -D warnings
 	cd $(AGENT) && cargo clippy --locked --release --all-targets --target aarch64-pc-windows-gnullvm -- -D warnings
 
-check: ## Run lint and every test goal but the timing tests and the fuzz corpus.
-	@$(MAKE) --no-print-directory -k lint $(filter-out test-timing test-fuzz-corpus,$(TEST_GOALS))
+check: ## Run lint and every test goal but the timing tests, the fuzz corpus and the roaming sweep.
+	@$(MAKE) --no-print-directory -k lint $(filter-out test-timing test-fuzz-corpus test-roaming-model,$(TEST_GOALS))
 
 clean: ## Remove build outputs.
 	rm -rf .build $(PACKAGE)/.build $(INTEGRATION)/.build $(LIBTPMS) $(VIRGL) $(ANGLE) $(VULKAN) $(DXMT) $(AGENT)/target

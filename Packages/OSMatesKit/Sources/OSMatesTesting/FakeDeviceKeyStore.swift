@@ -9,13 +9,17 @@ public final class FakeDeviceKeyStore: DeviceKeyStore {
     private struct State {
         var keys: DeviceKeys?
         var recovery: RecoveryRecipient?
+        var storeRecovery: StoreRecoveryRecipient?
         var failure: (any Error & Sendable)?
         var made = 0
     }
 
     private let state = Mutex(State())
 
-    public init() {}
+    // `keys`, or ones made at the first call.
+    public init(_ keys: DeviceKeys? = nil) {
+        state.withLock { $0.keys = keys }
+    }
 
     // Another Mac's keys, as a backup restored there finds none of this one's.
     public func forgetKeys() {
@@ -53,6 +57,20 @@ public final class FakeDeviceKeyStore: DeviceKeyStore {
         try state.withLock { state in
             if let failure = state.failure { throw failure }
             state.recovery = recipient
+        }
+    }
+
+    public func storeRecoveryRecipient() throws -> StoreRecoveryRecipient? {
+        try state.withLock { state in
+            if let failure = state.failure { throw failure }
+            return state.storeRecovery
+        }
+    }
+
+    public func setStoreRecoveryRecipient(_ recipient: StoreRecoveryRecipient) throws {
+        try state.withLock { state in
+            if let failure = state.failure { throw failure }
+            state.storeRecovery = recipient
         }
     }
 }

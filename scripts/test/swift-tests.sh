@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: scripts/test/swift-tests.sh unit|repository|timing|fuzz-corpus|agent-packages
+# Usage: scripts/test/swift-tests.sh unit|repository|timing|fuzz-corpus|roaming-model|agent-packages
 # Runs one part of the tests, the package's parts on the build make test-build made. Each swift test runs under a
 # deadline (with-deadline.sh) and writes Swift Testing's events to .build/test-results/<run>.jsonl, beside the samples
 # of a run that passed its deadline: they name the tests a hung or ended run was in.
@@ -23,14 +23,16 @@ run() {
 
 case ${1:-} in
 unit)
-    # Both runs go before either fails. Started all at once on CI's 3 cores, the tests of these two targets queue
-    # behind each other past the bounds of their waits (testing.md).
+    # All three runs go before one fails. Started all at once on CI's 3 cores, the tests of these three targets queue
+    # behind each other past the bounds of their waits, or past their time limits (testing.md).
     failed=0
-    run 1200 unit --package-path "$package" --skip-build --skip OSMatesApplicationTests --skip OSMatesHypervisorTests \
-        --skip FuzzTests --skip RepositoryChecks || failed=$?
+    run 900 unit --package-path "$package" --skip-build --skip OSMatesApplicationTests --skip OSMatesHypervisorTests \
+        --skip OSMatesRoamingTests --skip FuzzTests --skip RepositoryChecks || failed=$?
     export SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=24
     run 480 application-hypervisor --package-path "$package" --skip-build \
         --filter 'OSMatesApplicationTests|OSMatesHypervisorTests' --skip FuzzTests || failed=$?
+    export SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=3
+    run 300 roaming --package-path "$package" --skip-build --filter OSMatesRoamingTests || failed=$?
     exit "$failed"
     ;;
 repository)
@@ -45,13 +47,18 @@ fuzz-corpus)
     export SWIFT_BACKTRACE=enable=yes
     run 1200 fuzz --package-path "$package" --skip-build --filter FuzzTests
     ;;
+roaming-model)
+    : "${OSMATES_ROAMING_SEEDS:?set it to the first and the last seed, such as 1-200}"
+    export OSMATES_ROAMING_SEEDS
+    run 720 roaming-model --package-path "$package" --skip-build --filter RoamingModelTests
+    ;;
 agent-packages)
     # Their builds count in their deadlines.
     run 900 capture --package-path "$agent/macos/capture" --scratch-path "$agent/target/macos-capture" || exit
     run 900 metal --package-path scripts/test/metal-probe --scratch-path "$CURDIR/.build/metal-probe/build"
     ;;
 *)
-    echo "usage: $0 unit|repository|timing|fuzz-corpus|agent-packages" >&2
+    echo "usage: $0 unit|repository|timing|fuzz-corpus|roaming-model|agent-packages" >&2
     exit 64
     ;;
 esac

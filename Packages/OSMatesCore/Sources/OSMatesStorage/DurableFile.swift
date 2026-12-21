@@ -28,7 +28,7 @@ enum DurableFile {
             unlink(staged.path)
             throw StorageError.writeFailed(file.path, reason)
         }
-        synchronize(file.deletingLastPathComponent())
+        try synchronize(file.deletingLastPathComponent())
     }
 
     // Whole as `replace` writes it, and only where no file is: false when one is there already.
@@ -40,14 +40,17 @@ enum DurableFile {
             if errno == EEXIST { return false }
             throw StorageError.writeFailed(file.path, String(cString: strerror(errno)))
         }
-        synchronize(file.deletingLastPathComponent())
+        try synchronize(file.deletingLastPathComponent())
         return true
     }
 
-    static func synchronize(_ folder: URL) {
-        let descriptor = open(folder.path, O_RDONLY | O_CLOEXEC)
-        guard descriptor >= 0 else { return }
-        _ = fcntl(descriptor, F_FULLFSYNC)
-        close(descriptor)
+    // A folder's entries, or a file that others wrote.
+    static func synchronize(_ url: URL) throws {
+        let descriptor = open(url.path, O_RDONLY | O_CLOEXEC)
+        guard descriptor >= 0 else { throw StorageError.writeFailed(url.path, String(cString: strerror(errno))) }
+        defer { close(descriptor) }
+        guard fcntl(descriptor, F_FULLFSYNC) != -1 else {
+            throw StorageError.writeFailed(url.path, String(cString: strerror(errno)))
+        }
     }
 }

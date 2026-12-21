@@ -584,11 +584,20 @@ public final class FakeMachineControl: MachineControl {
         if let refusal = pauses.withLock({ $0.snapshotRefusal }) { throw refusal }
         if includingMemory, let refusal = memoryRefusal.withLock({ $0 }) { throw refusal }
         state.withLock { $0.snapshots.append(directory) }
+        try diskCopies.withLock { $0 }?(directory)
         guard !includingMemory else {
             return SnapshotTaken(isWhole: true, networkPath: savedNetworkPath, disc: discDrivesAnswer?.first?.disc)
         }
         return SnapshotTaken(isWhole: (try? await guest.flushDisks()) != nil)
     }
+
+    // Copies the disks into a snapshot's folder, for a test over real ones.
+    public var copiesDisks: (@Sendable (URL) throws -> Void)? {
+        get { diskCopies.withLock { $0 } }
+        set { diskCopies.withLock { $0 = newValue } }
+    }
+
+    private let diskCopies = Mutex<(@Sendable (URL) throws -> Void)?>(nil)
 
     // The path a snapshot with memory says it was saved on; nil, as a worker that does not know.
     public var savedNetworkPath: SavedNetworkPath? {

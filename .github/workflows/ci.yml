@@ -306,6 +306,11 @@ jobs:
         timeout-minutes: 30
         run: make test-fuzz-corpus
 
+      - name: Roaming model
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 15
+        run: make test-roaming-model
+
       # Swift Testing's events of each run, which name the tests a run started and never ended, and any sample.
       - name: Upload the test results
         if: failure()

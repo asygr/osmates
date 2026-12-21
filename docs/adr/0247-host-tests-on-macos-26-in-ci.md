@@ -34,11 +34,10 @@ date: 2026-12-09
 
 1. **A job of its own.** CI's job "macOS 26" runs on `macos-26` for every pull request and push to `main` that runs
    the Unit tests job, and builds nothing.
-2. **What runs.** `scripts/test/previous-macos.sh` lists the suites: all of `OSMatesStorageTests`,
-   `OSMatesImagesTests` and `OSMatesDomainTests`, and `HostDiscImagesTests`, `DiscCommandLineTests` and
-   `LaunchAgentRegistrationTests` of `OSMatesPlatformTests`. They cover disk images through `diskutil` and `hdiutil`,
-   ISO, UDF and WIM files, the import readers, seed images and the private mount folder. The guest suites stay on the
-   Mac.
+2. **What runs.** `scripts/test/previous-macos.sh` lists the suites: all of `OSMatesStorageTests`, `OSMatesImagesTests`
+   and `OSMatesDomainTests`, and `HostDiscImagesTests`, `DiscCommandLineTests` and `LaunchAgentRegistrationTests` of
+   `OSMatesPlatformTests`, then `OSMatesRoamingTests`. They cover disk images through `diskutil` and `hdiutil`, ISO, UDF
+   and WIM files, the import readers, seed images and the private mount folder. The guest suites stay on the Mac.
 3. **From the Unit tests build.** After `make test-build`, the Unit tests job packs those bundles with
    `libOSMatesCore.dylib`, the resource bundles and the helper programs beside them, as the artifact
    `previous-macos-tests`, kept a day. Xcode 27.1's Swift Testing, `Testing.framework` with its `_Testing_` overlays

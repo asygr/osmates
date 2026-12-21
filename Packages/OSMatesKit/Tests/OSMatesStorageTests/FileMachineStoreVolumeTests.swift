@@ -242,6 +242,23 @@ import Testing
         #expect(await store.volume(of: machine.id)?.isStartup == true)
     }
 
+    // The rename into the volume's library lasts before the original goes: where that library can't be synced, the
+    // original stays beside its copy.
+    @Test func theOriginalStaysUntilTheRenameIsSynced() async throws {
+        let machine = configuration()
+        let original = try place(machine)
+        try FileManager.default.createDirectory(at: driveLibrary, withIntermediateDirectories: true)
+        // It takes new entries, and can't be opened itself.
+        #expect(chmod(driveLibrary.path, 0o300) == 0)
+        defer { chmod(driveLibrary.path, 0o700) }
+
+        await #expect(throws: StorageError.self) { try await move(machine.id) }
+
+        #expect(FileManager.default.fileExists(atPath: original.rootDisk.path))
+        let moved = MachineBundle(library: driveLibrary, id: machine.id)
+        #expect(FileManager.default.fileExists(atPath: moved.rootDisk.path))
+    }
+
     @Test func aCancelledMoveLeavesTheMachineWhereItWas() async throws {
         let machine = configuration()
         let original = try place(machine, middle: 24 << 20)
