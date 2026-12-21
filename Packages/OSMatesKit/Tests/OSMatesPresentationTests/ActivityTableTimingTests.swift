@@ -684,20 +684,32 @@ struct ActivityTableTimingTests {
         let reader = AuditReader(
             store: store, heads: heads, snapshot: { await trail.snapshot() }, machines: trail.machines,
             poll: .milliseconds(20))
-        let model = ActivityModel(
-            audit: reader, machines: supervisor, recordings: RecordingReader(store: FakeRecordingStore()),
-            words: ActivityWords.rowWords)
-        model.filter.range = .lastHour
+        func activity() -> ActivityModel {
+            let model = ActivityModel(
+                audit: reader, machines: supervisor, recordings: RecordingReader(store: FakeRecordingStore()),
+                words: ActivityWords.rowWords)
+            model.filter.range = .lastHour
+            return model
+        }
+        func stageWindow(_ model: ActivityModel, _ stage: ActivityStage) -> (window: NSWindow, host: NSView) {
+            let host = NSHostingView(rootView: ActivityStageView(model: model, stage: stage))
+            host.sizingOptions = []
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 1000, height: 700), styleMask: [.borderless],
+                backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            host.frame = NSRect(x: 0, y: 0, width: 1000, height: 700)
+            window.contentView = host
+            return (window, host)
+        }
+        func draw(_ shown: (window: NSWindow, host: NSView)) {
+            shown.host.layoutSubtreeIfNeeded()
+            shown.window.displayIfNeeded()
+        }
+        let model = activity()
         let stage = ActivityStage()
-        let host = NSHostingView(rootView: ActivityStageView(model: model, stage: stage))
-        host.sizingOptions = []
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 1000, height: 700), styleMask: [.borderless], backing: .buffered,
-            defer: false)
-        window.isReleasedWhenClosed = false
-        host.frame = NSRect(x: 0, y: 0, width: 1000, height: 700)
-        window.contentView = host
-        defer { window.close() }
+        let measured = stageWindow(model, stage)
+        defer { measured.window.close() }
         let probe = MainThreadProbe()
         defer { probe.stop() }
         var report: [String] = []
@@ -736,9 +748,41 @@ struct ActivityTableTimingTests {
                 + "blocked \(Self.ms(firsts.blocked)), uninterruptible \(Self.ms(firsts.uninterruptible)), late "
                 + "\(Self.ms(firsts.late)), \(Self.load)")
 
+        // The process's first build of these views pages in their code, which a loaded runner's disk answers late.
+        let warming = activity()
+        let warmingStage = ActivityStage()
+        let warm = stageWindow(warming, warmingStage)
+        func warmUp(_ change: () -> Void, until done: () -> Bool) async throws {
+            change()
+            let end = MainThreadProbe.now + 60
+            while !done(), MainThreadProbe.now < end {
+                draw(warm)
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            #expect(done(), "the first opening never showed")
+        }
+        try await Task.sleep(for: .milliseconds(20))
+        let warmingStart = MainThreadProbe.now
+        try await warmUp({ warmingStage.opened = 1 }, until: { !warming.isLoading && warming.rows.count >= 500 })
+        try await warmUp(
+            { warmingStage.isChoosingOther = true },
+            until: {
+                if case .read(let machines)? = warming.otherMachines { machines.count == 1_503 } else { false }
+            })
+        warmingStage.isChoosingOther = false
+        warmingStage.isShown = false
+        draw(warm)
+        warm.window.close()
+        let warmed = MainThreadProbe.now
+        try await probe.drain(after: warmed)
+        let first = probe.held(from: warmingStart, to: warmed)
+        report.append(
+            "Activity and Other Machine… opened once over a model of their own, the process's first: busy "
+                + "\(Self.ms(first.busy)), blocked \(Self.ms(first.blocked)), uninterruptible "
+                + "\(Self.ms(first.uninterruptible)), late \(Self.ms(first.late)), \(Self.load)")
+
         func update() {
-            host.layoutSubtreeIfNeeded()
-            window.displayIfNeeded()
+            draw(measured)
         }
         func step(_ name: String, _ change: () -> Void, until done: () -> Bool) async throws {
             update()
