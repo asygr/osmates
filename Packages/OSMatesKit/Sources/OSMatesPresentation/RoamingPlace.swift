@@ -13,7 +13,8 @@ public enum RoamingPlace: Hashable, Sendable {
     case enabling
     // A move here whose state hasn't arrived.
     case arriving
-    // The store holds no pointer for it, which only osmatesd tells apart.
+    // A copy parked here, or left by a forced move, whose store holds no pointer for it: it doesn't start, and nothing
+    // moves it here.
     case missing(store: String)
     // It roams, and osmatesd gave no status: this Mac's keys or its record of the store didn't read.
     case unknown
@@ -40,8 +41,16 @@ public enum RoamingPlace: Hashable, Sendable {
     // Not on this Mac: it neither runs nor changes here.
     public var isAway: Bool {
         switch self {
-        case .enabling, .parked, .elsewhere, .fork, .arriving: true
-        case .here, .missing, .unknown: false
+        case .enabling, .parked, .elsewhere, .fork, .arriving, .missing: true
+        case .here, .unknown: false
+        }
+    }
+
+    // `roam move-here` brings it, or goes on with a move that stopped (ADR-0260 point 12).
+    public var movesHere: Bool {
+        switch self {
+        case .parked, .elsewhere, .fork, .arriving: true
+        case .here, .enabling, .missing, .unknown: false
         }
     }
 }

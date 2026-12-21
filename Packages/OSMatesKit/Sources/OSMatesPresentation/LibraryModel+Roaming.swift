@@ -190,9 +190,9 @@ extension LibraryModel {
         }
     }
 
-    // The machines a move here can bring: in a store, and not on this Mac.
+    // The machines a move here can bring, or a move that stopped goes on with: in a store, and not on this Mac.
     public var awayMachines: [RoamingMachineStatus] {
-        (roamingMachines ?? []).filter { $0.place != .thisMac && $0.place != .missing }
+        (roamingMachines ?? []).filter { RoamingPlace($0).movesHere }
     }
 
     private func readRoaming(_ roamingID: String) async throws -> RoamingMachineStatus? {

@@ -68,7 +68,15 @@ public enum OverviewWords {
                         "\(runner) runs it now. This copy keeps what it had, but it no longer starts as the machine.",
                     bundle: .module)
             return (title, text)
-        case .thisMac, .enabling, .moving, .missing:
+        case .missing:
+            return (
+                String(localized: "No pointer in “\(status.store)”", bundle: .module),
+                String(
+                    localized:
+                        "This copy doesn’t start. Roam Again on the Mac that has the machine makes its pointer again.",
+                    bundle: .module)
+            )
+        case .thisMac, .enabling, .moving:
             return nil
         }
     }
@@ -97,8 +105,9 @@ public enum OverviewWords {
             String(localized: "A forced move took it to another Mac. This copy no longer starts.", bundle: .module)
         case .enabling: String(localized: "Its first checkpoint isn’t done.", bundle: .module)
         case .arriving: String(localized: "It’s moving here.", bundle: .module)
+        case .missing: String(localized: "Its store holds no pointer for it.", bundle: .module)
         case .unknown: String(localized: "This Mac can’t read where it is.", bundle: .module)
-        case .here, .missing: nil
+        case .here: nil
         }
     }
 

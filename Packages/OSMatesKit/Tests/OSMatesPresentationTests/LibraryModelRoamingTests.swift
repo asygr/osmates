@@ -121,6 +121,26 @@ extension LibraryModelTests {
         running.cancel()
     }
 
+    // A move here that stopped goes on from the library, as `roam move-here` does, with no question.
+    @Test func aMoveThatStoppedGoesOnWithoutAQuestion() async throws {
+        try await roamingMachine(.moving)
+        let roaming = ScriptedRoamingService()
+        roaming.answer(.status(machine: "r1"), with: .machines([Self.away(.moving)]))
+        let jobs = RoamJobs()
+        let model = roamingModel(roaming, jobs: jobs)
+        let running = try await run(model)
+        let entry = try #require(item(model, "dev"))
+        #expect(entry.status.phase == .away(.arriving) && entry.actions.allows(.moveHere))
+
+        await model.moveHere(entry) { _ in
+            Issue.record("no question for a move that goes on")
+            return false
+        }
+
+        #expect(jobs.started == [.roam(.moveHere(machine: "r1", name: nil, volume: nil, force: nil))])
+        running.cancel()
+    }
+
     // osmatesd's `onAnotherMac`: another Mac wrote the pointer between the read and the write.
     @Test func aPointerTakenMeanwhileAsksAgainWithItsNewSequence() async throws {
         try await roamingMachine(.parked)
@@ -165,20 +185,26 @@ extension LibraryModelTests {
         running.cancel()
     }
 
+    // What Move Here… takes: not one here or whose first checkpoint hasn't ended, nor a copy with no pointer, and a
+    // move that stopped, which goes on.
     @Test func theAwayMachinesAreTheStoresOthers() async throws {
         let roaming = ScriptedRoamingService()
         let here = RoamingMachineStatus(store: "home", roamingID: "r0", machine: "win", place: .thisMac)
-        roaming.answer(.status(machine: nil), with: .machines([here, Self.away(.parked)]))
+        let enabling = RoamingMachineStatus(store: "home", roamingID: "r2", machine: "web", place: .enabling)
+        let missing = RoamingMachineStatus(store: "home", roamingID: "r3", machine: "old", place: .missing)
+        var stopped = Self.away(.moving)
+        stopped.roamingID = "r4"
+        roaming.answer(.status(machine: nil), with: .machines([here, Self.away(.parked), enabling, missing, stopped]))
         let model = roamingModel(roaming, jobs: RoamJobs())
         let running = try await run(model)
 
         await model.refreshRoaming(now: true)
 
-        #expect(model.awayMachines.map(\.roamingID) == ["r1"])
+        #expect(model.awayMachines.map(\.roamingID) == ["r1", "r4"])
         let offline = ServiceError.roaming(.storeUnavailable(store: "home", reason: "offline"))
         roaming.fail(.status(machine: nil), with: offline)
         await model.refreshRoaming(now: true)
-        #expect(model.awayMachines.map(\.roamingID) == ["r1"], "a failed read keeps the last answer")
+        #expect(model.awayMachines.map(\.roamingID) == ["r1", "r4"], "a failed read keeps the last answer")
         #expect(model.roamingProblem != nil)
         running.cancel()
     }

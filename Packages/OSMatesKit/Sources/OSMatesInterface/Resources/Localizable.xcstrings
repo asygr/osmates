@@ -3845,6 +3845,9 @@
     "Its spec file keeps no disc: change it while the machine runs." : {
 
     },
+    "Its store holds no pointer for it." : {
+
+    },
     "Its system stopped with an error" : {
 
     },
@@ -4772,6 +4775,9 @@
       }
     },
     "No machine can start until you turn it on again here. OSMates doesn’t turn it on by itself." : {
+
+    },
+    "No pointer in “%@”" : {
 
     },
     "No refusals are recorded in the machine’s recent traffic." : {
@@ -8287,6 +8293,9 @@
 
     },
     "This copy" : {
+
+    },
+    "This copy doesn’t start. Roam Again on the Mac that has the machine makes its pointer again." : {
 
     },
     "This copy has no account sign-in. The official app from osmates.com signs in." : {

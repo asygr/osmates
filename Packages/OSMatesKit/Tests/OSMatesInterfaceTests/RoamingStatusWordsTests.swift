@@ -31,6 +31,18 @@ import Testing
         #expect(LibraryWords.status(of: Self.entry(.thisMac)) == "Off on this Mac")
         #expect(LibraryWords.status(of: Self.entry(.thisMac, state: .running)) == "Running on this Mac")
         #expect(LibraryWords.accessibilityStatus(of: Self.entry(.thisMac)) == "Off, On this Mac")
+        #expect(LibraryWords.status(of: Self.entry(.enabling)) == "First Checkpoint Not Done")
+        #expect(LibraryWords.status(of: Self.entry(.moving)) == "Moving Here")
+        #expect(LibraryWords.status(of: Self.entry(.missing)) == "No Pointer in Its Store")
+    }
+
+    // A copy whose store holds no pointer for it doesn't start, and says why, as `roam status` does.
+    @Test func aCopyWithNoPointerSaysWhyItDoesntStart() throws {
+        let entry = Self.entry(.missing)
+        let refusal = try #require(entry.actions.refusal(of: .start))
+        #expect(OverviewWords.reason(refusal, of: entry) == "Its store holds no pointer for it.")
+        let status = try #require(entry.configuration?.roamingStatus)
+        #expect(OverviewWords.roaming(status, isRunning: false)?.title == "No pointer in “home”")
     }
 
     @Test func aJobSaysWhatItDoes() {

@@ -7,7 +7,8 @@ import Testing
 // A roaming machine as the app gates and words it, mirroring osmatesd's refusals (ADR-0260 points 10, 12, 17 and 23).
 @Suite struct MachineRoamingTests {
     static let away: [RoamingPlace] = [
-        .parked, .elsewhere(mac: "Studio", since: .now), .fork(mac: "Studio"), .arriving,
+        .parked, .elsewhere(mac: "Studio", since: .now), .fork(mac: "Studio"), .arriving, .enabling,
+        .missing(store: "home"),
     ]
 
     static func machine(_ place: RoamingPlace?, phase: MachineCondition.Phase = .stopped, job: Bool = false)
@@ -42,10 +43,18 @@ import Testing
         #expect(actions.allows(.openSettings) && actions.allows(.showSnapshots))
     }
 
-    // A machine whose pointer is gone is osmatesd's to answer.
-    @Test func aMissingPointerRefusesNothingHere() {
-        #expect(Self.machine(.missing(store: "home")).allows(.start))
-        #expect(Self.machine(nil).allows(.makeTemplate))
+    // ADR-0260 point 12's `roam move-here`: it brings a machine parked, on another Mac or taken from this copy, and goes
+    // on with a move that stopped. A first checkpoint that stopped goes on with Roam Again, and a copy whose store holds
+    // no pointer for it has nothing to move.
+    @Test func moveHereIsOfferedWhereTheCommandLineMoves() {
+        for place in [RoamingPlace.parked, .elsewhere(mac: nil, since: nil), .fork(mac: nil), .arriving] {
+            #expect(Self.machine(place).allows(.moveHere), "\(place)")
+            #expect(Self.machine(place, job: true).refusal(of: .moveHere) == .roamJob, "\(place)")
+        }
+        for place in [RoamingPlace.here, .enabling, .missing(store: "home"), .unknown] {
+            #expect(Self.machine(place).refusal(of: .moveHere) == .roaming(place), "\(place)")
+        }
+        #expect(Self.machine(nil).refusal(of: .moveHere) == .notRoaming && Self.machine(nil).allows(.makeTemplate))
     }
 
     @Test func anAwayMachineIsAwayInPlaceOfOff() {

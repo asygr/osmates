@@ -391,8 +391,7 @@ public struct MachineActions: Hashable, Sendable {
         let job: MachineActionRefusal? = condition.isRoamJobRunning ? .roamJob : nil
         return switch action {
         case .checkpoint, .park: first(away, unknown, job)
-        // A move here that hasn't arrived goes on by itself.
-        case .moveHere: place.isAway && place != .arriving ? job : .roaming(place)
+        case .moveHere: place.movesHere ? job : .roaming(place)
         case .start, .startWithBasicDisplay, .startInRecovery, .resume, .takeSnapshot, .insertDisc, .ejectDisc,
             .compactDisk, .exportDisk, .updateMacOS:
             first(away, job)
