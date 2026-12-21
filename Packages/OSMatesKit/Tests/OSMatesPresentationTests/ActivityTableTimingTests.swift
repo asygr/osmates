@@ -174,24 +174,24 @@ struct ActivityTableTimingTests {
 
         // Late and own are infinite when no ping was answered. A wait in AppKit's menu bar update is the runner's.
         func held(from start: Double, to end: Double) -> Held {
-            let read = stacks.withLock { $0.filter { $0.at >= start && $0.at <= end } }
+            let all = pings.withLock { $0 }
+            let within = all.filter { $0.answered >= start && $0.asked <= end }
+            func waited(_ ping: Ping) -> ClosedRange<Double> { min(ping.waitedFrom, ping.answered)...ping.answered }
+            // Each wait the pings count keeps its stack, read after `end` when the wait outlasted it.
+            let read = stacks.withLock { $0.filter { stack in within.contains { waited($0).contains(stack.at) } } }
             let symbols = read.map { $0.frames.map(Self.symbol) }
             let menuBarAt = zip(read, symbols).filter { Self.isMenuBarUpdate($0.1) }.map { $0.0.at }
-            return pings.withLock { pings in
-                // From each menu bar wait's stack to the main thread's next answer.
-                let menuBar = menuBarAt.map { at in at...(pings.first { $0.answered >= at }?.answered ?? .infinity) }
-                func own(_ ping: Ping) -> Double {
-                    let waited = min(ping.waitedFrom, ping.answered)...ping.answered
-                    return menuBar.contains { $0.overlaps(waited) } ? ping.busy : ping.busy + ping.blocked
-                }
-                let within = pings.filter { $0.answered >= start && $0.asked <= end }
-                return Held(
-                    late: within.map { $0.answered - $0.waitedFrom }.max() ?? .infinity,
-                    busy: within.map(\.busy).max() ?? 0, blocked: within.map(\.blocked).max() ?? 0,
-                    uninterruptible: within.map(\.uninterruptible).max() ?? 0,
-                    own: within.map(own).max() ?? .infinity, pings: within.count,
-                    sampledEvery: within.map(\.sampledAfter).max() ?? .infinity, stacks: symbols)
+            // From each menu bar wait's stack to the main thread's next answer.
+            let menuBar = menuBarAt.map { at in at...(all.first { $0.answered >= at }?.answered ?? .infinity) }
+            func own(_ ping: Ping) -> Double {
+                menuBar.contains { $0.overlaps(waited(ping)) } ? ping.busy : ping.busy + ping.blocked
             }
+            return Held(
+                late: within.map { $0.answered - $0.waitedFrom }.max() ?? .infinity,
+                busy: within.map(\.busy).max() ?? 0, blocked: within.map(\.blocked).max() ?? 0,
+                uninterruptible: within.map(\.uninterruptible).max() ?? 0,
+                own: within.map(own).max() ?? .infinity, pings: within.count,
+                sampledEvery: within.map(\.sampledAfter).max() ?? .infinity, stacks: symbols)
         }
 
         // AppKit asks WindowServer for the menu bar's state when the runner's display, space or appearance changes,
@@ -1019,6 +1019,18 @@ struct ActivityTableTimingTests {
                     "\(name): no stack shows \(frame)\(Self.stacks(held))")
             }
         }
+        // Pings asked while it computes sit through the sleep after the window's end, as a step's last ones can.
+        try await Task.sleep(for: .milliseconds(50))
+        let windowStart = MainThreadProbe.now
+        let computed = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+        while clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) < computed + 20_000_000 {}
+        let windowEnd = MainThreadProbe.now
+        usleep(300_000)
+        let outlasting = try await read("one sleep past the window's end", from: windowStart, to: windowEnd)
+        #expect(outlasting.own >= 0.25, "a sleep past the end read as \(Self.ms(outlasting.own))")
+        #expect(
+            outlasting.stacks.contains { $0.contains { $0.contains("__semwait_signal") } },
+            "a sleep past the end: no stack shows __semwait_signal\(Self.stacks(outlasting))")
         #expect(probe.isTimeConstrained, "the sampling thread runs without its time constraint")
         let start = MainThreadProbe.now
         try await Task.sleep(for: .milliseconds(300))
