@@ -67,6 +67,18 @@ import Testing
         }
     }
 
+    // A checkpoint that read no disk is checked as any other, which needs runs that take one.
+    @Test func someRunsTakeACheckpointThatReadsNoDisk() async throws {
+        for seed in Self.seeds {
+            let run = try await Run(seed: seed)
+            for _ in 0..<Run.steps {
+                await run.step()
+            }
+            if run.unread > 0 { return }
+        }
+        Issue.record("none of \(Self.seeds.count) runs took a checkpoint that read no disk")
+    }
+
     @Test func aSeedReplaysItsRun() async throws {
         var traces: [[String]] = []
         for _ in 0..<2 {
@@ -441,6 +453,8 @@ extension RoamingModelTests {
         var forgotten: Set<RosterName> = []
         // Every Mac on the store's chain after `settle()`.
         private(set) var converged = false
+        // The checkpoints that took their index's chunks and read no disk.
+        var unread: Int { macs.reduce(0) { $0 + $1.library.unreadCheckpoints } }
 
         init(seed: UInt64) async throws {
             var random = SeededRandom(state: seed)
@@ -647,6 +661,13 @@ extension RoamingModelTests {
 
         private func disk(_ version: UInt8) -> FakeRoamingBundles.Disk {
             RoamingMachineTests.disk([version, seconds[version] ?? 0])
+        }
+
+        private func chunks(of disk: FakeRoamingBundles.Disk, by key: MachineKey, size: Int) -> [ChunkID] {
+            stride(from: 0, to: disk.bytes.count, by: size).map { offset in
+                disk.holes.contains(UInt64(offset))
+                    ? .zero : key.chunkID(of: disk.bytes[offset..<min(offset + size, disk.bytes.count)])
+            }
         }
 
         // Every disk is whole, whichever moves wrote it, and an index without the mark has its checkpoint's disks,
@@ -1573,6 +1594,12 @@ extension RoamingModelTests {
                 guard let key else {
                     problems.append("\(what) went out in a key no key protector carried")
                     continue
+                }
+                if let machine, let version = version(on: sender, machine), let opener = MachineKey(key),
+                    let manifest = try? sealed.opened(manifestKey: opener.manifestKey, signerKey: signer, last: .max),
+                    manifest.disks.first?.chunks != chunks(of: disk(version), by: opener, size: manifest.chunkSize)
+                {
+                    problems.append("\(what) names other chunks than its disks \(version)")
                 }
                 let roster = chain(sent.taken.rosters)?.newest
                 let place = RoamingTests.key(RoamingObjectKey.keyProtector(sealed.roamingID, epoch: sealed.epoch))

@@ -24,6 +24,8 @@ public protocol RoamingIndexFiles: Sendable {
     func setRun(_ ran: Bool, of machine: VirtualMachineID) async throws
     // The bundle's disks, and which files they are, on permanent storage.
     func synchronizeDisks(of machine: VirtualMachineID) async throws
+    // Each disk's stamp, in the order of their names; nil where one is no plain file or can't be read.
+    func stamps(of machine: VirtualMachineID) async -> [RoamingDiskStamp]?
 }
 
 public protocol OpenedRoamingSnapshot: Sendable {

@@ -342,6 +342,59 @@ public struct FileRoamingBundleFiles: RoamingBundleFiles {
         }
     }
 
+    // Each from one descriptor opened to read, which changes none of it; a disk that is a link or no plain file has
+    // none. A library's volume is APFS (ADR-0159), whose times are kept to the nanosecond.
+    public func stamps(of machine: VirtualMachineID) async -> [RoamingDiskStamp]? {
+        let bundle = store.bundle(for: machine)
+        return try? await DiskImageFile.offThread {
+            var stamps: [RoamingDiskStamp] = []
+            for name in Self.diskNames {
+                let descriptor = Darwin.open(
+                    bundle.url.appending(path: name).path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+                guard descriptor >= 0 else {
+                    guard errno == ENOENT, name != bundle.rootDisk.lastPathComponent else { throw POSIXError(.EIO) }
+                    continue
+                }
+                defer { Darwin.close(descriptor) }
+                var status = stat()
+                guard fstat(descriptor, &status) == 0, status.st_mode & S_IFMT == S_IFREG else {
+                    throw POSIXError(.EFTYPE)
+                }
+                stamps.append(
+                    RoamingDiskStamp(
+                        name: name, size: UInt64(max(status.st_size, 0)), file: status.st_ino,
+                        modified: Self.nanoseconds(status.st_mtimespec), changed: Self.nanoseconds(status.st_ctimespec),
+                        generation: try Self.generation(of: descriptor)))
+            }
+            return stamps
+        }
+    }
+
+    private static func nanoseconds(_ time: timespec) -> Int64 {
+        Int64(time.tv_sec) * 1_000_000_000 + Int64(time.tv_nsec)
+    }
+
+    // APFS's count of changes to the file's data, which getattrlist(2) gives as 0, invalid, while the file is mapped
+    // shared through a descriptor open to write.
+    private static func generation(of descriptor: Int32) throws -> UInt32 {
+        var request = attrlist()
+        request.bitmapcount = u_short(ATTR_BIT_MAP_COUNT)
+        request.commonattr = attrgroup_t(ATTR_CMN_RETURNED_ATTRS) | attrgroup_t(ATTR_CMN_GEN_COUNT)
+        let returnedOffset = MemoryLayout<UInt32>.size
+        let countOffset = returnedOffset + MemoryLayout<attribute_set_t>.size
+        let size = countOffset + MemoryLayout<UInt32>.size
+        let options = UInt32(FSOPT_ATTR_CMN_EXTENDED | FSOPT_NOFOLLOW)
+        let generation = try withUnsafeTemporaryAllocation(byteCount: size, alignment: 8) { buffer in
+            guard let start = buffer.baseAddress, fgetattrlist(descriptor, &request, start, size, options) == 0,
+                start.loadUnaligned(fromByteOffset: returnedOffset, as: attribute_set_t.self).commonattr
+                    & attrgroup_t(ATTR_CMN_GEN_COUNT) != 0
+            else { throw POSIXError(.ENOTSUP) }
+            return start.loadUnaligned(fromByteOffset: countOffset, as: UInt32.self)
+        }
+        guard generation != 0 else { throw POSIXError(.EBUSY) }
+        return generation
+    }
+
     private static func makeFolder(of file: URL) throws {
         do {
             try FileManager.default.createDirectory(

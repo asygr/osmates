@@ -63,6 +63,9 @@ public protocol RoamingCheckpointFiles: Sendable {
     var hardware: MachineHardware { get }
     var libtpmsProfile: String? { get }
     var snapshot: UUID { get }
+    // The bundle's index where it stands for the snapshot's disks: nothing changed them since its checkpoint (ADR-0260
+    // point 18).
+    var unchanged: RoamingIndex? { get }
     // nil where the disk holds a hole, which reads as zeros (SEEK_DATA).
     func read(disk: String, at offset: UInt64, length: Int) async throws -> Data?
     func close() async

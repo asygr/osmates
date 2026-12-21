@@ -2330,6 +2330,44 @@ import Testing
         await #expect(throws: ServiceError.self) { try await a.park("box") }
     }
 
+    // The park of a machine that didn't run since its last checkpoint takes that checkpoint's chunks and reads no disk
+    // (ADR-0260 point 18).
+    @Test func aParkAfterACheckpointReadsNoDisk() async throws {
+        let a = Mac("Studio")
+        let b = Mac("Air")
+        _ = try await Self.store(a, b)
+        let id = Self.linux("box", on: a, chunks: [1, nil, 0, 2])
+        let roamingID = try await a.enable("box").roamingID
+        let read = a.library.diskReads
+
+        _ = try await a.park("box")
+
+        #expect(a.library.diskReads == read && a.library.unreadCheckpoints == 1)
+        _ = try await b.moveHere(roamingID)
+        #expect(b.library.machine(id)?.disks["disk.img"]?.bytes == Self.disk([1, nil, 0, 2]).bytes)
+    }
+
+    // A run's writes that a power loss kept while it took back the disks' times: the mark, on permanent storage before
+    // the run, has the next checkpoint read the disks.
+    @Test func theMarkOfARunHasTheNextCheckpointReadTheDisksWhateverTheirStamps() async throws {
+        let a = Mac("Studio")
+        let b = Mac("Air")
+        _ = try await Self.store(a, b)
+        let id = Self.linux("box", on: a, chunks: [1, 2])
+        let roamingID = try await a.enable("box").roamingID
+        let stamp = try #require(a.library.machine(id)).stamp
+        try await a.library.noteRun(id)
+        a.library.change(id) { $0.disks["disk.img"] = Self.disk([1, 3]) }
+        a.library.change(id) { $0.stamp = stamp }
+        let read = a.library.diskReads
+
+        _ = try await a.park("box")
+
+        #expect(a.library.diskReads > read)
+        _ = try await b.moveHere(roamingID)
+        #expect(b.library.machine(id)?.disks["disk.img"]?.bytes == Self.disk([1, 3]).bytes)
+    }
+
     // MARK: - Epochs
 
     // The roster that removes a Mac records its pointer, which a forced move then takes from it (ADR-0260 point 7).

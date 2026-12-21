@@ -398,8 +398,9 @@ extension Roaming {
     }
 
     // Steps 1 to 4: the snapshot, the chunks the last manifest doesn't name, the small files and the manifest, each
-    // created once. A disk is read whole and hashed, its holes and chunks of zeros taking the zero ID (point 18). After
-    // a rollback was answered each object is headed first and created again where it is gone.
+    // created once. A disk is read whole and hashed, its holes and chunks of zeros taking the zero ID, unless the index
+    // of the last checkpoint stands for it (point 18). After a rollback was answered each object is headed first and
+    // created again where it is gone.
     private func send(
         _ bundle: RoamingBundle, epoch: (UInt64, MachineKey), sequence: UInt64, previous: String?,
         in context: inout MachineContext, progress: @escaping FileTransfers.Progress
@@ -419,11 +420,24 @@ extension Roaming {
             let began = clock.now
             let roamingID = context.roamingID
             let total = files.disks.reduce(UInt64(0)) { $0 + $1.size }
+            let unchanged = verifying ? nil : reusable(files, epoch: epoch.0, previous: previous, me: context.me)
+            let machineName = context.name
+            func sending(_ done: UInt64) -> JobProgress {
+                JobProgress(
+                    fraction: Double(done) / Double(max(total, 1)),
+                    message: "Sending \(host: machineName): \(host: Self.bytes(done)) of \(host: Self.bytes(total))")
+            }
             var done: UInt64 = 0
             var sent = Set<ChunkID>()
             var existing: [String: Source] = [:]
             var disks: [RoamingManifest.Disk] = []
             for disk in files.disks {
+                if let kept = unchanged?.disk(disk.name) {
+                    disks.append(kept)
+                    done += disk.size
+                    await progress(sending(done))
+                    continue
+                }
                 var chunks: [ChunkID] = []
                 for offset in stride(from: UInt64(0), to: disk.size, by: chunkSize) {
                     try Task.checkCancellation()
@@ -441,12 +455,7 @@ extension Roaming {
                     }
                     chunks.append(id)
                     done += UInt64(length)
-                    await progress(
-                        JobProgress(
-                            fraction: Double(done) / Double(max(total, 1)),
-                            message:
-                                "Sending \(host: context.name): \(host: Self.bytes(done)) of \(host: Self.bytes(total))"
-                        ))
+                    await progress(sending(done))
                 }
                 disks.append(RoamingManifest.Disk(name: disk.name, size: disk.size, chunks: chunks))
             }
@@ -474,6 +483,18 @@ extension Roaming {
             try? keep(context)
             throw error
         }
+    }
+
+    // The index that stands for the snapshot's disks, where it is this Mac's of the last checkpoint, in this epoch and
+    // chunk size, and lists the same disks: its chunks are those still in the store.
+    private func reusable(_ files: any RoamingCheckpointFiles, epoch: UInt64, previous: String?, me: String)
+        -> RoamingIndex?
+    {
+        guard let index = files.unchanged, index.manifest == previous, index.device == me, index.epoch == epoch,
+            index.chunkSize == chunkSize,
+            index.disks.map({ RoamingDiskSize(name: $0.name, size: $0.size) }) == files.disks
+        else { return nil }
+        return index
     }
 
     // The chunks of the last checkpoint, from this Mac's index when it describes it, else from its manifest.

@@ -789,4 +789,9 @@ final class HangingFiles: RoamingBundleFiles {
     func synchronizeDisks(of machine: VirtualMachineID) async throws {
         try await files.synchronizeDisks(of: machine)
     }
+
+    // None, so that each checkpoint reads the disks.
+    func stamps(of machine: VirtualMachineID) async -> [RoamingDiskStamp]? {
+        nil
+    }
 }

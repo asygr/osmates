@@ -2,14 +2,21 @@ import Foundation
 import OSMatesDomain
 import Synchronization
 
-// The index of each machine's last checkpoint, sent or received, with the mark of a run. An index stands without the
-// mark only while the bundle's disks are exactly its checkpoint's, and durable (ADR-0260 point 18).
+// The index of each machine's last checkpoint, sent or received, with the mark of a run. An index stands for the disks
+// only without the mark and with each disk's stamp its own: they are then exactly its checkpoint's, and durable
+// (ADR-0260 point 18).
 public final class RoamingIndexes: Sendable {
+    // The changes counted when the disks were exactly the checkpoint whose index comes next, and their stamps where
+    // they held still while it was taken.
+    private struct Exact {
+        var changes: Int
+        var stamps: [RoamingDiskStamp]?
+    }
+
     private struct State {
         var changes: [VirtualMachineID: Int] = [:]
-        // The changes counted when the disks were exactly the checkpoint whose index comes next. Lost with osmatesd,
-        // which leaves the mark.
-        var exact: [VirtualMachineID: Int] = [:]
+        // Lost with osmatesd, which leaves the mark.
+        var exact: [VirtualMachineID: Exact] = [:]
     }
 
     private let files: any RoamingIndexFiles
@@ -39,29 +46,53 @@ public final class RoamingIndexes: Sendable {
 
     // Heard in the step that takes the snapshot of the checkpoint whose index comes next.
     public func noteCheckpoint(of machine: VirtualMachineID, isExact: Bool) {
-        state.withLock { $0.exact[machine] = isExact ? $0.changes[machine, default: 0] : nil }
+        state.withLock { $0.exact[machine] = isExact ? Exact(changes: $0.changes[machine, default: 0]) : nil }
     }
 
-    // The mark is written before the received disks take the bundle's place.
+    // Heard once that snapshot is taken, with the stamps the disks had both before and after it, nil where they
+    // differ. The index stands for the snapshot when nothing was noted since that step and it stands for the disks.
+    public func noteSnapshot(of machine: VirtualMachineID, stamps: [RoamingDiskStamp]?) async -> RoamingIndex? {
+        let isExact = state.withLock { state in
+            state.exact[machine]?.stamps = stamps
+            return state.exact[machine].map { $0.changes == state.changes[machine, default: 0] } ?? false
+        }
+        return isExact ? await index(standingFor: machine, stamps: stamps) : nil
+    }
+
+    // The index while it stands for the disks: no mark, and `stamps`, read once the disks were taken, its own.
+    public func index(standingFor machine: VirtualMachineID, stamps: [RoamingDiskStamp]?) async -> RoamingIndex? {
+        await turns.take(machine)
+        defer { turns.pass(machine) }
+        guard stamps != nil, await !files.hasRun(machine), let index = try? await files.index(of: machine),
+            index.isStamped(stamps)
+        else { return nil }
+        return index
+    }
+
+    // The mark is written before the received disks take the bundle's place, and their stamps read once they did.
     public nonisolated(nonsending) func replaceDisks(of machine: VirtualMachineID, _ replace: () async throws -> Void)
         async throws
     {
         let change = try await countChange(of: machine)
         try await replace()
-        state.withLock { $0.exact[machine] = change }
+        let stamps = await files.stamps(of: machine)
+        state.withLock { $0.exact[machine] = Exact(changes: change, stamps: stamps) }
     }
 
     public func setIndex(_ index: RoamingIndex?, of machine: VirtualMachineID) async throws {
         await turns.take(machine)
         defer { turns.pass(machine) }
-        guard let index else { return try await files.setIndex(nil, of: machine) }
-        let isExact = state.withLock { state in
-            state.exact.removeValue(forKey: machine).map { $0 == state.changes[machine, default: 0] } ?? false
+        guard var index else { return try await files.setIndex(nil, of: machine) }
+        let exact = state.withLock { state in
+            let changes = state.changes[machine, default: 0]
+            return state.exact.removeValue(forKey: machine).flatMap { $0.changes == changes ? $0 : nil }
         }
-        guard isExact else {
+        guard let exact else {
+            index.stamps = nil
             try await files.setRun(true, of: machine)
             return try await files.setIndex(index, of: machine)
         }
+        index.stamps = exact.stamps
         try await files.synchronizeDisks(of: machine)
         try await files.setIndex(index, of: machine)
         try await files.setRun(false, of: machine)

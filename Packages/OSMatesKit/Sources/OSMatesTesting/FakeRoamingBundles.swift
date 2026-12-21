@@ -4,8 +4,8 @@ import OSMatesDomain
 import Synchronization
 
 // A library of machines in memory, as roaming sees it: each disk's bytes with its holes, the small files, the local
-// key protector's keys and recipients, the snapshots a checkpoint or a move takes, and the index and its mark as the
-// library keeps them.
+// key protector's keys and recipients, the snapshots a checkpoint or a move takes, and the index, its mark and the
+// disks' stamps as the library keeps them.
 public final class FakeRoamingBundles: RoamingBundles {
     public struct Disk: Hashable, Sendable {
         public var bytes: Data
@@ -32,6 +32,8 @@ public final class FakeRoamingBundles: RoamingBundles {
         // The epoch whose tpmKey seals the TPM's state.
         public var tpmEpoch: UInt64?
         public var index: RoamingIndex?
+        // The disks' file, which every change of their bytes replaces with a new one.
+        public var stamp: UInt64 = 0
         public var isRunning = false
         public var isSuspended = false
         public var ranSinceIndex = false
@@ -52,7 +54,10 @@ public final class FakeRoamingBundles: RoamingBundles {
 
     struct State {
         var machines: [VirtualMachineID: Machine] = [:]
+        var lastStamp: UInt64 = 0
         var openCheckpoints = 0
+        var diskReads = 0
+        var unread = 0
         var chunksWritten = 0
         var seedReads = 0
         var failReceiveAfterWrites: Int?
@@ -60,6 +65,25 @@ public final class FakeRoamingBundles: RoamingBundles {
         var storeRecoveries: [RecoveryRecipient] = []
         var lookup: (@Sendable () -> Void)?
         var events: [(VirtualMachineID, VirtualMachineEvent.Kind)] = []
+
+        mutating func keep(_ changed: Machine) {
+            var machine = changed
+            if let was = machines[machine.configuration.id], was.disks != machine.disks {
+                lastStamp += 1
+                machine.stamp = lastStamp
+            }
+            machines[machine.configuration.id] = machine
+        }
+
+        func stamps(of id: VirtualMachineID) -> [RoamingDiskStamp]? {
+            machines[id].map { machine in
+                machine.disks.keys.sorted().map { name in
+                    RoamingDiskStamp(
+                        name: name, size: machine.disks[name]?.size ?? 0, file: machine.stamp, modified: 0, changed: 0,
+                        generation: 1)
+                }
+            }
+        }
     }
 
     final class Shared: Sendable {
@@ -73,7 +97,7 @@ public final class FakeRoamingBundles: RoamingBundles {
             try withLock { state in
                 guard var machine = state.machines[id] else { throw ServiceError.unknownMachine(id) }
                 let result = try body(&machine)
-                state.machines[id] = machine
+                state.keep(machine)
                 return result
             }
         }
@@ -101,6 +125,10 @@ public final class FakeRoamingBundles: RoamingBundles {
         func synchronizeDisks(of machine: VirtualMachineID) async throws {
             try state.changing(machine) { $0.synced = $0.disks }
         }
+
+        func stamps(of machine: VirtualMachineID) async -> [RoamingDiskStamp]? {
+            state.withLock { $0.stamps(of: machine) }
+        }
     }
 
     let state = Shared()
@@ -118,11 +146,15 @@ public final class FakeRoamingBundles: RoamingBundles {
         state.withLock { $0.machines[id] }
     }
 
+    // A change of the disks' bytes gives them a new stamp; one set here stands.
     public func change(_ id: VirtualMachineID, _ body: (inout Machine) -> Void) {
         state.withLock { state in
             guard var machine = state.machines[id] else { return }
+            let stamp = machine.stamp
             body(&machine)
-            state.machines[id] = machine
+            let set = machine.stamp != stamp
+            state.keep(machine)
+            if set { state.machines[id]?.stamp = machine.stamp }
         }
     }
 
@@ -135,6 +167,9 @@ public final class FakeRoamingBundles: RoamingBundles {
     }
 
     public var openCheckpoints: Int { state.withLock { $0.openCheckpoints } }
+    // Reads of a checkpoint's disks, and the checkpoints that took their index's chunks and read none.
+    public var diskReads: Int { state.withLock { $0.diskReads } }
+    public var unreadCheckpoints: Int { state.withLock { $0.unread } }
     public var chunksWritten: Int { state.withLock { $0.chunksWritten } }
     public var seedReads: Int { state.withLock { $0.seedReads } }
     // Each store's recovery recipient the machines that don't roam were sealed to again.
@@ -215,6 +250,7 @@ public final class FakeRoamingBundles: RoamingBundles {
             return machine
         }
         indexes.noteCheckpoint(of: machine, isExact: !taken.isRunning && !taken.isSuspended)
+        let unchanged = await indexes.noteSnapshot(of: machine, stamps: state.withLock { $0.stamps(of: machine) })
         var settings = taken.configuration.forImage()
         settings.roaming = nil
         var files = taken.files
@@ -227,7 +263,7 @@ public final class FakeRoamingBundles: RoamingBundles {
             hardware: MachineHardware(
                 cpuCount: configuration.cpuCount, memorySize: configuration.memorySize,
                 diskSize: configuration.diskSize, display: configuration.display),
-            libtpmsProfile: taken.libtpmsProfile)
+            libtpmsProfile: taken.libtpmsProfile, unchanged: unchanged)
     }
 
     public func receive(_ checkpoint: RoamingArrival, into machine: VirtualMachineID?) async throws
@@ -309,11 +345,13 @@ public final class FakeRoamingBundles: RoamingBundles {
         let files: [String: Data]
         let hardware: MachineHardware
         let libtpmsProfile: String?
-        private let closed = Mutex(false)
+        let unchanged: RoamingIndex?
+        private let closed = Mutex((closed: false, reads: 0))
 
         init(
             owner: FakeRoamingBundles, machine: VirtualMachineID, snapshot: UUID, disks: [RoamingDiskSize],
-            bytes: [String: Disk], files: [String: Data], hardware: MachineHardware, libtpmsProfile: String?
+            bytes: [String: Disk], files: [String: Data], hardware: MachineHardware, libtpmsProfile: String?,
+            unchanged: RoamingIndex?
         ) {
             self.owner = owner
             self.machine = machine
@@ -323,22 +361,29 @@ public final class FakeRoamingBundles: RoamingBundles {
             self.files = files
             self.hardware = hardware
             self.libtpmsProfile = libtpmsProfile
+            self.unchanged = unchanged
             owner.state.withLock { $0.openCheckpoints += 1 }
         }
 
         func read(disk: String, at offset: UInt64, length: Int) async throws -> Data? {
+            owner.state.withLock { $0.diskReads += 1 }
+            closed.withLock { $0.reads += 1 }
             guard let disk = bytes[disk] else { return nil }
             if disk.holes.contains(offset) { return nil }
             return Data(disk.bytes[Int(offset)..<Int(offset) + length])
         }
 
         func close() async {
-            let first = closed.withLock { closed in
-                defer { closed = true }
-                return !closed
+            let (first, reads) = closed.withLock { closed in
+                defer { closed.closed = true }
+                return (!closed.closed, closed.reads)
             }
             if first {
-                owner.state.withLock { $0.openCheckpoints -= 1 }
+                let unread = unchanged != nil && reads == 0
+                owner.state.withLock { state in
+                    state.openCheckpoints -= 1
+                    if unread { state.unread += 1 }
+                }
             }
         }
 

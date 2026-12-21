@@ -7,15 +7,30 @@ import Testing
 
 @testable import OSMatesApplication
 
-// The order in which an index, its mark and the disks' sync are written (ADR-0260 point 18).
+// The order in which an index, its mark and the disks' sync are written, and when an index stands for the disks
+// (ADR-0260 point 18).
 @Suite(.timeLimit(.minutes(1))) struct RoamingIndexesTests {
     final class Files: RoamingIndexFiles {
-        private let state = Mutex((ran: false, writes: [String](), fails: String?.none))
+        private struct State {
+            var ran = false
+            var writes: [String] = []
+            var fails: String?
+            var index: RoamingIndex?
+            var stamps: [RoamingDiskStamp]?
+        }
+
+        private let state = Mutex(State())
         // The mark's removal waits here.
         let clears = TurnQueue()
 
         var ran: Bool { state.withLock { $0.ran } }
         var writes: [String] { state.withLock { $0.writes } }
+        var index: RoamingIndex? { state.withLock { $0.index } }
+
+        // What the disks' stamps are from now on.
+        func stamp(_ stamps: [RoamingDiskStamp]?) {
+            state.withLock { $0.stamps = stamps }
+        }
 
         func fail(_ write: String?) {
             state.withLock { $0.fails = write }
@@ -29,10 +44,11 @@ import Testing
             if fails { throw ServiceError.storageFailed(name) }
         }
 
-        func index(of machine: VirtualMachineID) async throws -> RoamingIndex? { nil }
+        func index(of machine: VirtualMachineID) async throws -> RoamingIndex? { index }
 
         func setIndex(_ index: RoamingIndex?, of machine: VirtualMachineID) async throws {
             try write("index")
+            state.withLock { $0.index = index }
         }
 
         func hasRun(_ machine: VirtualMachineID) async -> Bool { ran }
@@ -49,6 +65,8 @@ import Testing
         func synchronizeDisks(of machine: VirtualMachineID) async throws {
             try write("sync")
         }
+
+        func stamps(of machine: VirtualMachineID) async -> [RoamingDiskStamp]? { state.withLock { $0.stamps } }
     }
 
     let files = Files()
@@ -124,5 +142,61 @@ import Testing
         try await indexes.replaceDisks(of: machine) { try await indexes.noteChange(of: machine) }
         try await indexes.setIndex(index, of: machine)
         #expect(files.writes.suffix(4) == ["mark", "mark", "mark", "index"] && files.ran, "it ran meanwhile")
+    }
+
+    static func stamps(_ changed: Int64) -> [RoamingDiskStamp] {
+        [RoamingDiskStamp(name: "disk.img", size: 1, file: 7, modified: changed, changed: changed, generation: 3)]
+    }
+
+    let stamped = RoamingIndex(
+        device: "", epoch: 1, sequence: 1, manifest: "", chunkSize: 1,
+        disks: [RoamingManifest.Disk(name: "disk.img", size: 1, chunks: [.zero])])
+
+    // A checkpoint of a machine that didn't run writes the stamps its disks held while the snapshot was taken, and the
+    // next one finds its index standing while they are still the disks' and nothing was noted since.
+    @Test func theIndexStandsForASnapshotOfDisksWithItsStampsAndNoMark() async throws {
+        let indexes = RoamingIndexes(files: files)
+        files.stamp(Self.stamps(1))
+        indexes.noteCheckpoint(of: machine, isExact: true)
+        #expect(await indexes.noteSnapshot(of: machine, stamps: Self.stamps(1)) == nil, "no index yet")
+        try await indexes.setIndex(stamped, of: machine)
+        #expect(files.index?.stamps == Self.stamps(1) && !files.ran)
+
+        indexes.noteCheckpoint(of: machine, isExact: true)
+        #expect(await indexes.noteSnapshot(of: machine, stamps: Self.stamps(1)) == files.index)
+        #expect(await indexes.noteSnapshot(of: machine, stamps: Self.stamps(2)) == nil, "another stamp")
+        #expect(await indexes.noteSnapshot(of: machine, stamps: nil) == nil, "disks that changed while it was taken")
+        try await indexes.setIndex(stamped, of: machine)
+        #expect(files.index?.stamps == nil && !files.ran, "no stamp stands for that snapshot")
+
+        indexes.noteCheckpoint(of: machine, isExact: true)
+        _ = await indexes.noteSnapshot(of: machine, stamps: Self.stamps(1))
+        try await indexes.setIndex(stamped, of: machine)
+        indexes.noteCheckpoint(of: machine, isExact: true)
+        try await indexes.noteChange(of: machine)
+        #expect(await indexes.noteSnapshot(of: machine, stamps: Self.stamps(1)) == nil, "a start noted since the step")
+        #expect(await indexes.index(standingFor: machine, stamps: Self.stamps(1)) == nil, "its mark")
+
+        try await indexes.setIndex(stamped, of: machine)
+        #expect(files.index?.stamps == nil && files.ran)
+        indexes.noteCheckpoint(of: machine, isExact: false)
+        #expect(await indexes.noteSnapshot(of: machine, stamps: Self.stamps(1)) == nil, "a running machine")
+    }
+
+    // Received disks get the stamps they have once in place; until their index is written the mark keeps the old index
+    // from standing for them.
+    @Test func aReceivedCheckpointsIndexHasTheStampsOfItsDisks() async throws {
+        let indexes = RoamingIndexes(files: files)
+        files.stamp(Self.stamps(1))
+        indexes.noteCheckpoint(of: machine, isExact: true)
+        _ = await indexes.noteSnapshot(of: machine, stamps: Self.stamps(1))
+        try await indexes.setIndex(stamped, of: machine)
+
+        try await indexes.replaceDisks(of: machine) { files.stamp(Self.stamps(2)) }
+        files.stamp(Self.stamps(1))
+        #expect(await indexes.index(standingFor: machine, stamps: Self.stamps(1)) == nil)
+        try await indexes.setIndex(stamped, of: machine)
+
+        #expect(files.index?.stamps == Self.stamps(2) && !files.ran)
     }
 }
