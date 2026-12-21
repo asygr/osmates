@@ -213,8 +213,7 @@ public final class FakeRoamingBundles: RoamingBundles {
 
     static func bundle(_ machine: Machine) -> RoamingBundle {
         RoamingBundle(
-            configuration: machine.configuration, isRunning: machine.isRunning, isSuspended: machine.isSuspended,
-            ranSinceIndex: machine.ranSinceIndex)
+            configuration: machine.configuration, isRunning: machine.isRunning, isSuspended: machine.isSuspended)
     }
 
     public func setRoaming(_ roaming: MachineRoaming?, of machine: VirtualMachineID) async throws {
@@ -280,7 +279,11 @@ public final class FakeRoamingBundles: RoamingBundles {
             made.configuration.roaming = checkpoint.roaming
             add(made)
         }
-        return Reception(owner: self, arrival: checkpoint, seed: seed)
+        var seedIndex: RoamingIndex?
+        if let id = seed?.configuration.id {
+            seedIndex = await indexes.index(standingFor: id, stamps: state.withLock { $0.stamps(of: id) })
+        }
+        return Reception(owner: self, arrival: checkpoint, seed: seed, seedIndex: seedIndex)
     }
 
     public func park(_ machine: VirtualMachineID, roaming: MachineRoaming) async throws {
@@ -397,12 +400,14 @@ public final class FakeRoamingBundles: RoamingBundles {
         let owner: FakeRoamingBundles
         let arrival: RoamingArrival
         let seedMachine: Machine?
+        let seedIndex: RoamingIndex?
         private let staged: Mutex<(disks: [String: Disk], files: [String: Data])>
 
-        init(owner: FakeRoamingBundles, arrival: RoamingArrival, seed: Machine?) {
+        init(owner: FakeRoamingBundles, arrival: RoamingArrival, seed: Machine?, seedIndex: RoamingIndex?) {
             self.owner = owner
             self.arrival = arrival
             seedMachine = seed
+            self.seedIndex = seedIndex
             var disks: [String: Disk] = [:]
             for disk in arrival.manifest.disks {
                 var staged = seed?.disks[disk.name] ?? Disk(bytes: Data())

@@ -919,19 +919,15 @@ extension Roaming {
         let (manifest, keyData, key, configuration) = (
             vetted.manifest, vetted.keyData, vetted.key, vetted.configuration
         )
-        var index: RoamingIndex?
-        if let bundle {
-            index = try await library.index(of: bundle.id)
-        }
-        let trusted =
-            bundle.map { !$0.ranSinceIndex } == true && index?.device == context.me && index?.epoch == manifest.epoch
-            && index?.chunkSize == manifest.chunkSize
         await progress(JobProgress(fraction: 0, message: "Receiving \(host: context.name)"))
         let reception = try await library.receive(
             RoamingArrival(
                 manifest: manifest, configuration: configuration, name: name, volume: volume,
                 roaming: MachineRoaming(store: context.store, roamingID: context.roamingID, mac: nil)),
             into: bundle?.id)
+        let index = reception.seedIndex
+        let trusted =
+            index?.device == context.me && index?.epoch == manifest.epoch && index?.chunkSize == manifest.chunkSize
         do {
             let total = manifest.disks.reduce(UInt64(0)) { $0 + $1.size }
             var done: UInt64 = 0
@@ -957,7 +953,7 @@ extension Roaming {
             for file in manifest.files {
                 try await reception.setFile(file.name, try await openFile(file, key: key, in: context))
             }
-            try await reception.commit(sequence: manifest.sequence, saveBefore: bundle?.ranSinceIndex ?? false)
+            try await reception.commit(sequence: manifest.sequence, saveBefore: bundle != nil && index == nil)
         } catch {
             await reception.discard()
             throw error

@@ -13,11 +13,12 @@ import Testing
 // and its disks compared byte by byte (ADR-0260 point 18).
 extension RoamingLibraryTests {
     // The bundle's files, counting the reads of a checkpoint's disks and of a move's seed, with a write that lands
-    // just before a given read of the disks' stamps.
+    // just before a given read of the disks' stamps or as a move's seed is staged.
     final class ReadingFiles: RoamingBundleFiles {
         private let files: FileRoamingBundleFiles
         private let counts = Mutex((disks: 0, seeds: 0))
         private let landing = Mutex<(reads: Int, write: (@Sendable () -> Void)?)>((0, nil))
+        private let staging = Mutex<(@Sendable () -> Void)?>(nil)
 
         init(_ store: FileMachineStore) {
             files = FileRoamingBundleFiles(store: store)
@@ -28,6 +29,10 @@ extension RoamingLibraryTests {
 
         func write(atStampRead reads: Int, _ write: @escaping @Sendable () -> Void) {
             landing.withLock { $0 = (reads, write) }
+        }
+
+        func write(atStage write: @escaping @Sendable () -> Void) {
+            staging.withLock { $0 = write }
         }
 
         fileprivate func count(seed: Bool) {
@@ -90,7 +95,8 @@ extension RoamingLibraryTests {
         func stage(_ snapshot: UUID, of machine: VirtualMachineID, disks: [RoamingDiskSize]) async throws
             -> any StagedRoamingSnapshot
         {
-            Staged(staged: try await files.stage(snapshot, of: machine, disks: disks), owner: self)
+            staging.withLock { $0.take() }?()
+            return Staged(staged: try await files.stage(snapshot, of: machine, disks: disks), owner: self)
         }
 
         func createBundle(_ configuration: MachineConfiguration, disks: [RoamingDiskSize], volume: String?) async throws
@@ -353,5 +359,67 @@ extension RoamingLibraryTests {
         #expect(files.diskReads > read)
         try await Self.force(fake, roamingID, to: b)
         try sameDisks(a, b, machine)
+    }
+
+    // A move here leaves an index of the disks it brought, which a checkpoint before any run takes as it is. The Mac
+    // they came from takes its own seed as its index has it, and saves nothing before it, unless something wrote to it
+    // while it was parked there.
+    @Test(arguments: [false, true]) func aMoveHereLeavesAnIndexThatStandsForTheDisksItBrought(writtenOutside: Bool)
+        async throws
+    {
+        let (a, aFiles) = try await readingPlace("Studio")
+        let (b, bFiles) = try await readingPlace("Air")
+        _ = try await RoamingMachineTests.store(a.mac, b.mac)
+        let machine = try await windows("win", on: a).id
+        try await addSecondDisk(to: machine, on: a)
+        let roamingID = try await a.mac.enable("win").roamingID
+        _ = try await a.mac.park("win")
+        _ = try await b.mac.moveHere(roamingID)
+        let received = bFiles.diskReads
+        _ = try await b.mac.checkpoint("win")
+        #expect(bFiles.diskReads == received, "the received index")
+        try guest(b, writes: 5, at: 9, machine)
+        _ = try await b.mac.checkpoint("win")
+        let read = bFiles.diskReads
+        if writtenOutside {
+            let disk = a.store.bundle(for: machine).rootDisk
+            let time = try Self.modified(disk)
+            try write(Data(repeating: 8, count: Self.chunk), to: disk, at: UInt64(2 * Self.chunk))
+            try Self.setModified(disk, to: time)
+        }
+
+        _ = try await b.mac.park("win")
+        _ = try await a.mac.moveHere(roamingID)
+
+        #expect(bFiles.diskReads == read)
+        #expect((aFiles.seedReads > 0) == writtenOutside)
+        let origins = try await a.library.snapshots(of: a.machine("win")).map(\.origin)
+        #expect(origins.contains { if case .beforeRevert = $0 { true } else { false } } == writtenOutside, "\(origins)")
+        try sameDisks(a, b, machine)
+        await b.roaming.historiesEnded()
+        await a.roaming.historiesEnded()
+    }
+
+    // A write that lands as a move here clones the seed has the seed hashed: its stamps are read once it is cloned.
+    @Test func aWriteAsAMoveHereClonesTheSeedHasItHashed() async throws {
+        let (a, aFiles) = try await readingPlace("Studio")
+        let b = await place("Air")
+        _ = try await RoamingMachineTests.store(a.mac, b.mac)
+        let machine = try await windows("win", on: a).id
+        try await addSecondDisk(to: machine, on: a)
+        let roamingID = try await a.mac.enable("win").roamingID
+        _ = try await a.mac.park("win")
+        _ = try await b.mac.moveHere(roamingID)
+        try guest(b, writes: 5, at: 9, machine)
+        _ = try await b.mac.park("win")
+        let path = a.store.bundle(for: machine).rootDisk.path
+        aFiles.write(atStage: { RoamingLibraryTests.overwrite(path, at: 2) })
+
+        _ = try await a.mac.moveHere(roamingID)
+
+        #expect(aFiles.seedReads > 0)
+        try sameDisks(a, b, machine)
+        await b.roaming.historiesEnded()
+        await a.roaming.historiesEnded()
     }
 }

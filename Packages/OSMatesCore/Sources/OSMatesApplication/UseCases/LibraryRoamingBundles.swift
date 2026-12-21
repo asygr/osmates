@@ -41,8 +41,7 @@ public struct LibraryRoamingBundles: RoamingBundles {
     private func bundle(_ machine: MachineConfiguration) async -> RoamingBundle {
         let state = await supervisor.roamingState(of: machine.id)
         return RoamingBundle(
-            configuration: machine, isRunning: state?.running ?? false, isSuspended: state?.suspended ?? false,
-            ranSinceIndex: await files.hasRun(machine.id))
+            configuration: machine, isRunning: state?.running ?? false, isSuspended: state?.suspended ?? false)
     }
 
     public func setRoaming(_ roaming: MachineRoaming?, of machine: VirtualMachineID) async throws {
@@ -157,10 +156,14 @@ public struct LibraryRoamingBundles: RoamingBundles {
             includingMemory: false)
         let reception = Reception(
             supervisor: supervisor, indexes: indexes, machine: configuration.id, name: configuration.name,
-            created: created, snapshot: snapshot, staged: nil, travelled: arrival.configuration)
+            created: created, snapshot: snapshot, staged: nil, seedIndex: nil, travelled: arrival.configuration)
         do {
             var staged = reception
             staged.staged = try await files.stage(snapshot.id, of: configuration.id, disks: disks)
+            if !created {
+                staged.seedIndex = await indexes.index(
+                    standingFor: configuration.id, stamps: await files.stamps(of: configuration.id))
+            }
             return staged
         } catch {
             await reception.discard()
@@ -177,6 +180,7 @@ public struct LibraryRoamingBundles: RoamingBundles {
         let created: Bool
         let snapshot: SnapshotRecord
         var staged: (any StagedRoamingSnapshot)?
+        var seedIndex: RoamingIndex?
         let travelled: MachineConfiguration
 
         private var received: any StagedRoamingSnapshot {
