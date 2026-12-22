@@ -8,7 +8,8 @@ import Testing
 @testable import OSMatesApplication
 
 // What a Mac's disks are to its index after its osmatesd stopped, or its power went, before any one write of the index
-// and its mark, over the real files: the next move back has each byte of the checkpoint (ADR-0260 point 18).
+// and its mark, over the real files: the next move back has each byte of the checkpoint, also one that took its index's
+// chunks and read no disk (ADR-0260 point 18).
 extension RoamingLibraryTests {
     // The bundle's files, which stop their Mac before one write: that one never returns, so nothing after it happens.
     final class StoppingFiles: RoamingBundleFiles {
@@ -106,6 +107,10 @@ extension RoamingLibraryTests {
             try await files.synchronizeDisks(of: machine)
             try keepSynced(machine)
         }
+
+        func stamps(of machine: VirtualMachineID) async -> [RoamingDiskStamp]? {
+            await files.stamps(of: machine)
+        }
     }
 
     // What the stop takes from the disks: nothing, what no sync wrote, or the second disk of two that replace the old
@@ -132,21 +137,21 @@ extension RoamingLibraryTests {
         Data(repeating: byte, count: chunk)
     }
 
-    private func guest(_ place: Place, writes byte: UInt8, at chunk: Int, _ machine: VirtualMachineID) throws {
+    func guest(_ place: Place, writes byte: UInt8, at chunk: Int, _ machine: VirtualMachineID) throws {
         let bundle = place.store.bundle(for: machine)
         for disk in StoppingFiles.disks {
             try write(Self.filled(byte), to: bundle.url.appending(path: disk), at: UInt64(chunk * Self.chunk))
         }
     }
 
-    private static func force(_ fake: FakeS3, _ roamingID: String, to place: Place) async throws {
+    static func force(_ fake: FakeS3, _ roamingID: String, to place: Place) async throws {
         let pointer = try RoamingMachineTests.pointer(fake, roamingID)
         _ = try await place.mac.moveHere(
             roamingID, force: RoamingPointer.Force(mac: try #require(pointer.mac), sequence: pointer.sequence))
         await place.roaming.historiesEnded()
     }
 
-    private func run(_ place: Place, _ machine: VirtualMachineID, _ control: FakeMachineControl) async throws {
+    func run(_ place: Place, _ machine: VirtualMachineID, _ control: FakeMachineControl) async throws {
         let bundle = place.store.bundle(for: machine)
         control.copiesDisks = { folder in
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -184,7 +189,7 @@ extension RoamingLibraryTests {
             return files
         }
         let files = try #require(kept)
-        let b = await place("Air-\(name)")
+        let (b, bFiles) = try await readingPlace("Air-\(name)")
         let fake = try await RoamingMachineTests.store(a.mac, b.mac)
         let machine = try await windows("win", on: a).id
         try await addSecondDisk(to: machine, on: a)
@@ -239,6 +244,10 @@ extension RoamingLibraryTests {
         try guest(b, writes: 4, at: 2, machine)
         _ = try await b.mac.checkpoint("win")
         await b.roaming.historiesEnded()
+        let read = bFiles.diskReads
+        _ = try await b.mac.checkpoint("win")
+        await b.roaming.historiesEnded()
+        #expect(bFiles.diskReads == read)
         try await Self.force(fake, roamingID, to: back)
 
         for disk in StoppingFiles.disks {
@@ -297,7 +306,7 @@ extension RoamingLibraryTests {
         }
     }
 
-    private func addSecondDisk(to machine: VirtualMachineID, on place: Place) async throws {
+    func addSecondDisk(to machine: VirtualMachineID, on place: Place) async throws {
         let bundle = place.store.bundle(for: machine)
         try FileManager.default.copyItem(at: bundle.rootDisk, to: bundle.dataDisk(2))
         var configuration = try await place.machine("win")

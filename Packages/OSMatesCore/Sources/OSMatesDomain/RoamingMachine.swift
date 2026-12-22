@@ -22,7 +22,8 @@ public struct MachineRoaming: Codable, Hashable, Sendable {
 
 // Each disk's chunk IDs as the last checkpoint this Mac sent or received has them, kept in the bundle beside the disks
 // it describes (ADR-0260 point 18). Chunk IDs are an epoch's, and an index another Mac made, as a copy's from a backup
-// brings, describes no disk here.
+// brings, describes no disk here. `stamps` are the disks' as that checkpoint had them, where it was of a machine that
+// didn't run, or received; an index without them stands for no disk.
 public struct RoamingIndex: Codable, Hashable, Sendable {
     public var device: String
     public var epoch: UInt64
@@ -30,10 +31,11 @@ public struct RoamingIndex: Codable, Hashable, Sendable {
     public var manifest: String
     public var chunkSize: Int
     public var disks: [RoamingManifest.Disk]
+    public var stamps: [RoamingDiskStamp]?
 
     public init(
         device: String, epoch: UInt64, sequence: UInt64, manifest: String, chunkSize: Int,
-        disks: [RoamingManifest.Disk]
+        disks: [RoamingManifest.Disk], stamps: [RoamingDiskStamp]? = nil
     ) {
         self.device = device
         self.epoch = epoch
@@ -41,10 +43,41 @@ public struct RoamingIndex: Codable, Hashable, Sendable {
         self.manifest = manifest
         self.chunkSize = chunkSize
         self.disks = disks
+        self.stamps = stamps
     }
 
     public func disk(_ name: String) -> RoamingManifest.Disk? {
         disks.first { $0.name == name }
+    }
+
+    // Its stamps are `stamps`, one for each disk it lists, of the size it has.
+    public func isStamped(_ stamps: [RoamingDiskStamp]?) -> Bool {
+        guard let stamps, self.stamps == stamps, stamps.count == disks.count else { return false }
+        return stamps.allSatisfy { stamp in disk(stamp.name)?.size == stamp.size }
+    }
+}
+
+// A disk of a bundle as its APFS volume has it (ADR-0260 point 18). Each write and hole punched gives it another
+// `generation`, whatever the clock says; a disk mapped shared through a descriptor open to write has none while the
+// mapping lasts. A write, a hole, a truncation and a time put back give it another `changed`, which no call chooses.
+// A file put in its place, by a revert, a copy or a restore, is another `file`, which APFS never gives two files of a
+// volume.
+public struct RoamingDiskStamp: Codable, Hashable, Sendable {
+    public var name: String
+    public var size: UInt64
+    public var file: UInt64
+    // Nanoseconds since 1970 of the last change to its data, and to its data or its attributes.
+    public var modified: Int64
+    public var changed: Int64
+    public var generation: UInt32
+
+    public init(name: String, size: UInt64, file: UInt64, modified: Int64, changed: Int64, generation: UInt32) {
+        self.name = name
+        self.size = size
+        self.file = file
+        self.modified = modified
+        self.changed = changed
+        self.generation = generation
     }
 }
 

@@ -40,14 +40,11 @@ public struct RoamingBundle: Hashable, Sendable {
     public var configuration: MachineConfiguration
     public var isRunning: Bool
     public var isSuspended: Bool
-    // It started since its index was written: its disks are no seed until they are hashed again.
-    public var ranSinceIndex: Bool
 
-    public init(configuration: MachineConfiguration, isRunning: Bool, isSuspended: Bool, ranSinceIndex: Bool) {
+    public init(configuration: MachineConfiguration, isRunning: Bool, isSuspended: Bool) {
         self.configuration = configuration
         self.isRunning = isRunning
         self.isSuspended = isSuspended
-        self.ranSinceIndex = ranSinceIndex
     }
 
     public var id: VirtualMachineID { configuration.id }
@@ -63,6 +60,9 @@ public protocol RoamingCheckpointFiles: Sendable {
     var hardware: MachineHardware { get }
     var libtpmsProfile: String? { get }
     var snapshot: UUID { get }
+    // The bundle's index where it stands for the snapshot's disks: nothing changed them since its checkpoint (ADR-0260
+    // point 18).
+    var unchanged: RoamingIndex? { get }
     // nil where the disk holds a hole, which reads as zeros (SEEK_DATA).
     func read(disk: String, at offset: UInt64, length: Int) async throws -> Data?
     func close() async
@@ -103,6 +103,8 @@ public struct RoamingArrival: Sendable {
 // A received checkpoint being written into a staged snapshot, `snapshots/.<uuid>.creating`.
 public protocol RoamingReception: Sendable {
     var machine: VirtualMachineID { get }
+    // The bundle's index where it stands for the seed, as it was cloned (ADR-0260 point 18).
+    var seedIndex: RoamingIndex? { get }
     // The seed's bytes, read to hash a disk this Mac's index doesn't describe; nil past its end or where it is a hole.
     func seed(disk: String, at offset: UInt64, length: Int) async throws -> Data?
     func write(_ data: Data, disk: String, at offset: UInt64) async throws

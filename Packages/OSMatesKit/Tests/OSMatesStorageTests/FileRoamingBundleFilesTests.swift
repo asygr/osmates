@@ -280,4 +280,102 @@ extension FileMachineStoreTests {
         defer { chmod(bundle.rootDisk.path, 0o600) }
         await #expect(throws: StorageError.self) { try await roaming.synchronizeDisks(of: configuration.id) }
     }
+
+    // A disk's stamp changes with each change of its bytes, a time put back after it or a file put in its place, and
+    // with nothing that only reads it, syncs it or clones it (ADR-0260 point 18).
+    @Test func aDisksStampChangesWithEachChangeOfItsBytesAndOnlyThen() async throws {
+        let configuration = configuration()
+        let bundle = try await store.create(configuration, rootDiskFrom: baseImage, seed: seed)
+        func stamp() async throws -> RoamingDiskStamp {
+            let stamps = try #require(await roaming.stamps(of: configuration.id))
+            return try #require(stamps.first)
+        }
+        let first = try await stamp()
+        #expect(first.name == "disk.img" && first.size > 0 && first.generation != 0)
+
+        _ = try Data(contentsOf: bundle.rootDisk)
+        try await roaming.synchronizeDisks(of: configuration.id)
+        _ = try await snapshot("Checkpoint 1", of: configuration.id)
+        #expect(try await stamp() == first)
+
+        let descriptor = open(bundle.rootDisk.path, O_RDWR)
+        #expect(descriptor >= 0)
+        defer { close(descriptor) }
+        var times = [timespec(tv_sec: 0, tv_nsec: Int(UTIME_OMIT)), timespec()]
+        // Each change, and whether it changes the bytes.
+        let changes: [(String, Bool, () -> Int32)] = [
+            ("a write", true, { pwrite(descriptor, "x", 1, 4096) == 1 ? 0 : -1 }),
+            (
+                "a hole", true,
+                {
+                    var hole = fpunchhole_t(fp_flags: 0, reserved: 0, fp_offset: 1 << 20, fp_length: 1 << 16)
+                    return fcntl(descriptor, F_PUNCHHOLE, &hole)
+                }
+            ),
+            ("a truncation to its size", false, { ftruncate(descriptor, off_t(first.size)) }),
+            ("a time set", false, { futimens(descriptor, &times) }),
+            (
+                "a write with its time put back", true,
+                {
+                    guard pwrite(descriptor, "y", 1, 8192) == 1 else { return -1 }
+                    times[1] = timespec(
+                        tv_sec: Int(first.modified / 1_000_000_000), tv_nsec: Int(first.modified % 1_000_000_000))
+                    return futimens(descriptor, &times)
+                }
+            ),
+        ]
+        var last = first
+        for (change, changesBytes, make) in changes {
+            #expect(make() == 0, "\(change)")
+            let now = try await stamp()
+            #expect(now.changed != last.changed && now.file == first.file && now.size == first.size, "\(change)")
+            #expect((now.generation != last.generation) == changesBytes, "\(change)")
+            last = now
+        }
+        #expect(last.modified == first.modified, "the time put back")
+
+        let other = bundle.url.appending(path: "other.img")
+        #expect(clonefile(bundle.rootDisk.path, other.path, 0) == 0)
+        let copied = open(other.path, O_RDWR)
+        #expect(pwrite(copied, "z", 1, 4096) == 1 && futimens(copied, &times) == 0)
+        close(copied)
+        #expect(rename(other.path, bundle.rootDisk.path) == 0)
+        let replaced = try await stamp()
+        #expect(replaced.file != first.file && replaced.size == first.size && replaced.modified == first.modified)
+
+        let away = bundle.url.appending(path: "away.img")
+        try FileManager.default.moveItem(at: bundle.rootDisk, to: away)
+        try FileManager.default.createSymbolicLink(at: bundle.rootDisk, withDestinationURL: away)
+        #expect(await roaming.stamps(of: configuration.id) == nil, "a link")
+        try FileManager.default.removeItem(at: bundle.rootDisk)
+        #expect(await roaming.stamps(of: configuration.id) == nil, "no disk")
+    }
+
+    // A write through a writable shared mapping changes neither time until the mapping goes, and a clone takes it
+    // meanwhile: the disk has no stamp while any such mapping lasts (ADR-0260 point 18).
+    @Test func aDiskMappedWritableHasNoStampUntilTheMappingGoes() async throws {
+        let configuration = configuration()
+        let bundle = try await store.create(configuration, rootDiskFrom: baseImage, seed: seed)
+        let first = try #require(await roaming.stamps(of: configuration.id))
+
+        let reading = open(bundle.rootDisk.path, O_RDONLY)
+        let read = try #require(mmap(nil, 4096, PROT_READ, MAP_SHARED, reading, 0))
+        #expect(read != MAP_FAILED)
+        #expect(await roaming.stamps(of: configuration.id) == first, "mapped to read")
+        munmap(read, 4096)
+        close(reading)
+
+        let writing = open(bundle.rootDisk.path, O_RDWR)
+        defer { close(writing) }
+        let mapped = try #require(mmap(nil, 4096, PROT_READ | PROT_WRITE, MAP_SHARED, writing, 0))
+        #expect(mapped != MAP_FAILED)
+        #expect(await roaming.stamps(of: configuration.id) == nil, "mapped to write")
+        mapped.storeBytes(of: 0x5A, toByteOffset: 100, as: UInt8.self)
+        _ = try await snapshot("Checkpoint 1", of: configuration.id)
+        #expect(await roaming.stamps(of: configuration.id) == nil, "written through the mapping")
+
+        munmap(mapped, 4096)
+        let after = try #require(await roaming.stamps(of: configuration.id)?.first)
+        #expect(after.generation != first.first?.generation && after.changed != first.first?.changed)
+    }
 }

@@ -41,8 +41,7 @@ public struct LibraryRoamingBundles: RoamingBundles {
     private func bundle(_ machine: MachineConfiguration) async -> RoamingBundle {
         let state = await supervisor.roamingState(of: machine.id)
         return RoamingBundle(
-            configuration: machine, isRunning: state?.running ?? false, isSuspended: state?.suspended ?? false,
-            ranSinceIndex: await files.hasRun(machine.id))
+            configuration: machine, isRunning: state?.running ?? false, isSuspended: state?.suspended ?? false)
     }
 
     public func setRoaming(_ roaming: MachineRoaming?, of machine: VirtualMachineID) async throws {
@@ -59,12 +58,16 @@ public struct LibraryRoamingBundles: RoamingBundles {
         try await supervisor.sealRoamingKeys(keys, of: machine, to: recipients)
     }
 
-    // A TPM's state travels sealed, never as an earlier build left it plain.
+    // A TPM's state travels sealed, never as an earlier build left it plain. The disks' stamps are read before the
+    // snapshot and after it: equal, they are the snapshot's.
     public func checkpoint(_ machine: VirtualMachineID, sequence: UInt64) async throws -> any RoamingCheckpointFiles {
         let indexes = indexes
+        let before = await files.stamps(of: machine)
         let (configuration, snapshot) = try await supervisor.takeCheckpoint(of: machine, sequence: sequence) {
             indexes.noteCheckpoint(of: machine, isExact: $0)
         }
+        let after = await files.stamps(of: machine)
+        let unchanged = await indexes.noteSnapshot(of: machine, stamps: before == after ? after : nil)
         let opened: any OpenedRoamingSnapshot
         do {
             opened = try await files.open(snapshot.id, of: machine)
@@ -74,7 +77,7 @@ public struct LibraryRoamingBundles: RoamingBundles {
         }
         var checkpoint = Checkpoint(
             supervisor: supervisor, machine: machine, taken: snapshot, opened: opened, files: opened.files,
-            libtpmsProfile: configuration.hasTPM ? libtpmsProfile : nil)
+            libtpmsProfile: configuration.hasTPM ? libtpmsProfile : nil, unchanged: unchanged)
         if let state = checkpoint.files[RoamingFileName.tpmState], TPMStateFile.version(of: state) != 2 {
             await checkpoint.discard()
             throw ServiceError.invalidInput(
@@ -100,6 +103,7 @@ public struct LibraryRoamingBundles: RoamingBundles {
         let opened: any OpenedRoamingSnapshot
         var files: [String: Data]
         let libtpmsProfile: String?
+        let unchanged: RoamingIndex?
 
         var disks: [RoamingDiskSize] { opened.disks }
         var hardware: MachineHardware { taken.hardware }
@@ -152,10 +156,14 @@ public struct LibraryRoamingBundles: RoamingBundles {
             includingMemory: false)
         let reception = Reception(
             supervisor: supervisor, indexes: indexes, machine: configuration.id, name: configuration.name,
-            created: created, snapshot: snapshot, staged: nil, travelled: arrival.configuration)
+            created: created, snapshot: snapshot, staged: nil, seedIndex: nil, travelled: arrival.configuration)
         do {
             var staged = reception
             staged.staged = try await files.stage(snapshot.id, of: configuration.id, disks: disks)
+            if !created {
+                staged.seedIndex = await indexes.index(
+                    standingFor: configuration.id, stamps: await files.stamps(of: configuration.id))
+            }
             return staged
         } catch {
             await reception.discard()
@@ -172,6 +180,7 @@ public struct LibraryRoamingBundles: RoamingBundles {
         let created: Bool
         let snapshot: SnapshotRecord
         var staged: (any StagedRoamingSnapshot)?
+        var seedIndex: RoamingIndex?
         let travelled: MachineConfiguration
 
         private var received: any StagedRoamingSnapshot {
