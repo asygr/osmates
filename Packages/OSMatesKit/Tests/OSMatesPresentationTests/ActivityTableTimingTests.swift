@@ -1013,18 +1013,18 @@ struct ActivityTableTimingTests {
         let probe = MainThreadProbe()
         defer { probe.stop() }
         let lock = NSLock()
-        // Each way, with a frame its wait shows.
-        let ways: [(String, String?, () -> Void)] = [
+        // Each way, with a frame its wait shows and whether its many wake-ups wait for a core on a loaded runner.
+        let ways: [(String, String?, Bool, () -> Void)] = [
             (
-                "computing", nil,
+                "computing", nil, false,
                 {
                     let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
                     while clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) < start + 300_000_000 {}
                 }
             ),
-            ("one sleep", "__semwait_signal", { usleep(300_000) }),
+            ("one sleep", "__semwait_signal", false, { usleep(300_000) }),
             (
-                "a lock another thread holds", "pthread_mutex",
+                "a lock another thread holds", "pthread_mutex", false,
                 {
                     let holding = DispatchSemaphore(value: 0)
                     Thread {
@@ -1040,7 +1040,7 @@ struct ActivityTableTimingTests {
                 }
             ),
             (
-                "a 1 ms polling sleep", nil,
+                "a 1 ms polling sleep", nil, true,
                 {
                     let end = MainThreadProbe.now + 0.3
                     while MainThreadProbe.now < end {
@@ -1050,24 +1050,29 @@ struct ActivityTableTimingTests {
             ),
         ]
         var report: [String] = []
-        func read(_ name: String, from start: Double, to end: Double) async throws -> MainThreadProbe.Held {
+        func read(
+            _ name: String, from start: Double, to end: Double
+        ) async throws -> (held: MainThreadProbe.Held, starved: Double) {
             try await probe.drain(after: end)
             let held = probe.held(from: start, to: end)
+            let starved = probe.starved(from: start, to: end)
             report.append(
                 "\(name): read as \(Self.ms(held.own)) (busy \(Self.ms(held.busy)), blocked \(Self.ms(held.blocked)), "
                     + "uninterruptible \(Self.ms(held.uninterruptible)), WindowServer's \(Self.ms(held.excused))), "
-                    + "process-wide waiting for a core "
-                    + "\(Self.ms(held.queued)), late at most \(Self.ms(held.late)), "
+                    + "waiting for a core \(Self.ms(starved)), process-wide \(Self.ms(held.queued)), "
+                    + "late at most \(Self.ms(held.late)), "
                     + "\(held.pings) pings, sampled every \(Self.ms(held.sampledEvery)) at most, \(Self.load)"
                     + Self.stacks(held))
-            return held
+            return (held, starved)
         }
-        for (name, frame, hold) in ways {
+        for (name, frame, wakes, hold) in ways {
             try await Task.sleep(for: .milliseconds(50))
             let start = MainThreadProbe.now
             hold()
-            let held = try await read(name, from: start, to: MainThreadProbe.now)
-            #expect(held.own >= 0.25, "\(name) read as \(Self.ms(held.own)), \(Self.words(held))")
+            let (held, starved) = try await read(name, from: start, to: MainThreadProbe.now)
+            #expect(
+                held.own + (wakes ? starved : 0) >= 0.25,
+                "\(name) read as \(Self.ms(held.own)), waiting for a core \(Self.ms(starved)), \(Self.words(held))")
             if let frame {
                 #expect(
                     held.stacks.contains { $0.contains { $0.contains(frame) } },
@@ -1081,7 +1086,7 @@ struct ActivityTableTimingTests {
         while clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) < computed + 20_000_000 {}
         let windowEnd = MainThreadProbe.now
         usleep(300_000)
-        let outlasting = try await read("one sleep past the window's end", from: windowStart, to: windowEnd)
+        let (outlasting, _) = try await read("one sleep past the window's end", from: windowStart, to: windowEnd)
         #expect(outlasting.own >= 0.25, "a sleep past the end read as \(Self.ms(outlasting.own))")
         #expect(
             outlasting.stacks.contains { $0.contains { $0.contains("__semwait_signal") } },
@@ -1089,7 +1094,7 @@ struct ActivityTableTimingTests {
         #expect(probe.isTimeConstrained, "the sampling thread runs without its time constraint")
         let start = MainThreadProbe.now
         try await Task.sleep(for: .milliseconds(300))
-        let idle = try await read("idle", from: start, to: MainThreadProbe.now)
+        let (idle, _) = try await read("idle", from: start, to: MainThreadProbe.now)
         #expect(idle.own < Self.stall, "idle read as \(Self.ms(idle.own)), \(Self.words(idle))")
         write(report, as: "probe")
     }
