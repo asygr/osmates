@@ -409,7 +409,9 @@ extension Roaming {
             case .preconditionFailed, .missing: continue
             }
         }
-        throw ServiceError.roaming(.storeUnavailable(store: context.store, reason: "\(objectKey) kept changing"))
+        throw ServiceError.roaming(
+            .storeUnavailable(
+                store: context.store, reason: "\(context.name)'s key in the store kept changing", detail: objectKey))
     }
 
     func storeKey(_ context: MachineContext, epoch: UInt64) async throws -> MachineKey {
@@ -422,7 +424,8 @@ extension Roaming {
     func storeKeyData(_ context: MachineContext, epoch: UInt64) async throws -> Data {
         let key = RoamingObjectKey.keyProtector(context.roamingID, epoch: epoch)
         guard let read = try await read(key, in: context.session.store, name: context.store) else {
-            throw ServiceError.roaming(.storeDamaged(store: context.store, reason: "\(key) is missing"))
+            throw ServiceError.roaming(
+                .storeDamaged(store: context.store, reason: "\(context.name)'s key is missing", detail: key))
         }
         let chain = try context.session.chain()
         let protector = try checked(context.store, key) { () throws(JOSE.Problem) in
@@ -519,9 +522,11 @@ extension Roaming {
 
     func object(_ key: String, limit: Int, in context: MachineContext) async throws -> Data {
         guard let object = try await context.session.store.get(key, limit: limit) else {
-            throw ServiceError.roaming(.storeDamaged(store: context.store, reason: "\(key) is missing"))
+            throw ServiceError.roaming(
+                .storeDamaged(store: context.store, reason: "\(RoamingObjectKey.words(key)) is missing", detail: key))
         }
         if let withheld = object.withheld {
+            // Named, so that the person finds it at the provider (ADR-0260, Consequences).
             throw ServiceError.roaming(.storeDamaged(store: context.store, reason: "\(key) \(withheld)"))
         }
         return object.data

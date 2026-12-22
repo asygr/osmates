@@ -1616,7 +1616,7 @@ extension RoamingModelTests {
 
         func check() -> String? {
             if let problem = problems.first { return problem }
-            if log.last?.contains("no key epoch left") == true { return "a machine has no key epoch left" }
+            if log.last?.contains("has used up its keys") == true { return "a machine has used up its keys" }
             for watch in watches {
                 for outsider in watch.outsiders.sorted() where obtained[outsider]?.contains(watch.key) == true {
                     let index = ids.firstIndex(of: outsider) ?? 0

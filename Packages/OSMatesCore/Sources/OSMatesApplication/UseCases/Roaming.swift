@@ -91,8 +91,21 @@ public actor Roaming: RoamingService {
         try await roaming(request) { _ in }
     }
 
-    // A long request reports its progress as a job's.
+    // A long request reports its progress as a job's. A failure's detail, which no surface shows, goes to the log.
     public func roaming(_ request: RoamingRequest, progress: @escaping FileTransfers.Progress) async throws
+        -> RoamingReply
+    {
+        do {
+            return try await serving(request, progress: progress)
+        } catch let error as ServiceError {
+            if let detail = error.explanation.detail {
+                log("\(error.description) \(detail)")
+            }
+            throw error
+        }
+    }
+
+    private func serving(_ request: RoamingRequest, progress: @escaping FileTransfers.Progress) async throws
         -> RoamingReply
     {
         guard request.machine != nil || request.isAboutMachines else {
@@ -200,7 +213,9 @@ public actor Roaming: RoamingService {
         let fileBytes = try file.encoded()
         if case .exists = try await create(RoamingObjectKey.store, fileBytes, in: store, state: &state) {
             guard let found = try await read(RoamingObjectKey.store, in: store, name: name) else {
-                throw ServiceError.roaming(.storeDamaged(store: name, reason: "store.json went as it was made"))
+                throw ServiceError.roaming(
+                    .storeDamaged(
+                        store: name, reason: "its record went as soon as it was made", detail: RoamingObjectKey.store))
             }
             if (try? RoamingStoreFile(json: found.data))?.store != file.store {
                 try await adopt(found, into: &state, store: store, keys: keys)
@@ -660,7 +675,9 @@ public actor Roaming: RoamingService {
             log("\(key) isn't this Mac's request: it puts its own in its place")
             if case .replaced = try await replace(key, request.bytes, ifMatch: found.etag, in: &session) { return }
         }
-        throw ServiceError.roaming(.storeUnavailable(store: session.state.name, reason: "\(key) kept changing"))
+        throw ServiceError.roaming(
+            .storeUnavailable(
+                store: session.state.name, reason: "this Mac's request to join kept changing", detail: key))
     }
 
     static func isRequest(_ found: RoamingObject?, of mac: RoamingMac) -> Bool {
@@ -1457,12 +1474,10 @@ public actor Roaming: RoamingService {
     {
         do {
             return try await store.create(key, data)
-        } catch ServiceError.roaming(.storeRefused(let name, let status, let code, let reason))
-            where status == 400 || status == 501
-        {
+        } catch ServiceError.roaming(let problem) where problem.isConditionRefused {
             state.needsProbe = true
             try changeRecord(state.name) { $0.needsProbe = true }
-            throw ServiceError.roaming(.storeRefused(store: name, status: status, code: code, reason: reason))
+            throw ServiceError.roaming(problem)
         }
     }
 
@@ -1471,12 +1486,10 @@ public actor Roaming: RoamingService {
     {
         do {
             return try await session.store.replace(key, data, ifMatch: etag)
-        } catch ServiceError.roaming(.storeRefused(let name, let status, let code, let reason))
-            where status == 400 || status == 501
-        {
+        } catch ServiceError.roaming(let problem) where problem.isConditionRefused {
             session.state.needsProbe = true
             try changeRecord(session.state.name) { $0.needsProbe = true }
-            throw ServiceError.roaming(.storeRefused(store: name, status: status, code: code, reason: reason))
+            throw ServiceError.roaming(problem)
         }
     }
 

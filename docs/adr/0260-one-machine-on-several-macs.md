@@ -1209,12 +1209,17 @@ date: 2026-12-17
       seconds of that read, which point 9's step 6 waits out.
     - No provider lifecycle rule deletes: the provider can't tell which objects a manifest names.
 26. **Errors** ([ADR-0104](0104-shared-errors-and-recovery-actions.md)): `ServiceError.roaming(RoamingProblem)`.
+    - **The words:** each problem says what is wrong in sentences that end with a period, with no protocol term, such
+      as JWS, ETag or a manifest's digest, and no object key but where the person needs it. What support needs, an HTTP
+      status, the provider's error code, an object's key and why a signature failed, goes in the explanation's
+      `detail`: osmatesd's log and the trail's `failureDetail` keep it, and no surface shows it.
     - **The store:** `unknownStore`, a name this Mac has no store by, `storeLacksConditionalWrites`, `storeIsPublic`,
       `storeRefused(code)`, `storeUnavailable` and `storeDamaged`.
-      - A refusal and an endpoint or bucket the client won't use are `storeRefused`, with the provider's error code.
-        For `RequestTimeTooSkewed` it says that this Mac's clock is off.
-      - A `GET` or `HEAD` that the store refuses names the object's key, since someone with the store's credential can
-        write one that its writer alone reads (Consequences): the person deletes it at the provider.
+      - A refusal and an endpoint or bucket the client won't use are `storeRefused`, with the provider's message, and
+        its status and error code in the detail. For `RequestTimeTooSkewed` it says that this Mac's clock is off.
+      - A `GET` or `HEAD` that the store refuses names the object's key, and so does an object the store archived,
+        since someone with the store's credential can write one that its writer alone reads (Consequences): the person
+        deletes it at the provider.
       - A failed connection, and a 429 or 5xx at the last attempt, are `storeUnavailable`.
       - An access key that stopped working gives `storeRefused` at every request. `roam store credential` replaces
         it, and `roam disable --local` ends roaming here without the store, after which `roam store remove` goes on.

@@ -81,7 +81,9 @@ struct RoamingProbe {
     private func conditional<T>(_ write: () async throws -> T) async throws -> T {
         do {
             return try await write()
-        } catch ServiceError.roaming(.storeRefused(_, let status?, let code, _)) where status == 400 || status == 501 {
+        } catch ServiceError.roaming(.storeRefused(_, let status?, let code, _, _, _))
+            where status == 400 || status == 501
+        {
             throw lacks("it answered \(status)" + (code.isEmpty ? "" : " \(code)") + " to a conditional write")
         }
     }

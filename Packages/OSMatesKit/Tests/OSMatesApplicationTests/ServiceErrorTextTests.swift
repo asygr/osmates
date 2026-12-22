@@ -253,8 +253,6 @@ import Testing
         .roaming(.storeUnavailable(store: "home", reason: ownSentence)),
         .roaming(.storeRefused(store: "home", status: nil, code: "", reason: ownSentence)),
         .roaming(.storeDamaged(store: "home", reason: ownSentence)),
-        .roaming(.storeLacksConditionalWrites(store: "home", reason: ownSentence)),
-        .roaming(.rosterUnverified(store: "home", number: 2, reason: ownSentence)),
         .imageTransfer(.unreachable(registry: "ghcr.io", reason: ownSentence)),
         .imageTransfer(.notAMachineImage(reference: "ghcr.io/a/b", reason: ownSentence)),
         .imageTransfer(.badSignature(reference: "ghcr.io/a/b", reason: ownSentence)),
@@ -272,5 +270,17 @@ import Testing
     @Test(arguments: sentenceReasons) func aReasonThatEndsItsOwnSentenceJoinsWithOnePeriod(_ error: ServiceError) {
         let text = Explanation(error).description
         #expect(text.contains("The network connection was lost") && !text.contains(".."), "\(text)")
+    }
+
+    // What the store's test saw and why a roster failed are in its protocol's words, so they stay in the detail that the
+    // log and the trail keep (ADR-0260 point 26).
+    @Test(arguments: [
+        RoamingProblem.storeLacksConditionalWrites(store: "home", reason: ownSentence),
+        .rosterUnverified(store: "home", number: 2, reason: ownSentence),
+    ])
+    func aReasonInTheStoresWordsStaysInTheDetail(_ problem: RoamingProblem) {
+        let explanation = Explanation(ServiceError.roaming(problem))
+        #expect(!explanation.description.contains(Self.ownSentence), "\(explanation.description)")
+        #expect(explanation.detail == Self.ownSentence)
     }
 }

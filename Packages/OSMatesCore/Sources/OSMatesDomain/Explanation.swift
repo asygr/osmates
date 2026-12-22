@@ -11,25 +11,31 @@ public struct Explanation: Codable, Hashable, Sendable, CustomStringConvertible,
     public var suggestion: String?
     public var actions: [RecoveryAction]
     public var kind: ProblemKind
+    // What support needs and the reader doesn't, such as an object's key or a provider's code: osmatesd's log and the
+    // audit trail keep it, and no surface shows it.
+    public var detail: String?
 
     public static let maximumActions = 2
 
     public init(
         code: String? = nil, problem: HostText, suggestion: String? = nil, actions: [RecoveryAction] = [],
-        kind: ProblemKind = .failed
+        kind: ProblemKind = .failed, detail: String? = nil
     ) {
         self.code = code
         self.problem = problem
         self.suggestion = suggestion
         self.actions = Array(actions.prefix(Self.maximumActions))
         self.kind = kind
+        self.detail = detail
     }
 
     public init(
         code: String? = nil, problem: String, suggestion: String? = nil, actions: [RecoveryAction] = [],
-        kind: ProblemKind = .failed
+        kind: ProblemKind = .failed, detail: String? = nil
     ) {
-        self.init(code: code, problem: HostText(host: problem), suggestion: suggestion, actions: actions, kind: kind)
+        self.init(
+            code: code, problem: HostText(host: problem), suggestion: suggestion, actions: actions, kind: kind,
+            detail: detail)
     }
 
     public var text: HostText {
@@ -49,7 +55,7 @@ public struct Explanation: Codable, Hashable, Sendable, CustomStringConvertible,
     }()
 
     private enum CodingKeys: String, CodingKey {
-        case code, problem, suggestion, actions, kind
+        case code, problem, suggestion, actions, kind, detail
     }
 
     private struct ErrorObject: Decodable {
@@ -70,7 +76,8 @@ public struct Explanation: Codable, Hashable, Sendable, CustomStringConvertible,
             problem: try container.decode(HostText.self, forKey: .problem),
             suggestion: try container.decodeIfPresent(String.self, forKey: .suggestion),
             actions: try container.decode([RecoveryAction].self, forKey: .actions),
-            kind: try container.decode(ProblemKind.self, forKey: .kind))
+            kind: try container.decode(ProblemKind.self, forKey: .kind),
+            detail: try container.decodeIfPresent(String.self, forKey: .detail))
     }
 
     // In the API's JSON, its surface's error object (ADR-0169).
@@ -85,6 +92,7 @@ public struct Explanation: Codable, Hashable, Sendable, CustomStringConvertible,
         try container.encodeIfPresent(suggestion, forKey: .suggestion)
         try container.encode(actions, forKey: .actions)
         try container.encode(kind, forKey: .kind)
+        try container.encodeIfPresent(detail, forKey: .detail)
     }
 }
 
