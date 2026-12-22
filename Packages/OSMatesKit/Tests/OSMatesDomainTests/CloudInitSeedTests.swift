@@ -407,7 +407,7 @@ import Testing
     @Test func hintRunsTheSeedsScript() {
         #expect(
             CloudInitSeed.manualInstallCommand
-                == #"d=$(findfs LABEL=cidata || findfs LABEL=CIDATA) && mount -o ro "$d" /mnt && sh /mnt/osmates-install; umount /mnt"#
+                == #"d=$(findfs LABEL=cidata || findfs LABEL=CIDATA) && mount -t iso9660 -o ro "$d" /mnt && sh /mnt/osmates-install; umount /mnt"#
         )
         #expect(CloudInitSeed.neverAnsweredHint.hasSuffix(CloudInitSeed.manualInstallCommand))
     }

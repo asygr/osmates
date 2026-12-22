@@ -65,7 +65,7 @@ import Testing
         let suggestion = { (detail: ImportDetail) in ImportProblem.unsupported(detail).explanation.suggestion ?? "" }
         #expect(suggestion(.layeredImage).hasPrefix("Delete its snapshots in its app"))
         #expect(suggestion(.kernelBoot).contains("UEFI"))
-        #expect(suggestion(.asifAlone).contains("Linux from a Disk Image"))
+        #expect(suggestion(.asifAlone).contains("diskutil image create from --format RAW <file> disk.img"))
         #expect(suggestion(.vhdx).contains("qemu-img convert"))
         #expect(ImportProblem.x86System(.linux).explanation.description.contains("BOOTX64.EFI"))
         #expect(ImportProblem.linuxBootEntryOnly.explanation.description.contains("--force-extra-removable"))
@@ -190,7 +190,10 @@ import Testing
         let linux = try #require(AgentDisc.scripts.last.map { String(decoding: $0.contents, as: UTF8.self) })
         #expect(linux == CloudInitSeed.installScript(user: nil))
         #expect(AgentDisc.agentFileName != AgentDisc.linuxAgentFileName)
-        #expect(AgentDisc.linuxInstallCommand.hasPrefix("d=$(findfs LABEL=OSMATES)"))
+        #expect(
+            AgentDisc.linuxInstallCommand
+                == #"d=$(findfs LABEL=OSMATES) && mount -t iso9660 -o ro "$d" /mnt && sh /mnt/osmates-install; umount /mnt"#
+        )
         #expect(AgentDisc.neverAnsweredHint(for: .linux).hasSuffix(AgentDisc.linuxInstallCommand))
         #expect(AgentDisc.neverAnsweredHint(for: .macOS).contains("OSMates Agent.pkg"))
     }

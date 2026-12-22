@@ -196,8 +196,8 @@ The qcow2, tar and xz fuzz targets follow
       change is, also an answer that `vm info` finds and `osmatesd` did not hear. A Linux machine whose agent never
       answered, once a wait for it ended or it has run three minutes without it, gets, in `vm info`, the app and the
       error of `vm start --wait agent`: "Its guest agent has never answered: the image may lack cloud-init, or
-      systemd and OpenRC. As root in the guest: `d=$(findfs LABEL=cidata || findfs LABEL=CIDATA) && mount -o ro "$d"
-      /mnt && sh /mnt/osmates-install; umount /mnt`."
+      systemd and OpenRC. As root in the guest: `d=$(findfs LABEL=cidata || findfs LABEL=CIDATA) && mount -t iso9660 -o
+      ro "$d" /mnt && sh /mnt/osmates-install; umount /mnt`."
 12. **Surfaces.**
     - CLI: `vm create <name> --image <name, path or URL> [--checksum ...] [--user-data <file>]`; `--resume --image
       <path>` hands the file again; `vm images` lists `linux`.

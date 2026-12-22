@@ -689,7 +689,8 @@ public enum ImportDetail: String, Codable, Hashable, Sendable {
         case .layeredImage: "Delete its snapshots in its app so that its disk is one file, then import it again."
         case .kernelBoot: "Have its app start it through UEFI, which needs a boot loader in it, then import it again."
         case .asifAlone:
-            "Choose the machine's whole folder, or make a Linux machine from it with Linux from a Disk Image."
+            "Choose the machine's whole folder if it has a config.plist. Otherwise, convert the disk with "
+                + "diskutil image create from --format RAW <file> disk.img, then import disk.img."
         default: "Convert it with qemu-img convert -O raw <file> disk.raw, or to VMDK or qcow2 in its app."
         }
     }

@@ -268,7 +268,7 @@ public struct CloudInitSeed: Hashable, Sendable {
 
     // What a Linux machine whose agent never answered shows, to run as root in the guest.
     public static let manualInstallCommand =
-        "d=$(findfs LABEL=cidata || findfs LABEL=CIDATA) && mount -o ro \"$d\" /mnt && sh /mnt/\(installScriptName); umount /mnt"
+        "d=$(findfs LABEL=cidata || findfs LABEL=CIDATA) && mount -t iso9660 -o ro \"$d\" /mnt && sh /mnt/\(installScriptName); umount /mnt"
 
     public static let neverAnsweredHint =
         "Its guest agent has never answered: the image may lack cloud-init, or systemd and OpenRC. As root in the "

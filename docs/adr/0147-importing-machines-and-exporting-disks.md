@@ -62,7 +62,8 @@ built on it.
    - The disc is attached at each cold start until the agent answered in the run before, as ADR-0093 point 13 says for
      imported Windows. On Virtualization.framework it is a read-only virtio disk, as the cidata seed is.
    - Run first in the old app, the agent answers at the first start here. The never-answered hint gives, as root in
-     the guest, `d=$(findfs LABEL=OSMATES) && mount -o ro "$d" /mnt && sh /mnt/osmates-install; umount /mnt`.
+     the guest, `d=$(findfs LABEL=OSMATES) && mount -t iso9660 -o ro "$d" /mnt && sh /mnt/osmates-install; umount
+     /mnt`. BusyBox's `mount` tries only the file systems the kernel has loaded, so the command names the type.
    - The account name is the one the person gives, or the first user of a graphical session the agent reports, when
      it is 1 to 32 of POSIX's portable filename characters, not starting with `-`. Until then ssh needs a user and a
      workspace a path, as for imported Windows.
