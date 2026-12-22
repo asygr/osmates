@@ -225,13 +225,20 @@ date: 2026-12-17
    - The official app keeps it in the data protection keychain, in osmatesd's access group,
      `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`. A build without osmatesd's profile keeps it in the login
      keychain with osmatesd on the item's access list. Never synchronizable.
-   - The guide gives each documented provider's steps. For S3: `s3:GetObject`, `s3:PutObject` and `s3:DeleteObject`
-     on `<bucket>/<prefix>/*`, `s3:ListBucket` with an `s3:prefix` condition, and a bucket policy that refuses an
-     object creation carrying neither `If-None-Match` nor `If-Match`: one `Deny` of `s3:PutObject` whose condition is
-     `Null` true for both `s3:if-none-match` and `s3:if-match` and `s3:ObjectCreationOperation` true, as AWS's example
-     that requires `s3:if-match` denies. Every object is created with the first header or replaced with the second.
-     R2's tokens scope to a bucket, not a prefix, so the guide suggests a bucket for roaming alone. Versioning stays
-     off, or a lifecycle rule removes noncurrent versions.
+   - The guide gives each documented provider's steps.
+     - **S3:** `s3:GetObject`, `s3:PutObject` and `s3:DeleteObject` on `<bucket>/<prefix>/*`, `s3:ListBucket` on the
+       bucket with no condition, and a bucket policy that refuses an object creation carrying neither `If-None-Match`
+       nor `If-Match`: one `Deny` of `s3:PutObject` whose condition is `Null` true for both `s3:if-none-match` and
+       `s3:if-match` and `s3:ObjectCreationOperation` true, as AWS's example that requires `s3:if-match` denies. Every
+       object is created with the first header or replaced with the second.
+     - **Why `s3:ListBucket` has no condition:** OSMates tells a missing object from a refused one, as point 6's 404
+       does, and S3 answers a `GET` or `HEAD` of a missing key with 404 only to a requester with `s3:ListBucket` on the
+       bucket, and 403 to any other (GetObject's and HeadObject's Permissions). That request carries no `s3:prefix`,
+       and IAM counts a condition key a request doesn't carry as a mismatch, so a grant with an `s3:prefix` condition
+       would likely not count and every missing object would read as refused. The key can then list the whole
+       bucket's keys, so the guide suggests a bucket for roaming alone, as for R2. Measurement 1 checks both on S3.
+     - R2's tokens scope to a bucket, not a prefix, so the guide suggests a bucket for roaming alone. Versioning stays
+       off, or a lifecycle rule removes noncurrent versions.
    - Removing a Mac starts at the provider: the app and the command line ask the person to delete that Mac's access
      key there first, since a Mac that can still write could put a roster in the way of every change (point 7).
 6. **The pointer and its fencing.**
@@ -531,9 +538,10 @@ date: 2026-12-17
    6. **The received snapshot becomes its state** as a revert does. The save before a revert (ADR-0079 point 2) is
       skipped when the bundle's index stands for its disks (point 18), which are then the checkpoint this Mac last sent
       or received, and taken otherwise: after a run, a write from elsewhere, or with an index that has no stamps. The
-      settings that travel come from the manifest; this Mac's own stay: its network, shares, credentials, forwards,
-      workspace, owner, start at login, keep-awake, watchdog, disc, recording, camera and security key, which
-      `forImage()` leaves out or turns to NAT. A new bundle's own settings start as `forImage()` leaves them.
+      settings that travel come from the manifest. This Mac's own stay: its name and host name, which its library knows
+      it by, and its network, shares, credentials, forwards, workspace, owner, start at login, keep-awake, watchdog,
+      disc, recording, camera, security key and USB devices, which `forImage()` leaves out or turns to NAT. A new
+      bundle's own settings start as `forImage()` leaves them, under the name step 4 gave it.
    7. **A new VM Generation ID,** always, for a machine on the engine.
    8. **The local key protector,** sealed to this Mac, the roster's Macs and the store's recovery recipient
       (point 15), the TPM's state of every older epoch sealed again with the newest epoch's `tpmKey` (point 16), and
@@ -602,8 +610,11 @@ date: 2026-12-17
     - It replaces the pointer with this Mac, `sequence + 1` and `forcedFrom`, then moves here, as point 8 does, the
       manifest the pointer named. When that pointer is `objectUnverified`, it takes instead the newest manifest this
       Mac accepts, by sequence: the alert says that someone may have changed the pointer, and names that checkpoint,
-      which `roam status` reads too. On the Mac whose disks are the machine's it says that they are replaced, and that
-      `roam enable` keeps them.
+      which `roam status` reads too.
+    - The app offers it on every Mac but the machine's own. There a pointer that doesn't verify has Roam Again as its
+      step, which keeps the disks here and makes the pointer again (point 26). `roam move-here --force` still takes
+      the newest checkpoint there, and its question says that the disks here are replaced and that `roam enable` keeps
+      them.
     - Nothing is asked for what a forced move can't change: a store out of reach and a pointer that was put back show
       their problem, as `roam status` does.
     - **The other Mac** finds out the next time it reads the pointer: at a start while online, before a checkpoint,
@@ -1253,8 +1264,10 @@ date: 2026-12-17
 27. **Measurements.** This decision is accepted once main implements it and these results are recorded here.
     1. **Providers:** the write probe, its race included, on Amazon S3, R2, Tigris, Scaleway, OVHcloud, IDrive e2,
        Wasabi, Hetzner, Storj, Backblaze B2, DigitalOcean Spaces, Google Cloud Storage's S3 endpoint and MinIO AIStor.
-       Also whether and when an R2 write or `DELETE` that timed out took effect, and how OVHcloud takes a quoted ETag.
-       Free tiers first; a paid provider waits for the maintainer's approval. Sets the tiers and the guide.
+       Also whether and when an R2 write or `DELETE` that timed out took effect, how OVHcloud takes a quoted ETag, and,
+       on Amazon S3, what a `GET` and a `HEAD` of a missing key answer with point 5's policy, 404 expected, and with
+       `s3:ListBucket` under an `s3:prefix` condition, 403 expected. Free tiers first; a paid provider waits for the
+       maintainer's approval. Sets the tiers, the S3 policy and the guide.
     2. **Daily change by chunk size:** a Windows 11 machine in daily use, at least 3 weeks with a Patch Tuesday and an
        Optimize Drives run. Each working day: a snapshot, every disk hashed at 64 KiB, 1 MiB, 4 MiB and 32 MiB, the
        chunks that differ from the day before counted, and their bytes after LZ4. With System Restore's state, Fast
