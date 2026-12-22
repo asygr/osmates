@@ -296,6 +296,10 @@ date: 2026-12-17
        bundle waits parked until `roam enable` runs again or `roam disable` ends it, deleting what that enable sent
        unless the same check finds another Mac's manifest. Any other pointer write of that Mac ends its enable, a move
        here's included: the disks are then the ones that move took.
+     - Where no Mac makes the pointer again, a parked copy's disks are all that is left of the machine, and nothing
+       moves it. `vm clone` keeps them: a clone of a parked copy, refused while the pointer is there (point 10), goes
+       on once its own read of the pointer finds it gone, into a machine of this Mac that doesn't roam, with a new
+       identity and a new TPM (point 17). The copy stays parked, so a pointer put back later finds it as it was.
      - A copy that a restore brought, whose record knows nothing of the machine, stays parked, and so does a fork,
        whose bundle names it but whose newest kept pointer names the Mac that took the machine: neither creates the
        pointer, and neither's `roam disable` deletes the machine's objects.
@@ -581,7 +585,8 @@ date: 2026-12-17
       - the disks and the index stay as the seed;
       - the bundle is parked: osmatesd refuses with `parked` what ADR-0161 point 3 refuses a template, and its clone,
         export, rename, firmware update and `vm authorize`. Its listing, `vm info`, `vm move-to`, its snapshots'
-        listing and deletion, and its deletion work;
+        listing and deletion, and its deletion work, and so does a clone of its disks once its pointer is gone
+        (point 6);
       - its snapshots stay and are refused the same way. They serve again once the machine comes back to this Mac,
         as TCG allows ("unless the vTPM instance is migrated back"), with the keys of the epochs their TPM states
         were sealed in, which the store keeps until `roam disable` (point 25).
@@ -917,7 +922,9 @@ date: 2026-12-17
       [ADR-0118](0118-windows-overnight-soak-before-release.md) point 2), the benchmark's Windows runs and the SDKs'
       Windows samples pass `--tpm copy`. Both SDKs' `clone` take `tpm`.
     - A machine of `osmates code` and one of the creator come from a template and get a new TPM.
-    - **A roaming machine** is cloned by its Mac alone, into a machine of this Mac that doesn't roam.
+    - **A roaming machine** is cloned by its Mac alone, into a machine of this Mac that doesn't roam. The one other
+      clone is of a parked copy whose pointer is gone (point 6), of its disks, not its snapshots. Its park deleted the
+      TPM's state, so the clone gets a new TPM without `--tpm`, as a template's does, and `--tpm copy` is refused.
 18. **Finding what changed.**
     - **The index,** `roaming/index.json`: the device, epoch, sequence, manifest, chunk size and chunk IDs of the last
       checkpoint this Mac sent or received, and its disks' stamps when that checkpoint was of a stopped machine or

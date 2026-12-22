@@ -539,6 +539,7 @@ struct KeptPlace: RoamingRuns {
     func allowStart(_ machine: MachineConfiguration) async throws {}
     func noteRun(of machine: MachineConfiguration) async throws {}
     func refuseElsewhere(_ machine: MachineConfiguration) async throws {}
+    func allowSalvage(of machine: MachineConfiguration) async throws {}
     func kept(_ machine: MachineConfiguration) async -> RoamingMachineStatus? { status }
     func serviceStatus() async -> RoamingServiceStatus {
         RoamingServiceStatus(checkpointsAtShutdown: true, stores: 1)

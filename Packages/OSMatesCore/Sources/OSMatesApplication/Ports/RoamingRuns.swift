@@ -9,6 +9,8 @@ public protocol RoamingRuns: Sendable {
     func noteRun(of machine: MachineConfiguration) async throws
     // Throws what refuses a start of it before its pointer is read, by this Mac's record alone.
     func refuseElsewhere(_ machine: MachineConfiguration) async throws
+    // Throws unless a clone may keep this parked copy's disks: its pointer is gone from the store.
+    func allowSalvage(of machine: MachineConfiguration) async throws
     // Its pointer as this Mac last read it, without asking the store.
     func kept(_ machine: MachineConfiguration) async -> RoamingMachineStatus?
     // What osmatesd's status says of roaming, from what this Mac keeps.

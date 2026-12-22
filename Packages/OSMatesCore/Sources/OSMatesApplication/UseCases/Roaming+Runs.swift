@@ -43,6 +43,26 @@ extension Roaming: RoamingRuns, MachineEventSink {
         }
     }
 
+    // Only a parked copy whose pointer a read finds gone: no Mac takes the machine back then, so its disks are lost but
+    // for this copy (ADR-0260 point 6).
+    public func allowSalvage(of machine: MachineConfiguration) async throws {
+        guard let roaming = machine.roaming, !holding.contains(roaming.roamingID), try standing(roaming) == .parked
+        else {
+            try refuseElsewhere(machine)
+            throw ServiceError.roaming(.parked(machine: machine.name))
+        }
+        let name = machine.name
+        guard try await onMachineTail({ try await self.isPointerGone(roaming, name: name) }) else {
+            throw ServiceError.roaming(.parked(machine: name))
+        }
+    }
+
+    private func isPointerGone(_ roaming: MachineRoaming, name: String) async throws -> Bool {
+        var context = try await context(roaming.store, roamingID: roaming.roamingID, name: name)
+        if case .missing = try await readPointer(&context, settling: false) { return true }
+        return false
+    }
+
     // A park that may have landed: another Mac may have the machine.
     private func refuseUnresolved(_ machine: MachineConfiguration, _ roaming: MachineRoaming) throws {
         let record = try stores().first { $0.name == roaming.store }?.machine(roaming.roamingID)
