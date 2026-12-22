@@ -67,7 +67,6 @@ public struct TPMRecoveryKeySheet: View {
     }
 
     private func use() {
-        guard model.isKey else { return }
         Task {
             if await model.use() { dismiss() }
         }

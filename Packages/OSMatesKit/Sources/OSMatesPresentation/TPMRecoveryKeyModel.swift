@@ -8,7 +8,11 @@ import Observation
 @Observable
 public final class TPMRecoveryKeyModel {
     public let machine: String
-    public var typed = ""
+    public var typed = "" {
+        didSet { isNotAKey = false }
+    }
+    // Said once text that isn't a key is used, until it is edited.
+    public private(set) var isNotAKey = false
     public private(set) var failure: (any Error)?
     public private(set) var isSending = false
     @ObservationIgnored private let send: @MainActor (Data) async -> (any Error)?
@@ -22,13 +26,13 @@ public final class TPMRecoveryKeyModel {
         RecoveryKey.secret(fromText: typed) != nil
     }
 
-    public var isNotAKey: Bool {
-        !typed.isEmpty && !isKey
-    }
-
     // True once osmatesd took it, and the key leaves the model; after a failure it stays for another try.
     public func use() async -> Bool {
-        guard !isSending, var secret = RecoveryKey.secret(fromText: typed) else { return false }
+        guard !isSending else { return false }
+        guard var secret = RecoveryKey.secret(fromText: typed) else {
+            isNotAKey = !typed.isEmpty
+            return false
+        }
         defer { secret.resetBytes(in: secret.indices) }
         isSending = true
         defer { isSending = false }

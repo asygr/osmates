@@ -75,8 +75,24 @@ extension LibraryModelTests {
         running.cancel()
     }
 
-    // The sheet sends only a key whose checksum holds, its 32 bytes, as the command line does; a key osmatesd refuses
-    // stays typed for another try.
+    @Test func aNewTPMThatOsmatesdTookIsNoFailureWhenTheListingAfterItFails() async throws {
+        _ = try await machine("win")
+        let keys = TPMKeys()
+        let model = tpmModel(keys)
+        let running = try await run(model)
+        let entry = try #require(item(model, "win"))
+
+        let listings = service.calls("library")
+        service.interrupt(with: TestFailure())
+        #expect(await model.authorizeTPM(entry, with: .newTPM) == nil)
+        #expect(keys.calls.withLock(\.self).map(\.authorization) == [.newTPM])
+        #expect(service.calls("library") > listings)
+        service.restart(as: supervisor)
+        running.cancel()
+    }
+
+    // The sheet sends only a key whose checksum holds, its 32 bytes, as the command line does, and says text isn't a
+    // key only once it is used, until it is edited; a key osmatesd refuses stays typed for another try.
     @Test func theSheetSendsTheKeysBytesOnceItIsAKey() async throws {
         _ = try await machine("win")
         let secret = RecoveryKey.makeSecret()
@@ -90,9 +106,13 @@ extension LibraryModelTests {
                 await model.authorizeTPM(entry, with: .recoveryKey, recoveryKey: $0)
             }
 
+            #expect(await sheet.use() == false && !sheet.isNotAKey)
             sheet.typed = String(RecoveryKey.text(of: secret).dropLast())
-            #expect(sheet.isNotAKey && !sheet.isKey)
+            #expect(!sheet.isNotAKey && !sheet.isKey)
             #expect(await sheet.use() == false && keys.calls.withLock(\.self).isEmpty)
+            #expect(sheet.isNotAKey)
+            sheet.typed += "Q"
+            #expect(!sheet.isNotAKey)
 
             sheet.typed = RecoveryKey.text(of: secret).lowercased()
             #expect(sheet.isKey && !sheet.isNotAKey)
