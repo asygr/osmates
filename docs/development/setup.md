@@ -23,7 +23,7 @@ It needs Xcode's Metal Toolchain (`xcodebuild -downloadComponent MetalToolchain`
 tools:
 
 ```sh
-brew install meson ninja cmake pkgconf python@3.14 llvm spirv-llvm-translator spirv-tools
+brew install meson ninja cmake pkgconf python@3.14 llvm spirv-llvm-translator spirv-tools bison
 ```
 
 The [SDKs and integrations](testing.md#sdks-and-integrations) need their own tools, and no Mac

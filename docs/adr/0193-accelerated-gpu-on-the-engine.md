@@ -339,9 +339,9 @@ date: 2026-11-12
   plus Willie Abrams' transform feedback of Mesa's merge request !44928. The driver now has what DXVK requires of a
   device for Direct3D 11 and 9 but `fillModeNonSolid`: `geometryShader`, and `VK_EXT_transform_feedback` with
   `transformFeedback` and `geometryStreams`, beside the rest it had, which would give Direct3D 11 feature level 11_1.
-  `fillModeNonSolid` covers points and lines alike. Metal draws a triangle's edges as lines, which the fork's
-  `polygon-mode` branch does, but has no fill mode for points, so the feature stays off until the driver emulates
-  points, and DXVK refuses the device until then. A Linux guest sees the new features through Venus.
+  `fillModeNonSolid` covers points and lines alike. Metal draws a triangle's edges as lines but has no fill mode for
+  points, so the feature stays off until the driver emulates points, and DXVK refuses the device until then. A Linux
+  guest sees the new features through Venus.
 - Windows on the accelerated GPU (2026-11-14 for a Debug build's clones; from 2026-12-07 every Windows machine, in
   every build). The driver is a Microsoft-signed Windows 3D driver package, which installs with Secure Boot on and
   test signing off, takes no `BLOB_ALIGNMENT`, and runs Vulkan through Venus and Direct3D through capability set 7.

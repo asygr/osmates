@@ -139,9 +139,9 @@ date: 2026-11-10
   ([ADR-0183](0183-third-party-changes-in-forks.md)).
 - Points 5 and 7 are amended on 2026-11-14: Venus memory is shared between contexts as host memory, which a Windows
   guest's Direct3D processes need to open the kernel driver's surfaces and each other's shared textures. The render
-  server comes from OSMates' fork of virglrenderer at `9a313961`: four commits on the branch `venus-shm-import`, one
-  merge request not yet sent, a series as [ADR-0183](0183-third-party-changes-in-forks.md)'s amendment for
-  virglrenderer allows.
+  server comes from OSMates' fork of virglrenderer at `9a313961`, with four commits of OSMates' own for it
+  ([ADR-0261](0261-fork-changes-stay-in-forks.md)). Venus' own sharing between contexts, !1696, replaced them on
+  2026-12-06.
   - A Venus context imports another context's shared memory resource as Vulkan memory.
     `vkGetMemoryResourcePropertiesMESA` answers for it from `vkGetMemoryHostPointerPropertiesEXT` on the context's
     map, and `vkAllocateMemory` with `VkImportMemoryResourceInfoMESA` imports that map with
@@ -170,7 +170,7 @@ date: 2026-11-10
   renderer's, the dma-buf type only where the host has `VK_EXT_external_memory_dma_buf`, so on this host they are 0.
   The memory of a Direct3D 12 swapchain buffer was then a plain KosmicKrisp allocation, and the server refused its
   blob (`mem is not exportable`), which the guest got as `ERR_UNSPEC`. The render server comes from the fork at
-  `b6e26840`, a fifth commit on the branch `venus-shm-import`.
+  `b6e26840`, a fifth commit of OSMates' own, which the fork still carries.
 - Points 1, 2, 5 and 7, the consequence on what a fault gives the guest, and the alternative "App Sandbox for the
   server" are amended by [ADR-0254](0254-app-sandbox-for-the-render-server.md) on 2026-12-16. The server and its
   contexts' program run in App Sandbox from a bundle of their own, `RenderServer.app` in the worker's

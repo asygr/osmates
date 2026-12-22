@@ -78,7 +78,7 @@ jobs:
         run: |
           df -h .
           brew install autoconf automake libtool age meson ninja pkgconf cmake python@3.14 llvm \
-            spirv-llvm-translator spirv-tools
+            spirv-llvm-translator spirv-tools bison
           xcodebuild -downloadComponent MetalToolchain
           (cd osmates-agent && rustup toolchain install)
 
@@ -292,7 +292,7 @@ jobs:
         run: |
           df -h .
           brew install autoconf automake libtool meson ninja pkgconf cmake python@3.14 llvm spirv-llvm-translator \
-            spirv-tools
+            spirv-tools bison
           xcodebuild -downloadComponent MetalToolchain
           (cd osmates-agent && rustup toolchain install)
       - name: Build libtpms, the GPU renderer and DXMT

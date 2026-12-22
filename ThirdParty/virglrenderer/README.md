@@ -3,7 +3,7 @@
 The renderer of accelerated guests: it runs the VirGL command streams a guest's Mesa sends over virtio-gpu on OpenGL ES,
 which ANGLE provides on Metal, through an EGL display the app owns, and, in its render server, Venus' Vulkan commands on
 KosmicKrisp and a Windows 3D driver's Direct3D 11 commands on DXMT. OSMates builds it from its fork,
-<https://github.com/osmates/virglrenderer> ([ADR-0183](../../docs/adr/0183-third-party-changes-in-forks.md)).
+<https://github.com/osmates/virglrenderer> ([ADR-0261](../../docs/adr/0261-fork-changes-stay-in-forks.md)).
 `scripts/build/build-virgl.sh` downloads GitHub's archive of the commit `component.json` names, checks its SHA-256 and
 builds it with Meson, with venus-protocol and [directx-native](../directx-native/README.md)'s headers as its
 subprojects: the library with libepoxy into `CVirgl.xcframework`, the vrend renderer on EGL and the render server's
@@ -17,20 +17,21 @@ fork and exec when the worker handed it none names nothing. Each Direct3D contex
 `Contents/Frameworks`; every build embeds it there, and a bundle without it offers no Direct3D
 ([ADR-0193](../../docs/adr/0193-accelerated-gpu-on-the-engine.md), amendment of 2026-11-14).
 
-- Upstream: <https://gitlab.freedesktop.org/virgl/virglrenderer>, `main` at `b8fcefb9` (2026-12-14), after
+- Upstream: <https://gitlab.freedesktop.org/virgl/virglrenderer>, `main` at `3103c75c` (2026-12-18), after
   1.3.0, for the bounds checks on guest commands, transfers and shaders that landed since, and Venus on macOS: the
   build (merge request !1600), each context's process started with `posix_spawn` (!1601), shared memory for
   host-visible memory (!1602), a driver behind the Khronos loader (!1621), the guest's device-local memory type
   (!1692), ring priorities (!1705), shared memory imported as host memory (!1685, osy's), and memory shared between
   contexts as shm imported as host memory (!1696, Venus' maintainer's, which replaced the four vkr commits OSMates
-  carried for it until 2026-12-06). It builds on macOS as it is.
+  carried for it until 2026-12-06). Since `b8fcefb9` upstream added a ROCm native context, off by default, and a
+  `READONLY` blob flag. It builds on macOS as it is.
 - Fork: `main` mirrors upstream's `main`. `osmates` is OSMates' commits on upstream's `main` at `00f0626ffb5f`, with
-  `main` at `b8fcefb9` merged in by `d8bfc157` and the commits after it on top, one or a series for each merge request,
-  in this order, each signed. The seven vrend commits sent upstream, `dc109c3a`, `f8f72131`, `8024e878` and `aef0898b`
-  each carry their test in virglrenderer's `tests/`. `95d466de`, the three vkr commits, the shared image series,
-  `de39f2b6`, `fee1f69e`, `a7364399`, `c4b97516` and `18c3171e` have none there; OSMates' tests cover them, as their
-  entries say. `5b9f73a0` and `0d24b973`, after `18c3171e`, close the shared image series. The Direct3D series is not
-  for upstream:
+  `main` at `b8fcefb9` merged in by `d8bfc157` and at `3103c75c` by `3ed08303`, in this order, each signed. They are
+  OSMates' own and stay in the fork; the seven with a link were sent upstream before that was the rule. Those seven,
+  `dc109c3a`, `f8f72131`, `8024e878` and `aef0898b` each carry their test in virglrenderer's `tests/`. `95d466de`, the
+  three vkr commits, the shared image series, `de39f2b6`, `fee1f69e`, `a7364399`, `c4b97516` and `18c3171e` have none
+  there; OSMates' tests cover them, as their entries say. `5b9f73a0` and `0d24b973`, after `18c3171e`, close the shared
+  image series. Upstream's ROCm flag took bit 15, so `VIRGL_RENDERER_NEPTUNE` is bit 18 since `3ed08303`. The commits:
   - `405e8f37` vrend/blitter: build GLSL ES 3.00 shaders on ES 3.0 hosts,
     [!1713](https://gitlab.freedesktop.org/virgl/virglrenderer/-/merge_requests/1713). The blitter's shaders asked
     for GLSL ES 3.10, which an OpenGL ES 3.0 host such as ANGLE on Metal does not compile, so blits that need a shader
@@ -63,14 +64,14 @@ fork and exec when the worker handed it none names nothing. Each Direct3D contex
     texture border clamp, such as ANGLE on Metal, refused a sampler state with `CLAMP_TO_BORDER`, which ended the
     guest's context, Xorg's and Chromium's as they started. There it now samples as `CLAMP_TO_EDGE`, and the mirror
     clamp modes as `GL_EXT_texture_mirror_clamp_to_edge` or mirrored repeat, as GLES warnings.
-  - `95d466de` vrend: render to texture only where ANGLE completes the framebuffer, on top of `d67c1400` and not sent
-    upstream on its own. ANGLE completes a multisample framebuffer only when every attachment renders to texture with
+  - `95d466de` vrend: render to texture only where ANGLE completes the framebuffer, on top of `d67c1400`. ANGLE
+    completes a multisample framebuffer only when every attachment renders to texture with
     one sample count, or none does, and a guest's depth and stencil never do, so Chromium's contexts ended on
     `GL_FRAMEBUFFER_INCOMPLETE_MULTISAMPLE`. Where multisample textures come from `GL_ANGLE_texture_multisample`,
     vrend no longer reports implicit MSAA, and an incomplete framebuffer logs each attachment's format and samples.
     `VirglRendererTests.offersMultisampling` checks that the capability set reports no implicit MSAA.
   - `b394988d`, `543e586d`, `99884cb2` vkr: what !1696 leaves out for a Windows guest's Direct3D processes, which open
-    each other's surfaces as Venus blobs; not yet sent.
+    each other's surfaces as Venus blobs.
     - `b394988d` vkr: allocate export memory as shm without a handle type. On macOS memory is shared between
       contexts only as shm, and the guest's Venus replaces the handle types an application asks for with the
       renderer's, none there, so a Direct3D 12 swapchain buffer's dedicated export memory came with handle types 0,
@@ -119,8 +120,8 @@ fork and exec when the worker handed it none names nothing. Each Direct3D contex
     the capability set, wire format 2 with DXMT's capabilities, make and end a context, and retire fences of its
     ordered rings and of an event ring through the GPU's polling, with no DXMT.
   - Shared images, seven commits, most behind `VIRGL_RENDERER_SHM_IMAGES`, a flag of the fork's that the worker sets
-    only for a Debug build's Windows clone with its developer's own 3D driver (ADR-0193 point 11); not for upstream as
-    they are, as the flag is OSMates' own. A Windows 3D kernel driver presents with `RESOURCE_COPY_REGION` between shm
+    only for a Debug build's Windows clone with its developer's own 3D driver (ADR-0193 point 11). A Windows 3D kernel
+    driver presents with `RESOURCE_COPY_REGION` between shm
     blobs and vrend resources in a context of its own, after `PIPE_RESOURCE_SET_TYPE` gives a blob a format and a
     layout: Venus blobs, and the Direct3D renderer's shared textures, which the signed package's windowed Direct3D 9
     and blt-model DXGI presents copy from. A developer's Direct3D driver that renders through Venus makes its
@@ -175,7 +176,7 @@ fork and exec when the worker handed it none names nothing. Each Direct3D contex
     each row, and vrend's readback and the display find those rows. Without the flag,
     `keepsVenusAsItWasAndViewsItsMemoryWithoutSharedImages` finds neither extension in the list and the typing of
     Venus memory taken, and `refusesTheLayoutQueryWithoutSharedImages` the layout query refused.
-  - `dc109c3a` vrend: report timer queries only where the host counts time, not yet sent.
+  - `dc109c3a` vrend: report timer queries only where the host counts time.
     `GL_EXT_disjoint_timer_query` lets an OpenGL ES host count a timer query in 0 bits, and ANGLE on Metal counts
     timestamps in none, so a guest's timestamp query never became available. vrend offered timer queries all the same,
     and Mesa's virgl driver waits for a query's result until the host writes it: KWin, which reads one after each frame
@@ -186,7 +187,7 @@ fork and exec when the worker handed it none names nothing. Each Direct3D contex
     (`Packages/OSMatesKit/Tests/OSMatesGPUTests/VirglRendererTests.swift`) does the same through the worker's renderer
     on the Mac.
   - `f8f72131` neptune: offer Direct3D 12 only with VIRGL_RENDERER_D3D12, from the backend's exports, for the
-    Direct3D series and not for upstream. `VIRGL_RENDERER_D3D12`, a flag of the fork's, which the worker sets whenever
+    Direct3D series. `VIRGL_RENDERER_D3D12`, a flag of the fork's, which the worker sets whenever
     the render server runs Direct3D contexts (ADR-0193's Windows amendment), has a Direct3D context's process bind the
     backend's Direct3D 12 entry points, `D3D12CreateDevice`, the root signature serializers, `D3D11On12CreateDevice`
     and the heap import, and the capability set report D3D12, and DXIL with DXMT, where the library
@@ -200,7 +201,7 @@ fork and exec when the worker handed it none names nothing. Each Direct3D contex
     for a library with and without `D3D12CreateDevice`, and `offersDXMTsDirect3D12` the set for `make dxmt`'s library,
     0xF7 (`Packages/OSMatesKit/Tests/OSMatesGPUTests/VirglRendererDirect3DTests.swift`).
   - `de39f2b6` neptune: give a destroyed blob's memory, zeroed, to the context's next blob of its size, for the
-    Direct3D series and not for upstream. The Windows 3D driver maps each new staging texture through a new pool blob
+    Direct3D series. The Windows 3D driver maps each new staging texture through a new pool blob
     and frees the last, twice in each of Notepad's paints, so every map copied into fresh memory, which the render
     server faulted in as it copied and the guest again through stage 2. A blob the context made, mappable and neither
     shareable nor cross-device, whose fd no D3D library took (a D3D11 buffer's bind or a D3D12 heap import), leaves
@@ -212,7 +213,7 @@ fork and exec when the worker handed it none names nothing. Each Direct3D contex
     (`Packages/OSMatesKit/Tests/OSMatesGPUTests/VirglRendererDirect3DTests.swift`) has a Direct3D context make, map,
     fill and free a 1 MiB blob, then make and map another at the same offset: the device keeps the mapping, the memory
     is the same and reads zero, and a shareable blob after it gets memory of its own.
-  - `fee1f69e` vrend: restart the sync thread after a reset under thread sync, not yet sent. The worker starts the
+  - `fee1f69e` vrend: restart the sync thread after a reset under thread sync. The worker starts the
     renderer with `VIRGL_RENDERER_THREAD_SYNC`, and a reset stopped vrend's sync thread for good where only
     `VIRGL_RENDERER_ASYNC_FENCE_CB` brought it back. A guest's driver resets the GPU as it starts, so vrend's fences
     went back to the worker's millisecond polling, which a Windows guest's presents wait on: its kernel driver copies
@@ -221,13 +222,13 @@ fork and exec when the worker handed it none names nothing. Each Direct3D contex
     (`Packages/OSMatesKit/Tests/OSMatesGPUTests/VirglRendererFenceTests.swift`) has a vrend fence make vrend's
     descriptor readable before and after a reset, and a Venus context's fence its own.
   - `8024e878`, `497797c8` neptune: run a multi-ring context's rings at USER_INITIATED, not UTILITY, for the Direct3D
-    series and not for upstream. Every Direct3D 12 context has two rings, its own and the one the guest's driver makes
+    series. Every Direct3D 12 context has two rings, its own and the one the guest's driver makes
     for gate waits, so all its ring threads ran UTILITY. On a loaded Mac a UTILITY thread's 1 ms sleep woke up to 9 ms
     late, against 0.6 ms at USER_INITIATED, and the gates and fences of a frame waited on those sleeps. The rings of a
     context with more than one now run USER_INITIATED, level with the vCPU threads; a lone ring stays
     USER_INTERACTIVE. `497797c8` corrects the timings in the note. The test, `tests/test_neptune_ring_qos.c`, checks
     both classes and that a thread gets each.
-  - `a7364399` vrend: stop waiting on a fence once the sync thread is told to stop, not yet sent. The sync thread
+  - `a7364399` vrend: stop waiting on a fence once the sync thread is told to stop. The sync thread
     waited on its fence a second at a time until it signalled, and a reset and the renderer's end join the thread, so
     a fence the GPU never reached held them up: on the Mac until Metal gave up on the command buffer, 4.7 s in the
     test below, and for good where nothing gives up. The wait now ends at the next second once the thread is told to
@@ -237,13 +238,13 @@ fork and exec when the worker handed it none names nothing. Each Direct3D contex
     event that nothing signals, makes a fence behind the wait and ends the renderer: the sync thread is gone within 2
     s, where it took 4.7 s before, and that fence never signals.
   - `aef0898b` neptune: read the capset overrides only in a build with `-Dcapset-overrides=true`, for the Direct3D
-    series and not for upstream. `NPT_CAPSET_D3D12` and `NPT_CAPSET_CAPS` state the capability set's answers where
+    series. `NPT_CAPSET_D3D12` and `NPT_CAPSET_CAPS` state the capability set's answers where
     the process filling it can't see the render server's backend, and with `VIRGL_RENDERER_D3D12` set they could add
     Direct3D 12 and DXIL for a library without `D3D12CreateDevice`. A build without the option, as `make virgl`'s is,
     reads neither and logs that it ignored one that is set. `tests/test_neptune_d3d12.c` and
     `tests/test_neptune_init.c` check both builds.
   - `c4b97516`, `18c3171e` vrend: let the sync thread wait on EGL_KHR_fence_sync fences where EGL has no native
-    fences, not yet sent. ANGLE holds its share group's lock across a whole `glClientWaitSync`, and every GL call takes
+    fences. ANGLE holds its share group's lock across a whole `glClientWaitSync`, and every GL call takes
     that lock, so while the sync thread waited on a fence a second at a time, each GL call of the renderer's thread
     waited for the GPU's last work: decoding stopped overlapping the GPU's work, and a fence that never signalled held
     the renderer's calls for good. Where EGL offers `EGL_KHR_fence_sync` and not `EGL_ANDROID_native_fence_sync`, a
@@ -256,7 +257,7 @@ fork and exec when the worker handed it none names nothing. Each Direct3D contex
     nothing signals: each call is under 100 ms, where one took 4.3 s before, until the test's watchdog let the GPU go.
     No test covers `18c3171e`: nothing makes the sync thread fail to start without a hook in the library. On a Debian
     13 guest, glmark2-es2-drm scored 2400 and 2565 before and 5084 to 5867 after.
-  - `b2021c56` vrend: record a context made between two streams as the current one, not yet sent. Making a context made
+  - `b2021c56` vrend: record a context made between two streams as the current one. Making a context made
     its GL context current and left vrend's record at the last one, so that one's next stream skipped the switch and
     drew in the new context, until a stream or a transfer of another context switched. Upstream's users call
     `virgl_renderer_force_ctx_0` before each command, which clears the record, and the worker's millisecond poll did too
@@ -266,7 +267,7 @@ fork and exec when the worker handed it none names nothing. Each Direct3D contex
     (`tests/test_virgl_cmd.c`) clears a target in one context before and after making another; `tests/` starts no
     renderer on macOS, so `VirglRendererTests.drawsOnAfterAnotherContextIsMade`
     (`Packages/OSMatesKit/Tests/OSMatesGPUTests/VirglRendererTests.swift`) does it on a scanout and reads the display.
-  - `d2b45350` vrend: keep the sync thread's fences with their contexts, not yet sent. A context that went took the
+  - `d2b45350` vrend: keep the sync thread's fences with their contexts. A context that went took the
     fence the sync thread waited on for its own, so another context's fence never retired: on a Debian 13 guest the
     desktop's last fence at a log-out, after which the display hung until the machine restarted. The thread now drops
     that context's fences alone and takes the wait list's first entry each time, as the list changes while it waits.
@@ -274,11 +275,11 @@ fork and exec when the worker handed it none names nothing. Each Direct3D contex
     which OSMates doesn't use, a fence retires under the lock that keeps its context.
     `virgl_test_fence_beside_another_context` ends a context beside another's fence a hundred times; OSMates'
     `VirglRendererTests.answersEveryFenceAsContextsComeAndGo` and `signalsAFenceItHasNoSyncFor` cover it on macOS.
-  - `3449364c` vrend: fill a capability set in vrend's own context, not yet sent. Its multisample probe binds
+  - `3449364c` vrend: fill a capability set in vrend's own context. Its multisample probe binds
     framebuffers in the current context, since thread sync the last guest's, whose next stream then had none to draw to.
     `drawsOnAfterAnotherContextIsMade` asks for a set between two frames.
   - `1b53dfee` to `04e60e56` neptune: check objects, sizes, mappings, events and rings around the generated decoder,
-    for the Direct3D series and not for upstream. A context's rings decode at once, each on a thread of its own, and
+    for the Direct3D series. A context's rings decode at once, each on a thread of its own, and
     the decoder knows a call's shape, not its objects. One commit a subject, with their tests in
     `tests/test_neptune_resource.c`, `test_neptune_object.c`, `test_neptune_lifetime.c`, `test_neptune_serial.c` and
     `test_neptune_async_create.c`, which run on the Mac against stand-in libraries, under AddressSanitizer and
@@ -293,7 +294,7 @@ fork and exec when the worker handed it none names nothing. Each Direct3D contex
     - Shared memory stays while a stream, a poll or a shared handle uses it, and a heap import's window is held to it.
     - An event must be one the context registered, and each release ends one registration. A command waits for ids
       other rings have yet to make for a second at most in all, and a stopped ring ends its waits.
-  - `2eb1f0ef` to `7b54d99a` vkr: check guest commands against what they name, 20 commits, not sent upstream. Venus
+  - `2eb1f0ef` to `7b54d99a` vkr: check guest commands against what they name, 20 commits. Venus
     checks the counts, indices, offsets, sizes, strides and subresources of a guest's commands against the objects,
     device limits and replies they refer to before the driver sees them, and a command that doesn't fit ends its
     context. A multi-draw is passed on with the stride of the array Venus decoded. A pipeline cache starts empty
@@ -303,7 +304,7 @@ fork and exec when the worker handed it none names nothing. Each Direct3D contex
     `keepsVenusImagesInsideTheirObjects` send commands up to and past the edges.
   - `164df523` to `a759cc87`, `9f127b02` and `ee8f38f7` to `691c2a94` server, proxy, venus and neptune, and the memory
     limit of `4475e886`, `d22f235e` and `0dda0737`: for the render server in App Sandbox
-    ([ADR-0254](../../docs/adr/0254-app-sandbox-for-the-render-server.md)), not sent upstream.
+    ([ADR-0254](../../docs/adr/0254-app-sandbox-for-the-render-server.md)).
     `tests/test_proxy_context.c` plays the server and a context that send wrong messages, or none.
     - `164df523` holds a context's messages to their length, descriptors and kind, and to a minute, and `e292092c` its
       fence socket to the same.
@@ -320,21 +321,21 @@ fork and exec when the worker handed it none names nothing. Each Direct3D contex
     - `8ca956cc` logs the Venus command that ended a context, once, at warning level, which the system log keeps.
     - `691c2a94` opens the Vulkan loader and DXMT as `@rpath/<name>` on macOS: dyld looks a bare name up in the working
       directory first, which is the container every context can write to.
-  - `40315783` vrend: refuse commands that need GL functions ANGLE lacks, not yet sent. libepoxy ends the process at a
+  - `40315783` vrend: refuse commands that need GL functions ANGLE lacks. libepoxy ends the process at a
     GL function the host lacks, and ANGLE on Metal has no `glClearTexImage`, `glFramebufferTexture` or `glTexBuffer`.
     A clear_texture fails without the feature, a surface of several layers is its first where there are no geometry
     shaders, and a buffer sampler view without texture buffers is refused. Every GL entry point vrend's decoder reaches
     was called through libepoxy on ANGLE, and these were the only ones missing.
     `VirglRendererTests.goesOnAfterEveryCommandItsOpenGLLacks` sends each of them.
-  - `c86f53aa` vrend: wait again when the sync thread's wait fails, not yet sent. The thread left its loop with the
+  - `c86f53aa` vrend: wait again when the sync thread's wait fails. The thread left its loop with the
     thread still marked as running, so no later fence retired.
-  - `bfe9e381` vrend: offer S3TC from ANGLE's DXT extensions and copy compressed levels on GLES, not yet sent. ANGLE on
+  - `bfe9e381` vrend: offer S3TC from ANGLE's DXT extensions and copy compressed levels on GLES. ANGLE on
     Metal lists DXT1, DXT3 and DXT5 as three extensions and sRGB S3TC as a fourth, where vrend looked for one name.
     An OpenGL ES host reads back no texture it can't render to, so a copy from a compressed texture takes the levels
     from the texture's guest memory. `VirglRendererTests.offersS3TC` and `copiesS3TC` check the formats and a copy,
     staged and not.
   - `f3960086`, `2a902691`, `2dbcfce8`, `879dcf20` and `2a6909ba` proxy, venus and server: the render server's slots
-    ([ADR-0255](../../docs/adr/0255-render-server-slots-and-limits.md)), not for upstream.
+    ([ADR-0255](../../docs/adr/0255-render-server-slots-and-limits.md)).
     - `f3960086` counts a shared memory object while any process but the worker has a descriptor of it or maps it,
       whatever the context says, and the shared memory of ended contexts that others still hold. A context can ask
       for its share of what is free, which Venus reports as its heap budget. `test_proxy_context.c` keeps memory in
@@ -387,7 +388,6 @@ git push --force-with-lease origin osmates
   four license files with the source and their digests, update the lists above, and run `make virgl` and the GPU
   tests.
 
-A new change is a signed commit, or a series of them, on top of `osmates` with its test in `tests/`, and the same
-commits on a branch of their own for its merge request. A change to `src/venus`, which `tests/` does not cover, is
-tested by an OSMates host test that drives the render server, as the vkr series is (ADR-0183, amendment of
-2026-11-14).
+A new change is a signed commit, or a series of small ones, on top of `osmates`, with its test in `tests/`. A change to
+`src/venus`, which `tests/` does not cover, is tested by an OSMates host test that drives the render server, as the vkr
+series is. Neither is sent upstream ([ADR-0261](../../docs/adr/0261-fork-changes-stay-in-forks.md)).

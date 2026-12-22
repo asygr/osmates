@@ -1426,8 +1426,8 @@ These input surfaces have no fuzz target. The list includes features not yet imp
   and its new resources show nothing the Mac's GPU held before. vrend counts the GL contexts, objects and shader text
   each context's streams make it hold, and fails a context whose stream would pass its half of the guest's limits or
   the guest's total, or declare a shader longer than Mesa writes, 16 MiB of text or 2^24 tokens; those limits are a
-  commit on OSMates' fork of virglrenderer until upstream takes them
-  ([ADR-0183](adr/0183-third-party-changes-in-forks.md)). vrend maps the shared memory of a blob the guest gives a
+  commit on OSMates' fork of virglrenderer
+  ([ADR-0261](adr/0261-fork-changes-stay-in-forks.md)). vrend maps the shared memory of a blob the guest gives a
   format with `PIPE_RESOURCE_SET_TYPE`, a Venus blob or a Direct3D context's shared texture, when its one linear plane,
   checked to lie inside the blob, has an offset and stride Metal takes, and Metal reads and writes the plane in place
   (ADR-0193 point 11): memory of that guest's own blob, mapped rounded up to whole pages of the
@@ -1452,13 +1452,13 @@ These input surfaces have no fuzz target. The list includes features not yet imp
   have another ended.
 - KosmicKrisp, in the same processes, is built from OSMates' Mesa fork, with the transform feedback commits of Mesa's
   open merge request !44928, not yet taken upstream. They handle the guest's transform feedback buffers, counters and
-  byte count draws. The fork also carries OSMates' own polygon mode commits, not sent upstream. They rewrite the
+  byte count draws. The fork also carries OSMates' own polygon mode commits. They rewrite the
   geometry stage of every guest pipeline with `VK_POLYGON_MODE_POINT`, adding a passthrough geometry shader where the
   guest has none, and read its cull, depth bias and viewport state through new root table fields. The fork also carries
-  OSMates' texel buffer offset commits, not sent upstream. A guest texel buffer view's Metal texture starts at the
+  OSMates' texel buffer offset commits. A guest texel buffer view's Metal texture starts at the
   16-byte boundary below the view, in the guest's own memory, and every texel buffer access in the guest's shaders adds
   the skipped texels from a new descriptor field with a saturating add, so a negative coordinate stays out of bounds.
-  The fork also carries OSMates' sparse resource and min/max commits, not sent upstream. A guest's sparse binds have
+  The fork also carries OSMates' sparse resource and min/max commits. A guest's sparse binds have
   the context's Metal command queue map 64 KB tiles of a heap into the guest's sparse buffers and images. A bind's heap
   is that of memory the same context allocated; memory the driver imported, as the guest's host-visible and exported
   memory is in the render server, binds as unbound. Metal leaves staying inside a resource and its heap to the caller,
@@ -1475,13 +1475,14 @@ These input surfaces have no fuzz target. The list includes features not yet imp
   sets those bits in an address of its own makes a store read one word at that distance first, which a guest's shader
   can already do through any device address, so the tag gives it no reach it lacked. A min or max sample reads the
   texels of its footprint through two more samplers the driver makes from the guest's, nearest and with its address
-  modes and borders. Its linear color attachment and fcanonicalize commits, not sent upstream, let a guest render into
-  a linear 2D image and flush denormals where its shader's float controls ask. Its bounds commits, not sent upstream
-  either, hold query slots, clears, sampler planes, mip levels, pipeline stages, imported host memory, descriptor
+  modes and borders. Its linear color attachment and fcanonicalize commits let a guest render into
+  a linear 2D image and flush denormals where its shader's float controls ask. Its bounds commits hold query slots, clears, sampler planes, mip levels, pipeline stages, imported host memory, descriptor
   writes and host image copies to the driver's own tables and limits, and refuse or drop what the driver does not
-  support. Two open merge requests of others size geometry and tessellation buffers in 64 bits (!47023) and keep the
-  shift of a shader's address offset in 32 bits (!46565). `ThirdParty/mesa/README.md` lists each commit. OSMates
-  builds none of these commits for fuzzing ([ADR-0183](adr/0183-third-party-changes-in-forks.md)).
+  support. Three open merge requests of others size geometry and tessellation buffers in 64 bits (!47023), keep the
+  shift of a shader's address offset in 32 bits (!46565) and mask the shifts of 8 and 16-bit integers by their width
+  (!47560). The fork fails a guest's shader that carries inline assembly, which only a driver's own OpenCL C needs.
+  `ThirdParty/mesa/README.md` lists each commit. OSMates builds none of these commits for fuzzing
+  ([ADR-0261](adr/0261-fork-changes-stay-in-forks.md)).
 - For a Windows guest with 3D, which every Windows machine on the engine has unless the person turns it off, the render
   server also runs the guest's Direct3D calls, in a process for each Direct3D context, under the terms of Venus' above:
   the Direct3D renderer of OSMates' virglrenderer fork decodes them with a decoder generated from the protocol of the

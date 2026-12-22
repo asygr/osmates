@@ -15,22 +15,22 @@ Each component has a folder here:
 ## Forks
 
 OSMates changes another project's code only in a fork in the `osmates` GitHub organization, never with patch files
-([ADR-0183](../docs/adr/0183-third-party-changes-in-forks.md)):
+([ADR-0261](../docs/adr/0261-fork-changes-stay-in-forks.md)):
 
 - The fork's `main` mirrors upstream's default branch.
-- Its `osmates` branch is upstream at one commit plus OSMates' signed commits, each with its test in upstream's
-  suite: one for each merge request sent upstream, or a request's series for Mesa, which reviews a request commit by
-  commit. A series not meant for upstream, such as code taken from another fork under its license with its copyright
-  lines, goes last.
-- Each request has a branch of its own on the fork. A request built on another open request sits on that request's
-  branch; until the earlier one is sent, the later one's branch may carry it instead of a branch of its own.
-- A merge request taken from someone else keeps its commits as the request has them, rebased with their author kept.
-- Mesa keeps no tests of KosmicKrisp in its tree: a Mesa commit's test is Khronos' conformance run that
-  [mesa/README.md](mesa/README.md) names.
+- Its `osmates` branch is upstream at one commit plus the commits OSMates carries. A change gets no branch of its own.
+- OSMates' own changes stay in the fork. They are not sent upstream.
+- Each is a small signed commit with its test in upstream's suite, so a rebase moves or drops it alone. Where that suite
+  can't reach the code, the component's README names the test that does: Khronos' conformance run for Mesa, which keeps
+  no tests of KosmicKrisp, and an OSMates host test for virglrenderer's `src/venus`.
+- A request someone else has open upstream is taken with its commits as the request has them, rebased with their author
+  kept, and dropped when it lands.
+- Code taken from another fork comes in under its license, with its copyright lines.
+- Upstream's `main` is taken regularly. `osmates` is rebased onto it, or merges it while a side branch builds on
+  `osmates`, and drops each commit upstream took. The head it replaces keeps a tag, `pinned/<commit>`, so the archive
+  releases built stays reachable.
 - The build takes GitHub's archive of the head of `osmates`, by the commit and SHA-256 `component.json` names.
-- On an upstream update, `osmates` is rebased onto it and drops each commit upstream took. The head it replaces keeps
-  a tag, `pinned/<commit>`, so the archive releases built stays reachable.
-- The component's README lists each commit with its merge request and the steps to rebase.
+- The component's README lists each commit and the steps to rebase.
 
 | Component | Fork | Branch | Upstream |
 | --- | --- | --- | --- |
@@ -117,12 +117,18 @@ patches, or a fork's source is not GitHub's archive of its commit. `WindowsDrive
 
 ## License policy
 
-The build fails, in CI too, when code linked into anything OSMates ships is under anything but MIT, Apache-2.0,
-BSD-2-Clause, BSD-3-Clause, BSD-2-Clause-Patent, ISC, Zlib, Unicode-3.0, NCSA, BSL-1.0, Apache-2.0 WITH LLVM-exception,
-Apache-2.0 WITH Swift-exception, `LicenseRef-libtpms-TCG`, `LicenseRef-mingw-w64-runtime`,
-`LicenseRef-Unicode-ConvertUTF`, or LGPL-2.1-or-later WITH GCC-exception-2.0 or GCC-exception-2.0-note, the exceptions
-under which glibc's start files may be linked without restriction. OR passes when one side does, AND when both do. A crate of the agent comes in through
-`Cargo.lock`, so a new dependency needs no manifest here, only an allowed license and a license file in its package.
+The build fails, in CI too, when code linked into anything OSMates ships is under anything but:
+
+- MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, BSD-2-Clause-Patent, ISC, Zlib, Unicode-3.0, NCSA or BSL-1.0;
+- Apache-2.0 WITH LLVM-exception or Apache-2.0 WITH Swift-exception;
+- `LicenseRef-libtpms-TCG`, `LicenseRef-mingw-w64-runtime` or `LicenseRef-Unicode-ConvertUTF`;
+- LGPL-2.1-or-later WITH GCC-exception-2.0 or GCC-exception-2.0-note, under which glibc's start files may be linked
+  without restriction;
+- GPL-3.0-or-later WITH Bison-exception-2.2, under which the parser Bison generates may ship under any terms, as
+  Mesa's SPIR-V parser does in KosmicKrisp.
+
+OR passes when one side does, AND when both do. A crate of the agent comes in through `Cargo.lock`, so a new dependency
+needs no manifest here, only an allowed license and a license file in its package.
 
 Two copyleft licenses pass only for what OSMates keeps apart from its own code:
 

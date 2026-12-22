@@ -22,7 +22,7 @@ final class VulkanDevice {
 
     init(
         _ vulkan: VulkanInstance, extensions: [String] = [], features: VkPhysicalDeviceFeatures? = nil,
-        bufferAddresses: Bool = false
+        bufferAddresses: Bool = false, int8: Bool = false
     ) throws {
         self.vulkan = vulkan
         var familyCount: UInt32 = 8
@@ -45,10 +45,11 @@ final class VulkanDevice {
         var vulkan13 = VkPhysicalDeviceVulkan13Features()
         vulkan13.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES
         vulkan13.dynamicRendering = VK_TRUE
-        if bufferAddresses {
+        if bufferAddresses || int8 {
             var vulkan12 = VkPhysicalDeviceVulkan12Features()
             vulkan12.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES
-            vulkan12.bufferDeviceAddress = VK_TRUE
+            vulkan12.bufferDeviceAddress = bufferAddresses ? VK_TRUE : VK_FALSE
+            vulkan12.shaderInt8 = int8 ? VK_TRUE : VK_FALSE
             vulkan13.pNext = UnsafeMutableRawPointer(arena.output(vulkan12))
         }
         var deviceInfo = VkDeviceCreateInfo()

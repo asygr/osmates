@@ -115,7 +115,7 @@ The first build also makes libtpms and the 3D renderers, which takes a while and
 ```sh
 git clone https://github.com/osmates/osmates.git
 cd osmates
-brew install autoconf automake libtool meson ninja cmake pkgconf python@3.14 llvm spirv-llvm-translator spirv-tools
+brew install autoconf automake libtool meson ninja cmake pkgconf python@3.14 llvm spirv-llvm-translator spirv-tools bison
 xcodebuild -downloadComponent MetalToolchain
 ```
 

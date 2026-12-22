@@ -29,19 +29,27 @@ struct SPIRVModule {
         case uConvert = 113
         case convertUToPtr = 120
         case iAdd = 128
+        case iSub = 130
         case fSub = 131
         case fMul = 133
+        case shiftRightLogical = 194
         case shiftLeftLogical = 196
+        case bitwiseOr = 197
         case bitwiseAnd = 199
         case label = 248
         case `return` = 253
+        case asmTargetINTEL = 5609
+        case asmINTEL = 5610
     }
 
     enum Capability {
         static let shader: UInt32 = 1
         static let int64: UInt32 = 11
+        static let int16: UInt32 = 22
+        static let int8: UInt32 = 39
         static let denormFlushToZero: UInt32 = 4465
         static let physicalStorageBufferAddresses: UInt32 = 5347
+        static let asmINTEL: UInt32 = 5606
     }
 
     enum ExecutionModel {
@@ -375,6 +383,124 @@ extension SPIRVModule {
         m.op(.accessChain, vec4Pointer, pushed, fill, zero)
         m.op(.load, vec4, value, pushed)
         m.op(.store, color, value)
+        m.op(.return)
+        m.op(.functionEnd)
+        return m.words
+    }
+}
+
+extension SPIRVModule {
+    // Of x in word 0 and n in word 1 + i, for i up to 31: x << (i & (bits - 1)), x >> (i & (bits - 1)) and x rotated
+    // left by n, into words 64 + i, 96 + i and 128 + i.
+    static func shiftsSmallIntegers(bits: UInt32) -> [UInt32] {
+        var m = SPIRVModule()
+        let main = m.id()
+        let index = m.id()
+        let values = m.id()
+        let block = m.id()
+        let array = m.id()
+        let void = m.id()
+        let function = m.id()
+        let uint = m.id()
+        let small = m.id()
+        let blockPointer = m.id()
+        let indexPointer = m.id()
+        let uintPointer = m.id()
+        let zero = m.id()
+        let one = m.id()
+        let width = m.id()
+        let lowBits = m.id()
+        let outputs = [64, 96, 128].map { (m.id(), UInt32($0)) }
+        let entry = m.id()
+
+        m.op(.capability, Capability.shader)
+        m.op(.capability, bits == 8 ? Capability.int8 : Capability.int16)
+        m.op(.memoryModel, 0, 1)
+        m.op(.entryPoint, [ExecutionModel.glCompute, main] + literal("main") + [index])
+        m.op(.executionMode, main, ExecutionMode.localSize, 32, 1, 1)
+        m.op(.decorate, index, Decoration.builtIn, BuiltIn.localInvocationIndex)
+        m.op(.decorate, array, Decoration.arrayStride, 4)
+        m.op(.memberDecorate, block, 0, Decoration.offset, 0)
+        m.op(.decorate, block, Decoration.block)
+        m.op(.decorate, values, Decoration.descriptorSet, 0)
+        m.op(.decorate, values, Decoration.binding, 0)
+        m.op(.typeVoid, void)
+        m.op(.typeFunction, function, void)
+        m.op(.typeInt, uint, 32, 0)
+        m.op(.typeInt, small, bits, 0)
+        m.op(.typeRuntimeArray, array, uint)
+        m.op(.typeStruct, block, array)
+        m.op(.typePointer, blockPointer, StorageClass.storageBuffer, block)
+        m.op(.variable, blockPointer, values, StorageClass.storageBuffer)
+        m.op(.typePointer, indexPointer, StorageClass.input, uint)
+        m.op(.variable, indexPointer, index, StorageClass.input)
+        m.op(.typePointer, uintPointer, StorageClass.storageBuffer, uint)
+        m.op(.constant, uint, zero, 0)
+        m.op(.constant, uint, one, 1)
+        m.op(.constant, uint, width, bits)
+        m.op(.constant, uint, lowBits, bits - 1)
+        for (id, word) in outputs { m.op(.constant, uint, id, word) }
+        m.op(.function, void, main, 0, function)
+        m.op(.label, entry)
+
+        func result(_ code: Op, _ type: UInt32, _ operands: UInt32...) -> UInt32 {
+            let id = m.id()
+            m.op(code, [type, id] + operands)
+            return id
+        }
+        let i = result(.load, uint, index)
+        let x = result(.uConvert, small, result(.load, uint, result(.accessChain, uintPointer, values, zero, zero)))
+        let next = result(.iAdd, uint, i, one)
+        let n = result(.load, uint, result(.accessChain, uintPointer, values, zero, next))
+        let count = result(.bitwiseAnd, uint, i, lowBits)
+        let shifts = [
+            result(.shiftLeftLogical, small, x, count),
+            result(.shiftRightLogical, small, x, count),
+            result(
+                .bitwiseOr, small, result(.shiftLeftLogical, small, x, n),
+                result(.shiftRightLogical, small, x, result(.iSub, uint, width, n))),
+        ]
+        for (shift, output) in zip(shifts, outputs) {
+            let destination = result(
+                .accessChain, uintPointer, values, zero, result(.iAdd, uint, i, output.0))
+            m.op(.store, destination, result(.uConvert, uint, shift))
+        }
+        m.op(.return)
+        m.op(.functionEnd)
+        return m.words
+    }
+}
+
+extension SPIRVModule {
+    static func doesNothing(withInlineAssembly: Bool) -> [UInt32] {
+        var m = SPIRVModule()
+        let main = m.id()
+        let void = m.id()
+        let function = m.id()
+        let uint = m.id()
+        let copy = m.id()
+        let target = m.id()
+        let assembly = m.id()
+        let entry = m.id()
+
+        m.op(.capability, Capability.shader)
+        if withInlineAssembly {
+            m.op(.capability, Capability.asmINTEL)
+            m.op(.extension, literal("SPV_INTEL_inline_assembly"))
+        }
+        m.op(.memoryModel, 0, 1)
+        m.op(.entryPoint, [ExecutionModel.glCompute, main] + literal("main"))
+        m.op(.executionMode, main, ExecutionMode.localSize, 1, 1, 1)
+        m.op(.typeVoid, void)
+        m.op(.typeFunction, function, void)
+        m.op(.typeInt, uint, 32, 0)
+        m.op(.typeFunction, copy, uint, uint)
+        if withInlineAssembly {
+            m.op(.asmTargetINTEL, [target] + literal("spirv64-unknown-unknown"))
+            m.op(.asmINTEL, [uint, assembly, copy, target] + literal("mov $0, $1") + literal("=r,r"))
+        }
+        m.op(.function, void, main, 0, function)
+        m.op(.label, entry)
         m.op(.return)
         m.op(.functionEnd)
         return m.words
