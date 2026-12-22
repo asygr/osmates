@@ -34,6 +34,22 @@ extension MachineLibrary {
         return seal
     }
 
+    // What `tpmSeal(of:name:in:)` refuses, without its changes: a start asks before it saves the machine, so that a
+    // refused one leaves no snapshot (ADR-0260 point 16). A parked copy has no key protector and is refused as parked.
+    public func refuseUnopenedTPM(of machine: MachineConfiguration) async throws {
+        guard machine.hasTPM, machine.templateSince == nil, !isParkedHere(machine) else { return }
+        let bundle = store.bundle(for: machine.id)
+        let files = try await storing { try await store.tpmFiles(in: bundle) }
+        if machine.sealedTPM == true, !files.hasPermanentState {
+            throw ServiceError.tpmStateMissing(machine: machine.name)
+        }
+        if let json = try await storing({ try await store.keyProtector(in: bundle) }) {
+            _ = try openKeyProtector(json, of: machine.id, name: machine.name)
+        } else if files.hasSealedState {
+            throw ServiceError.tpmKeyUnavailable(machine: machine.name)
+        }
+    }
+
     // A library machine's bundle, or a creation's staging bundle, whose tpm folder is the spec's; otherwise a spec
     // file's TPM folder alone, which holds its key protector, whatever its name (ADR-0260 point 16).
     public nonisolated func tpmBundle(of id: VirtualMachineID, state: URL) -> MachineBundle {

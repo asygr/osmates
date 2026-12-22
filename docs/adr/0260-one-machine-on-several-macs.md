@@ -916,7 +916,9 @@ date: 2026-12-17
       keeps the key protector it replaces as `key-protector.replaced.json`, the first one only. Until then the
       snapshots' states, sealed with the old keys, don't open. A recovery key found later opens the kept one: `vm
       authorize --recovery-key` then seals each state the old keys open again with the machine's keys, and removes the
-      kept protector. A roaming machine's bundle is parked there instead, and `vm authorize` refuses it (point 10).
+      kept protector. A start checks that the key protector opens, or that one can be made, before it takes any
+      snapshot, so a start it refuses leaves none. A roaming machine's bundle is parked there instead, and `vm
+      authorize` refuses it (point 10).
     - An import from another app still brings no TPM (ADR-0117).
     - A restore counter for reverts (TCG 4.6) is not part of this decision.
 17. **Clones and templates: Copy or Replace.**

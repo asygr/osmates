@@ -242,6 +242,7 @@ extension VirtualMachineSupervisor {
         try Self.refuse(options, of: machine)
         try await library.checkHardware(of: machine)
         try await refuseHeldElsewhere(machine)
+        try await library.refuseUnopenedTPM(of: machine)
         // A run of this osmatesd's: no worker of an earlier one rejoins it.
         ownerGone.remove(machine.id)
         try await gate.allowLaunch()
