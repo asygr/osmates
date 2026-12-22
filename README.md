@@ -12,7 +12,7 @@ brew install --cask osmates
 Or [download the disk image](https://osmates.com/download). You need a Mac with Apple silicon and macOS 26.4 or
 later. [Some features](https://osmates.com/docs/requirements) need macOS 27.
 
-[Website](https://osmates.com) | [Docs](https://osmates.com/docs) | [Releases](https://github.com/osmates/osmates/releases) | [Ask a question](https://github.com/osmates/osmates/discussions/categories/q-a)
+[Website](https://osmates.com) | [Docs](https://osmates.com/docs) | [Why OSMates](https://osmates.com/docs/why-osmates) | [Releases](https://github.com/osmates/osmates/releases) | [Ask a question](https://github.com/osmates/osmates/discussions/categories/q-a)
 
 <picture><source media="(prefers-color-scheme: dark)" srcset=".github/images/desktop-dark.webp"><img src=".github/images/desktop-light.webp" alt="A Mac desktop with three OSMates windows: Windows 11 in front, Debian and macOS behind it."></picture>
 
