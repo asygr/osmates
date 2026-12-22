@@ -17,6 +17,7 @@ import Testing
             var fails: String?
             var index: RoamingIndex?
             var stamps: [RoamingDiskStamp]?
+            var changes: DiskChanges?
         }
 
         private let state = Mutex(State())
@@ -26,6 +27,12 @@ import Testing
         var ran: Bool { state.withLock { $0.ran } }
         var writes: [String] { state.withLock { $0.writes } }
         var index: RoamingIndex? { state.withLock { $0.index } }
+        var changes: DiskChanges? { state.withLock { $0.changes } }
+
+        // The marks a worker left at its stop.
+        func leave(_ changes: DiskChanges?) {
+            state.withLock { $0.changes = changes }
+        }
 
         // What the disks' stamps are from now on.
         func stamp(_ stamps: [RoamingDiskStamp]?) {
@@ -67,6 +74,13 @@ import Testing
         }
 
         func stamps(of machine: VirtualMachineID) async -> [RoamingDiskStamp]? { state.withLock { $0.stamps } }
+
+        func changes(of machine: VirtualMachineID) async -> DiskChanges? { changes }
+
+        func removeChanges(of machine: VirtualMachineID) async throws {
+            try write("unmark")
+            state.withLock { $0.changes = nil }
+        }
     }
 
     let files = Files()
@@ -87,7 +101,7 @@ import Testing
         indexes.noteCheckpoint(of: machine, isExact: true)
         try await indexes.noteChange(of: machine)
         try await indexes.setIndex(index, of: machine)
-        #expect(files.writes.suffix(3) == ["mark", "mark", "index"] && files.ran)
+        #expect(files.writes.suffix(4) == ["mark", "unmark", "mark", "index"] && files.ran)
 
         try await indexes.setIndex(index, of: machine)
         #expect(files.writes.suffix(2) == ["mark", "index"], "no checkpoint of this osmatesd")
@@ -114,7 +128,7 @@ import Testing
         files.clears.pass()
         try await writing.value
         try await start.value
-        #expect(files.writes == ["mark", "sync", "index", "clear", "mark"] && files.ran)
+        #expect(files.writes == ["mark", "unmark", "sync", "index", "clear", "mark", "unmark"] && files.ran)
     }
 
     @Test(arguments: ["sync", "index"]) func aWriteThatFailsLeavesTheMark(_ write: String) async throws {
@@ -137,11 +151,13 @@ import Testing
         try await indexes.replaceDisks(of: machine) { #expect(files.ran) }
         try await indexes.setIndex(index, of: machine)
 
-        #expect(files.writes == ["mark", "mark", "sync", "index", "clear"] && !files.ran)
+        #expect(files.writes == ["mark", "mark", "unmark", "sync", "index", "clear"] && !files.ran)
 
         try await indexes.replaceDisks(of: machine) { try await indexes.noteChange(of: machine) }
         try await indexes.setIndex(index, of: machine)
-        #expect(files.writes.suffix(4) == ["mark", "mark", "mark", "index"] && files.ran, "it ran meanwhile")
+        #expect(
+            files.writes.suffix(6) == ["mark", "unmark", "mark", "unmark", "mark", "index"] && files.ran,
+            "it ran meanwhile")
     }
 
     static func stamps(_ changed: Int64) -> [RoamingDiskStamp] {

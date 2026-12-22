@@ -43,6 +43,8 @@ public protocol WorkerCoordinator: Sendable {
     func startRenderServer(worker: Int32, for id: VirtualMachineID) async throws -> LaunchedRenderServer
     // The 32-byte tpmKey of the machine of its current worker `worker` (ADR-0260 point 16).
     func tpmKey(worker: Int32, for id: VirtualMachineID) async throws -> Data
+    // The marks a run on the engine of a roaming machine goes on from, nil where it marks none (ADR-0260 point 18).
+    func diskChanges(worker: Int32, for id: VirtualMachineID) async throws -> DiskChangeTracking?
     // A view osmatesd opened ended in the machine's current worker `worker`, and why (ADR-0174).
     func remoteViewEnded(_ view: UUID, _ end: RemoteViewEnd, worker: Int32, for id: VirtualMachineID) async throws
 }

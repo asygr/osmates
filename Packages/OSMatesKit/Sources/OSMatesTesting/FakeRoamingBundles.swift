@@ -43,6 +43,8 @@ public final class FakeRoamingBundles: RoamingBundles {
         public var libtpmsProfile: String?
         public var savesBeforeReceive = 0
         public var generationIDs = 0
+        // The marks the engine's worker left at the last run's stop.
+        public var changes: DiskChanges?
 
         public init(configuration: MachineConfiguration, disks: [String: Disk], files: [String: Data] = [:]) {
             self.configuration = configuration
@@ -111,7 +113,10 @@ public final class FakeRoamingBundles: RoamingBundles {
         }
 
         func setIndex(_ index: RoamingIndex?, of machine: VirtualMachineID) async throws {
-            try state.changing(machine) { $0.index = index }
+            try state.changing(machine) { machine in
+                machine.index = index
+                if index == nil { machine.changes = nil }
+            }
         }
 
         func hasRun(_ machine: VirtualMachineID) async -> Bool {
@@ -128,6 +133,14 @@ public final class FakeRoamingBundles: RoamingBundles {
 
         func stamps(of machine: VirtualMachineID) async -> [RoamingDiskStamp]? {
             state.withLock { $0.stamps(of: machine) }
+        }
+
+        func changes(of machine: VirtualMachineID) async -> DiskChanges? {
+            state.withLock { $0.machines[machine]?.changes }
+        }
+
+        func removeChanges(of machine: VirtualMachineID) async throws {
+            try state.changing(machine) { $0.changes = nil }
         }
     }
 

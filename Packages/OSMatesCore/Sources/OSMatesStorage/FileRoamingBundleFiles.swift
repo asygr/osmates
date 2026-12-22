@@ -6,7 +6,8 @@ import OSMatesDomain
 // A roaming machine's files in its bundle (ADR-0260 points 8, 13 and 18). A checkpoint's snapshot is read where it
 // is, which nothing writes once committed, its holes found with SEEK_DATA. A received one is staged in
 // `snapshots/.<uuid>.creating` as a stopped machine's snapshot is: each disk cloned from the bundle's, then written in
-// place, its chunks of zeros punched out. The index and the mark of a run are `roaming/` in the bundle.
+// place, its chunks of zeros punched out. The index, the mark of a run and the engine's marks are `roaming/` in the
+// bundle.
 public struct FileRoamingBundleFiles: RoamingBundleFiles {
     private let store: FileMachineStore
 
@@ -305,6 +306,7 @@ public struct FileRoamingBundleFiles: RoamingBundleFiles {
     public func setIndex(_ index: RoamingIndex?, of machine: VirtualMachineID) async throws {
         let file = store.bundle(for: machine).roamingIndex
         guard let index else {
+            try Self.remove(store.bundle(for: machine).roamingChanges)
             try Self.remove(file)
             return
         }
@@ -349,25 +351,40 @@ public struct FileRoamingBundleFiles: RoamingBundleFiles {
         return try? await DiskImageFile.offThread {
             var stamps: [RoamingDiskStamp] = []
             for name in Self.diskNames {
-                let descriptor = Darwin.open(
-                    bundle.url.appending(path: name).path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
-                guard descriptor >= 0 else {
-                    guard errno == ENOENT, name != bundle.rootDisk.lastPathComponent else { throw POSIXError(.EIO) }
+                guard let stamp = try Self.stamp(of: bundle.url.appending(path: name)) else {
+                    guard name != bundle.rootDisk.lastPathComponent else { throw POSIXError(.ENOENT) }
                     continue
                 }
-                defer { Darwin.close(descriptor) }
-                var status = stat()
-                guard fstat(descriptor, &status) == 0, status.st_mode & S_IFMT == S_IFREG else {
-                    throw POSIXError(.EFTYPE)
-                }
-                stamps.append(
-                    RoamingDiskStamp(
-                        name: name, size: UInt64(max(status.st_size, 0)), file: status.st_ino,
-                        modified: Self.nanoseconds(status.st_mtimespec), changed: Self.nanoseconds(status.st_ctimespec),
-                        generation: try Self.generation(of: descriptor)))
+                stamps.append(stamp)
             }
             return stamps
         }
+    }
+
+    // Nil where there is no such file.
+    static func stamp(of disk: URL) throws -> RoamingDiskStamp? {
+        let descriptor = Darwin.open(disk.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard descriptor >= 0 else {
+            guard errno == ENOENT else { throw POSIXError(.EIO) }
+            return nil
+        }
+        defer { Darwin.close(descriptor) }
+        var status = stat()
+        guard fstat(descriptor, &status) == 0, status.st_mode & S_IFMT == S_IFREG else {
+            throw POSIXError(.EFTYPE)
+        }
+        return RoamingDiskStamp(
+            name: disk.lastPathComponent, size: UInt64(max(status.st_size, 0)), file: status.st_ino,
+            modified: nanoseconds(status.st_mtimespec), changed: nanoseconds(status.st_ctimespec),
+            generation: try generation(of: descriptor))
+    }
+
+    public func changes(of machine: VirtualMachineID) async -> DiskChanges? {
+        FileDiskChangeFiles.read(store.bundle(for: machine).roamingChanges)
+    }
+
+    public func removeChanges(of machine: VirtualMachineID) async throws {
+        try Self.remove(store.bundle(for: machine).roamingChanges)
     }
 
     private static func nanoseconds(_ time: timespec) -> Int64 {
@@ -395,7 +412,7 @@ public struct FileRoamingBundleFiles: RoamingBundleFiles {
         return generation
     }
 
-    private static func makeFolder(of file: URL) throws {
+    static func makeFolder(of file: URL) throws {
         do {
             try FileManager.default.createDirectory(
                 at: file.deletingLastPathComponent(), withIntermediateDirectories: true)

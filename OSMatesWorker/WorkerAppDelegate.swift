@@ -282,7 +282,7 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
                 camera: CameraHosts.make(machine: id, logger: logger),
                 makeSecurityKey: SecurityKeys.maker(questions: securityKeyQuestions),
                 nestedVirtualization: HypervisorNestedVirtualization(), linearTextures: MetalLinearTextures(),
-                fastestScreenRate: fastestScreenRate),
+                fastestScreenRate: fastestScreenRate, diskChangeFiles: FileDiskChangeFiles()),
         ])
         let guestAgents = Result { try GuestAgentPackages.load(from: resources) }.mapError { error in
             ServiceError.guestAgentUnavailable("The app's guest agents cannot be read: \(error)")

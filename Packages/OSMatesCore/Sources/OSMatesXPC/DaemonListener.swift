@@ -925,6 +925,9 @@ struct Router: Sendable {
                 // The pid is the caller's word; the connection is the one that checked in (ADR-0260 point 16).
                 guard workerConnections.isBound(id, to: peer) else { throw ServiceError.unknownMachine(id) }
                 return (.tpmKey(try await coordinator.tpmKey(worker: worker, for: id)), nil)
+            case .diskChanges(let worker, let id):
+                guard workerConnections.isBound(id, to: peer) else { throw ServiceError.unknownMachine(id) }
+                return (.diskChanges(try await coordinator.diskChanges(worker: worker, for: id)), nil)
             case .remoteViewEnded(let view, let end, let worker, let id):
                 try await coordinator.remoteViewEnded(view, end, worker: worker, for: id)
                 return (.done, nil)

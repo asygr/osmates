@@ -79,6 +79,8 @@ public actor VirtualMachineSupervisor {
         var startsFromDisc = false
         // The key its TPM's state is sealed with, which only its worker gets (ADR-0260 point 16).
         var tpmSeal: TPMSeal?
+        // The marks a roaming machine's run on the engine goes on from, which only its worker gets (point 18).
+        var diskChanges: DiskChangeTracking?
 
         // The pid it reported, or the one osmatesd launched.
         func isWorker(_ worker: Int32) -> Bool {

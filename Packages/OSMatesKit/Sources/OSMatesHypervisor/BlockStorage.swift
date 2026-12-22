@@ -50,6 +50,8 @@ enum SyncResult: Equatable, Sendable {
 // Through the host's cache, synchronized with F_FULLFSYNC as VZDiskImageSynchronizationMode.full does.
 final class FileBlockStorage: BlockStorage {
     let size: UInt64
+    // The file it opened, which a path may name another of later.
+    let fileID: UInt64
     let path: String
     let isReadOnly: Bool
     let deallocationBlock: UInt64?
@@ -69,6 +71,7 @@ final class FileBlockStorage: BlockStorage {
         }
         self.descriptor = descriptor
         size = UInt64(max(0, status.st_size))
+        fileID = status.st_ino
         path = url.path
         isReadOnly = readOnly
         deallocationBlock = readOnly ? nil : Self.deallocationBlock(of: descriptor)

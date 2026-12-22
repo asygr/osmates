@@ -132,6 +132,14 @@ extension RoamingLibraryTests {
             write?()
             return await files.stamps(of: machine)
         }
+
+        func changes(of machine: VirtualMachineID) async -> DiskChanges? {
+            await files.changes(of: machine)
+        }
+
+        func removeChanges(of machine: VirtualMachineID) async throws {
+            try await files.removeChanges(of: machine)
+        }
     }
 
     // Another program's write of a chunk of 8s, from a descriptor of its own.

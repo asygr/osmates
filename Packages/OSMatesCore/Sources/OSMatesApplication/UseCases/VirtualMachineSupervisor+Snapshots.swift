@@ -86,6 +86,17 @@ extension VirtualMachineSupervisor {
         of machine: MachineConfiguration, origin: SnapshotOrigin, named snapshotName: String?, includingMemory: Bool,
         firmware: FirmwareRecord?? = nil
     ) async throws -> SnapshotRecord {
+        try await snapshotAndChanges(
+            of: machine, origin: origin, named: snapshotName, includingMemory: includingMemory, firmware: firmware
+        ).record
+    }
+
+    // With the marks of a roaming machine's run on the engine, copied once its disks were cloned (ADR-0260 point 18).
+    func snapshotAndChanges(
+        of machine: MachineConfiguration, origin: SnapshotOrigin, named snapshotName: String?, includingMemory: Bool,
+        firmware: FirmwareRecord?? = nil
+    ) async throws -> (record: SnapshotRecord, changes: DiskChanges?) {
+        var changes: DiskChanges?
         let current = try await library.machines().first { $0.id == machine.id } ?? machine
         var hardware = current.hardware
         if isActive(machine.id), let spec = records[machine.id]?.spec {
@@ -134,6 +145,7 @@ extension VirtualMachineSupervisor {
                     snapshot.disc = taken.disc
                 }
                 snapshot.isCrashConsistent = !taken.isWhole
+                changes = taken.changes
             } catch {
                 await library.discardStagedSnapshot(snapshot, of: machine)
                 throw (error as? ServiceError) ?? ServiceError.snapshotFailed(String(describing: error))
@@ -175,7 +187,7 @@ extension VirtualMachineSupervisor {
             }
             await prune(machine, kinds: [snapshot.origin.kind])
         }
-        return snapshot
+        return (snapshot, changes)
     }
 
     func prune(_ machine: MachineConfiguration, kinds: [SnapshotOrigin.Kind]) async {

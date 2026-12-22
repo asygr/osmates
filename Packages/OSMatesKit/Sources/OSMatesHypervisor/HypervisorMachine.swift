@@ -105,6 +105,11 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     private let makeSecurityKey: HypervisorEngine.SecurityKeyMaker?
     // What the TPM seals its state with, which osmatesd handed the worker (ADR-0260 point 16).
     private let tpmSeal: TPMSeal?
+    // A roaming machine's marks of the chunks it changes, from those osmatesd handed the worker, made at each build
+    // with the disks (point 18).
+    private let handedChanges: DiskChangeTracking?
+    private let diskChangeFiles: (any DiskChangeFiles)?
+    private var diskChangeTracker: DiskChangeTracker?
     private var securityKey: USBSecurityKey?
     private let makeVideo: HypervisorEngine.VideoMaker?
     private let makeViewSource: HypervisorEngine.ViewSourceMaker?
@@ -152,10 +157,13 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         camera: HypervisorEngine.CameraHost? = nil, makeSecurityKey: HypervisorEngine.SecurityKeyMaker? = nil,
         nestedVirtualization: (any NestedVirtualizationSupport)? = nil,
         linearTextures: (any LinearTextureSupport)? = nil, fastestScreenRate: HypervisorEngine.ScreenRate? = nil,
-        macOS: HostMacOS = .everyFeature, tpmSeal: TPMSeal? = nil
+        macOS: HostMacOS = .everyFeature, tpmSeal: TPMSeal? = nil, changes: DiskChangeTracking? = nil,
+        diskChangeFiles: (any DiskChangeFiles)? = nil
     ) throws {
         self.spec = spec
         self.tpmSeal = tpmSeal
+        handedChanges = changes
+        self.diskChangeFiles = diskChangeFiles
         self.macOS = macOS
         self.linearTextures = linearTextures
         self.fastestScreenRate = fastestScreenRate
@@ -414,9 +422,17 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
             PCISlots.usb:
                 usbBelowRootPort ? PCIRootPort(below: usb, interruptLine: interruptLine(forSlot: PCISlots.usb)) : usb
         ]
+        let storages = try diskSpecs.map { try FileBlockStorage(url: $0.image, readOnly: $0.readOnly) }
+        let tracker = Self.tracker(of: zip(diskSpecs, storages), changes: handedChanges, files: diskChangeFiles)
+        diskChangeTracker = tracker
         for (index, disk) in diskSpecs.enumerated() {
+            let file = storages[index]
+            let storage: any BlockStorage =
+                if !disk.readOnly, let mark = tracker?.marking(disk.image) {
+                    TrackedBlockStorage(file, mark: mark)
+                } else { file }
             let controller = NVMeController(
-                memory: ram, storage: try FileBlockStorage(url: disk.image, readOnly: disk.readOnly),
+                memory: ram, storage: storage,
                 serial: "OSMATES\(index + 1)", namespaceUUID: identity.namespaceUUID(ofDisk: index),
                 subsystemUUID: identity.subsystemUUID(ofDisk: index),
                 interruptLine: interruptLine(forSlot: slots.disk(index)), sendMessage: sendMessage,
@@ -823,6 +839,13 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         // guest memory that goes with the machine.
         for disk in disks {
             disk.close()
+        }
+        // Each disk's last write has returned; the marks are there before osmatesd hears of the stop.
+        do {
+            try diskChangeTracker?.save()
+        } catch {
+            Self.logger.notice(
+                "The marks of the run's changed chunks weren't kept: \(String(describing: error), privacy: .public)")
         }
         gpu?.stop()
         usbPassthrough?.stop()
@@ -1418,6 +1441,26 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     func displayShows(width: Int, height: Int) {
         input.forgetPointer()
         continuation.yield(.displayChanged(DisplaySpec(width: width, height: height, scale: display?.scale ?? 1)))
+    }
+
+    public func diskChanges() async -> DiskChanges? {
+        diskChangeTracker?.changes
+    }
+
+    // Marks only where every writable disk is one osmatesd handed marks for.
+    private static func tracker(
+        of disks: Zip2Sequence<[DiskSpec], [FileBlockStorage]>, changes: DiskChangeTracking?,
+        files: (any DiskChangeFiles)?
+    ) -> DiskChangeTracker? {
+        guard let changes, let files else { return nil }
+        let written = disks.filter { !$0.0.readOnly }.map {
+            DiskChangeTracker.Disk(image: $0.0.image, file: $0.1.fileID, size: $0.1.size)
+        }
+        guard let tracker = DiskChangeTracker(changes, files: files, disks: written) else {
+            logger.notice("The run marks no changed chunks: its disks aren't those osmatesd handed marks for")
+            return nil
+        }
+        return tracker
     }
 
     // With every vCPU held and each disk's commands done and synced (ADR-0013, ADR-0046). With memory, the GIC, the

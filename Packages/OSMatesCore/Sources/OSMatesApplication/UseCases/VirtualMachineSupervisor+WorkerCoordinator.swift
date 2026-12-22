@@ -708,6 +708,15 @@ extension VirtualMachineSupervisor {
         return seal.key.withUnsafeBytes { Data($0) }
     }
 
+    // A worker that rejoined a restarted osmatesd has a record without them, and its run marks nothing.
+    public func diskChanges(worker: Int32, for id: VirtualMachineID) async throws -> DiskChangeTracking? {
+        try Self.checkProcess(worker)
+        guard let record = records[id], record.isWorker(worker), !record.isEnding else {
+            throw ServiceError.unknownMachine(id)
+        }
+        return record.diskChanges
+    }
+
     func tpmSeal(of spec: VirtualMachineSpec) async throws -> TPMSeal? {
         guard case .firmware(let boot) = spec.boot, let state = boot.tpmState else { return nil }
         return try await library.tpmSeal(of: spec.id, name: spec.name, in: library.tpmBundle(of: spec.id, state: state))

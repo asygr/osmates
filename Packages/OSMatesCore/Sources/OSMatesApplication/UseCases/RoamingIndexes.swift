@@ -2,9 +2,9 @@ import Foundation
 import OSMatesDomain
 import Synchronization
 
-// The index of each machine's last checkpoint, sent or received, with the mark of a run. An index stands for the disks
-// only without the mark and with each disk's stamp its own: they are then exactly its checkpoint's, and durable
-// (ADR-0260 point 18).
+// The index of each machine's last checkpoint, sent or received, with the mark of a run and the engine's marks. An index
+// stands for the disks only without the mark and with each disk's stamp its own: they are then exactly its
+// checkpoint's, and durable. Marks the index names hold every chunk changed since its checkpoint (ADR-0260 point 18).
 public final class RoamingIndexes: Sendable {
     // The changes counted when the disks were exactly the checkpoint whose index comes next, and their stamps where
     // they held still while it was taken.
@@ -34,14 +34,24 @@ public final class RoamingIndexes: Sendable {
     }
 
     private func countChange(of machine: VirtualMachineID) async throws -> Int {
-        let count = state.withLock { state in
-            state.changes[machine, default: 0] += 1
-            return state.changes[machine]
-        }
+        let count = count(machine)
         await turns.take(machine)
         defer { turns.pass(machine) }
+        try await mark(machine)
+        return count
+    }
+
+    private func count(_ machine: VirtualMachineID) -> Int {
+        state.withLock { state in
+            state.changes[machine, default: 0] += 1
+            return state.changes[machine, default: 0]
+        }
+    }
+
+    // The marks a worker left describe the disks only until they change.
+    private func mark(_ machine: VirtualMachineID) async throws {
         try await files.setRun(true, of: machine)
-        return count ?? 0
+        try await files.removeChanges(of: machine)
     }
 
     // Heard in the step that takes the snapshot of the checkpoint whose index comes next.

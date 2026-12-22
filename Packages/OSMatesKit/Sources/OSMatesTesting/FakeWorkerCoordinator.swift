@@ -333,6 +333,16 @@ public final class FakeWorkerCoordinator: WorkerCoordinator, ForeignWorkerLink {
         }
     }
 
+    // The marks handed to each machine's runs on the engine.
+    public let handedChanges = Mutex<[VirtualMachineID: DiskChangeTracking]>([:])
+
+    public let diskChangeAsks = Mutex(0)
+
+    public func diskChanges(worker: Int32, for id: VirtualMachineID) async throws -> DiskChangeTracking? {
+        diskChangeAsks.withLock { $0 += 1 }
+        return handedChanges.withLock { $0[id] }
+    }
+
     public func admitCredentialFlow(sourcePort: UInt16, host: CredentialHost, worker: Int32, for id: VirtualMachineID)
         async throws
     {

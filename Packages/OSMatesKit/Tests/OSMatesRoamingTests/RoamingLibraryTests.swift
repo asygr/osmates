@@ -794,4 +794,12 @@ final class HangingFiles: RoamingBundleFiles {
     func stamps(of machine: VirtualMachineID) async -> [RoamingDiskStamp]? {
         nil
     }
+
+    func changes(of machine: VirtualMachineID) async -> DiskChanges? {
+        nil
+    }
+
+    func removeChanges(of machine: VirtualMachineID) async throws {
+        try await files.removeChanges(of: machine)
+    }
 }

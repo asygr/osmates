@@ -187,17 +187,25 @@ public final class FakeEngine: VirtualMachineEngine {
 
     private let tpmSeals = Mutex<[TPMSeal?]>([])
 
+    private let handedChanges = Mutex<[DiskChangeTracking?]>([])
+
     // The TPM's seal each run was made with, as osmatesd handed its worker the key.
     public var tpmSealsOfRuns: [TPMSeal?] {
         tpmSeals.withLock { $0 }
     }
 
+    // The marks each run was made with, as osmatesd handed them to its worker.
+    public var changesOfRuns: [DiskChangeTracking?] {
+        handedChanges.withLock { $0 }
+    }
+
     public func makeMachine(
         for spec: VirtualMachineSpec, sharedNetwork: NetworkLease?, networkPath: EgressPath, discs: MachineDiscs,
-        macOS: HostMacOS, tpm: TPMSeal?
+        macOS: HostMacOS, tpm: TPMSeal?, changes: DiskChangeTracking?
     ) async throws -> any RunningMachine {
         madeOn.withLock { $0.append(macOS) }
         tpmSeals.withLock { $0.append(tpm) }
+        handedChanges.withLock { $0.append(changes) }
         making.withLock { $0 += 1 }
         await pass { $0.machines }
         making.withLock { $0 -= 1 }
@@ -259,6 +267,9 @@ public final class FakeMachine: RunningMachine {
         var restoredDisplay: DisplaySpec?
         var restoreFailure: (any Error)?
         var snapshots: [(directory: URL, includingMemory: Bool)] = []
+        // The engine's marks of the run, and how many snapshots each copy of them came after.
+        var diskChanges: DiskChanges?
+        var diskChangesCopied: [Int] = []
         var guestAgentConnections = 0
         var refusedGuestAgentConnections = 0
         var connecting = 0
@@ -667,6 +678,21 @@ public final class FakeMachine: RunningMachine {
 
     public var snapshots: [(directory: URL, includingMemory: Bool)] {
         state.withLock { $0.snapshots }
+    }
+
+    public var diskChangesCopied: [Int] {
+        state.withLock { $0.diskChangesCopied }
+    }
+
+    public func setDiskChanges(_ changes: DiskChanges?) {
+        state.withLock { $0.diskChanges = changes }
+    }
+
+    public func diskChanges() async -> DiskChanges? {
+        state.withLock { state in
+            state.diskChangesCopied.append(state.snapshots.count - state.snapshotting)
+            return state.diskChanges
+        }
     }
 
     public func snapshot(into directory: URL, includingMemory: Bool) async throws {
