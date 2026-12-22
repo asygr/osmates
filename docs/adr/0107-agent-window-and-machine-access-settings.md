@@ -414,33 +414,41 @@ What the trail and recordings cost:
     each under the main thread's 250 ms. It also pages to the cap with a filter that keeps nothing, each row filtered
     once, and answers `auditMachines` over more than 100 files from the trail's index without reading a file
     ([ADR-0098](0098-persistent-audit-trail-with-hash-chains.md) point 10).
-- Point 7's measure is amended on 2026-11-25, 2026-12-08 and 2026-12-11. `make test` runs `ActivityTableTimingTests`
-  alone in `make test-timing`, and a step over the bound fails it. CI runs the same tests under the same bound in a
-  Timing job of its own, which is not a required check: a hosted runner's speed varies from run to run, and on GitHub's
-  3-core runner a step read up to 7 times what it read on a Mac. The job's log shows every step's figures. With the
-  table's views kept (2026-12-08), the runner read each change of the table's rows at 36 ms or less, from up to 397,
-  opening Activity again at 197 ms, from 359, and Range All with a search that keeps nothing at 46 ms, from 742. The
-  change test first shows the range's first page, as Activity opens on it, and reports that first screen apart: the open
-  test bounds what an opening holds. Its search then drops rows whose cells the clear takes back, as a person's does
-  (2026-12-11). Before, it searched before the table showed a row, so the clear made the table's first screen, 27 row
-  views and 135 cells, which the runner read at 61 to 298 ms and once at 494; on a Mac the clear went from 34 to 51 ms
-  to 20 to 29, and the tail from 12 to 39 ms to 3 to 10, which the runner had read at up to 340.
+- Point 7's measure is amended on 2026-11-25, 2026-12-08, 2026-12-11 and 2026-12-22. `make test` runs
+  `ActivityTableTimingTests` alone in `make test-timing`, and a step over the bound fails it. CI runs the same tests
+  under the same bound in a Timing job of its own, which is not a required check: a hosted runner's speed varies from
+  run to run, and on GitHub's 3-core runner a step read up to 7 times what it read on a Mac. The job's log shows every
+  step's figures. With the table's views kept (2026-12-08), the runner read each change of the table's rows at 36 ms or
+  less, from up to 397, opening Activity again at 197 ms, from 359, and Range All with a search that keeps nothing at
+  46 ms, from 742. The change test first shows the range's first page, as Activity opens on it, and reports that first
+  screen apart: the open test bounds what an opening holds. Its search then drops rows whose cells the clear takes back,
+  as a person's does (2026-12-11). Before, it searched before the table showed a row, so the clear made the table's
+  first screen, 27 row views and 135 cells, which the runner read at 61 to 298 ms and once at 494; on a Mac the clear
+  went from 34 to 51 ms to 20 to 29, and the tail from 12 to 39 ms to 3 to 10, which the runner had read at up to 340.
   `ActivityTableTimingTests` bounds the main thread's own time while a ping waits for it, and no longer how late it
-  answers, which also counts time it waits for a core other
-  processes have. Own time is its CPU time and the time it waits on something else: a lock, a sleep, a poll, a page-in.
-  Uninterruptible waits, page-ins among them, are reported apart. A ping's wait counts from its sample, or from the
-  answer to the ping before it when that came later. The thread that samples the main thread every 5 ms runs with a time
-  constraint, as an audio thread does: at user-interactive QoS on a 3-core runner it took 7 samples in a 300 ms hold,
-  which read as 241 ms. Each reading says how far apart its samples were. Once a wait passes 100 ms, the sampling
-  thread suspends the main thread, copies its frame records into a buffer it allocated before, since the main thread
-  may hold the allocator's locks, and resumes it; the reading names those frames as a crash report does, so a hold on a
-  runner says what the main thread waited on. The suite's main thread runs at
+  answers, which also counts time it waits for a core other processes have. Own time is its CPU time and the time it
+  waits on something else: a lock, a sleep, a poll, a page-in. A wait for WindowServer's reply is the runner's and is
+  left out (2026-12-22): AppKit and SwiftUI ask WindowServer for the display's space and appearance as they lay out, and
+  on a loaded runner such a reply held the main thread up to 420 ms. Such a wait's frames show the kernel's `mach_msg`
+  over SkyLight's, and only that wait is left out, from its first sample to its last with no CPU time between them, so
+  many short calls still count. Uninterruptible waits, page-ins among them, and WindowServer's replies are reported
+  apart, as is how long all of the process's threads waited for a core. A ping's wait counts from its sample, or from
+  the answer to the ping before it when that came later. The thread that samples the main thread every 5 ms runs with a
+  time constraint, as an audio thread does: at user-interactive QoS on a 3-core runner it took 7 samples in a 300 ms
+  hold, which read as 241 ms. Each reading says how far apart its samples were. Once a wait passes 100 ms, the sampling
+  thread suspends the main thread, copies its frame records into a buffer it allocated before, since the main thread may
+  hold the allocator's locks, and resumes it; the reading names those frames as a crash report does, so a hold on a
+  runner says what the main thread waited on, even when the wait outlasted its step. The suite's main thread runs at
   user-interactive QoS, as an app's main thread does; a command line process's runs at default QoS, which builds share.
   Each step and each tail call must still show within a second, counted less the time the main thread waited for a core
   meanwhile. `theProbeReadsEachWayTheMainThreadIsHeld` holds the main thread 300 ms by computing, by one sleep, by a
-  lock another thread holds and by a 1 ms polling sleep: each must read 250 ms or more, an idle main thread less, the
-  sleep's frames must show `__semwait_signal` and the lock's a pthread mutex wait, and the sampling thread must have its
-  time constraint.
+  lock another thread holds, by a 1 ms polling sleep and by one sleep that begins as its window ends: each must read
+  250 ms or more, an idle main thread less, the sleeps' frames must show `__semwait_signal` and the lock's a pthread
+  mutex wait, and the sampling thread must have its time constraint. The polling sleep counts the main thread's wait for
+  a core with its own time (2026-12-22): it asks whether the probe sees a polling hold at all, and under load its
+  wake-ups wait for a core: on a Mac clamped to utility QoS beside four busy loops, its own time alone read
+  108 to 298 ms of the 300. `MainThreadProbeRuleTests` checks which frames are a wait for WindowServer's reply and that
+  only such a wait is left out.
 - Before its steps, the open test draws in a window of its own what a process has drawn by the time Activity opens:
   the sidebar's Activity label with its SF Symbol, the window's search field, which takes the focus, and an empty
   state. It reports what that cost. A process pays for its first of each there: AppKit loads its text input frameworks
