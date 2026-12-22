@@ -11,6 +11,10 @@ public enum LibraryWords {
     public static var agents: String { String(localized: "Agents", bundle: .module) }
     public static var remoteMacs: String { String(localized: "Remote Macs", bundle: .module) }
 
+    public static func newTPMFailure(machine: String) -> String {
+        String(localized: "\(machine) could not get a new TPM", bundle: .module)
+    }
+
     // A destination of the Agents section, or a paired Mac by its name.
     public static func title(of item: SidebarItem, remoteMacs: [RemoteMacsModel.Mac] = []) -> String? {
         switch item {

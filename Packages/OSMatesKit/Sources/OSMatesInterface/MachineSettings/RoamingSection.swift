@@ -15,6 +15,7 @@ struct RoamingSection: View {
     @Environment(\.openURL) private var openURL
     let model: MachineSettingsModel
     let configuration: MachineDetails
+    let host: MachineSettingsHost
     @State private var isChoosingStore = false
     @State private var stopping: Bool?
 
@@ -108,13 +109,16 @@ struct RoamingSection: View {
         entry != nil && !isBusy && place?.stopsRoaming == true
     }
 
-    private static let performed = RoamingRecovery.performed.union([.roamingSettings, .roam])
+    private static let performed = RoamingRecovery.performed.union([.roamingSettings, .roam, .authorize])
 
     private func perform(_ action: RecoveryAction) {
         if case .roam(_, let store) = action {
             guard let entry, let library else { return }
             Task { model.roamingFailure = await library.roam(entry, through: store) }
             return
+        }
+        if case .authorize(_, let authorization) = action {
+            return host.authorizeTPM(configuration.id, authorization)
         }
         RoamingRecovery.perform(
             action, openURL: openURL, settings: settingsNavigation, openWindow: openWindow, updater: updater)

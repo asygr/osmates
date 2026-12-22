@@ -41,6 +41,7 @@ struct LibraryView: View {
     @State private var unopenedBundle: URL?
     // The recovery key's offer, once the creator it may come with has closed (ADR-0260 point 15).
     @State private var recoveryKeyOffer: RecoveryKeyOffer?
+    @State private var recoveryKeySheet: TPMRecoveryKeyModel?
 
     var body: some View {
         LibraryShell(
@@ -101,6 +102,20 @@ struct LibraryView: View {
         }
         .sheet(item: $recoveryKeyOffer) { offer in
             RecoveryKeySheet(offer: offer)
+        }
+        // Use Recovery Key… of a machine whose TPM key this Mac can't open (ADR-0260 point 16).
+        .sheet(isPresented: Binding(get: { recoveryKeySheet != nil }, set: { if !$0 { recoveryKeySheet = nil } })) {
+            if let recoveryKeySheet {
+                TPMRecoveryKeySheet(model: recoveryKeySheet)
+            }
+        }
+        .onChange(of: model.recoveryKeyRequest, initial: true) { _, id in
+            guard let id else { return }
+            model.recoveryKeyRequestTaken()
+            guard let entry = model.items.first(where: { $0.id == id }) else { return }
+            recoveryKeySheet = TPMRecoveryKeyModel(machine: entry.name) { [model] in
+                await model.authorizeTPM(entry, with: .recoveryKey, recoveryKey: $0)
+            }
         }
         .modifier(
             LibraryRoamingPresentations(
@@ -296,6 +311,15 @@ struct LibraryView: View {
             navigation.show(.recordings, machine: link.machine)
         case .agent:
             openWindow(id: LocalAgentWindow.machineID, value: link.machine)
+        // A machine window's Use Recovery Key… or Give It a New TPM…, which a worker never sends (ADR-0260 point 24).
+        case .authorize(let authorization):
+            navigation.show(machine: link.machine)
+            Task {
+                guard await model.waitUntilLoaded(within: .seconds(30)) else { return }
+                LibraryActions.perform(
+                    .authorize(machine: "", authorization), on: link.machine, in: model, openURL: openURL,
+                    settings: settings, openWindow: openWindow)
+            }
         }
     }
 

@@ -78,6 +78,8 @@ public final class LibraryModel {
         case checkpoint, park, moveHere, prefetch, roam, stopRoaming
         // Not Now to a store's recovery key (ADR-0260 point 15).
         case putOffStoreKey
+        // Give It a New TPM… (ADR-0260 point 16).
+        case authorize
     }
 
     // The room a compaction needs, once the disk is counted, what the old blocks keep when snapshots or clones share
@@ -269,6 +271,7 @@ public final class LibraryModel {
     // Hidden at once: osmatesd may answer Not Now minutes later.
     var putOffOffer: StoreRecoveryOffer?
     let roaming: (any RoamingService)?
+    let tpm: (any TPMKeyService)?
     // The volumes osmatesd lists, attached or not.
     public private(set) var volumes: [MachineVolume] = []
     // The machines whose disc changes from here now, and the check of a chosen file before it is sent (ADR-0152).
@@ -289,9 +292,10 @@ public final class LibraryModel {
         importSources: (any ImportSources)? = nil,
         discChoice: @escaping @Sendable (URL) throws -> URL = { $0 },
         organizationImages: (any OrganizationImageService)? = nil, registryLogins: MachineCreatorModel.Logins? = nil,
-        roaming: (any RoamingService)? = nil
+        roaming: (any RoamingService)? = nil, tpm: (any TPMKeyService)? = nil
     ) {
         self.roaming = roaming
+        self.tpm = tpm
         self.discChoice = discChoice
         self.organizationImages = organizationImages
         self.registryLogins = registryLogins
@@ -835,10 +839,12 @@ public final class LibraryModel {
             if let item, let error = await roam(item, through: store) {
                 report(.roam, machine: item.name, error: error)
             }
-        // The view chooses the disc for Insert Disc….
+        case .authorize(_, .recoveryKey):
+            recoveryKeyRequest = item?.id
+        // The view chooses the disc for Insert Disc…, and asks before a new TPM.
         case .shutDown, .signIn, .setPassword, .snapshotWithoutMemory, .pushWorkspace, .listImages, .openLoginItems,
             .captureScreen, .insertDisc, .accountSettings, .updateFirmwareWithoutAgent, .revert, .compactDisk,
-            .goAheadWhileRunning, .authorize, .cloneWithTPM, .moveHere, .roamingSettings, .checkForUpdates:
+            .goAheadWhileRunning, .authorize(_, .newTPM), .cloneWithTPM, .moveHere, .roamingSettings, .checkForUpdates:
             break
         }
         return nil
@@ -852,6 +858,9 @@ public final class LibraryModel {
     public func fileRequestTaken() {
         fileRequest = nil
     }
+
+    // The machine whose Use Recovery Key… the library's sheet asks for.
+    public internal(set) var recoveryKeyRequest: VirtualMachineID?
 
     // The guest is asked to shut down, and the machine is stopped after 30 seconds, unless Windows works on its
     // shutdown (ADR-0060).

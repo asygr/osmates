@@ -7,6 +7,7 @@ import SwiftUI
 // with Isolate… (ADR-0243).
 struct GeneralPane: View {
     let model: MachineSettingsModel
+    let host: MachineSettingsHost
     @State private var isEditingHostName = false
 
     var body: some View {
@@ -46,7 +47,7 @@ struct GeneralPane: View {
                 ReachSection(model: model, reach: reach)
             }
             if let configuration = model.configuration, RoamingSection.isShown(for: configuration) {
-                RoamingSection(model: model, configuration: configuration)
+                RoamingSection(model: model, configuration: configuration, host: host)
             }
         }
         .formStyle(.grouped)

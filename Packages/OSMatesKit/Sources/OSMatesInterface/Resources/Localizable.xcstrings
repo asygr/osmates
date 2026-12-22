@@ -82,6 +82,9 @@
     "%@ can’t be changed, so add these lines to it yourself:" : {
 
     },
+    "%@ could not get a new TPM" : {
+
+    },
     "%@ desktop." : {
 
     },
@@ -3138,6 +3141,9 @@
     "GitHub" : {
 
     },
+    "Give It a New TPM" : {
+
+    },
     "Give It a New TPM…" : {
 
     },
@@ -3166,6 +3172,9 @@
 
     },
     "Give the width and the height as whole numbers." : {
+
+    },
+    "Give “%@” a new TPM?" : {
 
     },
     "Go on creating the machine" : {
@@ -5470,6 +5479,9 @@
 
     },
     "Opening" : {
+
+    },
+    "Opening the TPM" : {
 
     },
     "Opening the pairing window…" : {
@@ -7949,6 +7961,9 @@
     "The program in the machine names the user, and sends the placeholder as its password." : {
 
     },
+    "The recovery key that OSMates showed on the Mac it came from, or when its roaming store was made. This Mac can then open its TPM." : {
+
+    },
     "The screen is not a PNG of %lld by %lld pixels, so it is not shown." : {
       "localizations" : {
         "en" : {
@@ -8823,6 +8838,9 @@
     "Use OSMates to take a screenshot of %@." : {
 
     },
+    "Use Recovery Key" : {
+
+    },
     "Use Recovery Key…" : {
 
     },
@@ -8866,6 +8884,9 @@
 
     },
     "Use the New Key" : {
+
+    },
+    "Use the Recovery Key of “%@”" : {
 
     },
     "Use the keyboard and pointer" : {
@@ -9216,6 +9237,9 @@
 
     },
     "Windows is installing updates. If the machine stops now, Windows may not start again. Force Stop only if Windows has stopped making progress." : {
+
+    },
+    "Windows loses every key it kept in its TPM: BitLocker asks for its recovery key where it is on, and Windows Hello, passkeys and work or school accounts are set up again. You can’t undo this." : {
 
     },
     "Windows machines keep their TPM sealed with keys that only this Mac opens. A recovery key opens them on another Mac too, as after a restore from a backup." : {

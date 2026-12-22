@@ -526,11 +526,12 @@ public final class MachineWindowModel {
     }
 
     // What the window does of a failure's actions; the others are words (ADR-0104). A page opens in the browser,
-    // Account Settings… opens Settings > Account in the app (ADR-0164 point 18), and Insert Disc… the window's Open
-    // panel (ADR-0204).
+    // Account Settings… opens Settings > Account in the app (ADR-0164 point 18), Insert Disc… the window's Open panel
+    // (ADR-0204), and Use Recovery Key… and Give It a New TPM… ask in the library, since a worker never sends them
+    // (ADR-0260 point 24).
     public static let windowActions: Set<RecoveryAction.Kind> = [
         .start, .startFromDisk, .changeDiscAnyway, .insertDisc, .openPage, .accountSettings, .compactDisk,
-        .goAheadWhileRunning,
+        .goAheadWhileRunning, .authorize,
     ]
 
     // A model without jobs, as in tests, offers no compaction.

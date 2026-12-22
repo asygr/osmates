@@ -145,6 +145,18 @@ extension ConfirmationWords {
                 : String(localized: "Start From Disk", bundle: .module))
     }
 
+    // What Windows kept in the TPM goes, as `osmates vm authorize --new-tpm` says (ADR-0260 point 16).
+    public static func newTPM(machine: String) -> ConfirmationWords {
+        ConfirmationWords(
+            title: String(localized: "Give “\(machine)” a new TPM?", bundle: .module),
+            message: String(
+                localized: """
+                    Windows loses every key it kept in its TPM: BitLocker asks for its recovery key where it is on, \
+                    and Windows Hello, passkeys and work or school accounts are set up again. You can’t undo this.
+                    """, bundle: .module),
+            action: String(localized: "Give It a New TPM", bundle: .module))
+    }
+
     // Stopping a download loses nothing kept; stopping an installation or a set-up loses the machine, which the person
     // confirms first. The title names what is installing.
     public static func stopCreating(_ entry: LibraryEntry) -> ConfirmationWords? {

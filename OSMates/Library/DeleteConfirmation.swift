@@ -66,6 +66,13 @@ enum Confirmation {
         await ask(.forcedMove(status))
     }
 
+    static func newTPM(_ item: LibraryEntry, in model: LibraryModel) async {
+        guard await ask(.newTPM(machine: item.name)) else { return }
+        if let error = await model.authorizeTPM(item, with: .newTPM) {
+            model.report(.authorize, machine: item.name, error: error)
+        }
+    }
+
     static func startFromDisk(_ item: LibraryEntry, inRecovery: Bool = false, in model: LibraryModel) async {
         guard await ask(.startFromDisk(machine: item.name, inRecovery: inRecovery)) else { return }
         await model.perform(.startFromDisk(machine: item.name, inRecovery: inRecovery), onMachine: item.id)
