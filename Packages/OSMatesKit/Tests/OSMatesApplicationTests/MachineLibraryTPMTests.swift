@@ -344,6 +344,15 @@ import Testing
         #expect(settings.madeRecoveryKeyOffers.isEmpty)
     }
 
+    // What a copy keeps in Windows is unmeasured (ADR-0260 point 27), so the choice says what the clone gets, the same
+    // TPM state, and promises nothing of BitLocker or Windows Hello.
+    @Test func theTPMChoiceSaysWhatACopyIsWithoutPromisingWhatItKeeps() throws {
+        let suggestion = try #require(
+            ServiceError.tpmChoiceRequired(machine: "win", clone: "copy").explanation.suggestion)
+        #expect(suggestion.hasPrefix("A copy has the same TPM state, so the clone's guest sees the same TPM"))
+        #expect(!suggestion.contains("working") && !suggestion.contains("keeps BitLocker"))
+    }
+
     @Test func aCloneOfAMachineWithATPMNamesItsChoice() async throws {
         let source = try await windows()
         let sourceSeal = try await seal(of: source)

@@ -21,7 +21,6 @@ public struct ActivityView: View {
             .toolbar { ActivityToolbar(isVerifying: $isVerifying, isChoosingMachine: $isChoosingMachine) }
             .sheet(isPresented: $isVerifying) {
                 VerifyTrailView(model: model) { isVerifying = false }
-                    .presentationSizing(.fitted)
             }
             .sheet(isPresented: $isChoosingMachine) {
                 OtherMachineView(model: model) { isChoosingMachine = false }

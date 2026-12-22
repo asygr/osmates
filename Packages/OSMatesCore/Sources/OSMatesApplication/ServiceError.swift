@@ -1170,9 +1170,9 @@ extension ServiceError: CustomStringConvertible {
         case .tpmChoiceRequired(let name, let clone):
             Explanation(
                 problem: "\(name) has a TPM: say whether its clone gets a copy of it or a new one.",
-                suggestion: "A copy keeps BitLocker and Windows Hello working, and the clone holds every secret of "
-                    + "\(name)'s TPM. A new TPM asks for BitLocker's recovery key where BitLocker is on, and Windows "
-                    + "Hello is set up again.",
+                suggestion: "A copy has the same TPM state, so the clone's guest sees the same TPM, and the clone "
+                    + "holds every secret of \(name)'s TPM. A new TPM asks for BitLocker's recovery key where "
+                    + "BitLocker is on, and Windows Hello is set up again.",
                 actions: [
                     .cloneWithTPM(machine: name, clone: clone, .copy),
                     .cloneWithTPM(machine: name, clone: clone, .replace),

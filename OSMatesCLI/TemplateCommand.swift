@@ -28,8 +28,12 @@ struct TemplateCommand: AsyncParsableCommand {
                 --disk too), `vm egress`, `vm disc`, `vm resize`, `snapshot create`, `snapshot revert` and \
                 `vm compact` are refused. It can be cloned, exported and deleted, and its snapshots listed, \
                 renamed and deleted. Deleting it leaves the machines made from it as they are: each keeps its own \
-                disk. A running, suspended or temporary machine, and one a program owns, is refused. It no longer \
-                starts at login. Making a template of a template changes nothing.
+                disk. A running, suspended, temporary or roaming machine, and one a program owns, is refused. It no \
+                longer starts at login. Making a template of a template changes nothing.
+
+                A Windows machine's TPM goes, its snapshots' too: every machine made from one template would \
+                otherwise share its TPM's seeds and secrets. Each machine made from it gets a new TPM at its first \
+                start.
                 """)
 
         @Argument(help: MachineArgument.help)

@@ -94,7 +94,6 @@ struct CredentialsSection: View {
             ) {
                 grant = nil
             }
-            .presentationSizing(.fitted)
         }
         .alert(
             isPresented: Binding(get: { credentials.failure != nil }, set: { if !$0 { credentials.failure = nil } }),

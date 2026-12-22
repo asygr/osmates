@@ -916,7 +916,13 @@ date: 2026-12-17
       keeps the key protector it replaces as `key-protector.replaced.json`, the first one only. Until then the
       snapshots' states, sealed with the old keys, don't open. A recovery key found later opens the kept one: `vm
       authorize --recovery-key` then seals each state the old keys open again with the machine's keys, and removes the
-      kept protector. A roaming machine's bundle is parked there instead, and `vm authorize` refuses it (point 10).
+      kept protector. A start checks that the key protector opens, or that one can be made, before it takes any
+      snapshot, so a start it refuses leaves none.
+    - **A roaming machine's bundle** is parked there instead, and `vm authorize` refuses it (point 10). `roam enable`
+      opens the machine's key protector before it records anything, so a TPM this Mac can't open refuses it and the
+      machine stays as it was. One `enabling` on a key protector this Mac can't open, which an earlier build let
+      happen, still has its own keys: `vm authorize` takes it, then `roam enable` goes on, and `roam disable` leaves
+      that key protector as it is for `vm authorize`.
     - An import from another app still brings no TPM (ADR-0117).
     - A restore counter for reverts (TCG 4.6) is not part of this decision.
 17. **Clones and templates: Copy or Replace.**
@@ -1200,7 +1206,8 @@ date: 2026-12-17
     - **Every edition:** `osmates recovery-key create [--replace] [--store <store>]`, which needs `--replace` when the
       Mac has a recovery key of its own or osmatesd can't tell, and always with `--store`, since a store has one,
       `osmates recovery-key use --store <store> [--roster <n>]`, which seals a Mac's machines that don't roam to its
-      store's key (point 15), `osmates vm authorize <machine> --recovery-key|--new-tpm`, which refuses a roaming machine, and
+      store's key (point 15), `osmates vm authorize <machine> --recovery-key|--new-tpm`, which refuses a roaming machine
+      but one `enabling` (point 16), and
       `osmates vm clone <machine> <name> --tpm copy|replace`.
     - A recovery key is read from standard input, or the terminal without echo, never from an argument.
     - The trail records the store's name, the `roamingID`, the sequence and the manifest's digest, never a secret.
@@ -1246,6 +1253,16 @@ date: 2026-12-17
       roster, with Use Store's Key, which says in place why osmatesd refused it, Create My Own… and Not Now, which
       closes the offer without waiting for osmatesd: the library's alert says why a put-off failed, and the offer comes
       back when the app next opens.
+    - **A TPM this Mac can't open:** `tpmKeyUnavailable` offers Use Recovery Key… and Give It a New TPM…, and
+      `tpmStateMissing` the second, wherever they show: the library's alert, the Overview, Machine Settings and a
+      machine's window. A start they refuse leaves the machine as it was, so osmatesd keeps no failure for it: the app
+      keeps it on the Overview after the alert closes, over the machine's last failure, until a start gets past the TPM,
+      even one that then fails, either action is taken, or the listing shows the machine changed. Use Recovery Key… is
+      the library's sheet, with a secure field whose key it checks as `vm authorize --recovery-key` does before it sends
+      it, and osmatesd's refusal in place. Give It a New TPM… asks first, naming what Windows loses: BitLocker's key,
+      Windows Hello, passkeys and work or school accounts. Both send `authorizeTPM`, as `vm authorize` does. Machine
+      Settings brings the library forward to ask, and a machine's window hands them to it with
+      `osmates://machine/<id>/authorize?with=recoveryKey|newTPM`, since a worker never sends that request (point 24).
     - **The Snapshots view** marks the origins `checkpoint` and `received` by their way, and doesn't revert a machine
       away from this Mac.
     - **Machine Settings > General:** Roam Through… a joined store, for a Windows or Linux machine. For a roaming

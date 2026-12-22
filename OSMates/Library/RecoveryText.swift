@@ -20,8 +20,8 @@ enum RecoveryText {
 }
 
 // A failure's action from the library's alert or a detail: a destructive one asks first, a page opens in the browser,
-// Account Settings… opens Settings > Account (ADR-0164 point 18), and Insert Disc… the Open panel of the Discs section
-// (ADR-0204).
+// Account Settings… opens Settings > Account (ADR-0164 point 18), Insert Disc… the Open panel of the Discs section
+// (ADR-0204), and Use Recovery Key… the library's sheet (ADR-0260 point 16).
 @MainActor
 enum LibraryActions {
     // On the machine `id` whatever its name is now, else on the one the action names.
@@ -43,6 +43,9 @@ enum LibraryActions {
         case .startFromDisk(_, let inRecovery):
             guard let item else { return }
             Task { await Confirmation.startFromDisk(item, inRecovery: inRecovery, in: model) }
+        case .authorize(_, .newTPM):
+            guard let item else { return }
+            Task { await Confirmation.newTPM(item, in: model) }
         case .moveHere:
             guard let item else { return }
             Task { await model.moveHere(item) { await Confirmation.forcedMove($0) } }

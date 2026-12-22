@@ -842,9 +842,9 @@ extension VirtualMachineCommand {
             help: ArgumentHelp(
                 "What a Windows clone gets of the source's TPM: copy or replace. A Windows source needs it.",
                 discussion: """
-                    copy gives the clone the source's TPM, sealed with a key of its own: BitLocker and Windows Hello \
-                    keep working, and the clone holds every secret of the source's TPM. replace gives it a new TPM at \
-                    its first start: BitLocker asks for its recovery key where it is on, and Windows Hello is set up \
+                    copy gives the clone the source's TPM state, sealed with a key of its own, so its guest sees the \
+                    same TPM, and the clone holds every secret of the source's TPM. replace gives it a new TPM at its \
+                    first start: BitLocker asks for its recovery key where it is on, and Windows Hello is set up \
                     again. A template keeps no TPM, so its clones get a new one.
                     """))
         var tpm: TPMArgument?

@@ -16,6 +16,9 @@ struct MachineSettingsWindow: View {
     @Environment(\.daemon) private var daemon
     @Environment(WindowRequests.self) private var requests
     @Environment(LibraryNavigation.self) private var library
+    @Environment(LibraryModel.self) private var libraryModel
+    @Environment(SettingsNavigation.self) private var settings
+    @Environment(\.openURL) private var openURL
     @Environment(ServiceRegistration.self) private var registration
     @Environment(\.dismissWindow) private var dismissWindow
     @Environment(\.openWindow) private var openWindow
@@ -82,6 +85,13 @@ struct MachineSettingsWindow: View {
             allowAgent: { machine in
                 guard let agents = model?.agents else { return }
                 editing = EditorItem(editor: agents.editor(target: .machine(machine)))
+            },
+            authorizeTPM: { machine, authorization in
+                library.show(machine: machine)
+                openWindow(id: OSMatesApp.libraryWindow)
+                LibraryActions.perform(
+                    .authorize(machine: "", authorization), on: machine, in: libraryModel, openURL: openURL,
+                    settings: settings, openWindow: openWindow)
             })
     }
 }

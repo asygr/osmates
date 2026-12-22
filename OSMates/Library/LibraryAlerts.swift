@@ -92,6 +92,7 @@ struct LibraryAlerts: ViewModifier {
         case .roam: String(localized: "\(name) could not start roaming")
         case .stopRoaming: String(localized: "\(name) could not stop roaming")
         case .putOffStoreKey: String(localized: "The store’s recovery key could not be put off")
+        case .authorize: LibraryWords.newTPMFailure(machine: name)
         }
     }
 }

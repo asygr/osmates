@@ -93,9 +93,9 @@ design it gets: compose system controls with care, never re-create one. `make li
 - One title per view, leading: `.largeTitle.bold()` or `.title`, then a short lead line in `.title3` with
   `.secondary`, then `.body`. Only the macOS text styles.
 - A window or a sheet takes its content's size: `.windowResizability(.contentSize)` with `.windowResizeAnchor(.top)`,
-  `.presentationSizing(.fitted)` with a minimum and an ideal size, and `.defaultSize` for a window people resize. Never
-  `.frame(width:)` with a number on a sheet or a window, nor `.presentationSizing(.form)`, a fixed 470 x 400 on
-  macOS 27.
+  `.presentationSizing(.fitted)` with a minimum and an ideal size, and `.defaultSize` for a window people resize.
+  `SheetPage` takes the system's sizing, since `.fitted` sizes a sheet only as it opens. Never `.frame(width:)` with a
+  number on a sheet or a window, nor `.presentationSizing(.form)`, a fixed 470 x 400 on macOS 27.
 - Where the content titles itself, `.toolbar(removing: .title)` hides the drawn title and keeps it for the Window menu
   and VoiceOver. A toolbar with no items hides its background.
 - Content gets room: the system's spacing and margins (`scenePadding`). A dense stack of rows is a settings pane, not a

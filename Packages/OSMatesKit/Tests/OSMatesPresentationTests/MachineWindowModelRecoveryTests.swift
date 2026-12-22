@@ -70,4 +70,18 @@ extension MachineWindowModelTests {
         let ended = actions(.editionRequired(.watchdog, lapsed))
         #expect(ended.window == [.accountSettings, .openPage(.plans)] && ended.library == ended.window)
     }
+
+    // A TPM this Mac can't open offers Use Recovery Key… and Give It a New TPM… in the window as in the library, which
+    // asks for both (ADR-0260 point 16).
+    @Test func aTPMThisMacCantOpenOffersBothWaysOutAsTheLibraryDoes() async throws {
+        let (model, machine, run) = try await running()
+        try await stop(model, machine, run)
+        let unavailable = ServiceError.tpmKeyUnavailable(machine: "win")
+        let both: [RecoveryAction] = [.authorize(machine: "win", .recoveryKey), .authorize(machine: "win", .newTPM)]
+        #expect(model.recoverable(title: "t", unavailable).actions == both)
+        #expect(
+            RecoverableFailure(title: "t", error: unavailable, performing: LibraryEntry.libraryActions).actions == both)
+        let missing = ServiceError.tpmStateMissing(machine: "win")
+        #expect(model.recoverable(title: "t", missing).actions == [.authorize(machine: "win", .newTPM)])
+    }
 }

@@ -28,17 +28,14 @@ public struct CredentialsView: View {
             .plainToolbar()
             .toolbar { toolbar }
             .sheet(item: $sheet) { sheet in
-                Group {
-                    switch sheet.kind {
-                    case .editor(let editor):
-                        CredentialEditorView(model: model, editor: editor, perform: perform) { self.sheet = nil }
-                    case .grant(let editor):
-                        CredentialGrantView(model: model, editor: editor, machines: machines, perform: perform) {
-                            self.sheet = nil
-                        }
+                switch sheet.kind {
+                case .editor(let editor):
+                    CredentialEditorView(model: model, editor: editor, perform: perform) { self.sheet = nil }
+                case .grant(let editor):
+                    CredentialGrantView(model: model, editor: editor, machines: machines, perform: perform) {
+                        self.sheet = nil
                     }
                 }
-                .presentationSizing(.fitted)
             }
             .alert(
                 isPresented: Binding(get: { model.failure != nil }, set: { if !$0 { model.failure = nil } }),

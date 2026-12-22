@@ -78,6 +78,8 @@ public final class LibraryModel {
         case checkpoint, park, moveHere, prefetch, roam, stopRoaming
         // Not Now to a store's recovery key (ADR-0260 point 15).
         case putOffStoreKey
+        // Give It a New TPM… (ADR-0260 point 16).
+        case authorize
     }
 
     // The room a compaction needs, once the disk is counted, what the old blocks keep when snapshots or clones share
@@ -269,6 +271,7 @@ public final class LibraryModel {
     // Hidden at once: osmatesd may answer Not Now minutes later.
     var putOffOffer: StoreRecoveryOffer?
     let roaming: (any RoamingService)?
+    let tpm: (any TPMKeyService)?
     // The volumes osmatesd lists, attached or not.
     public private(set) var volumes: [MachineVolume] = []
     // The machines whose disc changes from here now, and the check of a chosen file before it is sent (ADR-0152).
@@ -289,9 +292,10 @@ public final class LibraryModel {
         importSources: (any ImportSources)? = nil,
         discChoice: @escaping @Sendable (URL) throws -> URL = { $0 },
         organizationImages: (any OrganizationImageService)? = nil, registryLogins: MachineCreatorModel.Logins? = nil,
-        roaming: (any RoamingService)? = nil
+        roaming: (any RoamingService)? = nil, tpm: (any TPMKeyService)? = nil
     ) {
         self.roaming = roaming
+        self.tpm = tpm
         self.discChoice = discChoice
         self.organizationImages = organizationImages
         self.registryLogins = registryLogins
@@ -550,6 +554,15 @@ public final class LibraryModel {
                 windowsToShow.remove(item.id)
             }
         }
+        if !tpmRefusals.isEmpty {
+            let listed = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
+            let kept = tpmRefusals.filter { id, refusal in
+                listed[id]?.name == refusal.name && listed[id]?.state == refusal.state
+            }
+            if kept.count < tpmRefusals.count {
+                tpmRefusals = kept
+            }
+        }
         if let name = pendingSelection, let item = items.first(where: { $0.name == name }) {
             selection = item.id
             pendingSelection = nil
@@ -755,11 +768,17 @@ public final class LibraryModel {
         guard item.canStart else { return }
         do {
             let status = try await service.startMachine(named: item.id.description, options: options)
+            tpmRefusals[item.id] = nil
             if item.hasDisplay, status.startWait == nil {
                 windowsToShow.insert(item.id)
             }
             try await reloadListing()
         } catch {
+            let explanation = Explanation(error)
+            if explanation.actions.contains(where: { $0.kind == .authorize }) {
+                let listed = items.first { $0.id == item.id } ?? item
+                tpmRefusals[item.id] = TPMRefusal(explanation: explanation, name: listed.name, state: listed.state)
+            }
             fail(.start, item, error)
         }
     }
@@ -835,10 +854,12 @@ public final class LibraryModel {
             if let item, let error = await roam(item, through: store) {
                 report(.roam, machine: item.name, error: error)
             }
-        // The view chooses the disc for Insert Disc….
+        case .authorize(_, .recoveryKey):
+            recoveryKeyRequest = item?.id
+        // The view chooses the disc for Insert Disc…, and asks before a new TPM.
         case .shutDown, .signIn, .setPassword, .snapshotWithoutMemory, .pushWorkspace, .listImages, .openLoginItems,
             .captureScreen, .insertDisc, .accountSettings, .updateFirmwareWithoutAgent, .revert, .compactDisk,
-            .goAheadWhileRunning, .authorize, .cloneWithTPM, .moveHere, .roamingSettings, .checkForUpdates:
+            .goAheadWhileRunning, .authorize(_, .newTPM), .cloneWithTPM, .moveHere, .roamingSettings, .checkForUpdates:
             break
         }
         return nil
@@ -848,10 +869,22 @@ public final class LibraryModel {
     public private(set) var fileRequest: VirtualMachineID?
     // Until the creation resumes or another is selected.
     private var droppedFileRefusals: [VirtualMachineID: Explanation] = [:]
+    // A start the machine's TPM refused, which its Overview keeps after the alert, as osmatesd keeps no failure for a
+    // machine a refused start leaves as it was: until a start gets past the TPM, a TPM action is taken, or the listing
+    // shows the machine changed or gone (ADR-0260 point 23).
+    struct TPMRefusal {
+        var explanation: Explanation
+        var name: String
+        var state: LibraryEntry.State
+    }
+    var tpmRefusals: [VirtualMachineID: TPMRefusal] = [:]
 
     public func fileRequestTaken() {
         fileRequest = nil
     }
+
+    // The machine whose Use Recovery Key… the library's sheet asks for.
+    public internal(set) var recoveryKeyRequest: VirtualMachineID?
 
     // The guest is asked to shut down, and the machine is stopped after 30 seconds, unless Windows works on its
     // shutdown (ADR-0060).

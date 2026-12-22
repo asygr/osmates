@@ -83,6 +83,9 @@ extension Roaming {
             case .parking, .arriving, .parked, .fork: try refuse(standing, read, in: context)
             }
         } else {
+            // Its keys, which the first checkpoint seals for the store, are read first: a TPM this Mac can't open
+            // refuses the enable before it records anything, and the machine stays as it was.
+            _ = try await library.machineKeys(of: bundle.id)
             context.record.enabling = true
             try keep(context)
             try await library.setRoaming(.init(store: store, roamingID: roamingID, mac: nil), of: bundle.id)
@@ -1426,7 +1429,7 @@ extension Roaming {
         for object in try await list(RoamingObjectKey.machine(context.roamingID), in: context.session) {
             try await context.session.store.delete(object.key)
         }
-        try await library.sealKeys(try await library.machineKeys(of: bundle.id), of: bundle.id, to: [])
+        try await sealHere(bundle, standing)
         try await library.setIndex(nil, of: bundle.id)
         try await library.setRoaming(nil, of: bundle.id)
         try forget(context.roamingID, in: context.store)
@@ -1449,7 +1452,8 @@ extension Roaming {
         defer { holding.remove(roaming.roamingID) }
         let me = try keys().deviceID.hexText
         let record = try stores().first { $0.name == roaming.store }?.machine(roaming.roamingID)
-        switch RoamingStanding(roaming, record: record, me: me) {
+        let standing = RoamingStanding(roaming, record: record, me: me)
+        switch standing {
         case .here, .enabling: break
         case .parking, .arriving, .parked, .fork: throw ServiceError.roaming(.parked(machine: bundle.name))
         }
@@ -1457,7 +1461,7 @@ extension Roaming {
         if let left = record?.sending {
             await library.discardCheckpoint(left, of: bundle.id)
         }
-        try await library.sealKeys(try await library.machineKeys(of: bundle.id), of: bundle.id, to: [])
+        try await sealHere(bundle, standing)
         try await library.setIndex(nil, of: bundle.id)
         try await library.setRoaming(nil, of: bundle.id)
         try forget(roaming.roamingID, in: roaming.store)
@@ -1465,6 +1469,19 @@ extension Roaming {
         log("\(roaming.roamingID) no longer roams through \(roaming.store) on this Mac; the store keeps its objects")
         return RoamingMachineStatus(
             store: roaming.store, roamingID: roaming.roamingID, machine: bundle.name, place: .missing)
+    }
+
+    // Its keys sealed to this Mac alone again. A key protector this Mac can't open, under an enable that stopped, was
+    // never sealed for the store by it: it stays for Use Recovery Key… or a new TPM (ADR-0260 point 16).
+    private func sealHere(_ bundle: RoamingBundle, _ standing: RoamingStanding) async throws {
+        let library = try library
+        let keys: MachineKeys
+        do {
+            keys = try await library.machineKeys(of: bundle.id)
+        } catch ServiceError.tpmKeyUnavailable where standing == .enabling {
+            return
+        }
+        try await library.sealKeys(keys, of: bundle.id, to: [])
     }
 
     // MARK: - Words

@@ -1601,7 +1601,8 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
     }
 
     // A page opens in the browser, Account Settings… in the app and Insert Disc… the Open panel; a start from the disk
-    // asks first, with no default button: it discards the saved memory.
+    // asks first, with no default button: it discards the saved memory. Use Recovery Key… and Give It a New TPM… ask in
+    // the library, since a worker never sends them (ADR-0260 point 24).
     private func confirm(_ action: RecoveryAction) {
         switch action {
         // Eject Anyway and Change Anyway throw nothing away, and work on a running machine too (ADR-0152).
@@ -1624,6 +1625,8 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
             return
         case .accountSettings:
             return openAccountSettings()
+        case .authorize(_, let authorization):
+            return openLink(AppLink(machine: model.spec.id, destination: .authorize(authorization)))
         default:
             break
         }

@@ -48,6 +48,17 @@ import Testing
         #expect(AppLink(try #require(URL(string: "osmates://machine/\(machine)/agent?prompt=rm"))) == nil)
     }
 
+    // Use Recovery Key… and Give It a New TPM… of a machine's window, which the library asks first (ADR-0260 point 16).
+    @Test(arguments: TPMAuthorization.allCases) func anAuthorizationRoundTrips(_ authorization: TPMAuthorization) throws
+    {
+        let link = AppLink(machine: machine, destination: .authorize(authorization))
+        #expect(link.url.absoluteString == "osmates://machine/\(machine)/authorize?with=\(authorization.rawValue)")
+        #expect(AppLink(link.url) == link)
+        for suffix in ["authorize", "authorize?with=tpm", "authorize?with=newTPM&with=recoveryKey"] {
+            #expect(AppLink(try #require(URL(string: "osmates://machine/\(machine)/\(suffix)"))) == nil, "\(suffix)")
+        }
+    }
+
     @Test(arguments: ["activity?machine=other", "recordings?id=rec-0123456789ab", "activity/extra", "recordings#x"])
     func refusesAQueryOnThem(_ suffix: String) throws {
         #expect(AppLink(try #require(URL(string: "osmates://machine/\(VirtualMachineID())/\(suffix)"))) == nil)

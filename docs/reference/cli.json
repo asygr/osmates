@@ -1324,7 +1324,7 @@
                     ]
                   }
                 },
-                "discussion": "copy gives the clone the source's TPM, sealed with a key of its own: BitLocker and Windows Hello keep working, and the clone holds every secret of the source's TPM. replace gives it a new TPM at its first start: BitLocker asks for its recovery key where it is on, and Windows Hello is set up again. A template keeps no TPM, so its clones get a new one.",
+                "discussion": "copy gives the clone the source's TPM state, sealed with a key of its own, so its guest sees the same TPM, and the clone holds every secret of the source's TPM. replace gives it a new TPM at its first start: BitLocker asks for its recovery key where it is on, and Windows Hello is set up again. A template keeps no TPM, so its clones get a new one.",
                 "isOptional": true,
                 "isRepeating": false,
                 "kind": "option",
@@ -6465,7 +6465,7 @@
               }
             ],
             "commandName": "make",
-            "discussion": "From then on it doesn't start, and its settings and disk don't change: `vm start`, `vm set` (with --disk too), `vm egress`, `vm disc`, `vm resize`, `snapshot create`, `snapshot revert` and `vm compact` are refused. It can be cloned, exported and deleted, and its snapshots listed, renamed and deleted. Deleting it leaves the machines made from it as they are: each keeps its own disk. A running, suspended or temporary machine, and one a program owns, is refused. It no longer starts at login. Making a template of a template changes nothing.",
+            "discussion": "From then on it doesn't start, and its settings and disk don't change: `vm start`, `vm set` (with --disk too), `vm egress`, `vm disc`, `vm resize`, `snapshot create`, `snapshot revert` and `vm compact` are refused. It can be cloned, exported and deleted, and its snapshots listed, renamed and deleted. Deleting it leaves the machines made from it as they are: each keeps its own disk. A running, suspended, temporary or roaming machine, and one a program owns, is refused. It no longer starts at login. Making a template of a template changes nothing.\n\nA Windows machine's TPM goes, its snapshots' too: every machine made from one template would otherwise share its TPM's seeds and secrets. Each machine made from it gets a new TPM at its first start.",
             "shouldDisplay": true,
             "superCommands": [
               "osmates",

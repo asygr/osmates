@@ -62,14 +62,18 @@ public struct MachineSettingsHost {
     public var showInLibrary: @MainActor (SidebarItem, VirtualMachineID) -> Void
     // The grant editor with the machine fixed, which the app presents over the window (ADR-0107 point 6).
     public var allowAgent: @MainActor (VirtualMachineID) -> Void
+    // Use Recovery Key… and Give It a New TPM…, which the library asks for (ADR-0260 point 16).
+    public var authorizeTPM: @MainActor (VirtualMachineID, TPMAuthorization) -> Void
 
     public init(
         screen: Screen?, showInLibrary: @escaping @MainActor (SidebarItem, VirtualMachineID) -> Void = { _, _ in },
-        allowAgent: @escaping @MainActor (VirtualMachineID) -> Void = { _ in }
+        allowAgent: @escaping @MainActor (VirtualMachineID) -> Void = { _ in },
+        authorizeTPM: @escaping @MainActor (VirtualMachineID, TPMAuthorization) -> Void = { _, _ in }
     ) {
         self.screen = screen
         self.showInLibrary = showInLibrary
         self.allowAgent = allowAgent
+        self.authorizeTPM = authorizeTPM
     }
 }
 
@@ -119,7 +123,7 @@ struct MachineSettingsPaneView: View {
 
     var body: some View {
         switch pane {
-        case .general: GeneralPane(model: model)
+        case .general: GeneralPane(model: model, host: host)
         case .hardware: HardwarePane(model: model)
         case .storage: StoragePane(model: model)
         case .display: DisplayPane(model: model, screen: host.screen)

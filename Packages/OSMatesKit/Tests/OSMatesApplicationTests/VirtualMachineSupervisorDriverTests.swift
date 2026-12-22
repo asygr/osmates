@@ -82,6 +82,23 @@ import Testing
         #expect(pass?.snapshot == update.id && pass?.snapshotName == "Before OSMates 0.2.0")
     }
 
+    // ADR-0260 point 16: each start the TPM refuses is refused before either snapshot, so none piles up.
+    @Test func aStartTheTPMRefusesLeavesNoSnapshot() async throws {
+        let machine = try await windows { $0.lastBuild = FakeInstalledApp.b }
+        let other = try await windows("other")
+        let otherBundle = world.store.bundle(for: other.id)
+        _ = try await world.library.tpmSeal(of: other.id, name: other.name, in: otherBundle)
+        await world.store.setKeyProtector(
+            try await world.store.keyProtector(in: otherBundle), in: world.store.bundle(for: machine.id))
+
+        for _ in 1...2 {
+            await #expect(throws: ServiceError.tpmKeyUnavailable(machine: "win")) { try await start() }
+        }
+
+        #expect(try await world.library.snapshots(of: machine).isEmpty)
+        #expect(world.launcher.launched.isEmpty)
+    }
+
     // A revert takes no turn: one that ends during the driver snapshot and brings the set leaves no pass, and the
     // snapshot stays.
     @Test func aRevertDuringTheSnapshotThatBringsTheSetLeavesNoPass() async throws {
