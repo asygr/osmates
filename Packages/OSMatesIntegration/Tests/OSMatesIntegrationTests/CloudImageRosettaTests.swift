@@ -65,7 +65,6 @@ extension IntegrationTests.CloudImages {
     // before the agent starts, so only the boot unit can have registered Rosetta by then.
     func installX86Fixture(in name: String, environment: IntegrationEnvironment) throws {
         let file = environment.workDirectory.appending(path: "osmates-fixture-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: environment.workDirectory, withIntermediateDirectories: true)
         try Self.x86Fixture.write(to: file)
         defer { try? FileManager.default.removeItem(at: file) }
         try environment.run(environment.cli, "vm", "copy", file.path, "\(name):\(Self.fixturePath)")
