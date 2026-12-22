@@ -13,7 +13,7 @@ struct ReleaseSoakPlanTests {
         #expect(
             Plan.phases.map { "\($0.id) \($0.count)" } == [
                 "restarts-1 50", "cold-boots-1 10", "feature-update 1", "restarts-2 50", "cumulative-update 1",
-                "cold-boots-2 10", "displays 1", "end 1",
+                "cold-boots-2 10", "displays 1", "roaming 1", "end 1",
             ])
         #expect(Plan.phases.filter { $0.kind == .restarts }.reduce(0) { $0 + $1.count } == 100)
         #expect(Plan.phases.filter { $0.kind == .coldBoots }.reduce(0) { $0 + $1.count } == 20)
@@ -47,6 +47,40 @@ struct ReleaseSoakPlanTests {
         }
         #expect(!Plan.signsIn(kind: .featureUpdate, index: 10))
         #expect(!Plan.signsIn(kind: .displays, index: 1))
+        #expect(!Plan.signsIn(kind: .roaming, index: 1))
+    }
+
+    // Each checkpoint of the roaming phase must end and, of a build that compares each one, compare every chunk with the
+    // engine's marks; a miss in the trail fails it.
+    @Test func judgesTheRoamingPhasesCheckpoints() {
+        typealias Roaming = Plan.Roaming
+        let machine = "it-soak-1a2b3c-roaming"
+        let compared = [2, 3, 4].map {
+            "2026-12-22 03:10:0\($0).000 Df osmatesd[612:9a1] [com.osmates.OSMates:roaming] "
+                + RoamingMarksComparison(machine: machine, sequence: UInt64($0), changes: UUID()).spoken
+        }
+        let taken = [Roaming.Taken(.running, 2), Roaming.Taken(.stopped, 3), Roaming.Taken(.freed, 4)]
+        #expect(
+            Roaming.judge(taken, of: machine, comparedEvery: 1, log: compared.joined(separator: "\n"), missed: [])
+                .isEmpty)
+
+        let missed = [Roaming.Miss(sequence: 3, chunks: "disk.img chunk 7")]
+        let findings = Roaming.judge(
+            taken + [Roaming.Taken(.freed, nil)], of: machine, comparedEvery: 1, log: compared[0], missed: missed)
+        #expect(
+            findings.map(\.description) == [
+                "roaming: \(machine)'s checkpoint 3 found chunks the marks missed: disk.img chunk 7",
+                "roaming: \(machine)'s freed checkpoint 4 compared no marks of the engine",
+                "roaming: \(machine)'s freed checkpoint didn't end",
+            ])
+        #expect(
+            Roaming.judge([Roaming.Taken(.running, 12)], of: machine, comparedEvery: 1, log: compared[0], missed: [])
+                .count == 1,
+            "checkpoint 2's line says nothing of 12")
+        #expect(
+            Roaming.judge(taken, of: machine, comparedEvery: 7, log: "", missed: missed).map(\.description) == [
+                "roaming: \(machine)'s checkpoint 3 found chunks the marks missed: disk.img chunk 7"
+            ], "a release compares every seventh, so only its misses count")
     }
 
     @Test func plansDaemonRestarts() {

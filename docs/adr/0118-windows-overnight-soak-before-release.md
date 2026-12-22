@@ -46,8 +46,9 @@ its tag.
 ## Decision
 
 1. **What soaks.** Windows on the engine, through every phase. The displays phase also checks a Linux desktop on the
-   engine and one on Apple Virtualization, each made for it and deleted after
-   ([ADR-0245](0245-display-sizes-checked-by-numbers.md)); no other machine joins.
+   engine and one on Apple Virtualization ([ADR-0245](0245-display-sizes-checked-by-numbers.md)), and the roaming
+   phase a Debian machine on the engine ([ADR-0260](0260-one-machine-on-several-macs.md) point 18), each made for it
+   and deleted after; no other machine joins.
 2. **The build and the machine.** `make soak` builds the tree's Release configuration; `SOAK_APP` names an installed
    release instead, whose version must be the tree's. The machine is a throwaway clone `it-soak-<run>` of the Windows
    base ([ADR-0055](0055-windows-suite-on-a-base-install.md) base mode) with 6 GiB, which leaves a 24 GiB Mac in use by
@@ -55,11 +56,18 @@ its tag.
    the suite. Every start is `--no-window` but the displays phase's, which needs the window. `vm set --keep-awake` is on
    ([ADR-0109](0109-machine-sleep-and-wake-behavior.md)), and the test process holds its own
    activity that keeps the Mac from idle sleep, since the worker's lapses between a stop and the next start. No other
-   machine runs. The Mac needs 16 GiB and 60 GB free beside the base, the ISO and the update, and the update's pin must
-   be newer than the clone's Windows before the first cycle.
+   machine runs. The Mac needs 16 GiB, 60 GB free beside the base, the ISO and the update, and Docker running, and the
+   update's pin must be newer than the clone's Windows before the first cycle.
 3. **Phases.** 50 restarts, 10 cold boots, the feature update, 50 restarts, the cumulative update, 10 cold boots, the
-   displays ([ADR-0245](0245-display-sizes-checked-by-numbers.md)), end checks. Each update is followed by boots of the
-   updated system.
+   displays ([ADR-0245](0245-display-sizes-checked-by-numbers.md)), roaming, end checks. Each update is followed by
+   boots of the updated system. The roaming phase stops the clone and makes a store in MinIO, which Docker runs from
+   an image pinned by digest on 127.0.0.1 alone, and a `debian-13` machine on the engine that roams through it. Its
+   first run writes 64 MiB in the guest, takes a checkpoint, writes 64 MiB more and stops cleanly; its second frees
+   both and trims the file system. The checkpoint while it runs and the one after each stop must each compare the
+   engine's marks with every chunk, as the soak's build does at every checkpoint, and a `roamingMarksMissed` in the
+   trail or a checkpoint whose comparison the log doesn't show fails the phase. An installed release from 1.0 on
+   compares every seventh checkpoint, so its phase fails on a miss alone. The machine leaves the store, then the store
+   leaves the Mac, and MinIO goes with its data.
 4. **A restart** is `shutdown.exe /r /t 0` through the agent once the previous boot's checks are done. A new Boot
    Manager line shows on the worker's console within 120 s, the agent answers within 300 s, the login screen shows
    within 300 s, the worker is the same and a `restarted` event follows. A Windows RE screen fails the cycle. Every
@@ -172,7 +180,8 @@ its tag.
 - Releases are soaked on one Mac's chip. Other chips are claimed only through their records, which need the
   repository to be public.
 - The pin of the cumulative update is refreshed before a soak when Microsoft has a newer one for the base's version.
-- The run needs 60 GB free for the night and leaves nothing behind but its folder.
+- The run needs 60 GB free for the night and Docker, and leaves nothing behind but its folder and this Mac's device
+  keys for roaming, which the first store it adds makes as any store does.
 - Records are public: chip, model, macOS build, counts and times.
 - `eventually`, `showsTheDesktop`, the Windows device read and every wait built on them count the suspending clock;
   on an awake Mac both clocks agree. Other deadline loops of the integration tests still count the continuous one.
