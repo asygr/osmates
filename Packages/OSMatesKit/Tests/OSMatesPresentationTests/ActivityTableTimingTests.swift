@@ -1013,6 +1013,21 @@ struct ActivityTableTimingTests {
         let probe = MainThreadProbe()
         defer { probe.stop() }
         let lock = NSLock()
+        let release = DispatchSemaphore(value: 0)
+        // Locked before any window, so the probe's one stack per ping shows the lock's wait, not the thread's start.
+        func lockOnAnotherThread() {
+            let holding = DispatchSemaphore(value: 0)
+            Thread {
+                lock.lock()
+                holding.signal()
+                release.wait()
+                usleep(300_000)
+                lock.unlock()
+            }
+            .start()
+            holding.wait()
+        }
+        lockOnAnotherThread()
         // Each way, with a frame its wait shows and whether its many wake-ups wait for a core on a loaded runner.
         let ways: [(String, String?, Bool, () -> Void)] = [
             (
@@ -1026,15 +1041,7 @@ struct ActivityTableTimingTests {
             (
                 "a lock another thread holds", "pthread_mutex", false,
                 {
-                    let holding = DispatchSemaphore(value: 0)
-                    Thread {
-                        lock.lock()
-                        holding.signal()
-                        usleep(300_000)
-                        lock.unlock()
-                    }
-                    .start()
-                    holding.wait()
+                    release.signal()
                     lock.lock()
                     lock.unlock()
                 }
