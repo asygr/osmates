@@ -567,7 +567,6 @@ struct LocalAgentPermissionView: View {
                     .keyboardShortcut(.cancelAction)
             }
         }
-        .presentationSizing(.fitted)
         .onExitCommand { answer(permission.refusal) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("agent.question")

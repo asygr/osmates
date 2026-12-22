@@ -68,7 +68,6 @@ public struct PermissionsView: View {
                     model: model, editor: item.editor, fixedTarget: false, chooseFolder: host.chooseFolder,
                     chooseProgram: host.chooseProgram, done: { editing = nil }
                 )
-                .presentationSizing(.fitted)
             }
             .alert(
                 isPresented: Binding(get: { model.failure != nil }, set: { if !$0 { model.failure = nil } }),

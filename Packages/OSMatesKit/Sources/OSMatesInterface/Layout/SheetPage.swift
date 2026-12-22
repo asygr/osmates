@@ -66,10 +66,10 @@ struct SheetPage<Content: View, Notice: View, Leading: View, Buttons: View>: Vie
             }
         }
         .frame(minWidth: width, idealWidth: width, maxWidth: width)
-        // A sheet's ideal height sizes it, and where the system makes it shorter the content scrolls under the
-        // buttons. A window of its own sizes to its content's minimum, so it holds the whole height.
+        // A sheet follows its ideal height as it changes, and where the system makes it shorter the content scrolls
+        // under the buttons. `.presentationSizing(.fitted)` would size it once, as it opens. A window of its own sizes
+        // to its content's minimum, so it holds the whole height.
         .frame(minHeight: isWindow ? height : nil, idealHeight: height, maxHeight: height)
-        .presentationSizing(.fitted)
     }
 
     private var height: CGFloat? {

@@ -44,6 +44,7 @@ public struct TPMRecoveryKeySheet: View {
                 }
             }
             .dialogForm()
+        } notice: {
             if let failure = model.failure {
                 ExplanationView(Explanation(failure))
                     .accessibilityIdentifier("tpmRecoveryKey.problem")
