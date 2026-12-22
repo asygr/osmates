@@ -136,10 +136,10 @@ enum TailnetHTTPFuzz {
             guard head.method == "GET", head.path == WebEndpoint.viewPath, head.values("Host").count == 1,
                 head.value("Host")?.lowercased() == host, head.values("Origin") == [origin]
             else { fatalError("tailnet-http: a view's upgrade for another name or origin was taken") }
-            guard WebEndpoint.cookie(in: head) == cookie, admitted.passkey == passkey else {
+            guard WebGate.cookie(in: head) == cookie, admitted.passkey == passkey else {
                 fatalError("tailnet-http: a view's upgrade was taken without its session")
             }
-            guard (1...DeviceProtocol.maximumMachineName).contains(admitted.machine.utf8.count) else {
+            guard (1...RemoteMachine.maximumReference).contains(admitted.machine.utf8.count) else {
                 fatalError("tailnet-http: a view's upgrade named no machine")
             }
         }
@@ -189,12 +189,12 @@ enum TailnetHTTPFuzz {
             let machines =
                 helper.machineSignIns.map(\.0) + helper.controls.map(\.1) + helper.undoReads.map(\.0)
                 + helper.undos.map(\.0) + helper.powers.map(\.1)
-            guard machines.allSatisfy({ (1...DeviceProtocol.maximumMachineName).contains($0.utf8.count) }) else {
+            guard machines.allSatisfy({ (1...RemoteMachine.maximumReference).contains($0.utf8.count) }) else {
                 fatalError("tailnet-http: a machine's control named a machine past the device protocol's bounds")
             }
         }
         let cookies = answer.fields.filter { $0.name == "Set-Cookie" }.map(\.value)
-        guard WebEndpoint.cookie(in: head) == cookie else {
+        guard WebGate.cookie(in: head) == cookie else {
             guard helper.reads.isEmpty, helper.subscriptions.isEmpty, helper.removed.isEmpty, helper.answers.isEmpty,
                 helper.machineRequests == 0, clients.calls.consents.isEmpty, documents.fetches == 1
             else { fatalError("tailnet-http: a request without a session reached osmatesd") }

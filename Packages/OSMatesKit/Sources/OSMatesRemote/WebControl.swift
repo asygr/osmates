@@ -127,7 +127,7 @@ final class AnswerStream: Sendable {
         phase.withLock { phase in
             guard phase == .waiting else { return }
             phase = .begun
-            reply.yield(.begin(WebPages.headers(type: "application/json")))
+            reply.yield(.begin(WebHeaders.fields(type: "application/json")))
         }
     }
 

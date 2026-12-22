@@ -41,7 +41,7 @@ import Testing
         return try await DeviceListener(
             port: 0, security: .plain(peer: { _ in clientSPKI }), host: side, advertises: false,
             state: RemoteHelperState(sequence: 1, settings: RemoteSettings(network: true), paired: paired ?? [laptop]),
-            admits: { _ in true })
+            admits: { _, _ in true })
     }
 
     func dial(_ listener: DeviceListener, machine: String = "dev") async throws -> (StreamReader, DeviceConnection) {
@@ -71,7 +71,7 @@ import Testing
         #expect(try ViewMessage.decode(try #require(await reader.next()), from: .toViewer) == Self.frame)
         try await eventually(timeout: .seconds(10)) { host.connections.contains { $0.1 == .view && $0.2 } }
 
-        await connection.channel.close(nil)
+        await connection.channel.close(.normal)
         try await eventually(timeout: .seconds(10)) { host.connections.contains { $0.1 == .view && !$0.2 } }
         await listener.close()
     }
