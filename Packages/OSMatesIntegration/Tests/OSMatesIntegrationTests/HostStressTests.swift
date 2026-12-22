@@ -102,7 +102,6 @@ extension IntegrationTests {
             let environment = try #require(environment)
             try #require(try environment.virtualMachines().allSatisfy(\.state.isFinal), "no other machine runs")
             try environment.killDaemon()
-            try FileManager.default.createDirectory(at: environment.workDirectory, withIntermediateDirectories: true)
             let log = environment.workDirectory.appending(path: "host-stress-\(UUID().uuidString).jsonl")
             try await IntegrationEnvironment.quitTheApp()
             try environment.writeDefault(IntegrationEnvironment.appIdentifier, "TestNoticeLog", log.path)
