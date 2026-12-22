@@ -277,11 +277,12 @@ extension RoamCommand {
         return text
     }
 
+    // A provider that doesn't document conditional writes has the probe alone for them (ADR-0260 point 4).
     static func describe(_ tier: RoamingTier) -> String {
         switch (tier.kind, tier.provider) {
         case (.documented, let provider?): "\(provider.title), which documents conditional writes"
-        case (_, let provider?): "\(provider.title), which passed the test"
-        case (_, nil): "a store that passed the test"
+        case (_, let provider?): "\(provider.title), which doesn't document conditional writes"
+        case (_, nil): "a store whose provider doesn't document conditional writes"
         }
     }
 

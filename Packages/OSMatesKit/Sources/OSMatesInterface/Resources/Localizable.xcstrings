@@ -426,6 +426,9 @@
     "%@, which documents conditional writes" : {
 
     },
+    "%@, which doesn’t document conditional writes. The store passed the test." : {
+
+    },
     "%@, with your product key" : {
 
     },
@@ -829,6 +832,9 @@
     "A program in the machine, as “%@”" : {
 
     },
+    "A provider that doesn’t document conditional writes. The store passed the test." : {
+
+    },
     "A recovery key lets another Mac start this Mac’s Windows machines, as after a restore from a backup." : {
 
     },
@@ -863,9 +869,6 @@
 
     },
     "A small Linux machine agents copy for each task. It shares the Debian download." : {
-
-    },
-    "A store that passed the test" : {
 
     },
     "A system UUID is Windows'; this machine keeps its identity or takes a new one." : {
@@ -3816,6 +3819,9 @@
     "Its place is then free for another Mac." : {
 
     },
+    "Its provider doesn’t document conditional writes, so OSMates tests them before it keeps the store." : {
+
+    },
     "Its saved memory holds the drive: start it, or start it from its disk." : {
 
     },
@@ -5242,9 +5248,6 @@
 
     },
     "OSMates stopped." : {
-
-    },
-    "OSMates tests its writes before it keeps the store." : {
 
     },
     "OSMates types only on the US layout, so it pastes text there." : {

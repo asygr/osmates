@@ -193,9 +193,11 @@ date: 2026-12-17
      single-region and multi-region buckets, Scaleway, OVHcloud and IDrive e2, each named by its endpoint's host. Each
      documents conditional writes on PutObject. MinIO AIStor documents them too, but runs at a host of the person's
      own, which names no provider, so it is labeled as probe only.
-   - **Probe only:** any other endpoint that passes, such as Wasabi or a Hetzner bucket without versioning. The app and
-     `roam store test` say the provider doesn't document conditional writes, so a passed probe is evidence and not a
-     promise.
+   - **Probe only:** any other endpoint that passes, such as Wasabi or a Hetzner bucket without versioning. A passed
+     probe is evidence, not a promise, so each place that names the tier says the provider doesn't document conditional
+     writes: Settings > Roaming's Provider row, which adds that the store passed the test, the endpoint's note in Add
+     Store…, which adds that OSMates tests them before it keeps the store, and `roam store add`, `roam store test` and
+     `roam store credential`.
    - **Refused by endpoint, whatever the probe says:** Google Cloud Storage's S3 endpoint, DigitalOcean Spaces, an S3
      Multi-Region Access Point ARN and plain HTTP away from this Mac (`storeRefused`).
    - **Refused by the guide:** Tigris global and dual-region buckets, which are eventually consistent across regions,
@@ -1177,11 +1179,12 @@ date: 2026-12-17
       machine on this Mac or parks it.
     - **Settings > Roaming:** each store with its provider, location, fingerprint and problem, and Test Store, which
       says that the store passed until the next request to one, Replace Access Key…, Replace Recovery Key… and Remove
-      Store…; its approved Macs with their fingerprints and Remove…; its requests to join with Approve…, whose sheet
-      shows both fingerprints to compare. A store this Mac hasn't joined has Ask to Join, or this Mac's waiting request
-      with Check Again, and Join with Recovery Key…. Add Store… shows a new store's recovery key before it sends it,
-      asks to join a store with Macs, or joins with the store's recovery key. Then "Checkpoint when the machine shuts
-      down".
+      Store…. Its Provider row names the provider and whether it documents conditional writes, and for one that doesn't,
+      that the store passed the test (point 4). Its approved Macs with their fingerprints and Remove…; its requests to
+      join with Approve…, whose sheet shows both fingerprints to compare. A store this Mac hasn't joined has Ask to
+      Join, or this Mac's waiting request with Check Again, and Join with Recovery Key…. Add Store… shows a new store's
+      recovery key before it sends it, asks to join a store with Macs, or joins with the store's recovery key. Then
+      "Checkpoint when the machine shuts down".
     - **Recovery keys:** **Settings > General** has Create Recovery Key…, or Replace Recovery Key… once the Mac has one,
       in every edition, and names the store whose key the Mac uses. The library offers a store's key once for each
       roster, with Use Store's Key, which says in place why osmatesd refused it, Create My Own… and Not Now, which

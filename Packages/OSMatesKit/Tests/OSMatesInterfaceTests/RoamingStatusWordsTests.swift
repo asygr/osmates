@@ -144,8 +144,10 @@ import Testing
                 == "Cloudflare R2, which documents conditional writes")
         #expect(
             RoamingWords.tier(RoamingTier(endpoint: minio), tested: false)
-                == "OSMates tests its writes before it keeps the store.")
-        #expect(RoamingWords.tier(RoamingTier(endpoint: minio), tested: true) == "A store that passed the test")
+                == "Its provider doesn’t document conditional writes, so OSMates tests them before it keeps the store.")
+        #expect(
+            RoamingWords.tier(RoamingTier(endpoint: minio), tested: true)
+                == "A provider that doesn’t document conditional writes. The store passed the test.")
         let location = try RoamingStoreLocation(endpoint: minio, region: "r", bucket: "vms", prefix: "team")
         #expect(RoamingWords.location(location) == "vms/team")
         let fingerprint = try #require(DeviceFingerprint(hex: String(repeating: "ab", count: 32)))
