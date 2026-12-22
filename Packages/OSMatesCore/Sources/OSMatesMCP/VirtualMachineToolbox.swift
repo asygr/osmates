@@ -137,7 +137,9 @@ public struct VirtualMachineToolbox: MCPToolbox {
             case "vm_clone": return .result(try await cloneMachine(arguments))
             case "vm_rename": return .result(try await renameMachine(arguments))
             case "vm_delete":
-                return try await runJob(.deleteMachine(try Self.string(arguments, "vm")), arguments, context)
+                let machine = try Self.string(arguments, "vm")
+                try await refuseRoamingDelete(of: machine)
+                return try await runJob(.deleteMachine(machine), arguments, context)
             case "vm_start": return try await runJob(startRequest(arguments), arguments, context)
             case "vm_grow_disk": return try await runJob(try growDisk(arguments), arguments, context)
             case "vm_stop": return .result(try await stopMachine(arguments))

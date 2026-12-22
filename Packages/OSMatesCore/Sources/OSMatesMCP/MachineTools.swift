@@ -1640,6 +1640,19 @@ extension VirtualMachineToolbox {
         return .startMachine(name: try Self.string(arguments, "name"), readiness: readiness, options: options)
     }
 
+    // Roaming is the person's, so an agent's delete of a roaming machine whose disks are the machine's is refused: it
+    // would leave the store naming this Mac (ADR-0260 points 23 and 24).
+    func refuseRoamingDelete(of machine: String) async throws {
+        guard let status = try? await service.info(of: machine).configuration?.roamingStatus,
+            let note = status.deleteNote
+        else { return }
+        let step =
+            status.place == .enabling
+            ? "The person stops roaming it first, which takes that out of the store."
+            : "The person parks it first to leave it to them, or stops roaming it to take it out of the store."
+        throw ServiceFailure(explanation: Explanation(problem: note, suggestion: step, kind: .wrongInput))
+    }
+
     func cloneMachine(_ arguments: [String: JSONValue]) async throws -> MCPToolResult {
         var preset: MachinePreset?
         if let name = arguments["preset"]?.stringValue {

@@ -49,6 +49,40 @@ extension ConfirmationWords {
             action: String(localized: "Delete", bundle: .module))
     }
 
+    // A roaming machine whose disks are the machine's: its store goes on naming this Mac, so another Mac could take it
+    // only by force. Its steps come first: Park… while it can park, and Stop Roaming… (ADR-0260 point 23).
+    public static func delete(_ words: ConfirmationWords, roamingThrough store: String, isEnabling: Bool)
+        -> (words: ConfirmationWords, steps: [String])
+    {
+        let note =
+            isEnabling
+            ? String(
+                localized: """
+                    Its first checkpoint to “\(store)” hasn’t ended, and the store keeps what it sent. Stop roaming it \
+                    first to take that out of the store.
+                    """, bundle: .module)
+            : String(
+                localized: """
+                    “\(store)” still names this Mac as the one that has it, so other Macs of the store could take it \
+                    only by force. Park it first to leave it to them, or stop roaming it to take it out of the store.
+                    """, bundle: .module)
+        let stop = String(localized: "Stop Roaming…", bundle: .module)
+        return (
+            ConfirmationWords(title: words.title, message: note + " " + words.message, action: words.action),
+            isEnabling ? [stop] : [MachineAction.park.title, stop]
+        )
+    }
+
+    // As Machine Settings asks it (ADR-0260 point 23).
+    public static func stopRoaming(machine: String, store: String) -> ConfirmationWords {
+        ConfirmationWords(
+            title: String(localized: "Stop roaming “\(machine)”?", bundle: .module),
+            message: String(
+                localized: "Its checkpoints leave “\(store)”, and it stays on this Mac as a machine that doesn’t roam.",
+                bundle: .module),
+            action: String(localized: "Stop Roaming", bundle: .module))
+    }
+
     // Nothing is lost, but it takes minutes and room for the disk's data (ADR-0053).
     public static func compact(machine: String, plan: LibraryModel.CompactionPlan?) -> ConfirmationWords {
         var lines = [

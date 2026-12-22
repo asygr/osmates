@@ -937,13 +937,32 @@ extension VirtualMachineCommand {
                 A machine that is shutting down is deleted once it has stopped, and turned off after 2 minutes and \
                 50 seconds. A creation's installation is turned off at once, and the delete returns once its process \
                 has quit.
+
+                A roaming machine on this Mac stays in its store, which goes on naming this Mac: other Macs could \
+                then take it only by force. `osmates roam park` or `osmates roam disable` first takes it out. Without \
+                --yes, it asks first.
                 """)
 
         @Argument(help: "The machine's or the creation's name, host name or identifier.")
         var machine: String
 
+        @Flag(help: "Do not ask first about a roaming machine on this Mac.")
+        var yes = false
+
         func run() async throws {
-            try await makeService().deleteMachine(named: machine)
+            let service = makeService()
+            if !yes, let status = try? await service.info(of: machine).configuration?.roamingStatus,
+                let note = status.deleteNote
+            {
+                let name = status.name
+                let step =
+                    status.place == .enabling
+                    ? "Run `osmates roam disable \(name)` first to take that out of the store."
+                    : "Run `osmates roam park \(name)` first to leave it to them, or `osmates roam disable \(name)` to "
+                        + "take it out of the store."
+                try RoamCommand.ask("\(note) \(step) Delete it anyway?")
+            }
+            try await service.deleteMachine(named: machine)
             print("Deleted \(machine).")
         }
     }

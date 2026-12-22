@@ -3766,6 +3766,9 @@
     "Its first checkpoint isn’t done." : {
 
     },
+    "Its first checkpoint to “%@” hasn’t ended, and the store keeps what it sent. Stop roaming it first to take that out of the store." : {
+
+    },
     "Its folder, or one of its disk files." : {
 
     },
@@ -10833,6 +10836,9 @@
           }
         }
       }
+    },
+    "“%@” still names this Mac as the one that has it, so other Macs of the store could take it only by force. Park it first to leave it to them, or stop roaming it to take it out of the store." : {
+
     },
     "“%@” waits to open." : {
 

@@ -1144,6 +1144,9 @@ date: 2026-12-17
         copy stays `parked`, a fork that read the forced move included; a fork that read nothing since is still `here`
         by its record, so it passes;
       - `roam checkpoint-at-shutdown on|off`.
+      - `vm delete <machine> [--yes]` of a machine that is `here` or `enabling` by what this Mac kept: the store goes
+        on naming this Mac, so another Mac takes the machine only by force, or keeps what a first checkpoint sent. It
+        asks first unless given `--yes`, says so, and names `roam park` or `roam disable`, which take it out first.
     - **Macs:** `roam devices [--store <store>] [--json]`, with the store's fingerprint, `roam devices approve <id>
       [--store <store>] [--fingerprint <digits>]`, which asks unless given the fingerprint the person read on the asking
       Mac, `roam devices remove <id> [--store <store>] [--yes]`, which first asks that the Mac's access key be deleted
@@ -1177,13 +1180,15 @@ date: 2026-12-17
       on another Mac whose pointer verifies, a name and a volume for a machine new to this Mac, and the job's progress
       with Stop. A machine that this Mac has by the time the move reads its pointer again doesn't move, and the sheet
       lists it no more.
-    - **The alerts:** Park… names the store. The forced move's alert asks what `roam move-here --force` does: the Mac,
-      by its name or else its device ID, and the checkpoint it takes, with its time, or, for a pointer that doesn't
-      verify, the newest checkpoint that does; and the work since that the copy here loses. The rollback's alert says
-      that someone with the store's credential put back an older checkpoint, and what this Mac did about it: on the
-      library window while the app is in front, a notification otherwise. A fork found while the machine runs is a
-      notification and the Overview's notice. It and a failed checkpoint's notification go once a roam job leaves the
-      machine on this Mac or parks it.
+    - **The alerts:** Park… names the store. Delete… of a machine whose disks are the machine's, `here` or `enabling`,
+      says what the delete leaves in the store, as `vm delete` does, and offers Park… first, the default where the
+      machine parks, then Stop Roaming…, with Machine Settings' alert, then Delete. The forced move's alert asks what
+      `roam move-here --force` does: the Mac, by its name or else its device ID, and the checkpoint it takes, with its
+      time, or, for a pointer that doesn't verify, the newest checkpoint that does; and the work since that the copy
+      here loses. The rollback's alert says that someone with the store's credential put back an older checkpoint, and
+      what this Mac did about it: on the library window while the app is in front, a notification otherwise. A fork
+      found while the machine runs is a notification and the Overview's notice. It and a failed checkpoint's
+      notification go once a roam job leaves the machine on this Mac or parks it.
     - **Settings > Roaming:** each store with its provider, location, fingerprint and problem, and Test Store, which
       says that the store passed until the next request to one, Replace Access Key…, Replace Recovery Key… and Remove
       Store…. Its Provider row names the provider and whether it documents conditional writes, and for one that doesn't,
@@ -1213,6 +1218,8 @@ date: 2026-12-17
       store, where the machine is, the Mac that has it with its name and the sequence, as this Mac last read the
       pointer, never a read of the store of their own. `control`'s holder stays the agents' lease.
     - `vm_clone` takes `tpm` (point 17).
+    - `vm_delete` refuses a roaming machine that is `here` or `enabling`, with the person's next step: park it, or
+      stop roaming it. Roaming is the person's, and the delete would leave the store naming this Mac.
     - Every roaming request, the recovery key, its offer and `vm authorize` are the person's: their `DaemonRequest`'s
       `allowedCallers` leave out an agent's session, which gets `personOnly`, and no paired Mac's session sends them.
       No tool is added.
