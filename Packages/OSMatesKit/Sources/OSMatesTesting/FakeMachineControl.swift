@@ -585,11 +585,21 @@ public final class FakeMachineControl: MachineControl {
         if includingMemory, let refusal = memoryRefusal.withLock({ $0 }) { throw refusal }
         state.withLock { $0.snapshots.append(directory) }
         try diskCopies.withLock { $0 }?(directory)
+        let changes = snapshotChanges.withLock { $0 }
         guard !includingMemory else {
-            return SnapshotTaken(isWhole: true, networkPath: savedNetworkPath, disc: discDrivesAnswer?.first?.disc)
+            return SnapshotTaken(
+                isWhole: true, networkPath: savedNetworkPath, disc: discDrivesAnswer?.first?.disc, changes: changes)
         }
-        return SnapshotTaken(isWhole: (try? await guest.flushDisks()) != nil)
+        return SnapshotTaken(isWhole: (try? await guest.flushDisks()) != nil, changes: changes)
     }
+
+    // The engine's marks a roaming machine's worker copies once a snapshot's disks were cloned (ADR-0260 point 18).
+    public var changesAtSnapshot: DiskChanges? {
+        get { snapshotChanges.withLock { $0 } }
+        set { snapshotChanges.withLock { $0 = newValue } }
+    }
+
+    private let snapshotChanges = Mutex<DiskChanges?>(nil)
 
     // Copies the disks into a snapshot's folder, for a test over real ones.
     public var copiesDisks: (@Sendable (URL) throws -> Void)? {

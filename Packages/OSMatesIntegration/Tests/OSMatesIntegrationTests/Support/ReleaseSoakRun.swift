@@ -192,6 +192,11 @@ final class ReleaseSoakRun {
         var unmet = try hostNeeds(
             environment, memory: Plan.minimumMemory, free: Plan.minimumFreeBytes,
             beside: "beside the base, the ISO and the update", own: own)
+        if selection.contains(where: { $0.kind == .roaming }),
+            (try? IntegrationEnvironment.run(URL(filePath: "/usr/bin/env"), ["docker", "info"])) == nil
+        {
+            unmet.append("Docker running, for the roaming phase's store in MinIO")
+        }
         if selection.contains(where: { $0.kind == .cumulativeUpdate }) {
             let folder = settings.update
             let packages = folder.flatMap {
@@ -464,6 +469,7 @@ final class ReleaseSoakRun {
             case .featureUpdate: try await updatesTheFeatures(from: update)
             case .cumulativeUpdate: try await installsTheCumulativeUpdate(from: update)
             case .displays: try await checksTheDisplaySizes()
+            case .roaming: try await roams()
             case .end: try await endChecks()
             }
         } catch let error where !Self.isCancellation(error) {
@@ -1389,6 +1395,19 @@ final class ReleaseSoakRun {
             environment.delete(desktop.name)
         }
         checkpoint.report.displaySizes = check.pairs
+        current.findings += check.findings
+        current.notes += check.notes
+        try await windows.startsAlone(name, windows.windowOptions + ["--wait", "agent"])
+        try await windows.answers()
+    }
+
+    // MARK: - Roaming
+
+    // The clone stops for the phase's own machine, and starts again for the end checks.
+    func roams() async throws {
+        try await windows.stops()
+        let check = RoamingSoakRun(environment: environment, windows: windows, in: folder)
+        await check.checks()
         current.findings += check.findings
         current.notes += check.notes
         try await windows.startsAlone(name, windows.windowOptions + ["--wait", "agent"])

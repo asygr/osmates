@@ -46,6 +46,8 @@ extension VirtualMachineRunner {
             let outcome = await Result {
                 try await withRunningMachine {
                     try await $0.snapshot(into: directory, includingMemory: includingMemory)
+                    // After the clones, so that they hold every write the snapshot has.
+                    return await $0.diskChanges()
                 }
             }
             isTakingSnapshot = false
@@ -65,8 +67,8 @@ extension VirtualMachineRunner {
                 }
             }
             await startGPUAfterSave()
-            try outcome.get()
-            return SnapshotTaken(isWhole: isWhole, networkPath: networkPath, disc: disc)
+            let changes = try outcome.get()
+            return SnapshotTaken(isWhole: isWhole, networkPath: networkPath, disc: disc, changes: changes)
         }
     }
 

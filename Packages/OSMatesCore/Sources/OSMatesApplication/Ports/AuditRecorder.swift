@@ -63,4 +63,6 @@ public enum AuditNote: Hashable, Sendable {
     // A roster that only someone with a store's credential could have put there or taken away (ADR-0260 point 7).
     case roamingSecurity(RoamingSecurityEvent)
     case roamingPointer(RoamingPointerWrite)
+    // Chunks a comparison found changed that the engine's marks left out (point 18).
+    case roamingMarksMissed(RoamingMarksMiss)
 }

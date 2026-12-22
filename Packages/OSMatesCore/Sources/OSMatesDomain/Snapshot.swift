@@ -373,11 +373,14 @@ public struct SnapshotTaken: Codable, Hashable, Sendable {
     public var networkPath: SavedNetworkPath?
     // Drive 1's disc as the worker had it at the save, which no disc change overlaps (ADR-0152).
     public var disc: URL?
+    // The engine's marks of a roaming machine, copied once the disks were cloned (ADR-0260 point 18).
+    public var changes: DiskChanges?
 
-    public init(isWhole: Bool, networkPath: SavedNetworkPath? = nil, disc: URL? = nil) {
+    public init(isWhole: Bool, networkPath: SavedNetworkPath? = nil, disc: URL? = nil, changes: DiskChanges? = nil) {
         self.isWhole = isWhole
         self.networkPath = networkPath
         self.disc = disc
+        self.changes = changes
     }
 }
 

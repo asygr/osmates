@@ -111,6 +111,15 @@ extension RoamingLibraryTests {
         func stamps(of machine: VirtualMachineID) async -> [RoamingDiskStamp]? {
             await files.stamps(of: machine)
         }
+
+        func changes(of machine: VirtualMachineID) async -> DiskChanges? {
+            await files.changes(of: machine)
+        }
+
+        func removeChanges(of machine: VirtualMachineID) async throws {
+            await write("unmark")
+            try await files.removeChanges(of: machine)
+        }
     }
 
     // What the stop takes from the disks: nothing, what no sync wrote, or the second disk of two that replace the old

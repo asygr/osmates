@@ -116,6 +116,14 @@ public final class XPCWorkerCoordinator: WorkerCoordinator, ForeignWorkerLink, L
         }
     }
 
+    public func diskChanges(worker: Int32, for id: VirtualMachineID) async throws -> DiskChangeTracking? {
+        switch try await connection.send(.diskChanges(worker: worker, machine: id)).reply {
+        case .diskChanges(let changes): return changes
+        case .failure(let error): throw error
+        default: throw XPCTransportError.unexpectedReply("diskChanges")
+        }
+    }
+
     // Announces the machine to osmatesd of another build every 10 seconds and once more when it ended, and serves its
     // `end`, until the machine ends or osmatesd is of this worker's build again (ADR-0093 point 14).
     public func serveAsForeign(

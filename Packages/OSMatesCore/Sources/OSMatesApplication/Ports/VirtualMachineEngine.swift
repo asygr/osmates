@@ -5,10 +5,11 @@ public protocol VirtualMachineEngine: Sendable {
     // `networkPath` is the run's for its whole life: the framework's own attachment or the worker's filter, which an
     // engine run always takes (ADR-0086). `discs` are the discs in the spec's drives as the runner opened them.
     // `macOS` is this Mac's as osmatesd read it, which the engine's gates follow with `#available` (ADR-0221). `tpm`
-    // seals the state of a spec's TPM, from the key osmatesd handed the worker (ADR-0260 point 16).
+    // seals the state of a spec's TPM, from the key osmatesd handed the worker (ADR-0260 point 16). `changes` are a
+    // roaming machine's marks that the run goes on from, which an engine that sees no writes leaves (point 18).
     func makeMachine(
         for spec: VirtualMachineSpec, sharedNetwork: NetworkLease?, networkPath: EgressPath, discs: MachineDiscs,
-        macOS: HostMacOS, tpm: TPMSeal?
+        macOS: HostMacOS, tpm: TPMSeal?, changes: DiskChangeTracking?
     ) async throws -> any RunningMachine
     // Installs macOS from the spec's restore image into its empty disk and auxiliary storage. `progress` receives the
     // fraction done.
@@ -22,7 +23,7 @@ extension VirtualMachineEngine {
     ) async throws -> any RunningMachine {
         try await makeMachine(
             for: spec, sharedNetwork: sharedNetwork, networkPath: networkPath, discs: MachineDiscs(),
-            macOS: .everyFeature, tpm: tpm)
+            macOS: .everyFeature, tpm: tpm, changes: nil)
     }
 }
 
@@ -157,6 +158,9 @@ public protocol RunningMachine: Sendable {
     // Pauses, saves memory if asked, flushes and clones the disks, then resumes (ADR-0013); a machine the person paused
     // stays paused. Memory goes into the folder's SavedStateFiles on either engine (ADR-0064).
     func snapshot(into directory: URL, includingMemory: Bool) async throws
+    // The chunks of a roaming machine's disks this run marked, which only ever gain chunks; nil where it marks none
+    // (ADR-0260 point 18).
+    func diskChanges() async -> DiskChanges?
     // Throws while nothing in the guest answers yet, for example during boot.
     func connectGuestAgent() async throws -> GuestAgentConnection
     // A macOS creation's set-up agent (ADR-0080); throws while it does not listen, and on an engine without macOS.
@@ -234,6 +238,11 @@ extension RunningMachine {
 
     public func openGuestDNS() async throws -> any GuestDNSChannel {
         throw GuestDNSOpenFailure.unavailable
+    }
+
+    // Virtualization.framework reports no writes.
+    public func diskChanges() async -> DiskChanges? {
+        nil
     }
 
     // An engine whose display follows only its own device has no guest step.

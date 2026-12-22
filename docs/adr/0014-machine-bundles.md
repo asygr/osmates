@@ -112,8 +112,8 @@ Machines on Virtualization.framework need the same few things from their files:
 - Points 1, 2 and 4 and the consequence on moving a bundle are amended by
   [ADR-0260](0260-one-machine-on-several-macs.md) on 2026-12-17:
   - A bundle holds `key-protector.json`, the key protector of the machine's key, once the machine has a TPM or roams,
-    and while it roams `roaming/`, the index of its last checkpoint and its disks' dirty bitmaps, which the worker
-    writes beside the files point 1 gives it.
+    and while it roams `roaming/`: the index of its last checkpoint, the mark of a run, and the engine's marks of the
+    chunks a run changed, which the worker writes at a clean stop beside the files point 1 gives it.
   - `config.json` has `sealedTPM` once the machine's TPM state is sealed, and `roaming` while it roams: the store, the
     `roamingID` and the device ID of the Mac that has the machine. `forImage()` leaves both out. A machine with either
     is version 3; the others stay version 2.

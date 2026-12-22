@@ -471,7 +471,8 @@ let machineImages = MachineImages(
     supervisor: supervisor, files: FileMachineImageFiles(store: store),
     registries: OCIRegistries(userAgent: "OSMates/\(version)"), repositories: librarySettings)
 // The person's stores and their Macs, each store's access key beside the device keys, and the library's machines that
-// roam through them, whose TPM state libtpms writes with the profile OSMatesTPM sets (ADR-0260 points 2 to 16).
+// roam through them, whose TPM state libtpms writes with the profile OSMatesTPM sets (ADR-0260 points 2 to 16), and
+// whose checkpoints compare the engine's marks as often as the build's channel says (point 18).
 let roamingLogger = Logger(subsystem: "com.osmates.OSMates", category: "roaming")
 let roaming = Roaming(
     deviceKeys: deviceKeys, host: SystemHostIdentity(), records: FileRoamingRecordStore(),
@@ -481,7 +482,7 @@ let roaming = Roaming(
     bundles: LibraryRoamingBundles(
         supervisor: supervisor, files: FileRoamingBundleFiles(store: store), libtpmsProfile: "default-v1"),
     chunkCache: FileRoamingChunkCache(), settings: librarySettings, awake: ActivityIdleSleepPrevention(),
-    libtpmsProfiles: ["default-v1"],
+    libtpmsProfiles: ["default-v1"], comparesMarksEvery: DiskChanges.comparedEvery(editionBuild),
     log: { roamingLogger.notice("\($0, privacy: .public)") })
 let jobs = JobQueue(
     service: supervisor, output: FileJobOutputStore(), host: hostFiles, gate: gate, audit: trail, recording: recorder,

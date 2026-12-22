@@ -178,6 +178,8 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
     case startRenderServer(worker: Int32, machine: VirtualMachineID)
     // The key the machine's TPM seals its state with, in a message of its own (ADR-0260 point 16).
     case tpmKey(worker: Int32, machine: VirtualMachineID)
+    // The marks a run on the engine of a roaming machine goes on from (ADR-0260 point 18).
+    case diskChanges(worker: Int32, machine: VirtualMachineID)
     // A view osmatesd opened ended in the worker, which the trail records by its device (ADR-0174).
     case remoteViewEnded(UUID, RemoteViewEnd, worker: Int32, machine: VirtualMachineID)
     // The guest's apps, an icon osmatesd asked for, and a launcher to open, from the machine's worker (ADR-0249 points
@@ -368,7 +370,8 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
     public var allowedCallers: Set<DaemonCaller> {
         switch self {
         case .checkIn, .rejoin, .report, .reportProgress, .reportStep, .reportSetUp, .record, .guestAsks,
-            .credentialRoutes, .admitCredentialFlow, .startRenderServer, .tpmKey, .remoteViewEnded, .launcherApps,
+            .credentialRoutes, .admitCredentialFlow, .startRenderServer, .tpmKey, .diskChanges, .remoteViewEnded,
+            .launcherApps,
             .launcherIcon, .openLauncher:
             [.worker]
         // Only through the helper, as the device it names (ADR-0174).
@@ -567,6 +570,7 @@ public indirect enum DaemonReply: Codable, Equatable, Sendable {
     // Its socket travels as the reply's attachment.
     case renderServer(RenderServerIdentifier)
     case tpmKey(Data)
+    case diskChanges(DiskChangeTracking?)
     case recoveryKeyResealing(RecoveryKeyResealing)
     case roaming(RoamingReply)
     case edition(Entitlement)

@@ -1,4 +1,5 @@
 import Foundation
+import OSMatesDomain
 import Synchronization
 import Testing
 
@@ -1558,7 +1559,7 @@ import Testing
     }
 
     // A controller over `other` in place of the test's.
-    func use(_ other: ScriptedBlockStorage) {
+    func use(_ other: any BlockStorage) {
         controller.close()
         controller = Self.makeController(memory: memory, storage: other, signals: signals, stalls: stalls)
     }
@@ -1905,6 +1906,71 @@ import Testing
         letTheHostReturn()
         #expect(storage.operations == [.write(offset: 512, count: 512)], "the deallocation never reaches the image")
         #expect(entry(0, at: 0) == nil && entry(1, at: 0) == nil)
+    }
+
+    // MARK: - A roaming machine's marks (ADR-0260 point 18)
+
+    // The chunks of 4 KiB that a roaming machine's run marked in the test's storage.
+    final class Marks: Sendable {
+        static let chunk = 4096
+        private let marks = Mutex(ChunkMarks(size: 1 << 20, chunkSize: chunk))
+
+        func mark(_ range: Range<UInt64>) {
+            marks.withLock { $0.mark(range, chunkSize: Self.chunk) }
+        }
+
+        var chunks: Set<Int> {
+            marks.withLock { marks in Set((0..<marks.count).filter(marks.contains)) }
+        }
+
+        static func chunks(of operation: ScriptedBlockStorage.Operation) -> Set<Int> {
+            switch operation {
+            case .write(let offset, let count), .deallocate(let offset, let count):
+                Set(Int(offset) / chunk...(Int(offset) + count - 1) / chunk)
+            case .read, .sync: []
+            }
+        }
+    }
+
+    enum Change: CaseIterable {
+        case write, writeAcrossChunks, writeZeroes, writeZeroesDeallocating, deallocation
+    }
+
+    // Each call of a command that changes the image waits at its gate with its chunks marked already, and a read marks
+    // none.
+    @Test(arguments: Change.allCases) func marksTheChunksACommandChangesBeforeTheImageChanges(_ change: Change) {
+        let marks = Marks()
+        use(TrackedBlockStorage(storage) { marks.mark($0) })
+        enable()
+        createQueues(1)
+        #expect(run(io(0x02, block: 0, count: 8), queue: 1) == 0)
+        #expect(marks.chunks.isEmpty, "a read")
+        let (command, calls): ([UInt32], [(offset: UInt64, call: ScriptedBlockStorage.Operation)]) =
+            switch change {
+            case .write: (io(0x01, block: 9), [(4608, .write(offset: 4608, count: 512))])
+            case .writeAcrossChunks: (io(0x01, block: 7, count: 2), [(3584, .write(offset: 3584, count: 1024))])
+            case .writeZeroes: (writeZeroes(block: 1, count: 24), [(512, .write(offset: 512, count: 12288))])
+            case .writeZeroesDeallocating:
+                (
+                    writeZeroes(block: 1, count: 24, deallocates: true),
+                    [
+                        (4096, .deallocate(offset: 4096, count: 8192)), (512, .write(offset: 512, count: 3584)),
+                        (12288, .write(offset: 12288, count: 512)),
+                    ]
+                )
+            case .deallocation: (deallocation([(8, 16)]), [(4096, .deallocate(offset: 4096, count: 8192))])
+            }
+        for call in calls { storage.hold(offset: call.offset) }
+        place(command, queue: 1)
+        ring(1)
+        for (offset, call) in calls {
+            #expect(storage.waitForGate { $0 == call }, "\(call)")
+            #expect(Marks.chunks(of: call).isSubset(of: marks.chunks), "\(call) came before its mark")
+            storage.open(offset: offset)
+        }
+        #expect(nextStatus(1) == 0)
+        #expect(Array(storage.operations.dropFirst()) == calls.map(\.call))
+        #expect(marks.chunks == calls.reduce(into: Set()) { $0.formUnion(Marks.chunks(of: $1.call)) })
     }
 
     // MARK: - Saved state (ADR-0064)

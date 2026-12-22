@@ -892,10 +892,11 @@ A release of the default channel, from 1.0.0, gets the release soak of its code 
 [Release soak](releasing.md#release-soak)). `scripts/release/release-soak.sh` checks the Mac, then runs
 `make windows-base` and `make soak`: this tree's Release build on a throwaway clone `it-soak-<run>` of the Windows base
 with 6 GiB and no window, 50 restarts of Windows, 10 cold boots, Windows Setup's in-place upgrade from the base's ISO,
-50 restarts, the pinned cumulative update, 10 cold boots, the displays and end checks, with `osmatesd` restarted on
-purpose 4 times and the guest's display, network, disk, clock, devices and event log checked after every boot, and the
-worker's memory against its budget ([ADR-0149](../adr/0149-worker-memory-budget-and-notifications.md)). Allow 4 to 6
-hours on an M4 Pro, the displays phase on top, and 60 GB free beside the base, ISO and downloaded 4.5 GB update.
+50 restarts, the pinned cumulative update, 10 cold boots, the displays, roaming and end checks, with `osmatesd`
+restarted on purpose 4 times and the guest's display, network, disk, clock, devices and event log checked after every
+boot, and the worker's memory against its budget ([ADR-0149](../adr/0149-worker-memory-budget-and-notifications.md)).
+Allow 4 to 6 hours on an M4 Pro, the displays and roaming phases on top, 60 GB free beside the base, ISO and
+downloaded 4.5 GB update, and Docker running.
 
 The displays phase checks the display's size by numbers on the clone, then on a `debian-13-desktop` it makes on the
 OSMates engine and one on Apple Virtualization, one at a time with its window on the Mac's screen, each desktop deleted
@@ -911,6 +912,15 @@ OSMATES_DISPLAY_SIZES_MACHINES=<a Windows machine>,<a Linux desktop> \
 
 A Debug build with `OSMATES_DISPLAY_SIZES_WINDOW_SCALE=1` gives each clone's window one pixel a point through the
 worker's `TestWindowScale`, and the check must then fail at scale 2.
+
+The roaming phase stops the clone, runs MinIO in Docker on 127.0.0.1 from an image pinned by digest, adds it as a
+store, and makes a `debian-13` machine on the engine that roams through it
+([ADR-0260](../adr/0260-one-machine-on-several-macs.md) point 18). The guest writes 64 MiB, the phase takes a
+checkpoint, the guest writes 64 MiB more and the machine shuts down; a second run frees both and trims the file system.
+The soak's build compares the engine's marks with every chunk at each checkpoint, and the phase fails on a
+`roamingMarksMissed` in the trail or a checkpoint whose comparison `osmatesd`'s log doesn't show. With `--app`, a
+release from 1.0 on compares every seventh checkpoint, so the phase fails on a miss alone. The machine, the store and
+MinIO's data go after.
 
 The soak uses the integration lock and runs one guest. It prevents idle sleep; keep a laptop open and plugged in. A run
 cut short, by its time limit or a killed process, goes on at the next `make soak` of the same request (commit, phases,

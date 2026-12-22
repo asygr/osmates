@@ -5,7 +5,7 @@ import OSMatesDomain
 // of one night and what it writes at the end (ADR-0118). ReleaseSoakRun in the integration tests drives it.
 public enum ReleaseSoakPlan {
     public enum Kind: String, Codable, Hashable, Sendable {
-        case restarts, coldBoots, featureUpdate, cumulativeUpdate, displays, end
+        case restarts, coldBoots, featureUpdate, cumulativeUpdate, displays, roaming, end
     }
 
     public struct Phase: Codable, Hashable, Sendable {
@@ -21,7 +21,8 @@ public enum ReleaseSoakPlan {
     }
 
     // Each update is followed by boots of the updated system; the feature update comes while the clone and the ISO are
-    // the same build. The display sizes of three kinds of machine come before the end checks (ADR-0245).
+    // the same build. The display sizes of three kinds of machine (ADR-0245) and a Linux machine's roaming
+    // (ADR-0260 point 18) come before the end checks.
     public static let phases = [
         Phase("restarts-1", .restarts, count: 50),
         Phase("cold-boots-1", .coldBoots, count: 10),
@@ -30,6 +31,7 @@ public enum ReleaseSoakPlan {
         Phase("cumulative-update", .cumulativeUpdate),
         Phase("cold-boots-2", .coldBoots, count: 10),
         Phase("displays", .displays),
+        Phase("roaming", .roaming),
         Phase("end", .end),
     ]
 
@@ -114,7 +116,7 @@ public enum ReleaseSoakPlan {
         switch kind {
         case .restarts: index % 10 == 0
         case .coldBoots: index % 5 == 0
-        case .featureUpdate, .cumulativeUpdate, .displays, .end: false
+        case .featureUpdate, .cumulativeUpdate, .displays, .roaming, .end: false
         }
     }
 
@@ -170,6 +172,8 @@ public enum ReleaseSoakPlan {
             devices, identity, events, bugcheck, daemon, crash, keepAwake, update, end, audit, host, memory
         // The displays phase's (ADR-0245).
         case displaySize
+        // The roaming phase's (ADR-0260 point 18).
+        case roaming
         // The week's soak's own (ADR-0211).
         case growth, stall, copy, share, pause
     }

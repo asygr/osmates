@@ -63,11 +63,14 @@ public struct LibraryRoamingBundles: RoamingBundles {
     public func checkpoint(_ machine: VirtualMachineID, sequence: UInt64) async throws -> any RoamingCheckpointFiles {
         let indexes = indexes
         let before = await files.stamps(of: machine)
-        let (configuration, snapshot) = try await supervisor.takeCheckpoint(of: machine, sequence: sequence) {
+        let (configuration, snapshot, marked) = try await supervisor.takeCheckpoint(of: machine, sequence: sequence) {
             indexes.noteCheckpoint(of: machine, isExact: $0)
         }
         let after = await files.stamps(of: machine)
-        let unchanged = await indexes.noteSnapshot(of: machine, stamps: before == after ? after : nil)
+        let stamps = before == after ? after : nil
+        let unchanged = await indexes.noteSnapshot(of: machine, stamps: stamps)
+        let changes: DiskChanges? =
+            if let marked { marked } else { await indexes.changes(standingFor: machine, stamps: stamps) }
         let opened: any OpenedRoamingSnapshot
         do {
             opened = try await files.open(snapshot.id, of: machine)
@@ -77,7 +80,7 @@ public struct LibraryRoamingBundles: RoamingBundles {
         }
         var checkpoint = Checkpoint(
             supervisor: supervisor, machine: machine, taken: snapshot, opened: opened, files: opened.files,
-            libtpmsProfile: configuration.hasTPM ? libtpmsProfile : nil, unchanged: unchanged)
+            libtpmsProfile: configuration.hasTPM ? libtpmsProfile : nil, unchanged: unchanged, changes: changes)
         if let state = checkpoint.files[RoamingFileName.tpmState], TPMStateFile.version(of: state) != 2 {
             await checkpoint.discard()
             throw ServiceError.invalidInput(
@@ -104,6 +107,7 @@ public struct LibraryRoamingBundles: RoamingBundles {
         var files: [String: Data]
         let libtpmsProfile: String?
         let unchanged: RoamingIndex?
+        let changes: DiskChanges?
 
         var disks: [RoamingDiskSize] { opened.disks }
         var hardware: MachineHardware { taken.hardware }
@@ -244,8 +248,12 @@ public struct LibraryRoamingBundles: RoamingBundles {
         try await indexes.setIndex(index, of: machine)
     }
 
-    public func noteRun(_ machine: VirtualMachineID) async throws {
-        try await indexes.noteChange(of: machine)
+    public func noteRun(_ machine: VirtualMachineID, marking chunkSize: Int?) async throws -> DiskChanges? {
+        guard let chunkSize else {
+            try await indexes.noteChange(of: machine)
+            return nil
+        }
+        return try await indexes.noteStart(of: machine, chunkSize: chunkSize)
     }
 
     public func resealToStoreRecovery(_ used: StoreRecoveryRecipient) async throws -> RecoveryKeyResealing {

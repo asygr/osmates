@@ -23,7 +23,9 @@ public struct MachineRoaming: Codable, Hashable, Sendable {
 // Each disk's chunk IDs as the last checkpoint this Mac sent or received has them, kept in the bundle beside the disks
 // it describes (ADR-0260 point 18). Chunk IDs are an epoch's, and an index another Mac made, as a copy's from a backup
 // brings, describes no disk here. `stamps` are the disks' as that checkpoint had them, where it was of a machine that
-// didn't run, or received; an index without them stands for no disk.
+// didn't run, or received; an index without them stands for no disk. `changes` names the engine's marks that hold
+// every chunk changed since, and `sinceFullRead` counts the checkpoints that read only the chunks marked since a
+// checkpoint last read every chunk.
 public struct RoamingIndex: Codable, Hashable, Sendable {
     public var device: String
     public var epoch: UInt64
@@ -32,10 +34,12 @@ public struct RoamingIndex: Codable, Hashable, Sendable {
     public var chunkSize: Int
     public var disks: [RoamingManifest.Disk]
     public var stamps: [RoamingDiskStamp]?
+    public var changes: UUID?
+    public var sinceFullRead: Int
 
     public init(
         device: String, epoch: UInt64, sequence: UInt64, manifest: String, chunkSize: Int,
-        disks: [RoamingManifest.Disk], stamps: [RoamingDiskStamp]? = nil
+        disks: [RoamingManifest.Disk], stamps: [RoamingDiskStamp]? = nil, changes: UUID? = nil, sinceFullRead: Int = 0
     ) {
         self.device = device
         self.epoch = epoch
@@ -44,6 +48,8 @@ public struct RoamingIndex: Codable, Hashable, Sendable {
         self.chunkSize = chunkSize
         self.disks = disks
         self.stamps = stamps
+        self.changes = changes
+        self.sinceFullRead = sinceFullRead
     }
 
     public func disk(_ name: String) -> RoamingManifest.Disk? {
@@ -147,11 +153,14 @@ public struct RoamingMachineState: Codable, Hashable, Sendable {
     // The snapshot of the checkpoint this Mac sends, until its pointer write is kept: one that a stop osmatesd didn't
     // live through left goes at the machine's next checkpoint or disable (ADR-0260 point 9).
     public var sending: UUID?
+    // The build whose engine's marks missed a changed chunk of the machine: its checkpoints read every chunk until
+    // another build runs (ADR-0260 point 18).
+    public var marksMissed: String?
 
     public init(
         roamingID: String, pointer: Pointer? = nil, highest: UInt64 = 0, manifestSequence: UInt64 = 0,
         unresolved: [Unresolved] = [], enabling: Bool = false, verifiesObjects: Bool = false, forcedWrite: Date? = nil,
-        sending: UUID? = nil
+        sending: UUID? = nil, marksMissed: String? = nil
     ) {
         self.roamingID = roamingID
         self.pointer = pointer
@@ -162,6 +171,7 @@ public struct RoamingMachineState: Codable, Hashable, Sendable {
         self.verifiesObjects = verifiesObjects
         self.forcedWrite = forcedWrite
         self.sending = sending
+        self.marksMissed = marksMissed
     }
 
     // The store holds `landed`, which this Mac wrote as `kind`: any but an enable's ends the enable.

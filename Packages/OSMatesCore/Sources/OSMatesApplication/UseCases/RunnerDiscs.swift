@@ -29,12 +29,26 @@ extension VirtualMachineRunner {
         -> any RunningMachine
     {
         let tpm = try await tpmSeal(of: assignment.spec)
+        let changes = await diskChanges(of: assignment.spec)
         let opened = try await startDiscs(of: &assignment.spec, assignment: assignment)
         return try await engine.makeMachine(
             for: assignment.spec, sharedNetwork: assignment.sharedNetwork, networkPath: networkPath,
             discs: MachineDiscs(
                 discs: opened, clones: assignment.discClones, startsFromThem: assignment.startsFromDisc),
-            macOS: assignment.macOS, tpm: tpm)
+            macOS: assignment.macOS, tpm: tpm, changes: changes)
+    }
+
+    // A roaming machine's marks on the engine, in a message of its own, which a rejoin never carries back. An osmatesd
+    // that has none for the run, or doesn't know the message, leaves it unmarked: its next checkpoint reads every chunk
+    // (ADR-0260 point 18).
+    private func diskChanges(of spec: VirtualMachineSpec) async -> DiskChangeTracking? {
+        guard spec.boot.engine == .hypervisor else { return nil }
+        do {
+            return try await coordinator.diskChanges(worker: worker, for: id)
+        } catch {
+            log("The run marks no changed chunks: osmatesd didn't hand over its marks: \(error)")
+            return nil
+        }
     }
 
     // osmatesd's key for the machine's TPM, in a message of its own, never in the assignment that a rejoin sends back

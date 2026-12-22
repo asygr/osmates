@@ -298,6 +298,7 @@ public struct HypervisorEngine: VirtualMachineEngine {
     private let dragOut: FileDragOut
     private let powerSource: PowerSource
     private let diskImages: any DiskImageCopier
+    private let diskChangeFiles: (any DiskChangeFiles)?
     private let serialPortID: @Sendable (VirtualMachineID) -> USBDeviceID?
     private let sound: SoundHost?
     private let camera: CameraHost?
@@ -323,7 +324,7 @@ public struct HypervisorEngine: VirtualMachineEngine {
     // GPU's; without `camera`, a camera that is on gives black frames where it can and says the Mac's is unavailable;
     // without `makeSecurityKey`, a machine whose key is on does not start; without `nestedVirtualization`, no machine
     // runs its own hypervisor; without `linearTextures`, a Windows machine's 3D runs on the 2D GPU; without
-    // `fastestScreenRate`, the Mac's screens count as 60 Hz.
+    // `fastestScreenRate`, the Mac's screens count as 60 Hz; without `diskChangeFiles`, no run marks its changed chunks.
     public init(
         presentDisplay: @escaping DisplayPresenter, bindNetwork: @escaping NetworkBinder,
         guestAgent: GuestAgentEndpoint, makeFileServer: @escaping @Sendable () -> FileServer,
@@ -334,8 +335,10 @@ public struct HypervisorEngine: VirtualMachineEngine {
         presentFurtherDisplays: FurtherDisplayPresenter? = nil, openUSB: USBOpener? = nil,
         makeGPURenderer: GPURendererMaker? = nil, camera: CameraHost? = nil,
         makeSecurityKey: SecurityKeyMaker? = nil, nestedVirtualization: (any NestedVirtualizationSupport)? = nil,
-        linearTextures: (any LinearTextureSupport)? = nil, fastestScreenRate: ScreenRate? = nil
+        linearTextures: (any LinearTextureSupport)? = nil, fastestScreenRate: ScreenRate? = nil,
+        diskChangeFiles: (any DiskChangeFiles)? = nil
     ) {
+        self.diskChangeFiles = diskChangeFiles
         self.camera = camera
         self.linearTextures = linearTextures
         self.fastestScreenRate = fastestScreenRate
@@ -364,7 +367,7 @@ public struct HypervisorEngine: VirtualMachineEngine {
     // descriptor as the runner opened it (ADR-0152).
     public func makeMachine(
         for spec: VirtualMachineSpec, sharedNetwork: NetworkLease?, networkPath: EgressPath, discs: MachineDiscs,
-        macOS: HostMacOS, tpm: TPMSeal?
+        macOS: HostMacOS, tpm: TPMSeal?, changes: DiskChangeTracking?
     ) async throws -> any RunningMachine {
         guard case .firmware(let boot) = spec.boot else {
             throw HypervisorError.unsupported("boot methods other than firmware")
@@ -383,7 +386,8 @@ public struct HypervisorEngine: VirtualMachineEngine {
             engineRevision: engineRevision, discs: discs.discs,
             openUSB: macOS.has(.usbPassthrough) ? openUSB : nil, camera: camera,
             makeSecurityKey: makeSecurityKey, nestedVirtualization: nestedVirtualization,
-            linearTextures: linearTextures, fastestScreenRate: fastestScreenRate, macOS: macOS, tpmSeal: tpm)
+            linearTextures: linearTextures, fastestScreenRate: fastestScreenRate, macOS: macOS, tpmSeal: tpm,
+            changes: changes, diskChangeFiles: diskChangeFiles)
         if let display = machine.display, spec.display != nil {
             let isWindows = spec.guestSystem == .windows
             let (dropFiles, dragOut) = (isWindows ? dropFiles : nil, isWindows ? dragOut : nil)

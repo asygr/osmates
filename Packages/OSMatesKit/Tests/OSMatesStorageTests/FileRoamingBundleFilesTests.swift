@@ -253,6 +253,43 @@ extension FileMachineStoreTests {
         #expect(await !roaming.hasRun(configuration.id))
     }
 
+    // The marks a worker leaves at a clean stop, with each disk's stamp as osmatesd reads it, read back only from a
+    // plain file of an index's size at most, and gone with the index (ADR-0260 point 18).
+    @Test func keepsTheEnginesMarksWithTheDisksStamps() async throws {
+        let configuration = configuration()
+        let bundle = try await store.create(configuration, rootDiskFrom: baseImage, seed: seed)
+        let files = FileDiskChangeFiles()
+        let stamps = try #require(await roaming.stamps(of: configuration.id))
+        #expect(files.stamp(of: bundle.rootDisk) == stamps.first)
+        #expect(files.stamp(of: bundle.dataDisk(2)) == nil)
+        var changes = DiskChanges(id: UUID(), chunkSize: Self.chunk, sizes: stamps.map { ($0.name, $0.size) })
+        changes.disks[0].marks.mark(0..<1, chunkSize: Self.chunk)
+        changes.disks[0].stamp = stamps.first
+
+        #expect(await roaming.changes(of: configuration.id) == nil)
+        try files.save(changes, to: bundle.roamingChanges)
+        #expect(await roaming.changes(of: configuration.id) == changes)
+        #expect(changes.isStamped(await roaming.stamps(of: configuration.id)))
+
+        try await roaming.removeChanges(of: configuration.id)
+        try await roaming.removeChanges(of: configuration.id)
+        #expect(await roaming.changes(of: configuration.id) == nil)
+
+        let elsewhere = bundle.url.appending(path: "elsewhere.json")
+        try JSONEncoder().encode(changes).write(to: elsewhere)
+        try FileManager.default.createSymbolicLink(at: bundle.roamingChanges, withDestinationURL: elsewhere)
+        #expect(await roaming.changes(of: configuration.id) == nil, "a link")
+        try FileManager.default.removeItem(at: bundle.roamingChanges)
+        // One byte past the 64 MiB an index may have, as a hole.
+        #expect(FileManager.default.createFile(atPath: bundle.roamingChanges.path, contents: nil))
+        try FileHandle(forWritingTo: bundle.roamingChanges).truncate(atOffset: (64 << 20) + 1)
+        #expect(await roaming.changes(of: configuration.id) == nil, "too large")
+
+        try files.save(changes, to: bundle.roamingChanges)
+        try await roaming.setIndex(nil, of: configuration.id)
+        #expect(!FileManager.default.fileExists(atPath: bundle.roamingChanges.path))
+    }
+
     // A run begins once its mark is on permanent storage, also where an earlier write left one that may not be.
     @Test func aMarkWhoseFolderCannotBeSyncedIsRefused() async throws {
         let configuration = configuration()

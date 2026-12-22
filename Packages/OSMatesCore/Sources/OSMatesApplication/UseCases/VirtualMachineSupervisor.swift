@@ -79,6 +79,8 @@ public actor VirtualMachineSupervisor {
         var startsFromDisc = false
         // The key its TPM's state is sealed with, which only its worker gets (ADR-0260 point 16).
         var tpmSeal: TPMSeal?
+        // The marks a roaming machine's run on the engine goes on from, which only its worker gets (point 18).
+        var diskChanges: DiskChangeTracking?
 
         // The pid it reported, or the one osmatesd launched.
         func isWorker(_ worker: Int32) -> Bool {
@@ -1062,10 +1064,11 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         // Every start, a resume and a revert that boots among them (ADR-0260 point 12).
         beginRoamingChange(spec.id)
         defer { endRoamingChange(spec.id) }
+        var diskChanges: DiskChangeTracking?
         if let machine = await library.machine(id: spec.id), machine.roaming != nil {
             try await refuseParked(machine)
             try await roamingRuns?.allowStart(machine)
-            try await noteRoamingRun(of: machine)
+            diskChanges = try await noteRoamingRun(of: machine, marksChanges: spec.boot.engine == .hypervisor)
         }
         // A machine never runs in two workers: one still starting in the framework ends with its worker (ADR-0078).
         if let ending = records[spec.id]?.endingWorker, launcher.isRunning(ending) {
@@ -1112,7 +1115,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         records[spec.id] = Record(
             spec: spec, status: status, lock: lock, installation: installation, opensWindow: opensWindow,
             startNote: startNote, savedFirst: savedFirst, afterUpdate: afterUpdate, rosettaAtStart: rosettaAtStart,
-            startsFromDisc: startsFromDisc, tpmSeal: tpmSeal)
+            startsFromDisc: startsFromDisc, tpmSeal: tpmSeal, diskChanges: diskChanges)
         append(.state(.starting, detail: nil), for: spec.id, name: spec.name)
         if let rosettaAtStart, rosettaAtStart != .installed {
             append(.rosettaUnavailable(rosettaAtStart), for: spec.id, name: spec.name)

@@ -15,10 +15,11 @@ public protocol RoamingBundleFiles: RoamingIndexFiles {
     func createBundle(_ configuration: MachineConfiguration, disks: [RoamingDiskSize], volume: String?) async throws
 }
 
-// The index of a machine's last checkpoint, and the mark of a run since it. Each write is on permanent storage once it
-// returns, or throws.
+// The index of a machine's last checkpoint, the mark of a run since it, and the marks a run on the engine left. Each
+// write is on permanent storage once it returns, or throws.
 public protocol RoamingIndexFiles: Sendable {
     func index(of machine: VirtualMachineID) async throws -> RoamingIndex?
+    // No index takes the marks away too.
     func setIndex(_ index: RoamingIndex?, of machine: VirtualMachineID) async throws
     func hasRun(_ machine: VirtualMachineID) async -> Bool
     func setRun(_ ran: Bool, of machine: VirtualMachineID) async throws
@@ -26,6 +27,9 @@ public protocol RoamingIndexFiles: Sendable {
     func synchronizeDisks(of machine: VirtualMachineID) async throws
     // Each disk's stamp, in the order of their names; nil where one is no plain file or can't be read.
     func stamps(of machine: VirtualMachineID) async -> [RoamingDiskStamp]?
+    // The marks the worker left at a clean stop; nil where there are none or they don't read.
+    func changes(of machine: VirtualMachineID) async -> DiskChanges?
+    func removeChanges(of machine: VirtualMachineID) async throws
 }
 
 public protocol OpenedRoamingSnapshot: Sendable {

@@ -103,11 +103,14 @@ import Testing
     // keeps each APFS container a disk image brings in the kernel after its eject, until the Mac restarts.
     enum DiskImage {
         static func withMounted(_ body: (URL) throws -> Void) async throws {
-            let image = try await HybridImage.make(
+            let made = try await HybridImage.make(
                 ["OSMates.app/Contents/PkgInfo": Data("OSMates".utf8)], format: ["-hfs"], pathExtension: "dmg")
             let folder = FileManager.default.temporaryDirectory.appending(path: "osmates-volume-\(UUID().uuidString)")
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             defer { try? FileManager.default.removeItem(at: folder) }
+            // Suites run at once, and macOS attaches a file once: a second attach succeeds and mounts nothing.
+            let image = folder.appending(path: "volume.dmg")
+            try FileManager.default.copyItem(at: made, to: image)
             let mount = try PrivateMountPoint(in: folder)
             try await run(
                 "/usr/sbin/diskutil",

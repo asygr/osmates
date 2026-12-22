@@ -97,6 +97,7 @@ import Testing
             .credentialRoutes(gateway: try #require(IPAddress("fd00::1")), worker: 4242, machine: id),
             .admitCredentialFlow(sourcePort: 51_000, host: use.host, worker: 4242, machine: id),
             .startRenderServer(worker: 4242, machine: id), .tpmKey(worker: 4242, machine: id),
+            .diskChanges(worker: 4242, machine: id),
             .authorizeTPM(machine: "win", .newTPM, recoveryKey: nil),
             .authorizeTPM(machine: "win", .recoveryKey, recoveryKey: Data(repeating: 0x5A, count: RecoveryKey.size)),
             .createRecoveryKey(
@@ -270,6 +271,12 @@ import Testing
             .credentials([summary]), .credential(summary), .credentialRoutes(routes),
             .renderServer(RenderServerIdentifier(process: 4243, startedAt: 1_797_000_000_000_001)),
             .tpmKey(Data(repeating: 0x5A, count: 32)),
+            .diskChanges(nil),
+            .diskChanges(
+                DiskChangeTracking(
+                    bundle: URL(filePath: "/Users/dev/Library/OSMates/dev.osmates"),
+                    changes: DiskChanges(
+                        id: UUID(), chunkSize: 1 << 22, sizes: [("disk.img", 64 << 30), ("disk-2.img", 1 << 30)]))),
             .recoveryKeyResealing(RecoveryKeyResealing(resealed: 2, notResealed: ["win"])),
             .seamless(SeamlessState(machine: "win", on: false, windows: 0, apps: 0, reason: "Nobody is signed in.")),
             .launcherIconsWanted(LauncherIconsWanted(wanted: [String(repeating: "b", count: 64)], launchers: ["a"])),

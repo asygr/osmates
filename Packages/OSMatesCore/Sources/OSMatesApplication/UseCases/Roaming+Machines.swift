@@ -390,6 +390,35 @@ extension Roaming {
         // What step 3 or 4 found existing that the last manifest doesn't name, and where to read it again.
         let existing: [String: Source]
         let began: Duration
+        // The marks its index names, none once its build's marks missed a chunk, and the checkpoints since the last
+        // that read every chunk.
+        let changes: UUID?
+        let sinceFullRead: Int
+    }
+
+    // The engine's marks, where they hold every chunk changed since the index of the last checkpoint, whose IDs an
+    // unmarked chunk then takes (point 18). Every `comparesMarksEvery`th such checkpoint reads every chunk anyway and
+    // compares.
+    struct Narrowing {
+        let index: RoamingIndex
+        let changes: DiskChanges
+        let compares: Bool
+
+        // Nil where the chunk is read.
+        func kept(disk: String, chunk: Int) -> ChunkID? {
+            guard !compares, let marks = changes.disk(disk)?.marks, !marks.contains(chunk),
+                let chunks = index.disk(disk)?.chunks, chunks.indices.contains(chunk)
+            else { return nil }
+            return chunks[chunk]
+        }
+
+        // Read, unmarked, and other than the index has it.
+        func missed(disk: String, chunk: Int, id: ChunkID) -> Bool {
+            guard compares, let marks = changes.disk(disk)?.marks, !marks.contains(chunk),
+                let chunks = index.disk(disk)?.chunks, chunks.indices.contains(chunk)
+            else { return false }
+            return chunks[chunk] != id
+        }
     }
 
     enum Source {
@@ -399,8 +428,8 @@ extension Roaming {
 
     // Steps 1 to 4: the snapshot, the chunks the last manifest doesn't name, the small files and the manifest, each
     // created once. A disk is read whole and hashed, its holes and chunks of zeros taking the zero ID, unless the index
-    // of the last checkpoint stands for it (point 18). After a rollback was answered each object is headed first and
-    // created again where it is gone.
+    // of the last checkpoint stands for it, or the engine's marks name the chunks changed since (point 18). After a
+    // rollback was answered each object is headed first and created again where it is gone.
     private func send(
         _ bundle: RoamingBundle, epoch: (UInt64, MachineKey), sequence: UInt64, previous: String?,
         in context: inout MachineContext, progress: @escaping FileTransfers.Progress
@@ -421,6 +450,11 @@ extension Roaming {
             let roamingID = context.roamingID
             let total = files.disks.reduce(UInt64(0)) { $0 + $1.size }
             let unchanged = verifying ? nil : reusable(files, epoch: epoch.0, previous: previous, me: context.me)
+            let narrowing =
+                verifying || unchanged != nil
+                ? nil
+                : try await marks(bundle, files, epoch: epoch.0, previous: previous, in: context)
+            var missed: [String: [Int]] = [:]
             let machineName = context.name
             func sending(_ done: UInt64) -> JobProgress {
                 JobProgress(
@@ -439,11 +473,20 @@ extension Roaming {
                     continue
                 }
                 var chunks: [ChunkID] = []
-                for offset in stride(from: UInt64(0), to: disk.size, by: chunkSize) {
+                for (number, offset) in stride(from: UInt64(0), to: disk.size, by: chunkSize).enumerated() {
                     try Task.checkCancellation()
                     let length = Int(min(UInt64(chunkSize), disk.size - offset))
+                    if let kept = narrowing?.kept(disk: disk.name, chunk: number) {
+                        chunks.append(kept)
+                        done += UInt64(length)
+                        await progress(sending(done))
+                        continue
+                    }
                     let data = try await files.read(disk: disk.name, at: offset, length: length)
                     let id = data.map(epoch.1.chunkID) ?? .zero
+                    if narrowing?.missed(disk: disk.name, chunk: number, id: id) == true {
+                        missed[disk.name, default: []].append(number)
+                    }
                     if let data, id != .zero, !last.contains(id), sent.insert(id).inserted {
                         let key = RoamingObjectKey.chunk(context.roamingID, id)
                         if try await !create(
@@ -468,6 +511,15 @@ extension Roaming {
                 }
                 named.append(RoamingManifest.File(name: name, digest: sealed.digest))
             }
+            if let narrowing, narrowing.compares {
+                if missed.isEmpty {
+                    log(
+                        RoamingMarksComparison(machine: context.name, sequence: sequence, changes: narrowing.changes.id)
+                            .spoken)
+                } else {
+                    try noteMissed(missed, narrowing, sequence: sequence, in: &context)
+                }
+            }
             let manifest = RoamingManifest(
                 roamingID: context.roamingID, epoch: epoch.0, sequence: sequence, previous: previous,
                 chunkSize: chunkSize, disks: disks, files: named, oldestReader: RoamingManifest.oldestFormatReader,
@@ -476,7 +528,13 @@ extension Roaming {
             _ = try await put(RoamingObjectKey.manifest(context.roamingID, sealed.digest), sealed.object, in: &context)
             // The pointer write keeps the record without it before its request leaves: a pointer may name it from then.
             context.record.sending = nil
-            return Sent(digest: sealed.digest, manifest: manifest, files: files, existing: existing, began: began)
+            let sinceFullRead =
+                if let unchanged { unchanged.sinceFullRead } else if let narrowing, !narrowing.compares {
+                    narrowing.index.sinceFullRead + 1
+                } else { 0 }
+            return Sent(
+                digest: sealed.digest, manifest: manifest, files: files, existing: existing, began: began,
+                changes: context.record.marksMissed == build ? nil : files.changes?.id, sinceFullRead: sinceFullRead)
         } catch {
             await files.discard()
             context.record.sending = nil
@@ -495,6 +553,42 @@ extension Roaming {
             index.disks.map({ RoamingDiskSize(name: $0.name, size: $0.size) }) == files.disks
         else { return nil }
         return index
+    }
+
+    // The index of the last checkpoint, as `reusable` takes it, where the snapshot's marks hold every chunk changed since
+    // it, and its build's marks missed none of this machine's. Of a beta or a build without a release, every one
+    // compares.
+    private func marks(
+        _ bundle: RoamingBundle, _ files: any RoamingCheckpointFiles, epoch: UInt64, previous: String?,
+        in context: MachineContext
+    ) async throws -> Narrowing? {
+        guard let changes = files.changes, context.record.marksMissed != build,
+            let index = try await library.index(of: bundle.id), index.manifest == previous, index.device == context.me,
+            index.epoch == epoch, index.chunkSize == chunkSize,
+            index.disks.map({ RoamingDiskSize(name: $0.name, size: $0.size) }) == files.disks, changes.cover(index)
+        else { return nil }
+        return Narrowing(index: index, changes: changes, compares: index.sinceFullRead + 1 >= comparesMarksEvery)
+    }
+
+    // A miss is a bug of the engine's marks: the checkpoint sends what it read, and the machine's checkpoints read
+    // every chunk until another build runs. The trail and the log name the chunks, never what they hold, and the
+    // checkpoints since the last full read, which kept them unread.
+    private func noteMissed(
+        _ missed: [String: [Int]], _ narrowing: Narrowing, sequence: UInt64, in context: inout MachineContext
+    ) throws {
+        let (last, narrowed) = (narrowing.index.sequence, UInt64(clamping: narrowing.index.sinceFullRead))
+        let miss = RoamingMarksMiss(
+            store: context.store, roamingID: context.roamingID, machine: context.name, sequence: sequence,
+            changes: narrowing.changes.id, build: build, chunks: missed,
+            stale: narrowed == 0 || last == 0 ? nil : last - min(narrowed, last) + 1...last)
+        log(
+            "\(context.name)'s checkpoint \(sequence) found chunks changed that the engine's marks "
+                + "\(narrowing.changes.id.uuidString) left out, so it sent what it read: \(miss.spoken). "
+                + (miss.spokenStale.map { "Its \($0) kept them unread, with what they held before. " } ?? "")
+                + "Its checkpoints read every chunk until another build runs.")
+        audit?.note(.roamingMarksMissed(miss))
+        context.record.marksMissed = build
+        try keep(context)
     }
 
     // The chunks of the last checkpoint, from this Mac's index when it describes it, else from its manifest.
@@ -559,7 +653,8 @@ extension Roaming {
         try await library.setIndex(
             RoamingIndex(
                 device: context.me, epoch: sent.manifest.epoch, sequence: sequence, manifest: sent.digest,
-                chunkSize: sent.manifest.chunkSize, disks: sent.manifest.disks),
+                chunkSize: sent.manifest.chunkSize, disks: sent.manifest.disks, changes: sent.changes,
+                sinceFullRead: sent.sinceFullRead),
             of: bundle.id)
         context.record.manifestSequence = max(context.record.manifestSequence, sequence)
         context.record.verifiesObjects = false

@@ -132,6 +132,14 @@ extension RoamingLibraryTests {
             write?()
             return await files.stamps(of: machine)
         }
+
+        func changes(of machine: VirtualMachineID) async -> DiskChanges? {
+            await files.changes(of: machine)
+        }
+
+        func removeChanges(of machine: VirtualMachineID) async throws {
+            try await files.removeChanges(of: machine)
+        }
     }
 
     // Another program's write of a chunk of 8s, from a descriptor of its own.
@@ -143,9 +151,11 @@ extension RoamingLibraryTests {
         }
     }
 
-    func readingPlace(_ name: String, after stopped: Place? = nil) async throws -> (Place, ReadingFiles) {
+    func readingPlace(_ name: String, comparesMarksEvery: Int = 1, after stopped: Place? = nil) async throws
+        -> (Place, ReadingFiles)
+    {
         var kept: ReadingFiles?
-        let place = await place(name, after: stopped) { store in
+        let place = await place(name, comparesMarksEvery: comparesMarksEvery, after: stopped) { store in
             let files = ReadingFiles(store)
             kept = files
             return files
@@ -153,7 +163,7 @@ extension RoamingLibraryTests {
         return (place, try #require(kept))
     }
 
-    private func sameDisks(_ here: Place, _ there: Place, _ machine: VirtualMachineID) throws {
+    func sameDisks(_ here: Place, _ there: Place, _ machine: VirtualMachineID) throws {
         for disk in StoppingFiles.disks {
             let (one, other) = (here.store.bundle(for: machine).url, there.store.bundle(for: machine).url)
             let same = try Data(contentsOf: one.appending(path: disk)) == Data(contentsOf: other.appending(path: disk))

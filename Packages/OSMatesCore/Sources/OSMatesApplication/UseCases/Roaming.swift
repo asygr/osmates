@@ -27,6 +27,8 @@ public actor Roaming: RoamingService {
     // The libtpms profiles this build's engine reads (ADR-0260 point 8).
     let libtpmsProfiles: Set<String>
     let chunkSize: Int
+    // Every Nth checkpoint the engine's marks narrow reads every chunk anyway and compares (ADR-0260 point 18).
+    let comparesMarksEvery: Int
     let makeRoamingID: @Sendable () -> String
     private var tail: Task<Void, Never>?
     private var machineTail: Task<Void, Never>?
@@ -54,7 +56,7 @@ public actor Roaming: RoamingService {
     var readProblems: [String: RoamingMachineStatus] = [:]
 
     // `build` names this OSMates build, whose probe runs again once it changes, and `version` is its version, which a
-    // manifest's oldest reader is compared with.
+    // manifest's oldest reader is compared with. `comparesMarksEvery` is DiskChanges.comparedEvery of the build.
     public init(
         deviceKeys: any DeviceKeyStore, host: any HostIdentity, records: any RoamingRecordStore,
         credentials: any RoamingCredentialStore, connector: any RoamingStoreConnector, editions: any EditionSource,
@@ -62,7 +64,8 @@ public actor Roaming: RoamingService {
         chunkCache: (any RoamingChunkCache)? = nil, settings: (any RoamingSettings)? = nil,
         clock: RoamingClock = RoamingClock(ContinuousClock()),
         awake: (any IdleSleepPrevention)? = nil, libtpmsProfiles: Set<String> = [],
-        chunkSize: Int = RoamingManifest.chunkSize, makeRoamingID: @escaping @Sendable () -> String = RoamingIDs.make,
+        chunkSize: Int = RoamingManifest.chunkSize, comparesMarksEvery: Int = 1,
+        makeRoamingID: @escaping @Sendable () -> String = RoamingIDs.make,
         log: @escaping @Sendable (String) -> Void = { _ in }
     ) {
         self.deviceKeys = deviceKeys
@@ -81,6 +84,7 @@ public actor Roaming: RoamingService {
         self.awake = awake
         self.libtpmsProfiles = libtpmsProfiles
         self.chunkSize = chunkSize
+        self.comparesMarksEvery = max(comparesMarksEvery, 1)
         self.makeRoamingID = makeRoamingID
         self.log = log
         (stateEvents, stateIncoming) = AsyncStream.makeStream(

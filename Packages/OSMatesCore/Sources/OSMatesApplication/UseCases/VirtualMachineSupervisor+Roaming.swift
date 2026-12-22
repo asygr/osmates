@@ -6,11 +6,16 @@ import OSMatesDomain
 // settings turn but the checkpoint, whose snapshot takes the machine's own turns.
 extension VirtualMachineSupervisor {
     // A run, a revert or a disk growth leaves the bundle other than the checkpoint its index describes (point 18). An
-    // osmatesd that roaming doesn't follow yet can't mark it, so it refuses.
-    func noteRoamingRun(of machine: MachineConfiguration) async throws {
-        guard machine.roaming != nil else { return }
+    // osmatesd that roaming doesn't follow yet can't mark it, so it refuses. A run on the engine gets the marks its
+    // worker goes on from.
+    @discardableResult
+    func noteRoamingRun(of machine: MachineConfiguration, marksChanges: Bool = false) async throws
+        -> DiskChangeTracking?
+    {
+        guard machine.roaming != nil else { return nil }
         guard let roamingRuns else { throw ServiceError.roaming(.parked(machine: machine.name)) }
-        try await roamingRuns.noteRun(of: machine)
+        let changes = try await roamingRuns.noteRun(of: machine, marksChanges: marksChanges)
+        return changes.map { DiskChangeTracking(bundle: library.bundle(of: machine).url, changes: $0) }
     }
 
     // A roam job of a roaming machine of the library, by its name or roaming ID, or of the one an enable starts, which
@@ -62,12 +67,12 @@ extension VirtualMachineSupervisor {
         return (isRoamingActive(id), suspended)
     }
 
-    // A running machine's disks are taken as a clone of it takes them (ADR-0033 point 2). The bundle may be parked
-    // while `roam enable` sends its first checkpoint. `stopped` hears, with the run count read in the same step,
-    // whether nothing runs or changes the disks as the snapshot is taken; a machine whose worker ends with it may run on
-    // after its last state (ADR-0078).
+    // A running machine's disks are taken as a clone of it takes them (ADR-0033 point 2), with the marks its worker
+    // copied after the clones. The bundle may be parked while `roam enable` sends its first checkpoint. `stopped`
+    // hears, with the run count read in the same step, whether nothing runs or changes the disks as the snapshot is
+    // taken; a machine whose worker ends with it may run on after its last state (ADR-0078).
     func takeCheckpoint(of id: VirtualMachineID, sequence: UInt64, stopped: @Sendable (Bool) -> Void) async throws
-        -> (machine: MachineConfiguration, snapshot: SnapshotRecord)
+        -> (machine: MachineConfiguration, snapshot: SnapshotRecord, changes: DiskChanges?)
     {
         guard let machine = await library.machine(id: id) else { throw ServiceError.unknownMachine(id) }
         try refuseWhileBusy(id, name: machine.name)
@@ -81,9 +86,9 @@ extension VirtualMachineSupervisor {
         let suspended = await isSuspended(machine)
         try refuseWhileBusy(id, name: machine.name)
         stopped(!isRoamingActive(id) && !suspended && records[id]?.endingWorker == nil)
-        let snapshot = try await snapshot(
+        let taken = try await snapshotAndChanges(
             of: machine, origin: .checkpoint(sequence: sequence), named: nil, includingMemory: false)
-        return (machine, snapshot)
+        return (machine, taken.record, taken.changes)
     }
 
     // A snapshot is a checkpoint only once it is sent (ADR-0079), and a checkpoint that stopped before its pointer goes
