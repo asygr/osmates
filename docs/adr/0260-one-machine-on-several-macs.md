@@ -920,8 +920,9 @@ date: 2026-12-17
     - **A roaming machine** is cloned by its Mac alone, into a machine of this Mac that doesn't roam.
 18. **Finding what changed.**
     - **The index,** `roaming/index.json`: the device, epoch, sequence, manifest, chunk size and chunk IDs of the last
-      checkpoint this Mac sent or received, and its disks' stamps when that checkpoint was of a stopped machine or
-      received.
+      checkpoint this Mac sent or received, its disks' stamps when that checkpoint was of a stopped machine or
+      received, the ID of the engine's marks that cover it, and how many checkpoints since the last that read every
+      chunk.
     - **It stands for the disks** only without its mark, `roaming/ran`, and while each disk's stamp is the one it
       holds for that disk. The disks are then exactly its checkpoint's, and durable: a checkpoint takes its chunk IDs
       without reading them, and a move here keeps each chunk it names without reading it. An index without stamps
@@ -976,17 +977,60 @@ date: 2026-12-17
     - **The sender's baseline,** any other checkpoint, reads and hashes every disk of the checkpoint's snapshot,
       skipping holes with `SEEK_DATA`, finds chunks of zeros by content, as ADR-0186 point 1 leaves out ranges of
       zeros, and compares with the index before.
-    - **The engine's dirty bitmap,** an optimisation for machines on OSMates' engine that ran:
-      - One bitmap per disk in `roaming/`, which the worker writes: a bit per chunk since the last checkpoint, with a
-        clean flag written at a clean stop. The engine sees every write and deallocation
-        ([ADR-0075](0075-disks-give-freed-blocks-back.md)); a deallocation marks its chunk.
-      - It is void after an unclean stop, a worker's crash, a disk growth
-        ([ADR-0088](0088-growing-machine-disks-and-guest-volumes.md)), a revert, a clone or a change of its format,
-        as QEMU marks a persistent bitmap `inconsistent`. A void bitmap means a baseline.
-      - The chunks it marks are hashed again; one that became all zeros takes the zero ID.
-      - It is checked against digests: during the beta, every Nth checkpoint also runs the baseline and compares, and a
-        chunk the bitmap missed is a bug that holds the release.
-    - **Linux on Virtualization.framework** takes the baseline after a run, since the framework reports no writes.
+    - **The engine's marks,** for machines on OSMates' engine that ran:
+      - **What they are:** a bit for each chunk of each disk that the run wrote or deallocated. The engine sees every
+        write and deallocation ([ADR-0075](0075-disks-give-freed-blocks-back.md)), and the disk's storage sets the bit
+        before the call reaches the image, also for a call that fails. Nothing clears a bit while the run lasts. A chunk
+        may be marked and not change, never the reverse.
+      - **Where they are kept:** in the worker's memory while the guest runs, so no guest write costs a file write. At
+        a clean stop or a suspension, once every disk is closed and before osmatesd hears of the stop, the worker
+        writes them to `roaming/changes.json` with each disk's stamp, whole through a rename, unless a disk is another
+        file than the run opened, as after a revert's swap. The disks aren't synced for it: a power loss can only lose
+        writes the marks already name. The file is the clean flag, as QEMU's persistent bitmap clears `in_use` at a
+        clean close.
+      - **The hand-off:** a start on the engine, in the machine's turn, gives the worker the marks it goes on from:
+        none under the index's ID where the index stands for the disks, else the file's where each disk still has the
+        stamp the file holds, else none under a new ID. The mark and the file's removal follow, before the run begins.
+        The worker asks osmatesd for them as it asks for the TPM's key; one that rejoined a restarted osmatesd gets
+        none. The run marks nothing unless every writable disk is one they name, of its size.
+      - **What the index names:** the marks that hold every chunk changed since its checkpoint. An index of disks
+        exactly its checkpoint's, of a stopped machine or received, names new ones, which the next start begins. Any
+        other names those its snapshot took, which go on gaining chunks.
+      - **A checkpoint's marks** cover every write before its snapshot's clones. A running machine's worker copies
+        them once the snapshot returns, after the hold ends and the guest runs again, so they may hold writes after the
+        clones as well: such a chunk is only read again. It copies none where a disk is another file than the run
+        opened, as one renamed over it, since the clone took that file. A stopped machine's are the file's, while the
+        stamps read before and after the snapshot are the file's.
+      - **They are void,** and the next checkpoint reads every chunk, after a worker's crash or any stop that left no
+        file, a start refused after it was noted, a revert, a disk growth
+        ([ADR-0088](0088-growing-machine-disks-and-guest-volumes.md)), a received checkpoint, a disk with another
+        stamp, a file of another format, chunk size or disks, and in a clone, which takes no `roaming/`. Each of these
+        takes the file away or leaves it naming other stamps, as QEMU marks a bitmap it finds `in_use` inconsistent.
+      - **With the index:** the index standing still decides that nothing changed, and then no disk is read. The marks
+        only narrow a read that would be full: where the index is this Mac's of the last checkpoint, in the current
+        epoch and chunk size, of the snapshot's disks, and names the snapshot's marks, a chunk they leave unmarked
+        takes the index's ID unread. A marked one is hashed again, and one that became all zeros takes the zero ID.
+      - **Compared:** every Nth checkpoint they narrow reads every chunk and compares each unmarked one with the
+        index's ID, and one that finds none missed says so in the log. N is 1 in a beta and in a build without a
+        release date, from source, CI and the soak, and 7 in a release of the default channel, about a week of a
+        machine stopped daily. In a beta a miss never leaves a wrong chunk in a tester's store, and every checkpoint
+        testers take is evidence for the marks before a release reads less. The soak's roaming phase compares a
+        machine on the engine before each release of the default channel
+        ([ADR-0118](0118-windows-overnight-soak-before-release.md) point 3), and the unit tests send each NVMe command
+        that changes a disk through the marks. A comparison covers every chunk left unmarked since the last full read,
+        so N bounds how long a missed chunk stays wrong in the store, not how much is checked. N is decided again after
+        1.0, and a rare comparison stays for good.
+      - **A miss** is a bug that holds the release. The checkpoint sends every chunk as read. The trail records
+        `roamingMarksMissed` with the store, roaming ID, machine, sequence, the marks' ID, the build, the chunks by
+        number, never their content, and as `staleFrom` and `staleTo` the checkpoints since the last full read, which
+        kept them unread; the log says the same. That build hands the machine no marks again, and its checkpoints read
+        every chunk.
+      - **Format:** `changes.json` has `format` 1, the marks' ID, the chunk size, and for each disk its name, size,
+        stamp and marks, base64url of one bit per chunk with the first chunk in the lowest bit of the first byte. It
+        is read up to 64 MiB, never through a link, and one that doesn't decode is void. The index gains `changes`, the
+        ID of the marks it names, and `sinceFullRead`; the store's formats don't change.
+    - **Linux on Virtualization.framework** has no marks, since the framework reports no writes: a checkpoint after a
+      run takes the baseline.
     - **Progress** is estimated in bytes from `ATTR_CMNEXT_PRIVATESIZE`.
 19. **Linux.**
     - **On Virtualization.framework:** `machine-identifier.bin` (`VZGenericMachineIdentifier`) travels from the bundle.
@@ -1257,7 +1301,9 @@ date: 2026-12-17
        and after `vm clone --tpm copy` and `--tpm replace`.
     6. **Entra:** a registered and a joined guest on a test tenant. The PRT, single sign-on and Intune's check-in after
        a move and after a forced move. Says whether the guide covers joined machines or OSMates refuses to roam them.
-    7. **The bitmap:** point 18's comparison through the beta.
+    7. **The engine's marks:** point 18's comparisons, at every checkpoint after a run in the betas and in the soak's
+       roaming phase before each release of the default channel: how many found none missed, from the log, and each
+       `roamingMarksMissed` in the trail with the build, the chunks and the checkpoints it names.
     8. **Time:** hashing and moving a 64 GiB disk in many extents.
        - Hashing, 2026-12-21, on a Mac mini (Mac16,11) with an M4 Pro, 24 GiB and macOS 27.0.1, over an APFS clone of
          a stopped Windows 11 machine's disk: 64 GiB (68.7 GB), 13.5 GB of it allocated in 8,724 extents. 3,722 chunks
@@ -1290,8 +1336,8 @@ date: 2026-12-17
 
     Contributors with two Macs are welcome to run measurements 3 to 6.
 28. **Earlier decisions.** This decision changes these, each in a dated line of its own Amendments section:
-    - ADR-0014 points 1, 2 and 4 and its consequence on moving a bundle: `key-protector.json`, `roaming/` with its
-      bitmaps, which the worker writes, `config.json` version 3 with `sealedTPM` and `roaming`, and a roaming
+    - ADR-0014 points 1, 2 and 4 and its consequence on moving a bundle: `key-protector.json`, `roaming/` with the
+      engine's marks, which the worker writes, `config.json` version 3 with `sealedTPM` and `roaming`, and a roaming
       machine's copy parked on another Mac.
     - ADR-0033 point 1: a clone of a machine with a TPM copies its state sealed again or gets a new one, as asked or as
       point 17 names.
@@ -1386,9 +1432,10 @@ date: 2026-12-17
   machine. Images pushed before this decision still hold their template's TPM state in their registry.
 - Every Windows clone the person makes asks Copy or Replace, so a script that runs `vm clone` on such a machine needs
   `--tpm`. Clones for jobs copy without asking.
-- A checkpoint of a machine that ran since the last one reads every disk until the bitmap holds, and on
-  Linux on Virtualization.framework always. One of a machine that didn't run reads none, and nor does a park right
-  after the checkpoint at shutdown.
+- A checkpoint of a machine that ran on OSMates' engine since the last one reads the chunks the run changed, and in a
+  release every seventh reads every chunk to compare; in a beta each one does, so a beta reads no less. One after a
+  crash, a revert or a disk growth reads every disk, and so does each one of Linux on Virtualization.framework after a
+  run. One of a machine that didn't run reads none, and nor does a park right after the checkpoint at shutdown.
 - How many bytes a day costs is unknown until measurement 2.
 - Activation, Hello, BitLocker where on and Entra are not promised. Microsoft's support article for Windows 11 on
   Apple silicon Macs authorizes another product on M1 to M3 only.
