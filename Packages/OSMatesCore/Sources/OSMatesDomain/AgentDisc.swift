@@ -18,9 +18,10 @@ public enum AgentDisc {
     public static let windowsNeverAnsweredHint =
         "Its guest agent is not installed: sign in to Windows, open the OSMATES drive and run Install OSMates."
 
-    // As root in an imported Linux guest, from the disc.
+    // As root in an imported Linux guest, from the disc. BusyBox's mount tries only the file systems the kernel has
+    // loaded, so it takes the type.
     public static let linuxInstallCommand =
-        "d=$(findfs LABEL=\(volumeName)) && mount -o ro \"$d\" /mnt && sh /mnt/\(linuxInstallFileName); umount /mnt"
+        "d=$(findfs LABEL=\(volumeName)) && mount -t iso9660 -o ro \"$d\" /mnt && sh /mnt/\(linuxInstallFileName); umount /mnt"
 
     public static let linuxNeverAnsweredHint =
         "Its guest agent is not installed. As root in the guest: \(linuxInstallCommand)"
