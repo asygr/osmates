@@ -35,15 +35,18 @@ enum Confirmation {
         }
         let cancel = alert.addButton(withTitle: String(localized: "Cancel"))
         cancel.keyEquivalent = "\u{1b}"
-        // The library window is neither key nor main while another app is active. SwiftUI names the window after its
-        // scene.
+        return await run(alert, on: window) == .alertFirstButtonReturn
+    }
+
+    // The library window is neither key nor main while another app is active. SwiftUI names the window after its scene.
+    private static func run(_ alert: NSAlert, on window: NSWindow?) async -> NSApplication.ModalResponse {
         let library = NSApp.windows.first { $0.identifier?.rawValue == OSMatesApp.libraryWindow }
         guard let window = (window ?? library ?? NSApp.keyWindow)?.frontmostSheet else {
-            return alert.runModal() == .alertFirstButtonReturn
+            return alert.runModal()
         }
         return await withCheckedContinuation { continuation in
             alert.beginSheetModal(for: window) { response in
-                continuation.resume(returning: response == .alertFirstButtonReturn)
+                continuation.resume(returning: response)
             }
         }
     }
@@ -68,7 +71,9 @@ enum Confirmation {
         await model.perform(.startFromDisk(machine: item.name, inRecovery: inRecovery), onMachine: item.id)
     }
 
-    // osmatesd's count of its snapshots, or none when it does not answer: the alert then names them without one.
+    // osmatesd's count of its snapshots, or none when it does not answer: the alert then names them without one. A
+    // roaming machine whose disks are the machine's offers what takes it out of its store first, Park… the default,
+    // before Delete (ADR-0260 point 23).
     static func delete(_ item: LibraryEntry, in model: LibraryModel) async {
         var snapshots: Int? = 0
         if !item.isCreation {
@@ -76,8 +81,38 @@ enum Confirmation {
         }
         let words = ConfirmationWords.delete(
             machine: item.name, isCreation: item.isCreation, snapshots: snapshots, savesPassword: item.system != .linux)
-        guard await ask(words) else { return }
-        await model.delete(item)
+        let place = RoamingPlace(item.configuration?.roaming, status: item.configuration?.roamingStatus)
+        guard let store = item.configuration?.roaming?.store, place == .here || place == .enabling else {
+            guard await ask(words) else { return }
+            return await model.delete(item)
+        }
+        let roaming = ConfirmationWords.delete(words, roamingThrough: store, isEnabling: place == .enabling)
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = roaming.words.title
+        alert.informativeText = roaming.words.message
+        for step in roaming.steps {
+            alert.addButton(withTitle: step)
+        }
+        let delete = alert.addButton(withTitle: roaming.words.action)
+        delete.hasDestructiveAction = true
+        delete.keyEquivalent = ""
+        alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"
+        let answer = await run(alert, on: nil).rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+        if answer == roaming.steps.count {
+            await model.delete(item)
+        } else if answer == roaming.steps.count - 1 {
+            await stopRoaming(item, store: store, in: model)
+        } else if answer == 0 {
+            await park(item, in: model)
+        }
+    }
+
+    static func stopRoaming(_ item: LibraryEntry, store: String, in model: LibraryModel) async {
+        guard await ask(.stopRoaming(machine: item.name, store: store)) else { return }
+        if let error = await model.stopRoaming(item, local: false) {
+            model.report(.stopRoaming, machine: item.name, error: error)
+        }
     }
 
     static func isolate(_ item: LibraryEntry, in model: LibraryModel) {

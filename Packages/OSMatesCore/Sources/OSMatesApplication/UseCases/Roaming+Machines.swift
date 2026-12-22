@@ -321,7 +321,7 @@ extension Roaming {
             let top = max(localTop, newest?.epoch ?? 0)
             guard top < RoamingObjectKey.lastEpoch else {
                 throw ServiceError.roaming(
-                    .storeDamaged(store: context.store, reason: "\(context.name) has no key epoch left"))
+                    .storeDamaged(store: context.store, reason: "\(context.name) has used up its keys"))
             }
             let made = MachineKey.make()
             let protector = try RoamingKeyProtector.seal(
@@ -336,7 +336,7 @@ extension Roaming {
             return (top + 1, madeKey)
         }
         throw ServiceError.roaming(
-            .storeUnavailable(store: context.store, reason: "\(context.name)'s key epochs kept changing"))
+            .storeUnavailable(store: context.store, reason: "\(context.name)'s keys in the store kept changing"))
     }
 
     // Whether this Mac holds other rosters than the ones a send chose by, which the session then has: it read one since,

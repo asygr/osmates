@@ -76,7 +76,20 @@ extension VirtualMachineSupervisor {
             source = try await agentTemplate()
             request.source = source.name
         }
-        try await refuseParked(source)
+        if library.isParkedHere(source), request.snapshot == nil, let runs = roamingRuns {
+            // A parked copy whose pointer is gone keeps its disks as a clone of them; its park deleted the TPM's state,
+            // so the clone gets a new TPM (ADR-0260 points 6 and 17).
+            try await runs.allowSalvage(of: source)
+            if source.hasTPM {
+                guard request.tpm != .copy else {
+                    throw ServiceError.invalidInput(
+                        "\(source.name)'s TPM went when it parked, so its clone can only get a new TPM.")
+                }
+                request.tpm = .replace
+            }
+        } else {
+            try await refuseParked(source)
+        }
         // Before any check that a retry with force answers (ADR-0260 point 17).
         if source.hasTPM, source.templateSince == nil, request.tpm == nil {
             throw ServiceError.tpmChoiceRequired(machine: source.name, clone: request.name)

@@ -410,14 +410,25 @@ public struct RoamingSettingsView: View {
 
 // The words Settings > Roaming and its sheets share.
 enum RoamingWords {
+    // A provider that doesn't document conditional writes has the probe alone for them: evidence, not a promise
+    // (ADR-0260 point 4).
     static func tier(_ tier: RoamingTier, tested: Bool) -> String {
-        switch (tier.kind, tier.provider) {
-        case (.documented, let provider?):
+        switch (tier.kind, tier.provider, tested) {
+        case (.documented, let provider?, _):
             String(localized: "\(provider.title), which documents conditional writes", bundle: .module)
-        default:
-            tested
-                ? String(localized: "A store that passed the test", bundle: .module)
-                : String(localized: "OSMates tests its writes before it keeps the store.", bundle: .module)
+        case (_, let provider?, true):
+            String(
+                localized: "\(provider.title), which doesn’t document conditional writes. The store passed the test.",
+                bundle: .module)
+        case (_, nil, true):
+            String(
+                localized: "A provider that doesn’t document conditional writes. The store passed the test.",
+                bundle: .module)
+        case (_, _, false):
+            String(
+                localized: """
+                    Its provider doesn’t document conditional writes, so OSMates tests them before it keeps the store.
+                    """, bundle: .module)
         }
     }
 

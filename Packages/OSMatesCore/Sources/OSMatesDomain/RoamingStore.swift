@@ -250,6 +250,23 @@ public enum RoamingObjectKey {
 
     // Past it a name is no key protector's: each rotation adds one, and none reaches it.
     public static let lastEpoch: UInt64 = 1 << 32
+
+    // What the object is, in a problem's words: its key stays in the problem's detail.
+    public static func words(_ key: String) -> String {
+        if key == store { return "the store's record" }
+        if let number = rosterNumber(key) { return "roster \(number)" }
+        if key.hasPrefix(requests) { return "a request to join" }
+        if pointerOwner(key) != nil { return "a machine's pointer" }
+        if keyProtectorPlace(key) != nil { return "a machine's key" }
+        let parts = key.split(separator: "/", omittingEmptySubsequences: false)
+        guard parts.count == 4, parts[0] == "machines" else { return "an object" }
+        return switch parts[2] {
+        case "manifests": "a machine's checkpoint"
+        case "files": "a file of a machine's checkpoint"
+        case "chunks": "a part of a machine's disk"
+        default: "an object"
+        }
+    }
 }
 
 // The random IDs of a store, a Mac and a roaming machine: 16 bytes, as 32 lowercase hexadecimal digits.

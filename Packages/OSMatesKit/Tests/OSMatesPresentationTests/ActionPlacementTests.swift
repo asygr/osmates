@@ -115,14 +115,14 @@ import Testing
                 [.start, .pause, .suspend, .shutDown, .restart, .forceStop], [.showWindow, .openTerminal, .openVSCode],
                 [.takeControl, .endAgentSession, .undoAgentSession],
                 [.takeSnapshot, .updateMacOS, .insertDisc, .ejectDisc, .compactDisk, .exportDisk],
+                [.checkpoint, .park, .moveHere],
                 [.makeTemplate, .newFromTemplate],
                 [.openSettings, .isolate, .showActivity, .showRecordings, .askAgent],
                 [.rename, .showInFinder, .moveToVolume],
-                [.checkpoint, .park, .moveHere],
                 [.delete],
             ])
         #expect(
-            try actions(M(state: .stopped, isTemplate: true), .machineMenu)[4] == [.removeTemplate, .newFromTemplate])
+            try actions(M(state: .stopped, isTemplate: true), .machineMenu)[5] == [.removeTemplate, .newFromTemplate])
         #expect(try actions(M(state: .suspended), .machineMenu).first?.first == .resume)
         #expect(try actions(M(state: .paused, pause: .person), .machineMenu).first?.first == .resume)
         #expect(try actions(M(state: .running, agent: .paused), .machineMenu)[2].first == .resumeAgent)

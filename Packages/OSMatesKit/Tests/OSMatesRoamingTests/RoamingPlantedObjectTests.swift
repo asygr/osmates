@@ -188,11 +188,12 @@ import Testing
         let pointer = RoamingMachineTests.pointerKey(roamingID)
         fake.put(try #require(fake.object(at: pointer)), at: pointer, as: .customerKey)
         let refused = await RoamingMachineTests.problem { try await b.moveHere(roamingID) }
-        guard case .storeRefused("home", 400, _, let reason) = refused else {
+        guard case .storeRefused("home", 400, _, _, let key, _) = refused else {
             Issue.record("\(String(describing: refused))")
             return
         }
-        #expect(reason.hasPrefix("reading \(RoamingObjectKey.pointer(roamingID))"))
+        #expect(key == RoamingObjectKey.pointer(roamingID))
+        #expect(refused?.explanation.description.contains(RoamingObjectKey.pointer(roamingID)) == true)
     }
 
     // The pointer is gone and a manifest can't be read: only one that verifies says the machine went on elsewhere.

@@ -193,9 +193,11 @@ date: 2026-12-17
      single-region and multi-region buckets, Scaleway, OVHcloud and IDrive e2, each named by its endpoint's host. Each
      documents conditional writes on PutObject. MinIO AIStor documents them too, but runs at a host of the person's
      own, which names no provider, so it is labeled as probe only.
-   - **Probe only:** any other endpoint that passes, such as Wasabi or a Hetzner bucket without versioning. The app and
-     `roam store test` say the provider doesn't document conditional writes, so a passed probe is evidence and not a
-     promise.
+   - **Probe only:** any other endpoint that passes, such as Wasabi or a Hetzner bucket without versioning. A passed
+     probe is evidence, not a promise, so each place that names the tier says the provider doesn't document conditional
+     writes: Settings > Roaming's Provider row, which adds that the store passed the test, the endpoint's note in Add
+     Store…, which adds that OSMates tests them before it keeps the store, and `roam store add`, `roam store test` and
+     `roam store credential`.
    - **Refused by endpoint, whatever the probe says:** Google Cloud Storage's S3 endpoint, DigitalOcean Spaces, an S3
      Multi-Region Access Point ARN and plain HTTP away from this Mac (`storeRefused`).
    - **Refused by the guide:** Tigris global and dual-region buckets, which are eventually consistent across regions,
@@ -225,15 +227,24 @@ date: 2026-12-17
    - The official app keeps it in the data protection keychain, in osmatesd's access group,
      `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`. A build without osmatesd's profile keeps it in the login
      keychain with osmatesd on the item's access list. Never synchronizable.
-   - The guide gives each documented provider's steps. For S3: `s3:GetObject`, `s3:PutObject` and `s3:DeleteObject`
-     on `<bucket>/<prefix>/*`, `s3:ListBucket` with an `s3:prefix` condition, and a bucket policy that refuses an
-     object creation carrying neither `If-None-Match` nor `If-Match`: one `Deny` of `s3:PutObject` whose condition is
-     `Null` true for both `s3:if-none-match` and `s3:if-match` and `s3:ObjectCreationOperation` true, as AWS's example
-     that requires `s3:if-match` denies. Every object is created with the first header or replaced with the second.
-     R2's tokens scope to a bucket, not a prefix, so the guide suggests a bucket for roaming alone. Versioning stays
-     off, or a lifecycle rule removes noncurrent versions.
-   - Removing a Mac starts at the provider: the app and the command line ask the person to delete that Mac's access
-     key there first, since a Mac that can still write could put a roster in the way of every change (point 7).
+   - The guide gives each documented provider's steps.
+     - **S3:** `s3:GetObject`, `s3:PutObject` and `s3:DeleteObject` on `<bucket>/<prefix>/*`, `s3:ListBucket` on the
+       bucket with no condition, and a bucket policy that refuses an object creation carrying neither `If-None-Match`
+       nor `If-Match`: one `Deny` of `s3:PutObject` whose condition is `Null` true for both `s3:if-none-match` and
+       `s3:if-match` and `s3:ObjectCreationOperation` true, as AWS's example that requires `s3:if-match` denies. Every
+       object is created with the first header or replaced with the second.
+     - **Why `s3:ListBucket` has no condition:** OSMates tells a missing object from a refused one, as point 6's 404
+       does, and S3 answers a `GET` or `HEAD` of a missing key with 404 only to a requester with `s3:ListBucket` on the
+       bucket, and 403 to any other (GetObject's and HeadObject's Permissions). That request carries no `s3:prefix`,
+       and IAM counts a condition key a request doesn't carry as a mismatch, so a grant with an `s3:prefix` condition
+       would likely not count and every missing object would read as refused. The key can then list the whole
+       bucket's keys, so the guide suggests a bucket for roaming alone, as for R2. Measurement 1 checks both on S3.
+     - R2's tokens scope to a bucket, not a prefix, so the guide suggests a bucket for roaming alone. Versioning stays
+       off, or a lifecycle rule removes noncurrent versions.
+   - Removing another Mac starts at the provider: the app and the command line ask the person to delete that Mac's
+     access key there first, since a Mac that can still write could put a roster in the way of every change (point 7).
+     A Mac that removes itself writes the roster with its own key, so that key goes after, and `roam devices remove`
+     asks for it in that order.
 6. **The pointer and its fencing.**
    - **The object:** a JWS (RFC 7515), `ES256`, in the Flattened JSON Serialization, signed by the Mac that wrote it.
      Its payload: `format`, the `roamingID`, `sequence` (a number that only rises), `mac` (the device ID of the
@@ -296,6 +307,10 @@ date: 2026-12-17
        bundle waits parked until `roam enable` runs again or `roam disable` ends it, deleting what that enable sent
        unless the same check finds another Mac's manifest. Any other pointer write of that Mac ends its enable, a move
        here's included: the disks are then the ones that move took.
+     - Where no Mac makes the pointer again, a parked copy's disks are all that is left of the machine, and nothing
+       moves it. `vm clone` keeps them: a clone of a parked copy, refused while the pointer is there (point 10), goes
+       on once its own read of the pointer finds it gone, into a machine of this Mac that doesn't roam, with a new
+       identity and a new TPM (point 17). The copy stays parked, so a pointer put back later finds it as it was.
      - A copy that a restore brought, whose record knows nothing of the machine, stays parked, and so does a fork,
        whose bundle names it but whose newest kept pointer names the Mac that took the machine: neither creates the
        pointer, and neither's `roam disable` deletes the machine's objects.
@@ -477,6 +492,11 @@ date: 2026-12-17
      - A Mac parks its machines before it removes itself: osmatesd refuses the removal while a machine's pointer names
        this Mac or a write of it is unresolved, since once out of the roster it can't park them. The roster spends
        every key epoch begun before it, so the next checkpoint of every machine starts a new one (point 15).
+     - A Mac removes itself from the command line alone, `roam devices remove` with its own device ID, which asks first.
+       Its removal writes the roster with its own access key, so that key is deleted after, not first, and then `roam
+       store remove` forgets the store. Settings > Roaming offers Remove… for the other Macs only: in the app a Mac
+       leaves a store with Remove Store… here and Remove… on another Mac of it, once the key is gone, which keeps point
+       5's order.
 8. **Moving a machine here.** `roam move-here`, on a Mac of the roster, of a parked machine.
    1. **Prefetch,** read-only and at any time, also while another Mac has the machine: the chunks of the newest
       manifest that the Mac's index lacks. The machine's Mac has nothing to fetch; a fork, whose bundle still names it,
@@ -527,9 +547,10 @@ date: 2026-12-17
    6. **The received snapshot becomes its state** as a revert does. The save before a revert (ADR-0079 point 2) is
       skipped when the bundle's index stands for its disks (point 18), which are then the checkpoint this Mac last sent
       or received, and taken otherwise: after a run, a write from elsewhere, or with an index that has no stamps. The
-      settings that travel come from the manifest; this Mac's own stay: its network, shares, credentials, forwards,
-      workspace, owner, start at login, keep-awake, watchdog, disc, recording, camera and security key, which
-      `forImage()` leaves out or turns to NAT. A new bundle's own settings start as `forImage()` leaves them.
+      settings that travel come from the manifest. This Mac's own stay: its name and host name, which its library knows
+      it by, and its network, shares, credentials, forwards, workspace, owner, start at login, keep-awake, watchdog,
+      disc, recording, camera, security key and USB devices, which `forImage()` leaves out or turns to NAT. A new
+      bundle's own settings start as `forImage()` leaves them, under the name step 4 gave it.
    7. **A new VM Generation ID,** always, for a machine on the engine.
    8. **The local key protector,** sealed to this Mac, the roster's Macs and the store's recovery recipient
       (point 15), the TPM's state of every older epoch sealed again with the newest epoch's `tpmKey` (point 16), and
@@ -581,7 +602,8 @@ date: 2026-12-17
       - the disks and the index stay as the seed;
       - the bundle is parked: osmatesd refuses with `parked` what ADR-0161 point 3 refuses a template, and its clone,
         export, rename, firmware update and `vm authorize`. Its listing, `vm info`, `vm move-to`, its snapshots'
-        listing and deletion, and its deletion work;
+        listing and deletion, and its deletion work, and so does a clone of its disks once its pointer is gone
+        (point 6);
       - its snapshots stay and are refused the same way. They serve again once the machine comes back to this Mac,
         as TCG allows ("unless the vTPM instance is migrated back"), with the keys of the epochs their TPM states
         were sealed in, which the store keeps until `roam disable` (point 25).
@@ -597,8 +619,11 @@ date: 2026-12-17
     - It replaces the pointer with this Mac, `sequence + 1` and `forcedFrom`, then moves here, as point 8 does, the
       manifest the pointer named. When that pointer is `objectUnverified`, it takes instead the newest manifest this
       Mac accepts, by sequence: the alert says that someone may have changed the pointer, and names that checkpoint,
-      which `roam status` reads too. On the Mac whose disks are the machine's it says that they are replaced, and that
-      `roam enable` keeps them.
+      which `roam status` reads too.
+    - The app offers it on every Mac but the machine's own. There a pointer that doesn't verify has Roam Again as its
+      step, which keeps the disks here and makes the pointer again (point 26). `roam move-here --force` still takes
+      the newest checkpoint there, and its question says that the disks here are replaced and that `roam enable` keeps
+      them.
     - Nothing is asked for what a forced move can't change: a store out of reach and a pointer that was put back show
       their problem, as `roam status` does.
     - **The other Mac** finds out the next time it reads the pointer: at a start while online, before a checkpoint,
@@ -917,7 +942,9 @@ date: 2026-12-17
       [ADR-0118](0118-windows-overnight-soak-before-release.md) point 2), the benchmark's Windows runs and the SDKs'
       Windows samples pass `--tpm copy`. Both SDKs' `clone` take `tpm`.
     - A machine of `osmates code` and one of the creator come from a template and get a new TPM.
-    - **A roaming machine** is cloned by its Mac alone, into a machine of this Mac that doesn't roam.
+    - **A roaming machine** is cloned by its Mac alone, into a machine of this Mac that doesn't roam. The one other
+      clone is of a parked copy whose pointer is gone (point 6), of its disks, not its snapshots. Its park deleted the
+      TPM's state, so the clone gets a new TPM without `--tpm`, as a template's does, and `--tpm copy` is refused.
 18. **Finding what changed.**
     - **The index,** `roaming/index.json`: the device, epoch, sequence, manifest, chunk size and chunk IDs of the last
       checkpoint this Mac sent or received, and its disks' stamps when that checkpoint was of a stopped machine or
@@ -1117,12 +1144,15 @@ date: 2026-12-17
         copy stays `parked`, a fork that read the forced move included; a fork that read nothing since is still `here`
         by its record, so it passes;
       - `roam checkpoint-at-shutdown on|off`.
-    - **Macs:** `roam devices [--store <store>] [--json]`, with the store's fingerprint,
-      `roam devices approve <id> [--store <store>] [--fingerprint <digits>]`, which asks unless given the fingerprint
-      the person read on the asking Mac, `roam devices remove <id> [--store <store>] [--yes]`,
-      which first asks that the Mac's access key be deleted at the provider, and `roam join <store> [--recovery-key]`,
-      which after `rosterReplaced` joins only with `--recovery-key` (point 7).
-      `--store` names the store when the Mac has more than one.
+      - `vm delete <machine> [--yes]` of a machine that is `here` or `enabling` by what this Mac kept: the store goes
+        on naming this Mac, so another Mac takes the machine only by force, or keeps what a first checkpoint sent. It
+        asks first unless given `--yes`, says so, and names `roam park` or `roam disable`, which take it out first.
+    - **Macs:** `roam devices [--store <store>] [--json]`, with the store's fingerprint, `roam devices approve <id>
+      [--store <store>] [--fingerprint <digits>]`, which asks unless given the fingerprint the person read on the asking
+      Mac, `roam devices remove <id> [--store <store>] [--yes]`, which first asks that the Mac's access key be deleted
+      at the provider, or for this Mac's own that it is deleted after (point 7), and `roam join <store>
+      [--recovery-key]`, which after `rosterReplaced` joins only with `--recovery-key` (point 7). `--store` names the
+      store when the Mac has more than one.
     - **Every edition:** `osmates recovery-key create [--replace] [--store <store>]`, which needs `--replace` when the
       Mac has a recovery key of its own or osmatesd can't tell, and always with `--store`, since a store has one,
       `osmates recovery-key use --store <store> [--roster <n>]`, which seals a Mac's machines that don't roam to its
@@ -1150,20 +1180,23 @@ date: 2026-12-17
       on another Mac whose pointer verifies, a name and a volume for a machine new to this Mac, and the job's progress
       with Stop. A machine that this Mac has by the time the move reads its pointer again doesn't move, and the sheet
       lists it no more.
-    - **The alerts:** Park… names the store. The forced move's alert asks what `roam move-here --force` does: the Mac,
-      by its name or else its device ID, and the checkpoint it takes, with its time, or, for a pointer that doesn't
-      verify, the newest checkpoint that does; and the work since that the copy here loses. The rollback's alert says
-      that someone with the store's credential put back an older checkpoint, and what this Mac did about it: on the
-      library window while the app is in front, a notification otherwise. A fork found while the machine runs is a
-      notification and the Overview's notice. It and a failed checkpoint's notification go once a roam job leaves the
-      machine on this Mac or parks it.
+    - **The alerts:** Park… names the store. Delete… of a machine whose disks are the machine's, `here` or `enabling`,
+      says what the delete leaves in the store, as `vm delete` does, and offers Park… first, the default where the
+      machine parks, then Stop Roaming…, with Machine Settings' alert, then Delete. The forced move's alert asks what
+      `roam move-here --force` does: the Mac, by its name or else its device ID, and the checkpoint it takes, with its
+      time, or, for a pointer that doesn't verify, the newest checkpoint that does; and the work since that the copy
+      here loses. The rollback's alert says that someone with the store's credential put back an older checkpoint, and
+      what this Mac did about it: on the library window while the app is in front, a notification otherwise. A fork
+      found while the machine runs is a notification and the Overview's notice. It and a failed checkpoint's
+      notification go once a roam job leaves the machine on this Mac or parks it.
     - **Settings > Roaming:** each store with its provider, location, fingerprint and problem, and Test Store, which
       says that the store passed until the next request to one, Replace Access Key…, Replace Recovery Key… and Remove
-      Store…; its approved Macs with their fingerprints and Remove…; its requests to join with Approve…, whose sheet
-      shows both fingerprints to compare. A store this Mac hasn't joined has Ask to Join, or this Mac's waiting request
-      with Check Again, and Join with Recovery Key…. Add Store… shows a new store's recovery key before it sends it,
-      asks to join a store with Macs, or joins with the store's recovery key. Then "Checkpoint when the machine shuts
-      down".
+      Store…. Its Provider row names the provider and whether it documents conditional writes, and for one that doesn't,
+      that the store passed the test (point 4). Its approved Macs with their fingerprints, and Remove… for each but this
+      Mac (point 7); its requests to join with Approve…, whose sheet shows both fingerprints to compare. A store this
+      Mac hasn't joined has Ask to Join, or this Mac's waiting request with Check Again, and Join with Recovery Key….
+      Add Store… shows a new store's recovery key before it sends it, asks to join a store with Macs, or joins with the
+      store's recovery key. Then "Checkpoint when the machine shuts down".
     - **Recovery keys:** **Settings > General** has Create Recovery Key…, or Replace Recovery Key… once the Mac has one,
       in every edition, and names the store whose key the Mac uses. The library offers a store's key once for each
       roster, with Use Store's Key, which says in place why osmatesd refused it, Create My Own… and Not Now, which
@@ -1185,6 +1218,8 @@ date: 2026-12-17
       store, where the machine is, the Mac that has it with its name and the sequence, as this Mac last read the
       pointer, never a read of the store of their own. `control`'s holder stays the agents' lease.
     - `vm_clone` takes `tpm` (point 17).
+    - `vm_delete` refuses a roaming machine that is `here` or `enabling`, with the person's next step: park it, or
+      stop roaming it. Roaming is the person's, and the delete would leave the store naming this Mac.
     - Every roaming request, the recovery key, its offer and `vm authorize` are the person's: their `DaemonRequest`'s
       `allowedCallers` leave out an agent's session, which gets `personOnly`, and no paired Mac's session sends them.
       No tool is added.
@@ -1209,12 +1244,17 @@ date: 2026-12-17
       seconds of that read, which point 9's step 6 waits out.
     - No provider lifecycle rule deletes: the provider can't tell which objects a manifest names.
 26. **Errors** ([ADR-0104](0104-shared-errors-and-recovery-actions.md)): `ServiceError.roaming(RoamingProblem)`.
+    - **The words:** each problem says what is wrong in sentences that end with a period, with no protocol term, such
+      as JWS, ETag or a manifest's digest, and no object key but where the person needs it. What support needs, an HTTP
+      status, the provider's error code, an object's key and why a signature failed, goes in the explanation's
+      `detail`: osmatesd's log and the trail's `failureDetail` keep it, and no surface shows it.
     - **The store:** `unknownStore`, a name this Mac has no store by, `storeLacksConditionalWrites`, `storeIsPublic`,
       `storeRefused(code)`, `storeUnavailable` and `storeDamaged`.
-      - A refusal and an endpoint or bucket the client won't use are `storeRefused`, with the provider's error code.
-        For `RequestTimeTooSkewed` it says that this Mac's clock is off.
-      - A `GET` or `HEAD` that the store refuses names the object's key, since someone with the store's credential can
-        write one that its writer alone reads (Consequences): the person deletes it at the provider.
+      - A refusal and an endpoint or bucket the client won't use are `storeRefused`, with the provider's message, and
+        its status and error code in the detail. For `RequestTimeTooSkewed` it says that this Mac's clock is off.
+      - A `GET` or `HEAD` that the store refuses names the object's key, and so does an object the store archived,
+        since someone with the store's credential can write one that its writer alone reads (Consequences): the person
+        deletes it at the provider.
       - A failed connection, and a 429 or 5xx at the last attempt, are `storeUnavailable`.
       - An access key that stopped working gives `storeRefused` at every request. `roam store credential` replaces
         it, and `roam disable --local` ends roaming here without the store, after which `roam store remove` goes on.
@@ -1241,8 +1281,10 @@ date: 2026-12-17
 27. **Measurements.** This decision is accepted once main implements it and these results are recorded here.
     1. **Providers:** the write probe, its race included, on Amazon S3, R2, Tigris, Scaleway, OVHcloud, IDrive e2,
        Wasabi, Hetzner, Storj, Backblaze B2, DigitalOcean Spaces, Google Cloud Storage's S3 endpoint and MinIO AIStor.
-       Also whether and when an R2 write or `DELETE` that timed out took effect, and how OVHcloud takes a quoted ETag.
-       Free tiers first; a paid provider waits for the maintainer's approval. Sets the tiers and the guide.
+       Also whether and when an R2 write or `DELETE` that timed out took effect, how OVHcloud takes a quoted ETag, and,
+       on Amazon S3, what a `GET` and a `HEAD` of a missing key answer with point 5's policy, 404 expected, and with
+       `s3:ListBucket` under an `s3:prefix` condition, 403 expected. Free tiers first; a paid provider waits for the
+       maintainer's approval. Sets the tiers, the S3 policy and the guide.
     2. **Daily change by chunk size:** a Windows 11 machine in daily use, at least 3 weeks with a Patch Tuesday and an
        Optimize Drives run. Each working day: a snapshot, every disk hashed at 64 KiB, 1 MiB, 4 MiB and 32 MiB, the
        chunks that differ from the day before counted, and their bytes after LZ4. With System Restore's state, Fast

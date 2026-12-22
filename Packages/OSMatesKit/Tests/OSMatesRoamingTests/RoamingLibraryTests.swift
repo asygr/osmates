@@ -186,6 +186,10 @@ import Testing
             try await roaming.refuseElsewhere(machine)
         }
 
+        func allowSalvage(of machine: MachineConfiguration) async throws {
+            try await roaming.allowSalvage(of: machine)
+        }
+
         func kept(_ machine: MachineConfiguration) async -> RoamingMachineStatus? {
             await roaming.kept(machine)
         }
@@ -311,6 +315,40 @@ import Testing
         let seen = try #require(await a.roaming.kept(left))
         #expect(seen.place == .anotherMac && seen.macName == "Air" && seen.sequence == 4)
         #expect(try RoamingMachineTests.pointer(fake, enabled.roamingID).mac == (try b.mac.me))
+    }
+
+    // A parked copy whose pointer is gone is the machine's only copy, and a clone keeps its disks as a machine of this
+    // Mac with a new TPM, since the park deleted the TPM's state; while the pointer is there it's refused (ADR-0260
+    // points 6 and 17).
+    @Test func aParkedCopyWhosePointerIsGoneIsKeptByAClone() async throws {
+        let a = await place("Studio")
+        let fake = try await RoamingMachineTests.store(a.mac)
+        let machine = try await windows("win", on: a)
+        let roamingID = try await a.mac.enable("win").roamingID
+        _ = try await a.mac.park("win")
+        let parked = ServiceError.roaming(.parked(machine: "win"))
+
+        await #expect(throws: parked) {
+            _ = try await a.supervisor.cloneMachine(CloneRequest(source: "win", name: "kept", tpm: .replace))
+        }
+
+        fake.delete(at: RoamingMachineTests.pointerKey(roamingID))
+
+        await #expect(throws: ServiceError.self) {
+            _ = try await a.supervisor.cloneMachine(CloneRequest(source: "win", name: "kept", tpm: .copy))
+        }
+        let snapshot = try #require(try await a.library.snapshots(of: try await a.machine("win")).first)
+        await #expect(throws: parked) {
+            _ = try await a.supervisor.cloneMachine(CloneRequest(source: "win", snapshot: snapshot.name, name: "kept"))
+        }
+        let kept = try await a.supervisor.cloneMachine(CloneRequest(source: "win", name: "kept"))
+
+        let clone = try await a.machine("kept")
+        #expect(kept.name == "kept" && clone.id != machine.id)
+        #expect(clone.roaming == nil && clone.sealedTPM == nil)
+        let source = a.store.bundle(for: machine.id)
+        #expect(try Data(contentsOf: a.store.bundle(for: clone.id).rootDisk) == Data(contentsOf: source.rootDisk))
+        #expect(try await a.machine("win").roaming?.mac == nil, "the copy stays parked")
     }
 
     // A checkpoint that stopped while it sent, a first one too, leaves no snapshot of a checkpoint: the one that goes on

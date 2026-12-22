@@ -358,6 +358,19 @@ public struct RoamingMachineStatus: Codable, Hashable, Sendable {
             """
     }
 
+    // What deleting the machine here leaves in the store, where its disks are the machine's: a store that still names
+    // this Mac, so another Mac takes it only by force, or what a first checkpoint sent. Parking it or stopping roaming
+    // first takes it out (ADR-0260 point 23).
+    public var deleteNote: String? {
+        switch place {
+        case .thisMac:
+            "\(store) still names this Mac as the one that has \(name), so other Macs of the store could take it only "
+                + "by force."
+        case .enabling: "\(name)'s first checkpoint to \(store) hasn't ended, and the store keeps what it sent."
+        case .anotherMac, .parked, .fork, .moving, .missing: nil
+        }
+    }
+
     public var line: String {
         let name = name
         let other = macName ?? mac ?? "another Mac"

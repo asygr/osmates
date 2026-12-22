@@ -69,6 +69,19 @@ import Testing
         }
     }
 
+    // Move Here…, from another Mac, and Move to…, to another drive, are never neighbours in either menu.
+    @Test(arguments: [RoamingPlace.here, .parked]) func theTwoMovesStandApart(_ place: RoamingPlace) {
+        for placement in [ActionPlacement.machineMenu, .libraryContextMenu] {
+            let items = Self.machine(place).items(in: placement).joined().map(\.action)
+            let here = items.firstIndex(of: .moveHere)
+            let there = items.firstIndex(of: .moveToVolume)
+            #expect(there != nil && (here != nil || placement == .libraryContextMenu), "\(placement), \(place)")
+            if let here, let there {
+                #expect(abs(here - there) > 1, "\(placement), \(place): \(items)")
+            }
+        }
+    }
+
     // `roam disable`, either way, ends roaming only where the disks are the machine's.
     @Test func onlyTheMachinesOwnDisksStopRoaming() {
         let stopping =

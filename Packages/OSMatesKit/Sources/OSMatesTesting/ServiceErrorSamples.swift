@@ -408,10 +408,23 @@ public enum ServiceErrorSamples {
                 .roaming(.storeRefused(store: "home", status: 400, code: "", reason: "")),
                 .roaming(
                     .storeRefused(
+                        store: "home", status: 403, code: "", reason: "",
+                        key: "machines/0123456789abcdef0123456789abcdef/pointer.json")),
+                .roaming(
+                    .storeRefused(
+                        store: "home", status: 404, code: "", reason: "", detail: "its answer has no ETag")),
+                .roaming(
+                    .storeRefused(
                         store: "home", status: nil, code: "",
                         reason: "DigitalOcean Spaces doesn't check the conditions of a write")),
                 .roaming(.storeUnavailable(store: "home", reason: "the request timed out")),
-                .roaming(.storeDamaged(store: "home", reason: "store.json is missing")),
+                .roaming(
+                    .storeUnavailable(store: "home", reason: "its provider failed it", detail: "HTTP 503, SlowDown")),
+                .roaming(.storeDamaged(store: "home", reason: "roster 1 is missing")),
+                .roaming(
+                    .storeDamaged(
+                        store: "home", reason: "win's key is missing",
+                        detail: "machines/0123456789abcdef0123456789abcdef/keys/1.json")),
                 .roaming(.deviceNotApproved(store: "home")),
                 .roaming(.rosterRollback(store: "home", held: 4)),
                 .roaming(.rosterMissing(store: "home", number: 4)),

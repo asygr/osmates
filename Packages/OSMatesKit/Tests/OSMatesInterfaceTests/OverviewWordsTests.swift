@@ -47,6 +47,18 @@ struct OverviewWordsTests {
         #expect(creation.title == "Delete “dev”?" && creation.message.hasPrefix("What it made so far"))
     }
 
+    // A roaming machine here says what its store keeps, and offers what takes it out first (ADR-0260 point 23).
+    @Test func deletingARoamingMachineHereOffersItsStepsFirst() {
+        let words = ConfirmationWords.delete(machine: "dev", isCreation: false, snapshots: 0, savesPassword: false)
+        let here = ConfirmationWords.delete(words, roamingThrough: "home", isEnabling: false)
+        #expect(here.steps == ["Park…", "Stop Roaming…"] && here.words.action == "Delete")
+        #expect(
+            here.words.message.hasPrefix("“home” still names this Mac as the one that has it")
+                && here.words.message.hasSuffix(words.message))
+        let enabling = ConfirmationWords.delete(words, roamingThrough: "home", isEnabling: true)
+        #expect(enabling.steps == ["Stop Roaming…"] && enabling.words.message.contains("hasn’t ended"))
+    }
+
     // Each ask reads the machine osmatesd last gave: stopped, nothing is turned off; started since, it is; unknown, the
     // words say both (ADR-0077 point 10).
     @MainActor

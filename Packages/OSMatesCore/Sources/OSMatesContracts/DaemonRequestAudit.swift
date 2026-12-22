@@ -397,11 +397,15 @@ extension DaemonRequest {
 }
 
 extension DaemonReply {
-    // How a request ended and what its reply names: the error's case, and its text only when the request carries no
-    // secret; a refusal with its operation and reason; a question by its id.
+    // How a request ended and what its reply names: the error's case, and its text and detail only when the request
+    // carries no secret; a refusal with its operation and reason; a question by its id.
     public func auditOutcome(keepingText: Bool) -> (AuditOutcome, [String: AuditValue]) {
         switch self {
-        case .failure(let error): (Self.outcome(of: error, keepingText: keepingText), [:])
+        case .failure(let error):
+            (
+                Self.outcome(of: error, keepingText: keepingText),
+                keepingText ? error.explanation.detail.map { ["failureDetail": AuditValue($0)] } ?? [:] : [:]
+            )
         case .rejected(let reason):
             (AuditOutcome(.failed, error: "rejected", text: keepingText ? reason : nil), [:])
         case .job(let status): (.ok, ["job": AuditValue(status.id.description)])

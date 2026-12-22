@@ -137,24 +137,25 @@ final class S3RoamingStore: RoamingStore {
 
     // A refusal keeps the provider's code, and names the object a read asked for: one encrypted with a key of its
     // writer's is refused as anything else is. A 429 or a 5xx but 501 at the last attempt, and a connection that
-    // failed, leave a write unresolved.
+    // failed, leave a write unresolved. What the client found wrong with an answer is the problem's detail.
     static func problem(_ error: any Error, store: String, reading key: String? = nil) -> ServiceError {
         switch error as? S3Error {
         case .refused(let status, let code, let message)?:
             status == 429 || ((500...599).contains(status) && status != 501)
-                ? .roaming(.storeUnavailable(store: store, reason: "it answered \(status)"))
-                : .roaming(
-                    .storeRefused(
-                        store: store, status: status, code: code,
-                        reason: key.map { "reading \($0)" + (message.isEmpty ? "." : ": \(message)") } ?? message))
+                ? .roaming(
+                    .storeUnavailable(
+                        store: store,
+                        reason: status == 429 ? "it is slowing this Mac's requests down" : "its provider failed it",
+                        detail: ["HTTP \(status)", code].filter { !$0.isEmpty }.joined(separator: ", ")))
+                : .roaming(.storeRefused(store: store, status: status, code: code, reason: message, key: key))
         case .unreachable(let reason)?:
             .roaming(.storeUnavailable(store: store, reason: reason))
         case .unexpectedAnswer(let status, let reason)? where (200..<300).contains(status):
-            .roaming(.storeDamaged(store: store, reason: reason))
+            .roaming(.storeDamaged(store: store, reason: "an answer of it can't be used", detail: reason))
         case .unexpectedAnswer(let status, let reason)?:
-            .roaming(.storeRefused(store: store, status: status, code: "", reason: reason))
+            .roaming(.storeRefused(store: store, status: status, code: "", reason: "", key: key, detail: reason))
         case .withheld(_, let reason)?:
-            .roaming(.storeDamaged(store: store, reason: "an object of it \(reason)"))
+            .roaming(.storeDamaged(store: store, reason: key.map { "\($0) \(reason)" } ?? "an object of it \(reason)"))
         case .insecure?:
             .roaming(.storeRefused(store: store, status: nil, code: "", reason: "plain HTTP goes only to this Mac"))
         case .invalidBucket(let reason)?, .invalidKey(let reason)?:

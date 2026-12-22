@@ -247,7 +247,7 @@ import Testing
                     case .unknownStore, .storeLacksConditionalWrites, .storeIsPublic, .deviceNotApproved,
                         .recoveryKeyInvalid, .onAnotherMac, .movedAway, .parked, .pointerLost, .enableStopped:
                         .wrongInput
-                    case .storeRefused(_, let status, let code, _):
+                    case .storeRefused(_, let status, let code, _, _, _):
                         status == nil || code == "RequestTimeTooSkewed" ? .wrongInput : .failed
                     case .storeDamaged, .pointerGone, .rosterRollback, .rosterMissing, .rosterUnverified,
                         .rosterReplaced, .rosterReadmits, .rosterTooNew, .objectUnverified, .notARecipient,
@@ -259,6 +259,31 @@ import Testing
             }
             #expect(error.explanation.kind == expected, "\(error.caseName)")
         }
+    }
+
+    // ADR-0260 point 26: a roaming problem reads as the app's other words do, in sentences without an object's key or
+    // the store's protocol, which its detail keeps for the log and the trail. A refused read names the object that the
+    // person deletes at the provider.
+    @Test func roamingProblemsAreSentencesThatKeepTheStoresWordsInTheirDetail() throws {
+        let jargon = [
+            "JWS", "JWE", "ETag", "If-Match", "PutObject", "manifest", "digest", "epoch", "machines/", ".json",
+        ]
+        for error in ServiceErrorSamples.all {
+            guard case .roaming(let problem) = error else { continue }
+            let explanation = error.explanation
+            #expect(explanation.problem.description.hasSuffix("."), "\(problem)")
+            #expect(explanation.suggestion?.hasSuffix(".") != false, "\(problem)")
+            if case .storeRefused(_, _, _, _, _?, _) = problem { continue }
+            let words = explanation.description
+            #expect(!jargon.contains { words.contains($0) }, "\(problem): \(words)")
+        }
+        let key = RoamingObjectKey.pointer("0123456789abcdef0123456789abcdef")
+        let pointer = RoamingProblem.objectUnverified(store: "home", key: key, reason: "the JWS is not what it holds")
+        #expect(pointer.explanation.detail == "\(key): the JWS is not what it holds")
+        let refused = RoamingProblem.storeRefused(
+            store: "home", status: 403, code: "AccessDenied", reason: "Access Denied.", key: key)
+        #expect(refused.explanation.problem.description.contains(key))
+        #expect(refused.explanation.detail == "HTTP 403, AccessDenied")
     }
 
     // ADR-0104, ADR-0260 point 26: what each roaming problem offers, the same on every surface.

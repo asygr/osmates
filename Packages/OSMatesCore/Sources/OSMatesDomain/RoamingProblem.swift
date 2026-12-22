@@ -4,16 +4,18 @@ import Foundation
 // Mac's place among the store's Macs and the keys they share. Each names the store as this Mac knows it.
 public enum RoamingProblem: Error, Codable, Hashable, Sendable, CustomStringConvertible {
     case unknownStore(String)
-    // The write probe's step that showed it, in words.
+    // The write probe's step that showed it.
     case storeLacksConditionalWrites(store: String, reason: String)
     case storeIsPublic(store: String)
     // `status` is the store's answer, nil for an endpoint or a bucket this Mac won't use; `code` is the provider's
-    // error code, empty when it gave none.
-    case storeRefused(store: String, status: Int?, code: String, reason: String)
+    // error code, empty when it gave none, and `reason` its message. A refused read names its object's `key`, which the
+    // person deletes at the provider (ADR-0260 point 26). `detail` is what the client found wrong with an answer.
+    case storeRefused(
+        store: String, status: Int?, code: String, reason: String, key: String? = nil, detail: String? = nil)
     // A failed connection, or a 429 or 5xx at the last attempt: a write may or may not have landed.
-    case storeUnavailable(store: String, reason: String)
+    case storeUnavailable(store: String, reason: String, detail: String? = nil)
     // An object the store should hold is missing or isn't what OSMates wrote.
-    case storeDamaged(store: String, reason: String)
+    case storeDamaged(store: String, reason: String, detail: String? = nil)
     // Another Mac has the machine: `mac` is its device ID and `name` its name where this Mac opens the roster's names.
     // A forced move names that Mac and `sequence` back, so that it replaces only the pointer the person was shown.
     case onAnotherMac(store: String, machine: String, mac: String, name: String?, since: Date, sequence: UInt64)
@@ -59,6 +61,14 @@ public enum RoamingProblem: Error, Codable, Hashable, Sendable, CustomStringConv
         explanation.description
     }
 
+    // A 400 or a 501, as a store that doesn't take a conditional header answers one (ADR-0260 point 4).
+    public var isConditionRefused: Bool {
+        guard case .storeRefused(_, let status?, _, _, _, _) = self else { return false }
+        return status == 400 || status == 501
+    }
+
+    // An object's key, a provider's code and why a signature failed stay out of the words, in the detail that the log
+    // and the trail keep.
     public var explanation: Explanation {
         switch self {
         case .unknownStore(let name):
@@ -67,35 +77,45 @@ public enum RoamingProblem: Error, Codable, Hashable, Sendable, CustomStringConv
                 actions: [.roamingSettings(store: nil)], kind: .wrongInput)
         case .storeLacksConditionalWrites(let store, let reason):
             Explanation(
-                problem: "\(host: store) doesn't check the conditions of its writes: \(host: reason.clause).",
-                suggestion: "Use a provider that documents conditional writes on PutObject. Two Macs could otherwise "
-                    + "run one machine at once.",
-                kind: .wrongInput)
+                problem: "\(host: store) doesn't check the conditions of its writes.",
+                suggestion: "Use a provider that documents conditional writes: two Macs could otherwise run one "
+                    + "machine at once.",
+                kind: .wrongInput, detail: reason)
         case .storeIsPublic(let store):
             Explanation(
                 problem: "\(host: store) lets anyone read its objects, without a signature.",
                 suggestion: "Make the bucket private, then test the store again.", kind: .wrongInput)
-        case .storeRefused(let store, _, "RequestTimeTooSkewed", _):
+        case .storeRefused(let store, let status, "RequestTimeTooSkewed", _, _, let detail):
             Explanation(
                 problem: "\(host: store) refused the request: this Mac's clock is off.",
                 suggestion: "Set the date and time automatically in System Settings, then try again.",
-                actions: [.openDateAndTime], kind: .wrongInput)
-        case .storeRefused(let store, let status?, let code, let reason):
+                actions: [.openDateAndTime], kind: .wrongInput,
+                detail: Self.answer(status, "RequestTimeTooSkewed", detail))
+        case .storeRefused(let store, let status?, let code, let reason, let key?, let detail):
             Explanation(
-                problem: "\(host: store) answered \(status)" + (code.isEmpty ? "" : ", \(guest: code)")
-                    + (reason.isEmpty ? "." : ": \(guest: reason)"),
-                suggestion: "Check the store's endpoint, region, bucket and access key.", kind: .failed)
-        case .storeRefused(let store, nil, _, let reason):
-            Explanation(problem: "\(host: store) can't be used: \(host: reason.clause).", kind: .wrongInput)
-        case .storeUnavailable(let store, let reason):
+                problem: "\(host: store) refused this Mac's read of \(host: key)"
+                    + (reason.isEmpty ? "." : ": \(guest: reason.clause)."),
+                suggestion: "Check the store's access key. If its other requests work, someone with the store's "
+                    + "credential may have written the object so that only they can read it: delete it at the "
+                    + "provider.",
+                kind: .failed, detail: Self.answer(status, code, detail))
+        case .storeRefused(let store, let status?, let code, let reason, nil, let detail):
+            Explanation(
+                problem: "\(host: store) refused the request" + (reason.isEmpty ? "." : ": \(guest: reason.clause)."),
+                suggestion: "Check the store's endpoint, region, bucket and access key.", kind: .failed,
+                detail: Self.answer(status, code, detail))
+        case .storeRefused(let store, nil, _, let reason, _, let detail):
+            Explanation(
+                problem: "\(host: store) can't be used: \(host: reason.clause).", kind: .wrongInput, detail: detail)
+        case .storeUnavailable(let store, let reason, let detail):
             Explanation(
                 problem: "\(host: store) can't be reached: \(host: reason.clause).",
-                suggestion: "Check the Mac's connection, then try again.", kind: .temporary)
-        case .storeDamaged(let store, let reason):
+                suggestion: "Check the Mac's connection, then try again.", kind: .temporary, detail: detail)
+        case .storeDamaged(let store, let reason, let detail):
             Explanation(
                 problem: "\(host: store) is damaged: \(host: reason.clause).",
                 suggestion: "Someone with the store's credential may have deleted or changed its objects.",
-                kind: .failed)
+                kind: .failed, detail: detail)
         case .onAnotherMac(let store, let machine, let mac, let name, let since, _):
             Explanation(
                 problem: "\(host: machine) is on \(host: name ?? mac) since \(host: since.formatted(.iso8601)), as "
@@ -178,10 +198,10 @@ public enum RoamingProblem: Error, Codable, Hashable, Sendable, CustomStringConv
                 suggestion: "A change of the store's Macs on a Mac that holds it puts it back.", kind: .failed)
         case .rosterUnverified(let store, let number, let reason):
             Explanation(
-                problem:
-                    "Roster \(number) of \(host: store) doesn't verify: \(guest: reason.clause). Only someone with the "
-                    + "store's credential could have put it there.",
-                suggestion: "A change of the store's Macs on one of its Macs takes its place.", kind: .failed)
+                problem: "Roster \(number) of \(host: store) doesn't verify. Only someone with the store's credential "
+                    + "could have put it there.",
+                suggestion: "A change of the store's Macs on one of its Macs takes its place.", kind: .failed,
+                detail: reason)
         case .rosterReplaced(let store, let number):
             Explanation(
                 problem: "Roster \(number) of \(host: store) isn't the one this Mac verified. Someone with the store's "
@@ -205,23 +225,31 @@ public enum RoamingProblem: Error, Codable, Hashable, Sendable, CustomStringConv
                 suggestion: "Update OSMates on this Mac, then try again.", actions: [.checkForUpdates], kind: .failed)
         case .objectUnverified(let store, let key, let reason) where RoamingObjectKey.pointerOwner(key) != nil:
             Explanation(
-                problem: "\(host: key) in \(host: store), which says which Mac has the machine, doesn't verify: "
-                    + "\(guest: reason)",
-                suggestion: "Enable roaming for the machine again on the Mac that has it. If no Mac does, force its "
-                    + "move here.", kind: .failed)
+                problem: "The pointer in \(host: store) that says which Mac has the machine doesn't verify.",
+                suggestion: "Someone with the store's credential may have changed it. Enable roaming for the machine "
+                    + "again on the Mac that has it. If no Mac does, force its move here.",
+                kind: .failed, detail: "\(key): \(reason)")
         case .objectUnverified(let store, let key, let reason):
             Explanation(
-                problem: "\(host: key) in \(host: store) doesn't verify: \(guest: reason)",
-                suggestion: "Only a Mac of the store or its recovery key signs what it keeps there.", kind: .failed)
+                problem: "In \(host: store), \(host: RoamingObjectKey.words(key)) doesn't verify.",
+                suggestion: "Only a Mac of the store or its recovery key signs what it keeps there, so someone with "
+                    + "the store's credential may have put it there.",
+                kind: .failed, detail: "\(key): \(reason)")
         case .notARecipient(let store, let key):
             Explanation(
-                problem: "\(host: key) in \(host: store) isn't sealed to this Mac.",
-                suggestion: "A Mac of the store seals it again to every Mac once it opens it.", kind: .failed)
+                problem: "In \(host: store), \(host: RoamingObjectKey.words(key)) isn't sealed to this Mac.",
+                suggestion: "A Mac of the store seals it again to every Mac once it opens it.", kind: .failed,
+                detail: key)
         case .recoveryKeyInvalid(let store):
             Explanation(
                 problem: "That recovery key isn't the one \(host: store)'s newest roster names.",
                 suggestion: "Check the key you typed, or ask a Mac of the store to approve this one.",
                 kind: .wrongInput)
         }
+    }
+
+    // The store's status and code, and what the client found wrong with its answer.
+    private static func answer(_ status: Int?, _ code: String, _ detail: String?) -> String {
+        ([status.map { "HTTP \($0)" }, code, detail].compactMap { $0 }.filter { !$0.isEmpty }).joined(separator: ", ")
     }
 }

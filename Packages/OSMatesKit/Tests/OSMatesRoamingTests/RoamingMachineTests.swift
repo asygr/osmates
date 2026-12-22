@@ -894,7 +894,7 @@ import Testing
 
         let refused = await Self.problem { try await a.park("box") }
 
-        guard case .storeRefused(_, 403, _, _) = refused else {
+        guard case .storeRefused(_, 403, _, _, _, _) = refused else {
             Issue.record("\(String(describing: refused))")
             return
         }
@@ -1815,7 +1815,7 @@ import Testing
         _ = try await a.checkpoint("box")
         _ = try await a.remove(mini)
         let refused = await Self.problem { try await a.checkpoint("box") }
-        #expect(refused == .storeDamaged(store: "home", reason: "box has no key epoch left"))
+        #expect(refused == .storeDamaged(store: "home", reason: "box has used up its keys"))
     }
 
     enum Send: CaseIterable, Sendable {

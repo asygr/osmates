@@ -498,6 +498,9 @@ public enum AuditDetail {
             }
             if keepsErrorText(of: status.kind) {
                 detail["failure"] = AuditValue(GuestText.capped(GuestText.escaped(failure.description)))
+                if let more = failure.explanation.detail {
+                    detail["failureDetail"] = AuditValue(more)
+                }
             }
         }
         return detail

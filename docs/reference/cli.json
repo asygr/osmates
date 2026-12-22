@@ -3525,10 +3525,29 @@
                 "parsingStrategy": "default",
                 "shouldDisplay": true,
                 "valueName": "machine"
+              },
+              {
+                "abstract": "Do not ask first about a roaming machine on this Mac.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "yes"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "yes"
+                },
+                "shouldDisplay": true,
+                "valueName": "yes"
               }
             ],
             "commandName": "delete",
-            "discussion": "A machine that is shutting down is deleted once it has stopped, and turned off after 2 minutes and 50 seconds. A creation's installation is turned off at once, and the delete returns once its process has quit.",
+            "discussion": "A machine that is shutting down is deleted once it has stopped, and turned off after 2 minutes and 50 seconds. A creation's installation is turned off at once, and the delete returns once its process has quit.\n\nA roaming machine on this Mac stays in its store, which goes on naming this Mac: other Macs could then take it only by force. `osmates roam park` or `osmates roam disable` first takes it out. Without --yes, it asks first.",
             "shouldDisplay": true,
             "superCommands": [
               "osmates",
@@ -14594,7 +14613,7 @@
                   }
                 ],
                 "commandName": "remove",
-                "discussion": "Delete the Mac's access key at the provider first: the roster stops a removed Mac's signatures, but not its requests to the store. Without --yes, it asks first.",
+                "discussion": "Delete the Mac's access key at the provider first: the roster stops a removed Mac's signatures, but not its requests to the store. This Mac removes itself with its own key, so its key goes after, and then `osmates roam store remove`. Without --yes, it asks first.",
                 "shouldDisplay": true,
                 "superCommands": [
                   "osmates",

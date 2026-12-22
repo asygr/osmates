@@ -23,6 +23,7 @@ import Testing
         func allowStart(_ machine: MachineConfiguration) async throws {}
         func noteRun(of machine: MachineConfiguration) async throws {}
         func refuseElsewhere(_ machine: MachineConfiguration) async throws {}
+        func allowSalvage(of machine: MachineConfiguration) async throws {}
         func kept(_ machine: MachineConfiguration) async -> RoamingMachineStatus? { statuses[machine.name] }
         func serviceStatus() async -> RoamingServiceStatus {
             RoamingServiceStatus(checkpointsAtShutdown: true, stores: 1)
@@ -91,5 +92,25 @@ import Testing
             "\(text(snapshots))")
         #expect(snapshots["structuredContent"]?["roaming"]?["macName"] == "Air")
         ToolResultCheck.check(snapshots, tool: "vm_snapshots")
+    }
+
+    // Its store would go on naming this Mac, so the person parks it or stops roaming it first (ADR-0260 point 24).
+    @Test func anAgentDoesntDeleteARoamingMachineThisMacHas() async throws {
+        let store = FakeMachineStore()
+        let harness = Harness(store: store)
+        let roamingID = String(repeating: "ab", count: 16)
+        let mac = String(repeating: "cd", count: 16)
+        let here = Self.machine("dev", roaming: MachineRoaming(store: "home", roamingID: roamingID, mac: mac))
+        try await store.update(here)
+        let status = RoamingMachineStatus(
+            store: "home", roamingID: roamingID, machine: "dev", place: .thisMac, mac: mac, sequence: 3)
+        await harness.supervisor.followRoaming(with: Runs(["dev": status]))
+
+        let refused = try await harness.callTool("vm_delete", ["vm": "dev"])
+        #expect(refused["isError"] == true)
+        #expect(
+            text(refused).contains("home still names this Mac as the one that has dev")
+                && text(refused).contains("parks it first"), "\(text(refused))")
+        #expect(await store.configurations[here.id] != nil)
     }
 }
