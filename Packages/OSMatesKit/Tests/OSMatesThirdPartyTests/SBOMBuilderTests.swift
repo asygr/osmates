@@ -102,6 +102,18 @@ import Testing
                     "SPDXRef-Component-swift-asn1", "SPDXRef-Component-swift-crypto", "SPDXRef-Component-boringssl",
                     "SPDXRef-Component-virglrenderer", "SPDXRef-Component-libepoxy", "SPDXRef-Component-musl",
                     "SPDXRef-Component-venus-protocol", "SPDXRef-Component-directx-native",
+                    "SPDXRef-Component-hummingbird",
+                    "SPDXRef-Component-swift-async-algorithms",
+                    "SPDXRef-Component-swift-distributed-tracing",
+                    "SPDXRef-Component-swift-http-structured-headers",
+                    "SPDXRef-Component-swift-http-types",
+                    "SPDXRef-Component-swift-log",
+                    "SPDXRef-Component-swift-metrics",
+                    "SPDXRef-Component-swift-nio-extras",
+                    "SPDXRef-Component-swift-openapi-hummingbird",
+                    "SPDXRef-Component-swift-openapi-runtime",
+                    "SPDXRef-Component-swift-service-context",
+                    "SPDXRef-Component-swift-service-lifecycle",
                 ])
         #expect(
             Self.related(document, OSMatesElement.app, .dynamicLink)
@@ -276,24 +288,19 @@ import Testing
         #expect(throws: ThirdPartyError.self) { try Self.builder.bundle(inputs) }
     }
 
-    // Only the official app's private package links the account client's packages (ADR-0212).
+    // Only the official app's private package links the account client's transport (ADR-0212).
     @Test func officialAppOnlyComponentsNeedTheAgreement() throws {
-        let only: Set = [
-            "SPDXRef-Component-swift-http-types", "SPDXRef-Component-swift-openapi-runtime",
-            "SPDXRef-Component-swift-openapi-urlsession",
-        ]
-        let folders = ["swift-http-types/", "swift-openapi-runtime/", "swift-openapi-urlsession/"]
+        let only: Set = ["SPDXRef-Component-swift-openapi-urlsession"]
+        let folder = "swift-openapi-urlsession/"
         let fromSource = try Self.bundle()
         let official = try Self.builder.bundle(Self.officialInputs())
 
         #expect(Set(fromSource.document.packages.map(\.spdxID)).isDisjoint(with: only))
-        #expect(!fromSource.files.keys.contains { path in folders.contains { path.hasPrefix($0) } })
+        #expect(!fromSource.files.keys.contains { $0.hasPrefix(folder) })
         let linked = Self.related(official.document, OSMatesElement.app, .staticLink)
         #expect(linked.isSuperset(of: only))
         #expect(linked.subtracting(only) == Self.related(fromSource.document, OSMatesElement.app, .staticLink))
-        for folder in folders {
-            #expect(official.files["\(folder)LICENSE.txt"] != nil && official.files["\(folder)NOTICE.txt"] != nil)
-        }
+        #expect(official.files["\(folder)LICENSE.txt"] != nil && official.files["\(folder)NOTICE.txt"] != nil)
         let transport = official.document.package("SPDXRef-Component-swift-openapi-urlsession")
         #expect(transport?.licenseDeclared == "Apache-2.0")
     }
@@ -307,7 +314,9 @@ import Testing
 
         #expect(try Self.builder.bundle(inputs).document == Self.bundle().document)
         inputs.app.agreement = ComponentManifestTests.repository.appending(path: "docs/legal/eula.md")
-        #expect(throws: ThirdPartyError.missingVersion("Swift HTTP Types")) { try Self.builder.bundle(inputs) }
+        #expect(throws: ThirdPartyError.missingVersion("Swift OpenAPI URLSession Transport")) {
+            try Self.builder.bundle(inputs)
+        }
     }
 
     @Test func refusesAComponentOutsideThePolicy() throws {

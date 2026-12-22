@@ -52,8 +52,6 @@ extension Contract {
         }
         return """
             \(Self.head)
-            import OSMatesRemoteAPI
-
             extension UnimplementedOperations {
             \(functions.joined(separator: "\n"))
             }

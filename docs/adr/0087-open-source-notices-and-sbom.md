@@ -263,3 +263,6 @@ title in the Window menu through its scene command, which `commandsRemoved()` re
 - Point 5 is rewritten in place on 2026-12-22: GPL-3.0-or-later WITH Bison-exception-2.2 is allowed, because
   KosmicKrisp carries the SPIR-V inline-assembly parser Bison generates for Mesa, whose exception lets it ship under
   Mesa's own terms.
+- Amended by [ADR-0263](0263-the-remote-apis-server.md) on 2026-12-23: a package that `Package.resolved` pins and no
+  program links has no component. `ComponentManifestTests` lists each, and `make release` checks that `osmates-remoted`
+  carries none.

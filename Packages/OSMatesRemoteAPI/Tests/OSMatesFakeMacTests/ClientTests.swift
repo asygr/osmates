@@ -660,8 +660,8 @@ private struct NotTheAnswer: Error {}
                 body: HTTPBody(json), baseURL: URL(string: "/")!, operationID: ""
             ).0.status
         }
-        // The fake has no handler for it, so 501 says that the request was read.
-        #expect(try await clone(#"{"name": "a"}"#).code == 501)
+        // The fake has no handler for it, so 404 says that the request was read.
+        #expect(try await clone(#"{"name": "a"}"#) == .notFound)
         #expect(try await clone(#"{"name": "a", "excludesCredentials": true}"#) == .badRequest)
         #expect(throws: DecodingError.self) {
             try JSONDecoder().decode(

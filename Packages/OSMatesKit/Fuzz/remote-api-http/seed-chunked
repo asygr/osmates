@@ -1,0 +1,8 @@
+GET /v1/mac HTTP/1.1
+Host: studio
+Transfer-Encoding: chunked
+
+5
+hello
+0
+

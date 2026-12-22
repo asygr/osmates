@@ -5,7 +5,8 @@ How an iPhone, an iPad, an Apple Watch, another Mac or a signed-in browser talks
 
 No released OSMates speaks it yet. Remote access works today as
 [Architecture](architecture.md#osmates-remoted-remotes-helper) describes. The package `Packages/OSMatesRemoteAPI` has
-the document, the code both sides share and a fake Mac for tests; the Mac's server and the apps aren't written.
+the document, the code both sides share and a fake Mac for tests. The Mac's server is in `OSMatesRemote`, for Debug
+builds, and has `/hello` so far; an operation it lacks answers 404 `noSuchOperation`. The apps aren't written.
 
 [`openapi.yaml`](../Packages/OSMatesRemoteAPI/openapi.yaml) is the only source for operations, fields, codes and who may
 call what. This page has what it can't say. Where the two disagree, the document wins.
@@ -621,10 +622,11 @@ Nothing is compared for meaning. A field that keeps its name and type and says s
 
 | What | Limit | Over it |
 |---|---|---|
+| Connections whose handshake isn't done | 64, 16 of one address | the oldest is closed, so a stranger can't keep the phone out |
 | Connections from devices | 64, 8 for one paired key | closed |
-| Connections of unknown and removed keys | 16, 4 of one address | the oldest without a pairing under way is closed, so a stranger can't keep the phone out |
+| Connections of unknown and removed keys, once the handshake shows the key | 16, 4 of one address | the oldest without a pairing under way is closed |
 | Connections from browsers | 64, 16 of one address | closed |
-| First whole request on a connection | 10 s | closed |
+| First whole request on a connection, or an upload's header fields | 10 s | closed |
 | Idle connection | 120 s | closed |
 | Requests of unknown keys, all together | 20 a second | 429 |
 | Requests of one device | 50 a second, 100 at once in a burst | 429 |

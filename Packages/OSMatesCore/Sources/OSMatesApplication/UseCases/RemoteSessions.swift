@@ -427,6 +427,7 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
                         profile: $0.info.profile, client: $0.client)
                 },
             paired: settings.network ? try deviceBook().paired : [],
+            removed: settings.network ? try deviceBook().removed : [],
             pairingUntil: settings.network ? pairing.flatMap { $0.isOpen(at: at) ? $0.expires : nil } : nil,
             machineNetworks: settings.network || settings.tailnet ? machineNetworks() : [],
             dials: dials.values.map(\.dial),

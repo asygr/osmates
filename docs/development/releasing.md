@@ -277,7 +277,7 @@ After building, it checks the five programs and the framework they share:
   names and their classes, which would then run as two copies
   ([ADR-0220](../adr/0220-shared-framework-and-arm64e-helpers.md)). `scripts/test/test-release.sh` holds
   `CORE_MODULES` to OSMatesCore's Swift targets.
-- A module of the framework is in every process, so the checks that keep `OSMatesReports`, SwiftNIO,
+- A module of the framework is in every process, so the checks that keep `OSMatesReports`, SwiftNIO, Hummingbird,
   swift-certificates, BoringSSL, `OSMatesPro`, the Debug switches and the test defaults out of a program keep them out
   of the framework too.
 - The app's App Intents metadata names the five intents and `MachineEntity` with four App Shortcuts on four intent types

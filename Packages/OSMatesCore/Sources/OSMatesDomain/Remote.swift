@@ -402,6 +402,8 @@ public struct RemoteHelperState: Codable, Hashable, Sendable {
     public var open: Set<RemoteSessionID>
     public var detached: [RemoteDetachedSession]
     public var paired: [PairedMac]
+    // Finish a handshake of the remote API still, to be told that they aren't paired.
+    public var removed: [DeviceFingerprint]
     // Until when any self-signed client may pair.
     public var pairingUntil: Date?
     // osmatesd's own networks' subnets and prefixes.
@@ -418,15 +420,17 @@ public struct RemoteHelperState: Codable, Hashable, Sendable {
 
     public init(
         sequence: UInt64, settings: RemoteSettings, open: Set<RemoteSessionID> = [],
-        detached: [RemoteDetachedSession] = [], paired: [PairedMac] = [], pairingUntil: Date? = nil,
-        machineNetworks: [IPRange] = [], dials: [RemoteDial] = [], keyRequest: DeviceKeyRequest? = nil,
-        thisMac: DeviceFingerprint? = nil, passkeys: [TailnetPasskey] = [], cloud: CloudHelperState = CloudHelperState()
+        detached: [RemoteDetachedSession] = [], paired: [PairedMac] = [],
+        removed: [DeviceFingerprint] = [], pairingUntil: Date? = nil, machineNetworks: [IPRange] = [],
+        dials: [RemoteDial] = [], keyRequest: DeviceKeyRequest? = nil, thisMac: DeviceFingerprint? = nil,
+        passkeys: [TailnetPasskey] = [], cloud: CloudHelperState = CloudHelperState()
     ) {
         self.sequence = sequence
         self.settings = settings
         self.open = open
         self.detached = detached
         self.paired = paired
+        self.removed = removed
         self.pairingUntil = pairingUntil
         self.machineNetworks = machineNetworks
         self.dials = dials

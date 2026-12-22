@@ -2,9 +2,11 @@ import Foundation
 import OSMatesTesting
 import Testing
 
-// ADR-0103, ADR-0174, ADR-0194.
+// ADR-0103, ADR-0174, ADR-0194, ADR-0263.
 enum RemoteFuzzTargets {
-    static let all: [FuzzTarget] = [TailnetHTTPFuzz.target, CloudHTTPFuzz.target]
+    static let all: [FuzzTarget] = [
+        TailnetHTTPFuzz.target, CloudHTTPFuzz.target, RemoteAPIFuzz.target,
+    ]
     static let names = all.map(\.name)
 
     static func named(_ name: String) -> FuzzTarget {
@@ -107,6 +109,20 @@ enum RemoteFuzzTargets {
         #expect(token.clients.calls.tokens.count == 1 && token.status == 400)
         let registered = try #require(await CloudHTTPFuzz.run(try seed("register")))
         #expect(registered.clients.calls.registrations.count == 1 && registered.status == 201)
+    }
+
+    // A seed that is a whole request gets the answer it is there for.
+    @Test(.timeLimit(.minutes(1))) func remoteAPISeedsReachWhatTheyAimAt() async throws {
+        let statuses = [
+            "hello": [200], "hello-paired": [200], "two-requests": [200, 401], "mac-unknown": [401], "mac": [404],
+            "pairing": [404], "pairing-wrong": [400], "chunked": [404], "upload": [404], "query-without-value": [400],
+            "no-route": [404],
+            "long-header": [431], "garbage": [400], "half-a-body": [],
+        ]
+        #expect(Set(RemoteAPIFuzz.seeds.map(\.label)) == Set(statuses.keys))
+        for seed in RemoteAPIFuzz.seeds {
+            #expect(try await RemoteAPIFuzz.run(seed.bytes) == statuses[seed.label], "\(seed.label)")
+        }
     }
 
     @Test func everyCorpusHasATarget() throws {

@@ -1,8 +1,6 @@
 // Written by scripts/build/remote-api.sh from openapi.yaml, do not modify.
 // swift-format-ignore-file
 
-import OSMatesRemoteAPI
-
 extension UnimplementedOperations {
     public func acceptHostKeys(_ input: Operations.AcceptHostKeys.Input) async throws -> Operations.AcceptHostKeys.Output { throw Unimplemented(operation: "acceptHostKeys") }
     public func addPasskey(_ input: Operations.AddPasskey.Input) async throws -> Operations.AddPasskey.Output { throw Unimplemented(operation: "addPasskey") }

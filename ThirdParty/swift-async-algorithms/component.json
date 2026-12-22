@@ -1,0 +1,17 @@
+{
+  "name": "Swift Async Algorithms",
+  "supplier": "Organization: Apple Inc.",
+  "version": {"packageResolved": "swift-async-algorithms"},
+  "homepage": "https://github.com/apple/swift-async-algorithms",
+  "source": {
+    "url": "https://github.com/apple/swift-async-algorithms"
+  },
+  "files": {
+    "LICENSE.txt": "770af8291f708538d8ff885a0bbc4e045cd700531741c4f99528d435c14d7f55"
+  },
+  "purl": "pkg:swift/github.com/apple/swift-async-algorithms",
+  "license": "Apache-2.0 WITH Swift-exception",
+  "copyright": "Copyright (c) 2022 Apple Inc. and the Swift project authors",
+  "notices": ["LICENSE.txt"],
+  "usage": ["linkedIntoOSMates"]
+}

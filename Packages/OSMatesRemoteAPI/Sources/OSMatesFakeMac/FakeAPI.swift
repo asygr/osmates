@@ -5,9 +5,7 @@ import OSMatesRemoteProtocol
 import OpenAPIRuntime
 import Synchronization
 
-// The generated half refuses every operation, so FakeAPI holds only those a test or the demo needs.
-protocol UnimplementedOperations: APIProtocol {}
-
+// Holds only the operations a test or the demo needs.
 public final class FakeAPI: UnimplementedOperations {
     typealias Schemas = Components.Schemas
 

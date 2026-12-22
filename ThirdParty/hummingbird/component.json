@@ -1,0 +1,19 @@
+{
+  "name": "Hummingbird",
+  "supplier": "Organization: The Hummingbird Project",
+  "version": {"packageResolved": "hummingbird"},
+  "homepage": "https://github.com/hummingbird-project/hummingbird",
+  "source": {
+    "url": "https://github.com/hummingbird-project/hummingbird"
+  },
+  "files": {
+    "LICENSE.txt": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "NOTICE.txt": "400c4e7733c5cef17ef6be137891f79ad9c7befbf6bd41089c8272689f78bfea"
+  },
+  "purl": "pkg:swift/github.com/hummingbird-project/hummingbird",
+  "license": "Apache-2.0",
+  "licenseComments": "The NOTICE gives swift-foundation's code as MIT, but the file from the Swift project, String+percentEncode.swift, says Apache-2.0 with the Runtime Library Exception.",
+  "copyright": "Copyright 2024 The Hummingbird Project",
+  "notices": ["LICENSE.txt", "NOTICE.txt"],
+  "usage": ["linkedIntoOSMates"]
+}

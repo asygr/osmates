@@ -1,0 +1,18 @@
+{
+  "name": "Swift Service Context",
+  "supplier": "Organization: Apple Inc.",
+  "version": {"packageResolved": "swift-service-context"},
+  "homepage": "https://github.com/apple/swift-service-context",
+  "source": {
+    "url": "https://github.com/apple/swift-service-context"
+  },
+  "files": {
+    "LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "NOTICE.txt": "0881037b6840338ea800fdb5876540081a75d8bdd9eb8175a16f348247e8677e"
+  },
+  "purl": "pkg:swift/github.com/apple/swift-service-context",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2024 The Swift Service Context Project",
+  "notices": ["LICENSE.txt", "NOTICE.txt"],
+  "usage": ["linkedIntoOSMates"]
+}

@@ -38,7 +38,6 @@ final class ContractMiddleware: ServerMiddleware {
     static let keysPerCaller = 1000
 
     private static let answers: Set = [Operations.AnswerQuestion.id, Operations.ConfirmAnswer.id]
-    private static let pairing: Set = [Operations.StartPairing.id, Operations.RevealPairingNonce.id]
     private static let longestAnswer = 1 << 20
 
     private let macID: String
@@ -64,23 +63,8 @@ final class ContractMiddleware: ServerMiddleware {
     ) async throws -> (HTTPResponse, HTTPBody?) {
         do {
             return try await answer(request, body, metadata, operationID, next)
-        } catch let error as ProblemError {
-            return try error.response()
-        } catch let error as ServerError {
-            return try Self.problem(of: error).response()
-        }
-    }
-
-    // The runtime's own ErrorHandlingMiddleware answers without a body, which this contract doesn't allow.
-    private static func problem(of error: ServerError) -> ProblemError {
-        switch error.underlyingError {
-        case let problem as ProblemError: problem
-        case let missing as Unimplemented:
-            ProblemError(501, .noSuchOperation, "\(missing.operation) isn't there yet.")
-        case let known as any HTTPResponseConvertible where known.httpStatus.code < 500:
-            ProblemError(400, .invalidRequest, "The request can't be read.")
-        case is DecodingError: ProblemError(400, .invalidRequest, "The request can't be read.")
-        default: ProblemError(500, .internalError, "Something went wrong on this Mac.")
+        } catch {
+            return try ProblemError(answering: error).response()
         }
     }
 
@@ -93,10 +77,9 @@ final class ContractMiddleware: ServerMiddleware {
         }
         let type = String((request.headerFields[.contentType] ?? "").prefix { $0 != ";" }).lowercased()
         // An upload's body is streamed, so its key stands for the file and only the target is compared.
-        let isStreamed = type == "application/octet-stream"
         func collected() async throws -> Data? {
-            guard let body, !isStreamed else { return nil }
-            return try await Self.collect(body, upTo: Self.longestBody(of: type, operationID))
+            guard let body, let limit = BodyLimit.longest(of: type, for: operationID) else { return nil }
+            return try await BodyLimit.collect(body, upTo: limit)
         }
 
         guard let caller = Caller.current, caller.kind != .anyone else {
@@ -131,22 +114,6 @@ final class ContractMiddleware: ServerMiddleware {
             }
         }
         return try await run(key, fingerprint) { try await next(request, bytes.map { HTTPBody($0) } ?? body, metadata) }
-    }
-
-    private static func longestBody(of type: String, _ operationID: String) -> Int {
-        if type == "text/plain" { return 16 << 20 }
-        return pairing.contains(operationID) ? 16 * 1024 : 64 * 1024
-    }
-
-    private static func collect(_ body: HTTPBody, upTo limit: Int) async throws -> Data {
-        var data = Data()
-        for try await chunk in body {
-            guard data.count + chunk.count <= limit else {
-                throw ProblemError(413, .tooLarge, "This is more than the Mac takes at once.")
-            }
-            data += chunk
-        }
-        return data
     }
 
     // MARK: - Idempotency-Key

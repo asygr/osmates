@@ -54,7 +54,7 @@ extension RemoteSessions: RemoteDeviceService, RemoteDeviceHelperService {
         }
         switch match {
         case .paired(let mac):
-            try changeDevices { $0.paired.removeAll { $0.id == mac.id } }
+            try changeDevices { $0.remove(mac) }
             changed()
             await endSessions(of: mac.id)
             return mac.reference
@@ -124,17 +124,9 @@ extension RemoteSessions: RemoteDeviceService, RemoteDeviceHelperService {
         pairingChanged()
     }
 
-    // The Mac keeps its id when it pairs again, with the name it gives now.
     private func pair(_ ask: PairingAsk) throws -> PairedMac {
         var paired = PairedMac(name: ask.name, fingerprint: ask.fingerprint, pairedAt: now())
-        try changeDevices { book in
-            if let index = book.paired.firstIndex(where: { $0.fingerprint == ask.fingerprint }) {
-                paired.id = book.paired[index].id
-                book.paired[index] = paired
-            } else {
-                book.paired.append(paired)
-            }
-        }
+        try changeDevices { paired = $0.pair(paired) }
         return paired
     }
 
@@ -302,7 +294,7 @@ extension RemoteSessions: RemoteDeviceService, RemoteDeviceHelperService {
 
     public func forgetPairedMac(_ fingerprint: DeviceFingerprint) async throws {
         guard let mac = try deviceBook().paired.first(where: { $0.fingerprint == fingerprint }) else { return }
-        try changeDevices { $0.paired.removeAll { $0.id == mac.id } }
+        try changeDevices { $0.remove(mac) }
         if lastPaired?.id == mac.id {
             lastPaired = nil
             pairingChanged()

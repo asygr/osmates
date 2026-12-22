@@ -93,7 +93,8 @@ without a Metal device.
 
 `make test-remote-api` needs no build of the package either. It checks in this order:
 
-1. The document follows its own rules, and `Sources/*/Generated` in `Packages/OSMatesRemoteAPI` is what it gives.
+1. The document follows its own rules, and `Sources/OSMatesRemoteAPI/Generated` in `Packages/OSMatesRemoteAPI` is what it
+   gives.
 2. The tests of `Packages/OSMatesRemoteAPI/Tools`, which break each rule once, and of `Packages/OSMatesRemoteAPI`, whose
    client talks to the fake Mac in one process.
 3. `scripts/test/test-check-breaking.py`: `scripts/check/check-breaking.sh` passes harmless changes to the document and

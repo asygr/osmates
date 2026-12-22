@@ -1,0 +1,141 @@
+import Foundation
+import NIOCore
+import NIOEmbedded
+import OSMatesDomain
+import OSMatesTesting
+
+@testable import OSMatesRemote
+
+// What a device's key sends once TLS is up, byte for byte through the listener's own pipeline: every answer is one the
+// contract has, and a key the Mac doesn't know gets nothing but what anyone may call (ADR-0103, ADR-0263). The first
+// byte's low bit makes the key a paired device's.
+enum RemoteAPIFuzz {
+    static let statuses: Set<Int> = [200, 400, 401, 404, 413, 431]
+    static let phone = RemoteDeviceID("mac-0123456789ab")
+    static let key = DeviceFingerprint(spki: Data("phone".utf8))
+
+    // Less than the listener takes, so that an input can pass it.
+    static let header = 1024
+
+    // The rates are RemoteAPITests'.
+    static let api: RemoteAPI = {
+        do {
+            return try RemoteAPI(
+                rates: RemoteRequestRates(limits: RemoteRequestRates.Limits(strangers: .max, device: 1, burst: .max)))
+        } catch { fatalError("remote-api-http: \(error)") }
+    }()
+
+    static let target = FuzzTarget(
+        name: "remote-api-http", maximumSize: 4096,
+        tokens: [
+            "GET /hello HTTP/1.1\r\n", "POST /v1/pairings HTTP/1.1\r\n", "GET /v1/mac HTTP/1.1\r\n",
+            "PATCH /v1/devices/self HTTP/1.1\r\n", "DELETE /v1/machines/m1 HTTP/1.1\r\n", "HEAD ", "?wait=30",
+            "?cursor=", "%2F", "Host: studio\r\n", "Content-Type: application/json\r\n",
+            "Content-Type: application/octet-stream\r\n", "Content-Type: text/plain\r\n", "Content-Length: ",
+            "Transfer-Encoding: chunked\r\n", "Connection: close\r\n", "Connection: Upgrade\r\nUpgrade: websocket\r\n",
+            "Expect: 100-continue\r\n", "Idempotency-Key: \"", "Accept: application/json\r\n", "0\r\n\r\n", "\r\n\r\n",
+        ].map { Array($0.utf8) },
+        seeds: seeds
+    ) { bytes in
+        let input = Array(bytes)
+        let done = DispatchSemaphore(value: 0)
+        Task {
+            do { try await run(input) } catch { fatalError("remote-api-http: \(error)") }
+            done.signal()
+        }
+        done.wait()
+    }
+
+    // The statuses of the answers. The peer closes its side after its bytes, so each whole request has been answered
+    // once `handle` returns.
+    @discardableResult static func run(_ input: [UInt8]) async throws -> [Int] {
+        guard let first = input.first else { return [] }
+        let caller = RemoteCaller(key: key, device: first & 1 == 1 ? phone : nil)
+        var limits = RemoteAPIListener.Limits()
+        limits.header = header
+        let http = RemoteAPIListener.http(api, limits: limits, caller: { _ in caller }, identify: { _ in true })
+        let channel = NIOAsyncTestingChannel()
+        let value = try await channel.eventLoop.flatSubmit {
+            http.setup(channel: channel, logger: RemoteAPI.silent)
+        }.get()
+        async let served: Void = http.handle(value: value, logger: RemoteAPI.silent)
+        try await channel.connect(to: SocketAddress(ipAddress: "127.0.0.1", port: 1)).get()
+        // Throws what the pipeline didn't take, which is the unread rest of a request that can't be read.
+        _ = try? await channel.writeInbound(ByteBuffer(bytes: input.dropFirst()))
+        channel.pipeline.fireUserInboundEventTriggered(ChannelEvent.inputClosed)
+        await served
+
+        var output = Data()
+        while let part = try await channel.readOutbound(as: ByteBuffer.self) {
+            output.append(contentsOf: part.readableBytesView)
+        }
+        // An answer to HEAD has the length of a body that isn't there.
+        let hasHead = Data(input).firstRange(of: Data("HEAD".utf8)) != nil
+        var found: [Int] = []
+        while !output.isEmpty {
+            guard let (answer, length) = RemoteAPIClient.answer(in: output) else {
+                if hasHead { return found }
+                fatalError("remote-api-http: an answer that can't be read")
+            }
+            check(answer, caller)
+            found.append(answer.status)
+            if hasHead { return found }
+            output = Data(output.dropFirst(length))
+        }
+        return found
+    }
+
+    static func check(_ answer: RemoteAPIClient.Answer, _ caller: RemoteCaller) {
+        guard statuses.contains(answer.status) else { fatalError("remote-api-http: an answer of \(answer.status)") }
+        if answer.status == 200, answer.isPaired != (caller.device != nil), !answer.body.isEmpty {
+            fatalError("remote-api-http: hello took the caller for another")
+        }
+        if answer.status != 200, answer.fields["content-type"] != "application/problem+json" {
+            fatalError("remote-api-http: a refusal without its problem")
+        }
+        if answer.status == 401, caller.device != nil || answer.fields["www-authenticate"] == nil {
+            fatalError("remote-api-http: a paired device was refused, or without the header a 401 has")
+        }
+    }
+
+    static func seed(_ label: String, paired: Bool, _ text: String) -> FuzzSeed {
+        FuzzSeed(label, [paired ? 1 : 0] + Array(text.utf8))
+    }
+
+    static func request(_ line: String, _ fields: String = "", body: String = "") -> String {
+        let length = body.isEmpty ? "" : "Content-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\n"
+        return "\(line) HTTP/1.1\r\nHost: studio\r\n\(fields)\(length)\r\n\(body)"
+    }
+
+    static let pairing = """
+        {"method":"compare","commitment":"YQ","device":{"name":"Phone","kind":"iPhone"},\
+        "keys":{"answer":{"kty":"EC","crv":"P-256","x":"YQ","y":"YQ"}}}
+        """
+
+    static let seeds: [FuzzSeed] = [
+        seed("hello", paired: false, request("GET /hello")),
+        seed("hello-paired", paired: true, request("GET /hello")),
+        seed("two-requests", paired: false, request("GET /hello") + request("GET /v1/machines")),
+        seed("mac-unknown", paired: false, request("GET /v1/mac")),
+        seed("mac", paired: true, request("GET /v1/mac")),
+        seed("pairing", paired: false, request("POST /v1/pairings", body: pairing)),
+        seed("pairing-wrong", paired: false, request("POST /v1/pairings", body: "{}")),
+        seed(
+            "chunked", paired: true,
+            request(
+                "GET /v1/mac", "Transfer-Encoding: chunked\r\n") + "5\r\nhello\r\n0\r\n\r\n"),
+        seed(
+            "upload", paired: true,
+            request(
+                "POST /v1/machines/m1/files?folder=documents&name=a",
+                "Idempotency-Key: \"2f9c1d3e-5b7a-4c8d-9e0f-1a2b3c4d5e6f\"\r\n"
+                    + "Content-Type: application/octet-stream\r\nContent-Length: 4\r\n") + "abcd"),
+        seed("query-without-value", paired: true, request("GET /v1/machines/m1/files?folder&other=")),
+        seed("no-route", paired: true, request("GET /v2/mac")),
+        seed("long-header", paired: true, request("GET /hello", "X: \(String(repeating: "a", count: header))\r\n")),
+        seed("garbage", paired: false, "\u{16}\u{3}\u{1}hello\r\n\r\n"),
+        seed(
+            "half-a-body", paired: false,
+            request("POST /v1/pairings", "Content-Type: application/json\r\nContent-Length: 40\r\n") + "{\"a\":"),
+    ]
+}

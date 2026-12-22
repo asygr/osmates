@@ -211,6 +211,13 @@ import Testing
         try PackageResolved.decoded(from: Data(contentsOf: repository.appending(path: path)))
     }
 
+    // SwiftPM pins every package a dependency's manifest names. These serve products of Hummingbird, its traits or its
+    // tests that no program links, which the release checks.
+    static let unlinked: Set = [
+        "async-http-client", "swift-algorithms", "swift-configuration", "swift-nio-http2", "swift-nio-ssl",
+        "swift-numerics",
+    ]
+
     // A checkout without the private package resolves none of the pins only that package brings.
     @Test func everyPackageResolvedPinIsAComponent() throws {
         let pinned = try Set(Self.resolved(PackageResolved.path).pins.map(\.identity))
@@ -222,7 +229,7 @@ import Testing
         let needed = privatePackage ? named : named.subtracting(officialOnly)
 
         #expect(!pinned.isEmpty)
-        #expect(pinned.subtracting(named) == [])
+        #expect(pinned.subtracting(named) == Self.unlinked)
         #expect(needed.subtracting(pinned) == [])
     }
 
@@ -237,8 +244,15 @@ import Testing
 
         #expect(!shared.isEmpty)
         for pin in shared {
-            #expect(project.pin(pin.identity) == pin, "\(pin.identity)")
+            // SwiftPM keeps the address as one of the manifests that ask for it writes it, with .git or without.
+            let expected = try #require(project.pin(pin.identity))
+            #expect(expected.state == pin.state, "\(pin.identity)")
+            #expect(Self.address(expected) == Self.address(pin), "\(pin.identity)")
         }
+    }
+
+    static func address(_ pin: PackageResolved.Pin) -> Substring {
+        pin.location.hasSuffix(".git") ? pin.location.dropLast(4) : pin.location[...]
     }
 
     // Only the manifests pin what the script builds.
@@ -376,7 +390,7 @@ import Testing
     @Test func onlyTheAccountClientsPackagesAreOfficialAppOnly() throws {
         #expect(
             try Self.manifests().filter(\.officialAppOnly).map(\.id) == [
-                "swift-http-types", "swift-openapi-runtime", "swift-openapi-urlsession",
+                "swift-openapi-urlsession"
             ])
     }
 

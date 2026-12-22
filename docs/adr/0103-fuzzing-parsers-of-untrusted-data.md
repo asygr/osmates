@@ -382,3 +382,5 @@ Tools on this platform:
   program of `agent-replies` and its seed `device-drivers` gain `device/stop` and `device/start`.
 - Point 7 is amended by [ADR-0249](0249-windows-apps-in-mac-windows.md) on 2026-12-09: `agent-replies` reads the desktop's window list, the app list and an
   app's icon in place of the spike's window list, with the seeds `desktop`, `desktop-inverted` and `desktop-locked`.
+- Point 7 is amended by [ADR-0263](0263-the-remote-apis-server.md) on 2026-12-23: `OSMatesRemoteTests` has `remote-api-http`, what a device's
+  key sends the remote API after TLS, through the listener's own pipeline.

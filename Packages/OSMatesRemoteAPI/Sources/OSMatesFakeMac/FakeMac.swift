@@ -24,6 +24,7 @@ public struct FakeMac: Sendable {
             on: transport, serverURL: serverURL,
             middlewares: [
                 ContractMiddleware(macID: id, passkeys: passkeys, rules: rules, now: now), HeaderFieldMiddleware(),
+                UnreadableInputMiddleware(),
             ])
     }
 

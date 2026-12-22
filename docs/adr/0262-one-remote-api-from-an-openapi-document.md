@@ -52,7 +52,8 @@ date: 2026-12-22
 
 ## Consequences
 
-- An app, the Mac's server and the fake are held to the same types, and an operation the server lacks doesn't compile.
+- An app, the Mac's server and the fake are held to the same types, and an operation the server lacks answers
+  `noSuchOperation`, from a default generated for each.
 - About 44,000 generated lines are in the repository and change with the document. `.gitattributes` folds them in a
   diff.
 - From the first release that has the document, removing or renaming anything in it needs a `/v2`.

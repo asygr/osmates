@@ -23,27 +23,20 @@ swift build --package-path "$tools" --product contract-check
 swift build --package-path "$tools" --product swift-openapi-generator
 programs=$(swift build --package-path "$tools" --show-bin-path)
 
-api=$output/OSMatesRemoteAPI
-fake=$output/OSMatesFakeMac
-mkdir "$api" "$fake"
+api=$output/Generated
+mkdir "$api"
 "$programs/contract-check" rules "$document" "$api/OperationRules.swift"
 "$programs/contract-check" enumerations "$document" "$api/OpenEnumerations.swift"
-"$programs/contract-check" unimplemented "$document" "$fake/UnimplementedOperations.swift"
+"$programs/contract-check" unimplemented "$document" "$api/UnimplementedOperations.swift"
 "$programs/swift-openapi-generator" generate "$document" --config "$tools/openapi-generator-config.yaml" \
     --output-directory "$api"
 
-failed=0
-for module in OSMatesRemoteAPI OSMatesFakeMac; do
-    generated=$package/Sources/$module/Generated
-    if [ "$mode" = write ]; then
-        rm -rf "$generated"
-        cp -R "$output/$module" "$generated"
-    elif ! diff -r "$generated" "$output/$module" >"$output/difference"; then
-        head -n 40 "$output/difference"
-        failed=1
-    fi
-done
-[ "$failed" = 0 ] || {
+generated=$package/Sources/OSMatesRemoteAPI/Generated
+if [ "$mode" = write ]; then
+    rm -rf "$generated"
+    cp -R "$api" "$generated"
+elif ! diff -r "$generated" "$api" >"$output/difference"; then
+    head -n 40 "$output/difference"
     echo "The Swift code isn't what $document gives: run make remote-api." >&2
     exit 1
-}
+fi

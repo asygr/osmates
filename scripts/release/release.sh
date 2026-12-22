@@ -1061,7 +1061,16 @@ check_remote_reach() {
         if grep -q -e 7NIOCore -e 8NIOHTTP1 -e 12NIOWebSocket -e 20NIOTransportServices "$file"; then
             die "$file links SwiftNIO: only osmates-remoted does (ADR-0150)"
         fi
+        if grep -q -e 11Hummingbird -e 15HummingbirdCore -e 18OpenAPIHummingbird "$file"; then
+            die "$file links Hummingbird: only osmates-remoted does (ADR-0263)"
+        fi
     done
+    # Pinned for products of Hummingbird that nothing uses, so without a component (ComponentManifestTests).
+    # Swift writes AsyncAlgorithms after another Async name as 0<letter>10Algorithms, which isn't Algorithms.
+    if LC_ALL=C grep -qE '(^|[^A-Z])(6NIOSSL|8NIOHTTP2|15AsyncHTTPClient|12ConfigReader|10Algorithms|10RealModule)' \
+        "$helper"; then
+        die "osmates-remoted links a package that ThirdParty has no component for (ADR-0263)"
+    fi
     # osmatesd's credential authority builds certificates with swift-certificates (ADR-0160).
     for file in "$app/Contents/MacOS/OSMates" "$app/Contents/Helpers/osmates" \
         "$app/Contents/Helpers/OSMatesWorker.app/Contents/MacOS/OSMatesWorker" "$app/Contents/$LAUNCHER_PROGRAM" \

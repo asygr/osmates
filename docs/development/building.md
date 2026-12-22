@@ -90,8 +90,8 @@ Without it, `osmatesd` reports that the build has no account, and refuses sign-i
 `accountUnavailable`.
 
 The committed `OSMates.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` pins the packages of both
-builds: those of the build from source, and swift-http-types, swift-openapi-runtime and swift-openapi-urlsession, which
-only the private package uses. Every build takes its versions from it alone, so keep all of them when you change a pin.
+builds: those of the build from source, and swift-openapi-urlsession, which only the private package uses. Every build
+takes its versions from it alone, so keep all of them when you change a pin.
 
 The official build, with access to `osmates/pro`:
 

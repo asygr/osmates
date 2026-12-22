@@ -80,11 +80,11 @@ engines' modules in the worker. The [layers](#layers) section describes each mod
 OSMatesKit also contains the `CLibTPMS` and `CVirgl` binary targets and three small test executables. A third local
 package, `Packages/OSMatesEdition`, holds the official app's edition, which only `osmatesd` links
 ([OSMatesEdition](#osmatesedition)). A fourth, `Packages/OSMatesIntegration`, holds only the integration suites, which
-depend on OSMatesKit by path, so that no unit test build compiles them. A fifth, `Packages/OSMatesRemoteAPI`, holds
-the contract of the remote API that the iPhone, iPad and Apple Watch apps will share with the Mac
-([OSMatesRemoteAPI](#osmatesremoteapi)); no program links it yet. The main app, daemon, worker, command line and
-remote helper are Xcode targets, each with its own composition root, and so is the launcher template, which links
-only `OSMatesSeamlessHost` and `OSMatesSeamlessWire`.
+depend on OSMatesKit by path, so that no unit test build compiles them. A fifth, `Packages/OSMatesRemoteAPI`, holds the
+contract of the remote API that the iPhone, iPad and Apple Watch apps will share with the Mac
+([OSMatesRemoteAPI](#osmatesremoteapi)); of the Mac's programs only the remote helper links it. The main app, daemon,
+worker, command line and remote helper are Xcode targets, each with its own composition root, and so is the launcher
+template, which links only `OSMatesSeamlessHost` and `OSMatesSeamlessWire`.
 
 ## Request flow
 
@@ -411,16 +411,19 @@ links it, statically; the release checks that no other program and not the share
 ### `OSMatesRemoteAPI`
 
 The fifth local package builds for macOS, iOS and watchOS, and has no dependency on another local package. It is the
-contract only: the Mac's server and the apps that will use it aren't written, and `OSMatesRemote` still serves today's
-remote access. The [remote protocol](remote-protocol.md) says what goes over the wire
-([ADR-0262](adr/0262-one-remote-api-from-an-openapi-document.md)).
+contract: `OSMatesRemote` has the Mac's server, which only a Debug build turns on and which has `/hello` so far
+([OSMatesRemote](#osmatesremote)), and the apps aren't written. The [remote protocol](remote-protocol.md) says what goes
+over the wire ([ADR-0262](adr/0262-one-remote-api-from-an-openapi-document.md)).
 
 - `OSMatesRemoteAPI` holds the types, the client and the server's interface that Apple's OpenAPI generator writes from
-  `openapi.yaml`, and `OperationRule`, which says who may call each operation and whether it needs a confirmation. The
-  generated code is in the repository. It depends on the generator's runtime and Apple's HTTP types.
+  `openapi.yaml`, and `OperationRule`, which says who may call each operation and whether it needs a confirmation. A
+  server that conforms to `UnimplementedOperations` declares only the operations it has, and the others answer
+  `noSuchOperation`. The generated code is in the repository. It depends on the generator's runtime and Apple's HTTP
+  types.
 - `OSMatesRemoteProtocol` holds what both sides have to work out alike: confirmation signatures, the six digits of a
-  pairing, the QR code's link, the age of a late input, the agent behind another Mac, and what a call can fail with. It
-  depends on `OSMatesRemoteAPI` and Apple's structured header fields.
+  pairing, the QR code's link, the age of a late input, the agent behind another Mac, how long a body may be, and a
+  refusal as the server writes it and as a call fails with it. It depends on `OSMatesRemoteAPI` and Apple's structured
+  header fields.
 - `OSMatesFakeMac` answers the generated client in one process by the document's rules, for tests and later the app's
   demo. No program of the Mac links it, which `SharedModuleImportsTests` checks.
 
@@ -792,10 +795,10 @@ command-line entry point connects the pieces ([ADR-0056](adr/0056-ssh.md),
 ### `OSMatesRemote`
 
 Remote implements `RemoteHTTPServer`, `DeviceListener`, `DeviceDialer`, `KeychainIdentities`, `TailnetWebListener`,
-`WebEndpoint`, `TailscaleCommand`, `WebPushSender`, the Funnel's `CloudService`, `CloudWebListener`, `CloudEndpoint`
-and `CloudAuthorizer`, and `ViewRelay`, which carries a view's binary messages between the
-Device listener's `/v1/view` or the Tailnet listener's `/v1/web/view` and the worker's socket osmatesd hands over, each
-parsed before it goes on. It depends on Application, Domain and Process plus the declared SwiftNIO,
+`WebEndpoint`, `TailscaleCommand`, `WebPushSender`, the Funnel's `CloudService`, `CloudWebListener`, `CloudEndpoint` and
+`CloudAuthorizer`, and `ViewRelay`, which carries a view's binary messages between the Device listener's `/v1/view` or
+the Tailnet listener's `/v1/web/view` and the worker's socket osmatesd hands over, each parsed before it goes on. It
+depends on Application, Domain and Process, OSMatesRemoteAPI's contract, and the declared SwiftNIO, Hummingbird,
 certificate, ASN.1 and cryptography products. Only the remote helper links this module. It supplies HTTP, WebSocket,
 pairing, authenticated device connections and the tailnet browser's pages through application ports, leaving MCP tool
 dispatch and daemon authorization in their existing layers.
@@ -809,6 +812,21 @@ the tailnet name become a WebSocket. The Macs' own protocol (`DeviceProtocol`, `
 `DeviceHost`, `DeviceClient`, `DeviceDialer`) and the browser's pages (`WebEndpoint`, `WebPages`, `WebScript`) use these
 parts, and none of the parts uses them ([ADR-0150](adr/0150-local-mcp-over-authenticated-http.md),
 [ADR-0151](adr/0151-mac-pairing-and-remote-machine-control.md), [ADR-0174](adr/0174-remote-view-and-control.md)).
+
+`RemoteAPIListener` serves the [remote API](remote-protocol.md) and will take `DeviceListener`'s place
+([ADR-0263](adr/0263-the-remote-apis-server.md)). Until then only a Debug helper starts it, beside `DeviceListener`, on
+the port `defaults write com.osmates.OSMates.Remote OSMATES_REMOTE_TEST_API_PORT -int <port>` names, without Bonjour. A
+connection passes these in order:
+
+1. `PeerGate` checks the peer's address, its scope and interface, and the address it reached before TLS.
+   `RemoteConnections` gives it one of the handshakes' places.
+2. `RemoteAdmission` decides in the handshake whose key may finish it. `RemoteConnections` then counts the connection as
+   its device's or a stranger's, and closes it when the device is removed.
+3. `RemoteConnectionHandler` gives it 10 seconds for its first request, or for an upload's head, and answers one that
+   can't be read. Hummingbird reads the requests.
+4. `RemoteAPI` holds what every request passes: the rate, the route, `RemoteCallerMiddleware` with the operation's
+   `OperationRule` and the body's limit, then the generated code. `RemoteOperations` has the handlers. A new operation
+   is a method there, and a rule for all of them a middleware in `RemoteAPI`.
 
 ### `OSMatesSeamlessWire`
 

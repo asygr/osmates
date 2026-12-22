@@ -47,7 +47,7 @@ public enum FuzzCorpus {
             "machine-image", "oauth-forms", "usb-descriptors", "audit-export", "image-signature", "display-layout",
         ],
         "MCPFuzzTests": ["guest-data", "mcp-messages", "mcp-http"],
-        "RemoteFuzzTests": ["tailnet-http", "cloud-http"],
+        "RemoteFuzzTests": ["tailnet-http", "cloud-http", "remote-api-http"],
         "EgressFuzzTests": [
             "egress-frames", "egress-dns", "egress-tls-hello", "egress-http-requests", "egress-credential-hello",
         ],

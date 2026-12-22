@@ -270,3 +270,4 @@ and 0137 to 0140 were never used.
 | 0260 | [A Windows or Linux machine moves between a person's Macs, on one Mac at a time, through their own S3-compatible bucket, and a Windows machine's TPM state is sealed at rest and chosen at each clone](0260-one-machine-on-several-macs.md) | proposed |
 | 0261 | [A change to another project's code is a commit on OSMates' fork of it, stays in the fork, and the build takes that commit](0261-fork-changes-stay-in-forks.md) | accepted |
 | 0262 | [The remote API is one OpenAPI document, with its Swift code in the repository, for every device](0262-one-remote-api-from-an-openapi-document.md) | proposed |
+| 0263 | [The remote API's server is Hummingbird's HTTP on Network.framework, behind OSMates' own accept](0263-the-remote-apis-server.md) | proposed |

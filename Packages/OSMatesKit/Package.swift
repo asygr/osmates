@@ -54,12 +54,20 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../OSMatesCore"),
+        .package(path: "../OSMatesRemoteAPI"),
         .package(url: "https://github.com/apple/swift-nio.git", exact: "2.106.1"),
+        .package(url: "https://github.com/apple/swift-nio-extras.git", exact: "1.35.6"),
         .package(url: "https://github.com/apple/swift-nio-transport-services.git", exact: "1.28.1"),
         // X509 pulls swift-crypto's CryptoExtras, which builds BoringSSL (ADR-0151).
         .package(url: "https://github.com/apple/swift-certificates.git", exact: "1.23.0"),
         .package(url: "https://github.com/apple/swift-asn1.git", exact: "1.8.0"),
         .package(url: "https://github.com/apple/swift-crypto.git", exact: "5.3.0"),
+        // The HTTP server under the remote API's generated handlers (ADR-0263).
+        .package(url: "https://github.com/hummingbird-project/hummingbird.git", exact: "2.29.0", traits: []),
+        .package(url: "https://github.com/hummingbird-project/swift-openapi-hummingbird.git", exact: "2.1.0"),
+        .package(url: "https://github.com/apple/swift-openapi-runtime", exact: "1.13.4"),
+        .package(url: "https://github.com/apple/swift-http-types", exact: "1.9.0"),
+        .package(url: "https://github.com/apple/swift-log.git", exact: "1.18.0"),
     ],
     targets: [
         .target(name: "OSMatesEgress", dependencies: [core]),
@@ -122,18 +130,28 @@ let package = Package(
         // A recording's video, which the worker hands both engines (ADR-0101 point 13), and a view's picture (ADR-0174).
         .target(name: "OSMatesVideo", dependencies: [core]),
         .target(name: "OSMatesReports", dependencies: [core]),
-        // SwiftNIO on Network.framework and swift-certificates, for osmates-remoted only (ADR-0150, ADR-0151).
+        // SwiftNIO on Network.framework, swift-certificates and Hummingbird, for osmates-remoted only (ADR-0150, ADR-0151,
+        // ADR-0263).
         .target(
             name: "OSMatesRemote",
             dependencies: [
                 core,
+                .product(name: "OSMatesRemoteAPI", package: "OSMatesRemoteAPI"),
+                .product(name: "OSMatesRemoteProtocol", package: "OSMatesRemoteAPI"),
                 .product(name: "NIOCore", package: "swift-nio"),
                 .product(name: "NIOHTTP1", package: "swift-nio"),
                 .product(name: "NIOWebSocket", package: "swift-nio"),
                 .product(name: "NIOTransportServices", package: "swift-nio-transport-services"),
+                .product(name: "NIOHTTPTypes", package: "swift-nio-extras"),
                 .product(name: "X509", package: "swift-certificates"),
                 .product(name: "SwiftASN1", package: "swift-asn1"),
                 .product(name: "Crypto", package: "swift-crypto"),
+                .product(name: "Hummingbird", package: "hummingbird"),
+                .product(name: "HummingbirdCore", package: "hummingbird"),
+                .product(name: "OpenAPIHummingbird", package: "swift-openapi-hummingbird"),
+                .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
+                .product(name: "HTTPTypes", package: "swift-http-types"),
+                .product(name: "Logging", package: "swift-log"),
             ]),
         .target(name: "OSMatesThirdParty", dependencies: [core, "OSMatesSBOM"]),
         // No other module of OSMates: a launcher links it alone (ADR-0249 point 12).
@@ -255,9 +273,15 @@ let package = Package(
             dependencies: [
                 // The page's keys, commands and words are checked against the app's own.
                 core, "OSMatesRemote", "OSMatesExpectations", "OSMatesInterface", "OSMatesPresentation",
-                "OSMatesTesting", .product(name: "NIOEmbedded", package: "swift-nio"),
+                "OSMatesTesting", .product(name: "OSMatesRemoteAPI", package: "OSMatesRemoteAPI"),
+                .product(name: "OSMatesRemoteProtocol", package: "OSMatesRemoteAPI"),
+                .product(name: "NIOEmbedded", package: "swift-nio"),
                 .product(name: "X509", package: "swift-certificates"),
                 .product(name: "SwiftASN1", package: "swift-asn1"),
+                .product(name: "Crypto", package: "swift-crypto"),
+                .product(name: "Hummingbird", package: "hummingbird"),
+                .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
+                .product(name: "HTTPTypes", package: "swift-http-types"),
             ]),
         .testTarget(name: "OSMatesReportsTests", dependencies: [core, "OSMatesReports", "OSMatesTesting"]),
         // No OSMatesCore, as the launcher has none.

@@ -455,3 +455,6 @@ billing) and `api.osmates.com` (devices, the entitlement, prices). These decisio
   - Moving point 7's item to the data protection keychain, which the alternative set aside for lack of a profile, waits
     for a decision of its own. So does the DPoP key's place: ADR-0260's measurement 10 records whether osmatesd makes a
     Secure Enclave key with its profile and without one.
+- Point 8 is amended by [ADR-0263](0263-the-remote-apis-server.md) on 2026-12-23: `osmates-remoted` links
+  swift-openapi-runtime and swift-http-types in every build, so of the three only swift-openapi-urlsession is
+  `officialAppOnly`.

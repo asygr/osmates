@@ -12,6 +12,8 @@ extension IntegrationTests {
         static let helperDomain = "com.osmates.OSMates.Remote"
         static let testIdentity = "OSMates device (integration)"
         static let testName = "OSMates integration"
+        // A Debug helper serves the remote API here, beside today's listener (ADR-0263).
+        static let apiPort: UInt16 = 7341
 
         static let decoder: JSONDecoder = {
             let decoder = PublishedJSON.decoder()
@@ -111,13 +113,14 @@ extension IntegrationTests {
         }
 
         // Restore the helper's prior test defaults to preserve any existing identity.
-        static let outgoingKeys = [
+        static let testDefaults = [
             ("OSMATES_REMOTE_TEST_OUTGOING_IDENTITY", testIdentity), ("OSMATES_REMOTE_TEST_OUTGOING_NAME", testName),
+            ("OSMATES_REMOTE_TEST_API_PORT", "\(apiPort)"),
         ]
 
-        static func outgoingDefaults() -> [String: String] {
+        static func currentDefaults() -> [String: String] {
             var found: [String: String] = [:]
-            for (key, _) in outgoingKeys {
+            for (key, _) in testDefaults {
                 if let value = try? IntegrationEnvironment.run(
                     URL(filePath: "/usr/bin/defaults"), ["read", helperDomain, key])
                 {
@@ -132,9 +135,9 @@ extension IntegrationTests {
             let before = try status(environment)
             try #require(!before.helperRunning, "osmates-remoted runs, so it would not read the test identity")
             try #require(!before.settings.network && before.pairedMacs == 0 && before.reachedMacs == 0)
-            let prior = Self.outgoingDefaults()
+            let prior = Self.currentDefaults()
             do {
-                for (key, value) in Self.outgoingKeys {
+                for (key, value) in Self.testDefaults {
                     try Self.writeDefault(key, value)
                 }
                 try environment.run(environment.cli, "remote", "set", "network", "on")
@@ -163,11 +166,11 @@ extension IntegrationTests {
                 Thread.sleep(forTimeInterval: 0.5)
             }
             #expect((try? status(environment).helperRunning) == false, "osmates-remoted ends with nothing on")
-            for (key, _) in Self.outgoingKeys {
+            for (key, _) in Self.testDefaults {
                 do {
                     if let value = prior[key] {
                         try Self.writeDefault(key, value)
-                    } else if Self.outgoingDefaults()[key] != nil {
+                    } else if Self.currentDefaults()[key] != nil {
                         try Self.defaults("delete", Self.helperDomain, key)
                     }
                 } catch {
@@ -337,42 +340,92 @@ extension IntegrationTests {
 
             """
 
-        static let handshake =
+        static let attemptSource =
             helloSource + """
-                for address in sys.argv[1:]:
+                def attempt(address, port, limit):
                     try:
-                        connection = socket.create_connection((address, 7331), timeout=5)
+                        connection = socket.create_connection((address, port), timeout=limit)
                     except ConnectionRefusedError:
-                        print("REFUSED", address)
-                        continue
+                        return "REFUSED"
                     except socket.timeout:
-                        print("TIMEOUT", address)
-                        continue
+                        return "TIMEOUT"
                     except socket.gaierror as error:
-                        print("UNRESOLVED", address, error)
-                        continue
+                        return "UNRESOLVED " + str(error)
                     except OSError as error:
-                        print("UNREACHABLE", address, errno.errorcode.get(error.errno, error.errno))
-                        continue
-                    try:
-                        connection.sendall(hello())
-                        connection.settimeout(5)
-                        data = connection.recv(5)
-                        kind = "CLOSED" if data == b"" else "SERVERHELLO" if data[:1] == b"\\x16" else "BYTES"
-                        print(kind, address, data.hex())
-                    except socket.timeout:
-                        print("SILENT", address)
-                    except (ConnectionResetError, BrokenPipeError):
-                        print("CLOSED", address, "reset")
-                    except OSError as error:
-                        print("UNREACHABLE", address, errno.errorcode.get(error.errno, error.errno))
+                        return "UNREACHABLE " + errno.errorcode.get(error.errno, str(error.errno))
+                    with connection:
+                        try:
+                            connection.sendall(hello())
+                            connection.settimeout(limit)
+                            data = connection.recv(5)
+                            kind = "CLOSED" if data == b"" else "SERVERHELLO" if data[:1] == b"\\x16" else "BYTES"
+                            return (kind + " " + data.hex()).strip()
+                        except socket.timeout:
+                            return "SILENT"
+                        except (ConnectionResetError, BrokenPipeError):
+                            return "CLOSED reset"
+                        except OSError as error:
+                            return "UNREACHABLE " + errno.errorcode.get(error.errno, str(error.errno))
+
                 """
+
+        static let handshake =
+            attemptSource + """
+                port = int(sys.argv[1])
+                for address in sys.argv[2:]:
+                    print(attempt(address, port, 5), address)
+                """
+
+        // From early in the boot, each default gateway as soon as the guest has it. A line has the seconds since the
+        // boot, the port, the address and what came.
+        static let handshakesFromTheBoot =
+            attemptSource + """
+                import subprocess, time
+                def gateways():
+                    for family in ["-4", "-6"]:
+                        found = subprocess.run(["ip", family, "route", "show", "default"], capture_output=True, text=True)
+                        for line in found.stdout.splitlines():
+                            words = line.split()
+                            if "via" in words and "dev" in words:
+                                gateway = words[words.index("via") + 1]
+                                yield gateway + "%" + words[words.index("dev") + 1] if family == "-6" else gateway
+                with open(sys.argv[1], "w", buffering=1) as log:
+                    end = time.monotonic() + 60
+                    while time.monotonic() < end:
+                        for address in dict.fromkeys(gateways()):
+                            for port in sys.argv[2:]:
+                                began = time.clock_gettime(time.CLOCK_BOOTTIME)
+                                print("%.2f" % began, port, address, attempt(address, int(port), 2), file=log)
+                        time.sleep(0.1)
+                    print("DONE", file=log)
+                """
+
+        static let bootProbe = "/usr/local/sbin/osmates-boot-probe"
+        static let bootLog = "/var/log/osmates-boot-probe.log"
+
+        static var bootUnit: String {
+            """
+            [Unit]
+            DefaultDependencies=no
+            RequiresMountsFor=/usr /var/log
+            After=local-fs.target
+            Conflicts=shutdown.target
+            Before=shutdown.target
+
+            [Service]
+            ExecStart=/usr/bin/python3 \(bootProbe) \(bootLog) 7331 \(apiPort)
+
+            [Install]
+            WantedBy=sysinit.target
+
+            """
+        }
 
         // XNU routes a guest's IPv6 traffic to ::1 without loopback filtering; the link-local control must answer first.
         static let loopbackOverTheInterface =
             RawTCPProbe.source + """
                 import os, random, select, socket, struct, subprocess, sys, time
-                interface, gateway = sys.argv[1], sys.argv[2]
+                interface, gateway, port = sys.argv[1], sys.argv[2], int(sys.argv[4])
                 def run(*command):
                     return subprocess.run(command, capture_output=True, text=True)
                 run("ping", "-6", "-c", "1", "-W", "2", gateway + "%" + interface)
@@ -414,7 +467,7 @@ extension IntegrationTests {
                         if frame[12:14] != b"\\x86\\xdd" or frame[20] != 6 or frame[22:38] != dst:
                             continue
                         tcp = frame[54:]
-                        if struct.unpack("!H", tcp[0:2])[0] != 7331 or struct.unpack("!H", tcp[2:4])[0] != sport:
+                        if struct.unpack("!H", tcp[0:2])[0] != port or struct.unpack("!H", tcp[2:4])[0] != sport:
                             continue
                         seq, ack = struct.unpack("!II", tcp[4:12])
                         offset = (tcp[12] >> 4) * 4
@@ -466,12 +519,7 @@ extension IntegrationTests {
             // osmates-remoted needs TLS 1.3, which the Mac's LibreSSL python3 lacks: the guest's OpenSSL writes the hello.
             let hello = try environment.guestOutput(
                 name, ["python3", "-c", Self.helloSource + "print(hello().hex())\n"])
-            for address in ["127.0.0.1", "::1"] {
-                let client = try LoopbackClient(address, port: 7331, timeout: 5)
-                try client.send(Self.bytes(hex: hello))
-                let answer = try client.receive(upTo: 5)
-                #expect(answer?.first == 0x16, "\(address) gets the ServerHello: \(answer.map { Array($0) } ?? [])")
-            }
+            try answersOnTheMac(hello)
             let gateway = try environment.guestOutput(
                 name, "sh", "-c", "ip route show default | awk '{print $3; exit}'"
             ).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -501,8 +549,84 @@ extension IntegrationTests {
             try #require(!bridge6.isEmpty, "IPv6 coverage unmet: the bridge of \(gateway) has no IPv6 address")
             addresses += bridge6
             try #require(addresses.count >= 4, "the gateway, its IPv6, the LAN and the bridge's IPv6: \(addresses)")
-            let seen = try environment.guestOutput(name, ["python3", "-c", Self.handshake] + addresses)
-            print(seen)
+            for port in [7331, Self.apiPort] {
+                try probeFromGuest(
+                    environment, name, port: port, addresses: addresses, interface: interface, gateway6: gateway6,
+                    hello: hello)
+            }
+            try await probeFromTheBoot(environment, name, gateway: gateway, hello: hello)
+        }
+
+        // The listeners are up, so what a guest gets says who it is.
+        func answersOnTheMac(_ hello: String) throws {
+            for port in [7331, Self.apiPort] {
+                for address in ["127.0.0.1", "::1"] {
+                    let client = try LoopbackClient(address, port: port, timeout: 5)
+                    try client.send(Self.bytes(hex: hello))
+                    let answer = try client.receive(upTo: 5)
+                    #expect(
+                        answer?.first == 0x16,
+                        "\(address) port \(port) gets the ServerHello: \(answer.map { Array($0) } ?? [])")
+                }
+            }
+        }
+
+        // The machine's network ends with it and is made again while both listeners are up: the guest tries them from
+        // the first address it gets.
+        func probeFromTheBoot(
+            _ environment: IntegrationEnvironment, _ name: String, gateway: String, hello: String
+        ) async throws {
+            for (path, text) in [
+                (Self.bootProbe, Self.handshakesFromTheBoot),
+                ("/etc/systemd/system/osmates-boot-probe.service", Self.bootUnit),
+            ] {
+                _ = try environment.guestOutput(
+                    name, ["python3", "-c", "import sys; open(sys.argv[1], 'w').write(sys.argv[2])", path, text])
+            }
+            _ = try environment.guestOutput(name, ["systemctl", "enable", "osmates-boot-probe.service"])
+            let first = try environment.guestOutput(name, "cat", "/proc/sys/kernel/random/boot_id")
+            try environment.run(environment.cli, "vm", "stop", name)
+            let isGone = try await environment.eventually(timeout: .seconds(30)) {
+                try !IntegrationEnvironment.run(URL(filePath: "/sbin/ifconfig"), []).contains("inet \(gateway) ")
+            }
+            try #require(isGone, "another machine holds the network of \(gateway), so none is made anew")
+            try answersOnTheMac(hello)
+
+            try environment.run(environment.cli, "vm", "start", name, "--wait", "agent")
+            #expect(try environment.guestOutput(name, "cat", "/proc/sys/kernel/random/boot_id") != first)
+            let isDone = try await environment.eventually(timeout: .seconds(150)) {
+                try environment.guestOutput(name, "tail", "-n", "1", Self.bootLog) == "DONE"
+            }
+            let log = try environment.guestOutput(name, "cat", Self.bootLog)
+            Attachment.record(Data(log.utf8), named: "pairing-probe-boot.txt")
+            try #require(isDone, "the probe from the boot ended: \(log.suffix(500))")
+            try answersOnTheMac(hello)
+
+            // Seconds, port, address, what came.
+            let lines = log.split(separator: "\n").dropLast().map { $0.split(separator: " ", maxSplits: 3) }
+            try #require(lines.allSatisfy { $0.count == 4 }, "\(log.prefix(500))")
+            for port in [7331, Self.apiPort] {
+                for isIPv6 in [false, true] {
+                    let tries = lines.filter { $0[1] == "\(port)" && $0[2].contains(":") == isIPv6 }
+                    let first = tries.first { $0[3].hasPrefix("CLOSED") }
+                    print("port \(port) IPv\(isIPv6 ? 6 : 4): \(tries.count) tries, first closed: \(first ?? [])")
+                    #expect(first != nil, "a try of port \(port) reached the Mac: \(tries.prefix(5))")
+                }
+            }
+            // A path that isn't up yet has no answer; one that is has a close.
+            let wrong = lines.filter { line in
+                !["CLOSED", "REFUSED", "UNREACHABLE", "TIMEOUT"].contains { line[3].hasPrefix($0) }
+            }
+            #expect(wrong.isEmpty, "\(wrong.prefix(5))")
+        }
+
+        func probeFromGuest(
+            _ environment: IntegrationEnvironment, _ name: String, port: UInt16, addresses: [String],
+            interface: String, gateway6: String, hello: String
+        ) throws {
+            let seen = try environment.guestOutput(
+                name, ["python3", "-c", Self.handshake, "\(port)"] + addresses)
+            print("port \(port)\n\(seen)")
             let lines = seen.split(separator: "\n")
             #expect(lines.count == addresses.count, "\(seen)")
             for line in lines {
@@ -512,15 +636,15 @@ extension IntegrationTests {
             let raw: String
             do {
                 let result = try environment.exec(
-                    name, ["python3", "-c", Self.loopbackOverTheInterface, interface, gateway6, hello])
+                    name, ["python3", "-c", Self.loopbackOverTheInterface, interface, gateway6, hello, "\(port)"])
                 raw = String(decoding: result.standardOutput, as: UTF8.self)
-                Attachment.record(result.standardOutput, named: "pairing-probe.txt")
-                Attachment.record(result.standardError, named: "pairing-probe-stderr.txt")
+                Attachment.record(result.standardOutput, named: "pairing-probe-\(port).txt")
+                Attachment.record(result.standardError, named: "pairing-probe-stderr-\(port).txt")
                 try #require(
                     result.exitCode == 0,
                     "The raw probe failed: \(String(decoding: result.standardError, as: UTF8.self))")
             } catch {
-                Attachment.record(String(describing: error), named: "pairing-probe-error.txt")
+                Attachment.record(String(describing: error), named: "pairing-probe-error-\(port).txt")
                 throw error
             }
             print(raw)

@@ -74,6 +74,31 @@ import Testing
         #expect(outcome.status == 0, "\(outcome.error)")
     }
 
+    @Test(arguments: others) func refusesHummingbirdOutsideTheHelper(_ program: String) throws {
+        let folder = try Self.app(nio: [Self.helper], extra: [program: " $s15HummingbirdCore12HTTP1ChannelV"])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let outcome = try Self.check(folder)
+        #expect(outcome.status == 1 && outcome.error.contains("links Hummingbird"), "\(outcome.error)")
+    }
+
+    // ADR-0263.
+    @Test(arguments: [
+        "6NIOSSL", "8NIOHTTP2", "15AsyncHTTPClient", "12ConfigReader", "10Algorithms", "10RealModule",
+    ]) func refusesAPackageWithoutAComponent(_ marker: String) throws {
+        let folder = try Self.app(nio: [Self.helper], extra: [Self.helper: " $s\(marker)"])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let outcome = try Self.check(folder)
+        #expect(outcome.status == 1 && outcome.error.contains("no component"), "\(outcome.error)")
+    }
+
+    @Test func acceptsAsyncAlgorithmsInTheHelper() throws {
+        let folder = try Self.app(
+            nio: [Self.helper], extra: [Self.helper: " $s15AsyncAlgorithms $s16ServiceLifecycle5AsyncV0C10AlgorithmsE"])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let outcome = try Self.check(folder)
+        #expect(outcome.status == 0, "\(outcome.error)")
+    }
+
     @Test(arguments: [helper, others[0]])
     func refusesTheDebugTestDefaultsInARelease(_ program: String) throws {
         let folder = try Self.app(nio: [Self.helper], extra: [program: " OSMATES_REMOTE_TEST_OUTGOING_IDENTITY"])

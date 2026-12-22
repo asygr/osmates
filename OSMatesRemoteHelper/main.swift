@@ -105,7 +105,23 @@ let network = RemoteHelper.Network(
         let host = DeviceHost(
             name: macName, spki: identity.spki, service: daemon, requests: daemon, sessions: deviceSessions,
             trust: trust, activity: { activity.clientActed() }, views: daemon, viewChannel: { ViewSocket($0) })
-        return try await DeviceListener(security: .tls(identity), host: host, advertises: true, state: state)
+        let listener = try await DeviceListener(security: .tls(identity), host: host, advertises: true, state: state)
+        #if DEBUG
+            // The remote API's listener beside it, until it takes its place: a Debug build serves it on the port of
+            // `defaults write com.osmates.OSMates.Remote OSMATES_REMOTE_TEST_API_PORT -int <port>` (ADR-0263).
+            if let port = UInt16(exactly: UserDefaults.standard.integer(forKey: "OSMATES_REMOTE_TEST_API_PORT")),
+                port != 0
+            {
+                do {
+                    return ListenerPair(
+                        listener, try await RemoteAPIListener(port: port, identity: identity, state: state))
+                } catch {
+                    let reason = String(describing: error)
+                    logger.error("The remote API can't listen on port \(port): \(reason, privacy: .public)")
+                }
+            }
+        #endif
+        return listener
     },
     dial: { dial, thisMac, answering in
         let identity: DeviceIdentity

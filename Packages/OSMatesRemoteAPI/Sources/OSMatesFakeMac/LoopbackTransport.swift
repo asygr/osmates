@@ -1,5 +1,6 @@
 import Foundation
 import HTTPTypes
+import OSMatesRemoteProtocol
 import OpenAPIRuntime
 import Synchronization
 

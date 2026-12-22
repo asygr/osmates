@@ -217,18 +217,42 @@ public struct RemoteDeviceBook: Codable, Hashable, Sendable {
     // This Mac's device certificate's, as osmates-remoted reported it.
     public var thisMac: DeviceFingerprint?
     public var paired: [PairedMac]
+    // The keys of the last devices removed, oldest first, which are still told that they were.
+    public private(set) var removed: [DeviceFingerprint]
     public var reached: [RemoteMac]
     // The browsers' passkeys at this Mac's tailnet name, each a device (ADR-0174).
     public var passkeys: [Passkey]
 
     public init(
-        thisMac: DeviceFingerprint? = nil, paired: [PairedMac] = [], reached: [RemoteMac] = [],
-        passkeys: [Passkey] = []
+        thisMac: DeviceFingerprint? = nil, paired: [PairedMac] = [], removed: [DeviceFingerprint] = [],
+        reached: [RemoteMac] = [], passkeys: [Passkey] = []
     ) {
         self.thisMac = thisMac
         self.paired = paired
+        self.removed = removed
         self.reached = reached
         self.passkeys = passkeys
+    }
+
+    public static let removedKept = 256
+
+    public mutating func remove(_ mac: PairedMac) {
+        paired.removeAll { $0.id == mac.id }
+        removed.removeAll { $0 == mac.fingerprint }
+        removed = (removed + [mac.fingerprint]).suffix(Self.removedKept)
+    }
+
+    // A key the book has keeps its id, with the name it gives now.
+    public mutating func pair(_ mac: PairedMac) -> PairedMac {
+        var mac = mac
+        removed.removeAll { $0 == mac.fingerprint }
+        if let index = paired.firstIndex(where: { $0.fingerprint == mac.fingerprint }) {
+            mac.id = paired[index].id
+            paired[index] = mac
+        } else {
+            paired.append(mac)
+        }
+        return mac
     }
 
     // By id or name: ids are unique, and a name two lists hold needs its id.
@@ -258,6 +282,18 @@ public struct RemoteDeviceBook: Codable, Hashable, Sendable {
 
     public var listing: RemoteDevices {
         RemoteDevices(thisMac: thisMac, paired: paired, reached: reached, passkeys: passkeys.map(\.listing))
+    }
+}
+
+extension RemoteDeviceBook {
+    // `removed` is missing from what 0.8 and earlier wrote.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        thisMac = try container.decodeIfPresent(DeviceFingerprint.self, forKey: .thisMac)
+        paired = try container.decode([PairedMac].self, forKey: .paired)
+        removed = try container.decodeIfPresent([DeviceFingerprint].self, forKey: .removed) ?? []
+        reached = try container.decode([RemoteMac].self, forKey: .reached)
+        passkeys = try container.decode([Passkey].self, forKey: .passkeys)
     }
 }
 
