@@ -27,6 +27,7 @@ struct ActivityTableTimingTests {
             var busy: Double
             var blocked: Double
             var uninterruptible: Double
+            var queued: Double
             var starvedBefore: Double
             var sampledAfter: Double
         }
@@ -36,6 +37,10 @@ struct ActivityTableTimingTests {
             var busy: Double
             var blocked: Double
             var uninterruptible: Double
+            // Summed over the process's threads, not the main thread's alone.
+            var queued: Double
+            // Blocked time in WindowServer's replies, which own leaves out.
+            var excused: Double
             var own: Double
             var pings: Int
             var sampledEvery: Double
@@ -46,6 +51,9 @@ struct ActivityTableTimingTests {
         private struct Stack {
             var at: Double
             var frames: [UInt]
+            // The wait it was read in, from its first sample to its last with no CPU time between them.
+            var since: Double
+            var until: Double
         }
 
         struct Sample {
@@ -60,6 +68,7 @@ struct ActivityTableTimingTests {
             var sample: Sample
             var blocked: UInt64
             var uninterruptible: UInt64
+            var queued: UInt64
         }
 
         private let pings = Mutex<[Ping]>([])
@@ -72,6 +81,8 @@ struct ActivityTableTimingTests {
         private let uninterruptible = Atomic<UInt64>(0)
         // Blocked time at the main thread's last answer: the wait under way is what came since.
         private let blockedAtAnswer = Atomic<UInt64>(0)
+        // Nanoseconds the process's threads were ready for a core and had none, read with each sample.
+        private let queued = Atomic<UInt64>(0)
         private let stacks = Mutex<[Stack]>([])
 
         // A wait this long has the main thread's frames read once, which a held step names.
@@ -98,8 +109,11 @@ struct ActivityTableTimingTests {
                 defer { frames.deallocate() }
                 var stackedAfter = -1
                 var stacked = 0
+                var waitSince = last.at
+                var waitStack: Int?
                 while running.load(ordering: .relaxed) {
                     var sample = Self.sample(of: main)
+                    queued.store(Self.processQueued(), ordering: .relaxed)
                     // Coalesced timers wake a polling main thread with the probe: 200 µs later it waits again.
                     if !sample.isWaiting {
                         usleep(200)
@@ -108,10 +122,15 @@ struct ActivityTableTimingTests {
                             sample = again
                         }
                     }
+                    let ran = sample.cpu > last.cpu
+                    if sample.isWaiting, last.isWaiting, !ran {
+                        if let waitStack { stacks.withLock { $0[waitStack].until = sample.at } }
+                    } else {
+                        (waitSince, waitStack) = (sample.at, nil)
+                    }
                     // A ping waiting since `last` keeps the main thread from its run loop's idle wait.
                     if sent >= 0, answered.load(ordering: .relaxed) < sent {
                         let gap = UInt64(max(0, (sample.at - last.at) - (sample.cpu - last.cpu)) * 1e9)
-                        let ran = sample.cpu > last.cpu
                         // A wait at one sample it ran past without answering, as a poll's, counts as a wait at both.
                         if last.isWaiting && (sample.isWaiting || ran) || sample.isWaiting && ran {
                             blocked.add(gap, ordering: .relaxed)
@@ -131,8 +150,12 @@ struct ActivityTableTimingTests {
                             stackedAfter = after
                             stacked += 1
                             let count = Self.read(main, within: stack, into: frames)
-                            let read = Stack(at: sample.at, frames: Array(frames.prefix(count)))
-                            stacks.withLock { $0.append(read) }
+                            let read = Stack(
+                                at: sample.at, frames: Array(frames.prefix(count)), since: waitSince, until: sample.at)
+                            waitStack = stacks.withLock {
+                                $0.append(read)
+                                return $0.count - 1
+                            }
                         }
                     }
                     let sampledAfter = sample.at - last.at
@@ -141,12 +164,14 @@ struct ActivityTableTimingTests {
                     let index = sent
                     let asked = Mark(
                         sample: sample, blocked: blocked.load(ordering: .relaxed),
-                        uninterruptible: uninterruptible.load(ordering: .relaxed))
+                        uninterruptible: uninterruptible.load(ordering: .relaxed),
+                        queued: queued.load(ordering: .relaxed))
                     let starvedBefore = Double(starved) / 1e9
                     DispatchQueue.main.async {
                         let answer = Mark(
                             sample: Self.sample(of: main), blocked: self.blocked.load(ordering: .relaxed),
-                            uninterruptible: self.uninterruptible.load(ordering: .relaxed))
+                            uninterruptible: self.uninterruptible.load(ordering: .relaxed),
+                            queued: self.queued.load(ordering: .relaxed))
                         self.answered.store(index, ordering: .relaxed)
                         self.blockedAtAnswer.store(answer.blocked, ordering: .relaxed)
                         let from = self.lastAnswer.withLock { previous in
@@ -158,6 +183,7 @@ struct ActivityTableTimingTests {
                             busy: answer.sample.cpu - from.sample.cpu,
                             blocked: Double(answer.blocked - from.blocked) / 1e9,
                             uninterruptible: Double(answer.uninterruptible - from.uninterruptible) / 1e9,
+                            queued: max(0, Double(answer.queued) - Double(from.queued)) / 1e9,
                             starvedBefore: starvedBefore, sampledAfter: sampledAfter)
                         self.pings.withLock { $0.append(ping) }
                     }
@@ -172,32 +198,40 @@ struct ActivityTableTimingTests {
             running.store(false, ordering: .relaxed)
         }
 
-        // Late and own are infinite when no ping was answered. A wait in AppKit's menu bar update is the runner's.
+        // Late and own are infinite when no ping was answered. A wait for WindowServer's reply is the runner's.
         func held(from start: Double, to end: Double) -> Held {
-            let read = stacks.withLock { $0.filter { $0.at >= start && $0.at <= end } }
+            let within = pings.withLock { $0.filter { $0.answered >= start && $0.asked <= end } }
+            func waited(_ ping: Ping) -> ClosedRange<Double> { min(ping.waitedFrom, ping.answered)...ping.answered }
+            // Each wait the pings count keeps its stack, read after `end` when the wait outlasted it.
+            let read = stacks.withLock { $0.filter { stack in within.contains { waited($0).contains(stack.at) } } }
             let symbols = read.map { $0.frames.map(Self.symbol) }
-            let menuBarAt = zip(read, symbols).filter { Self.isMenuBarUpdate($0.1) }.map { $0.0.at }
-            return pings.withLock { pings in
-                // From each menu bar wait's stack to the main thread's next answer.
-                let menuBar = menuBarAt.map { at in at...(pings.first { $0.answered >= at }?.answered ?? .infinity) }
-                func own(_ ping: Ping) -> Double {
-                    let waited = min(ping.waitedFrom, ping.answered)...ping.answered
-                    return menuBar.contains { $0.overlaps(waited) } ? ping.busy : ping.busy + ping.blocked
-                }
-                let within = pings.filter { $0.answered >= start && $0.asked <= end }
-                return Held(
-                    late: within.map { $0.answered - $0.waitedFrom }.max() ?? .infinity,
-                    busy: within.map(\.busy).max() ?? 0, blocked: within.map(\.blocked).max() ?? 0,
-                    uninterruptible: within.map(\.uninterruptible).max() ?? 0,
-                    own: within.map(own).max() ?? .infinity, pings: within.count,
-                    sampledEvery: within.map(\.sampledAfter).max() ?? .infinity, stacks: symbols)
-            }
+            let replies = zip(read, symbols).filter { Self.isWindowServerReply($0.1) }.map { $0.0.since...$0.0.until }
+            func excused(_ ping: Ping) -> Double { Self.excused(ping.blocked, waitedIn: waited(ping), replies) }
+            return Held(
+                late: within.map { $0.answered - $0.waitedFrom }.max() ?? .infinity,
+                busy: within.map(\.busy).max() ?? 0, blocked: within.map(\.blocked).max() ?? 0,
+                uninterruptible: within.map(\.uninterruptible).max() ?? 0, queued: within.map(\.queued).max() ?? 0,
+                excused: within.map(excused).max() ?? 0,
+                own: within.map { $0.busy + $0.blocked - excused($0) }.max() ?? .infinity,
+                pings: within.count, sampledEvery: within.map(\.sampledAfter).max() ?? .infinity, stacks: symbols)
         }
 
-        // AppKit asks WindowServer for the menu bar's state when the runner's display, space or appearance changes,
-        // which the table neither causes nor waits for.
-        static func isMenuBarUpdate(_ frames: [String]) -> Bool {
-            frames.contains { $0.contains("NSMenuBarPresentationInstance") }
+        // The kernel's mach_msg frames over SkyLight's: AppKit and SwiftUI asking WindowServer, which a loaded runner
+        // answers late, for the display's space or appearance.
+        static func isWindowServerReply(_ frames: [String]) -> Bool {
+            let kernel = frames.prefix { $0.hasPrefix("libsystem_kernel.dylib ") }
+            return kernel.contains { $0.hasPrefix("libsystem_kernel.dylib mach_msg") }
+                && frames.dropFirst(kernel.count).first?.hasPrefix("SkyLight ") == true
+        }
+
+        // Only the replies' own waits, so many short calls, of which a stack shows one at most, still count.
+        static func excused(
+            _ blocked: Double, waitedIn waited: ClosedRange<Double>, _ replies: [ClosedRange<Double>]
+        ) -> Double {
+            let overlaps = replies.map {
+                max(0, min($0.upperBound, waited.upperBound) - max($0.lowerBound, waited.lowerBound))
+            }
+            return min(blocked, overlaps.reduce(0, +))
         }
 
         // How long the main thread waited for a core between two times, once both are drained.
@@ -284,6 +318,21 @@ struct ActivityTableTimingTests {
             return "\(image) \(String(cString: name)) + \(address - UInt(bitPattern: start))"
         }
 
+        // The process's runnable time includes its threads' time on a core, in Mach time units as its CPU time is.
+        private static func processQueued() -> UInt64 {
+            var info = rusage_info_v4()
+            let result = withUnsafeMutablePointer(to: &info) {
+                $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
+                    proc_pid_rusage(getpid(), RUSAGE_INFO_V4, $0)
+                }
+            }
+            var timebase = mach_timebase_info_data_t()
+            guard result == 0, mach_timebase_info(&timebase) == KERN_SUCCESS else { return 0 }
+            let ran = info.ri_user_time + info.ri_system_time
+            return (info.ri_runnable_time - min(ran, info.ri_runnable_time)) * UInt64(timebase.numer)
+                / UInt64(timebase.denom)
+        }
+
         private static func sample(of thread: thread_act_t) -> Sample {
             let at = now
             var info = thread_basic_info()
@@ -320,7 +369,9 @@ struct ActivityTableTimingTests {
 
     static func words(_ held: MainThreadProbe.Held) -> String {
         "main thread held at most \(ms(held.own)) (busy \(ms(held.busy)), blocked \(ms(held.blocked)), "
-            + "uninterruptible \(ms(held.uninterruptible))), late at most \(ms(held.late)), \(held.pings) pings, "
+            + "uninterruptible \(ms(held.uninterruptible)), WindowServer's \(ms(held.excused))), "
+            + "process-wide waiting for a core at most \(ms(held.queued)), "
+            + "late at most \(ms(held.late)), \(held.pings) pings, "
             + "sampled every \(ms(held.sampledEvery)) at most, " + load + stacks(held)
     }
 
@@ -745,8 +796,9 @@ struct ActivityTableTimingTests {
         report.append(
             "the library window's sidebar symbol, empty state and search field, the process's first: busy "
                 + "\(Self.ms(firsts.busy)), "
-                + "blocked \(Self.ms(firsts.blocked)), uninterruptible \(Self.ms(firsts.uninterruptible)), late "
-                + "\(Self.ms(firsts.late)), \(Self.load)")
+                + "blocked \(Self.ms(firsts.blocked)), uninterruptible \(Self.ms(firsts.uninterruptible)), "
+                + "process-wide waiting for a core \(Self.ms(firsts.queued)), late \(Self.ms(firsts.late)), "
+                + Self.load)
 
         // The process's first build of these views pages in their code, which a loaded runner's disk answers late.
         let warming = activity()
@@ -779,7 +831,8 @@ struct ActivityTableTimingTests {
         report.append(
             "Activity and Other Machine… opened once over a model of their own, the process's first: busy "
                 + "\(Self.ms(first.busy)), blocked \(Self.ms(first.blocked)), uninterruptible "
-                + "\(Self.ms(first.uninterruptible)), late \(Self.ms(first.late)), \(Self.load)")
+                + "\(Self.ms(first.uninterruptible)), process-wide waiting for a core \(Self.ms(first.queued)), late "
+                + "\(Self.ms(first.late)), \(Self.load)")
 
         func update() {
             draw(measured)
@@ -960,34 +1013,41 @@ struct ActivityTableTimingTests {
         let probe = MainThreadProbe()
         defer { probe.stop() }
         let lock = NSLock()
-        // Each way, with a frame its wait shows.
-        let ways: [(String, String?, () -> Void)] = [
+        let release = DispatchSemaphore(value: 0)
+        // Locked before any window, so the probe's one stack per ping shows the lock's wait, not the thread's start.
+        func lockOnAnotherThread() {
+            let holding = DispatchSemaphore(value: 0)
+            Thread {
+                lock.lock()
+                holding.signal()
+                release.wait()
+                usleep(300_000)
+                lock.unlock()
+            }
+            .start()
+            holding.wait()
+        }
+        lockOnAnotherThread()
+        // Each way, with a frame its wait shows and whether its many wake-ups wait for a core on a loaded runner.
+        let ways: [(String, String?, Bool, () -> Void)] = [
             (
-                "computing", nil,
+                "computing", nil, false,
                 {
                     let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
                     while clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) < start + 300_000_000 {}
                 }
             ),
-            ("one sleep", "__semwait_signal", { usleep(300_000) }),
+            ("one sleep", "__semwait_signal", false, { usleep(300_000) }),
             (
-                "a lock another thread holds", "pthread_mutex",
+                "a lock another thread holds", "pthread_mutex", false,
                 {
-                    let holding = DispatchSemaphore(value: 0)
-                    Thread {
-                        lock.lock()
-                        holding.signal()
-                        usleep(300_000)
-                        lock.unlock()
-                    }
-                    .start()
-                    holding.wait()
+                    release.signal()
                     lock.lock()
                     lock.unlock()
                 }
             ),
             (
-                "a 1 ms polling sleep", nil,
+                "a 1 ms polling sleep", nil, true,
                 {
                     let end = MainThreadProbe.now + 0.3
                     while MainThreadProbe.now < end {
@@ -997,34 +1057,107 @@ struct ActivityTableTimingTests {
             ),
         ]
         var report: [String] = []
-        func read(_ name: String, from start: Double, to end: Double) async throws -> MainThreadProbe.Held {
+        func read(
+            _ name: String, from start: Double, to end: Double
+        ) async throws -> (held: MainThreadProbe.Held, starved: Double) {
             try await probe.drain(after: end)
             let held = probe.held(from: start, to: end)
+            let starved = probe.starved(from: start, to: end)
             report.append(
                 "\(name): read as \(Self.ms(held.own)) (busy \(Self.ms(held.busy)), blocked \(Self.ms(held.blocked)), "
-                    + "uninterruptible \(Self.ms(held.uninterruptible))), late at most \(Self.ms(held.late)), "
+                    + "uninterruptible \(Self.ms(held.uninterruptible)), WindowServer's \(Self.ms(held.excused))), "
+                    + "waiting for a core \(Self.ms(starved)), process-wide \(Self.ms(held.queued)), "
+                    + "late at most \(Self.ms(held.late)), "
                     + "\(held.pings) pings, sampled every \(Self.ms(held.sampledEvery)) at most, \(Self.load)"
                     + Self.stacks(held))
-            return held
+            return (held, starved)
         }
-        for (name, frame, hold) in ways {
+        for (name, frame, wakes, hold) in ways {
             try await Task.sleep(for: .milliseconds(50))
             let start = MainThreadProbe.now
             hold()
-            let held = try await read(name, from: start, to: MainThreadProbe.now)
-            #expect(held.own >= 0.25, "\(name) read as \(Self.ms(held.own)), \(Self.words(held))")
+            let (held, starved) = try await read(name, from: start, to: MainThreadProbe.now)
+            #expect(
+                held.own + (wakes ? starved : 0) >= 0.25,
+                "\(name) read as \(Self.ms(held.own)), waiting for a core \(Self.ms(starved)), \(Self.words(held))")
             if let frame {
                 #expect(
                     held.stacks.contains { $0.contains { $0.contains(frame) } },
                     "\(name): no stack shows \(frame)\(Self.stacks(held))")
             }
         }
+        // Pings asked while it computes sit through the sleep after the window's end, as a step's last ones can.
+        try await Task.sleep(for: .milliseconds(50))
+        let windowStart = MainThreadProbe.now
+        let computed = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+        while clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) < computed + 20_000_000 {}
+        let windowEnd = MainThreadProbe.now
+        usleep(300_000)
+        let (outlasting, _) = try await read("one sleep past the window's end", from: windowStart, to: windowEnd)
+        #expect(outlasting.own >= 0.25, "a sleep past the end read as \(Self.ms(outlasting.own))")
+        #expect(
+            outlasting.stacks.contains { $0.contains { $0.contains("__semwait_signal") } },
+            "a sleep past the end: no stack shows __semwait_signal\(Self.stacks(outlasting))")
         #expect(probe.isTimeConstrained, "the sampling thread runs without its time constraint")
         let start = MainThreadProbe.now
         try await Task.sleep(for: .milliseconds(300))
-        let idle = try await read("idle", from: start, to: MainThreadProbe.now)
+        let (idle, _) = try await read("idle", from: start, to: MainThreadProbe.now)
         #expect(idle.own < Self.stall, "idle read as \(Self.ms(idle.own)), \(Self.words(idle))")
         write(report, as: "probe")
+    }
+}
+
+// The timing probe's rule for WindowServer's replies, on frames as it names them, which runs without the timing suite.
+struct MainThreadProbeRuleTests {
+    typealias Probe = ActivityTableTimingTests.MainThreadProbe
+
+    static let kernel = [
+        "libsystem_kernel.dylib mach_msg2_trap + 8", "libsystem_kernel.dylib mach_msg2_internal + 76",
+        "libsystem_kernel.dylib mach_msg_overwrite + 480", "libsystem_kernel.dylib mach_msg + 24",
+    ]
+
+    @Test func takesOnlySkyLightsMachMessagesAsWindowServersReplies() {
+        #expect(
+            Probe.isWindowServerReply(
+                Self.kernel + [
+                    "SkyLight _ZL32get_current_display_system_statev + 264", "SkyLight SLSGetDisplaysWithUUID + 104",
+                    "AppKit __swift_memcpy34_4 + 29392",
+                ]))
+        #expect(
+            Probe.isWindowServerReply(
+                Self.kernel + [
+                    "SkyLight SLSGetAppearanceThemeLegacy + 132",
+                    "AppKit +[NSMenuBarPresentationInstance _isDarkModeEnabled] + 16",
+                ]))
+        #expect(
+            !Probe.isWindowServerReply([
+                "libsystem_kernel.dylib __semwait_signal + 8", "libsystem_c.dylib nanosleep + 220",
+                "libsystem_c.dylib usleep + 68",
+            ]))
+        #expect(
+            !Probe.isWindowServerReply([
+                "libsystem_kernel.dylib __psynch_cvwait + 8", "libsystem_pthread.dylib _pthread_cond_wait + 984",
+                "SkyLight SLSGetAppearanceThemeLegacy + 132",
+            ]))
+        #expect(
+            !Probe.isWindowServerReply(
+                Self.kernel + [
+                    "libdispatch.dylib _dispatch_mach_send_and_wait_for_reply + 548",
+                    "libdispatch.dylib dispatch_mach_send_with_result_and_wait_for_reply + 60",
+                    "SkyLight SLSGetAppearanceThemeLegacy + 132",
+                ]))
+        #expect(!Probe.isWindowServerReply(Self.kernel))
+        #expect(!Probe.isWindowServerReply([]))
+    }
+
+    @Test func leavesOutOnlyTheTimeInARepliesOwnWait() {
+        // One reply over most of a 278 ms wait, as on a loaded runner.
+        #expect(abs(Probe.excused(0.278, waitedIn: 10...10.346, [10.04...10.31]) - 0.27) < 1e-9)
+        // Sixty 5 ms calls, one of them on a stack.
+        #expect(abs(Probe.excused(0.3, waitedIn: 10...10.4, [10.1...10.105]) - 0.005) < 1e-9)
+        #expect(Probe.excused(0.3, waitedIn: 10...10.4, [11...11.3]) == 0)
+        #expect(Probe.excused(0.1, waitedIn: 10...10.5, [10...10.5]) == 0.1)
+        #expect(abs(Probe.excused(0.3, waitedIn: 10...10.4, [9.9...10.05, 10.2...10.25]) - 0.1) < 1e-9)
     }
 }
 
