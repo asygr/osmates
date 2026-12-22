@@ -241,8 +241,10 @@ date: 2026-12-17
        bucket's keys, so the guide suggests a bucket for roaming alone, as for R2. Measurement 1 checks both on S3.
      - R2's tokens scope to a bucket, not a prefix, so the guide suggests a bucket for roaming alone. Versioning stays
        off, or a lifecycle rule removes noncurrent versions.
-   - Removing a Mac starts at the provider: the app and the command line ask the person to delete that Mac's access
-     key there first, since a Mac that can still write could put a roster in the way of every change (point 7).
+   - Removing another Mac starts at the provider: the app and the command line ask the person to delete that Mac's
+     access key there first, since a Mac that can still write could put a roster in the way of every change (point 7).
+     A Mac that removes itself writes the roster with its own key, so that key goes after, and `roam devices remove`
+     asks for it in that order.
 6. **The pointer and its fencing.**
    - **The object:** a JWS (RFC 7515), `ES256`, in the Flattened JSON Serialization, signed by the Mac that wrote it.
      Its payload: `format`, the `roamingID`, `sequence` (a number that only rises), `mac` (the device ID of the
@@ -490,6 +492,11 @@ date: 2026-12-17
      - A Mac parks its machines before it removes itself: osmatesd refuses the removal while a machine's pointer names
        this Mac or a write of it is unresolved, since once out of the roster it can't park them. The roster spends
        every key epoch begun before it, so the next checkpoint of every machine starts a new one (point 15).
+     - A Mac removes itself from the command line alone, `roam devices remove` with its own device ID, which asks first.
+       Its removal writes the roster with its own access key, so that key is deleted after, not first, and then `roam
+       store remove` forgets the store. Settings > Roaming offers Remove… for the other Macs only: in the app a Mac
+       leaves a store with Remove Store… here and Remove… on another Mac of it, once the key is gone, which keeps point
+       5's order.
 8. **Moving a machine here.** `roam move-here`, on a Mac of the roster, of a parked machine.
    1. **Prefetch,** read-only and at any time, also while another Mac has the machine: the chunks of the newest
       manifest that the Mac's index lacks. The machine's Mac has nothing to fetch; a fork, whose bundle still names it,
@@ -1137,12 +1144,12 @@ date: 2026-12-17
         copy stays `parked`, a fork that read the forced move included; a fork that read nothing since is still `here`
         by its record, so it passes;
       - `roam checkpoint-at-shutdown on|off`.
-    - **Macs:** `roam devices [--store <store>] [--json]`, with the store's fingerprint,
-      `roam devices approve <id> [--store <store>] [--fingerprint <digits>]`, which asks unless given the fingerprint
-      the person read on the asking Mac, `roam devices remove <id> [--store <store>] [--yes]`,
-      which first asks that the Mac's access key be deleted at the provider, and `roam join <store> [--recovery-key]`,
-      which after `rosterReplaced` joins only with `--recovery-key` (point 7).
-      `--store` names the store when the Mac has more than one.
+    - **Macs:** `roam devices [--store <store>] [--json]`, with the store's fingerprint, `roam devices approve <id>
+      [--store <store>] [--fingerprint <digits>]`, which asks unless given the fingerprint the person read on the asking
+      Mac, `roam devices remove <id> [--store <store>] [--yes]`, which first asks that the Mac's access key be deleted
+      at the provider, or for this Mac's own that it is deleted after (point 7), and `roam join <store>
+      [--recovery-key]`, which after `rosterReplaced` joins only with `--recovery-key` (point 7). `--store` names the
+      store when the Mac has more than one.
     - **Every edition:** `osmates recovery-key create [--replace] [--store <store>]`, which needs `--replace` when the
       Mac has a recovery key of its own or osmatesd can't tell, and always with `--store`, since a store has one,
       `osmates recovery-key use --store <store> [--roster <n>]`, which seals a Mac's machines that don't roam to its
@@ -1180,11 +1187,11 @@ date: 2026-12-17
     - **Settings > Roaming:** each store with its provider, location, fingerprint and problem, and Test Store, which
       says that the store passed until the next request to one, Replace Access Key…, Replace Recovery Key… and Remove
       Store…. Its Provider row names the provider and whether it documents conditional writes, and for one that doesn't,
-      that the store passed the test (point 4). Its approved Macs with their fingerprints and Remove…; its requests to
-      join with Approve…, whose sheet shows both fingerprints to compare. A store this Mac hasn't joined has Ask to
-      Join, or this Mac's waiting request with Check Again, and Join with Recovery Key…. Add Store… shows a new store's
-      recovery key before it sends it, asks to join a store with Macs, or joins with the store's recovery key. Then
-      "Checkpoint when the machine shuts down".
+      that the store passed the test (point 4). Its approved Macs with their fingerprints, and Remove… for each but this
+      Mac (point 7); its requests to join with Approve…, whose sheet shows both fingerprints to compare. A store this
+      Mac hasn't joined has Ask to Join, or this Mac's waiting request with Check Again, and Join with Recovery Key….
+      Add Store… shows a new store's recovery key before it sends it, asks to join a store with Macs, or joins with the
+      store's recovery key. Then "Checkpoint when the machine shuts down".
     - **Recovery keys:** **Settings > General** has Create Recovery Key…, or Replace Recovery Key… once the Mac has one,
       in every edition, and names the store whose key the Mac uses. The library offers a store's key once for each
       roster, with Use Store's Key, which says in place why osmatesd refused it, Create My Own… and Not Now, which

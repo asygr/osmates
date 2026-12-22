@@ -14594,7 +14594,7 @@
                   }
                 ],
                 "commandName": "remove",
-                "discussion": "Delete the Mac's access key at the provider first: the roster stops a removed Mac's signatures, but not its requests to the store. Without --yes, it asks first.",
+                "discussion": "Delete the Mac's access key at the provider first: the roster stops a removed Mac's signatures, but not its requests to the store. This Mac removes itself with its own key, so its key goes after, and then `osmates roam store remove`. Without --yes, it asks first.",
                 "shouldDisplay": true,
                 "superCommands": [
                   "osmates",

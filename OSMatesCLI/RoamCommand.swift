@@ -388,7 +388,8 @@ extension RoamCommand.DevicesCommand {
             abstract: "Take a Mac out of the store's roster.",
             discussion: """
                 Delete the Mac's access key at the provider first: the roster stops a removed Mac's signatures, but \
-                not its requests to the store. Without --yes, it asks first.
+                not its requests to the store. This Mac removes itself with its own key, so its key goes after, and \
+                then `osmates roam store remove`. Without --yes, it asks first.
                 """)
 
         @Argument(help: "The Mac's device ID, as `osmates roam devices` lists it.")
@@ -404,12 +405,20 @@ extension RoamCommand.DevicesCommand {
             let service = makeService()
             if !yes {
                 let found = try await RoamCommand.find(device, in: store, service: service, requests: false)
+                let name = found.store.store
+                // This Mac removes itself with a write of its own key, so that key goes after.
                 try RoamCommand.ask(
-                    """
-                    Delete the access key of \(found.mac.name ?? "this Mac") at the provider first: with it, a \
-                    removed Mac still reads and deletes \(found.store.store)'s objects.
-                    Did you delete it, and remove the Mac?
-                    """)
+                    found.mac.device == found.store.thisMac
+                        ? """
+                        This Mac leaves \(name) and changes nothing in it after, and its copies of the store's \
+                        machines stay parked. Then delete its access key at the provider, and run \
+                        `osmates roam store remove \(name)`. Remove this Mac?
+                        """
+                        : """
+                        Delete the access key of \(found.mac.name ?? "that Mac") at the provider first: with it, a \
+                        removed Mac still reads and deletes \(name)'s objects.
+                        Did you delete it, and remove the Mac?
+                        """)
             }
             let reply = try await service.roaming(.removeDevice(device: device, store: store))
             guard case .rosterChanged(let change) = reply else { throw RoamCommand.unexpected(reply) }
