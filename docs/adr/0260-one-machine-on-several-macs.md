@@ -917,8 +917,12 @@ date: 2026-12-17
       snapshots' states, sealed with the old keys, don't open. A recovery key found later opens the kept one: `vm
       authorize --recovery-key` then seals each state the old keys open again with the machine's keys, and removes the
       kept protector. A start checks that the key protector opens, or that one can be made, before it takes any
-      snapshot, so a start it refuses leaves none. A roaming machine's bundle is parked there instead, and `vm
-      authorize` refuses it (point 10).
+      snapshot, so a start it refuses leaves none.
+    - **A roaming machine's bundle** is parked there instead, and `vm authorize` refuses it (point 10). `roam enable`
+      opens the machine's key protector before it records anything, so a TPM this Mac can't open refuses it and the
+      machine stays as it was. One `enabling` on a key protector this Mac can't open, which an earlier build let
+      happen, still has its own keys: `vm authorize` takes it, then `roam enable` goes on, and `roam disable` leaves
+      that key protector as it is for `vm authorize`.
     - An import from another app still brings no TPM (ADR-0117).
     - A restore counter for reverts (TCG 4.6) is not part of this decision.
 17. **Clones and templates: Copy or Replace.**
@@ -1158,7 +1162,8 @@ date: 2026-12-17
     - **Every edition:** `osmates recovery-key create [--replace] [--store <store>]`, which needs `--replace` when the
       Mac has a recovery key of its own or osmatesd can't tell, and always with `--store`, since a store has one,
       `osmates recovery-key use --store <store> [--roster <n>]`, which seals a Mac's machines that don't roam to its
-      store's key (point 15), `osmates vm authorize <machine> --recovery-key|--new-tpm`, which refuses a roaming machine, and
+      store's key (point 15), `osmates vm authorize <machine> --recovery-key|--new-tpm`, which refuses a roaming machine
+      but one `enabling` (point 16), and
       `osmates vm clone <machine> <name> --tpm copy|replace`.
     - A recovery key is read from standard input, or the terminal without echo, never from an argument.
     - The trail records the store's name, the `roamingID`, the sequence and the manifest's digest, never a secret.

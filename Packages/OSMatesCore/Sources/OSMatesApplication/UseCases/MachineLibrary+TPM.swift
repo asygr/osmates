@@ -62,14 +62,16 @@ extension MachineLibrary {
     // Mac to its key protector, whose key must open the state it seals, or opens the one a new TPM replaced, whose
     // snapshots' states are sealed again with the current key. A new TPM keeps a key this Mac opens and makes another
     // where it can't, keeping the old protector for the recovery key; the machine's state and saved memory go.
-    public func authorize(_ machine: MachineConfiguration, with authorization: TPMAuthorization, recoveryKey: Data?)
-        async throws
-    {
+    public func authorize(
+        _ machine: MachineConfiguration, with authorization: TPMAuthorization, recoveryKey: Data?,
+        enableStopped: Bool = false
+    ) async throws {
         guard machine.hasTPM, machine.templateSince == nil else {
             throw ServiceError.invalidInput("\(machine.name) has no TPM.")
         }
-        // A roaming machine's keys come from its store, sealed to its Mac at each move (ADR-0260 points 10 and 16).
-        if let roaming = machine.roaming {
+        // A roaming machine's keys come from its store, sealed to its Mac at each move; one whose enable stopped here
+        // still has its own (ADR-0260 points 10 and 16).
+        if let roaming = machine.roaming, !enableStopped {
             guard roaming.mac == (try deviceKeys().deviceID.hexText) else {
                 throw ServiceError.roaming(.parked(machine: machine.name))
             }

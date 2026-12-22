@@ -516,6 +516,81 @@ import Testing
         #expect(try await a.machine("other").roaming?.mac == (try a.mac.me))
     }
 
+    // The machine's key protector and TPM state as another Mac left them, sealed to that Mac and to a recovery key this
+    // Mac doesn't keep, whose secret comes back.
+    func fromElsewhere(_ name: String, on place: Place) async throws -> Data {
+        let machine = try await place.machine(name)
+        let bundle = place.store.bundle(for: machine.id)
+        let elsewhere = try FakeDeviceKeyStore().deviceKeys()
+        let secret = RecoveryKey.makeSecret()
+        let recovery = RecoveryRecipient(try #require(RecoveryKey(secret)))
+        let keys = MachineKeys.make()
+        try KeyProtector.seal(
+            keys, machine: machine.id, to: [elsewhere.recipient, try recovery.recipient()],
+            signedBy: elsewhere.signingKey
+        ).encoded().write(to: bundle.keyProtector)
+        let state = try TPMStateFile.sealed(
+            Self.blob, named: TPMStateFile.permanentName, with: TPMSeal(keys.newest, machine: machine.id))
+        try state.write(to: Self.tpmFile(bundle))
+        return secret
+    }
+
+    // ADR-0260 point 15: the machine's keys are read before the enable records anything.
+    @Test func anEnableOfATPMThisMacCantOpenLeavesTheMachineAsItWas() async throws {
+        let a = await place("Studio")
+        _ = try await RoamingMachineTests.store(a.mac)
+        _ = try await windows("win", on: a)
+        _ = try await fromElsewhere("win", on: a)
+
+        await #expect(throws: ServiceError.tpmKeyUnavailable(machine: "win")) { try await a.mac.enable("win") }
+
+        #expect(try await a.machine("win").roaming == nil)
+        await #expect(throws: ServiceError.tpmKeyUnavailable(machine: "win")) {
+            try await a.supervisor.startMachine(named: "win")
+        }
+    }
+
+    enum WayOut: CaseIterable {
+        case recoveryKey, newTPM, stopRoamingHere
+    }
+
+    // An enable that an earlier build let stop on a key protector this Mac can't open: its recovery key or a new TPM
+    // lets the enable go on, and Stop Roaming on This Mac Only leaves a machine that doesn't roam (ADR-0260 point 16).
+    @Test(arguments: WayOut.allCases)
+    func aMachineWhoseEnableStoppedOnItsTPMGetsOut(_ way: WayOut) async throws {
+        let a = await place("Studio")
+        _ = try await RoamingMachineTests.store(a.mac)
+        _ = try await windows("win", on: a)
+        let enabling = Task {
+            try await a.roaming.roaming(.enable(machine: "win", store: "home")) { progress in
+                if (progress.fraction ?? 0) > 0 { withUnsafeCurrentTask { $0?.cancel() } }
+            }
+        }
+        _ = await enabling.result
+        let secret = try await fromElsewhere("win", on: a)
+        #expect(
+            await Self.problem { try await a.supervisor.startMachine(named: "win") }
+                == .enableStopped(store: "home", machine: "win"))
+
+        switch way {
+        case .recoveryKey:
+            try await a.supervisor.authorizeTPM(of: "win", with: .recoveryKey, recoveryKey: secret)
+            _ = try await a.mac.enable("win")
+            #expect(try await a.machine("win").roaming?.mac == (try a.mac.me))
+        case .newTPM:
+            try await a.supervisor.authorizeTPM(of: "win", with: .newTPM, recoveryKey: nil)
+            _ = try await a.mac.enable("win")
+            #expect(try await a.machine("win").roaming?.mac == (try a.mac.me))
+        case .stopRoamingHere:
+            _ = try await a.roaming.roaming(.disable(machine: "win", local: true))
+            #expect(try await a.machine("win").roaming == nil)
+            await #expect(throws: ServiceError.tpmKeyUnavailable(machine: "win")) {
+                try await a.supervisor.startMachine(named: "win")
+            }
+            try await a.supervisor.authorizeTPM(of: "win", with: .recoveryKey, recoveryKey: secret)
+        }
+    }
+
     @Test func aForcedMoveTakesTheMachineBackAndTheMacThatSleptFindsAFork() async throws {
         let a = await place("Studio")
         let b = await place("Air")
