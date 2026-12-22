@@ -1,0 +1,201 @@
+import OSMatesMobileDomain
+import OSMatesMobilePresentation
+import SwiftUI
+
+struct MachineView: View {
+    @State private var model: MachineModel
+    private let library: LibraryModel
+
+    init(_ reference: MachineReference, in library: LibraryModel) {
+        self.library = library
+        _model = State(initialValue: MachineModel(reference, in: library))
+    }
+
+    var body: some View {
+        let section = library.mac(model.reference.macID).map { MacSection($0) }
+        Group {
+            switch model.page {
+            case .loading: ProgressView()
+            case .shown(let summary):
+                Form {
+                    if let section, let notice = section.notice {
+                        Section { MacNoticeView(notice: notice, section: section) }
+                    }
+                    MachinePictureSection(reference: model.reference, summary: summary, library: library)
+                    MachineNowSection(summary: summary, isStale: section?.isStale ?? true)
+                    MachineSystemSection(summary: summary, details: model.details)
+                    MachineHardwareSection(summary: summary, details: model.details, usage: model.usage)
+                    MachineSharingSection(details: model.details)
+                }
+                .refreshable { await read() }
+            case .unreachable(let notice):
+                Form {
+                    if let section { Section { MacNoticeView(notice: notice, section: section) } }
+                }
+            case .gone:
+                ContentUnavailableView(
+                    "Machine Not Found", systemImage: "questionmark.square.dashed",
+                    description: Text("It isn’t on this Mac anymore."))
+            }
+        }
+        .navigationTitle(model.summary.map { Text(verbatim: $0.name) } ?? Text("Machine"))
+        .navigationSubtitle(Text(verbatim: section.flatMap(\.connectingText) ?? ""))
+        .navigationBarTitleDisplayMode(.inline)
+        .task(id: library.mark(of: model.reference)) { await read() }
+    }
+
+    private func read() async {
+        await model.read()
+        if model.summary?.state.isOn == true { await library.pictures.load(model.reference) }
+    }
+}
+
+private struct MachinePictureSection: View {
+    let reference: MachineReference
+    let summary: MachineSummary
+    let library: LibraryModel
+    // On an iPad a picture as wide as the page would push everything else off it.
+    @ScaledMetric private var height = 320
+
+    var body: some View {
+        if summary.state.isOn, let picture = library.pictures.png(of: reference).flatMap(UIImage.init(data:)) {
+            Section {
+                Image(uiImage: picture)
+                    .resizable()
+                    .scaledToFit()
+                    .clipShape(.rect(corners: .concentric(minimum: 12), isUniform: true))
+                    .frame(maxWidth: .infinity, maxHeight: height)
+                    .accessibilityLabel("Screen of “\(summary.name)”")
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+            }
+        }
+    }
+}
+
+private struct MachineNowSection: View {
+    let summary: MachineSummary
+    let isStale: Bool
+
+    var body: some View {
+        Section {
+            LabeledContent("Status") { MachineStatusLabel(machine: summary) }
+            if let kind = summary.kind {
+                LabeledContent("Kind") { Text(verbatim: kind) }
+            }
+            if let problem = summary.problem {
+                VStack(alignment: .leading) {
+                    Text(verbatim: problem.title)
+                    if let detail = problem.detail {
+                        Text(verbatim: detail).font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            if let agent = summary.agent, !isStale {
+                LabeledContent("Agent") { Text(verbatim: agent.status) }
+            }
+            if let place = summary.place {
+                LabeledContent("Place") { Text(verbatim: place) }
+            }
+        }
+    }
+}
+
+private struct MachineSystemSection: View {
+    let summary: MachineSummary
+    let details: MachineDetails?
+
+    var body: some View {
+        Section("System") {
+            if let system = summary.systemTitle ?? summary.system.title {
+                LabeledContent("Operating System") { Text(verbatim: system) }
+            }
+            if let version = details?.guestVersion {
+                LabeledContent("Version") { Text(verbatim: version).lineLimit(2) }
+            }
+            if let userName = details?.userName {
+                LabeledContent("Signed In") { Text(verbatim: userName).lineLimit(1) }
+            }
+            if summary.state.isOn, let agent = details?.guestAgent {
+                LabeledContent("OSMates Agent") { Text(verbatim: agent.status) }
+            }
+            if let count = details?.snapshotCount {
+                LabeledContent("Snapshots") { Text(count, format: .number) }
+            }
+        }
+    }
+}
+
+private struct MachineHardwareSection: View {
+    let summary: MachineSummary
+    let details: MachineDetails?
+    let usage: MachineUsage?
+
+    var body: some View {
+        Section("Hardware") {
+            if let cpuCount = summary.cpuCount {
+                LabeledContent("CPUs") { Text(cpuCount, format: .number) }
+            }
+            if let memory = summary.memoryBytes {
+                LabeledContent("Memory") { Text(verbatim: Sizes.memory(memory)) }
+            }
+            if let disk = summary.diskBytes {
+                LabeledContent("Disk") { Text(verbatim: Sizes.memory(disk)) }
+            }
+            if let usage {
+                LabeledContent("On Your Mac") { Text(verbatim: Sizes.disk(usage.usedBytes)) }
+            }
+            if let snapshots = usage?.snapshotBytes {
+                LabeledContent("Snapshots on Your Mac") { Text(verbatim: Sizes.disk(snapshots)) }
+            }
+            if let displays = details?.displays {
+                ForEach(Array(displays.enumerated()), id: \.offset) { _, display in
+                    LabeledContent("Display") {
+                        Text(verbatim: "\(display.width) × \(display.height)")
+                    }
+                }
+            }
+            if details?.hasSecureBoot == true { LabeledContent("Secure Boot") { Text("On") } }
+            if details?.hasTPM == true { LabeledContent("TPM") { Text("On") } }
+            if details?.hasNestedVirtualization == true { LabeledContent("Nested Virtualization") { Text("On") } }
+        }
+    }
+}
+
+// What a machine uses of the Mac. Only the Mac changes it.
+private struct MachineSharingSection: View {
+    let details: MachineDetails?
+
+    var body: some View {
+        if let details, details.usesTheMac {
+            Section("From Your Mac") {
+                if details.hasCamera == true { Label("Camera", systemImage: "camera") }
+                if details.hasMicrophone == true { Label("Microphone", systemImage: "microphone") }
+                ForEach(Array(details.sharedFolders.enumerated()), id: \.offset) { _, folder in
+                    LabeledContent {
+                        if folder.isReadOnly { Text("Read Only") }
+                    } label: {
+                        Label {
+                            Text(verbatim: folder.name)
+                        } icon: {
+                            Image(systemName: "folder")
+                        }
+                    }
+                }
+                ForEach(Array(details.usbDevices.enumerated()), id: \.offset) { _, name in
+                    Label {
+                        Text(verbatim: name)
+                    } icon: {
+                        Image(systemName: "cable.connector")
+                    }
+                }
+            }
+        }
+    }
+}
+
+extension MachineDetails {
+    fileprivate var usesTheMac: Bool {
+        hasCamera == true || hasMicrophone == true || !sharedFolders.isEmpty || !usbDevices.isEmpty
+    }
+}

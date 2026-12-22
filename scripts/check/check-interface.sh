@@ -4,7 +4,7 @@ set -euo pipefail
 # Usage: check-interface.sh [--list | --catalog <sources> <catalog>]
 # The interface conventions in docs/development/conventions.md that a search can check: no homemade decoration,
 # fixed radius or geometry, dash or middle dot in a string, or status word outside OSMatesInterface in the app's,
-# worker's and shared views, and no key used in code that its String Catalog lacks. The system's concentric shapes and
+# worker's, the iPhone and iPad app's and the shared views, and no key used in code that its String Catalog lacks. The system's concentric shapes and
 # the glass APIs pass: a search can't tell a control from content, so review holds where glass goes. A measured
 # exception is allowed one line in scripts/check/check-interface/allowed.txt; any other offender fails, and so does an
 # allowed line whose file or offender is gone. `--list` prints every offender in the allow list's form and checks
@@ -14,7 +14,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 INTERFACE=Packages/OSMatesKit/Sources/OSMatesInterface
 ALLOWED=scripts/check/check-interface/allowed.txt
-VIEWS=(OSMates OSMatesWorker "$INTERFACE")
+VIEWS=(OSMates OSMatesWorker OSMatesMobile "$INTERFACE")
 TARGETS=(OSMates OSMatesWorker)
 
 # U+2014 and U+00B7 in UTF-8.
@@ -119,6 +119,7 @@ CATALOGS=(
     OSMates OSMates/Localizable.xcstrings
     OSMatesWorker OSMatesWorker/Localizable.xcstrings
     OSMatesAppLauncher OSMatesAppLauncher/Localizable.xcstrings
+    OSMatesMobile OSMatesMobile/Localizable.xcstrings
     "$INTERFACE" "$INTERFACE/Resources/Localizable.xcstrings"
 )
 for ((i = 0; i < ${#CATALOGS[@]}; i += 2)); do

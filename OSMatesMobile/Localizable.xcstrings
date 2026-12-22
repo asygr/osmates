@@ -1,0 +1,502 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ is paused" : {
+      "comment" : "An agent, while a person uses its machine"
+    },
+    "%@ is using it" : {
+      "comment" : "An agent and a machine"
+    },
+    "About OSMates" : {
+
+    },
+    "Add This Mac Again…" : {
+
+    },
+    "Add Your Mac" : {
+
+    },
+    "Add a Mac" : {
+
+    },
+    "Add a Mac…" : {
+
+    },
+    "Address" : {
+
+    },
+    "Agent" : {
+
+    },
+    "Another computer answered at its address. Show a new code on your Mac and scan that." : {
+
+    },
+    "Another computer answers at this Mac’s address." : {
+
+    },
+    "Another device is asking, or this one asked too often. Try again in a minute." : {
+
+    },
+    "CPUs" : {
+
+    },
+    "Camera" : {
+
+    },
+    "Camera Is Off" : {
+
+    },
+    "Cancel" : {
+
+    },
+    "Can’t Reach Your Mac" : {
+
+    },
+    "Can’t Reach “%@”" : {
+
+    },
+    "Can’t Read Your Macs" : {
+
+    },
+    "Can’t Scan on This %@" : {
+
+    },
+    "Can’t be reached" : {
+
+    },
+    "Can’t reach this Mac. Check that it’s awake and on the same network." : {
+
+    },
+    "Can’t use this %@’s keys" : {
+
+    },
+    "Check that your Mac is awake, that OSMates has Remote turned on, and that both are on the same network or VPN." : {
+
+    },
+    "Compare all six digits." : {
+
+    },
+    "Connect" : {
+
+    },
+    "Connect this %@ to a network, then try again." : {
+
+    },
+    "Connected" : {
+
+    },
+    "Connected on this network" : {
+
+    },
+    "Connected over your VPN" : {
+
+    },
+    "Connecting" : {
+
+    },
+    "Connecting to “%@”…" : {
+
+    },
+    "Connecting…" : {
+
+    },
+    "Demo Mac" : {
+
+    },
+    "Different Number" : {
+
+    },
+    "Different numbers can mean that another device answered. Scan the code on your Mac instead." : {
+
+    },
+    "Disk" : {
+
+    },
+    "Display" : {
+
+    },
+    "Does Your Mac Show the Same Number?" : {
+
+    },
+    "Done" : {
+
+    },
+    "Enter Address" : {
+
+    },
+    "Enter Address Instead" : {
+
+    },
+    "Enter a name such as mac-studio.local, or an IP address such as 192.168.1.20." : {
+
+    },
+    "Enter the address that your Mac shows instead." : {
+
+    },
+    "Failed" : {
+
+    },
+    "Find Machines" : {
+
+    },
+    "Free up some space on this %@, then try again." : {
+
+    },
+    "Free up some space on this device, then open OSMates again." : {
+
+    },
+    "From Your Mac" : {
+
+    },
+    "Get OSMates for Mac" : {
+
+    },
+    "Hardware" : {
+
+    },
+    "Help and Contact" : {
+
+    },
+    "If it does, click Allow on your Mac." : {
+
+    },
+    "It couldn’t be reached, so it still lists this %@. To remove it there too, open OSMates > Settings > Remote on the Mac." : {
+
+    },
+    "It isn’t on this Mac anymore." : {
+
+    },
+    "Its version doesn’t work with this app." : {
+
+    },
+    "Kind" : {
+
+    },
+    "Last updated %@" : {
+
+    },
+    "Leave Demo" : {
+
+    },
+    "Licenses" : {
+
+    },
+    "Local Network Is Off" : {
+
+    },
+    "Local Network is off" : {
+
+    },
+    "Machine" : {
+
+    },
+    "Machine Not Found" : {
+
+    },
+    "Machines" : {
+
+    },
+    "Macs" : {
+
+    },
+    "Manage Macs" : {
+
+    },
+    "May have removed this %@" : {
+
+    },
+    "Memory" : {
+
+    },
+    "Microphone" : {
+
+    },
+    "Needs an Update" : {
+      "comment" : "OSMates Agent in a machine"
+    },
+    "Needs an update of OSMates" : {
+
+    },
+    "Nested Virtualization" : {
+
+    },
+    "No Machines" : {
+
+    },
+    "No Network" : {
+
+    },
+    "No network" : {
+
+    },
+    "Not Installed" : {
+      "comment" : "OSMates Agent in a machine"
+    },
+    "OSMates" : {
+
+    },
+    "OSMates Agent" : {
+
+    },
+    "OSMates Can’t Open Its Folder" : {
+
+    },
+    "OSMates can’t use its keys on this %@ now." : {
+
+    },
+    "OSMates needs it to reach your Mac at home." : {
+
+    },
+    "OSMates needs the camera to scan the code on your Mac." : {
+
+    },
+    "Off" : {
+      "comment" : "The state of a machine"
+    },
+    "Offline" : {
+
+    },
+    "On" : {
+
+    },
+    "On Your Mac" : {
+
+    },
+    "On your Mac, open OSMates > Settings > Remote, click Add iPhone or iPad, then choose to compare a number. The address is shown there." : {
+
+    },
+    "On your Mac, open OSMates > Settings > Remote, then click Add iPhone or iPad again." : {
+
+    },
+    "On your Mac, open OSMates > Settings > Remote, then click Add iPhone or iPad." : {
+
+    },
+    "Open Settings" : {
+
+    },
+    "Operating System" : {
+
+    },
+    "Pairing Stopped" : {
+
+    },
+    "Paused" : {
+
+    },
+    "Place" : {
+
+    },
+    "Point it at the code on your Mac." : {
+
+    },
+    "Point the camera at the code on your Mac." : {
+
+    },
+    "Privacy Policy" : {
+
+    },
+    "Read Only" : {
+
+    },
+    "Remove" : {
+
+    },
+    "Remove This Mac…" : {
+
+    },
+    "Remove “%@”?" : {
+
+    },
+    "Removed this %@" : {
+
+    },
+    "Restart this %@, then try again." : {
+
+    },
+    "Running" : {
+
+    },
+    "Same Number" : {
+
+    },
+    "Scan Code" : {
+
+    },
+    "Scan the Code on Your Mac" : {
+
+    },
+    "Scan the code that OSMates shows on your Mac in Settings > Remote." : {
+
+    },
+    "Screen of “%@”" : {
+
+    },
+    "Secure Boot" : {
+
+    },
+    "See the virtual machines that OSMates runs on your Mac." : {
+
+    },
+    "Select a Machine" : {
+
+    },
+    "Settings" : {
+
+    },
+    "Shutting Down" : {
+
+    },
+    "Signed In" : {
+
+    },
+    "Snapshots" : {
+
+    },
+    "Snapshots on Your Mac" : {
+
+    },
+    "Someone clicked Don’t Allow on the Mac." : {
+
+    },
+    "Starting" : {
+
+    },
+    "Status" : {
+
+    },
+    "Suspended" : {
+
+    },
+    "System" : {
+
+    },
+    "TPM" : {
+
+    },
+    "Template" : {
+      "comment" : "A machine that others are made from"
+    },
+    "Temporary" : {
+      "comment" : "A machine that goes away when it stops"
+    },
+    "The Code Expired" : {
+
+    },
+    "The demo shows a Mac with example machines. It needs no Mac of yours." : {
+
+    },
+    "The keys this %@ uses with your Macs are gone. Remove your Macs, then add them again." : {
+
+    },
+    "The list of your Macs on this %@ can’t be read." : {
+
+    },
+    "This %@ can’t see its machines anymore. To use it again, add it again." : {
+
+    },
+    "This %@ isn’t connected to a network." : {
+
+    },
+    "This %@’s Keys Can’t Be Used" : {
+
+    },
+    "This Isn’t an Address" : {
+
+    },
+    "This Isn’t an OSMates Code" : {
+
+    },
+    "This Mac Can’t Be Saved" : {
+
+    },
+    "This Mac Is Removed" : {
+
+    },
+    "This Mac ends every connection. It may have removed this %@." : {
+
+    },
+    "This app needs an update" : {
+
+    },
+    "This isn’t an OSMates code. Scan the one on your Mac." : {
+
+    },
+    "Try Again" : {
+
+    },
+    "Try again in a minute." : {
+
+    },
+    "Try the Demo" : {
+
+    },
+    "Turn on Local Network for OSMates in Settings to reach this Mac." : {
+
+    },
+    "Turn on your VPN to reach this Mac." : {
+
+    },
+    "Update OSMates on This %@" : {
+
+    },
+    "Update OSMates on Your Mac" : {
+
+    },
+    "Update OSMates on this %@ to use this Mac." : {
+
+    },
+    "Update OSMates on this %@ to use this code." : {
+
+    },
+    "Update OSMates on this Mac to use it here." : {
+
+    },
+    "Version" : {
+
+    },
+    "Waiting to Start" : {
+
+    },
+    "You can see its machines on this %@ now." : {
+
+    },
+    "Your Mac Didn’t Allow This Device" : {
+
+    },
+    "Your Mac Is Busy" : {
+
+    },
+    "Your Mac Isn’t Waiting for a Device" : {
+
+    },
+    "Your Mac has a newer version than this app knows." : {
+
+    },
+    "Your Macs know keys that are gone. Remove your Macs in Settings, then add them again." : {
+
+    },
+    "macOS" : {
+
+    },
+    "“%@” Can’t Be Removed" : {
+
+    },
+    "“%@” Didn’t Allow This Device" : {
+
+    },
+    "“%@” Is Added" : {
+
+    },
+    "“%@” removed this %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "“%1$@” removed this %2$@."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

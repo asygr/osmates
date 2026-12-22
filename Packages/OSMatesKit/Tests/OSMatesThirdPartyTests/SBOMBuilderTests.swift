@@ -305,6 +305,18 @@ import Testing
         #expect(transport?.licenseDeclared == "Apache-2.0")
     }
 
+    @Test func theMacsDocumentLeavesOutWhatOnlyThePhonesAppLinks() throws {
+        let id = "swift-http-structured-headers"
+        var inputs = try Self.officialInputs()
+        #expect(try Self.builder.bundle(inputs).document.package("SPDXRef-Component-\(id)") != nil)
+
+        let index = try #require(inputs.manifests.firstIndex { $0.id == id })
+        inputs.manifests[index].usage = [.linkedIntoMobileApp]
+        let bundle = try Self.builder.bundle(inputs)
+        #expect(bundle.document.package("SPDXRef-Component-\(id)") == nil)
+        #expect(!bundle.files.keys.contains { $0.hasPrefix("\(id)/") })
+    }
+
     // A checkout without the private package resolves none of the pins only that package brings.
     @Test func aBuildFromSourceNeedsNoPinOfThePrivatePackage() throws {
         var inputs = try Self.inputs()
@@ -374,7 +386,8 @@ import Testing
             ])
         #expect(
             Set(acknowledgments.components.map(\.name)).isSuperset(
-                of: inputs.manifests.filter { !$0.officialAppOnly }.map(\.name)))
+                of: inputs.manifests.filter { !$0.officialAppOnly && $0.usage != [.linkedIntoMobileApp] }.map(
+                    \.name)))
         for component in acknowledgments.components {
             #expect(!(try acknowledgments.notices(of: component)).isEmpty, "\(component.name)")
         }

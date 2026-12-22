@@ -80,11 +80,12 @@ engines' modules in the worker. The [layers](#layers) section describes each mod
 OSMatesKit also contains the `CLibTPMS` and `CVirgl` binary targets and three small test executables. A third local
 package, `Packages/OSMatesEdition`, holds the official app's edition, which only `osmatesd` links
 ([OSMatesEdition](#osmatesedition)). A fourth, `Packages/OSMatesIntegration`, holds only the integration suites, which
-depend on OSMatesKit by path, so that no unit test build compiles them. A fifth, `Packages/OSMatesRemoteAPI`, holds the
-contract of the remote API that the iPhone, iPad and Apple Watch apps will share with the Mac
-([OSMatesRemoteAPI](#osmatesremoteapi)); of the Mac's programs only the remote helper links it. The main app, daemon,
-worker, command line and remote helper are Xcode targets, each with its own composition root, and so is the launcher
-template, which links only `OSMatesSeamlessHost` and `OSMatesSeamlessWire`.
+depend on OSMatesKit by path, so that no unit test build compiles them. A fifth, `Packages/OSMatesRemoteAPI`, holds
+the contract of the remote API that the iPhone and iPad app shares with the Mac ([OSMatesRemoteAPI](#osmatesremoteapi));
+of the Mac's programs only the remote helper links it. A sixth, `Packages/OSMatesMobile`, holds the iPhone and iPad
+app's modules ([OSMatesMobile](#osmatesmobile)). The main app, daemon, worker, command line and remote helper are Xcode
+targets, each with its own composition root, and so is the launcher template, which links only `OSMatesSeamlessHost` and
+`OSMatesSeamlessWire`.
 
 ## Request flow
 
@@ -412,8 +413,9 @@ links it, statically; the release checks that no other program and not the share
 
 The fifth local package builds for macOS, iOS and watchOS, and has no dependency on another local package. It is the
 contract: `OSMatesRemote` has the Mac's server, which only a Debug build turns on and which has `/hello` so far
-([OSMatesRemote](#osmatesremote)), and the apps aren't written. The [remote protocol](remote-protocol.md) says what goes
-over the wire ([ADR-0262](adr/0262-one-remote-api-from-an-openapi-document.md)).
+([OSMatesRemote](#osmatesremote)), and [OSMatesMobile](#osmatesmobile) has its client. The
+[remote protocol](remote-protocol.md) says what goes over the wire
+([ADR-0262](adr/0262-one-remote-api-from-an-openapi-document.md)).
 
 - `OSMatesRemoteAPI` holds the types, the client and the server's interface that Apple's OpenAPI generator writes from
   `openapi.yaml`, and `OperationRule`, which says who may call each operation and whether it needs a confirmation. A
@@ -424,11 +426,30 @@ over the wire ([ADR-0262](adr/0262-one-remote-api-from-an-openapi-document.md)).
   pairing, the QR code's link, the age of a late input, the agent behind another Mac, how long a body may be, and a
   refusal as the server writes it and as a call fails with it. It depends on `OSMatesRemoteAPI` and Apple's structured
   header fields.
-- `OSMatesFakeMac` answers the generated client in one process by the document's rules, for tests and later the app's
-  demo. No program of the Mac links it, which `SharedModuleImportsTests` checks.
+- `OSMatesFakeMac` answers the generated client in one process by the document's rules, for tests and the iPhone and
+  iPad app's demo. No program of the Mac links it, which `SharedModuleImportsTests` checks.
 
 `Packages/OSMatesRemoteAPI/Tools` is a package of its own with the generator, the rules the document follows and their
 build plugin. Nothing that ships depends on it.
+
+### `OSMatesMobile`
+
+The sixth local package has what the iPhone and iPad app is made of below its views, for iOS and watchOS, so that an
+Apple Watch app and extensions can link it too. macOS is there for `swift test` alone. It depends on
+`Packages/OSMatesRemoteAPI` and on nothing of the Mac ([ADR-0264](adr/0264-iphone-and-ipad-app-in-this-repository.md)).
+
+- `OSMatesMobileDomain` holds a paired Mac, its addresses, machines and why it can't be used. It depends on nothing.
+- `OSMatesMobileApplication` holds the ports, `MacLibrary` with the Macs of the device, `MacKeeper`, which keeps one of
+  them connected while the app is in front, and `MacPairing`. It depends on Domain.
+- `OSMatesMobileDevice` keeps the device's keys in the Secure Enclave, makes the TLS certificate with swift-certificates
+  and writes the list of Macs. `MemoryKeys` takes the place of the keys in tests.
+- `OSMatesMobileClient` is the generated client over `URLSession`, with the Mac's key pinned and this device's shown,
+  the search over a Mac's addresses, the pairing, and the signature for what the Mac wants confirmed.
+- `OSMatesMobileDemo` answers the same client with the fake Mac and its example machines.
+- `OSMatesMobilePresentation` holds the models, which depend on Application and Domain.
+
+The `OSMatesMobile` target has the views, their words and `Composition`, the one place that names the adapters.
+`SharedModuleImportsTests` checks the inner layers and that no module imports SwiftUI or UIKit.
 
 ### `OSMatesContracts`
 

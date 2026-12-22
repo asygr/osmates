@@ -12,13 +12,13 @@ public struct FakeMac: Sendable {
     private let serverURL: URL
 
     public init(
-        caller: Caller?, rules: [String: OperationRule] = OperationRule.all,
+        caller: Caller?, contents: FakeContents = .init(), rules: [String: OperationRule] = OperationRule.all,
         now: @escaping @Sendable () -> Date = { .now }
     ) throws {
         let passkeys = Confirmations(limit: 64, isLimitPerCaller: false, now: now)
         serverURL = try Servers.Server1.url()
         transport = LoopbackTransport(caller: caller)
-        api = FakeAPI(passkeys: passkeys, now: now)
+        api = FakeAPI(contents: contents, passkeys: passkeys, now: now)
         id = api.desk.signingKey.publicKey.thumbprint
         try api.registerHandlers(
             on: transport, serverURL: serverURL,

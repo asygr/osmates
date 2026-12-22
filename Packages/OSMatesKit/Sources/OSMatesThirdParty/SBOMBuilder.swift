@@ -106,7 +106,8 @@ public struct SBOMBuilder: Sendable {
             writer.addAgent(entry)
         }
         writer.addAnswerDisc()
-        for manifest in inputs.manifests where inputs.app.agreement != nil || !manifest.officialAppOnly {
+        for manifest in inputs.manifests
+        where (inputs.app.agreement != nil || !manifest.officialAppOnly) && manifest.usage != [.linkedIntoMobileApp] {
             try writer.add(manifest, inputs: inputs)
         }
         for system in [GuestOperatingSystem.linux, .macOS, .windows] {
@@ -266,7 +267,7 @@ private struct Writer {
     mutating func add(_ manifest: ComponentManifest, inputs: SBOMBuilder.Inputs) throws {
         var versions: [String?] = []
         var usages: [String?: [ComponentManifest.Usage]] = [:]
-        for usage in manifest.usage {
+        for usage in manifest.usage where usage != .linkedIntoMobileApp {
             let version = try resolve(manifest.version(for: usage), of: manifest, inputs: inputs)
             if !versions.contains(version) {
                 versions.append(version)
@@ -323,6 +324,7 @@ private struct Writer {
                     for system in systems {
                         relationships.append(.init(OSMatesElement.agent(system), .staticLink, identifier))
                     }
+                case .linkedIntoMobileApp: break
                 }
             }
         }

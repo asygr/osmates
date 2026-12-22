@@ -6,7 +6,8 @@ How an iPhone, an iPad, an Apple Watch, another Mac or a signed-in browser talks
 No released OSMates speaks it yet. Remote access works today as
 [Architecture](architecture.md#osmates-remoted-remotes-helper) describes. The package `Packages/OSMatesRemoteAPI` has
 the document, the code both sides share and a fake Mac for tests. The Mac's server is in `OSMatesRemote`, for Debug
-builds, and has `/hello` so far; an operation it lacks answers 404 `noSuchOperation`. The apps aren't written.
+builds, and has `/hello` so far; an operation it lacks answers 404 `noSuchOperation`. The iPhone and iPad app
+([ADR-0264](adr/0264-iphone-and-ipad-app-in-this-repository.md)) speaks it, so far to the fake Mac alone.
 
 [`openapi.yaml`](../Packages/OSMatesRemoteAPI/openapi.yaml) is the only source for operations, fields, codes and who may
 call what. This page has what it can't say. Where the two disagree, the document wins.
@@ -83,7 +84,7 @@ says of itself.
 1. Resolve a name to addresses first, then try all known addresses at once. The first `/hello` that answers over the
    pinned key wins. "Connected" means `/hello` and one authenticated request answered.
 2. One URLSession for each connection. At most one event stream in it, because HTTP/1.1 allows 6 connections to a host.
-3. After every connect, store `addresses` from `GET /v1/mac`.
+3. After every connect, store `addresses` from `GET /v1/mac`, and the address that answered if it isn't among them.
 4. Close the stream and the sockets when the app goes to the background. Connect again on return and on a path change.
 5. `-1005` on a request is not an answer. Send a GET, a PUT, a DELETE and a POST marked `x-repeat: safe` once more. Send
    another POST once more with the same Idempotency-Key.
@@ -95,9 +96,12 @@ says of itself.
    this version lacks (`clientTooOld`), and never for access.
 8. Every call goes through `RemoteFailure.catching`, with `HeaderFieldMiddleware`, `ProblemMiddleware` and
    `ConfirmationMiddleware` in the client's list, in this order. The runtime's `ClientError` prints the whole request, a
-   new machine's password too, so it is never logged or shown.
+   new machine's password too, so it is never logged or shown. The client of a pairing leaves `ConfirmationMiddleware`
+   out: it doesn't know the Mac's ID yet, and no pairing operation asks for a confirmation.
 9. Header fields are on the wire as their RFCs have them, `ETag: "abc"` and not `%22abc%22`. The generated code would
    percent-encode them, which `HeaderFieldMiddleware` undoes on both sides.
+10. A `wait` well under the client's own request timeout, such as 20 s of 30 s. Otherwise the client gives up just before
+    the Mac answers.
 
 App Transport Security on iOS needs `NSAllowsLocalNetworking`, and `NSExceptionDomains` for `0.0.0.0/0` and `::/0`. The
 pinned key is what protects the connection.
@@ -195,7 +199,7 @@ device                                             Mac
   |  201 {"id","state":"person","macNonce",...}     |  Does “iPhone” show 642 338?
   |<------------------------------------------------|
   |  shows 642 338                                  |
-  |  GET /v1/pairings/{id}?wait=30                  |
+  |  GET /v1/pairings/{id}?wait=20                  |
   |------------------------------------------------>|  the person sees the same digits, and allows
   |  {"state":"allowed","mac":{...},"device":{...}} |
   |<------------------------------------------------|

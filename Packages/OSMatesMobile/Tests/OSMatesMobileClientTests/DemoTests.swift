@@ -1,0 +1,42 @@
+import OSMatesFakeMac
+import OSMatesMobileApplication
+import OSMatesMobileClient
+import OSMatesMobileDemo
+import OSMatesMobileDomain
+import Testing
+
+@Suite(.timeLimit(.minutes(1))) struct DemoTests {
+    let demo: DemoMac
+
+    init() throws { demo = try DemoMac(name: "Demo Mac", agent: agent) }
+
+    @Test func everyMachineOfTheDemoOpens() async throws {
+        let connection = try await demo.connect(to: demo.paired)
+        let machines = try await connection.link.machines()
+
+        #expect(connection.details.name == "Demo Mac")
+        #expect(machines.map(\.system) == [.linux, .windows, .macOS, .linux])
+        for machine in machines {
+            #expect(try await connection.link.machine(machine.id).summary == machine)
+            let usage = try await connection.link.usage(of: machine.id)
+            #expect(usage.diskBytes == machine.diskBytes && usage.usedBytes < usage.diskBytes)
+        }
+    }
+
+    @Test func whatIsOnHasAPicture() async throws {
+        let link = try await demo.connect(to: demo.paired).link
+
+        for machine in try await link.machines() where machine.state.isOn {
+            let picture = try #require(try await link.picture(of: machine.id, unlessTagged: nil), "\(machine.name)")
+            #expect(picture.png.starts(with: [0x89, 0x50, 0x4E, 0x47]))
+        }
+    }
+
+    @Test func aMachineWithoutAPictureIsARefusal() async throws {
+        let link = try await demo.connect(to: demo.paired).link
+
+        await #expect { _ = try await link.picture(of: "server", unlessTagged: nil) } throws: { error in
+            if case .refused(let problem) = error as? MacFailure { problem.code == "noPicture" } else { false }
+        }
+    }
+}

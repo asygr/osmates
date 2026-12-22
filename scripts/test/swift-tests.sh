@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: scripts/test/swift-tests.sh unit|repository|timing|fuzz-corpus|roaming-model|agent-packages|remote-api
+# Usage: scripts/test/swift-tests.sh unit|repository|timing|fuzz-corpus|roaming-model|agent-packages|remote-api|mobile-app
 # Runs one part of the tests, the package's parts on the build make test-build made. Each swift test runs under a
 # deadline (with-deadline.sh) and writes Swift Testing's events to .build/test-results/<run>.jsonl, beside the samples
 # of a run that passed its deadline: they name the tests a hung or ended run was in.
@@ -65,8 +65,12 @@ remote-api)
     run 900 remote-api --package-path "$remote" || failed=$?
     exit "$failed"
     ;;
+mobile-app)
+    # Its build counts in its deadline.
+    run 900 mobile-app --package-path Packages/OSMatesMobile
+    ;;
 *)
-    echo "usage: $0 unit|repository|timing|fuzz-corpus|roaming-model|agent-packages|remote-api" >&2
+    echo "usage: $0 unit|repository|timing|fuzz-corpus|roaming-model|agent-packages|remote-api|mobile-app" >&2
     exit 64
     ;;
 esac

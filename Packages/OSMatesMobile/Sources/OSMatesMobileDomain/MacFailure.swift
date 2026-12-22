@@ -1,0 +1,62 @@
+import Foundation
+
+// A refusal in the Mac's words.
+public struct MacProblem: Hashable, Sendable {
+    public static let noSuchMachine = "noSuchMachine"
+
+    public var code: String
+    public var title: String
+    public var detail: String?
+
+    public init(code: String, title: String, detail: String? = nil) {
+        self.code = code
+        self.title = title
+        self.detail = detail
+    }
+}
+
+public enum KeyFailure: Error, Hashable, Sendable {
+    // They were here once and a Mac still knows them.
+    case lost
+    // Before the first unlock after a restart.
+    case locked
+    case unavailable
+}
+
+// Why a Mac can't be used now.
+public enum MacFailure: Error, Hashable, Sendable {
+    case noNetwork
+    case localNetworkDenied
+    case unreachable
+    // Something else answers at its addresses.
+    case otherComputer
+    // The Mac showed its key and the connection ended. One time means nothing.
+    case endedAfterKey
+    case maybeRemoved
+    case removed
+    case macTooOld
+    case appTooOld
+    case keys(KeyFailure)
+    case refused(MacProblem)
+
+    // Nothing gets better by trying again without the person.
+    public var isFinal: Bool { self == .removed || self == .keys(.lost) }
+}
+
+public enum PairingFailure: Error, Hashable, Sendable {
+    case notAPairingCode
+    case notAnAddress
+    // No window for this method is open on the Mac.
+    case closed
+    // Another device is asking, or this one asked too often.
+    case busy
+    // The code is an older one.
+    case codeOutOfDate
+    case refused
+    case expired
+    // The person saw other digits here than on the Mac.
+    case otherDigits
+    // The list of Macs can't be written.
+    case notSaved
+    case mac(MacFailure)
+}

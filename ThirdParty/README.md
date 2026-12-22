@@ -12,6 +12,12 @@ Each component has a folder here:
 - `component.json`: the one place for its facts, which the build reads into the app's SPDX document and
   Help > Acknowledgments.
 
+## Two apps
+
+The Mac app and the iPhone and iPad app link different sets, which `usage` tells apart. The Mac app's SBOM and Help >
+Acknowledgments leave out what only has `linkedIntoMobileApp`. `scripts/build/copy-mobile-licenses.sh` copies the notices
+of every component with that usage into the iPhone and iPad app, for its Licenses page.
+
 ## Forks
 
 OSMates changes another project's code only in a fork in the `osmates` GitHub organization, never with patch files
@@ -100,8 +106,8 @@ Unicode CLDR's `windowsZones` maps your Mac's time zone to Windows' under Unicod
 | `licenseComments` | why the expression is what it is, when that is not plain |
 | `copyright` | the copyright notice |
 | `notices` | the files the window shows, in order, or `{"toolchain": "rust"}` for Rust's `COPYRIGHT-library` |
-| `usage` | `linkedIntoOSMates`, `loadedByOSMates`, `inOSMates`, `onAnswerDisc`, `downloadedOnFirstUse`, or `{"linkedIntoAgent": [<systems>]}` with a `version` of its own when the agents link it at another |
-| `officialAppOnly` | `true` for what only the official app's private package links; the SBOM names it only in a build that carries the license agreement |
+| `usage` | `linkedIntoOSMates`, `loadedByOSMates`, `inOSMates`, `onAnswerDisc`, `downloadedOnFirstUse`, `linkedIntoMobileApp`, or `{"linkedIntoAgent": [<systems>]}` with a `version` of its own when the agents link it at another |
+| `officialAppOnly` | `true` for what of the Mac app only the official app's private package links; the SBOM names it only in a build that carries the license agreement |
 | `binaryTargets` | what it goes into: binary targets of `Packages/OSMatesKit/Package.swift`, or the frameworks and programs the app's bundles embed |
 | `checkedWith` | the `rust` and `llvm-mingw` releases its facts were last checked with |
 

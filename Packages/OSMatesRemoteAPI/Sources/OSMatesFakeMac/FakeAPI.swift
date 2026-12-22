@@ -10,7 +10,7 @@ public final class FakeAPI: UnimplementedOperations {
     typealias Schemas = Components.Schemas
 
     private struct State {
-        var machines = ["m1": "Debian", "m2": "Windows 11", "m3": "Ubuntu CI"]
+        var contents: FakeContents
         var runs = 0
         var name = "Debian"
         var clipboard = ""
@@ -18,36 +18,56 @@ public final class FakeAPI: UnimplementedOperations {
         var uploads: [String: Data] = [:]
     }
 
-    private static let picture = Data([0x89, 0x50, 0x4E, 0x47])
     private static let longestClipboard = 16 << 20
 
     public let events = EventLog(run: "r1")
     public let desk: PairingDesk
     private let passkeys: Confirmations
     private let now: @Sendable () -> Date
-    private let state = Mutex(State())
+    private let state: Mutex<State>
 
-    init(passkeys: Confirmations, now: @escaping @Sendable () -> Date) {
+    init(contents: FakeContents, passkeys: Confirmations, now: @escaping @Sendable () -> Date) {
         self.passkeys = passkeys
         self.now = now
-        desk = PairingDesk(name: "Mac Studio", now: now)
+        state = Mutex(State(contents: contents))
+        desk = PairingDesk(name: contents.name, now: now)
     }
 
     public var startCount: Int { state.withLock { $0.runs } }
     public var answerCount: Int { state.withLock { $0.answers } }
 
-    private static func summary(
-        _ id: String, _ name: String, state: Schemas.MachineState.Value1Payload = .off
-    ) -> Schemas.MachineSummary {
-        let running = ProblemError(409, .machineRunning, "“\(name)” is running. Shut it down first.").problem
-        return .init(
-            id: id, name: name, state: .init(state), isTemplate: false,
-            actions: [
-                .init(kind: .init(.start), isAvailable: state == .off, risk: .init(.ordinary)),
-                .init(
-                    kind: .init(.delete), isAvailable: state == .off, risk: .init(.confirm),
-                    problem: state == .off ? nil : running),
-            ])
+    // Changes a machine and says so, as something on the Mac would.
+    public func change(_ machineID: String, _ body: (inout Components.Schemas.Machine) -> Void) {
+        let isThere = state.withLock { state in
+            guard let index = state.contents.machines.firstIndex(where: { $0.summary.id == machineID }) else {
+                return false
+            }
+            body(&state.contents.machines[index])
+            return true
+        }
+        guard isThere else { return }
+        events.publish(.init(.machineChanged), .init(machineId: machineID, changed: [.init(.summary)]))
+    }
+
+    // What the Mac says of itself.
+    public func changeMac(_ body: (inout FakeContents) -> Void) {
+        state.withLock { body(&$0.contents) }
+        events.publish(.init(.macChanged), .init())
+    }
+
+    // A machine is deleted, or moves to another Mac.
+    public func removeMachine(_ machineID: String) {
+        state.withLock { $0.contents.machines.removeAll { $0.summary.id == machineID } }
+        events.publish(.init(.machineDeleted), .init(machineId: machineID))
+    }
+
+    public func removeAllMachines() { state.withLock { $0.contents.machines = [] } }
+
+    private func machine(_ id: String) throws -> Schemas.Machine {
+        guard let machine = state.withLock({ $0.contents.machines.first { $0.summary.id == id } }) else {
+            throw Self.noMachine()
+        }
+        return machine
     }
 
     private func job(
@@ -73,37 +93,57 @@ public final class FakeAPI: UnimplementedOperations {
         return .ok(.init(body: .json(.init(apiVersions: [1], isPaired: isPaired))))
     }
 
-    public func listMachines(_ input: Operations.ListMachines.Input) async throws -> Operations.ListMachines.Output {
-        let machines = state.withLock { $0.machines }.sorted { $0.key < $1.key }
-        let after = input.query.cursor ?? ""
-        let page = machines.filter { $0.key > after }.prefix(input.query.limit ?? 100)
-        let hasMore = page.last.map { $0.key != machines.last?.key } ?? false
+    public func getMac(_ input: Operations.GetMac.Input) async throws -> Operations.GetMac.Output {
+        let contents = state.withLock { $0.contents }
         return .ok(
             .init(
                 body: .json(
                     .init(
-                        items: page.map { Self.summary($0.key, $0.value) }, nextCursor: hasMore ? page.last?.key : nil))
-            ))
+                        id: desk.signingKey.publicKey.thumbprint, name: contents.name, model: contents.model,
+                        macOSVersion: contents.macOSVersion, appVersion: contents.appVersion, capabilities: [],
+                        addresses: contents.addresses,
+                        limits: .init(
+                            cpuCount: 12, memoryBytes: 64 << 30, runningMacOSMachines: 2, viewsPerMachine: 4),
+                        volumes: [.init(id: "internal", name: "Macintosh HD", isAttached: true, isDefault: true)]))))
+    }
+
+    public func removeDevice(_ input: Operations.RemoveDevice.Input) async throws -> Operations.RemoveDevice.Output {
+        if let caller = Caller.current { desk.remove(caller.id) }
+        return .noContent
+    }
+
+    public func listMachines(_ input: Operations.ListMachines.Input) async throws -> Operations.ListMachines.Output {
+        let machines = state.withLock { $0.contents.machines.map(\.summary) }
+        let start = input.query.cursor.map { cursor in (machines.firstIndex { $0.id == cursor } ?? -1) + 1 } ?? 0
+        let page = machines.dropFirst(start).prefix(input.query.limit ?? 100)
+        let hasMore = page.last.map { $0.id != machines.last?.id } ?? false
+        return .ok(.init(body: .json(.init(items: Array(page), nextCursor: hasMore ? page.last?.id : nil))))
     }
 
     public func getMachine(_ input: Operations.GetMachine.Input) async throws -> Operations.GetMachine.Output {
-        guard let name = state.withLock({ $0.machines[input.path.machineId] }) else { throw Self.noMachine() }
-        return .ok(
-            .init(
-                body: .json(
-                    .init(
-                        summary: Self.summary(input.path.machineId, name, state: .running),
-                        displays: [.init(id: 1, width: 1920, height: 1200, isPrimary: true)],
-                        keyCombinations: [.init(title: "Ctrl+Alt+Delete", usages: [0xE0, 0xE2, 0x4C])],
-                        guest: .init(agentState: .init(.running)),
-                        hardware: .init(sharedFolders: [], usbDevices: [])))))
+        .ok(.init(body: .json(try machine(input.path.machineId))))
+    }
+
+    public func getMachineUsage(_ input: Operations.GetMachineUsage.Input) async throws
+        -> Operations.GetMachineUsage.Output
+    {
+        let machine = try machine(input.path.machineId)
+        guard let usage = state.withLock({ $0.contents.usage[machine.summary.id] }) else {
+            throw ProblemError(503, .serviceUnavailable, "The sizes can't be read now.")
+        }
+        return .ok(.init(body: .json(usage)))
     }
 
     public func getMachinePicture(_ input: Operations.GetMachinePicture.Input) async throws
         -> Operations.GetMachinePicture.Output
     {
-        if input.headers.ifNoneMatch == "\"p1\"" { return .notModified(.init()) }
-        return .ok(.init(headers: .init(eTag: "\"p1\""), body: .png(HTTPBody(Self.picture))))
+        let id = try machine(input.path.machineId).summary.id
+        guard let picture = state.withLock({ $0.contents.pictures[id] }) else {
+            throw ProblemError(404, .noPicture, "There is no picture of this machine.")
+        }
+        let tag = "\"p\(picture.version)\""
+        if input.headers.ifNoneMatch == tag { return .notModified(.init()) }
+        return .ok(.init(headers: .init(eTag: tag), body: .png(HTTPBody(picture.png))))
     }
 
     public func getPairing(_ input: Operations.GetPairing.Input) async throws -> Operations.GetPairing.Output {
@@ -168,7 +208,7 @@ public final class FakeAPI: UnimplementedOperations {
     }
 
     public func startMachine(_ input: Operations.StartMachine.Input) async throws -> Operations.StartMachine.Output {
-        guard state.withLock({ $0.machines[input.path.machineId] }) != nil else { throw Self.noMachine() }
+        _ = try machine(input.path.machineId)
         let run = state.withLock { state in
             state.runs += 1
             return state.runs
@@ -180,9 +220,8 @@ public final class FakeAPI: UnimplementedOperations {
         guard input.query.snapshotCount == 3 else {
             throw ProblemError(409, .changedSinceShown, "The machine has other snapshots now.")
         }
-        guard state.withLock({ $0.machines.removeValue(forKey: input.path.machineId) }) != nil else {
-            throw Self.noMachine()
-        }
+        _ = try machine(input.path.machineId)
+        state.withLock { $0.contents.machines.removeAll { $0.summary.id == input.path.machineId } }
         return .accepted(job("d1", .delete, input.path.machineId))
     }
 

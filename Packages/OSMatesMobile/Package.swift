@@ -1,0 +1,75 @@
+// swift-tools-version: 6.2
+import PackageDescription
+
+let runtime = Target.Dependency.product(name: "OpenAPIRuntime", package: "swift-openapi-runtime")
+let httpTypes = Target.Dependency.product(name: "HTTPTypes", package: "swift-http-types")
+let api = Target.Dependency.product(name: "OSMatesRemoteAPI", package: "OSMatesRemoteAPI")
+let remoteProtocol = Target.Dependency.product(name: "OSMatesRemoteProtocol", package: "OSMatesRemoteAPI")
+let fakeMac = Target.Dependency.product(name: "OSMatesFakeMac", package: "OSMatesRemoteAPI")
+
+let package = Package(
+    name: "OSMatesMobile",
+    // macOS for `swift test` alone.
+    platforms: [.macOS("26.4"), .iOS(.v26), .watchOS(.v26)],
+    products: [
+        .library(name: "OSMatesMobileDomain", targets: ["OSMatesMobileDomain"]),
+        .library(name: "OSMatesMobileApplication", targets: ["OSMatesMobileApplication"]),
+        .library(name: "OSMatesMobileDevice", targets: ["OSMatesMobileDevice"]),
+        .library(name: "OSMatesMobileClient", targets: ["OSMatesMobileClient"]),
+        .library(name: "OSMatesMobileDemo", targets: ["OSMatesMobileDemo"]),
+        .library(name: "OSMatesMobilePresentation", targets: ["OSMatesMobilePresentation"]),
+    ],
+    dependencies: [
+        .package(path: "../OSMatesRemoteAPI"),
+        .package(url: "https://github.com/apple/swift-openapi-runtime", exact: "1.13.4"),
+        .package(url: "https://github.com/apple/swift-openapi-urlsession", exact: "1.4.0"),
+        .package(url: "https://github.com/apple/swift-http-types", exact: "1.9.0"),
+        .package(url: "https://github.com/apple/swift-certificates.git", exact: "1.23.0"),
+        .package(url: "https://github.com/apple/swift-asn1.git", exact: "1.8.0"),
+    ],
+    targets: [
+        .target(name: "OSMatesMobileDomain"),
+        .target(name: "OSMatesMobileApplication", dependencies: ["OSMatesMobileDomain"]),
+        .target(
+            name: "OSMatesMobileDevice",
+            dependencies: [
+                "OSMatesMobileApplication", "OSMatesMobileDomain",
+                .product(name: "X509", package: "swift-certificates"),
+                .product(name: "SwiftASN1", package: "swift-asn1"),
+            ]),
+        .target(
+            name: "OSMatesMobileClient",
+            dependencies: [
+                "OSMatesMobileApplication", "OSMatesMobileDevice", "OSMatesMobileDomain", api, remoteProtocol, runtime,
+                httpTypes, .product(name: "OpenAPIURLSession", package: "swift-openapi-urlsession"),
+            ]),
+        .target(
+            name: "OSMatesMobileDemo",
+            dependencies: [
+                "OSMatesMobileApplication", "OSMatesMobileClient", "OSMatesMobileDomain", api, fakeMac, remoteProtocol,
+                runtime,
+            ],
+            resources: [.process("Resources")]),
+        .target(
+            name: "OSMatesMobilePresentation", dependencies: ["OSMatesMobileApplication", "OSMatesMobileDomain"],
+            swiftSettings: [.defaultIsolation(MainActor.self)]),
+        // For this package's tests alone.
+        .target(name: "OSMatesMobileTesting", dependencies: ["OSMatesMobileApplication", "OSMatesMobileDomain"]),
+        .testTarget(
+            name: "OSMatesMobileApplicationTests",
+            dependencies: ["OSMatesMobileApplication", "OSMatesMobileDomain", "OSMatesMobileTesting"]),
+        .testTarget(
+            name: "OSMatesMobileClientTests",
+            dependencies: [
+                "OSMatesMobileClient", "OSMatesMobileDemo", "OSMatesMobileDevice", "OSMatesMobileTesting", api, fakeMac,
+                remoteProtocol, runtime, httpTypes,
+            ]),
+        .testTarget(
+            name: "OSMatesMobilePresentationTests",
+            dependencies: [
+                "OSMatesMobileApplication", "OSMatesMobileClient", "OSMatesMobileDemo", "OSMatesMobileDomain",
+                "OSMatesMobilePresentation", "OSMatesMobileTesting",
+            ],
+            swiftSettings: [.defaultIsolation(MainActor.self)]),
+    ]
+)

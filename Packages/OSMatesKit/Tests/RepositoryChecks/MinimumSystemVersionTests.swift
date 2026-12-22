@@ -68,9 +68,11 @@ import Testing
         ] {
             #expect(try text(manifest).contains("platforms: [.macOS(\"\(target)\")]"), "\(manifest)")
         }
-        #expect(
-            try text("Packages/OSMatesRemoteAPI/Package.swift")
-                .contains("platforms: [.macOS(\"\(target)\"), .iOS(.v26), .watchOS(.v26)]"))
+        for manifest in ["Packages/OSMatesRemoteAPI/Package.swift", "Packages/OSMatesMobile/Package.swift"] {
+            #expect(
+                try text(manifest).contains("platforms: [.macOS(\"\(target)\"), .iOS(.v26), .watchOS(.v26)]"),
+                "\(manifest)")
+        }
         for script in ["scripts/build/build-virgl.sh", "scripts/build/build-libtpms.sh"] {
             #expect(try text(script).contains("\nDEPLOYMENT_TARGET=\(target)\n"), "\(script)")
         }

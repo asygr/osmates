@@ -476,6 +476,49 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+  # The iPhone and iPad app: its package's tests on the Mac, both builds of the app unsigned, then its UI tests in the
+  # simulator (ADR-0264).
+  mobile-app:
+    name: iPhone and iPad app
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 10
+        with:
+          persist-credentials: false
+
+      - name: Tests
+        timeout-minutes: 20
+        run: make test-mobile-app
+
+      - name: Builds for iOS and watchOS
+        if: ${{ !cancelled() }}
+        timeout-minutes: 40
+        run: make build-mobile-app
+
+      - name: The String Catalog is committed
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        run: git diff --exit-code OSMatesMobile/Localizable.xcstrings
+
+      - name: UI tests in the simulator
+        if: ${{ !cancelled() }}
+        timeout-minutes: 30
+        run: make uitest-mobile-app
+
+      - name: Upload the test results
+        if: failure()
+        timeout-minutes: 10
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobile-app-test-results
+          path: .build/test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
   # The SDKs' and integrations' suites on the toolchains they need, so no suite skips for a missing tool; Ruby and
   # rake are the image's. The tests that need the vendor SDKs or Hermes Agent still skip inside them (testing.md).
   sdk:

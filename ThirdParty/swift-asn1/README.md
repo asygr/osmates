@@ -3,7 +3,8 @@
 The DER encoder and decoder swift-certificates works with, which `osmates-remoted` links for its device certificate
 ([ADR-0151](../../docs/adr/0151-mac-pairing-and-remote-machine-control.md)) and `osmatesd` for its credential
 authority ([ADR-0160](../../docs/adr/0160-proxy-credentials.md)) and a boot loader's Authenticode signatures
-([ADR-0167](../../docs/adr/0167-secure-boot-for-signed-linux-loaders.md)); nothing else of OSMates links it.
+([ADR-0167](../../docs/adr/0167-secure-boot-for-signed-linux-loaders.md)),
+and the iPhone and iPad app for its self-signed certificate; nothing else of OSMates links it.
 The build reads its version from the project's `Package.resolved`.
 
 - License: Apache-2.0, in `LICENSE.txt`, with the project's `NOTICE.txt`.

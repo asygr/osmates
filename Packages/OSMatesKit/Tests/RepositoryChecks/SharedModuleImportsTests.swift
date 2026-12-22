@@ -177,8 +177,8 @@ import Testing
         #expect(settings.allSatisfy { $0.contains("ENABLE_DEBUG_DYLIB = NO;") }, "the launcher builds one program")
     }
 
-    // The fake Mac is for the tests of the remote API's package and the iPhone app's demo (ADR-0262).
-    @Test func noProgramOfTheMacReachesTheFakeMac() throws {
+    // The fake Mac is for tests and the iPhone app's demo (ADR-0262), and the app's modules are its own (ADR-0264).
+    @Test func noProgramOfTheMacReachesTheFakeMacOrTheMobileModules() throws {
         let programs = Set(Self.programs.keys).union(Self.launcher.keys)
         let folders =
             programs.sorted()
@@ -188,15 +188,37 @@ import Testing
             for file in Self.swiftFiles(in: Self.repository.appending(path: folder, directoryHint: .isDirectory)) {
                 scanned += 1
                 let imported = Self.imports(of: try String(contentsOf: file, encoding: .utf8))
-                #expect(!imported.contains("OSMatesFakeMac"), "\(folder)/\(file.lastPathComponent)")
+                let outside = imported.filter { $0 == "OSMatesFakeMac" || $0.hasPrefix("OSMatesMobile") }
+                #expect(outside.isEmpty, "\(folder)/\(file.lastPathComponent) imports \(outside.sorted())")
             }
         }
         #expect(scanned > 450, "the scan found the sources")
         for manifest in ["OSMatesCore", "OSMatesKit", "OSMatesEdition"] {
             let text = try String(
                 contentsOf: Self.repository.appending(path: "Packages/\(manifest)/Package.swift"), encoding: .utf8)
-            #expect(!text.contains("OSMatesFakeMac"), "\(manifest)")
+            #expect(!text.contains("OSMatesFakeMac") && !text.contains("OSMatesMobile"), "\(manifest)")
         }
+    }
+
+    // What an Apple Watch app and extensions will share has no view and no UIKit, and the layers inside know no adapter.
+    @Test func theMobileModulesKeepTheirLayers() throws {
+        let allowed: [String: Set<String>] = [
+            "OSMatesMobileDomain": [],
+            "OSMatesMobileApplication": ["OSMatesMobileDomain"],
+            "OSMatesMobilePresentation": ["OSMatesMobileApplication", "OSMatesMobileDomain"],
+        ]
+        let sources = Self.repository.appending(path: "Packages/OSMatesMobile/Sources", directoryHint: .isDirectory)
+        var scanned = 0
+        for file in Self.swiftFiles(in: sources) {
+            scanned += 1
+            let module = file.deletingLastPathComponent().lastPathComponent
+            let imported = Self.imports(of: try String(contentsOf: file, encoding: .utf8))
+            #expect(imported.isDisjoint(with: ["SwiftUI", "UIKit", "WatchKit"]), "\(module)/\(file.lastPathComponent)")
+            guard let allowed = allowed[module] else { continue }
+            let outside = imported.filter { $0.hasPrefix("OSMates") }.subtracting(allowed)
+            #expect(outside.isEmpty, "\(module)/\(file.lastPathComponent) imports \(outside.sorted())")
+        }
+        #expect(scanned > 30, "the scan found the sources")
     }
 
     // What a program links comes from the package's own manifest, so the tools' packages stay out of it (ADR-0262).

@@ -23,8 +23,9 @@ VIRGL_INPUTS  := scripts/build/virgl-requirements.txt \
 DXMT          := $(PACKAGE)/Frameworks/libdxmt-native.xcframework
 DXMT_INPUTS   := $(foreach id,dxmt directx-native llvm,ThirdParty/$(id)/component.json)
 REMOTE_API    := Packages/OSMatesRemoteAPI
+MOBILE        := Packages/OSMatesMobile
 SWIFT_SOURCES := OSMates OSMatesWorker OSMatesDaemon OSMatesCLI OSMatesRemoteHelper OSMatesSBOMTool OSMatesUITests \
-	OSMatesAppLauncher \
+	OSMatesAppLauncher OSMatesMobile OSMatesMobileUITests $(MOBILE)/Package.swift $(MOBILE)/Sources $(MOBILE)/Tests \
 	Packages/OSMatesCore/Package.swift Packages/OSMatesCore/Sources $(PACKAGE)/Package.swift $(PACKAGE)/Sources \
 	$(PACKAGE)/Tests $(INTEGRATION)/Package.swift $(INTEGRATION)/Tests Packages/OSMatesEdition/Package.swift \
 	Packages/OSMatesEdition/Sources $(REMOTE_API)/Package.swift $(REMOTE_API)/Sources $(REMOTE_API)/Tests \
@@ -71,7 +72,7 @@ CONFORMANCE_MACHINE ?=
 
 # What `make test` runs, in turn; `make check` leaves out the timing tests, the fuzz corpus and the roaming sweep.
 TEST_GOALS    := test-swift test-repository test-timing test-fuzz-corpus test-roaming-model test-agent test-scripts \
-                 test-sdk test-remote-api
+                 test-sdk test-remote-api test-mobile-app
 SCRIPT_CHECKS := test-appcast.sh test-cask.sh test-release.sh test-announce.sh test-check-interface.sh test-benchmark.sh \
                  test-api-baseline.sh
 SDK_CHECKS    := test-sdk-python.sh test-sdk-typescript.sh test-vagrant.sh test-hermes.sh
@@ -129,7 +130,7 @@ OUT           ?= .build/dmg/OSMates.dmg
 
 .PHONY: help all build edition build-tests agent agent-variant update-variant libtpms virgl dxmt test test-build \
 	test-swift test-repository test-timing test-fuzz-corpus test-roaming-model test-agent test-scripts test-sdk \
-	test-remote-api remote-api build-remote-api check-remote-api \
+	test-remote-api remote-api build-remote-api check-remote-api test-mobile-app build-mobile-app uitest-mobile-app \
 	hdr-look fuzz fuzz-names fuzz-swift fuzz-agent integration windows-base macos-base \
 	uitest contract soak soak-week benchmark mcp-conformance format lint check clean integration-locked \
 	windows-base-locked macos-base-locked uitest-locked contract-locked soak-locked soak-week-locked benchmark-locked \
@@ -187,6 +188,21 @@ build-remote-api: ## Build the remote API’s package for iOS and watchOS, unsig
 			-derivedDataPath "$(CURDIR)/.build/remote-api" $(XCODEBUILD_PACKAGES) -quiet \
 			CODE_SIGNING_ALLOWED=NO || exit 1; \
 	done
+
+## The iPhone and iPad app unsigned, for the simulator and for a device, its String Catalog in step with the build, and
+## the modules an Apple Watch app will share with it.
+MOBILE_BUILD := xcodebuild -project $(PROJECT) -derivedDataPath $(CURDIR)/.build/mobile $(XCODEBUILD_PACKAGES) -quiet \
+	CODE_SIGNING_ALLOWED=NO
+build-mobile-app: ## Build the iPhone and iPad app, unsigned.
+	$(MOBILE_BUILD) -scheme OSMatesMobile -destination "generic/platform=iOS Simulator" build-for-testing
+	scripts/build/sync-strings.sh .build/mobile Debug-iphonesimulator
+	$(MOBILE_BUILD) -scheme OSMatesMobile -configuration Release -destination "generic/platform=iOS" build
+	cd $(MOBILE) && xcodebuild build -scheme OSMatesMobile-Package -destination "generic/platform=watchOS" \
+		-derivedDataPath "$(CURDIR)/.build/mobile" $(XCODEBUILD_PACKAGES) -quiet CODE_SIGNING_ALLOWED=NO
+
+## The app's UI tests on simulators of its own, which it makes and deletes, without a window.
+uitest-mobile-app: ## Run the iPhone and iPad app’s UI tests in the simulator.
+	scripts/test/uitest-mobile.sh
 
 check-remote-api: ## Compare the remote API’s document with the last release’s, a beta’s too.
 	scripts/check/api-baseline.sh remote-api .build/remote-api-baseline
@@ -269,6 +285,10 @@ test-remote-api: ## Run the remote API’s tests and check its generated code.
 	scripts/build/remote-api.sh check
 	$(SWIFT_TESTS) remote-api
 	scripts/test/test-check-breaking.py
+
+## The iPhone and iPad app's package on the Mac: its client talks TLS to a fake Mac on this Mac's loopback.
+test-mobile-app: ## Run the tests of the iPhone and iPad app’s package.
+	$(SWIFT_TESTS) mobile-app
 
 ## cargo test, which replays the agent's fuzz corpus (ADR-0103), then the tests of the agent's macOS capture package and
 ## of scripts/test/metal-probe; none of them needs the package's build.
@@ -616,7 +636,7 @@ check: ## Run lint and every test goal but the timing tests, the fuzz corpus and
 
 clean: ## Remove build outputs.
 	rm -rf .build $(PACKAGE)/.build $(INTEGRATION)/.build $(LIBTPMS) $(VIRGL) $(ANGLE) $(VULKAN) $(DXMT) $(AGENT)/target \
-		$(REMOTE_API)/.build $(REMOTE_API)/Tools/.build
+		$(REMOTE_API)/.build $(REMOTE_API)/Tools/.build $(MOBILE)/.build
 
 help: ## List all named targets.
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  %-22s %s\n", $$1, $$2}' $(MAKEFILE_LIST)

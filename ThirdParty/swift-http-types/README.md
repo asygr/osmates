@@ -6,6 +6,9 @@ private package `Packages/OSMatesEdition/Pro`, for the account client
 ([ADR-0212](../../docs/adr/0212-account-sign-in-and-entitlements.md)). The build reads its version from the project's
 `Package.resolved`.
 
+The iPhone and iPad app links it in every build, for the remote API
+([ADR-0262](../../docs/adr/0262-one-remote-api-from-an-openapi-document.md)).
+
 - License: Apache-2.0, in `LICENSE.txt`, with the project's `NOTICE.txt`.
 
 When the package's version changes in the project, compare both files and replace them and their digests if they

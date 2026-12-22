@@ -15,5 +15,5 @@
   "licenseComments": "Crypto and CryptoExtras; the BoringSSL they build is its own component.",
   "copyright": "Copyright 2019 The SwiftCrypto Project",
   "notices": ["LICENSE.txt", "NOTICE.txt"],
-  "usage": ["linkedIntoOSMates"]
+  "usage": ["linkedIntoOSMates", "linkedIntoMobileApp"]
 }

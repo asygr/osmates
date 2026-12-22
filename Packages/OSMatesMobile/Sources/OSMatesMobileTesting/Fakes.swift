@@ -1,0 +1,219 @@
+import Foundation
+import OSMatesMobileApplication
+import OSMatesMobileDomain
+import Synchronization
+
+extension PairedMac {
+    public static func sample(_ id: String = "studio", name: String = "Mac Studio") -> PairedMac {
+        PairedMac(
+            id: id, name: name, pin: KeyPin(sha256: Data(repeating: 1, count: 32)), signingKey: Data([1]),
+            sealingKey: Data([2]), addresses: [MacAddress(host: "mac-studio.local", kind: .localName)])
+    }
+}
+
+public actor MemoryStore: MacStore {
+    public private(set) var macs: [PairedMac]
+    public private(set) var isBroken: Bool
+
+    public init(_ macs: [PairedMac] = [], isBroken: Bool = false) {
+        self.macs = macs
+        self.isBroken = isBroken
+    }
+
+    public func repair() { isBroken = false }
+
+    public func load() throws -> [PairedMac] {
+        if isBroken { throw CocoaError(.fileReadCorruptFile) }
+        return macs
+    }
+
+    public func save(_ macs: [PairedMac]) throws {
+        if isBroken { throw CocoaError(.fileWriteOutOfSpace) }
+        self.macs = macs
+    }
+}
+
+// Answers each connect with what the test put next, and waits while there is nothing.
+public final class ScriptedConnector: MacConnecting {
+    public typealias Answer = @Sendable (PairedMac) -> Result<MacConnection, MacFailure>
+
+    private let answers: AsyncStream<Answer>
+    private let next: AsyncStream<Answer>.Continuation
+    private let asked = Mutex<[PairedMac]>([])
+
+    public init() { (answers, next) = AsyncStream.makeStream(of: Answer.self) }
+
+    public var requests: [PairedMac] { asked.withLock { $0 } }
+
+    public func answer(_ failure: MacFailure) { next.yield { _ in .failure(failure) } }
+
+    public func answer(_ link: FakeLink, at address: MacAddress? = nil, addresses: [MacAddress]? = nil) {
+        next.yield { mac in
+            let addresses = addresses ?? mac.addresses
+            let details = MacDetails(name: mac.name, macOSVersion: "27.1", appVersion: "0.9.0", addresses: addresses)
+            link.set(details: details)
+            return .success(MacConnection(link: link, address: address ?? addresses[0], details: details))
+        }
+    }
+
+    public func connect(to mac: PairedMac) async throws(MacFailure) -> MacConnection {
+        asked.withLock { $0.append(mac) }
+        var iterator = answers.makeAsyncIterator()
+        guard let answer = await iterator.next() else { throw .unreachable }
+        return try answer(mac).get()
+    }
+}
+
+public final class FakeLink: MacLink {
+    private struct State {
+        var machines: [MachineSummary]
+        var details = MacDetails(name: "Mac Studio", macOSVersion: "27.1", appVersion: "0.9.0", addresses: [])
+        var failure: MacFailure?
+        var readCount = 0
+        var resumedAfter: [String?] = []
+        var isRemoved = false
+        var isClosed = false
+        var picture: MachinePicture?
+    }
+
+    private let state: Mutex<State>
+    private let stream: AsyncThrowingStream<MacEvent, any Error>
+    private let event: AsyncThrowingStream<MacEvent, any Error>.Continuation
+
+    public init(machines: [MachineSummary] = [], picture: MachinePicture? = nil) {
+        state = Mutex(State(machines: machines, picture: picture))
+        (stream, event) = AsyncThrowingStream.makeStream(of: MacEvent.self)
+    }
+
+    public func send(_ change: MacEvent.Change, id: String? = nil) { event.yield(MacEvent(id: id, change: change)) }
+    public func end(_ failure: MacFailure? = nil) { event.finish(throwing: failure) }
+    public func set(machines: [MachineSummary]) { state.withLock { $0.machines = machines } }
+    public func set(details: MacDetails) { state.withLock { $0.details = details } }
+    public func refuse(_ failure: MacFailure?) { state.withLock { $0.failure = failure } }
+
+    public var readCount: Int { state.withLock { $0.readCount } }
+    public var resumedAfter: [String?] { state.withLock { $0.resumedAfter } }
+    public var isRemoved: Bool { state.withLock { $0.isRemoved } }
+    public var isClosed: Bool { state.withLock { $0.isClosed } }
+
+    public func events(after id: String?) -> AsyncThrowingStream<MacEvent, any Error> {
+        state.withLock { $0.resumedAfter.append(id) }
+        return stream
+    }
+
+    private func check() throws(MacFailure) {
+        if let failure = state.withLock({ $0.failure }) { throw failure }
+    }
+
+    public func details() async throws(MacFailure) -> MacDetails {
+        try check()
+        return state.withLock { $0.details }
+    }
+
+    public func machines() async throws(MacFailure) -> [MachineSummary] {
+        try check()
+        return state.withLock { state in
+            state.readCount += 1
+            return state.machines
+        }
+    }
+
+    public func machine(_ id: String) async throws(MacFailure) -> MachineDetails {
+        try check()
+        guard let machine = state.withLock({ $0.machines.first { $0.id == id } }) else {
+            throw .refused(MacProblem(code: "noSuchMachine", title: "This machine isn't on this Mac."))
+        }
+        return MachineDetails(summary: machine)
+    }
+
+    public func usage(of machineID: String) async throws(MacFailure) -> MachineUsage {
+        try check()
+        return MachineUsage(diskBytes: 64, usedBytes: 21)
+    }
+
+    public func picture(
+        of machineID: String, unlessTagged tag: String?
+    ) async throws(MacFailure) -> MachinePicture? {
+        try check()
+        guard let picture = state.withLock({ $0.picture }) else {
+            throw .refused(MacProblem(code: "noPicture", title: "There is no picture."))
+        }
+        return picture.tag == tag ? nil : picture
+    }
+
+    public func removeThisDevice() async throws(MacFailure) {
+        try check()
+        state.withLock { $0.isRemoved = true }
+    }
+
+    public func close() {
+        state.withLock { $0.isClosed = true }
+        event.finish()
+    }
+}
+
+public final class FakePaths: NetworkPaths {
+    private let stream: AsyncStream<NetworkPath>
+    private let path: AsyncStream<NetworkPath>.Continuation
+
+    public init() { (stream, path) = AsyncStream.makeStream(of: NetworkPath.self) }
+
+    public func change(to interfaces: [String]) {
+        path.yield(NetworkPath(isSatisfied: !interfaces.isEmpty, interfaces: interfaces))
+    }
+
+    public func changes() -> AsyncStream<NetworkPath> { stream }
+}
+
+// The Mac's side of a pairing, as the test plays it.
+public final class FakePairing: PairingService, PairingConversation {
+    private struct State {
+        var failure: PairingFailure?
+        var isCancelled = false
+        var madeKeys: [Bool] = []
+    }
+
+    public let digits = "642338"
+    private let state = Mutex(State())
+    private let answers: AsyncStream<Result<PairedMac, PairingFailure>>
+    private let answer: AsyncStream<Result<PairedMac, PairingFailure>>.Continuation
+
+    public init(failure: PairingFailure? = nil) {
+        state.withLock { $0.failure = failure }
+        (answers, answer) = AsyncStream.makeStream()
+    }
+
+    public func allow(_ mac: PairedMac = .sample()) { answer.yield(.success(mac)) }
+    public func refuse(_ failure: PairingFailure = .refused) { answer.yield(.failure(failure)) }
+    public func fail(_ failure: PairingFailure?) { state.withLock { $0.failure = failure } }
+
+    public var isCancelled: Bool { state.withLock { $0.isCancelled } }
+    // For each time it was asked, whether keys could be made.
+    public var madeKeys: [Bool] { state.withLock { $0.madeKeys } }
+
+    public func code(in text: String) throws(PairingFailure) -> ScannedCode {
+        guard text == "code" else { throw .notAPairingCode }
+        return ScannedCode(
+            name: "Mac Studio", pin: KeyPin(sha256: Data()), secret: Data(), addresses: [MacAddress(host: "a")])
+    }
+
+    public func ask(
+        _ target: PairingTarget, as device: DeviceDescription, isFirst: Bool
+    ) async throws(PairingFailure) -> any PairingConversation {
+        let failure = state.withLock { state in
+            state.madeKeys.append(isFirst)
+            return state.failure
+        }
+        if let failure { throw failure }
+        return self
+    }
+
+    public func allowed() async throws(PairingFailure) -> PairedMac {
+        var iterator = answers.makeAsyncIterator()
+        guard let answer = await iterator.next() else { throw .expired }
+        return try answer.get()
+    }
+
+    public func cancel() async { state.withLock { $0.isCancelled = true } }
+    public func close() {}
+}

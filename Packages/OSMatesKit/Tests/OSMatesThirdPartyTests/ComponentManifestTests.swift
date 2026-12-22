@@ -237,6 +237,7 @@ import Testing
     @Test(arguments: [
         "Packages/OSMatesKit/Package.resolved", "Packages/OSMatesIntegration/Package.resolved",
         "Packages/OSMatesRemoteAPI/Package.resolved", "Packages/OSMatesRemoteAPI/Tools/Package.resolved",
+        "Packages/OSMatesMobile/Package.resolved",
     ])
     func thePackagesAndTheProjectPinWhatTheyShareAlike(_ path: String) throws {
         let project = try Self.resolved(PackageResolved.path)
@@ -253,6 +254,24 @@ import Testing
 
     static func address(_ pin: PackageResolved.Pin) -> Substring {
         pin.location.hasSuffix(".git") ? pin.location.dropLast(4) : pin.location[...]
+    }
+
+    // The iPhone and iPad app is made of that package alone, so its Licenses page has the notices of each pin, and of
+    // what a pin brings inside, as Swift Crypto does BoringSSL.
+    @Test func theMobileAppNamesEveryPackageItLinks() throws {
+        let pinned = try Set(Self.resolved("Packages/OSMatesMobile/Package.resolved").pins.map(\.identity))
+        let manifests = try Self.manifests()
+        let linked = manifests.filter { $0.usage.contains(.linkedIntoMobileApp) }
+        let brought = manifests.filter { Self.pinIdentity($0).map(pinned.contains) == true }
+
+        #expect(Set(linked.compactMap(Self.pinIdentity)) == pinned)
+        #expect(linked.map(\.id) == brought.map(\.id))
+        #expect(linked.contains { $0.id == "boringssl" })
+        for manifest in linked {
+            #expect(LicensePolicy.osmates.allows(manifest.license, .linked), "\(manifest.id)")
+            // The copying script knows files, not a toolchain's notice.
+            #expect(manifest.notices.allSatisfy { if case .file = $0 { true } else { false } }, "\(manifest.id)")
+        }
     }
 
     // Only the manifests pin what the script builds.

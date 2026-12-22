@@ -15,5 +15,5 @@
   "licenseComments": "swift-crypto's CCryptoBoringSSL, BoringSSL at commit d6467d0883ec51ec0a1f91736b0fb45c7ae7268f as its hash.txt names it, which CryptoExtras builds for swift-certificates' X509; its fiat-crypto files are Apache-2.0 too. The Go license of BoringSSL's TLS test suite covers nothing that is compiled.",
   "copyright": "Copyright the BoringSSL authors; fiat-crypto Copyright 2015-2020 the fiat-crypto authors",
   "notices": ["LICENSE.txt", "LICENSE-fiat.txt"],
-  "usage": ["linkedIntoOSMates"]
+  "usage": ["linkedIntoOSMates", "linkedIntoMobileApp"]
 }

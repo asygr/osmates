@@ -1,0 +1,40 @@
+import Foundation
+import OSMatesMobileDevice
+import OSMatesMobileDomain
+import OSMatesMobileTesting
+import Testing
+
+@Suite(.timeLimit(.minutes(1))) struct DeviceTests {
+    let folder = FileManager.default.temporaryDirectory.appending(path: "macs-\(UUID().uuidString)")
+
+    @Test func theListComesBackAsItWasWritten() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        #expect(try await MacFile(folder: folder).load().isEmpty)
+        let macs = [PairedMac.sample(), .sample("mini", name: "Mac mini")]
+        try await MacFile(folder: folder).save(macs)
+
+        #expect(try await MacFile(folder: folder).load() == macs)
+        let file = folder.appending(path: "Macs.json")
+        #expect(try file.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true)
+    }
+
+    @Test func aBrokenListIsNotAnEmptyOne() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("{".utf8).write(to: folder.appending(path: "Macs.json"))
+
+        await #expect(throws: DecodingError.self) { _ = try await MacFile(folder: folder).load() }
+    }
+
+    @Test func theCertificateHoldsTheKeyItWasMadeFor() async throws {
+        let keys = try MemoryKeys(hasPasscode: false)
+        let set = try await keys.forPairing(isFirst: true)
+        var certificate: SecCertificate?
+        SecIdentityCopyCertificate(set.tls.identity, &certificate)
+
+        let made = try #require(certificate)
+        let key = try #require(TLSIdentity.publicKey(of: made))
+        #expect(key.x963Representation == set.tls.publicKey.x963Representation)
+        #expect(set.confirmation == nil)
+    }
+}

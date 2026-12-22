@@ -53,9 +53,9 @@ OSMates before the release; the component's `README.md` in [`ThirdParty`](../../
 
 Dependabot opens one pull request a week for each of Swift, the guest agent's crates and the TypeScript SDK
 (`.github/dependabot.yml`). Its Swift one changes only the Xcode project: give `Packages/OSMatesKit/Package.swift` the
-same versions, and `Packages/OSMatesRemoteAPI/Package.swift` those it has, run `swift package resolve` in
-`Packages/OSMatesKit`, `Packages/OSMatesIntegration` and `Packages/OSMatesRemoteAPI`, and compare the licenses in
-`ThirdParty`. `Packages/OSMatesRemoteAPI/Tools` has the
+same versions, and `Packages/OSMatesRemoteAPI/Package.swift` and `Packages/OSMatesMobile/Package.swift` those they have,
+run `swift package resolve` in `Packages/OSMatesKit`, `Packages/OSMatesIntegration`, `Packages/OSMatesRemoteAPI` and
+`Packages/OSMatesMobile`, and compare the licenses in `ThirdParty`. `Packages/OSMatesRemoteAPI/Tools` has the
 [OpenAPI generator](https://github.com/apple/swift-openapi-generator/releases) and Yams, which ship nowhere and aren't
 in the project: change them in its manifest, run `swift package update` there, then `make remote-api`.
 `ComponentManifestTests` checks that every pin the packages share with the project is the project's.

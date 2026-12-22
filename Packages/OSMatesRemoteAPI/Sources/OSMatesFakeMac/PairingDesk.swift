@@ -142,6 +142,12 @@ public final class PairingDesk: Sendable {
         }
     }
 
+    // The device's ID is the thumbprint of its TLS key.
+    public func isPaired(_ id: String) -> Bool { device(id) != nil }
+
+    // What a paired device signs its confirmations with.
+    public func confirmationKey(of id: String) -> P256.Signing.PublicKey? { device(id)?.keys.confirmation?.signingKey }
+
     func device(_ id: String) -> Device? { state.withLock { $0.devices[id] } }
 
     // Whose answer a token's `kid` is.
