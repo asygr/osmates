@@ -2,109 +2,90 @@
 
 # OSMates
 
-OSMates runs Windows 11, Linux and macOS virtual machines on Apple silicon Macs. Use them from a native app or the
-command line, or let an AI agent work in one over MCP.
-
-Windows runs on a virtual machine engine written in Swift for this project, on Apple's public Hypervisor framework.
+Run Windows 11, Linux and macOS virtual machines on your Mac. Use them in a window, from Terminal, or through your AI
+agent.
 
 ```sh
 brew install --cask osmates
 ```
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/images/showcase-dark.jpg">
-  <img src=".github/images/showcase-light.jpg" alt="Windows 11, Omarchy and macOS machine windows in OSMates.">
-</picture>
+Or [download the disk image](https://osmates.com/download). You need a Mac with Apple silicon and macOS 26.4 or
+later. [Some features](https://osmates.com/docs/requirements) need macOS 27.
 
-## What it does
+[Website](https://osmates.com) | [Docs](https://osmates.com/docs) | [Releases](https://github.com/osmates/osmates/releases) | [Ask a question](https://github.com/osmates/osmates/discussions/categories/q-a)
 
-- Installs Windows 11 from Microsoft's Arm64 ISO, with setup and sign-in done for you.
-- Downloads Linux images and checks their signatures. Installs macOS from Apple's restore image.
-- Runs Direct3D 12 and older, and Vulkan, on your Mac's GPU in Windows machines.
-- Takes snapshots, with memory or disks alone, and reverts to them.
-- Keeps machines running when you quit the app.
-- Runs programs and copies files in a machine through a guest agent.
-- Gives an AI agent a machine to see and use, once you allow it. Its tools run programs in the machine, never on your Mac.
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/images/desktop-dark.webp"><img src=".github/images/desktop-light.webp" alt="A Mac desktop with three OSMates windows: Windows 11 in front, Debian and macOS behind it."></picture>
 
-## Requirements
+## What you can do
 
-You need macOS 26.4 or later on a Mac with Apple silicon.
-USB devices in machines, 3D acceleration and Secure Boot for Linux on Apple Virtualization, and unattended setup of
-macOS machines need macOS 27.
-See [system requirements](https://osmates.com/docs/requirements) for memory and disk space.
-Windows needs your own license.
+<table>
+<tr>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/images/apps-dark.webp"><img src=".github/images/apps-light.webp" alt="Windows Notepad and Calculator, each in a Mac window, beside the Mac's Calculator."></picture>
+<p><b>Use Windows apps like Mac apps.</b> Each gets its own window and Dock icon. <a href="https://osmates.com/docs/apps-only">Apps Only</a></p>
+</td>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/images/agent-dark.webp"><img src=".github/images/agent-light.webp" alt="OSMates asks whether Claude Code may use a Windows 11 machine, and for how long."></picture>
+<p><b>Give an agent a machine.</b> It asks you first, and its tools never run programs on your Mac. <a href="https://osmates.com/docs/agents">Connect an agent</a></p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src=".github/images/game.webp" alt="A red van drives toward a small town in the Truck Town demo.">
+<p><b>Play Windows games.</b> Direct3D 12 and older, and Vulkan, draw on your Mac's GPU. <a href="https://osmates.com/games">See one run</a></p>
+</td>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/images/linux-dark.webp"><img src=".github/images/linux-light.webp" alt="A Debian desktop in an OSMates window."></picture>
+<p><b>Start a Linux desktop or server.</b> OSMates downloads the image and checks its signature. <a href="https://osmates.com/linux">Linux on your Mac</a></p>
+</td>
+</tr>
+</table>
 
-## Get OSMates
+You also get [snapshots](https://osmates.com/docs/snapshots), [shared folders](https://osmates.com/docs/files),
+[network rules](https://osmates.com/docs/egress), [CI runners](https://osmates.com/docs/ci-runners), and
+[SDKs for Python and TypeScript](https://osmates.com/docs/sdk).
 
-OSMates is in beta. It's early. Expect bugs.
-
-Install it with Homebrew as above, or download the disk image from
-[Releases](https://github.com/osmates/osmates/releases) and follow the [installation guide](https://osmates.com/docs/install).
-Read [what isn't there yet](https://osmates.com/docs/not-yet) and the
-[known issues](https://osmates.com/docs/known-issues) before you start.
-
-You can also [build OSMates from source](#build-from-source).
+OSMates is in beta. Read [what isn't there yet](https://osmates.com/docs/not-yet) and the
+[known issues](https://osmates.com/docs/known-issues) first. Windows needs your own license.
 
 ## Quick start
 
-Open OSMates once to register its background service.
-In Settings > Command Line, turn on **osmates in Terminal** and **Add ~/.local/bin to the PATH**.
-Then open a new Terminal window.
-
-Try a command in a Debian machine:
+Open OSMates once. In Settings > Command Line, turn on **osmates in Terminal** and **Add ~/.local/bin to the PATH**,
+then open a new Terminal window.
 
 ```sh
 osmates vm create dev --image debian-13
 osmates vm start dev --wait agent
 osmates vm exec dev -- uname -a
-osmates vm stop dev
 ```
 
-To use the app instead, choose Create Debian Machine in the welcome window.
-[Connect an AI agent](https://osmates.com/docs/agents) when you're ready to give it work.
+Connect Claude Code, or [another agent](https://osmates.com/docs/agents):
 
-## Free, Pro and Team
-
-OSMates Free is for any use, work included, and needs no account.
-This repository holds all of OSMates, Pro's features included, except one private package, `Packages/OSMatesEdition/Pro`, which signs in to the account that sets each Mac's edition.
-The official app from osmates.com adds it.
-[Choose an edition](https://osmates.com/docs/editions) says what Pro and Team add.
-
-A build from source has no account and sends nothing.
-Before OSMates 1.0, it runs everything. From 1.0, it runs as Free.
-Free runs every system, with snapshots, clones, shared folders, networks, remote connections, and agents over the
-command line and MCP.
+```sh
+osmates mcp install claude-code
+```
 
 ## How it works
 
-There are two engines behind one app:
+- **Windows and FreeBSD** run on OSMates' own engine, written in Swift on Apple's Hypervisor framework.
+- **macOS and Linux** run on Apple's Virtualization framework. Linux can use OSMates' engine too.
+- **Each machine is its own process.** If one crashes, the rest carry on.
+- **Windows 3D** goes through OSMates' forks of [DXMT](https://github.com/osmates/dxmt) and
+  [Mesa](https://github.com/osmates/mesa) to Metal, in a sandboxed process.
 
-- **The OSMates engine** runs Windows, FreeBSD and, if you choose it, Linux. It uses Hypervisor.framework for the CPUs
-  and implements the rest in Swift: virtio devices, NVMe, USB, a TPM 2.0 through libtpms, Secure Boot, snapshots. The
-  firmware is EDK2. No QEMU code runs.
-- **Apple Virtualization** runs macOS, and Linux by default.
+Read the [architecture](docs/architecture.md) and the [threat model](docs/threat-model.md).
 
-Each machine runs in a process of its own, so a crash takes one machine with it.
-A background service, `osmatesd`, starts them, and the app, the command line and agents are its clients.
+Coding agents write most of the code and docs here. The maintainer decides what gets built and how it should behave.
+You can check the work in the [decision records](docs/adr/README.md), the [tests](docs/development/testing.md) and the
+[guest tests](docs/development/guest-tests.md).
 
-In Windows, 3D goes from a Microsoft-signed virtio GPU driver, made by the viogpu-wddm project, to a sandboxed process
-on your Mac. There, DXMT draws Direct3D with Metal, and Mesa's KosmicKrisp draws Vulkan.
-OSMates carries its own forks of DXMT, Mesa and virglrenderer.
+## Free and Pro
 
-The [architecture overview](docs/architecture.md) shows how the parts fit, and the
-[threat model](docs/threat-model.md) says what each one trusts.
+Free is for any use, work included, and needs no account. It runs every system.
+[Pro and Team](https://osmates.com/docs/editions) add features such as credentials that never enter the machine.
 
-## How this is built
-
-Coding agents write most of the code and docs in this repository. The maintainer decides what gets built and how it
-should behave.
-
-You can check the work:
-
-- [Decision records](docs/adr/README.md): what was chosen, what was measured, and what was turned down.
-- [Tests](docs/development/testing.md): unit tests on every pull request, and fuzz targets for the parsers that read
-  data from guests.
-- [Guest tests](docs/development/guest-tests.md): suites that drive real Windows, Linux and macOS machines.
+This repository holds all of it except `Packages/OSMatesEdition/Pro`, the private package that signs in to an account.
+A build from source has no account. It runs everything until OSMates 1.0, then runs as Free.
 
 ## Build from source
 
@@ -131,38 +112,20 @@ OSMates team's profile.
 [Building](docs/development/building.md) lists the make targets, and the [development docs](docs/development/index.md)
 cover testing and releases.
 
-## Read the docs
-
-Read the [user guide at osmates.com/docs](https://osmates.com/docs).
-Its source is [osmates/docs](https://github.com/osmates/docs).
-The [command-line guide](https://osmates.com/docs/cli) covers scripting, and
-[Why OSMates](https://osmates.com/docs/why-osmates) links the source behind each claim.
-
-## Ask a question or report a problem
-
-Ask how to do something in [Q&A on GitHub Discussions](https://github.com/osmates/osmates/discussions/categories/q-a).
-Search it first, since someone may have asked already.
-Report a bug or request a feature in [GitHub issues](https://github.com/osmates/osmates/issues/new/choose).
-Beta testers can also [post in the feedback forum](https://osmates.com/docs/report-a-problem).
-
-Report a vulnerability privately, as [SECURITY.md](SECURITY.md) explains. Never in a public issue or discussion.
-
 ## Contribute
 
-Read [Contributing](CONTRIBUTING.md) before you open a pull request.
-Every commit needs a sign-off under the Developer Certificate of Origin: `git commit -s` adds it.
-Follow the [Code of Conduct](CODE_OF_CONDUCT.md) in issues and reviews.
+Report a bug or ask for a feature in [issues](https://github.com/osmates/osmates/issues/new/choose).
+Read [Contributing](CONTRIBUTING.md) before you open a pull request, and sign off each commit with `git commit -s`.
+Report a vulnerability privately, as [SECURITY.md](SECURITY.md) explains.
 
 ## License
 
-The code is under the [MIT License](LICENSE). A build you make from it is yours under that license.
-The copyright holder, TablePro, is the name OSMates' maker publishes apps under.
-The official app from osmates.com adds a private package under the [OSMates License Agreement](docs/legal/eula.md).
-The MIT License doesn't cover the OSMates name and icon. [TRADEMARKS.md](TRADEMARKS.md) says how you may use them, and
-that a build you share needs a name and icon of its own.
-See [third-party licenses and notices](ThirdParty/README.md#licenses-and-notices) for the components OSMates includes
-and downloads.
+The code is under the [MIT License](LICENSE). TablePro, the copyright holder, is the name OSMates' maker publishes apps
+under. The official app adds the private package under the
+[OSMates License Agreement](docs/legal/eula.md).
+The name and icon aren't covered: a build you share needs [its own](TRADEMARKS.md).
+OSMates also includes [third-party components](ThirdParty/README.md#licenses-and-notices).
 
-The picture above is used with permission from Microsoft. Microsoft and Windows are trademarks of the Microsoft group
-of companies. Mac and macOS are trademarks of Apple Inc., registered in the U.S. and other countries and regions.
+The pictures of Windows are used with permission from Microsoft. Microsoft and Windows are trademarks of the Microsoft
+group of companies. Mac and macOS are trademarks of Apple Inc., registered in the U.S. and other countries and regions.
 Linux® is the registered trademark of Linus Torvalds in the U.S. and other countries.
