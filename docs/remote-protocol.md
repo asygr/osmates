@@ -299,8 +299,11 @@ the first byte of a Status message, and what happens to input.
 An unknown byte shows "No picture right now". The socket stays open through all of them, so the picture comes without
 another request.
 
-- Input counts only while Status says "takes input". While an agent uses the machine it doesn't, until `takeControl`.
-  The Mac drops input before that and doesn't pause the agent.
+- Input counts only while Status says "takes input" and the last View names a display. While an agent uses the machine
+  it doesn't, until `takeControl`. The Mac drops input before that and doesn't pause the agent.
+- When either ends, the Mac lets every key and button go and drops what still waits. Input made before the Status that
+  says "takes input" was sent is dropped too, by its age below: it was meant for what was on the screen before.
+- Dropped input is still counted as done. A button pressed in it stays out until the viewer lets it go.
 - Text above 256 KiB goes through the clipboard operations. The machine's clipboard setting and its direction hold on
   both ways.
 
@@ -316,8 +319,10 @@ screen that has changed meanwhile, so the Mac works out each input's age from ma
 
 1. The Mac sends a Mark after Displays, and then every 10 s. The viewer answers each at once.
 2. The answer can't have been made before the Mark was sent. So `sent - time` is never more than the true distance
-   between the clocks, and the largest of them is the closest. An input's age is `now - (distance + its time)`, too high
-   by one trip through the network at most, and never too low.
+   between the clocks, and the largest of the last 6 answers is the closest. Older ones don't count: with 50 millionths
+   between two clocks, an answer from ten hours ago would make input look 1.8 s too young. An input's age is
+   `now - (distance + its time)`, too high by one trip through the network at most, and too low by 3 ms at most at that
+   drift.
 3. Marks are answered in order, each once. Input before the first Mark seen, or an answer to any other Mark, closes with
    4002.
 
@@ -331,11 +336,14 @@ screen that has changed meanwhile, so the Mac works out each input's age from ma
 | 128 inputs or 16 KiB waiting for the machine, moves merged | 4002 |
 | 64 KiB of input the machine's process hasn't read | 4002 |
 
+- The viewer keeps clear of these limits: at most 64 inputs and 8 KiB of their messages are on the way without Input
+  done. The rest waits with the viewer in its order and keeps the event's own time.
 - A late press ends the view instead of being skipped. A command with one letter missing is worse than one that stops,
   and the viewer has to say that the last input didn't arrive.
 - When a display changes its size, presses and scrolls on it are left out until the viewer answers a frame of the new
   configuration with Frame done. What lets a key or a button go always passes.
-- However the socket ends, the Mac lets every key and button go.
+- However the socket ends, the Mac lets every key and button go, and nothing that came before the end reaches the
+  machine after it.
 
 ### 5.2 The terminal, `v1.ssh.osmates.com`
 

@@ -115,6 +115,20 @@ import Testing
         #expect(isKnown && held.age(ofInputAt: 1_000_100, now: 130) == 60)
     }
 
+    // Ten hours of marks between clocks that run 200 millionths apart, with 30 ms each way.
+    @Test(arguments: [-0.0002, 0.0002]) func clocksThatDriftForAWorkday(_ drift: Double) {
+        var clock = InputClock()
+        func time(_ here: Int64) -> UInt32 { UInt32(here + 1_000_000 + Int64(Double(here) * drift)) }
+        var now: Int64 = 0
+        for _ in 0..<(10 * 360) {
+            let isKnown = clock.answered(clock.mark(at: now), viewerTime: time(now + 30))
+            #expect(isKnown)
+            now += 10_000
+        }
+        #expect(!clock.isTooLate(time(now - 2_900), now: now))
+        #expect(clock.isTooLate(time(now - 3_020), now: now))
+    }
+
     @Test func onlyTheMarksSentAreAnsweredAndEachOnce() {
         var clock = InputClock()
         func answer(_ number: UInt32) -> Bool { clock.answered(number, viewerTime: .max) }
