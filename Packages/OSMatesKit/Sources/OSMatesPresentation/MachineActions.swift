@@ -499,8 +499,8 @@ public enum ActionPlacement: String, Hashable, Sendable, CaseIterable {
                 hidden(.action(.showWindow), .action(.openTerminal), .action(.openVSCode)),
                 hidden(.control, .action(.endAgentSession)),
                 hidden(.action(.takeSnapshot), .action(.updateMacOS), .action(.openSettings)),
-                hidden(.action(.rename), .action(.showInFinder), .action(.moveToVolume)),
                 hidden(.action(.checkpoint), .action(.park), .action(.moveHere)),
+                hidden(.action(.rename), .action(.showInFinder), .action(.moveToVolume)),
                 hidden(.action(.newFromTemplate), .template),
                 hidden(.action(.stopCreating), .action(.resumeCreation)), hidden(.action(.delete)),
             ]
@@ -514,12 +514,13 @@ public enum ActionPlacement: String, Hashable, Sendable, CaseIterable {
                 shown(
                     .action(.takeSnapshot), .action(.updateMacOS), .action(.insertDisc), .action(.ejectDisc),
                     .action(.compactDisk), .action(.exportDisk)),
+                // Roaming's moves beside the snapshots, away from Move to…, which moves the bundle to another drive.
+                shown(.action(.checkpoint), .action(.park), .action(.moveHere)),
                 shown(.template, .action(.newFromTemplate)),
                 shown(
                     .action(.openSettings), .action(.isolate), .action(.showActivity), .action(.showRecordings),
                     .action(.askAgent)),
                 shown(.action(.rename), .action(.showInFinder), .action(.moveToVolume)),
-                shown(.action(.checkpoint), .action(.park), .action(.moveHere)),
                 shown(.action(.delete)),
             ]
         case .menuBarExtra:
