@@ -1,0 +1,695 @@
+# The remote protocol, version 1
+
+How an iPhone, an iPad, an Apple Watch, another Mac or a signed-in browser talks to a Mac
+([ADR-0262](adr/0262-one-remote-api-from-an-openapi-document.md)).
+
+No released OSMates speaks it yet. Remote access works today as
+[Architecture](architecture.md#osmates-remoted-remotes-helper) describes. The package `Packages/OSMatesRemoteAPI` has
+the document, the code both sides share and a fake Mac for tests; the Mac's server and the apps aren't written.
+
+[`openapi.yaml`](../Packages/OSMatesRemoteAPI/openapi.yaml) is the only source for operations, fields, codes and who may
+call what. This page has what it can't say. Where the two disagree, the document wins.
+
+## 1. On the wire
+
+| Part | Rule |
+|---|---|
+| Port 7331, every interface | Devices. TLS 1.3 only, HTTP/1.1, WebSocket on the same port. Bonjour `_osmates._tcp`, no TXT record beyond `v=2` |
+| Port 7332, tailnet name | Browsers. Tailscale's certificate, the same `/v1`, a session cookie instead of a client key |
+| `GET /hello` | The first request on every address. Outside `/v1` for good |
+| `/v1/...` | Everything in `openapi.yaml` |
+| `/mcp` | MCP Streamable HTTP for `osmates mcp --mac`, with the paired Mac's client key. MCP's own specification is its contract |
+
+- TLS resumption, tickets and early data are off, so every connection proves its key.
+- HTTP/1.1 only.
+- `Host` isn't checked for devices, since they connect by address and pin the key. For browsers see section 12.
+
+### Which ways in are open
+
+- Both ports are closed until a person turns that way in on, in the Mac app or its command line. A managed policy can
+  keep one closed.
+- Turning a way in off closes its connections, streams and sockets at once, and ends its agents' sessions, leases and
+  grants. Requests that still arrive get 409 `turnedOff` or `managedOff`.
+- 7332 binds only this Mac's tailnet addresses and takes only tailnet peers.
+- No peer-to-peer Wi-Fi: `includePeerToPeer` is off.
+- A port in use stops only its own listener, which tries again after 30 s.
+
+### Who gets as far as TLS
+
+The filter runs on the accepted connection before TLS starts. It gets four things: the remote address, the remote's
+scope, the local address and the interface the connection came in on. Nothing on the way to it may turn them into one
+string: `fe80::1%en0`, a phone, and `fe80::1%bridge100`, a machine, are then the same. It refuses:
+
+- a peer on a machine's network, by interface, scope or address range, over IPv4 and over IPv6 link-local;
+- an IPv4-mapped IPv6 address whose IPv4 address is refused, such as `::ffff:192.168.64.5`;
+- the first address of a `/24` in `192.168/16` on an interface that is no service of the Mac: vmnet's default network;
+- loopback to an address that isn't loopback, and the other way round;
+- a connection without a path or an interface.
+
+VPN interfaces stay allowed. A machine starts only after its new network is closed out here. A guest still sees the port
+open, since the refusal comes after the TCP handshake, but gets no byte.
+
+### An agent on another Mac
+
+`osmates mcp --mac` reaches `/mcp` with the calling Mac's client key, which only that Mac's `osmates-remoted` holds.
+What the connection can't say is which program is behind it. MCP's `clientInfo` can't either: it is what the program
+says of itself.
+
+1. The calling Mac's `osmatesd` finds the program that runs the command, by its code signature, as for a local agent.
+   Without one it opens nothing.
+2. `osmates-remoted` puts it on every request, as a dictionary of RFC 9651. It drops a field of this name that came from
+   the program.
+
+   ```
+   OSMates-Agent: identity=signed, key=%"com.example.agent", name=%"Example Agent", signer=%"Example Inc."
+   ```
+
+3. This Mac takes the field only from a paired `mac`. `identity` is one of `signed`, `apple`, `adHoc`, `unsigned`,
+   `unidentified`, never a guest's or a cloud client's. `key` has 1 to 4,096 bytes, and `name`, `signer` and `reported`
+   1 to 256 characters once what can't be printed is out. The last two may be missing. The whole field has 12 KiB at
+   most. A request without the field, or with a wrong one, gets 400 `invalidRequest`, and no session.
+4. The agent is known here by the calling Mac's ID and `key` together. Its grants are its own, and a question names the
+   program and the Mac.
+5. It starts read only. Only a person at this Mac gives it more.
+6. A session belongs to that device and that `key`. Another one gets 404, as MCP has it for a session it doesn't know.
+
+- iPhone, iPad, Watch and browsers get 404 `callerNotAllowed` at `/mcp`.
+- The calling Mac is trusted to name its programs truthfully. A Mac that was taken over can lie here, so the start is
+  read only and unpairing ends all of it.
+
+### Rules for a client
+
+1. Resolve a name to addresses first, then try all known addresses at once. The first `/hello` that answers over the
+   pinned key wins. "Connected" means `/hello` and one authenticated request answered.
+2. One URLSession for each connection. At most one event stream in it, because HTTP/1.1 allows 6 connections to a host.
+3. After every connect, store `addresses` from `GET /v1/mac`.
+4. Close the stream and the sockets when the app goes to the background. Connect again on return and on a path change.
+5. `-1005` on a request is not an answer. Send a GET, a PUT, a DELETE and a POST marked `x-repeat: safe` once more. Send
+   another POST once more with the same Idempotency-Key.
+6. A key refused inside TLS and a dropped connection look alike. The Mac lets a removed device in to tell it with a 401.
+   When the pinned Mac's certificate came and the connection still ends, three times in a row, the app says that the Mac
+   may have removed this device, and offers to pair again.
+7. `User-Agent` on every request, as RFC 9110 has it: `OSMates/1.2 (iPhone18,1; iOS 27.3)`. The Mac keeps the last one
+   with the device. It uses it for words and for lists, as in "Update OSMates on your iPhone" for a system whose form
+   this version lacks (`clientTooOld`), and never for access.
+8. Every call goes through `RemoteFailure.catching`, with `HeaderFieldMiddleware`, `ProblemMiddleware` and
+   `ConfirmationMiddleware` in the client's list, in this order. The runtime's `ClientError` prints the whole request, a
+   new machine's password too, so it is never logged or shown.
+9. Header fields are on the wire as their RFCs have them, `ETag: "abc"` and not `%22abc%22`. The generated code would
+   percent-encode them, which `HeaderFieldMiddleware` undoes on both sides.
+
+App Transport Security on iOS needs `NSAllowsLocalNetworking`, and `NSExceptionDomains` for `0.0.0.0/0` and `::/0`. The
+pinned key is what protects the connection.
+
+## 2. Keys
+
+All are P-256. "Enclave" is the Secure Enclave.
+
+| Key | Holder | Kept | Does |
+|---|---|---|---|
+| Mac TLS | `osmates-remoted` | Mac keychain | Server certificate, and the client certificate towards other Macs |
+| Mac signing | `osmatesd` | Mac keychain | Signs questions and closings. Its RFC 7638 thumbprint is the Mac's ID |
+| Mac sealing | `osmatesd` | Mac keychain | Opens answers |
+| Device TLS | iPhone, iPad, Watch, Mac | Enclave, after first unlock. On a Mac, its Mac TLS key | Client certificate. Its RFC 7638 thumbprint is the device's ID |
+| Answer | the same | Enclave, after first unlock | Signs Don't Allow and the quick Allow |
+| Sealing | iPhone, iPad, Watch | Enclave, after first unlock | Opens questions from iCloud. The notification extension gets only this one |
+| Confirmation | iPhone, iPad, Mac | Enclave, only with a passcode set, `userPresence` | Signs only after Face ID, Touch ID, Optic ID or the passcode |
+
+- Certificates are self-signed, name nothing personal, and use a named curve. Only the key counts: a new certificate for
+  the same key is the same device.
+- A pin is the SHA-256 of the DER SubjectPublicKeyInfo.
+- A public key in a message has both coordinates as 32 bytes, as RFC 7518 has it, and is a point on the curve. Any other
+  gets 400 `invalidRequest`.
+- One device uses the same keys with every Mac. What it signs names the Mac, so one Mac can't use what another got.
+- A Mac acts as a client through `osmates-remoted`, which holds the TLS key. The app signs answers and confirmations
+  with keys of its own and hands the signature over.
+- The device's ID is the TLS key's because that key lasts as long as the pairing. The other keys can be replaced
+  (section 4.3), and SSH keys, the audit trail and open questions stay filed under the same ID.
+- A lost or locked key is never replaced silently. A new Mac TLS key ends every pairing, on both sides, and no passkey:
+  those don't depend on it. The app says so before.
+
+## 3. Who is asking
+
+The TLS handshake asks for a client certificate and ends without one. It lets these P-256 keys finish:
+
+- a paired one;
+- one of the last 256 that were removed, so the device gets its 401 and says so;
+- any other only while a pairing window is open, or until that key's own pairing ends at its `expiresAt`, so that a
+  refusal can still be read.
+
+After that the Mac decides for each request, and for each WebSocket upgrade, whether the key is paired. So removing a
+device works at once, on open connections too. When the window closes, the Mac closes the connections of keys it doesn't
+know, after answering a `getPairing` that waits.
+
+| Caller | May call |
+|---|---|
+| `anyone`: a key the Mac doesn't know, or a browser without a session | `/hello` and the pairing operations, or the page's sign-in |
+| `device`: iPhone, iPad, Mac | what lists `device` |
+| `mac` | what lists `mac` or `device` |
+| `watch` | what lists `watch`: machines, questions, events, the short answer, itself |
+| `browser` | what lists `browser` |
+
+- A 401 with `deviceNotPaired` is the only sign that the Mac removed this device. The client offers to pair again. It
+  doesn't forget the Mac by itself.
+- When a device is removed, the Mac closes its connections, streams and sockets, ends its agents' sessions, leases and
+  grants, refuses its answers, takes its SSH keys out of the machines, and rewrites open iCloud questions without its
+  copy. Its Watches go with it.
+- An operation without `x-risk` or `x-callers` doesn't build. The server refuses an operation that has no rule.
+- `/hello` doesn't say whether a window is open. Whoever tries still finds out, by getting in: what protects a pairing
+  is the digits, not that nobody knows.
+
+## 4. Pairing
+
+A person opens a window in Settings > Remote > Add on the Mac, for one method: a QR code or a compared number. The other
+method answers `pairingClosed`, and so does everything while no window is open. The Mac's person always answers last,
+and always by comparing six digits.
+
+What a device says of itself is no proof. Its name comes from the caller, and an iPhone tells an app only "iPhone"
+anyway.
+
+### 4.1 With the QR code
+
+The code holds a link and lives 2 minutes, for one device:
+
+```
+osmates://pair?v=1&n=Mac%20Studio&k=<pin of the Mac's TLS key>&s=<32 random bytes>&a=mac-studio.local:7331&a=192.168.1.20:7331
+```
+
+`k` and `s` are base64url without padding. `a` comes once for each address, 8 at most, `.local` name first, IPv6 in
+brackets. `n` has 1 to 64 printable characters. An unknown `v` means "Update OSMates on this device".
+
+The link counts only from the scanner inside the app. A page or a message can hold the same link with somebody else's
+computer in it, so the iPhone app doesn't register the `osmates` scheme, and the Mac app ignores `osmates://pair`.
+
+```
+device                                             Mac
+  |  TLS 1.3: the device checks the pin k           |
+  |  GET /hello                                     |
+  |------------------------------------------------>|  {"apiVersions":[1],"isPaired":false}
+  |  POST /v1/pairings                              |
+  |  {"method":"scan","secret":s,                   |
+  |   "device":{"name","kind","model"},             |
+  |   "keys":{"answer","sealing","confirmation"}}   |
+  |------------------------------------------------>|  compares s in constant time, spends it
+  |  201 {"id","state":"person","macNonce",...}     |  Does “iPhone” show 642 338?
+  |<------------------------------------------------|
+  |  shows 642 338                                  |
+  |  GET /v1/pairings/{id}?wait=30                  |
+  |------------------------------------------------>|  the person sees the same digits, and allows
+  |  {"state":"allowed","mac":{...},"device":{...}} |
+  |<------------------------------------------------|
+  |  GET /v1/mac                                    |  the first answer: connected
+```
+
+- The device pins the Mac before it sends anything, so nobody in between sees the secret.
+- Somebody who photographed the code can be first. The Mac then shows the digits of their key, and the phone in the
+  person's hand shows an error, or none that match. The Mac's question says to press Don't Allow then.
+- The digits are those of section 4.2, with the secret in the place of the device's nonce. The Mac's nonce comes after
+  the caller's key is known, so nobody can search for a key that gives the phone's digits.
+- A wrong secret gets `pairingSecretWrong`, shows nothing on the Mac and doesn't use the window up. 32 random bytes need
+  no limit on tries beyond the one on requests.
+- `mac` brings the signing and sealing keys, over the pinned connection.
+
+### 4.2 With a compared number
+
+For a device without a camera, and between Macs. The Mac's window lasts 5 minutes and takes 5 attempts.
+
+1. The device connects to a typed or Bonjour address and remembers the TLS key it sees. The next steps need the same
+   one.
+2. It makes 32 random bytes, the device nonce, and sends `POST /v1/pairings` with `method: compare` and `commitment` =
+   SHA-256 of the nonce.
+3. The Mac answers `state: nonce` and its own 32 random bytes in `macNonce`. This uses one of the 5 attempts.
+4. The device sends `POST /v1/pairings/{id}/nonce`. The Mac checks it against the commitment, or ends the pairing with
+   `commitmentBroken`.
+5. Both show six digits. No message ever holds them.
+6. The person presses Allow on the Mac if they match, and Codes Match on the device. The device keeps the pin only after
+   both.
+
+```
+digest = SHA-256("osmates-pair-2" || mac SPKI || device SPKI || device nonce or QR secret || mac nonce)
+digits = (first 8 bytes of digest, big-endian) mod 1000000, with leading zeros
+```
+
+The keys are those of the two certificates as each side saw them. Test vector, with stand-in keys: mac SPKI `mac`,
+device SPKI `device`, device nonce 32 bytes `01`, mac nonce 32 bytes `02` give commitment
+`cs1uhCLEB_ttCYaQ8RMLfe1-wvf14dML2dUh8BU2N5M` and digits `642338`.
+
+- The commitment leaves someone in between one chance in a million for an attempt. Without it they could search for a
+  matching key.
+- Step 6 needs the tap on the device too. Someone in between can tell the device "allowed" whatever the Mac's person
+  did.
+
+### 4.3 After that
+
+- Lost answer: the same key asking the same again gets the same pairing.
+- `again`: a paired device replaces its answer, sealing and confirmation keys, for example after its passcode was
+  removed. It needs no window and no digits, since both sides are pinned, but the person at the Mac allows it. The
+  person's proof can't come from the device here: the key that would give it is the one that's gone. After a Don't Allow
+  the Mac takes the next one 10 minutes later, and until then answers 429 `tooManyRequests`.
+- Once allowed, the new keys take the old ones' place in one step. From then on the old ones sign nothing, waiting
+  confirmation nonces are dropped, and open questions are signed and sealed again. The device's ID, its Watches, its SSH
+  keys and its grants stay.
+- A Watch is added by its iPhone with `addWatch`, confirmed on the iPhone. It connects with its own TLS key and gets no
+  confirmation key.
+- An answer key, a TLS key or a confirmation key that another device has is refused with `keyInUse`.
+- No operation removes another device or changes the Mac's own settings.
+
+## 5. Sockets
+
+`openView` and `openTerminal` give a ticket: a path, a protocol and an end 30 seconds later. The client opens `wss://`
+on the same address with that path and that `Sec-WebSocket-Protocol`. A ticket works once and only for the key or
+session that got it. Browsers also have to send the page's `Origin`.
+
+A refused upgrade reaches URLSession as `-1005` without a status. That is why the reasons come from the POST.
+
+| Rule for both | |
+|---|---|
+| Messages | Binary only. No `permessage-deflate`. |
+| Largest message | 8 MiB to the client, which sets `maximumMessageSize` to it. 512 KiB to the Mac |
+| Liveness | Each side pings every 10 s, the Mac every 0.5 s while it sends pictures. 30 s without anything closes. The client keeps a `receive()` waiting, or it gets no pong |
+| Before the Mac stops | The event `stopping`, then the close |
+
+| Close code | Meaning |
+|---|---|
+| 1000, 1001 | Done, or the Mac stops |
+| 4000 | The machine stopped |
+| 4001 | The device was removed, or the session ended |
+| 4002 | A message broke the format or a limit |
+| 4003 | Too many viewers |
+| 4004 | 30 s without anything |
+| 4005 | Input came too late |
+
+### 5.1 The screen, `v1.screen.osmates.com`
+
+The format of the picture messages comes with the code that sends them. What is settled is the reasons for no picture,
+the first byte of a Status message, and what happens to input.
+
+| Byte | No picture because | Byte | No picture because |
+|---|---|---|---|
+| 0 | there is one | 14 | sharing was refused in the guest |
+| 1 | the display is asleep | 17 | the picture's format isn't supported |
+| 2 | capture is suspended | 18 | the display is too large |
+| 3 | the agent may not record the screen | 19 | capture failed |
+| 5 | it is at the login window | 20 | there is no display |
+| 6 | it is locked | 21 | the Wayland desktop has no portal |
+| 7 | it is at a login screen | 65 | the guest agent isn't up yet |
+| 8 | nobody is signed in yet | 66 | the guest agent is too old |
+| 13 | the guest asks on its own screen | 68 | the encoder isn't available |
+
+An unknown byte shows "No picture right now". The socket stays open through all of them, so the picture comes without
+another request.
+
+- Input counts only while Status says "takes input". While an agent uses the machine it doesn't, until `takeControl`.
+  The Mac drops input before that and doesn't pause the agent.
+- Text above 256 KiB goes through the clipboard operations. The machine's clipboard setting and its direction hold on
+  both ways.
+
+#### Input that comes late
+
+Somebody on the way can hold the encrypted stream and let it go later. A click or a typed command must not land on a
+screen that has changed meanwhile, so the Mac works out each input's age from marks of its own.
+
+| Type | Name | From | Fields |
+|---|---|---|---|
+| 0B | Mark | Mac | u32 number, from 1 |
+| 4B | Mark seen | viewer | u32 number, u32 time in ms on the clock of the inputs |
+
+1. The Mac sends a Mark after Displays, and then every 10 s. The viewer answers each at once.
+2. The answer can't have been made before the Mark was sent. So `sent - time` is never more than the true distance
+   between the clocks, and the largest of them is the closest. An input's age is `now - (distance + its time)`, too high
+   by one trip through the network at most, and never too low.
+3. Marks are answered in order, each once. Input before the first Mark seen, or an answer to any other Mark, closes with
+   4002.
+
+`InputClock` does it for the Mac.
+
+| Limit | Over it |
+|---|---|
+| 3 s of age when it arrives: Key, Text, Scroll, Pointer moved by, a Pointer with another button bit | 4005, and nothing after it lands |
+| 3 s of age: a Pointer that only moves | left out, counted as done |
+| 10 s from its time until the machine takes it, for all of them | 4005 |
+| 128 inputs or 16 KiB waiting for the machine, moves merged | 4002 |
+| 64 KiB of input the machine's process hasn't read | 4002 |
+
+- A late press ends the view instead of being skipped. A command with one letter missing is worse than one that stops,
+  and the viewer has to say that the last input didn't arrive.
+- When a display changes its size, presses and scrolls on it are left out until the viewer answers a frame of the new
+  configuration with Frame done. What lets a key or a button go always passes.
+- However the socket ends, the Mac lets every key and button go.
+
+### 5.2 The terminal, `v1.ssh.osmates.com`
+
+- The binary messages are the bytes of one SSH connection (RFC 4253) to port 22 of the machine, cut anywhere. The Mac
+  reads none of it. The port is fixed, so this is no tunnel to anything else.
+- `openTerminal` puts the device's SSH key in the account's `authorized_keys` through the guest agent, with the device's
+  ID as the comment, each time. A revert can remove it.
+- The SSH key is an Enclave key of its own, `ecdsa-sha2-nistp256`.
+- The client takes only the host keys `openTerminal` names. When they changed, the operation answers `hostKeyChanged`
+  with the new fingerprints, and `acceptHostKeys` pins them after a confirmation.
+- The Watch has no terminal and no screen: watchOS gives an ordinary app no WebSocket.
+
+## 6. Events
+
+`GET /v1/events` is Server-Sent Events. Every event has an `id`, the run of `osmatesd` and a number, as in `7f3a-1042`.
+Clients don't read it.
+
+1. Open the stream, with the last handled `id` in `Last-Event-ID` if there is one.
+2. The Mac sends what was missed, then `caughtUp`.
+3. If it can't, because `osmatesd` restarted or 2,000 newer events pushed it out, it sends `resync` and then `caughtUp`.
+   Forget what was read and read again.
+4. After `caughtUp`, read what is on screen. Later events name what to read again. Drop questions the Mac no longer
+   lists.
+
+- An event names things and holds none. So a later Mac can't send a client something it can't read.
+- `heartbeat` comes after 10 s of silence. It has no `id`, so `Last-Event-ID` stays right. The client sets its request
+  timeout to 30 s, which is an idle timeout for a stream.
+- A stream the Mac ends looks like a normal end. Connect again after 2 s, doubling to 60 s, and at once on a path
+  change.
+- A second stream from the same device ends the oldest beyond two.
+- A client that reads too slowly has its stream ended, and resumes.
+
+## 7. Requests
+
+### Errors
+
+RFC 9457 `application/problem+json`. `type` is `tag:osmates.com,2026:problem/` and the code. Clients decide by `code`
+and `status`, never by the words.
+
+| Status | For |
+|---|---|
+| 400 | A request or token that can't be read, or fields that are wrong, all in `errors` |
+| 401 | `deviceNotPaired`, `signInNeeded`, `confirmationRequired` |
+| 404 | `noSuch...`, and `callerNotAllowed` |
+| 409 | The state doesn't allow it: `machineRunning`, `turnedOff`, `editionRequired`, `questionClosed` and most others |
+| 410 | `questionExpired`, `ticketExpired` |
+| 412 | `changedSinceShown` for `If-Match` |
+| 413 | `tooLarge` |
+| 422 | `idempotencyKeyReused` |
+| 426 | A socket path without an upgrade |
+| 429, 503 | With `Retry-After` |
+| 504 | `machineNotAnswering` |
+
+- Never 403 or 407. Over mutual TLS, URLSession replaces both with `-1206` and drops the body.
+- `WWW-Authenticate: OSMates error="<code>"` comes with every 401, as RFC 9110 demands. The scheme name is ours: there
+  is no registered one for a client certificate.
+- Codes any operation can give: those under "Any operation" and "Any operation on a machine" in `ProblemCode`. The
+  others are in `x-problems` of their operations.
+- A 409 `editionRequired` names no price and no shop.
+
+### Idempotency-Key
+
+The IETF draft (09): a quoted UUID on every operation that names it in its parameters: what changes something and isn't
+safe to send twice. The Mac keeps the key and its answer for 24 hours, 1,000 keys for each device, on disk before the
+work starts.
+
+| Second request | Answer |
+|---|---|
+| same key, same method, target and body | the first answer again, without asking for Face ID again |
+| same key, still under way | 409 `idempotencyKeyInUse` |
+| same key, another request | 422 `idempotencyKeyReused` |
+
+- What is kept to compare is an HMAC-SHA-256 of method, target and body, with a key from the Mac's keychain. No body and
+  no plain hash of one is written to disk: a request to create a machine holds its password, and everything else in it
+  can be guessed.
+- An upload is compared by its target only, because its body is a stream.
+- A refusal that the handler gives by failing isn't kept, so the same key can be tried again.
+
+### Jobs, pages, stale edits
+
+- Work that can outlast the connection answers 202 with a job. `jobChanged` says when to read it. A job that is no
+  longer known didn't fail: read the machine.
+- A move is the exception. It is written to disk before each step and goes on after a restart of `osmatesd`, under the
+  same job ID, because in the middle of it the machine is on no Mac. One that can't end leaves the machine `parked`,
+  with `takeBack` among its actions. That holds too for a machine somebody parked at the Mac.
+- A list has `items` and maybe `nextCursor`. A cursor may expire, with 400 `invalidRequest`: start again.
+- `If-Match` on settings. Where a person confirmed a number or a name, the request carries what they saw:
+  `snapshotCount`, `snapshotId`, `savesFirst`, `fingerprints`. If it changed, 409 `changedSinceShown` and nothing
+  happens.
+
+### Files
+
+- One POST whose body is the file. Resuming is the IETF draft for resumable uploads, which URLSession does by itself. It
+  stays out of `openapi.yaml`, because it is below the operation and its version changes under us.
+- Where the draft can't be used, an upload that broke starts again with the same key.
+- Paths start in a folder of the signed-in account. The guest resolves links and refuses what leaves the home folder.
+- `Range` and `If-Range` for downloads and recordings.
+
+### The Mac checks everything
+
+The generated Swift code checks types and required fields, and refuses a body's field it doesn't know, because every
+object sent to the Mac has `additionalProperties: false`. It doesn't check lengths, ranges or patterns. The server has
+to, and answers 400 with all wrong fields.
+
+### Two things a person is told first
+
+- `diskFragmented`: a snapshot, a clone or a deleted snapshot of a running Windows machine whose disk is in many pieces
+  can make Windows stop answering for a while. The app says so and sends the request again with `acceptsStall`.
+- `newTPMNeeded`: a copy of a machine with a TPM gets a new one. The app says what that means for BitLocker and Windows
+  Hello, and sends `replacesTPM`. A copy that keeps the TPM is made only at the Mac.
+
+## 8. Confirming with Face ID
+
+`x-risk: confirm` marks what loses data or widens access. A lock on the button in the app isn't enough, so the Mac gets
+a proof.
+
+### A device
+
+RFC 9421 HTTP Message Signatures, with `ecdsa-p256-sha256` and the confirmation key.
+
+1. The app sends the request without a signature.
+2. The Mac answers 401 `confirmationRequired` with
+
+   ```
+   Accept-Signature: osmates=("@method" "@path" "@query" "idempotency-key" "content-digest");keyid="<key's thumbprint>";nonce="<32 random bytes>";tag="osmates-confirm:<Mac's ID>"
+   ```
+
+   and remembers for 2 minutes that this nonce is for this device, this method, this target and this body.
+   `idempotency-key` is in the list only when the request has one, and `content-digest` only when it has a body. The
+   nonce already makes the request a single one.
+3. The app checks that the tag names the Mac it pinned. It works the tag out itself.
+4. The app signs. iOS shows Face ID, Touch ID or the passcode, because the key can't be used without.
+5. The app sends the same request with `Content-Digest` (RFC 9530, sha-256, only when there is a body),
+   `Signature-Input` and `Signature` under the label `osmates`, and `created` with its own time.
+6. The Mac spends the nonce, then checks the tag, the key, the exact lists of parts and of parameters, the digest of the
+   body it got, and the signature. If anything is wrong it answers as in step 2, with a new nonce.
+
+`ConfirmationMiddleware` does steps 3 to 5 for any operation that answers this way, with an Idempotency-Key or without.
+So the Mac may later ask for a confirmation where it didn't, and older apps still work. Such an operation keeps its
+parameters: a PATCH without a key gets `x-repeat: safe`, never a new required header. The exception is `uploadFile`,
+whose body is a stream that can't be sent twice.
+
+One operation has one risk. Where only part of what it did needs a confirmation, that part is an operation of its own:
+`changeNetwork` beside `updateSettings`, `releaseSnapshot` beside `keepSnapshot`.
+
+The app shows its own dialog before step 1, saying what is lost. `isAvailable` in the machine's actions has said
+beforehand whether it can work at all, so the person isn't asked for something that would be refused.
+
+### What it proves
+
+- A person who can unlock this device confirmed exactly this request for exactly this Mac, within 2 minutes, once.
+- Not who: anyone who knows the passcode counts, and the same signature comes from Face ID, Touch ID and the passcode.
+- Not what the screen said. An app that was replaced could show other words. The Enclave protects the key, not the
+  picture.
+- `created` is only for the audit trail. The Mac's nonce and clock decide.
+- A device without a passcode has no confirmation key, and gets 409 `confirmationInvalid`. The app says to set a
+  passcode, then uses `again`.
+
+### A browser
+
+The 401 also holds `confirmation`: a ticket and WebAuthn request options with user verification required. The page calls
+`navigator.credentials.get`, sends the result to `POST /v1/confirmations`, then sends the first request again, byte for
+byte. The Mac bound the ticket to the session and the request, and spends it with that request.
+
+## 9. Questions and answers
+
+A question reaches a device over the API or through iCloud, and an answer goes back either way. Both are the same
+tokens, so the Mac has one path for them.
+
+| Token | Is |
+|---|---|
+| Question | JWS ES256 by the Mac's signing key, `typ` `osmates-question+jwt`, content `QuestionClaims` |
+| Closing | the same, `osmates-closing+jwt`, `ClosingClaims` |
+| Answer | JWS ES256 by the device's answer or confirmation key, `osmates-answer+jwt`, `AnswerClaims` |
+
+In iCloud each is sealed for its reader as a compact JWE with HPKE-7. Over the API a question comes as the signed token,
+in `token`, and an answer is sent sealed, as `application/jose`. An answer has one ID (`jti`): the device makes the
+token once and sends the same one by both ways.
+
+The record of an answer is named `answer-<question>-<jti>`, and the Mac finds it among the zone's changes. A name nobody
+can foresee can't be taken first, by a removed device that still has the Apple Account. The Mac skips a record it can't
+read. Such a device could still delete records, so the app says "Sent, waiting for your Mac" until it has the Mac's
+signed closing, and only then "Allowed" or "Not allowed".
+
+1. The app verifies `token` and shows what it holds, not the plain `question` beside it.
+2. The answer names the SHA-256 of that token. So the Mac knows which question this device got, word for word. It
+   doesn't prove what the app showed of it: a reader drops members it doesn't know. The rules under "What an app can't
+   show" are for that.
+3. The Mac takes the first valid answer. The same answer again is a success. Another gets `questionClosed` with who and
+   how.
+4. The Mac's clock alone ends a question, after 10 minutes.
+
+| Answer | Signed with | Operation |
+|---|---|---|
+| Don't Allow | answer key | `answerQuestion` |
+| Allow, exactly `quickAllow` | answer key | `answerQuestion` |
+| Any other Allow the question offers | confirmation key, which is the proof | `confirmAnswer` |
+
+- The proof in the token is why `confirmAnswer` asks a device for no signature of section 8. That goes for
+  `application/jose` from a device and for nothing else. JSON from a device and a token from a browser get `badToken` at
+  both operations, before anything reads them. A token at `confirmAnswer` whose signature isn't the confirmation key's
+  gets `badToken` too.
+- A browser has no keys. It sends JSON with the entry's `digest`, and at `confirmAnswer` confirms with its passkey as in
+  section 8.
+- The Mac works out `quickAllow` and `risk`. There is none for: a duration other than the session; copying or reading a
+  file on the Mac, deleting, forwarding, reaching an address, creating machines; the scopes `exec_admin`,
+  `host_transfer`, `network`, `usb`, `lifecycle`; a shared folder; and "use again" when it gives back any of these.
+- A notification and the Watch offer Allow only with `quickAllow`.
+- A question never changes. When an agent asks for more, it closes as `replaced` and a new one comes.
+- `copyFile` has two Allows. Without a duration it is this one copy. With one, it is every copy in the question's
+  `folder`, in the same direction, for that long. The app names the folder beside the choice.
+- Paths, addresses and reasons come from a model. They stay out of `title`, notifications and record names. A
+  notification is made of `title` and the machine's name alone, never of `summary`.
+- A browser and a Watch get the whole question, paths and addresses included. Nobody can decide about a copy without
+  them. The path and the key of the asking program are in no question.
+
+### What an app can't show
+
+An app from the App Store may be older than the Mac. It must not take an Allow for something it didn't show.
+
+1. Every scope and every duration comes with the Mac's `title`, so one the app doesn't know still has words.
+2. `summary` says everything an Allow gives, and every client always shows it.
+3. A right that is new gets a new `kind`, a new scope, or a member named in `critical`. This is what `crit` does in RFC
+   7515.
+4. An app that doesn't know the `kind`, or a name in `critical`, offers no Allow: the Mac's words, Don't Allow, and
+   "Answer on your Mac". `Question.canBeAllowedHere` says which.
+5. The other way round, the Mac refuses an answer with a claim or a member of `decision` it doesn't know. A later app's
+   "only this" would otherwise count as "all".
+
+## 10. Versions
+
+`/hello` says which versions the Mac speaks. The app takes the highest it knows. Without a common one it says which side
+to update: this device if the Mac speaks only later ones, the Mac otherwise.
+
+Within `/v1` things are only added.
+
+| Not breaking | Breaking |
+|---|---|
+| A new operation, event, capability, action, job or problem code | Removing or renaming any of them |
+| A new field in an answer. In a question, only with `x-widens` | Such a field without it |
+| A new optional field or parameter in a request, which says what announces it | Removing a field, changing its type, making an answer's field optional or a request's required |
+| A new value of an open enumeration | Removing one, closing an enumeration, a new value of an `x-closed` one in an answer |
+| Asking for a confirmation where none was | Refusing a caller that could call it |
+| A higher limit | A lower one |
+| Better words | A code with another meaning |
+
+- Readers skip fields and events they don't know, and show an unknown value as its own text. An unknown state offers
+  only what `actions` lists.
+- A client sends a field or a parameter that came after 1.0 only when something the Mac answered announced it: a
+  capability, a setting, a value. An older Mac refuses a field it doesn't know with 400, so nothing is dropped in
+  silence, but a person should never get that far. It doesn't refuse an unknown parameter, so options go in the body.
+- A value that was read has both halves of the generated type set. Compare with `Scope(.observe)` or `.known`, never
+  with `.init(value1:)`: `OpenEnumeration` is generated for every one of them.
+- Never name an enumeration's value `none`. The generator makes known values optional, and Swift then reads `.none` as
+  nil.
+- A client shows a feature when `capabilities` or `actions` has it, never by the Mac's version or the guest's system.
+- `/v2` would run beside `/v1` for at least 12 months.
+- The sockets have versions of their own, in their protocol names.
+
+### How a break is found
+
+`make check-remote-api`, which CI runs, compares the document with the one at the highest release tag, stable or beta,
+since an app updates apart from the Mac:
+
+1. `oasdiff` for paths, fields, types and enumerations, with `Tools/oasdiff-levels.txt` making every removal an error.
+   It compares only what a path leads to. So `contract-check comparable` first gives a path to each schema with
+   `x-sent-by`: the events' names and data, and what the signed tokens hold.
+2. `contract-check compare` for what oasdiff doesn't read: `x-callers`, `x-repeat`, problem codes, closed enumerations,
+   request objects that take anything, new members of a question without `x-widens`, and a schema that neither an
+   operation nor `x-sent-by` brings into the comparison.
+
+Nothing is compared for meaning. A field that keeps its name and type and says something else is found only in review.
+
+## 11. Limits
+
+| What | Limit | Over it |
+|---|---|---|
+| Connections from devices | 64, 8 for one paired key | closed |
+| Connections of unknown and removed keys | 16, 4 of one address | the oldest without a pairing under way is closed, so a stranger can't keep the phone out |
+| Connections from browsers | 64, 16 of one address | closed |
+| First whole request on a connection | 10 s | closed |
+| Idle connection | 120 s | closed |
+| Requests of unknown keys, all together | 20 a second | 429 |
+| Requests of one device | 50 a second, 100 at once in a burst | 429 |
+| Requests under way for one device | 16, long polls and streams not counted | 429 |
+| Acts on one machine under way | one | 409 `machineBusy` |
+| JSON body | 64 KiB, 16 KiB for pairing | 413 |
+| Header fields | 16 KiB | 431, closed |
+| Clipboard | 16 MiB of text | 413 |
+| Upload | the guest's free space, 60 s without a byte | 409, closed |
+| `wait` | 30 s | 400 |
+| Page | 200 items | 400 |
+| Event streams of one device | 2 | the oldest ends |
+| Views of one machine | 2 | 409 `tooManyViews` |
+| Terminals of one device | 4 | 409 `tooManyTerminals` |
+| Confirmation nonces | 16 for one caller | the oldest goes |
+| Pending questions | 64 | the agent is refused |
+| Pairing | one at a time, 5 attempts for a window with a compared number | 409 `pairingBusy`, `pairingClosed` |
+| Input to a screen | section 5.1 | 4002, 4005 |
+| Browser sessions | 256, 12 h each, 30 min idle | 401 `signInNeeded`, the oldest goes |
+| Waiting passkey challenges | 64, 2 min each | the oldest goes |
+
+The numbers can rise in `/v1`. Those in the document are checked for a drop.
+
+## 12. Browsers
+
+| What | Rule |
+|---|---|
+| `Host` | exactly one, the tailnet name and port. Checked with the method and `Origin` before a body is read |
+| `Origin` | the page's own, on every request that isn't a GET and on the socket's upgrade |
+| Cookie | `__Host-osm`: `Secure`, `HttpOnly`, `SameSite=Strict`, `Path=/`. The Mac keeps only its SHA-256, in memory |
+| Session | ends on sign-out, with its passkey, after its time, and with the way in. Its sockets end with it |
+| Passkey, at every use | type, challenge, `Origin`, no cross-origin use, SHA-256 of the RP ID, user present, user verified, ES256. The sign count has to rise, unless both counts are zero, as with synced passkeys |
+| A new passkey | only with an invitation made at the Mac: 10 minutes, once, and only its hash is kept. It stands after `#` in the link, so it reaches no log, and the page takes it out of the address bar |
+| Without a session | 20 requests a second for all together, whatever cookie they send |
+| Guest text | printable characters only, and the page sets it with `textContent` |
+
+Every answer has `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy:
+same-origin`, and `Cache-Control: no-store` where it isn't a picture with an ETag.
+
+`downloadFile` and `getRecordingMedia` bring a guest's bytes to the page's own origin. So they are always
+`application/octet-stream`, whatever the file is, with `Content-Disposition: attachment`. The page's scripts lie under
+`/app/`, and its policy names that folder, so nothing under `/v1` can ever run:
+
+```
+Content-Security-Policy: default-src 'none'; script-src https://<name>:7332/app/; style-src https://<name>:7332/app/;
+  img-src 'self' blob:; media-src blob:; connect-src 'self' wss://<name>:7332; worker-src https://<name>:7332/app/;
+  manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'
+```
+
+The name and the port stay as they are for good, because passkeys belong to them.
+
+## 13. The audit trail
+
+A person has to be able to see afterwards which device did what. `osmatesd` writes it, not the network process.
+
+| What | When | With |
+|---|---|---|
+| Each connection of a paired device, a browser session or an agent's Mac | start, end | device, way in, address |
+| Each operation that isn't a GET, and each that brings the guest's data out: `getClipboard`, `downloadFile`, `getRecordingMedia` | before it runs, and its result | device, operation, machine, confirmed or not |
+| A view and a terminal | start, end | device, address, machine. For a terminal also the account and the SSH key's fingerprint |
+| Files | as the operation | name, size, direction |
+| The clipboard | as the operation, and each Set and Get clipboard on the screen's socket | size, direction |
+| A question's answer | once | question, who, by which way, decision, confirmed or not |
+| Pairing | asked, allowed, refused, removed, new keys | device, method, address, key fingerprints |
+| An arrival of a machine | asked, result | the Mac it came from |
+
+- When the first line can't be written, nothing runs, and the answer is 503 `auditUnavailable`. A view or a terminal
+  then doesn't open.
+- Never in it: tokens, tickets, nonces, digits, secrets, cookies, challenges, passwords, signatures, clipboard text,
+  typed text, the content of files, and what goes through a terminal. The Mac can't read that last one, which is why the
+  start and the end matter.
+- A refused request of a paired caller is written too. Those of unknown keys are counted and written once a minute, so
+  nobody can fill the disk.
+- A repeat with the same Idempotency-Key gets a line that names the first.
+
+See also: [Architecture](architecture.md), [Threat model](threat-model.md).

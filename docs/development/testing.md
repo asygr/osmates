@@ -14,8 +14,9 @@ Choose the unit, UI or fuzz checks for a change. Run `make check` before opening
 | `make test-fuzz-corpus` | Each fuzz target's committed corpus and seeded mutations. |
 | `make test-roaming-model` | Random runs of a roaming store's Macs, one for each seed of `ROAMING_SEEDS` (`1-200`). |
 | `make test-agent` | The guest agent's Rust tests and the tests of its capture package and of `scripts/test/metal-probe`. |
-| `make test-scripts` | The release, appcast, cask, announcement, interface check and benchmark scripts' checks. |
+| `make test-scripts` | The release, appcast, cask, announcement, interface check, benchmark and API baseline scripts' checks. |
 | `make test-sdk` | The SDKs' and integrations' suites. |
+| `make test-remote-api` | The remote API's document, generated code, packages and break check. |
 | `make build-tests` | Compile unit and UI test plans without running them. |
 | `make uitest` | Run the app's UI tests with Automation Mode enabled. |
 | `make fuzz` | Run each fuzz target for `FUZZ_SECONDS` (60), with libFuzzer and AddressSanitizer. |
@@ -78,6 +79,7 @@ without a Metal device.
 - `scripts/test/test-announce.sh`
 - `scripts/test/test-check-interface.sh`
 - `scripts/test/test-benchmark.sh`
+- `scripts/test/test-api-baseline.sh`
 
 `make test-sdk` runs the suites of [SDKs and integrations](#sdks-and-integrations):
 
@@ -89,26 +91,34 @@ without a Metal device.
 - `scripts/test/test-hermes.sh`, the Hermes integration's unittest suite on the first Python 3.11 or later on your
   PATH; skipped without one
 
+`make test-remote-api` needs no build of the package either. It checks in this order:
+
+1. The document follows its own rules, and `Sources/*/Generated` in `Packages/OSMatesRemoteAPI` is what it gives.
+2. The tests of `Packages/OSMatesRemoteAPI/Tools`, which break each rule once, and of `Packages/OSMatesRemoteAPI`, whose
+   client talks to the fake Mac in one process.
+3. `scripts/test/test-check-breaking.py`: `scripts/check/check-breaking.sh` passes harmless changes to the document and
+   refuses breaking ones. It fetches oasdiff at the version and digest of `scripts/check/fetch-oasdiff.sh`.
+
 A `test-scripts` or `test-sdk` check that fails doesn't stop the others; the goal names the ones that failed.
 
 ### Deadlines and hung tests
 
 Each `swift test` runs under `scripts/test/with-deadline.sh` with a deadline: 15 minutes for the unit tests, 8 for
 `OSMatesApplicationTests` and `OSMatesHypervisorTests`, 5 for `OSMatesRoamingTests`, 5 for the repository checks, 10 for
-the timing tests, 20 for the fuzz corpus, 12 for the roaming model, and 15 each for the capture and Metal packages,
-whose builds count in theirs. The three runs of `make test-swift` fit CI's 30 minutes for the step together, and the
-roaming model its 15. Past its deadline the script samples every test process of the run with `/usr/bin/sample`, prints
-the samples and keeps them in `.build/test-results`, ends the run and exits 124. For a run whose test process crashes,
-its events show the tests that were running.
+the timing tests, 20 for the fuzz corpus, 12 for the roaming model, and 15 each for the capture and Metal packages and
+the two of the remote API, whose builds count in theirs. The three runs of `make test-swift` fit CI's 30 minutes for the
+step together, and the roaming model its 15. Past its deadline the script samples every test process of the run with
+`/usr/bin/sample`, prints the samples and keeps them in `.build/test-results`, ends the run and exits 124. For a run
+whose test process crashes, its events show the tests that were running.
 
 Only the fuzz corpus run sets `SWIFT_BACKTRACE=enable=yes`, so that a child that traps prints its file and line. In the
 other runs the backtracer makes the slow-input exit tests of `FuzzRunnerTests` end with success, and makes macOS tools
 such as `tar` and `ssh-keygen` print a warning into the output their tests read.
 
 Each run also writes Swift Testing's events to `.build/test-results/<run>.jsonl` (`unit`, `application-hypervisor`,
-`roaming`, `repository`, `timing`, `fuzz`, `roaming-model`, `capture`, `metal`), one JSON line per event as it happens,
-so the file is whole up to the moment a run is ended. A goal replaces only its own runs' files. The tests a run started
-and never ended:
+`roaming`, `repository`, `timing`, `fuzz`, `roaming-model`, `capture`, `metal`, `remote-api-tools`, `remote-api`), one
+JSON line per event as it happens, so the file is whole up to the moment a run is ended. A goal replaces only its own
+runs' files. The tests a run started and never ended:
 
 ```sh
 jq -r 'select(.kind == "event") | .payload | select(.kind == "testStarted" or .kind == "testEnded")
@@ -626,10 +636,10 @@ Actions tab. Its jobs read the repository and nothing else, and use no secrets
 ([ADR-0229](../adr/0229-public-repository-under-mit.md)). CI on a pull request from outside the team waits for a
 maintainer to approve each run.
 
-SDKs, Schemas, Docs links, Sign-off and Changes start at once. Lint, Frameworks, Agent and scripts and Agent on Linux
-start after Changes, the four jobs that link the frameworks after Frameworks, and macOS 26 after Unit tests and App, so
-a run takes about as long as its longest chain. A pull request whose files are all in `sdk/` and `integrations/` skips
-every job after Changes, and SDKs, Schemas, Docs links and Sign-off check it on Ubuntu. The macOS jobs run on the
+SDKs, Schemas, Docs links, Sign-off and Changes start at once. Lint, Frameworks, Agent and scripts, Remote API and Agent
+on Linux start after Changes, the four jobs that link the frameworks after Frameworks, and macOS 26 after Unit tests and
+App, so a run takes about as long as its longest chain. A pull request whose files are all in `sdk/` and `integrations/`
+skips every job after Changes, and SDKs, Schemas, Docs links and Sign-off check it on Ubuntu. The macOS jobs run on the
 `xcode-27` runner, and macOS 26 on `macos-26`:
 
 | Job | What it checks |
@@ -641,6 +651,7 @@ every job after Changes, and SDKs, Schemas, Docs links and Sign-off check it on 
 | Timing | `make test-timing` on a build of its own, with the bounds a Mac has, then its figures in the log. Not a required check. |
 | macOS 26 | The host-side suites `scripts/test/previous-macos.sh` lists, from the Unit tests build, on macOS 26.7.2: disk images through `diskutil` and `hdiutil`, ISO, UDF and WIM files, the import readers, seed images and the private mount folder. Then App's Debug build opens to its library window ([ADR-0247](../adr/0247-host-tests-on-macos-26-in-ci.md)). |
 | Agent and scripts | `make test-agent` and `make test-scripts`, without the package's build. |
+| Remote API | `make test-remote-api`, an unsigned `make build-remote-api` for iOS and watchOS, and `make check-remote-api` against the last release that has the document. |
 | SDKs | `make test-sdk` on Ubuntu, with Python 3.12, Node 22.18 and the image's Ruby; a suite that skips for a missing tool fails the job. |
 | Agent on Linux | The agent's `cargo test --locked` on arm64 Ubuntu, where its Linux-only tests run too. |
 | Integration build | `swift build --build-tests` of `Packages/OSMatesIntegration`; the suites themselves run locally, as they need a signed build and real VMs. |
@@ -654,8 +665,9 @@ Every job and step has a time limit: 60 minutes for the Unit tests, Timing and I
 macOS 26 and each test step, 120 for App and 240 for Frameworks, which builds ANGLE when the renderer's cache is gone.
 The jobs that link the frameworks restore them with `.github/actions/frameworks` and touch them, so make keeps them. A
 failed Unit tests job uploads `.build/test-results` as the `test-results` artifact, a failed Timing job as
-`timing-test-results`, a failed macOS 26 job as `previous-macos-test-results`, and a failed Agent and scripts job as
-`agent-test-results` ([Deadlines and hung tests](#deadlines-and-hung-tests)).
+`timing-test-results`, a failed macOS 26 job as `previous-macos-test-results`, a failed Agent and scripts job as
+`agent-test-results`, and a failed Remote API job as `remote-api-test-results`
+([Deadlines and hung tests](#deadlines-and-hung-tests)).
 
 No Xcode on the `macos-26` image has the macOS 27 SDK, so the macOS 26 job builds nothing. The Unit tests job uploads
 the bundles of its suites as the artifact `previous-macos-tests` and saves Xcode 27.1's Swift Testing in GitHub's cache,

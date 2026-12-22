@@ -431,6 +431,51 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+  # The remote API's document, its generated code and its packages, which need none of the frameworks, then what an
+  # iPhone and an Apple Watch build of them, and that the document breaks no app of the last release (ADR-0262).
+  remote-api:
+    name: Remote API
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 10
+        with:
+          persist-credentials: false
+
+      - name: Cache oasdiff
+        timeout-minutes: 10
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build/oasdiff
+          key: oasdiff-${{ hashFiles('scripts/check/fetch-oasdiff.sh') }}
+
+      - name: Tests and generated code
+        timeout-minutes: 30
+        run: make test-remote-api
+
+      - name: Builds for iOS and watchOS
+        if: ${{ !cancelled() }}
+        timeout-minutes: 30
+        run: make build-remote-api
+
+      - name: Compare with the last release
+        if: ${{ !cancelled() }}
+        timeout-minutes: 15
+        run: make check-remote-api
+
+      - name: Upload the test results
+        if: failure()
+        timeout-minutes: 10
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: remote-api-test-results
+          path: .build/test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
   # The SDKs' and integrations' suites on the toolchains they need, so no suite skips for a missing tool; Ruby and
   # rake are the image's. The tests that need the vendor SDKs or Hermes Agent still skip inside them (testing.md).
   sdk:

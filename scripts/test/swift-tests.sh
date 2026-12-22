@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: scripts/test/swift-tests.sh unit|repository|timing|fuzz-corpus|roaming-model|agent-packages
+# Usage: scripts/test/swift-tests.sh unit|repository|timing|fuzz-corpus|roaming-model|agent-packages|remote-api
 # Runs one part of the tests, the package's parts on the build make test-build made. Each swift test runs under a
 # deadline (with-deadline.sh) and writes Swift Testing's events to .build/test-results/<run>.jsonl, beside the samples
 # of a run that passed its deadline: they name the tests a hung or ended run was in.
@@ -57,8 +57,16 @@ agent-packages)
     run 900 capture --package-path "$agent/macos/capture" --scratch-path "$agent/target/macos-capture" || exit
     run 900 metal --package-path scripts/test/metal-probe --scratch-path "$CURDIR/.build/metal-probe/build"
     ;;
+remote-api)
+    # Their builds count in their deadlines.
+    remote=Packages/OSMatesRemoteAPI
+    failed=0
+    run 900 remote-api-tools --package-path "$remote/Tools" || failed=$?
+    run 900 remote-api --package-path "$remote" || failed=$?
+    exit "$failed"
+    ;;
 *)
-    echo "usage: $0 unit|repository|timing|fuzz-corpus|roaming-model|agent-packages" >&2
+    echo "usage: $0 unit|repository|timing|fuzz-corpus|roaming-model|agent-packages|remote-api" >&2
     exit 64
     ;;
 esac

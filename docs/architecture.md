@@ -80,7 +80,9 @@ engines' modules in the worker. The [layers](#layers) section describes each mod
 OSMatesKit also contains the `CLibTPMS` and `CVirgl` binary targets and three small test executables. A third local
 package, `Packages/OSMatesEdition`, holds the official app's edition, which only `osmatesd` links
 ([OSMatesEdition](#osmatesedition)). A fourth, `Packages/OSMatesIntegration`, holds only the integration suites, which
-depend on OSMatesKit by path, so that no unit test build compiles them. The main app, daemon, worker, command line and
+depend on OSMatesKit by path, so that no unit test build compiles them. A fifth, `Packages/OSMatesRemoteAPI`, holds
+the contract of the remote API that the iPhone, iPad and Apple Watch apps will share with the Mac
+([OSMatesRemoteAPI](#osmatesremoteapi)); no program links it yet. The main app, daemon, worker, command line and
 remote helper are Xcode targets, each with its own composition root, and so is the launcher template, which links
 only `OSMatesSeamlessHost` and `OSMatesSeamlessWire`.
 
@@ -405,6 +407,25 @@ finds it. The account carries a Mac's daily report to its team, which MIT code b
 links it, statically; the release checks that no other program and not the shared framework carry `OSMatesPro`
 ([ADR-0164](adr/0164-free-pro-and-team-editions.md), [ADR-0212](adr/0212-account-sign-in-and-entitlements.md),
 [ADR-0239](adr/0239-macs-report-to-their-team.md)).
+
+### `OSMatesRemoteAPI`
+
+The fifth local package builds for macOS, iOS and watchOS, and has no dependency on another local package. It is the
+contract only: the Mac's server and the apps that will use it aren't written, and `OSMatesRemote` still serves today's
+remote access. The [remote protocol](remote-protocol.md) says what goes over the wire
+([ADR-0262](adr/0262-one-remote-api-from-an-openapi-document.md)).
+
+- `OSMatesRemoteAPI` holds the types, the client and the server's interface that Apple's OpenAPI generator writes from
+  `openapi.yaml`, and `OperationRule`, which says who may call each operation and whether it needs a confirmation. The
+  generated code is in the repository. It depends on the generator's runtime and Apple's HTTP types.
+- `OSMatesRemoteProtocol` holds what both sides have to work out alike: confirmation signatures, the six digits of a
+  pairing, the QR code's link, the age of a late input, the agent behind another Mac, and what a call can fail with. It
+  depends on `OSMatesRemoteAPI` and Apple's structured header fields.
+- `OSMatesFakeMac` answers the generated client in one process by the document's rules, for tests and later the app's
+  demo. No program of the Mac links it, which `SharedModuleImportsTests` checks.
+
+`Packages/OSMatesRemoteAPI/Tools` is a package of its own with the generator, the rules the document follows and their
+build plugin. Nothing that ships depends on it.
 
 ### `OSMatesContracts`
 

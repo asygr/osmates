@@ -31,11 +31,14 @@ follow [Troubleshooting](troubleshooting.md).
 | `make lint` | Check shell syntax, ADR indexing, formatting, interface rules, catalog keys, schemas, local links and the agent with clippy. |
 | `make docs-reference` | Generate `docs/reference`: CLI and MCP reference, `api.json`, schemas and feature codes. |
 | `make api-baseline` | Fetch the last release's API reference into `.build/api-baseline`. |
+| `make remote-api` | Write the remote API's Swift code from `Packages/OSMatesRemoteAPI/openapi.yaml`. |
+| `make build-remote-api` | Build the remote API's package for iOS and watchOS, unsigned. Requires both platforms in Xcode. |
+| `make check-remote-api` | Compare the remote API's document with the last release's, and fail on a change that breaks its apps. |
 | `make cask-check` | Run Homebrew style, audit and livecheck on the cask. Requires Homebrew. |
 | `make tag TAG=v0.3.0-beta.1` | Check a release's tag and push it, which starts the release job. |
 | `make release TAG=v0.3.0-beta.1` | Build, sign and notarize that tag's release and appcast on this Mac in `.build/release/publish`, publishing nothing. |
 | `make sbom DMG=<image> TAG=<tag>` | Write the disk image's SPDX document and the source archives it names beside it. |
-| `make clean` | Remove `.build`, the package build folder, libtpms, the renderer, DXMT and the agent's `target` folder. |
+| `make clean` | Remove `.build`, the packages' build folders, libtpms, the renderer, DXMT and the agent's `target` folder. |
 
 ## Shared framework
 

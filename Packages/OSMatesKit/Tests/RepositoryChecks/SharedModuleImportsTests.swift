@@ -177,6 +177,40 @@ import Testing
         #expect(settings.allSatisfy { $0.contains("ENABLE_DEBUG_DYLIB = NO;") }, "the launcher builds one program")
     }
 
+    // The fake Mac is for the tests of the remote API's package and the iPhone app's demo (ADR-0262).
+    @Test func noProgramOfTheMacReachesTheFakeMac() throws {
+        let programs = Set(Self.programs.keys).union(Self.launcher.keys)
+        let folders =
+            programs.sorted()
+            + ["Packages/OSMatesCore/Sources", "Packages/OSMatesKit/Sources", "Packages/OSMatesEdition/Sources"]
+        var scanned = 0
+        for folder in folders {
+            for file in Self.swiftFiles(in: Self.repository.appending(path: folder, directoryHint: .isDirectory)) {
+                scanned += 1
+                let imported = Self.imports(of: try String(contentsOf: file, encoding: .utf8))
+                #expect(!imported.contains("OSMatesFakeMac"), "\(folder)/\(file.lastPathComponent)")
+            }
+        }
+        #expect(scanned > 450, "the scan found the sources")
+        for manifest in ["OSMatesCore", "OSMatesKit", "OSMatesEdition"] {
+            let text = try String(
+                contentsOf: Self.repository.appending(path: "Packages/\(manifest)/Package.swift"), encoding: .utf8)
+            #expect(!text.contains("OSMatesFakeMac"), "\(manifest)")
+        }
+    }
+
+    // What a program links comes from the package's own manifest, so the tools' packages stay out of it (ADR-0262).
+    @Test func theRemoteAPILinksNoGenerator() throws {
+        let package = Self.repository.appending(path: "Packages/OSMatesRemoteAPI", directoryHint: .isDirectory)
+        for file in ["Package.swift", "Package.resolved"] {
+            let text = try String(contentsOf: package.appending(path: file), encoding: .utf8)
+            #expect(text.contains("swift-openapi-runtime"), "\(file)")
+            for tool in ["swift-openapi-generator", "Yams", "yams", "path: "] {
+                #expect(!text.contains(tool), "\(file) has \(tool)")
+            }
+        }
+    }
+
     @Test func readsImportsAsSwiftWritesThem() {
         let text = """
             import Foundation

@@ -1,0 +1,35 @@
+// swift-tools-version: 6.2
+import PackageDescription
+
+let runtime = Target.Dependency.product(name: "OpenAPIRuntime", package: "swift-openapi-runtime")
+let httpTypes = Target.Dependency.product(name: "HTTPTypes", package: "swift-http-types")
+
+let package = Package(
+    name: "OSMatesRemoteAPI",
+    platforms: [.macOS("26.4"), .iOS(.v26), .watchOS(.v26)],
+    products: [
+        .library(name: "OSMatesRemoteAPI", targets: ["OSMatesRemoteAPI"]),
+        .library(name: "OSMatesRemoteProtocol", targets: ["OSMatesRemoteProtocol"]),
+        // For tests and the app's demo, never a program of the Mac.
+        .library(name: "OSMatesFakeMac", targets: ["OSMatesFakeMac"]),
+    ],
+    dependencies: [
+        .package(url: "https://github.com/apple/swift-openapi-runtime", exact: "1.13.4"),
+        .package(url: "https://github.com/apple/swift-http-types", exact: "1.9.0"),
+        .package(url: "https://github.com/apple/swift-http-structured-headers", exact: "1.7.1"),
+    ],
+    targets: [
+        // Generated is written by make remote-api from openapi.yaml.
+        .target(name: "OSMatesRemoteAPI", dependencies: [runtime, httpTypes]),
+        .target(
+            name: "OSMatesRemoteProtocol",
+            dependencies: [
+                "OSMatesRemoteAPI", runtime, httpTypes,
+                .product(name: "RawStructuredFieldValues", package: "swift-http-structured-headers"),
+            ]),
+        .target(
+            name: "OSMatesFakeMac", dependencies: ["OSMatesRemoteAPI", "OSMatesRemoteProtocol", runtime, httpTypes]),
+        .testTarget(name: "OSMatesRemoteProtocolTests", dependencies: ["OSMatesRemoteProtocol"]),
+        .testTarget(name: "OSMatesFakeMacTests", dependencies: ["OSMatesFakeMac", "OSMatesRemoteProtocol"]),
+    ]
+)

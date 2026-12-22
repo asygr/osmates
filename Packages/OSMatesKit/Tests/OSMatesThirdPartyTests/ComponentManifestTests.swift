@@ -227,7 +227,10 @@ import Testing
     }
 
     // `swift test` resolves each package from its own Package.resolved.
-    @Test(arguments: ["Packages/OSMatesKit/Package.resolved", "Packages/OSMatesIntegration/Package.resolved"])
+    @Test(arguments: [
+        "Packages/OSMatesKit/Package.resolved", "Packages/OSMatesIntegration/Package.resolved",
+        "Packages/OSMatesRemoteAPI/Package.resolved", "Packages/OSMatesRemoteAPI/Tools/Package.resolved",
+    ])
     func thePackagesAndTheProjectPinWhatTheyShareAlike(_ path: String) throws {
         let project = try Self.resolved(PackageResolved.path)
         let shared = try Self.resolved(path).pins.filter { project.pin($0.identity) != nil }

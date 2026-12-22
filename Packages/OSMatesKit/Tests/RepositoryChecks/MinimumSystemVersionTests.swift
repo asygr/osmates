@@ -63,10 +63,14 @@ import Testing
         #expect(target == "26.4")
         for manifest in [
             "Packages/OSMatesCore/Package.swift", "Packages/OSMatesKit/Package.swift",
-            "Packages/OSMatesEdition/Package.swift", "scripts/test/metal-probe/Package.swift",
+            "Packages/OSMatesEdition/Package.swift", "Packages/OSMatesRemoteAPI/Tools/Package.swift",
+            "scripts/test/metal-probe/Package.swift",
         ] {
             #expect(try text(manifest).contains("platforms: [.macOS(\"\(target)\")]"), "\(manifest)")
         }
+        #expect(
+            try text("Packages/OSMatesRemoteAPI/Package.swift")
+                .contains("platforms: [.macOS(\"\(target)\"), .iOS(.v26), .watchOS(.v26)]"))
         for script in ["scripts/build/build-virgl.sh", "scripts/build/build-libtpms.sh"] {
             #expect(try text(script).contains("\nDEPLOYMENT_TARGET=\(target)\n"), "\(script)")
         }
