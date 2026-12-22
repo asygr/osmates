@@ -21,7 +21,7 @@ import Testing
         }
 
         func allowStart(_ machine: MachineConfiguration) async throws {}
-        func noteRun(of machine: MachineConfiguration) async throws {}
+        func noteRun(of machine: MachineConfiguration, marksChanges: Bool) async throws -> DiskChanges? { nil }
         func refuseElsewhere(_ machine: MachineConfiguration) async throws {}
         func kept(_ machine: MachineConfiguration) async -> RoamingMachineStatus? { statuses[machine.name] }
         func serviceStatus() async -> RoamingServiceStatus {

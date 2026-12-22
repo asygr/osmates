@@ -51,7 +51,7 @@ import Testing
 
     // `after` is the same Mac before its osmatesd stopped, whose files and records this one finds.
     func place(
-        _ name: String, keptCheckpoints: Int = 7, after stopped: Place? = nil,
+        _ name: String, keptCheckpoints: Int = 7, comparesMarksEvery: Int = 1, after stopped: Place? = nil,
         files: (FileMachineStore) -> any RoamingBundleFiles = { FileRoamingBundleFiles(store: $0) }
     ) async -> Place {
         let folder = root.appending(path: name, directoryHint: .isDirectory)
@@ -67,7 +67,7 @@ import Testing
             hostNetwork: FakeHostNetwork(), processes: FakeProcessMonitor(), processIdentifier: 1, version: "1",
             audit: trail)
         let mac = Mac(
-            name, keptCheckpoints: keptCheckpoints, keys: keys,
+            name, keptCheckpoints: keptCheckpoints, comparesMarksEvery: comparesMarksEvery, keys: keys,
             bundles: LibraryRoamingBundles(
                 supervisor: supervisor, files: files(store), libtpmsProfile: "default-v1"), after: stopped?.mac)
         await supervisor.followRoaming(with: mac.roaming)
@@ -176,10 +176,11 @@ import Testing
             try await roaming.allowStart(machine)
         }
 
-        func noteRun(of machine: MachineConfiguration) async throws {
-            try await roaming.noteRun(of: machine)
+        func noteRun(of machine: MachineConfiguration, marksChanges: Bool) async throws -> DiskChanges? {
+            let changes = try await roaming.noteRun(of: machine, marksChanges: marksChanges)
             reached.add()
             for await _ in released {}
+            return changes
         }
 
         func refuseElsewhere(_ machine: MachineConfiguration) async throws {

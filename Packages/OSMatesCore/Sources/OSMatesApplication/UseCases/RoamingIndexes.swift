@@ -33,6 +33,30 @@ public final class RoamingIndexes: Sendable {
         _ = try await countChange(of: machine)
     }
 
+    // Before a run on the engine, which marks the chunks it changes from these: none under the index's ID where the
+    // index stands for the disks, else the last run's where the disks are as it left them, else none under a new ID.
+    // Nil where a disk has no stamp.
+    public func noteStart(of machine: VirtualMachineID, chunkSize: Int) async throws -> DiskChanges? {
+        count(machine)
+        await turns.take(machine)
+        defer { turns.pass(machine) }
+        var changes: DiskChanges?
+        if let stamps = await files.stamps(of: machine) {
+            let sizes = stamps.map { (name: $0.name, size: $0.size) }
+            if await !files.hasRun(machine), let index = try? await files.index(of: machine), index.isStamped(stamps),
+                let id = index.changes
+            {
+                changes = DiskChanges(id: id, chunkSize: index.chunkSize, sizes: sizes)
+            } else if let left = await files.changes(of: machine), left.isStamped(stamps) {
+                changes = left.unstamped
+            } else {
+                changes = DiskChanges(id: UUID(), chunkSize: chunkSize, sizes: sizes)
+            }
+        }
+        try await mark(machine)
+        return changes
+    }
+
     private func countChange(of machine: VirtualMachineID) async throws -> Int {
         let count = count(machine)
         await turns.take(machine)
@@ -79,6 +103,16 @@ public final class RoamingIndexes: Sendable {
         return index
     }
 
+    // The marks the worker of a stopped machine's last run left, while they are the disks': `stamps`, read both before
+    // and after the snapshot, are theirs.
+    public func changes(standingFor machine: VirtualMachineID, stamps: [RoamingDiskStamp]?) async -> DiskChanges? {
+        guard stamps != nil else { return nil }
+        await turns.take(machine)
+        defer { turns.pass(machine) }
+        guard let left = await files.changes(of: machine), left.isStamped(stamps) else { return nil }
+        return left
+    }
+
     // The mark is written before the received disks take the bundle's place, and their stamps read once they did.
     public nonisolated(nonsending) func replaceDisks(of machine: VirtualMachineID, _ replace: () async throws -> Void)
         async throws
@@ -89,6 +123,8 @@ public final class RoamingIndexes: Sendable {
         state.withLock { $0.exact[machine] = Exact(changes: change, stamps: stamps) }
     }
 
+    // An index of disks exactly its checkpoint's names new marks, which the next run on the engine begins; any other
+    // names those that came with its snapshot, if any, which go on gaining every chunk changed since.
     public func setIndex(_ index: RoamingIndex?, of machine: VirtualMachineID) async throws {
         await turns.take(machine)
         defer { turns.pass(machine) }
@@ -103,6 +139,7 @@ public final class RoamingIndexes: Sendable {
             return try await files.setIndex(index, of: machine)
         }
         index.stamps = exact.stamps
+        index.changes = UUID()
         try await files.synchronizeDisks(of: machine)
         try await files.setIndex(index, of: machine)
         try await files.setRun(false, of: machine)

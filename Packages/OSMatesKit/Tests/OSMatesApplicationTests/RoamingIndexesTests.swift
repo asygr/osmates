@@ -215,4 +215,69 @@ import Testing
 
         #expect(files.index?.stamps == Self.stamps(2) && !files.ran)
     }
+
+    static func changes(_ id: UUID = UUID(), stamped changed: Int64?) -> DiskChanges {
+        var changes = DiskChanges(id: id, chunkSize: 1 << 16, sizes: [("disk.img", 1)])
+        changes.disks[0].marks.mark(0..<1, chunkSize: 1 << 16)
+        changes.disks[0].stamp = changed.map { stamps($0)[0] }
+        return changes
+    }
+
+    // A start on the engine goes on from no marks under the index's ID where the index stands for the disks, else from
+    // the marks the last run left while the disks are as it left them, else from none under a new ID; and it takes the
+    // file away with the mark (ADR-0260 point 18).
+    @Test func aStartGoesOnFromTheMarksThatHoldEveryChangeSinceTheIndex() async throws {
+        let indexes = RoamingIndexes(files: files)
+        files.stamp(Self.stamps(1))
+        indexes.noteCheckpoint(of: machine, isExact: true)
+        _ = await indexes.noteSnapshot(of: machine, stamps: Self.stamps(1))
+        try await indexes.setIndex(stamped, of: machine)
+        let named = try #require(files.index?.changes)
+        let left = Self.changes(stamped: 1)
+        files.leave(left)
+
+        let first = try #require(try await indexes.noteStart(of: machine, chunkSize: 1 << 16))
+        #expect(first.id == named && first.disks.allSatisfy { $0.marks.marked == 0 && $0.stamp == nil })
+        #expect(files.ran && files.changes == nil && files.writes.suffix(2) == ["mark", "unmark"])
+
+        files.leave(left)
+        let second = try #require(try await indexes.noteStart(of: machine, chunkSize: 1 << 16))
+        #expect(second == left.unstamped, "the run's own, since the index no longer stands")
+
+        files.leave(Self.changes(stamped: 2))
+        let third = try #require(try await indexes.noteStart(of: machine, chunkSize: 1 << 16))
+        #expect(third.id != named && third.id != left.id && third.disks.map(\.marks.marked) == [0])
+        #expect(third.disks.map(\.name) == ["disk.img"] && third.chunkSize == 1 << 16)
+
+        files.stamp(nil)
+        #expect(try await indexes.noteStart(of: machine, chunkSize: 1 << 16) == nil, "a disk without a stamp")
+    }
+
+    // A stopped machine's checkpoint takes the marks its last run left only while each disk has the stamp they hold.
+    @Test func theMarksALastRunLeftStandOnlyForTheirStamps() async throws {
+        let indexes = RoamingIndexes(files: files)
+        let left = Self.changes(stamped: 1)
+        files.leave(left)
+        #expect(await indexes.changes(standingFor: machine, stamps: Self.stamps(1)) == left)
+        #expect(await indexes.changes(standingFor: machine, stamps: Self.stamps(2)) == nil)
+        #expect(await indexes.changes(standingFor: machine, stamps: nil) == nil)
+        try await indexes.noteChange(of: machine)
+        #expect(await indexes.changes(standingFor: machine, stamps: Self.stamps(1)) == nil, "a change takes them away")
+    }
+
+    // An index of disks exactly its checkpoint's names new marks; any other keeps those of its snapshot.
+    @Test func onlyAnExactIndexNamesNewMarks() async throws {
+        let indexes = RoamingIndexes(files: files)
+        let marks = UUID()
+        var index = stamped
+        index.changes = marks
+        try await indexes.noteChange(of: machine)
+        indexes.noteCheckpoint(of: machine, isExact: false)
+        try await indexes.setIndex(index, of: machine)
+        #expect(files.index?.changes == marks)
+
+        indexes.noteCheckpoint(of: machine, isExact: true)
+        try await indexes.setIndex(index, of: machine)
+        #expect(files.index?.changes != marks && files.index?.changes != nil)
+    }
 }

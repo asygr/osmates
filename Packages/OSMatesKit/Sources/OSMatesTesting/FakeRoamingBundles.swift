@@ -5,7 +5,8 @@ import Synchronization
 
 // A library of machines in memory, as roaming sees it: each disk's bytes with its holes, the small files, the local
 // key protector's keys and recipients, the snapshots a checkpoint or a move takes, and the index, its mark and the
-// disks' stamps as the library keeps them.
+// disks' stamps as the library keeps them. A run noted with a chunk size marks the chunks the disks change, as the
+// engine's worker does, and leaves its marks as it stops cleanly.
 public final class FakeRoamingBundles: RoamingBundles {
     public struct Disk: Hashable, Sendable {
         public var bytes: Data
@@ -43,8 +44,10 @@ public final class FakeRoamingBundles: RoamingBundles {
         public var libtpmsProfile: String?
         public var savesBeforeReceive = 0
         public var generationIDs = 0
-        // The marks the engine's worker left at the last run's stop.
+        // The marks of the run under way, and those the last run left at its stop. False misses every change.
+        public var marks: DiskChanges?
         public var changes: DiskChanges?
+        public var marksChanges = true
 
         public init(configuration: MachineConfiguration, disks: [String: Disk], files: [String: Data] = [:]) {
             self.configuration = configuration
@@ -60,6 +63,7 @@ public final class FakeRoamingBundles: RoamingBundles {
         var openCheckpoints = 0
         var diskReads = 0
         var unread = 0
+        var narrowed = 0
         var chunksWritten = 0
         var seedReads = 0
         var failReceiveAfterWrites: Int?
@@ -70,20 +74,59 @@ public final class FakeRoamingBundles: RoamingBundles {
 
         mutating func keep(_ changed: Machine) {
             var machine = changed
-            if let was = machines[machine.configuration.id], was.disks != machine.disks {
-                lastStamp += 1
-                machine.stamp = lastStamp
+            if let was = machines[machine.configuration.id] {
+                if was.disks != machine.disks {
+                    lastStamp += 1
+                    machine.stamp = lastStamp
+                    if machine.marksChanges {
+                        machine.marks = machine.marks.map { Self.mark($0, from: was.disks, to: machine.disks) }
+                    }
+                }
+                if was.isRunning, !machine.isRunning, var marks = machine.marks {
+                    let stamps = Self.stamps(of: machine)
+                    for index in marks.disks.indices {
+                        marks.disks[index].stamp = stamps.first { $0.name == marks.disks[index].name }
+                    }
+                    machine.changes = marks
+                    machine.marks = nil
+                }
             }
             machines[machine.configuration.id] = machine
         }
 
-        func stamps(of id: VirtualMachineID) -> [RoamingDiskStamp]? {
-            machines[id].map { machine in
-                machine.disks.keys.sorted().map { name in
-                    RoamingDiskStamp(
-                        name: name, size: machine.disks[name]?.size ?? 0, file: machine.stamp, modified: 0, changed: 0,
-                        generation: 1)
+        // Each chunk whose bytes or hole changed.
+        static func mark(_ marks: DiskChanges, from was: [String: Disk], to now: [String: Disk]) -> DiskChanges {
+            var marks = marks
+            let size = marks.chunkSize
+            for index in marks.disks.indices {
+                let name = marks.disks[index].name
+                let (old, new) = (was[name] ?? Disk(bytes: Data()), now[name] ?? Disk(bytes: Data()))
+                for offset in stride(from: 0, to: max(old.bytes.count, new.bytes.count), by: size) {
+                    let range = offset..<offset + size
+                    let differs =
+                        old.bytes[clamped(range, old.bytes)] != new.bytes[clamped(range, new.bytes)]
+                        || old.holes.contains(UInt64(offset)) != new.holes.contains(UInt64(offset))
+                    if differs {
+                        marks.disks[index].marks.mark(UInt64(offset)..<UInt64(offset + size), chunkSize: size)
+                    }
                 }
+            }
+            return marks
+        }
+
+        private static func clamped(_ range: Range<Int>, _ bytes: Data) -> Range<Int> {
+            min(range.lowerBound, bytes.count)..<min(range.upperBound, bytes.count)
+        }
+
+        func stamps(of id: VirtualMachineID) -> [RoamingDiskStamp]? {
+            machines[id].map(Self.stamps)
+        }
+
+        static func stamps(of machine: Machine) -> [RoamingDiskStamp] {
+            machine.disks.keys.sorted().map { name in
+                RoamingDiskStamp(
+                    name: name, size: machine.disks[name]?.size ?? 0, file: machine.stamp, modified: 0, changed: 0,
+                    generation: 1)
             }
         }
     }
@@ -171,6 +214,23 @@ public final class FakeRoamingBundles: RoamingBundles {
         }
     }
 
+    // The end of a run; one turned off by force leaves no marks.
+    public func stop(_ id: VirtualMachineID, cleanly: Bool) {
+        change(id) { machine in
+            if !cleanly { machine.marks = nil }
+            machine.isRunning = false
+        }
+    }
+
+    // A change of the disks that the run's marks miss.
+    public func changeUnmarked(_ id: VirtualMachineID, _ body: (inout Machine) -> Void) {
+        change(id) { machine in
+            machine.marksChanges = false
+            body(&machine)
+        }
+        change(id) { $0.marksChanges = true }
+    }
+
     public func remove(_ id: VirtualMachineID) {
         _ = state.withLock { $0.machines.removeValue(forKey: id) }
     }
@@ -183,6 +243,8 @@ public final class FakeRoamingBundles: RoamingBundles {
     // Reads of a checkpoint's disks, and the checkpoints that took their index's chunks and read none.
     public var diskReads: Int { state.withLock { $0.diskReads } }
     public var unreadCheckpoints: Int { state.withLock { $0.unread } }
+    // The checkpoints the engine's marks narrowed, which read some of the disks' chunks and not all.
+    public var narrowedCheckpoints: Int { state.withLock { $0.narrowed } }
     public var chunksWritten: Int { state.withLock { $0.chunksWritten } }
     public var seedReads: Int { state.withLock { $0.seedReads } }
     // Each store's recovery recipient the machines that don't roam were sealed to again.
@@ -262,7 +324,10 @@ public final class FakeRoamingBundles: RoamingBundles {
             return machine
         }
         indexes.noteCheckpoint(of: machine, isExact: !taken.isRunning && !taken.isSuspended)
-        let unchanged = await indexes.noteSnapshot(of: machine, stamps: state.withLock { $0.stamps(of: machine) })
+        let stamps = state.withLock { $0.stamps(of: machine) }
+        let unchanged = await indexes.noteSnapshot(of: machine, stamps: stamps)
+        let changes =
+            taken.isRunning ? taken.marks : await indexes.changes(standingFor: machine, stamps: stamps)
         var settings = taken.configuration.forImage()
         settings.roaming = nil
         var files = taken.files
@@ -275,7 +340,7 @@ public final class FakeRoamingBundles: RoamingBundles {
             hardware: MachineHardware(
                 cpuCount: configuration.cpuCount, memorySize: configuration.memorySize,
                 diskSize: configuration.diskSize, display: configuration.display),
-            libtpmsProfile: taken.libtpmsProfile, unchanged: unchanged)
+            libtpmsProfile: taken.libtpmsProfile, unchanged: unchanged, changes: changes)
     }
 
     public func receive(_ checkpoint: RoamingArrival, into machine: VirtualMachineID?) async throws
@@ -322,8 +387,19 @@ public final class FakeRoamingBundles: RoamingBundles {
         try await indexes.setIndex(index, of: machine)
     }
 
+    // A run that marks the chunks it changes as the engine does, when `chunkSize` is given.
+    public func noteRun(_ machine: VirtualMachineID, marking chunkSize: Int?) async throws -> DiskChanges? {
+        guard let chunkSize else {
+            try await indexes.noteChange(of: machine)
+            return nil
+        }
+        let changes = try await indexes.noteStart(of: machine, chunkSize: chunkSize)
+        try changing(machine) { $0.marks = changes }
+        return changes
+    }
+
     public func noteRun(_ machine: VirtualMachineID) async throws {
-        try await indexes.noteChange(of: machine)
+        _ = try await noteRun(machine, marking: nil)
     }
 
     public func resealToStoreRecovery(_ used: StoreRecoveryRecipient) async throws -> RecoveryKeyResealing {
@@ -362,12 +438,13 @@ public final class FakeRoamingBundles: RoamingBundles {
         let hardware: MachineHardware
         let libtpmsProfile: String?
         let unchanged: RoamingIndex?
+        let changes: DiskChanges?
         private let closed = Mutex((closed: false, reads: 0))
 
         init(
             owner: FakeRoamingBundles, machine: VirtualMachineID, snapshot: UUID, disks: [RoamingDiskSize],
             bytes: [String: Disk], files: [String: Data], hardware: MachineHardware, libtpmsProfile: String?,
-            unchanged: RoamingIndex?
+            unchanged: RoamingIndex?, changes: DiskChanges?
         ) {
             self.owner = owner
             self.machine = machine
@@ -378,6 +455,7 @@ public final class FakeRoamingBundles: RoamingBundles {
             self.hardware = hardware
             self.libtpmsProfile = libtpmsProfile
             self.unchanged = unchanged
+            self.changes = changes
             owner.state.withLock { $0.openCheckpoints += 1 }
         }
 
@@ -396,9 +474,14 @@ public final class FakeRoamingBundles: RoamingBundles {
             }
             if first {
                 let unread = unchanged != nil && reads == 0
+                let chunks = changes.map { changes in
+                    disks.reduce(0) { $0 + ChunkMarks.count(size: $1.size, chunkSize: changes.chunkSize) }
+                }
+                let narrowed = unchanged == nil && chunks.map { reads < $0 } == true
                 owner.state.withLock { state in
                     state.openCheckpoints -= 1
                     if unread { state.unread += 1 }
+                    if narrowed { state.narrowed += 1 }
                 }
             }
         }

@@ -242,6 +242,7 @@ public enum AuditActionWords {
         case "credential": String(localized: "Credential grant changed", bundle: .module)
         case "roamingSecurityEvent": String(localized: "A roaming store changed unexpectedly", bundle: .module)
         case "roamingPointer": String(localized: "A roaming machine’s pointer written", bundle: .module)
+        case "roamingMarksMissed": String(localized: "A roaming checkpoint found missed changes", bundle: .module)
         case "controlStarted": String(localized: "Took the machine", bundle: .module)
         case "controlPaused": String(localized: "You took control", bundle: .module)
         case "controlResumed": String(localized: "You gave the machine back", bundle: .module)

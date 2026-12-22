@@ -38,11 +38,12 @@ import Testing
         let awake = FakeIdleSleepPrevention()
         let settings: FakeRoamingSettings
         let edition: FakeEditionSource
+        let logged = Locked<[String]>([])
         let roaming: Roaming
 
         init(
             _ name: String, edition: Entitlement = .pro(), build: String = "1.0.0", version: String = "1.0.0",
-            keptCheckpoints: Int = 7, keys: FakeDeviceKeyStore = FakeDeviceKeyStore(),
+            keptCheckpoints: Int = 7, comparesMarksEvery: Int = 1, keys: FakeDeviceKeyStore = FakeDeviceKeyStore(),
             bundles: (any RoamingBundles)? = nil, stores: S3RoamingStores = RoamingTests.stores,
             makeRoamingID: @escaping @Sendable () -> String = RoamingIDs.make, after stopped: Mac? = nil
         ) {
@@ -58,7 +59,9 @@ import Testing
                 editions: Editions.over(self.edition), build: build, version: version, audit: audit,
                 bundles: bundles ?? library, chunkCache: chunks,
                 settings: settings, clock: Self.dated(clock), awake: awake, libtpmsProfiles: ["default-v1"],
-                chunkSize: RoamingMachineTests.chunk, makeRoamingID: makeRoamingID)
+                chunkSize: RoamingMachineTests.chunk, comparesMarksEvery: comparesMarksEvery,
+                makeRoamingID: makeRoamingID
+            ) { [logged] line in logged.withLock { $0.append(line) } }
         }
 
         // The Mac's clock moves with the test's too.

@@ -484,6 +484,18 @@ public actor AuditTrail: AuditRecorder {
                             "machine": AuditValue(write.machine), "write": AuditValue(write.kind.rawValue),
                             "sequence": AuditValue(write.sequence), "manifest": AuditValue(write.manifest),
                         ])))
+        case .roamingMarksMissed(let miss):
+            var detail: [String: AuditValue] = [
+                "store": AuditValue(miss.store), "roamingID": AuditValue(miss.roamingID),
+                "machine": AuditValue(miss.machine), "sequence": AuditValue(miss.sequence),
+                "changes": AuditValue(miss.changes.uuidString), "build": AuditValue(miss.build),
+                "chunks": AuditValue(miss.spoken),
+            ]
+            if let stale = miss.stale {
+                detail["staleFrom"] = AuditValue(stale.lowerBound)
+                detail["staleTo"] = AuditValue(stale.upperBound)
+            }
+            submit(Pending(record: record(.event, by: .osmatesd, op: "roamingMarksMissed", detail: detail)))
         }
     }
 

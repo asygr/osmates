@@ -26,8 +26,10 @@ public protocol RoamingBundles: Sendable {
     func park(_ machine: VirtualMachineID, roaming: MachineRoaming) async throws
     func index(of machine: VirtualMachineID) async throws -> RoamingIndex?
     func setIndex(_ index: RoamingIndex?, of machine: VirtualMachineID) async throws
-    // Before each run, revert and disk growth, after which its disks are no seed until they are hashed again.
-    func noteRun(_ machine: VirtualMachineID) async throws
+    // Before each run, revert and disk growth, after which its disks are no seed until they are hashed again. A run
+    // on the engine marks, in chunks of `chunkSize`, the chunks it changes from the marks this returns (ADR-0260 point
+    // 18).
+    func noteRun(_ machine: VirtualMachineID, marking chunkSize: Int?) async throws -> DiskChanges?
     // Each local key protector of a machine that doesn't roam, a creation's included, sealed again to a store's recovery
     // recipient, which the keychain names already.
     func resealToStoreRecovery(_ used: StoreRecoveryRecipient) async throws -> RecoveryKeyResealing
@@ -63,6 +65,9 @@ public protocol RoamingCheckpointFiles: Sendable {
     // The bundle's index where it stands for the snapshot's disks: nothing changed them since its checkpoint (ADR-0260
     // point 18).
     var unchanged: RoamingIndex? { get }
+    // The engine's marks that hold every chunk the snapshot's disks changed since they began: the worker's, copied once
+    // its disks were cloned, or those a stopped machine's run left, while they are its disks' (point 18).
+    var changes: DiskChanges? { get }
     // nil where the disk holds a hole, which reads as zeros (SEEK_DATA).
     func read(disk: String, at offset: UInt64, length: Int) async throws -> Data?
     func close() async

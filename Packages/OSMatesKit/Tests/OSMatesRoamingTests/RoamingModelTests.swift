@@ -16,7 +16,8 @@ import Testing
 // whose request the store takes next and whose answer comes. After every step each Mac of the roster a checkpoint went
 // out under opens it, no Mac outside that roster holds its key, and no Mac's key of an epoch changes; no request but a
 // forced move made older disks the machine's, or lost its newest; and every disk is whole, and the checkpoint's where
-// its index has no mark.
+// its index has no mark. Each run marks the chunks it changes as the engine does, and every second checkpoint those
+// marks narrow compares them with every chunk read.
 // Once every Mac joined the store's chain again, each one opens every checkpoint, and every machine goes on and moves,
 // unless the object it lost is one it is lost with (ADR-0260 points 7 and 15, and Consequences).
 //
@@ -27,9 +28,10 @@ import Testing
     // disks' sync (all); a move that stopped leaves old disks (86), also after a backup (89), and goes on over a pointer
     // put back (138); an enable that a move here ended is over (86, 138, 394), also once a status read it (394); the
     // local maximum (64), the floor (138), a planted key protector (86, 102, 394) or archived object (89), a removal
-    // this Mac made meanwhile (417) and the sequence of a forced move over a pointer that doesn't verify (671).
-    // `make test-roaming-model` runs a range of its own.
-    static let seeds = sweep.map { range($0) ?? [] } ?? [64, 86, 89, 102, 138, 394, 417, 671]
+    // this Mac made meanwhile (417), the sequence of a forced move over a pointer that doesn't verify (671) and a write
+    // the engine's marks missed, which the next comparison finds (24). `make test-roaming-model` runs a range of its
+    // own.
+    static let seeds = sweep.map { range($0) ?? [] } ?? [24, 64, 86, 89, 102, 138, 394, 417, 671]
 
     static let sweep = ProcessInfo.processInfo.environment["OSMATES_ROAMING_SEEDS"]
 
@@ -67,16 +69,30 @@ import Testing
         }
     }
 
-    // A checkpoint that read no disk is checked as any other, which needs runs that take one.
-    @Test func someRunsTakeACheckpointThatReadsNoDisk() async throws {
+    // A checkpoint that read no disk, or only the chunks a run's marks name, is checked as any other, which needs runs
+    // that take one.
+    @Test(arguments: [false, true]) func someRunsTakeACheckpointThatReadsNotEveryChunk(marked: Bool) async throws {
         for seed in Self.seeds {
             let run = try await Run(seed: seed)
             for _ in 0..<Run.steps {
                 await run.step()
             }
-            if run.unread > 0 { return }
+            if (marked ? run.narrowed : run.unread) > 0 { return }
         }
-        Issue.record("none of \(Self.seeds.count) runs took a checkpoint that read no disk")
+        let read = marked ? "only marked chunks" : "no disk"
+        Issue.record("none of \(Self.seeds.count) runs took a checkpoint that read \(read)")
+    }
+
+    // A write the marks missed, which the next comparison finds and sends as read, is checked as any other.
+    @Test func someRunsMissAChunkThatTheNextComparisonFinds() async throws {
+        for seed in Self.seeds {
+            let run = try await Run(seed: seed)
+            for _ in 0..<Run.steps {
+                await run.step()
+            }
+            if run.missed > 0 { return }
+        }
+        Issue.record("none of \(Self.seeds.count) runs found a chunk the marks missed")
     }
 
     @Test func aSeedReplaysItsRun() async throws {
@@ -405,8 +421,11 @@ extension RoamingModelTests {
         typealias Mac = RoamingTests.Mac
 
         static let steps = 24
+        static let comparesMarksEvery = 2
 
         var random: SeededRandom
+        // Unclean stops and missed writes draw from their own stream, so a seed's other choices stay as they were.
+        var faults: SeededRandom
         let fake = FakeS3()
         let wire: Wire
         let macs: [Mac]
@@ -455,6 +474,14 @@ extension RoamingModelTests {
         private(set) var converged = false
         // The checkpoints that took their index's chunks and read no disk.
         var unread: Int { macs.reduce(0) { $0 + $1.library.unreadCheckpoints } }
+        // Those that read only the chunks a run's marks name.
+        var narrowed: Int { macs.reduce(0) { $0 + $1.library.narrowedCheckpoints } }
+        // The comparisons that found a chunk the marks missed.
+        var missed: Int {
+            macs.reduce(0) { sum, mac in
+                sum + mac.audit.notes.count { if case .roamingMarksMissed = $0 { true } else { false } }
+            }
+        }
 
         init(seed: UInt64) async throws {
             var random = SeededRandom(state: seed)
@@ -463,7 +490,8 @@ extension RoamingModelTests {
             macs = zip(["Studio", "Air", "Mini"], devices).enumerated().map { index, mac in
                 let roamingIDs = IDs(SeededRandom(state: random.next()))
                 return Mac(
-                    mac.0, keys: FakeDeviceKeyStore(mac.1), stores: wire.stores(of: index),
+                    mac.0, comparesMarksEvery: Self.comparesMarksEvery, keys: FakeDeviceKeyStore(mac.1),
+                    stores: wire.stores(of: index),
                     makeRoamingID: { roamingIDs.next() })
             }
             wire.follow(macs)
@@ -471,6 +499,7 @@ extension RoamingModelTests {
             ids = devices.map(\.deviceID.hexText)
             secret = random.bytes(32)
             self.random = random
+            faults = SeededRandom(state: seed ^ 0xFA17_5EED_FA17_5EED)
             try await RoamingTests.made(fake, by: macs[0], secret: secret)
             try await RoamingTests.joined(macs[1], fake, approvedBy: macs[0])
             try await RoamingTests.joined(macs[2], fake, approvedBy: macs[0])
@@ -506,7 +535,7 @@ extension RoamingModelTests {
                     let taker = (machine + 1) % 3
                     await start(machine, on: taker)
                     guestWrites(machine, on: taker)
-                    other.library.change(machines[machine]) { $0.isRunning = false }
+                    ends(machine, on: taker)
                     _ = try await other.park(name)
                     await other.roaming.historiesEnded()
                 }
@@ -548,7 +577,7 @@ extension RoamingModelTests {
             for (mac, machine) in actions.compactMap(\.works) {
                 await start(machine, on: mac)
                 guestWrites(machine, on: mac)
-                macs[mac].library.change(machines[machine]) { $0.isRunning = false }
+                ends(machine, on: mac)
             }
             for (mac, machine) in actions.compactMap(\.runs) {
                 await start(machine, on: mac)
@@ -601,7 +630,7 @@ extension RoamingModelTests {
             observe()
             for (mac, machine) in actions.compactMap(\.runs) {
                 guestWrites(machine, on: mac)
-                macs[mac].library.change(machines[machine]) { $0.isRunning = false }
+                ends(machine, on: mac)
             }
             checkSeeds()
             for machine in machines.indices {
@@ -641,22 +670,39 @@ extension RoamingModelTests {
 
         // MARK: - The guest
 
-        // A start notes its run only where the machine roams.
+        // A start notes its run only where the machine roams, and the run marks what it changes.
         private func start(_ machine: Int, on mac: Int) async {
             let library = macs[mac].library
             if copy(on: mac, machine)?.roaming != nil {
-                try? await library.noteRun(machines[machine])
+                _ = try? await library.noteRun(machines[machine], marking: RoamingMachineTests.chunk)
             }
             library.change(machines[machine]) { $0.isRunning = true }
         }
 
+        // A third of the writes the run's marks miss where the next checkpoint they narrow compares, which must find
+        // them; a miss before a checkpoint that keeps them would leave a wrong one in the store, which N bounds.
         private func guestWrites(_ machine: Int, on mac: Int) {
             guard let was = version(on: mac, machine) else { return }
             versions += 1
             parents[versions] = was
             seconds[versions] = [seconds[was] ?? 0, seconds[was] ?? 0, 0, versions][pick(4)]
             let disk = disk(versions)
-            macs[mac].library.change(machines[machine]) { $0.disks["disk.img"] = disk }
+            let library = macs[mac].library
+            let bundle = library.machine(machines[machine])
+            if bundle?.marks != nil, bundle?.index?.sinceFullRead == Self.comparesMarksEvery - 1, fault(3) {
+                library.changeUnmarked(machines[machine]) { $0.disks["disk.img"] = disk }
+            } else {
+                library.change(machines[machine]) { $0.disks["disk.img"] = disk }
+            }
+        }
+
+        // A quarter of the runs are turned off by force, which leaves no marks.
+        private func ends(_ machine: Int, on mac: Int) {
+            macs[mac].library.stop(machines[machine], cleanly: !fault(4))
+        }
+
+        private func fault(_ oneIn: Int) -> Bool {
+            faults.next() % UInt64(oneIn) == 0
         }
 
         private func disk(_ version: UInt8) -> FakeRoamingBundles.Disk {

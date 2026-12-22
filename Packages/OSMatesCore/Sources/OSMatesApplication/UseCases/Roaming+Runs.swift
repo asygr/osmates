@@ -22,12 +22,16 @@ extension Roaming: RoamingRuns, MachineEventSink {
 
     // A run, a disk growth or a revert changes the disks, and is refused where a start is, the pointer left unread: a
     // park that holds the machine, or wrote its pointer and then stopped, leaves them as its checkpoint took them.
-    public func noteRun(of machine: MachineConfiguration) async throws {
+    // A run on the engine marks the chunks it changes, unless this build's marks missed one of the machine's.
+    public func noteRun(of machine: MachineConfiguration, marksChanges: Bool) async throws -> DiskChanges? {
+        var marks = marksChanges
         if let roaming = machine.roaming {
             try refuseElsewhere(machine)
             try refuseUnresolved(machine, roaming)
+            let record = try stores().first { $0.name == roaming.store }?.machine(roaming.roamingID)
+            marks = marks && record?.marksMissed != build
         }
-        try await bundles?.noteRun(machine.id)
+        return try await bundles?.noteRun(machine.id, marking: marks ? chunkSize : nil)
     }
 
     public func refuseElsewhere(_ machine: MachineConfiguration) throws {
