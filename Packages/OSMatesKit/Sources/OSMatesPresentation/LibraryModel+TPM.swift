@@ -15,6 +15,7 @@ extension LibraryModel {
         } catch {
             return error
         }
+        tpmRefusals[item.id] = nil
         try? await reloadListing()
         return nil
     }

@@ -39,11 +39,14 @@ public struct MachineOverviewFacts: Hashable, Sendable {
     public var actions: MachineActions
     // This Mac's names for Apple's layouts (ADR-0125).
     public var keyboardLayoutNames: [String: String]
+    // A start the machine's TPM refused, newer than its failure, which the app keeps while the machine stays as the
+    // start left it (ADR-0260 point 23).
+    public var tpmRefusal: Explanation?
 
     public init(
         entry: LibraryEntry, info: MachineInfo? = nil, infoIsStale: Bool = false, thumbnail: MachineThumbnail? = nil,
         ssh: SSH, discBlock: LibraryEntry.DiscBlock? = nil, actions: MachineActions? = nil,
-        keyboardLayoutNames: [String: String] = [:]
+        keyboardLayoutNames: [String: String] = [:], tpmRefusal: Explanation? = nil
     ) {
         self.entry = entry
         self.info = info.flatMap { $0.status.id == entry.id ? $0 : nil }
@@ -53,6 +56,7 @@ public struct MachineOverviewFacts: Hashable, Sendable {
         self.discBlock = discBlock ?? entry.discBlock
         self.actions = actions ?? MachineActions(MachineCondition(entry, info: self.info))
         self.keyboardLayoutNames = keyboardLayoutNames
+        self.tpmRefusal = tpmRefusal
     }
 
     // A throwaway clone the library still lists while it is shut down: osmatesd kept it, and says why (ADR-0082
@@ -76,8 +80,8 @@ public struct MachineOverviewFacts: Hashable, Sendable {
 
     // The library's own actions of a failure, as buttons beside it (ADR-0104).
     public var failure: Explanation? {
-        guard var failure = entry.failure else { return nil }
-        failure.actions = entry.failureActions
+        guard var failure = tpmRefusal ?? entry.failure else { return nil }
+        failure.actions = entry.libraryActions(of: failure)
         return failure
     }
 
@@ -100,6 +104,7 @@ extension LibraryModel {
             ssh: MachineOverviewFacts.SSH(
                 address: sshAddress(of: entry), command: sshCommand(of: entry), hostName: sshHostName(of: entry),
                 byName: isSSHConfigured, hasVSCode: hasVSCode, isOpening: pendingSSH != nil),
-            discBlock: discBlock(of: entry), actions: actions(of: entry), keyboardLayoutNames: keyboardLayoutNames)
+            discBlock: discBlock(of: entry), actions: actions(of: entry), keyboardLayoutNames: keyboardLayoutNames,
+            tpmRefusal: tpmRefusals[entry.id]?.explanation)
     }
 }

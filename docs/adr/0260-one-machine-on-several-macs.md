@@ -1211,12 +1211,14 @@ date: 2026-12-17
       back when the app next opens.
     - **A TPM this Mac can't open:** `tpmKeyUnavailable` offers Use Recovery Key… and Give It a New TPM…, and
       `tpmStateMissing` the second, wherever they show: the library's alert, the Overview, Machine Settings and a
-      machine's window. Use Recovery Key… is the library's sheet, with a secure field whose key it checks as `vm
-      authorize --recovery-key` does before it sends it, and osmatesd's refusal in place. Give It a New TPM… asks first,
-      naming what Windows loses: BitLocker's key, Windows Hello, passkeys and work or school accounts. Both send
-      `authorizeTPM`, as `vm authorize` does. Machine Settings brings the library forward to ask, and a machine's window
-      hands them to it with `osmates://machine/<id>/authorize?with=recoveryKey|newTPM`, since a worker never sends that
-      request (point 24).
+      machine's window. A start they refuse leaves the machine as it was, so osmatesd keeps no failure for it: the app
+      keeps it on the Overview after the alert closes, over the machine's last failure, until a start gets past the TPM,
+      even one that then fails, either action is taken, or the listing shows the machine changed. Use Recovery Key… is
+      the library's sheet, with a secure field whose key it checks as `vm authorize --recovery-key` does before it sends
+      it, and osmatesd's refusal in place. Give It a New TPM… asks first, naming what Windows loses: BitLocker's key,
+      Windows Hello, passkeys and work or school accounts. Both send `authorizeTPM`, as `vm authorize` does. Machine
+      Settings brings the library forward to ask, and a machine's window hands them to it with
+      `osmates://machine/<id>/authorize?with=recoveryKey|newTPM`, since a worker never sends that request (point 24).
     - **The Snapshots view** marks the origins `checkpoint` and `received` by their way, and doesn't revert a machine
       away from this Mac.
     - **Machine Settings > General:** Roam Through… a joined store, for a Windows or Linux machine. For a roaming

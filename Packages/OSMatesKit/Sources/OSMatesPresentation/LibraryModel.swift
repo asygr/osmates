@@ -554,6 +554,15 @@ public final class LibraryModel {
                 windowsToShow.remove(item.id)
             }
         }
+        if !tpmRefusals.isEmpty {
+            let listed = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
+            let kept = tpmRefusals.filter { id, refusal in
+                listed[id]?.name == refusal.name && listed[id]?.state == refusal.state
+            }
+            if kept.count < tpmRefusals.count {
+                tpmRefusals = kept
+            }
+        }
         if let name = pendingSelection, let item = items.first(where: { $0.name == name }) {
             selection = item.id
             pendingSelection = nil
@@ -759,11 +768,17 @@ public final class LibraryModel {
         guard item.canStart else { return }
         do {
             let status = try await service.startMachine(named: item.id.description, options: options)
+            tpmRefusals[item.id] = nil
             if item.hasDisplay, status.startWait == nil {
                 windowsToShow.insert(item.id)
             }
             try await reloadListing()
         } catch {
+            let explanation = Explanation(error)
+            if explanation.actions.contains(where: { $0.kind == .authorize }) {
+                let listed = items.first { $0.id == item.id } ?? item
+                tpmRefusals[item.id] = TPMRefusal(explanation: explanation, name: listed.name, state: listed.state)
+            }
             fail(.start, item, error)
         }
     }
@@ -854,6 +869,15 @@ public final class LibraryModel {
     public private(set) var fileRequest: VirtualMachineID?
     // Until the creation resumes or another is selected.
     private var droppedFileRefusals: [VirtualMachineID: Explanation] = [:]
+    // A start the machine's TPM refused, which its Overview keeps after the alert, as osmatesd keeps no failure for a
+    // machine a refused start leaves as it was: until a start gets past the TPM, a TPM action is taken, or the listing
+    // shows the machine changed or gone (ADR-0260 point 23).
+    struct TPMRefusal {
+        var explanation: Explanation
+        var name: String
+        var state: LibraryEntry.State
+    }
+    var tpmRefusals: [VirtualMachineID: TPMRefusal] = [:]
 
     public func fileRequestTaken() {
         fileRequest = nil

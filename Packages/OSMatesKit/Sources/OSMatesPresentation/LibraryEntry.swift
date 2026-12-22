@@ -186,10 +186,13 @@ public struct LibraryEntry: Identifiable, Hashable, Sendable {
         .accountSettings, .moveHere, .roam, .roamingSettings, .openDateAndTime, .checkForUpdates, .authorize,
     ]
 
-    public var failureActions: [RecoveryAction] {
+    public var failureActions: [RecoveryAction] { libraryActions(of: failure) }
+
+    // Those of an explanation's actions the library takes for this machine now.
+    public func libraryActions(of explanation: Explanation?) -> [RecoveryAction] {
         guard actions.offersRecovery else { return [] }
         let canStart = canStart
-        return (failure?.actions ?? []).filter { action in
+        return (explanation?.actions ?? []).filter { action in
             switch action.kind {
             case .start, .startFromDisk: canStart
             default: Self.libraryActions.contains(action.kind)

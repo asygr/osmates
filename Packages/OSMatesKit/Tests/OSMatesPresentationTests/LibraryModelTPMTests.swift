@@ -125,4 +125,65 @@ extension LibraryModelTests {
             running.cancel()
         }
     }
+
+    // A Windows machine whose key protector another machine's key opens, as one whose bundle came from another Mac.
+    func windowsFromElsewhere(_ name: String) async throws -> MachineConfiguration {
+        let machine = MachineConfiguration(
+            name: name, operatingSystem: .windows, cpuCount: 4, memorySize: 8 << 30, diskSize: 64 << 30,
+            network: .nat(macAddress: MACAddress.randomLocallyAdministered()),
+            display: DisplaySpec(width: 1600, height: 900), account: GuestAccount(user: "me"))
+        try await store.update(machine)
+        try await giveAnotherKey(to: machine)
+        return machine
+    }
+
+    func giveAnotherKey(to machine: MachineConfiguration) async throws {
+        let other = VirtualMachineID()
+        let elsewhere = store.bundle(for: other)
+        _ = try await library.tpmSeal(of: other, name: "other", in: elsewhere)
+        await store.setKeyProtector(try await store.keyProtector(in: elsewhere), in: store.bundle(for: machine.id))
+    }
+
+    // ADR-0260 point 23: osmatesd keeps no failure for a start the TPM refused, so the app keeps it on the Overview, with
+    // both actions, after the alert closes. A start refused for another reason leaves it; one that gets past the TPM
+    // drops it even when it then fails, and so does a TPM action.
+    @Test func theOverviewKeepsAStartTheTPMRefusedUntilTheMachineChanges() async throws {
+        let machine = try await windowsFromElsewhere("win")
+        let model = tpmModel(TPMKeys())
+        let running = try await run(model)
+        func start() async throws {
+            model.failure = nil
+            await model.start(try #require(item(model, "win")))
+            #expect(model.failure?.machine == "win")
+            model.failure = nil
+            try await model.reloadListing()
+        }
+        func shown() throws -> Explanation? {
+            model.overviewFacts(of: try #require(item(model, "win"))).failure
+        }
+        let both: [RecoveryAction] = [.authorize(machine: "win", .recoveryKey), .authorize(machine: "win", .newTPM)]
+
+        try await start()
+        #expect(try shown()?.actions == both)
+
+        var tooMany = machine
+        tooMany.cpuCount = 12
+        try await store.update(tooMany)
+        try await start()
+        #expect(try shown()?.actions == both)
+
+        try await store.update(machine)
+        await store.setKeyProtector(nil, in: store.bundle(for: machine.id))
+        launcher.fail(with: TestFailure())
+        try await start()
+        if case .failed = try #require(item(model, "win")).state {} else { Issue.record("the launch failed it") }
+        #expect(try shown()?.actions.contains { $0.kind == .authorize } != true)
+
+        try await giveAnotherKey(to: machine)
+        try await start()
+        #expect(try shown()?.actions == both, "newer than the failure")
+        #expect(await model.authorizeTPM(try #require(item(model, "win")), with: .newTPM) == nil)
+        #expect(try shown()?.actions.contains { $0.kind == .authorize } != true)
+        running.cancel()
+    }
 }
