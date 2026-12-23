@@ -97,6 +97,10 @@ let keychain = DeviceKeychain()
     }
 }
 
+// The remote API's `/mcp`, which the programs of paired Macs reach.
+let deviceEndpoint = MCPEndpoint(
+    rules: .devices, opener: opener, activity: { activity.clientActed() }, makeServer: makeServer)
+
 let trust = DeviceTrust()
 let network = RemoteHelper.Network(
     service: daemon,
@@ -117,7 +121,7 @@ let network = RemoteHelper.Network(
                         listener,
                         try await RemoteAPIListener(
                             port: port, identity: identity, state: state, service: daemon,
-                            screen: { SocketPairs.screen($0) }))
+                            agents: deviceEndpoint, screen: { SocketPairs.screen($0) }))
                 } catch {
                     let reason = String(describing: error)
                     logger.error("The remote API can't listen on port \(port): \(reason, privacy: .public)")
@@ -149,7 +153,7 @@ let network = RemoteHelper.Network(
         ).dial(dial, answering: answering)
     },
     key: { request, thisMac in await deviceKey(request, expected: thisMac) },
-    sessions: deviceSessions, nearby: BonjourNearbyMacs())
+    sessions: deviceSessions, agents: deviceEndpoint, nearby: BonjourNearbyMacs())
 
 // Cloud clients reach MCP through the person's own Funnel, with TLS ending here under the tailnet's certificate; each
 // name has one MCP endpoint, whose sessions a renewed certificate keeps.

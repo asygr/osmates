@@ -62,6 +62,8 @@ public actor RemoteHelper {
         // May wait on the keychain's dialog for as long as the person takes.
         public var key: @Sendable (DeviceKeyRequest, _ thisMac: DeviceFingerprint?) async -> DeviceKeyOutcome
         public var sessions: any DeviceSessionEndpoint
+        // The remote API's `/mcp`.
+        public var agents: (any RemoteSessionHolder)?
         // Browsed while the listener listens: a browse macOS refuses says Bonjour doesn't announce this Mac either,
         // since the listener's own announcement fails without a word (TN3179).
         public var nearby: (any NearbyMacs)?
@@ -73,13 +75,15 @@ public actor RemoteHelper {
             key: @escaping @Sendable (DeviceKeyRequest, _ thisMac: DeviceFingerprint?) async -> DeviceKeyOutcome = {
                 _, _ in .refused(.unreadable)
             },
-            sessions: any DeviceSessionEndpoint, nearby: (any NearbyMacs)? = nil
+            sessions: any DeviceSessionEndpoint, agents: (any RemoteSessionHolder)? = nil,
+            nearby: (any NearbyMacs)? = nil
         ) {
             self.service = service
             self.listen = listen
             self.dial = dial
             self.key = key
             self.sessions = sessions
+            self.agents = agents
             self.nearby = nearby
         }
     }
@@ -130,7 +134,8 @@ public actor RemoteHelper {
     }
 
     private var holders: [any RemoteSessionHolder] {
-        [endpoint] + (network.map { [$0.sessions] } ?? []) + (cloud.map { [$0] } ?? [])
+        let network: [any RemoteSessionHolder] = network.map { [$0.sessions] + ($0.agents.map { [$0] } ?? []) } ?? []
+        return [endpoint] + network + (cloud.map { [$0] } ?? [])
     }
 
     // Something is on, osmatesd waits for a dial or the device key, or a dial's connection or a key's ask still runs.
@@ -286,6 +291,7 @@ public actor RemoteHelper {
             stopBrowsing()
             await open.close()
             await network.sessions.closeAll()
+            await network.agents?.closeAll()
             await report(.off, to: network)
         }
         await networkListener?.update(state)

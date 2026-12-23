@@ -18,6 +18,7 @@ import Testing
         ),
     ]
     static let kit = "Packages/OSMatesKit/Sources"
+    static let programs = ["OSMates", "OSMatesWorker", "OSMatesDaemon", "OSMatesCLI", "OSMatesRemoteHelper"]
     static let edition = "Packages/OSMatesEdition/Sources/OSMatesEdition"
 
     // A launcher is an app osmatesd signs ad hoc, which may load no framework of OSMates' team: it links the wire and
@@ -49,8 +50,7 @@ import Testing
         let kit = try FileManager.default.contentsOfDirectory(
             atPath: Self.repository.appending(path: Self.kit).path
         ).filter { !$0.hasPrefix(".") }.map { "\(Self.kit)/\($0)" }
-        let programs = ["OSMates", "OSMatesWorker", "OSMatesDaemon", "OSMatesCLI", "OSMatesRemoteHelper"]
-        for folder in kit + programs + [Self.edition] {
+        for folder in kit + Self.programs + [Self.edition] {
             let forbidden = Self.rules.filter { !$0.allowed.contains(folder) }
                 .reduce(into: Set<String>()) { $0.formUnion($1.modules) }
             for file in Self.swiftFiles(in: Self.repository.appending(path: folder, directoryHint: .isDirectory)) {
@@ -104,7 +104,7 @@ import Testing
 
     // The fake Mac is for tests and the iPhone app's demo (ADR-0262), and the app's modules are its own (ADR-0264).
     @Test func noProgramOfTheMacReachesTheFakeMacOrTheMobileModules() throws {
-        let programs = Set(Self.programs.keys).union(Self.launcher.keys)
+        let programs = Set(Self.programs).union(Self.launcher.keys)
         let folders =
             programs.sorted()
             + ["Packages/OSMatesCore/Sources", "Packages/OSMatesKit/Sources", "Packages/OSMatesEdition/Sources"]
@@ -121,7 +121,9 @@ import Testing
         for manifest in ["OSMatesCore", "OSMatesKit", "OSMatesEdition"] {
             let text = try String(
                 contentsOf: Self.repository.appending(path: "Packages/\(manifest)/Package.swift"), encoding: .utf8)
-            #expect(!text.contains("OSMatesFakeMac") && !text.contains("OSMatesMobile"), "\(manifest)")
+            // Tests alone link the app's modules, to pair with this Mac's listener.
+            let shipped = text.components(separatedBy: ".testTarget(")[0]
+            #expect(!text.contains("OSMatesFakeMac") && !shipped.contains("name: \"OSMatesMobile"), "\(manifest)")
         }
     }
 

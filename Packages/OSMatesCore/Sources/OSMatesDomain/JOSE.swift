@@ -21,6 +21,7 @@ extension SecureEnclave.P256.KeyAgreement.PrivateKey: JOSEAgreementKey {}
 // What the JWS and the JWE of ADR-0260 point 14 share: the problems, the JOSE Header and JSON that names no member twice.
 public enum JOSE {
     public static let es256 = "ES256"
+    public static let hpke7 = "HPKE-7"
     public static let hpke7KE = "HPKE-7-KE"
     public static let a256GCM = "A256GCM"
     public static let direct = "dir"

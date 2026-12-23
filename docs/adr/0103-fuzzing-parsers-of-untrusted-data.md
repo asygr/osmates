@@ -388,5 +388,7 @@ Tools on this platform:
   pairings and signed confirmations too, and `app-links` a device's question's link.
 - Point 7 is amended by [ADR-0265](0265-the-screens-messages-are-a-format-of-our-own.md) on 2026-12-23:
   `OSMatesRemoteTests` has `screen-messages`, the screen's messages at both ends and what typed text becomes.
+- Point 7 is amended by [ADR-0273](0273-questions-on-a-persons-devices.md) on 2026-12-24: `OSMatesDomainTests` has
+  `remote-answer`, a device's sealed answer and a record from iCloud, and `remote-api-http` reads questions and `/mcp`.
 - Point 2 is amended by [ADR-0270](0270-standard-checks-in-place-of-home-made-ones.md) on 2026-12-23:
   `ThreatModelTests` checks the fuzz coverage alone, not the headings.

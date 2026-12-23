@@ -64,11 +64,22 @@ public actor DeviceAccess: PairedDeviceService, DeviceCallService {
     let now: @Sendable () -> Date
     // Brings the app to ask the person.
     let presentQuestion: @Sendable () async -> Void
+    // Who asks and whose answer counted first. Nil without agents, as in a test of something else.
+    let agents: AgentAccess?
+    var ledger = QuestionLedger()
+    var cloudAccount = CloudAccount.unavailable
+    // Why copies and answers don't get through, though there is an account.
+    var cloudFailure: CloudFailure?
+    private let handlers = Mutex(Handlers())
     // Counts what the helper and the app follow.
     private let revisions = Mutex<UInt64>(1)
     private var loaded: PairedDeviceBook?
     // Set while the helper serves the remote API.
     var listener: (report: DeviceListenerReport, keys: MacRemoteKeys)?
+    // Whether the person has This Network on. A helper that starts again leaves it so.
+    var isOn = false
+    // For iCloud while no helper serves.
+    var keptKeys: MacRemoteKeys?
     var desk = DevicePairingDesk()
     var nonces = DeviceNonces()
     var running: [UUID: Running] = [:]
@@ -78,7 +89,7 @@ public actor DeviceAccess: PairedDeviceService, DeviceCallService {
     public init(
         store: any PairedDeviceStore, keys: any MacRemoteKeyStore, audit: any AuditRecorder,
         surroundings: Surroundings, timing: Timing = Timing(), now: @escaping @Sendable () -> Date = { .now },
-        presentQuestion: @escaping @Sendable () async -> Void = {}
+        agents: AgentAccess? = nil, presentQuestion: @escaping @Sendable () async -> Void = {}
     ) {
         self.store = store
         keyStore = keys
@@ -86,7 +97,37 @@ public actor DeviceAccess: PairedDeviceService, DeviceCallService {
         self.surroundings = surroundings
         self.timing = timing
         self.now = now
+        self.agents = agents
         self.presentQuestion = presentQuestion
+    }
+
+    private struct Handlers {
+        var cloudCopiesChanged: @Sendable () -> Void = {}
+        var removed: @Sendable (RemoteDeviceID) -> Void = { _ in }
+    }
+
+    // Called when iCloud's copies of the questions may no longer be what they should.
+    public nonisolated func whenCloudCopiesChange(_ handler: @escaping @Sendable () -> Void) {
+        handlers.withLock { $0.cloudCopiesChanged = handler }
+    }
+
+    nonisolated func cloudCopiesChanged() {
+        let changed = handlers.withLock { $0.cloudCopiesChanged }
+        changed()
+    }
+
+    // Called for each device that is removed, whose agents' sessions and grants go with it.
+    nonisolated func whenRemoved(_ handler: @escaping @Sendable (RemoteDeviceID) -> Void) {
+        handlers.withLock { $0.removed = handler }
+    }
+
+    private func forget(_ device: RemoteDeviceID) {
+        nonces.forget(device)
+        desk.forget(device)
+        ledger.forget(device)
+        try? store.removeAttempts(of: device)
+        let removed = handlers.withLock { $0.removed }
+        removed(device)
     }
 
     // MARK: - What others follow
@@ -97,6 +138,7 @@ public actor DeviceAccess: PairedDeviceService, DeviceCallService {
     func changed() {
         revisions.withLock { $0 += 1 }
         followExpiry()
+        cloudCopiesChanged()
     }
 
     // A window and a question end by the clock alone.
@@ -125,6 +167,12 @@ public actor DeviceAccess: PairedDeviceService, DeviceCallService {
             })
     }
 
+    func turned(on: Bool) {
+        guard isOn != on else { return }
+        isOn = on
+        changed()
+    }
+
     // The helper went, or This Network was turned off. What it had under way may have been done or not.
     func stopped() async {
         guard listener != nil else { return }
@@ -146,6 +194,14 @@ public actor DeviceAccess: PairedDeviceService, DeviceCallService {
             throw ServiceError.deviceNotAllowed("it isn't paired with this Mac")
         }
         return device.reference
+    }
+
+    // A Mac of the remote API, whose agents may open sessions. Read as stored, so that it needs no turn of this actor.
+    nonisolated func pairedMac(_ id: RemoteDeviceID) -> PairedMac? {
+        guard let device = try? store.load().device(id), device.kind == .mac else { return nil }
+        return PairedMac(
+            id: device.id, name: device.name, fingerprint: device.fingerprint, pairedAt: device.pairedAt,
+            lastSeenAt: device.lastUsedAt)
     }
 
     // MARK: - The devices
@@ -267,6 +323,8 @@ public actor DeviceAccess: PairedDeviceService, DeviceCallService {
             }
             book.change(id) { $0.keys = asked.keys }
         }
+        // Its questions are signed and sealed anew.
+        ledger.forget(id)
     }
 
     public func removePairedDevice(_ id: RemoteDeviceID) async throws -> DeviceReference {
@@ -277,11 +335,7 @@ public actor DeviceAccess: PairedDeviceService, DeviceCallService {
 
     func remove(_ id: RemoteDeviceID) throws {
         let gone = try changeBook { $0.remove(id) }
-        for device in gone {
-            nonces.forget(device.id)
-            desk.forget(device.id)
-            try? store.removeAttempts(of: device.id)
-        }
+        for device in gone { forget(device.id) }
         changed()
     }
 
@@ -292,7 +346,7 @@ public actor DeviceAccess: PairedDeviceService, DeviceCallService {
         try changeBook { $0 = PairedDeviceBook() }
         nonces = DeviceNonces()
         desk = DevicePairingDesk()
-        for device in gone { try? store.removeAttempts(of: device.id) }
+        for device in gone { forget(device.id) }
         changed()
         return gone.map(\.reference)
     }

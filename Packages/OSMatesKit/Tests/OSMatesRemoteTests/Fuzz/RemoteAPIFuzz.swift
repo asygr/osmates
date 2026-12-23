@@ -1,6 +1,7 @@
 import Foundation
 import NIOCore
 import NIOEmbedded
+import OSMatesApplication
 import OSMatesDomain
 import OSMatesTesting
 
@@ -8,11 +9,30 @@ import OSMatesTesting
 
 // What a device's key sends once TLS is up, byte for byte through the listener's own pipeline: every answer is one the
 // contract has, and a key the Mac doesn't know gets nothing but what anyone may call (ADR-0103, ADR-0263). The first
-// byte's low bit makes the key a paired device's.
+// byte's low bit makes the key a paired device's, and its next one that device a Mac, whose programs reach `/mcp`.
 enum RemoteAPIFuzz {
-    static let statuses: Set<Int> = [200, 204, 400, 401, 404, 409, 413, 431]
+    static let statuses: Set<Int> = [200, 202, 204, 400, 401, 404, 409, 413, 431]
     static let key = DeviceTLSKey.random()
     static let phone = DeviceListenerState.Device(id: key.id, fingerprint: key.fingerprint, kind: .iPhone)
+
+    static let laptop = DeviceListenerState.Device(id: key.id, fingerprint: key.fingerprint, kind: .mac)
+
+    // Has one answer for whatever a program was let through with.
+    struct Agents: DeviceMCPEndpoint {
+        func respond(
+            to head: HTTPHead, body: Data, peer: String, of client: AgentClient, on mac: RemoteDeviceID
+        ) async -> HTTPReply {
+            guard DeviceMCPHello(client: client, profile: .readOnly).checked?.client == client, mac == key.id else {
+                fatalError("remote-api-http: a program osmatesd wouldn't take")
+            }
+            return .answer(.accepted)
+        }
+
+        func keep(open: Set<RemoteSessionID>, detached: [RemoteDetachedSession], sequence: UInt64) async {}
+        func sweep() async {}
+        func drain() async -> [RemoteDetachedSession] { [] }
+        func closeAll() async {}
+    }
 
     // Less than the listener takes, so that an input can pass it.
     static let header = 1024
@@ -21,8 +41,9 @@ enum RemoteAPIFuzz {
     static let api: RemoteAPI = {
         do {
             return try RemoteAPI(
-                service: FixedCalls(),
-                rates: RemoteRequestRates(limits: RemoteRequestRates.Limits(strangers: .max, device: 1, burst: .max)))
+                service: FixedCalls(), operations: RemoteOperations(service: FixedCalls()),
+                rates: RemoteRequestRates(limits: RemoteRequestRates.Limits(strangers: .max, device: 1, burst: .max)),
+                agents: Agents())
         } catch { fatalError("remote-api-http: \(error)") }
     }()
 
@@ -37,6 +58,8 @@ enum RemoteAPIFuzz {
             "Expect: 100-continue\r\n", "Idempotency-Key: \"", "Accept: application/json\r\n", "0\r\n\r\n", "\r\n\r\n",
             "POST /v1/machines/m1/start-from-disk HTTP/1.1\r\n", "Signature-Input: osmates=(\"@method\"",
             ";tag=\"osmates-confirm:", "Signature: osmates=:", "Content-Digest: sha-256=:",
+            "POST /mcp HTTP/1.1\r\n", "OSMates-Agent: identity=signed", ", key=%\"", ", name=%\"", ", signer=%\"",
+            "POST /v1/questions/q1/answer HTTP/1.1\r\n", "Content-Type: application/jose\r\n",
         ].map { Array($0.utf8) },
         seeds: seeds
     ) { bytes in
@@ -53,7 +76,8 @@ enum RemoteAPIFuzz {
     // once `handle` returns.
     @discardableResult static func run(_ input: [UInt8]) async throws -> [Int] {
         guard let first = input.first else { return [] }
-        let caller = RemoteCaller(key: key, device: first & 1 == 1 ? phone : nil, address: "192.168.1.30")
+        let caller = RemoteCaller(
+            key: key, device: first & 1 == 0 ? nil : first & 2 == 0 ? phone : laptop, address: "192.168.1.30")
         var limits = RemoteAPIListener.Limits()
         limits.header = header
         let http = RemoteHTTPChannel(
@@ -93,7 +117,10 @@ enum RemoteAPIFuzz {
         if answer.status == 200, answer.isPaired != (caller.device != nil), !answer.body.isEmpty {
             fatalError("remote-api-http: hello took the caller for another")
         }
-        if ![200, 204].contains(answer.status), answer.fields["content-type"] != "application/problem+json" {
+        if answer.status == 202, caller.device?.kind != .mac {
+            fatalError("remote-api-http: a program got through that no Mac sent")
+        }
+        if ![200, 202, 204].contains(answer.status), answer.fields["content-type"] != "application/problem+json" {
             fatalError("remote-api-http: a refusal without its problem")
         }
         if answer.status == 401, caller.device != nil || answer.fields["www-authenticate"] == nil {
@@ -104,6 +131,12 @@ enum RemoteAPIFuzz {
     static func seed(_ label: String, paired: Bool, _ text: String) -> FuzzSeed {
         FuzzSeed(label, [paired ? 1 : 0] + Array(text.utf8))
     }
+
+    static func program(_ label: String, _ kind: UInt8, _ fields: String) -> FuzzSeed {
+        FuzzSeed(label, [kind] + Array(request("POST /mcp", fields, body: "{}").utf8))
+    }
+
+    static let agent = #"OSMates-Agent: identity=signed, key=%"a", name=%"Agent %c3%a9", signer=%"Example""# + "\r\n"
 
     static func request(_ line: String, _ fields: String = "", body: String = "") -> String {
         let length = body.isEmpty ? "" : "Content-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\n"
@@ -151,6 +184,16 @@ enum RemoteAPIFuzz {
                 "POST /v1/machines/m1/files?folder=documents&name=a",
                 "Idempotency-Key: \"2f9c1d3e-5b7a-4c8d-9e0f-1a2b3c4d5e6f\"\r\n"
                     + "Content-Type: application/octet-stream\r\nContent-Length: 4\r\n") + "abcd"),
+        program("mcp", 3, agent),
+        program("mcp-without-its-program", 3, ""),
+        program("mcp-of-a-token", 3, #"OSMates-Agent: identity=signed, key=%"remote:a", name=%"A""# + "\r\n"),
+        program("mcp-from-a-phone", 1, agent),
+        seed("questions", paired: true, request("GET /v1/questions?limit=2")),
+        seed(
+            "answer", paired: true,
+            request(
+                "POST /v1/questions/q1/answer", "Content-Type: application/jose\r\nContent-Length: 6\r\n") + "a..b.c"),
+        seed("answer-as-json", paired: true, request("POST /v1/questions/q1/confirmed-answer", body: "{}")),
         seed("query-without-value", paired: true, request("GET /v1/machines/m1/files?folder&other=")),
         seed("no-route", paired: true, request("GET /v2/mac")),
         seed("long-header", paired: true, request("GET /hello", "X: \(String(repeating: "a", count: header))\r\n")),

@@ -6,10 +6,11 @@ How an iPhone, an iPad, an Apple Watch, another Mac or a signed-in browser talks
 No released OSMates speaks it yet. Remote access works today as
 [Architecture](architecture.md#osmates-remoted-remotes-helper) describes. The package `Packages/OSMatesRemoteAPI` has
 the document, the code both sides share, the screen's messages and a fake Mac for tests. The Mac's server is in
-`OSMatesRemote`, for Debug builds. It has `/hello`, pairing, the devices, `/v1/mac` and a machine's screen so far, which
-is `openView`, `openSocket` and the WebSocket of section 5.1. An operation it lacks answers 404 `noSuchOperation`. The
-iPhone and iPad app ([ADR-0264](adr/0264-iphone-and-ipad-app-in-this-repository.md)) pairs with it over TLS in
-`MobileAppPairingTests`.
+`OSMatesRemote`, for Debug builds. It has `/hello`, pairing, the devices and their notifications, `/v1/mac`, questions
+and their answers, `/mcp`, and a machine's screen, which is `openView`, `openSocket` and the WebSocket of section 5.1.
+An operation it lacks answers 404 `noSuchOperation`. No build has the entitlement for iCloud yet
+([ADR-0273](adr/0273-questions-on-a-persons-devices.md)). The iPhone and iPad app
+([ADR-0264](adr/0264-iphone-and-ipad-app-in-this-repository.md)) pairs with it over TLS in `MobileAppPairingTests`.
 
 [`openapi.yaml`](../Packages/OSMatesRemoteAPI/openapi.yaml) is the only source for operations, fields, codes and who may
 call what. This page has what it can't say. Where the two disagree, the document wins.
@@ -160,7 +161,7 @@ know, after answering a `getPairing` that waits.
   doesn't forget the Mac by itself.
 - When a device is removed, the Mac closes its connections, streams and sockets, ends its agents' sessions, leases and
   grants, refuses its answers, takes its SSH keys out of the machines, and rewrites open iCloud questions without its
-  copy. Its Watches go with it.
+  copy, whether This Network is on or off. Its Watches go with it.
 - An operation without `x-risk` or `x-callers`, or a GET without `x-audited`, doesn't build. The server refuses an
   operation that has no rule.
 - `/hello` doesn't say whether a window is open. Whoever tries still finds out, by getting in: what protects a pairing
@@ -658,10 +659,24 @@ In iCloud each is sealed for its reader as a compact JWE with HPKE-7. Over the A
 in `token`, and an answer is sent sealed, as `application/jose`. An answer has one ID (`jti`): the device makes the
 token once and sends the same one by both ways.
 
-The record of an answer is named `answer-<question>-<jti>`, and the Mac finds it among the zone's changes. A name nobody
-can foresee can't be taken first, by a removed device that still has the Apple Account. The Mac skips a record it can't
-read. Such a device could still delete records, so the app says "Sent, waiting for your Mac" until it has the Mac's
-signed closing, and only then "Allowed" or "Not allowed".
+The person's private database has the zone `Questions`. Each record has one encrypted field, `sealed`: the UTF-8 JSON
+array of its tokens, one for each reader. A device takes the one whose `kid` is its sealing key's thumbprint.
+
+| Record type | Name | Written by |
+|---|---|---|
+| `Question` | the question's ID | the Mac |
+| `Closing` | `closing-<question>` | the Mac |
+| `Answer` | `answer-<question>-<jti>` | the device |
+
+The Mac finds an answer among the zone's changes and deletes what it has read. A name nobody can foresee can't be taken
+first, by a removed device that still has the Apple Account. The Mac takes a question's or a closing's name back, or
+writes over it when it is taken again at once, and skips a record it can't read. Such a device could still delete records, so the app says "Sent, waiting for your Mac"
+until it has the Mac's signed closing, and only then "Allowed" or "Not allowed".
+
+iCloud needs no connection to the Mac, so a restart of `osmates-remoted` changes nothing there. When the person turns
+This Network off, the Mac deletes the questions that wait, takes no answer to them, and still writes how each ended.
+`getNotifications` says it when the Mac can't reach iCloud, or when the person deleted the app's iCloud data. The Mac
+doesn't undo that: the device makes the zone again when notifications are turned on there.
 
 1. The app verifies `token` and shows what it holds, not the plain `question` beside it.
 2. The answer names the SHA-256 of that token. So the Mac knows which question this device got, word for word. It
@@ -760,13 +775,14 @@ Nothing is compared for meaning. A field that keeps its name and type and says s
 | Connections from devices | 64, 8 for one paired key | closed |
 | Connections of unknown and removed keys, once the handshake shows the key | 16, 4 of one address | the oldest without a pairing under way is closed |
 | Connections from browsers | 64, 16 of one address | closed |
-| First whole request on a connection, or an upload's header fields | 10 s | closed |
+| First whole request on a connection, or the header fields of an upload or a message to `/mcp` | 10 s | closed |
 | Idle connection | 120 s | closed |
 | Requests of unknown keys, all together | 20 a second | 429 |
 | Requests of one device | 50 a second, 100 at once in a burst | 429 |
 | Requests under way for one device | 16, long polls and streams not counted | 429 |
 | Acts on one machine under way | one | 409 `machineBusy` |
 | JSON body | 64 KiB, 16 KiB for pairing | 413 |
+| A message to `/mcp` | 16 MiB, and 120 s from its header fields | 413, closed |
 | Header fields | 16 KiB | 431, closed |
 | Clipboard | 16 MiB of text | 413 |
 | Upload | the guest's free space, 60 s without a byte | 409, closed |

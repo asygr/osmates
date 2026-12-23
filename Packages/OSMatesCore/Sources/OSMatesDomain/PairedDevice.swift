@@ -24,6 +24,8 @@ public struct PairedDevice: Codable, Hashable, Sendable, Identifiable {
     public var systemVersion: String?
     // The iPhone that added this Watch, and goes with it.
     public var owner: RemoteDeviceID?
+    // Asked for questions through iCloud: the SHA-256 of the CloudKit user it reads them as, empty without one.
+    public var cloudAccount: String?
 
     public init(
         id: RemoteDeviceID, name: String, kind: Kind, model: String? = nil, fingerprint: DeviceFingerprint,

@@ -116,8 +116,9 @@ enum RemoteFuzzTargets {
         let statuses = [
             "hello": [200], "hello-paired": [200], "two-requests": [200, 401], "mac-unknown": [401], "mac": [409],
             "pairing": [400], "pairing-whole": [409], "confirmation": [409], "pairing-wrong": [400], "chunked": [409],
-            "upload": [409], "query-without-value": [400],
-            "no-route": [404],
+            "upload": [409], "query-without-value": [400], "no-route": [404], "mcp": [202],
+            "mcp-without-its-program": [400], "mcp-of-a-token": [400], "mcp-from-a-phone": [404], "questions": [409],
+            "answer": [409], "answer-as-json": [400],
             "long-header": [431], "garbage": [400], "half-a-body": [],
         ]
         #expect(Set(RemoteAPIFuzz.seeds.map(\.label)) == Set(statuses.keys))

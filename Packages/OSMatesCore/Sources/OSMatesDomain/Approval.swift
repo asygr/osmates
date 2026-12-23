@@ -226,6 +226,34 @@ public enum ApprovalState: String, Codable, Hashable, Sendable, CaseIterable {
     public var isFinal: Bool { self != .pending }
 }
 
+// How a question ended, for those who didn't answer it.
+public struct ApprovalClosing: Codable, Hashable, Sendable {
+    public enum Reason: String, Codable, Hashable, Sendable, CaseIterable {
+        case allowed, denied, expired
+        // Its session or its machine went.
+        case withdrawn
+    }
+
+    public var reason: Reason
+    public var at: Date
+    // The device or browser that answered. Nil for this Mac.
+    public var by: DeviceReference?
+    // Nil where a grant the person made answered it.
+    public var decision: RemoteDecision?
+    // Of the signed answer, which the same answer again is known by.
+    public var digest: String?
+
+    public init(
+        reason: Reason, at: Date, by: DeviceReference? = nil, decision: RemoteDecision? = nil, digest: String? = nil
+    ) {
+        self.reason = reason
+        self.at = at
+        self.by = by
+        self.decision = decision
+        self.digest = digest
+    }
+}
+
 public struct ApprovalRequest: Codable, Hashable, Sendable, Identifiable {
     // How long a question waits for the person, and how long a refusal holds without asking again.
     public static let lifetime: TimeInterval = 10 * 60
@@ -243,6 +271,8 @@ public struct ApprovalRequest: Codable, Hashable, Sendable, Identifiable {
     public var createdAt: Date
     public var expiresAt: Date
     public var state: ApprovalState
+    // Set with a final state.
+    public var closing: ApprovalClosing?
 
     public init(
         id: ApprovalID = ApprovalID(), sequence: UInt64, client: AgentClient, session: AgentSessionID,

@@ -281,6 +281,13 @@ Of the [remote API](remote-protocol.md) the helper carries requests and `osmates
 keys this Mac signs with, the pairing window and its question, the confirmations' nonces and the kept answers, and
 writes the audit trail. The helper has the TLS key and sends a `DeviceCall` for each thing it asks or tells.
 
+An agent's questions reach a person's devices through `DeviceAccess` too
+([ADR-0273](adr/0273-questions-on-a-persons-devices.md)). `AgentAccess` asks and takes the first answer.
+`QuestionLedger` in Domain gives each question its words, its risk and a signed token for each device, and judges the
+sealed answers, whichever way they came. `CloudQuestions` in Application writes the sealed copies to the person's iCloud
+and reads the answers there, through the port `QuestionCloud`, which `CloudKitQuestions` in Platform implements for a
+build that is signed for the container.
+
 ### `osmates-agent`
 
 The Rust executable inside each guest runs as root on Linux and macOS, or LocalSystem on Windows. It serves the worker
@@ -891,7 +898,8 @@ connection passes these in order:
    else goes on to Hummingbird, a refused upgrade as a plain request whose answer is the connection's last.
 5. `RemoteAPI` holds what every request passes: the rate, the route, `RemoteCallMiddleware`, then the generated code.
    `RemoteOperations` has the handlers. A new operation is a method there, and a rule for all of them a middleware in
-   `RemoteAPI`.
+   `RemoteAPI`. `/mcp` is a route of its own, `RemoteAgents`, which reads `OSMates-Agent` and hands a paired Mac's
+   request to an `MCPEndpoint` of OSMatesMCP.
 
 `RemoteCallMiddleware` takes the caller, the risk, the need for an Idempotency-Key and the place in the audit trail from
 the operation's `OperationRule` alone. It reads the body within its limit, checks a confirmation's parts against the

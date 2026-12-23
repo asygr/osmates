@@ -119,6 +119,20 @@ public enum DeviceRefusalReason: Error, Codable, Hashable, Sendable {
     case pairingClosed, pairingSecretWrong, pairingBusy, commitmentBroken, noSuchPairing
     case deviceKeyTaken, notAnIPhone, unreadable
     case tooSoon(seconds: Int)
+    case noSuchQuestion, questionExpired, questionChanged, notOffered, badToken
+    case questionClosed(RemoteClosing)
+
+    public init(_ refusal: QuestionLedger.Refusal) {
+        self =
+            switch refusal {
+            case .badToken: .badToken
+            case .noSuchQuestion: .noSuchQuestion
+            case .closed(let closing): .questionClosed(closing)
+            case .expired: .questionExpired
+            case .changed: .questionChanged
+            case .notOffered: .notOffered
+            }
+    }
 
     public init(_ problem: DevicePairingDesk.Problem) {
         self =
@@ -144,8 +158,10 @@ public enum DeviceRefusalReason: Error, Codable, Hashable, Sendable {
         case .deviceKeyTaken: "keyInUse"
         case .unreadable: "invalidRequest"
         case .tooSoon: "tooManyRequests"
+        case .questionClosed: "questionClosed"
         case .turnedOff, .outcomeUnknown, .auditUnavailable, .notKept, .notAdmitted, .pairingClosed,
-            .pairingSecretWrong, .pairingBusy, .commitmentBroken, .noSuchPairing, .notAnIPhone:
+            .pairingSecretWrong, .pairingBusy, .commitmentBroken, .noSuchPairing, .notAnIPhone, .noSuchQuestion,
+            .questionExpired, .questionChanged, .notOffered, .badToken:
             String(describing: self)
         }
     }

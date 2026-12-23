@@ -1405,7 +1405,7 @@ extension Router {
                 reply = .approvals(try await person.access.approvals(after: sequence, waiting: wait))
             case .answerApproval(let id, let answer):
                 do {
-                    try await person.access.answer(id, with: answer)
+                    try await person.access.answer(id, with: answer, by: reference)
                     reply = .done
                 } catch let error as ServiceError {
                     reply = .failure(error)

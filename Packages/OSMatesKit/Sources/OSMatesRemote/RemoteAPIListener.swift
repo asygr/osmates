@@ -30,12 +30,14 @@ public final class RemoteAPIListener: DeviceListening, Sendable {
     // `screen` reads the worker's socket behind a view.
     public convenience init(
         port: UInt16, identity: DeviceIdentity, state: RemoteHelperState,
-        service: any DeviceCallService & DeviceScreenOpener, screen: @escaping @Sendable (FileHandle) -> any ViewChannel
+        service: any DeviceCallService & DeviceScreenOpener, agents: (any DeviceMCPEndpoint)? = nil,
+        screen: @escaping @Sendable (FileHandle) -> any ViewChannel
     ) async throws {
         let sockets = RemoteSockets(screens: service, channel: screen)
         try await self.init(
             port: port, identity: identity, state: state, service: service,
-            api: RemoteAPI(service: service, operations: RemoteOperations(service: service, sockets: sockets)),
+            api: RemoteAPI(
+                service: service, operations: RemoteOperations(service: service, sockets: sockets), agents: agents),
             sockets: sockets)
     }
 
