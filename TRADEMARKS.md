@@ -28,4 +28,4 @@ repository so that official builds can be made from it. The MIT License gives no
 
 ## Ask
 
-To use the name or icon in a way this page doesn't cover, write to legal@osmates.com before you use it.
+To use the name or icon in a way this page doesn't cover, write to legal@tablepro.app before you use it.

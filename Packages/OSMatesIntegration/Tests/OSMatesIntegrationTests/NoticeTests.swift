@@ -21,7 +21,6 @@ extension IntegrationTests {
 
         @Test(.timeLimit(.minutes(30))) func tellsWhatNobodyWatches() async throws {
             let environment = try #require(environment)
-            try FileManager.default.createDirectory(at: environment.workDirectory, withIntermediateDirectories: true)
             let log = environment.workDirectory.appending(path: "notices-\(UUID().uuidString).jsonl")
             try await IntegrationEnvironment.quitTheApp()
             try environment.writeDefault(IntegrationEnvironment.appIdentifier, "TestNoticeLog", log.path)

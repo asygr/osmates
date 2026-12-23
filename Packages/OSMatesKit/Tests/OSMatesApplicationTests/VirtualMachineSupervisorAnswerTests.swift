@@ -223,12 +223,13 @@ extension VirtualMachineSupervisorTests {
         let read = Task {
             try await supervisor.guest(.waitForProcess(process: process, wait: .zero), in: machine.id)
         }
-        try await eventually { clock.sleepers == 1 }
+        // By its deadline: the start's bound is cancelled a moment after its answer and may still sleep.
+        #expect(await clock.untilSleeper(dueAt: started.advanced(by: bound)))
         clock.advance(by: .milliseconds(600))
         try await supervisor.report(.running, detail: nil, for: machine.id)
         // Past the bound counted from the request, the pause added to it: the request waits again for the rest.
         clock.advance(by: bound - .milliseconds(1))
-        try await eventually { clock.sleepers == 1 }
+        #expect(await clock.untilSleeper(dueAt: started.advanced(by: .milliseconds(600) + bound)))
         clock.advance(by: .milliseconds(1))
 
         await #expect { try await read.value } throws: { isNotAnswering($0, call: "the guest request") }
@@ -261,13 +262,15 @@ extension VirtualMachineSupervisorTests {
         let read = Task {
             try await supervisor.guest(.waitForProcess(process: process, wait: .zero), in: machine.id)
         }
-        try await eventually { control.held("guest") == 1 && clock.sleepers == 1 }
+        try await eventually { control.held("guest") == 1 }
+        // By its deadline: the start's bound is cancelled a moment after its answer and may still sleep.
+        #expect(await clock.untilSleeper(dueAt: started.advanced(by: bound)))
         clock.advance(by: .milliseconds(600))
         control.answer("snapshot")
         _ = try await snapshot.value
         // Past the bound counted from the request, the hold added to it: the request waits again for the rest.
         clock.advance(by: bound - .milliseconds(1))
-        try await eventually { clock.sleepers == 1 }
+        #expect(await clock.untilSleeper(dueAt: started.advanced(by: .milliseconds(600) + bound)))
         clock.advance(by: .milliseconds(1))
 
         await #expect { try await read.value } throws: { isNotAnswering($0, call: "the guest request") }
