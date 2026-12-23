@@ -103,6 +103,7 @@ public actor DeviceAccess: PairedDeviceService, DeviceCallService {
 
     private struct Handlers {
         var cloudCopiesChanged: @Sendable () -> Void = {}
+        var questionChanged: @Sendable (String) -> Void = { _ in }
         var removed: @Sendable (RemoteDeviceID) -> Void = { _ in }
     }
 
@@ -114,6 +115,16 @@ public actor DeviceAccess: PairedDeviceService, DeviceCallService {
     nonisolated func cloudCopiesChanged() {
         let changed = handlers.withLock { $0.cloudCopiesChanged }
         changed()
+    }
+
+    // Called for each question that came or closed, by the ID devices know it as.
+    public nonisolated func whenQuestionChanges(_ handler: @escaping @Sendable (String) -> Void) {
+        handlers.withLock { $0.questionChanged = handler }
+    }
+
+    nonisolated func questionsChanged(_ ids: [String]) {
+        let changed = handlers.withLock { $0.questionChanged }
+        for id in ids { changed(id) }
     }
 
     // Called for each device that is removed, whose agents' sessions and grants go with it.

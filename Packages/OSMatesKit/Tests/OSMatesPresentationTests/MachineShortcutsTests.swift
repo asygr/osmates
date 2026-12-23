@@ -222,11 +222,24 @@ import Testing
         let asker = asker.asker
 
         let stopping = Task { try await shortcuts.shutDown(dev.id, asking: asker) }
-        try await eventually(timeout: .seconds(3)) { control.stopCount == 1 }
+        try await eventually(timeout: .seconds(3)) { control.shutDownRequestCount == 1 }
         try await supervisor.report(.stopped, detail: nil, for: dev.id)
 
         #expect(try await stopping.value.outcome == .shutDown)
-        #expect(service.calls("stop") == 1 && service.calls("forceStop") == 0)
+        #expect(service.calls("requestShutDown") == 1 && service.calls("stop") == 0 && service.calls("forceStop") == 0)
+    }
+
+    // The machine runs on, and the shortcut says so (ADR-0271).
+    @Test func saysAGuestThatDeclinesIsStillOn() async throws {
+        let dev = try await machine()
+        try await run(dev)
+        try await supervisor.answersShutDown(dev.id, by: control, launcher: launcher, declines: true)
+
+        let done = try await shortcuts().shutDown(dev.id, asking: asker.asker)
+
+        #expect(done.outcome == .didNotShutDown)
+        #expect(control.stopCount == 0 && control.powerOffCount == 0)
+        #expect(try await supervisor.info(of: "dev").status.state == .running)
     }
 
     @Test func saysAShutdownIsStillUnderway() async throws {
@@ -241,7 +254,7 @@ import Testing
         let done = try await shortcuts.shutDown(dev.id, asking: asker.asker)
 
         #expect(done.outcome == .stillShuttingDown(wait))
-        #expect(service.calls("stop") == 0, "a machine already shutting down gets no second request")
+        #expect(service.calls("requestShutDown") == 0, "a machine already shutting down gets no second request")
     }
 
     @Test func shutDownOfAHeldMachineAsksAsForceStop() async throws {
@@ -253,7 +266,8 @@ import Testing
 
         asker.declinesForceStop()
         await #expect(throws: DeclinedForceStop.self) { try await shortcuts.shutDown(dev.id, asking: asker.asker) }
-        #expect(asker.questions == [.powerCut] && service.calls("forceStop") == 0 && service.calls("stop") == 0)
+        #expect(
+            asker.questions == [.powerCut] && service.calls("forceStop") == 0 && service.calls("requestShutDown") == 0)
 
         asker.confirmsForceStop()
         let asker = asker.asker
@@ -288,7 +302,9 @@ import Testing
         #expect(try await shortcuts.forceStop(held.id, asking: asker.asker).outcome == .keepsItsMemory)
         #expect(try await shortcuts.suspend(held.id, asking: asker.asker).outcome == .alreadySuspended)
 
-        #expect(service.calls("stop") == 0 && service.calls("forceStop") == 0 && service.calls("suspendMachine") == 0)
+        #expect(
+            service.calls("requestShutDown") == 0 && service.calls("forceStop") == 0
+                && service.calls("suspendMachine") == 0)
         #expect(asker.questions.isEmpty)
         #expect(try await supervisor.info(of: "held").status.state == .suspended)
     }

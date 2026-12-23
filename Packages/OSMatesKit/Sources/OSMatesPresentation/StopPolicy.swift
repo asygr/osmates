@@ -2,7 +2,7 @@ import Foundation
 import OSMatesApplication
 import OSMatesDomain
 
-// A stop through osmatesd ends the worker, so that agent-driven stops leave no windows behind (ADR-0048).
+// `vm stop` and an agent's stop end the worker, so that they leave no windows behind (ADR-0048).
 public enum StopPolicy {
     // What Force Stop's alert warns of (ADR-0060).
     public enum ForceStopWarning: Sendable {

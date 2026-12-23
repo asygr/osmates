@@ -46,6 +46,7 @@ public actor HostUpdate: UpdateHost {
     private var tracked: [String: UpdatePlan.Item] = [:]
     private var ended: [String: UpdatePlan.Item] = [:]
     private var draining: Task<Void, Never>?
+    private var isUnattended = false
     private var shutdowns: [String: Task<Void, Never>] = [:]
     private var lastAppRequest = ContinuousClock.now
     private var readyExit: Task<Void, Never>?
@@ -185,9 +186,9 @@ public actor HostUpdate: UpdateHost {
 
     // MARK: - The drain (ADR-0093 point 7)
 
-    public func drain(_ choices: [String: UpdateChoice], application: String, caller: String) async throws
-        -> UpdatePlan
-    {
+    public func drain(
+        _ choices: [String: UpdateChoice], application: String, unattended: Bool, caller: String
+    ) async throws -> UpdatePlan {
         lastAppRequest = .now
         let path = app.launchPath.path
         guard UpdateTransition.isSamePath(application, app.launchPath) else {
@@ -212,6 +213,7 @@ public actor HostUpdate: UpdateHost {
                 steps[id] = nil
             }
         }
+        isUnattended = unattended
         if draining == nil {
             let plan = await plan()
             if !outdated {
@@ -296,12 +298,35 @@ public actor HostUpdate: UpdateHost {
             do {
                 try await mark(item, .start)
                 guard let id = VirtualMachineID(item.id) else { throw ServiceError.noSuchMachine(item.name) }
-                _ = try await supervisor.stop(id, force: false, workspace: .take, discardingMemory: false)
+                if isUnattended {
+                    _ = try await supervisor.stop(id, force: false, workspace: .take, discardingMemory: false)
+                } else {
+                    _ = try await supervisor.requestShutDown(id)
+                    try await waitForShutDown(of: id)
+                }
             } catch {
                 await unmarkIfRunning(item)
                 fail(item, error)
             }
             shutdowns[item.id] = nil
+        }
+    }
+
+    // A guest that declines, or that the Mac holds, leaves its machine on and the step failed; nothing turns it off
+    // (ADR-0271). A request that is gone while the machine is still on ended without a shutdown.
+    private func waitForShutDown(of id: VirtualMachineID) async throws {
+        var wasAsked = false
+        while let status = await supervisor.shutDownStatus(of: id) {
+            if let hold = status.pauseReason, !hold.letsTheGuestShutDown {
+                throw ServiceError.machinePaused(status.name, hold.description, reason: hold)
+            }
+            let isOn = status.state == .running || status.state == .paused
+            if status.request == .unanswered || (wasAsked && isOn && status.request == nil) {
+                throw ServiceError.controlFailed(
+                    VirtualMachineRunner.shutDownUnanswered(because: status.obstacle))
+            }
+            wasAsked = wasAsked || status.request == .asked
+            try await Task.sleep(for: timing.poll)
         }
     }
 

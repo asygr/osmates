@@ -260,8 +260,8 @@ public final class FakeAPI: UnimplementedOperations {
     }
 
     public func listQuestions(_ input: Operations.ListQuestions.Input) async throws -> Operations.ListQuestions.Output {
-        let (page, next) = Self.page(
-            try questions.entries(for: caller()), input.query.limit, input.query.cursor
+        let (page, next) = try Self.page(
+            questions.entries(for: caller()), input.query.limit, input.query.cursor
         ) { $0.question.id }
         return .ok(.init(body: .json(.init(items: page, nextCursor: next))))
     }

@@ -115,12 +115,13 @@ public enum LibraryWords {
 
     // What VoiceOver reads after the name: the phase, then the overlays, as "Running, Claude Code is using it".
     public static func accessibilityStatus(of entry: LibraryEntry) -> String {
-        let overlays = entry.status.overlays.map(\.title)
+        let status = entry.status
+        let overlays = status.overlays.filter { $0 != status.openShutDown }.map(\.title)
         return ([phase(of: entry)] + overlays).joined(separator: ", ")
     }
 
     private static func phase(of entry: LibraryEntry) -> String {
-        entry.roam?.title ?? entry.status.phase.title(system: entry.system)
+        entry.roam?.title ?? entry.status.title(system: entry.system)
     }
 
     // The words a search matches, as the row and its detail show them.

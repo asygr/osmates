@@ -15,7 +15,7 @@ extension DeviceAccess {
     func followQuestions() async {
         guard let agents else { return }
         let asked = await agents.askedQuestions()
-        ledger.follow(asked.questions, at: asked.sequence, now: now())
+        questionsChanged(ledger.follow(asked.questions, at: asked.sequence, now: now()))
     }
 
     private func signing() throws -> MacRemoteKeys {

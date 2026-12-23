@@ -228,6 +228,8 @@ extension MachineCondition {
     public init(_ machine: RemoteMachine) {
         self.init(
             phase: Phase(machine.state), origin: nil, system: machine.system,
-            agent: machine.control.map { Agent(name: $0.name, isPaused: $0.isPaused) })
+            agent: machine.control.map { Agent(name: $0.name, isPaused: $0.isPaused) },
+            isShutDownRequested: machine.shutDownRequest == .asked,
+            isShutDownUnanswered: machine.shutDownRequest == .unanswered)
     }
 }

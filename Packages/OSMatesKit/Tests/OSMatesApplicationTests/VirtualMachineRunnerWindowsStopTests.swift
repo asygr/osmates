@@ -38,12 +38,13 @@ extension VirtualMachineRunnerTests {
         stall: Duration = .seconds(2), cap: Duration = .seconds(30), lateAgentEvery: Duration = .seconds(60),
         restartReadWait: Duration = .milliseconds(300), screenReadWait: Duration = .seconds(1),
         restartQuickBoot: Duration = .seconds(180), shutdownWatch: Duration = .milliseconds(200),
+        shutDownRequestShown: Duration = .milliseconds(400),
         clock: any Clock<Duration> = SuspendingClock()
     ) -> VirtualMachineRunner.Timing {
         VirtualMachineRunner.Timing(
             heartbeatInterval: .milliseconds(20), heartbeatTimeout: .milliseconds(200),
             agentLostAfter: .milliseconds(100), unresponsiveAfter: .milliseconds(200),
-            shutDownRequestShown: .milliseconds(400), snapshotWait: .seconds(1), shutdownWatch: shutdownWatch,
+            shutDownRequestShown: shutDownRequestShown, snapshotWait: .seconds(1), shutdownWatch: shutdownWatch,
             windowsShutdownStall: stall, windowsShutdownCap: cap, lateAgentEvery: lateAgentEvery,
             screenReadWait: screenReadWait, restartReadWait: restartReadWait, stopReadPause: .milliseconds(20),
             restartQuickBoot: restartQuickBoot, displayWake: .zero, clock: clock)
@@ -567,6 +568,65 @@ extension VirtualMachineRunnerTests {
         await run.value
     }
 
+    // Windows ignores the button at its lock screen, and only the person can unlock it (ADR-0271).
+    @Test func saysThatALockedWindowsDidNotShutDown() async throws {
+        let (runner, machine, run, coordinator) = try await windowsMachine(
+            timing: Self.windowsTiming(shutDownRequestShown: .seconds(30))
+        ) { $0.session = GuestSessionState(isGraphical: true, user: "me", isLocked: true) }
+        try await eventually { await runner.agentStatus().guest != nil }
+        machine.ignoreStopRequests()
+        let latest = LatestReport(await runner.reports())
+
+        try await runner.requestShutDown()
+        #expect(latest.report?.shutDownObstacle == nil)
+        try await eventually { latest.report?.isShutDownUnanswered == true }
+
+        #expect(latest.report?.shutDownObstacle == .screenLocked && latest.report?.state == .running)
+        try await eventually { coordinator.reports.last?.shutDownRequest == .unanswered }
+        #expect(coordinator.reports.last?.shutDownObstacle == .screenLocked)
+        #expect(coordinator.reports.last?.detail == VirtualMachineRunner.shutDownWhileLocked)
+        #expect(machine.stopRequests == 1 && machine.stops == 0 && machine.guest.powerOffs == 0)
+
+        try await runner.requestShutDown()
+        #expect(await runner.reports().first { _ in true }?.shutDownObstacle == nil)
+        machine.finish(with: .stopped)
+        await run.value
+    }
+
+    @Test func aLockedWindowsThatShutsDownSaysNothing() async throws {
+        let (runner, _, run, coordinator) = try await windowsMachine {
+            $0.session = GuestSessionState(isGraphical: true, user: "me", isLocked: true)
+        }
+        try await eventually { await runner.agentStatus().guest != nil }
+
+        try await runner.requestShutDown()
+        await run.value
+
+        #expect(coordinator.reports.last?.state == .stopped)
+        #expect(coordinator.reports.allSatisfy { $0.shutDownRequest != .unanswered && $0.shutDownObstacle == nil })
+    }
+
+    // The session is read when the request is followed, so one unlocked meanwhile goes on being asked.
+    @Test func aWindowsUnlockedMeanwhileIsWaitedFor() async throws {
+        let (runner, machine, run, _) = try await windowsMachine(
+            timing: Self.windowsTiming(shutdownWatch: .milliseconds(300), shutDownRequestShown: .milliseconds(900))
+        ) { $0.session = GuestSessionState(isGraphical: true, user: "me", isLocked: true) }
+        try await eventually { await runner.agentStatus().guest != nil }
+        machine.ignoreStopRequests()
+        let latest = LatestReport(await runner.reports())
+
+        try await runner.requestShutDown()
+        machine.guest.session = GuestSessionState(isGraphical: true, user: "me", isLocked: false)
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(latest.report?.isShutDownRequested == true)
+        try await eventually { latest.report?.isShutDownUnanswered == true }
+
+        #expect(latest.report?.shutDownObstacle == nil)
+        #expect(latest.report?.detail == VirtualMachineRunner.shutDownUnanswered)
+        machine.finish(with: .stopped)
+        await run.value
+    }
+
     // A press still under way when the last request's notice ends is a request too (ADR-0072).
     @Test func aStopAfterAPressThatOutlastedTheLastNoticeWasAskedFor() async throws {
         let (runner, machine, run, coordinator) = try await windowsMachine()
@@ -575,7 +635,9 @@ extension VirtualMachineRunnerTests {
         machine.holdInput()
         let press = Task { try await runner.requestShutDown() }
         try await eventually {
-            coordinator.reports.last == .init(state: .running, detail: VirtualMachineRunner.shutDownUnanswered)
+            coordinator.reports.last
+                == .init(
+                    state: .running, detail: VirtualMachineRunner.shutDownUnanswered, shutDownRequest: .unanswered)
         }
 
         machine.releaseInput()

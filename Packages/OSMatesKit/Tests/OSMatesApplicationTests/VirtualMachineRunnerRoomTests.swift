@@ -127,7 +127,94 @@ extension VirtualMachineRunnerTests {
 
         #expect(machine.shutdownLifts == [.seconds(120)], "as long as the window says it asked")
         #expect(machine.stopRequests == 1)
-        #expect(coordinator.reports.last == .init(state: .running, detail: VirtualMachineRunner.shutDownRequested))
+        #expect(
+            coordinator.reports.last
+                == .init(state: .running, detail: VirtualMachineRunner.shutDownRequested, shutDownRequest: .asked))
+        machine.finish(with: .stopped)
+        await run.value
+    }
+
+    // The lift ends with the request, and the guest held again did not shut down (ADR-0271).
+    @Test func aGuestHeldAgainForRoomDidNotShutDown() async throws {
+        let (runner, machine, run, coordinator) = try await machineAskedFor(.milliseconds(300))
+        machine.emit(.paused(Self.volumeLow))
+        try await eventually { coordinator.reports.last == Self.pausedForRoom }
+        machine.holdAgainAfterEachLift(for: Self.volumeLow)
+
+        try await runner.requestShutDown()
+
+        try await eventually {
+            coordinator.reports.last
+                == .init(
+                    state: .paused, detail: Self.volumeLow.description, pauseReason: Self.volumeLow,
+                    shutDownRequest: .unanswered)
+        }
+        #expect(await runner.reports().first { _ in true }?.isShutDownUnanswered == true)
+        #expect(await machine.isRunning && machine.stops == 0)
+        machine.finish(with: .stopped)
+        await run.value
+    }
+
+    @Test func aGuestThePersonPausedThroughTheRequestDidNotShutDown() async throws {
+        let (runner, machine, run, coordinator) = try await machineAskedFor(.milliseconds(500))
+        try await runner.requestShutDown()
+        try await runner.pause()
+        #expect(coordinator.reports.last?.state == .paused && coordinator.reports.last?.shutDownRequest == .asked)
+
+        try await eventually { coordinator.reports.last?.shutDownRequest == .unanswered }
+
+        #expect(coordinator.reports.last?.pauseReason == .person)
+        machine.finish(with: .stopped)
+        await run.value
+    }
+
+    // A full volume holds the guest where it cannot finish, and it goes on once there is room.
+    @Test func aHoldOfTheHostsCountsAsDeclinedOnlyWhileItLasts() async throws {
+        let (runner, machine, run, coordinator) = try await machineAskedFor(.seconds(60))
+        try await runner.requestShutDown()
+
+        machine.emit(.paused(Self.volumeFull))
+        try await eventually { coordinator.reports.last?.pauseReason == Self.volumeFull }
+        #expect(coordinator.reports.last?.shutDownRequest == .unanswered)
+        machine.emit(.resumed)
+
+        try await eventually {
+            coordinator.reports.last
+                == .init(state: .running, detail: VirtualMachineRunner.shutDownRequested, shutDownRequest: .asked)
+        }
+        machine.finish(with: .stopped)
+        await run.value
+    }
+
+    // A machine whose guest ignores the button, and whose Shut Down's notices last `shown`.
+    private func machineAskedFor(
+        _ shown: Duration
+    ) async throws -> (VirtualMachineRunner, FakeMachine, Task<Void, Never>, FakeWorkerCoordinator) {
+        let coordinator = FakeWorkerCoordinator(assignment: MachineAssignment(spec: spec))
+        let runner = VirtualMachineRunner(
+            id: spec.id, worker: 77, coordinator: coordinator, engine: engine, hostNetwork: FakeHostNetwork(),
+            timing: VirtualMachineRunner.Timing(shutDownRequestShown: shown, startNetworkWindow: .zero),
+            guestAgents: .success(FakeGuestAgent.packages))
+        let run = Task { [spec] in await runner.run(MachineAssignment(spec: spec)) }
+        try await eventually { coordinator.reportedStates == [.running] }
+        let machine = try #require(engine.machines.first)
+        machine.ignoreStopRequests()
+        return (runner, machine, run, coordinator)
+    }
+
+    // The quit's worker asks to force the stop for this reason (ADR-0271).
+    @Test func aQuitsShutDownSaysWhatHoldsTheGuest() async throws {
+        let (runner, machine, run, _) = try await machinePausedForRoom()
+        machine.refuseShutdownLifts()
+
+        await #expect(
+            throws: ServiceError.machinePaused(spec.name, Self.volumeLow.description, reason: Self.volumeLow)
+        ) {
+            try await runner.quit(.shutDown)
+        }
+
+        #expect(await machine.isRunning && machine.stops == 0)
+        #expect(await !runner.stopEndsWorker)
         machine.finish(with: .stopped)
         await run.value
     }

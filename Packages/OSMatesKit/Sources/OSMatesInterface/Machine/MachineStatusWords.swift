@@ -183,6 +183,13 @@ extension MachineStatus.Overlay {
 }
 
 extension MachineStatus {
+    // A status line's word and symbol: the phase, or a person's Shut Down that is open.
+    public func title(system: GuestOperatingSystem? = nil) -> String {
+        openShutDown?.title ?? phase.title(system: system)
+    }
+
+    public var symbolName: String { openShutDown?.symbolName ?? phase.symbolName }
+
     // The machine window's subtitle: what qualifies the phase, the hold of a paused machine, or the phase while the
     // machine does not simply run.
     public var windowSubtitle: String? {

@@ -45,6 +45,12 @@ public struct XPCVirtualMachineService: VirtualMachineService, JobService, Agent
         }
     }
 
+    public func requestShutDown(_ id: VirtualMachineID) async throws -> String? {
+        try await send(.requestShutDown(id), "requestShutDown") {
+            if case .stopped(let path) = $0 { .some(path) } else { nil }
+        }
+    }
+
     public func suspendMachine(named name: String) async throws -> VirtualMachineStatus {
         try await send(.suspendMachine(named: name), "suspendMachine") {
             if case .virtualMachine(let status) = $0 { status } else { nil }

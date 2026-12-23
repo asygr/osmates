@@ -431,6 +431,8 @@ extension VirtualMachineSupervisor: WorkerCoordinator {
             status.detail = failure?.description ?? detail
             status.pauseReason = report.pauseReason
             status.shutdownWait = report.shutdownWait
+            status.shutDownRequest = report.shutDownRequest
+            status.shutDownObstacle = report.shutDownObstacle
             status.suspension = report.state == .suspended ? report.suspension : nil
             if let failure {
                 status.failure = failure.explanation

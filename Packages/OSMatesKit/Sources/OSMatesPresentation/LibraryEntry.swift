@@ -100,8 +100,10 @@ public struct LibraryEntry: Identifiable, Hashable, Sendable {
     public var bundle: URL? = nil
     // The names osmatesd's ssh_config serves for a library machine (ADR-0056).
     public var ssh: SSHNames? = nil
-    // What a stop waits for while Windows works on its shutdown (ADR-0060).
+    // What a shutdown waits for while Windows works on it (ADR-0060), and a person's Shut Down of a machine that runs on.
     public var shutdownWait: ShutdownWait? = nil
+    public var shutDownRequest: ShutDownRequest? = nil
+    public var shutDownObstacle: ShutDownObstacle? = nil
     // Why a failed machine's start failed, or a suspended one's memory did not load (ADR-0104), and the worker's check
     // of a running guest's network (ADR-0078).
     public var failure: Explanation? = nil
@@ -160,7 +162,7 @@ public struct LibraryEntry: Identifiable, Hashable, Sendable {
         if case .suspended = state { true } else { false }
     }
 
-    // A guest the host holds at a failed write cannot answer: osmatesd turns it off at once (ADR-0048, ADR-0051).
+    // A guest the host holds at a failed write cannot answer: `vm stop` turns it off at once (ADR-0048, ADR-0051).
     public var shutDownStopsAtOnce: Bool {
         pauseReason.map { !$0.letsTheGuestShutDown } ?? false
     }
@@ -335,8 +337,8 @@ public struct LibraryEntry: Identifiable, Hashable, Sendable {
             roam: machine.roam.map { LibraryEntry.RoamJob(job: $0) }, volume: machine.volume,
             volumeID: machine.volumeID,
             bundle: machine.bundle.map { URL(filePath: $0, directoryHint: .isDirectory) }, ssh: machine.ssh,
-            shutdownWait: status.shutdownWait,
-            failure: status.lastFailure,
+            shutdownWait: status.shutdownWait, shutDownRequest: status.shutDownRequest,
+            shutDownObstacle: status.shutDownObstacle, failure: status.lastFailure,
             control: status.control, workerCanSuspend: status.canSuspend)
     }
 

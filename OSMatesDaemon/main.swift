@@ -515,9 +515,11 @@ let moves = MachineMoves(
     storeID: { try await roaming.storeID(named: $0) })
 let jobs = JobQueue(
     service: supervisor, output: FileJobOutputStore(), host: hostFiles, gate: gate, audit: trail, recording: recorder,
-    macOSUpdates: macOSUpdates, images: machineImages, roaming: roaming, moves: moves)
+    macOSUpdates: macOSUpdates, images: machineImages, roaming: roaming, moves: moves,
+    askToShutDown: { _ = try await supervisor.requestShutDown($0) })
 // Machines, their jobs and what changes on them, as the paired devices read and order them (docs/remote-protocol.md).
 let deviceEvents = DeviceEventLog()
+deviceAccess.whenQuestionChanges { deviceEvents.add(ServedEvent(.questionChanged, question: $0)) }
 let deviceCalls = DeviceCalls(
     access: deviceAccess,
     machines: DeviceMachines(

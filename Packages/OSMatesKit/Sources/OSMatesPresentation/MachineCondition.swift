@@ -26,6 +26,8 @@ extension MachineCondition {
             hasDiscDrive: entry.configuration != nil, hasDisc: entry.disc != nil,
             isCompacting: entry.compaction != nil, isExporting: entry.export != nil, isMoving: entry.move != nil,
             isInstallationPaused: entry.installationPause != nil, shutdownWait: entry.shutdownWait,
+            isShutDownRequested: entry.shutDownRequest == .asked,
+            isShutDownUnanswered: entry.shutDownRequest == .unanswered,
             network: entry.network, usesMicrophone: entry.microphone?.reachesGuest == true, volume: entry.volume,
             roaming: RoamingPlace(entry.configuration?.roaming, status: entry.configuration?.roamingStatus),
             isRoamJobRunning: entry.roam != nil)

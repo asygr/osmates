@@ -270,6 +270,9 @@ public final class XPCWorkerCoordinator: WorkerCoordinator, ForeignWorkerLink, L
         case .powerOff:
             try await control.powerOff()
             return .done
+        case .requestShutDown:
+            try await control.requestShutDown()
+            return .done
         case .stop:
             try await control.stop()
             return .done

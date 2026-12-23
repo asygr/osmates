@@ -134,9 +134,10 @@ engine machine whose engine stays the same.
    - A library machine offers Suspend when its worker reports no `SuspendRefusal`, on the engine only when the build
      that runs it and the new build have the same engine revision, and the volume has room for its memory and 1 GiB;
      Suspend is its default while the room also covers the machines before it that default to Suspend, else Wait is,
-     with why. It offers Shut Down, the stop `vm stop` makes, which for a temporary machine deletes it as its end does,
-     and Wait. A machine already stopping offers Wait. A machine from a spec file offers Shut Down and Wait, Wait by
-     default: the new `osmatesd` has no record to start it from.
+     with why. It offers Shut Down, which asks the guest as the library's does
+     ([ADR-0271](0271-a-persons-shut-down-only-asks.md)) and for a temporary machine deletes it once it is off, as
+     its end does, and Wait. A machine already stopping offers Wait. A machine from a spec file offers Shut Down and
+     Wait, Wait by default: the new `osmatesd` has no record to start it from.
    - A machine in a worker of another build offers what its announcement allows, by the same rules.
    - A job offers Wait, the default, and Cancel. So does a creation with an installation worker or that copies an
      installation file. A creation that downloads, verifies or unpacks does not block the update: the drain stops it,
@@ -144,8 +145,10 @@ engine machine whose engine stays the same.
 7. **The drain.** `osmatesd` takes `drain` only from the app's service, from a caller of the build installed at its own
    path, naming that path, and with no choice an item that holds does not offer by point 6. An outdated one then refuses
    new launches, jobs and automatic snapshots. It cancels the jobs and creations chosen so, stops the creations that do
-   not block it, and shuts down the machines chosen so through `vm stop`'s path, all at once; it suspends the machines
-   chosen so one at a time in name order, through `vm suspend`'s path or a foreign worker's `end`, each after the jobs
+   not block it, and asks the guests of the machines chosen to shut down, all at once; a guest that did not shut down,
+   or that the host holds where it cannot, runs on and fails its step. An update finished without the app has nobody
+   to answer a guest, so its shutdowns take `vm stop`'s path, with its time limit. It suspends the machines chosen so
+   one at a time in name order, through `vm suspend`'s path or a foreign worker's `end`, each after the jobs
    on it that wait. Before a machine's suspend or shut down it writes `after-update.json` in its bundle, and removes it
    when the step fails and the machine still runs; a mark that cannot be written fails the step before it begins. A step
    that fails leaves its item holding, with the reason, and the drain goes on; a new `drain` changes the choices of the
@@ -212,14 +215,16 @@ engine machine whose engine stays the same.
     the machine until its run ends, as an installation's worker holds its staging bundle's for its life. A worker
     whose rejoin is answered `otherBuild`:
     - with its machine running, announces itself with `foreignWorker` every 10 seconds and once it ended, serves `end`
-      with its own quit (`QuitWay.suspend` or `.shutDown`) without asking, and says in its window's subtitle that it
+      with its own quit (`QuitWay.suspend`, `.stop` or `.shutDown`, which asks the guest) without a question of its own,
+      announces what became of the guest's answer, and says in its window's subtitle that it
       runs an earlier build; it rejoins once an `osmatesd` of its own build answers;
     - with its machine stopped, quits;
     - for an installation, ends as when no daemon takes it back (ADR-0063 point 8).
 
     Every `osmatesd` lists such a machine as running in a worker of that build. It refuses to start, delete, revert,
     clone, compact, grow, change, discard or snapshot a bundle whose lock another process holds (`machineInUse`, naming
-    the process and build), automatic snapshots included, and sends `end` for `vm suspend`, `vm stop` and a drain.
+    the process and build), automatic snapshots included, and sends `end` for `vm suspend`, `vm stop`, a
+    person's Shut Down and a drain.
     Guest requests to it say how to end it.
 15. **Clients across an update.** A command of the new build that meets the old `osmatesd` fails with exit status 75 and
     the holders, and says to open OSMates; `osmates status` prints both builds and the plan with each item's id. A
@@ -401,3 +406,6 @@ engine machine whose engine stays the same.
   registration, so points 5, 9, 15 and 16 hold through it, and the app's first check with nothing running registers
   osmatesd's agent, the login job and Remote's helper again with this build's definitions. The launcher stays until
   a decision ends updates from the releases before the move.
+- Points 6, 7 and 14 are amended by [ADR-0271](0271-a-persons-shut-down-only-asks.md) on 2026-12-24: the update sheet's
+  Shut Down asks the guest, and one that declines fails its step; only an update finished without the app has a time
+  limit. A worker of another build says that it can ask, and what became of it.

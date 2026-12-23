@@ -332,6 +332,20 @@ import Testing
         #expect(cloud.records["old"] == nil)
     }
 
+    @Test func eachQuestionThatComesOrClosesIsToldOnce() async throws {
+        let log = DeviceEventLog(run: "a1")
+        world.access.whenQuestionChanges { log.add(ServedEvent(.questionChanged, question: $0)) }
+        world.agents.access.whenQuestionsChange { [access = world.access] in access.questionsChanged() }
+        try await world.serve()
+        let (_, _, ticket) = try await world.ask()
+        let asked = await log.events(after: "a1-0", waiting: .seconds(30))
+        #expect(asked.items.map(\.event) == [ServedEvent(.questionChanged, question: ticket.id.rawValue)])
+        _ = try await world.access.answer(.questions(for: world.phone))
+        try await world.agents.access.answer(ticket.id, with: .deny)
+        let closed = await log.events(after: asked.next, waiting: .seconds(30))
+        #expect(closed.items.map(\.event) == [ServedEvent(.questionChanged, question: ticket.id.rawValue)])
+    }
+
     @Test func itRunsByItself() async throws {
         try await world.serve()
         world.agents.access.whenQuestionsChange { [access = world.access] in access.questionsChanged() }

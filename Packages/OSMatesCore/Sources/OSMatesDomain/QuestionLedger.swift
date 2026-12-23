@@ -54,8 +54,11 @@ public struct QuestionLedger: Sendable {
     // MARK: - What agents ask
 
     // A question never changes: other words close the old one, and come under another ID.
-    public mutating func follow(_ asked: [AskedQuestion], at sequence: UInt64, now: Date) {
-        guard sequence >= self.sequence else { return }
+    // The IDs of the questions that came or closed, each told once.
+    @discardableResult
+    public mutating func follow(_ asked: [AskedQuestion], at sequence: UInt64, now: Date) -> [String] {
+        guard sequence >= self.sequence else { return [] }
+        let before = Dictionary(uniqueKeysWithValues: entries.map { ($0.question.id, $0.closing == nil) })
         self.sequence = sequence
         for one in asked { follow(one, now: now) }
         let known = Set(asked.map(\.request.id))
@@ -63,7 +66,9 @@ public struct QuestionLedger: Sendable {
         {
             entries[index].closing = RemoteClosing(reason: .withdrawn, at: now)
         }
+        let changed = entries.filter { before[$0.question.id] != ($0.closing == nil) }.map(\.question.id)
         entries.removeAll { $0.closing != nil && now >= $0.question.expiresAt + RemoteQuestion.lifetime }
+        return changed
     }
 
     private mutating func follow(_ asked: AskedQuestion, now: Date) {

@@ -3704,6 +3704,9 @@
     "It is starting." : {
 
     },
+    "It is still on. It may be asking about unsaved work in its window." : {
+      "comment" : "A machine whose system was asked to shut down and runs on"
+    },
     "It is still recording." : {
 
     },
@@ -5954,7 +5957,7 @@
     "Quit Agent" : {
 
     },
-    "Quitting OSMates from its library stops no machine. Quitting a machine, with ⌘Q in its window or from its Dock icon, does what you choose here. Logging out or restarting the Mac never asks: it suspends machines that can be suspended, unless you choose Shut Down." : {
+    "Quitting OSMates from its library stops no machine. Quitting a machine, with ⌘Q in its window or from its Dock icon, does what you choose here. Logging out or restarting the Mac never asks: it suspends machines that can be suspended, unless you choose Shut Down, and turns off one that doesn’t shut down in 30 seconds." : {
 
     },
     "RAM" : {
@@ -9416,6 +9419,9 @@
     "Windows takes a new scale the next time someone signs in." : {
 
     },
+    "Windows was locked. Unlock it, then choose Shut Down again." : {
+      "comment" : "A machine whose system was asked to shut down and runs on"
+    },
     "Windows+D (Desktop)" : {
 
     },
@@ -10755,6 +10761,9 @@
     "“%@” did not shut down" : {
 
     },
+    "“%@” did not shut down and is still on. It may be asking about unsaved work." : {
+
+    },
     "“%@” did not start" : {
 
     },
@@ -10880,6 +10889,9 @@
 
     },
     "“%@” is shutting down." : {
+
+    },
+    "“%@” is still on, because Windows was locked. Unlock it, then shut it down again." : {
 
     },
     "“%@” is still shutting down." : {

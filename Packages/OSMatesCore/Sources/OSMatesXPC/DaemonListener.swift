@@ -749,6 +749,8 @@ struct Router: Sendable {
                 let diff = try await service.stop(
                     id, force: force, workspace: workspace, discardingMemory: discardingMemory)
                 return (.stopped(workspaceDiff: diff), nil)
+            case .requestShutDown(let id):
+                return (.stopped(workspaceDiff: try await service.requestShutDown(id)), nil)
             case .suspendMachine(let name):
                 return (.virtualMachine(try await service.suspendMachine(named: name)), nil)
             case .pause(let id):
@@ -1385,11 +1387,10 @@ extension Router {
                 } catch let error as ServiceError {
                     reply = .failure(error)
                 }
-            case .stop(let id, _, let workspace, _):
+            // The person at the device chose Shut Down, which only asks the guest (ADR-0271).
+            case .stop(let id, _, _, _):
                 do {
-                    reply = .stopped(
-                        workspaceDiff: try await person.service.stop(
-                            id, force: false, workspace: workspace, discardingMemory: false))
+                    reply = .stopped(workspaceDiff: try await person.service.requestShutDown(id))
                 } catch let error as ServiceError {
                     reply = .failure(error)
                 }
@@ -1550,7 +1551,8 @@ extension Router {
                 AuditCall(op: "updateDrain", detail: AuditDetail.drain(drain.choices)), by: AuditActor(kind: .app),
                 tool: nil)
             do {
-                let plan = try await host.drain(drain.choices, application: drain.application, caller: request.sender)
+                let plan = try await host.drain(
+                    drain.choices, application: drain.application, unattended: drain.unattended, caller: request.sender)
                 await audit?.end(ticket, .ok, detail: [:])
                 return BootstrapMessages.plan(plan, build: build)
             } catch {
