@@ -290,8 +290,9 @@ initializers and closures, without a dependency container. A port's types stay i
 
 The package manifests enforce which targets can depend on one another. OSMatesCore's manifest does so among the shared
 modules. OSMatesKit's targets and the programs reach the shared modules through OSMatesCore's one product, which would
-let a target import any of them, so `SharedModuleImportsTests` holds each OSMatesKit module to the shared modules listed
-for it below and each program to the ones its target linked
+let a target import any of them. `SharedModuleImportsTests` keeps the surfaces (API and MCP) to the command line, the
+remote helper, OSMatesACP and OSMatesTesting, the transport (Clients, Contracts and XPC) to the programs, the edition to
+Domain and Application, and the app launcher to its own wire and host
 ([ADR-0220](adr/0220-shared-framework-and-arm64e-helpers.md)). Domain depends only on `CMuslCrypt`; Application depends
 only on Domain. Most adapters depend on those two modules. Contracts is an additional dependency of XPC, API of MCP,
 Process of the adapters that run the Mac's programs, and the support dependencies listed below are explicit exceptions.
