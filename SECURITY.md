@@ -6,7 +6,7 @@ Report it privately, in either of two ways:
 
 - On GitHub, open the repository's [Security tab](https://github.com/osmates/osmates/security) and click
   **Report a vulnerability**.
-- Email security@osmates.com.
+- Email security@tablepro.app.
 
 Don't open a public issue, discussion or pull request about it.
 
