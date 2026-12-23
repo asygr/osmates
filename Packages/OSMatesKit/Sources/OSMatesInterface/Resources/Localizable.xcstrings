@@ -1292,6 +1292,9 @@
     "Always Allow" : {
 
     },
+    "An agent’s session always begins with a snapshot of the disks, and the last 3 are kept. Keep also counts the snapshots agents take, and those taken before a machine’s first start on a new version of OSMates." : {
+
+    },
     "An S3 bucket that keeps your roaming machines, encrypted." : {
 
     },
@@ -1526,7 +1529,7 @@
     "Automatic Snapshots…" : {
 
     },
-    "Automatic snapshots use about %@. An agent’s session always begins with a snapshot of the disks, and the last 3 are kept. Keep also counts the snapshots agents take, and those taken before a machine’s first start on a new version of OSMates." : {
+    "Automatic snapshots use about %@." : {
 
     },
     "Automatic turns it on when the image’s boot loader is signed with a key the firmware has started images with, as Debian’s and Ubuntu’s are. The firmware then starts only signed boot loaders, and most distributions load only signed kernel modules." : {

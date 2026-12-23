@@ -1,5 +1,4 @@
-// The account service's names. Two of them are names of OSMates' MCP arguments too, so ServiceWordsScanTests skips
-// this file and the other sources take them from here.
+// The account service's names.
 extension TeamMacReport {
     public enum CodingKeys: String, CodingKey {
         case id, app, edition

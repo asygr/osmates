@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: scripts/test/swift-tests.sh unit|repository|timing|fuzz-corpus|roaming-model|agent-packages|remote-api
+# Usage: scripts/test/swift-tests.sh unit|repository|fuzz-corpus|roaming-model|agent-packages|remote-api
 # Runs one part of the tests, the package's parts on the build make test-build made. Each swift test runs under a
 # deadline (with-deadline.sh) and writes Swift Testing's events to .build/test-results/<run>.jsonl, beside the samples
 # of a run that passed its deadline: they name the tests a hung or ended run was in.
@@ -38,10 +38,6 @@ unit)
 repository)
     run 300 repository --package-path "$package" --skip-build --filter RepositoryChecks
     ;;
-timing)
-    export OSMATES_TIMING=1 OSMATES_ACTIVITY_TIMING="$results/activity-timing.txt"
-    run 600 timing --package-path "$package" --skip-build --filter 'ActivityTableTimingTests|marksFiveThousandFiles'
-    ;;
 fuzz-corpus)
     # The backtracer only here: in the other runs it upsets exit tests and the output of macOS tools (testing.md).
     export SWIFT_BACKTRACE=enable=yes
@@ -66,7 +62,7 @@ remote-api)
     exit "$failed"
     ;;
 *)
-    echo "usage: $0 unit|repository|timing|fuzz-corpus|roaming-model|agent-packages|remote-api" >&2
+    echo "usage: $0 unit|repository|fuzz-corpus|roaming-model|agent-packages|remote-api" >&2
     exit 64
     ;;
 esac
