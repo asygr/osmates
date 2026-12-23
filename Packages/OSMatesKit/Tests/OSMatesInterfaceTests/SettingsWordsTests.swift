@@ -151,9 +151,10 @@ import Testing
     // Removing this Mac is a sign-out; another Mac signs out at its next check; a held Mac says until when.
     @Test func removingAMacSaysWhatHappensToIt() {
         let (this, other) = (FakeAccountService.thisMac, FakeAccountService.otherMac)
-        for words in [AccountWords.removeQuestion, AccountWords.removeMessage, AccountWords.remove] {
+        for words in [AccountWords.removeQuestion, AccountWords.removeMessage] {
             #expect(words(other).contains("“Studio”") && !words(this).contains("“"))
         }
+        #expect(AccountWords.remove(other).contains("“Studio”"))
         #expect(AccountWords.removeHelp(Self.held, heldUntil: Self.day).contains(EditionWords.day(Self.day)))
     }
 

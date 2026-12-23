@@ -60,12 +60,13 @@ import Testing
         }
     }
 
+    // OSMatesPro is the edition's own private package.
     @Test func theEditionSeesTheDomainAndTheApplicationAlone() throws {
         let files = Self.swiftFiles(in: Self.repository.appending(path: Self.edition, directoryHint: .isDirectory))
         #expect(!files.isEmpty)
         for file in files {
             let outside = Self.imports(of: try String(contentsOf: file, encoding: .utf8))
-                .filter { $0.hasPrefix("OSMates") }.subtracting(["OSMatesApplication", "OSMatesDomain"])
+                .filter { $0.hasPrefix("OSMates") }.subtracting(["OSMatesApplication", "OSMatesDomain", "OSMatesPro"])
             #expect(outside.isEmpty, "\(file.lastPathComponent) imports \(outside.sorted())")
         }
     }
