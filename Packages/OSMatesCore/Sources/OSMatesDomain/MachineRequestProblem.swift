@@ -2,7 +2,7 @@ import Foundation
 
 // Something wrong with a request for a new machine, with the field it is about. An error keeps the machine from
 // being made; a warning does not (ADR-0047).
-public struct MachineRequestProblem: Codable, Hashable, Sendable, CustomStringConvertible {
+public struct MachineRequestProblem: Codable, Hashable, Sendable, Worded {
     public enum Field: String, Codable, Hashable, Sendable, CaseIterable {
         case name, hostName, user, password, passwordConfirmation, cpuCount, memorySize, diskSize, display,
             installationFile
@@ -86,7 +86,7 @@ public struct MachineRequestProblem: Codable, Hashable, Sendable, CustomStringCo
         case userDataTooLarge(maximum: UInt64)
         case userDataNotText
         case userDataUnknownType
-        case userDataCompression(String)
+        case userDataCompression(GzipProblem)
         case userDataNotForSystem
         // A Windows ISO and the choices it allows (ADR-0115).
         case unsuitableMedia(WindowsMediaProblem)
@@ -153,7 +153,7 @@ public struct MachineRequestProblem: Codable, Hashable, Sendable, CustomStringCo
         case needsMacOSOnThisEngine(MacOSFeature)
         // A share's name, folder or count, as SharedFolder checks them; and the creator's check of a suggested share
         // whose folder the person has not chosen.
-        case shareRefused(String)
+        case shareRefused(SharedFolderError)
         case shareNeedsFolder(String)
         // A creation that ends as a template, which no start runs (ADR-0233).
         case startNotForTemplate
@@ -178,234 +178,340 @@ public struct MachineRequestProblem: Codable, Hashable, Sendable, CustomStringCo
         }
     }
 
-    public var description: String {
+    public func description(in words: Wording) -> String {
         switch reason {
         case .name(let problem):
-            problem.description
+            problem.description(in: words)
         case .nameTaken(let name):
-            "Another machine is named \"\(name)\"."
+            words("Another machine is named \"\(name)\".")
         case .nameTakenByCreation(let name):
-            "A machine being created is named \"\(name)\"."
+            words("A machine being created is named \"\(name)\".")
         case .hostNameNotALabel:
-            "A host name has 1 to 63 lowercase letters, digits and hyphens, and doesn't start or end with a hyphen."
+            words(
+                """
+                A host name has 1 to 63 lowercase letters, digits and hyphens, and doesn't start or end with a \
+                hyphen.
+                """)
         case .windowsHostNameTooLong(let maximum):
-            "A Windows machine's host name has at most \(maximum) characters."
+            words("A Windows machine's host name has at most \(maximum) characters.")
         case .windowsHostNameAllDigits:
-            "A Windows machine's host name needs a letter or a hyphen."
+            words("A Windows machine's host name needs a letter or a hyphen.")
         case .invalidUser:
-            "An account name starts with a lowercase letter or underscore, then has up to 31 lowercase letters, "
-                + "digits, underscores and hyphens."
+            words(
+                """
+                An account name starts with a lowercase letter or underscore, then has up to 31 lowercase letters, \
+                digits, underscores and hyphens.
+                """)
         case .rootUser:
-            "The account cannot be root."
+            words("The account cannot be root.")
         case .passwordRequired:
-            "A Windows machine, a Linux desktop, or a macOS machine that OSMates sets up needs a password for its "
-                + "account."
+            words(
+                """
+                A Windows machine, a Linux desktop, or a macOS machine that OSMates sets up needs a password for \
+                its account.
+                """)
         case .passwordTooShort(let minimum):
-            "The password needs at least \(minimum) characters."
+            words("The password needs at least \(minimum) characters.")
         case .passwordNotTypeable:
-            "The password can have only letters, digits, spaces and the punctuation of a US keyboard, which every "
-                + "Windows keyboard OSMates installs types to sign in."
+            words(
+                """
+                The password can have only letters, digits, spaces and the punctuation of a US keyboard, which \
+                every Windows keyboard OSMates installs types to sign in.
+                """)
         case .passwordHasLineBreak:
-            "The password cannot have a line break."
+            words("The password cannot have a line break.")
         case .passwordsDiffer:
-            "The passwords differ."
+            words("The passwords differ.")
         case .passwordHasControlCharacter:
-            "The password cannot have a control character, such as a tab or a line break."
+            words("The password cannot have a control character, such as a tab or a line break.")
         case .passwordTooLong(let maximum):
-            "The password has at most \(maximum) bytes in UTF-8."
+            words("The password has at most \(maximum) bytes in UTF-8.")
         case .passwordRefusedByMac(let rule):
-            "This Mac's password policy refuses the password: \(rule)"
+            words("This Mac's password policy refuses the password: \(rule)")
         case .userRefusedByMac(let rule):
-            "This Mac refuses the account name: \(rule)"
+            words("This Mac refuses the account name: \(rule)")
         case .tooFewCPUs(let minimum):
-            "The machine needs at least \(minimum) CPUs."
+            words("The machine needs at least \(minimum) CPUs.")
         case .tooManyCPUs(let maximum):
-            "This Mac gives a machine at most \(maximum) CPUs."
+            words("This Mac gives a machine at most \(maximum) CPUs.")
         case .tooLittleMemory(let minimum):
-            "The machine needs at least \(DiskGrowth.spoken(minimum)) of memory."
+            words("The machine needs at least \(words.binarySize(minimum)) of memory.")
         case .tooMuchMemory(let maximum):
-            "This Mac gives a machine at most \(DiskGrowth.spoken(maximum)) of memory."
+            words("This Mac gives a machine at most \(words.binarySize(maximum)) of memory.")
         case .memoryNotInMebibytes:
-            "The memory is a whole number of MiB."
+            words("The memory is a whole number of MiB.")
         case .diskTooSmall(let minimum):
-            "The disk needs at least \(DiskGrowth.spoken(minimum))."
+            words("The disk needs at least \(words.binarySize(minimum)).")
         case .diskTooLarge(let maximum):
-            "A new machine's disk has at most \(DiskGrowth.spoken(maximum))."
+            words("A new machine's disk has at most \(words.binarySize(maximum)).")
         case .diskNotInBlocks:
-            "The disk's size is a whole number of 512-byte blocks."
+            words("The disk's size is a whole number of 512-byte blocks.")
         case .display(let error):
-            error.description
+            error.description(in: words)
         case .installationFileRequired:
-            "Choose the ISO image of Windows 11 for Arm from Microsoft."
+            words("Choose the ISO image of Windows 11 for Arm from Microsoft.")
         case .discRequired:
-            "Choose the arm64 ISO image to install Linux from."
+            words("Choose the arm64 ISO image to install Linux from.")
         case .discNotForTemplate:
-            "Only Linux from an ISO starts with a disc in its drive; any machine's drive takes one once it is made."
+            words(
+                """
+                Only Linux from an ISO starts with a disc in its drive; any machine's drive takes one once it is \
+                made.
+                """)
         case .imageRequired:
-            "Give one disk image: an arm64 disk image file, or its https URL."
+            words("Give one disk image: an arm64 disk image file, or its https URL.")
         case .imageNotHTTPS:
-            "The image's URL is an https URL."
+            words("The image's URL is an https URL.")
         case .imageURLHasCredentials:
-            "The image's URL cannot hold a user name or password."
+            words("The image's URL cannot hold a user name or password.")
         case .imageURLNotForTemplate:
-            "A URL and a checksum go with a Linux machine from a disk image's URL."
+            words("A URL and a checksum go with a Linux machine from a disk image's URL.")
         case .checksumRequired(let offered?):
-            "A download needs a checksum: OSMates found \(ImageURL.shown(offered)) beside the image, which lists it. "
-                + "Check that it is the vendor's and give it as the image's checksum."
+            words(
+                """
+                A download needs a checksum: OSMates found \(ImageURL.shown(offered)) beside the image, which lists \
+                it. Check that it is the vendor's and give it as the image's checksum.
+                """)
         case .checksumRequired(nil):
-            "A download needs a checksum: sha256:<hex>, sha512:<hex>, or the https URL of the vendor's checksum file."
+            words(
+                """
+                A download needs a checksum: sha256:<hex>, sha512:<hex>, or the https URL of the vendor's checksum \
+                file.
+                """)
         case .checksumInvalid:
-            "A checksum is sha256:<hex>, sha512:<hex>, a 64- or 128-digit hex digest, or the https URL of a checksum "
-                + "file; MD5 and SHA-1 are not taken."
+            words(
+                """
+                A checksum is sha256:<hex>, sha512:<hex>, a 64- or 128-digit hex digest, or the https URL of a \
+                checksum file; MD5 and SHA-1 are not taken.
+                """)
         case .userDataTooLarge(let maximum):
-            "User-data has at most \(DiskGrowth.spoken(maximum))."
+            words("User-data has at most \(words.binarySize(maximum)).")
         case .userDataNotText:
-            "User-data is UTF-8 text."
+            words("User-data is UTF-8 text.")
         case .userDataUnknownType:
-            "cloud-init would ignore this user-data: it is no MIME document, and it starts with none of #cloud-config, "
-                + "#!, #include, #cloud-boothook, ## template: jinja and the other types cloud-init reads."
+            words(
+                """
+                cloud-init would ignore this user-data: it is no MIME document, and it starts with none of \
+                #cloud-config, #!, #include, #cloud-boothook, ## template: jinja and the other types cloud-init \
+                reads.
+                """)
         case .userDataCompression(let reason):
-            "The gzip file cannot be read: \(reason.clause)."
+            words("The gzip file cannot be read: \(reason.description(in: words)).")
         case .userDataNotForSystem:
-            "User-data is for Linux machines."
+            words("User-data is for Linux machines.")
         case .unsuitableMedia(let problem):
-            problem.explanation(file: "The file", creation: nil).problem.description
+            problem.explanation(file: words("The file"), creation: nil, in: words).problem.description
         case .editionNotOnMedia(let available):
-            "The ISO installs \(available.joined(separator: ", ")), not that edition."
+            words("The ISO installs \(words.list(available)), not that edition.")
         case .productKeyRequired:
-            "Microsoft publishes no setup key for this edition: enter the product key you have for it."
+            words("Microsoft publishes no setup key for this edition: enter the product key you have for it.")
         case .productKeyMalformed:
-            "A product key has five groups of five letters or digits, separated by hyphens."
+            words("A product key has five groups of five letters or digits, separated by hyphens.")
         case .productKeyForUpgrade:
-            "This edition installs Pro and upgrades at the first sign-in with Microsoft's setup key; enter your "
-                + "product key in Settings > System > Activation once Windows runs."
+            words(
+                """
+                This edition installs Pro and upgrades at the first sign-in with Microsoft's setup key; enter your \
+                product key in Settings > System > Activation once Windows runs.
+                """)
         case .languageNotOnMedia(let available):
-            "The ISO holds \(available.joined(separator: ", ")); another display language needs Microsoft's ISO in "
-                + "that language."
+            words(
+                """
+                The ISO holds \(words.list(available)); another display language needs Microsoft's ISO in that \
+                language.
+                """)
         case .unknownRegion:
-            "Windows has no such region format; give a tag such as en-US or de-DE."
+            words("Windows has no such region format; give a tag such as en-US or de-DE.")
         case .unknownKeyboard(let entry) where entry.isEmpty:
-            "Give at least one keyboard."
+            words("Give at least one keyboard.")
         case .unknownKeyboard(let entry):
-            "Windows has no keyboard \(entry): give a keyboard identifier such as 0000040C, a pair such as "
-                + "0409:0000040C, or a language tag such as fr-FR."
+            words(
+                """
+                Windows has no keyboard \(entry): give a keyboard identifier such as 0000040C, a pair such as \
+                0409:0000040C, or a language tag such as fr-FR.
+                """)
         case .tooManyKeyboards(let maximum):
-            "A machine gets at most \(maximum) keyboards."
+            words("A machine gets at most \(maximum) keyboards.")
         case .unknownTimeZone:
-            "Windows has no such time zone; give a Windows time zone such as W. Europe Standard Time, or an IANA "
-                + "zone such as Europe/Berlin."
+            words(
+                """
+                Windows has no such time zone; give a Windows time zone such as W. Europe Standard Time, or an IANA \
+                zone such as Europe/Berlin.
+                """)
         case .windowsChoicesNotForSystem:
-            "Edition and product key are for Windows machines."
+            words("Edition and product key are for Windows machines.")
         case .secureBootNotForSystem:
-            "Secure Boot is set at creation on Linux machines made from a disk image on Apple Virtualization. A "
-                + "Windows machine always has it on, a Mac checks its own startup, an installer's or another app's "
-                + "machine starts with the firmware's own store, and the OSMates engine has none for Linux."
-        case .engineNotForTemplate(let engine):
-            "This image does not run on \(engine.spoken). A Linux machine OSMates sets up from a cloud image, a "
-                + "desktop and Linux from an ISO run on either engine."
+            words(
+                """
+                Secure Boot is set at creation on Linux machines made from a disk image on Apple Virtualization. A \
+                Windows machine always has it on, a Mac checks its own startup, an installer's or another app's \
+                machine starts with the firmware's own store, and the OSMates engine has none for Linux.
+                """)
+        case .engineNotForTemplate(.virtualization):
+            words(
+                """
+                This image does not run on Apple Virtualization. A Linux machine OSMates sets up from a cloud image, a \
+                desktop and Linux from an ISO run on either engine.
+                """)
+        case .engineNotForTemplate(.hypervisor):
+            words(
+                """
+                This image does not run on the OSMates engine. A Linux machine OSMates sets up from a cloud image, a \
+                desktop and Linux from an ISO run on either engine.
+                """)
         case .engineLacks(let capability):
-            "The OSMates engine has no \(capability.spoken) for Linux; leave it out or use Apple Virtualization."
+            words(
+                """
+                The OSMates engine has no \(capability.spoken(in: words)) for Linux; leave it out or use Apple Virtualization.
+                """)
         case .needsMacOS(let feature):
-            HostMacOS.unavailable(feature)
+            HostMacOS.unavailable(feature, in: words)
         case .needsMacOSOnThisEngine(let feature):
-            "\(HostMacOS.unavailable(feature)) The OSMates engine has it."
-        case .shareRefused(let reason):
-            reason
+            words("\(HostMacOS.unavailable(feature, in: words)) The OSMates engine has it.")
+        case .shareRefused(let error):
+            error.description(in: words)
         case .shareNeedsFolder(let name):
-            "Choose a folder for the share \"\(name)\", or remove it."
+            words("Choose a folder for the share \"\(name)\", or remove it.")
         case .secureBootNeedsSignedLoader:
-            SecureBootError.unsignedLoader(nil).description
+            SecureBootError.unsignedLoader(nil).description(in: words)
         case .unknownLanguage(let tag) where tag.isEmpty:
-            "Give at least one language."
+            words("Give at least one language.")
         case .unknownLanguage(let tag):
-            "\(tag) is no language tag macOS takes: give BCP 47 tags such as en-GB, fr or zh-Hans, comma-separated."
+            words(
+                """
+                \(tag) is no language tag macOS takes: give BCP 47 tags such as en-GB, fr or zh-Hans, \
+                comma-separated.
+                """)
         case .oneDisplayLanguage:
-            "Windows installs one display language."
+            words("Windows installs one display language.")
         case .tooManyLanguages(let maximum):
-            "A macOS machine takes at most \(maximum) languages."
+            words("A macOS machine takes at most \(maximum) languages.")
         case .unknownMacRegion(let region):
-            "macOS has no region \(region): give a code such as GB, US or 150, or a locale such as en_GB."
+            words("macOS has no region \(region): give a code such as GB, US or 150, or a locale such as en_GB.")
         case .unknownMacTimeZone(let zone):
-            "macOS has no time zone \(zone): give an IANA zone such as Europe/London."
+            words("macOS has no time zone \(zone): give an IANA zone such as Europe/London.")
         case .unknownMacKeyboard(let entry, _) where entry.isEmpty:
-            "Give at least one keyboard layout."
+            words("Give at least one keyboard layout.")
         case .unknownMacKeyboard(let entry, .notInstalled):
-            "macOS has no keyboard layout \(entry): give one of Apple's, such as ABC, US, British or "
-                + "com.apple.keylayout.French."
+            words(
+                """
+                macOS has no keyboard layout \(entry): give one of Apple's, such as ABC, US, British or \
+                com.apple.keylayout.French.
+                """)
         case .unknownMacKeyboard(let entry, .inputMethod):
-            "\(entry) is an input method, which you add in the machine's System Settings once it runs: give a keyboard "
-                + "layout of Apple's, such as ABC."
+            words(
+                """
+                \(entry) is an input method, which you add in the machine's System Settings once it runs: give a \
+                keyboard layout of Apple's, such as ABC.
+                """)
         case .unknownMacKeyboard(let entry, .otherVendor):
-            "\(entry) is not one of Apple's layouts, which a new machine has: give one such as ABC or "
-                + "com.apple.keylayout.French."
+            words(
+                """
+                \(entry) is not one of Apple's layouts, which a new machine has: give one such as ABC or \
+                com.apple.keylayout.French.
+                """)
         case .keyboardsNeedLatin(let maximum):
-            "None of these layouts types Latin letters, so ABC joins them: give at most \(maximum), or one that types "
-                + "Latin letters."
+            words(
+                """
+                None of these layouts types Latin letters, so ABC joins them: give at most \(maximum), or one that \
+                types Latin letters.
+                """)
         case .oneLinuxLanguage:
-            "A Linux machine takes one language."
+            words("A Linux machine takes one language.")
         case .unknownLinuxLocale(let locale, let regions) where regions.isEmpty:
-            "glibc has no locale for \(locale): give a language such as en, de or pt-BR."
+            words("glibc has no locale for \(locale): give a language such as en, de or pt-BR.")
         case .unknownLinuxLocale(let locale, let regions):
-            "glibc has no locale \(locale): its language goes with \(regions.joined(separator: ", "))."
+            words("glibc has no locale \(locale): its language goes with \(words.list(regions)).")
         case .linuxLanguageNotInImage(let language, let languages):
-            "The image has locales of \(languages.joined(separator: ", ")) only: give one of those, or leave the "
-                + "language out and install the language pack for \(language) in the guest."
+            words(
+                """
+                The image has locales of \(words.list(languages)) only: give one of those, or leave the language \
+                out and install the language pack for \(language) in the guest.
+                """)
         case .unknownLinuxRegion(let region):
-            "There is no region \(region): give a code such as GB, US or DE, or a locale such as en_GB."
+            words("There is no region \(region): give a code such as GB, US or DE, or a locale such as en_GB.")
         case .unknownLinuxTimeZone(let zone):
-            "There is no time zone \(zone): give an IANA zone such as Europe/London."
+            words("There is no time zone \(zone): give an IANA zone such as Europe/London.")
         case .unknownLinuxKeyboard(let entry) where entry.isEmpty:
-            "Give at least one layout, such as us or fr."
+            words("Give at least one layout, such as us or fr.")
         case .unknownLinuxKeyboard(let entry):
-            "OSMates sets no layout \(entry) on Linux: give an xkeyboard-config layout such as fr, de or us(dvorak), "
-                + "or one of Apple's, such as com.apple.keylayout.French."
+            words(
+                """
+                OSMates sets no layout \(entry) on Linux: give an xkeyboard-config layout such as fr, de or \
+                us(dvorak), or one of Apple's, such as com.apple.keylayout.French.
+                """)
         case .linuxKeyboardsNeedUS(let maximum):
-            "None of these layouts types ASCII, so US joins them: give at most \(maximum), or one that types ASCII."
+            words(
+                """
+                None of these layouts types ASCII, so US joins them: give at most \(maximum), or one that types \
+                ASCII.
+                """)
         case .localeNotForSystem:
-            "Language, region, keyboard and time zone are for macOS, Windows and Linux machines that OSMates sets up "
-                + "from an image."
+            words(
+                """
+                Language, region, keyboard and time zone are for macOS, Windows and Linux machines that OSMates \
+                sets up from an image.
+                """)
         case .localeNeedsSetUp:
-            "A macOS machine asks for the language, region, keyboard and time zone in Setup Assistant when its IPSW or "
-                + "this Mac is older than macOS 27."
+            words(
+                """
+                A macOS machine asks for the language, region, keyboard and time zone in Setup Assistant when its \
+                IPSW or this Mac is older than macOS 27.
+                """)
         case .machineRequired:
-            "Choose another app's machine folder, or its disk file."
+            words("Choose another app's machine folder, or its disk file.")
         case .identityRequired:
-            "An imported machine keeps its system UUID, takes the one you paste, or gets a new identity."
+            words("An imported machine keeps its system UUID, takes the one you paste, or gets a new identity.")
         case .identityNotForTemplate:
-            "Only a machine from another app takes an identity."
+            words("Only a machine from another app takes an identity.")
         case .startNotForTemplate:
-            "This creation ends as a template, which doesn’t start: its clones do."
+            words("This creation ends as a template, which doesn’t start: its clones do.")
         case .systemUUIDNotUsable:
-            "A system UUID of all zeros or all ones is none."
+            words("A system UUID of all zeros or all ones is none.")
         case .identityNotForSystem:
-            "A system UUID is Windows': a Linux or macOS machine keeps its identity or takes a new one."
+            words("A system UUID is Windows': a Linux or macOS machine keeps its identity or takes a new one.")
         case .otherDisksNotForTemplate:
-            "Only a machine from another app brings other disks."
+            words("Only a machine from another app brings other disks.")
         case .notForImport:
-            "A machine from another app keeps its own system, account and disks: it takes no keys, user-data, image, "
-                + "checksum, edition, product key, language, region, keyboard or time zone, and Windows no account "
-                + "name."
+            words(
+                """
+                A machine from another app keeps its own system, account and disks: it takes no keys, user-data, \
+                image, checksum, edition, product key, language, region, keyboard or time zone, and Windows no \
+                account name.
+                """)
         case .xcodeNotForTemplate:
-            "Only \(MachineTemplate.macOSXcodeID) copies Xcode into its machine."
+            words("Only \(MachineTemplate.macOSXcodeID) copies Xcode into its machine.")
         case .xcodeLicenseNotAgreed:
-            "\(MachineTemplate.macOSXcodeID) runs Xcode's first launch in its machine, which agrees to Xcode's license, "
-                + "the Xcode and Apple SDKs Agreement: read it in Xcode on this Mac, then agree to it in the request."
+            words(
+                """
+                \(MachineTemplate.macOSXcodeID) runs Xcode's first launch in its machine, which agrees to Xcode's \
+                license, the Xcode and Apple SDKs Agreement: read it in Xcode on this Mac, then agree to it in the \
+                request.
+                """)
         case .xcodeNotAnApp(let path):
-            "\(path) is no app: give the path of Xcode's app on this Mac, such as /Applications/Xcode.app."
+            words("\(path) is no app: give the path of Xcode's app on this Mac, such as /Applications/Xcode.app.")
         case .xcodeMissing(let path):
-            "There is no Xcode at \(path): install it from the App Store or developer.apple.com, or give the path of "
-                + "another."
+            words(
+                """
+                There is no Xcode at \(path): install it from the App Store or developer.apple.com, or give the \
+                path of another.
+                """)
         case .xcodeNotApple(let path):
-            "\(path) is not Xcode as Apple signed it, and only Apple's Xcode is copied whole into a machine."
+            words("\(path) is not Xcode as Apple signed it, and only Apple's Xcode is copied whole into a machine.")
         case .xcodeNeedsSetUp:
-            "\(MachineTemplate.macOSXcodeID) needs an IPSW of macOS 27 or later, whose first boot makes the account and "
-                + "installs the guest agent that sets Xcode up."
+            words(
+                """
+                \(MachineTemplate.macOSXcodeID) needs an IPSW of macOS 27 or later, whose first boot makes the \
+                account and installs the guest agent that sets Xcode up.
+                """)
         case .memoryLeavesTheMacLittle(let left):
-            "This leaves the Mac \(DiskGrowth.spoken(left)) of memory while the machine runs; it may become slow."
+            words(
+                """
+                This leaves the Mac \(words.binarySize(left)) of memory while the machine runs; it may become slow.
+                """)
         case .diskLargerThanFreeSpace(let available):
-            "The disk can grow larger than the \(DiskGrowth.spoken(available)) free on the volume."
+            words("The disk can grow larger than the \(words.binarySize(available)) free on the volume.")
         case .diskSmallerThanImage(let size):
-            "The image's disk is \(DiskGrowth.spoken(size)), so the machine's disk takes that size."
+            words("The image's disk is \(words.binarySize(size)), so the machine's disk takes that size.")
         }
     }
 }
@@ -510,7 +616,7 @@ extension MachineRequest {
             do {
                 try SharedFolder.validate(shares)
             } catch let error as SharedFolderError {
-                problems.append(MachineRequestProblem(.shares, .shareRefused(error.description)))
+                problems.append(MachineRequestProblem(.shares, .shareRefused(error)))
             } catch {}
         }
         if start != nil, template.becomesTemplate {

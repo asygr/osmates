@@ -152,7 +152,7 @@ extension Roaming: RoamingRuns, MachineEventSink {
                 status = try await jobs.job(status.id, waiting: JobQueue.maximumWait)
             }
             guard status.state == .failed else { return }
-            failure = status.failure?.explanation ?? Explanation(problem: "\(name)'s checkpoint failed.")
+            failure = status.failure?.explanation ?? Explanation(.checkpointFailed(machine: name))
         } catch {
             failure = Explanation(error)
         }

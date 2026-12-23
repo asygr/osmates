@@ -144,9 +144,9 @@ public enum OverviewWords {
         }
     }
 
-    // A throwaway clone osmatesd kept when it stopped, with osmatesd's reason as it gives it (ADR-0082 point 11).
-    public static func kept(because reason: String) -> String {
-        String(localized: "Kept because \(reason.clause).", bundle: .module)
+    // A throwaway clone osmatesd kept when it stopped (ADR-0082 point 11).
+    public static func kept(because reason: FailureReason, in words: Wording = .app) -> String {
+        String(localized: "Kept because \(reason.text(in: words).clause.description).", bundle: .module)
     }
 
     public static var keptDetail: String {
@@ -249,7 +249,7 @@ public enum OverviewWords {
     }
 
     // A guest agent that answered says which it is; one that is updating, has a problem or never connected says so.
-    public static func agent(_ agent: GuestAgentStatus) -> String {
+    public static func agent(_ agent: GuestAgentStatus, in words: Wording = .app) -> String {
         if agent.guest != nil, let identity = agent.identity {
             return identity.description
         }
@@ -257,7 +257,7 @@ public enum OverviewWords {
             return String(localized: "Updating to \(version)", bundle: .module)
         }
         if agent.identity != nil, let problem = agent.problem {
-            return problem.description
+            return problem.description(in: words)
         }
         return String(localized: "Not Connected", bundle: .module)
     }
@@ -341,7 +341,7 @@ public enum OverviewWords {
             String(
                 localized: "The set-up stopped, as when the Mac restarts. Resume starts it again.", bundle: .module)
         case .failed(let explanation):
-            explanation.description
+            explanation.shown.description
         }
     }
 }

@@ -82,9 +82,10 @@ public enum CreatorWords {
         }
     }
 
-    // osmatesd's words for why, as it gives them.
-    static func problem(_ problem: ImageRepositoryProblem) -> String {
-        String(localized: "“\(problem.repository)” can’t be listed: \(problem.problem)", bundle: .module)
+    static func problem(_ problem: ImageRepositoryProblem, in words: Wording = .app) -> String {
+        String(
+            localized: "“\(problem.repository)” can’t be listed: \(problem.problem.description(in: words))",
+            bundle: .module)
     }
 
     // What the host name is to the system the form makes; only Windows set up from an ISO takes it as its computer
@@ -292,7 +293,7 @@ public enum CreatorWords {
             )
         case .guestWaitTime, .pendingSError, .processorRegisters27, .metricManager, .languageModelContextOptions,
             .audioUnitAccess, .imageTypeAllowList, .sampleBufferReceiver:
-            HostMacOS.unavailable(feature)
+            HostMacOS.unavailable(feature, in: .app)
         }
     }
 
@@ -305,11 +306,11 @@ public enum CreatorWords {
             bundle: .module)
     }
 
-    static func problem(_ problem: MachineRequestProblem) -> String {
+    static func problem(_ problem: MachineRequestProblem, in words: Wording = .app) -> String {
         switch problem.reason {
         case .name, .nameTaken, .nameTakenByCreation, .hostNameNotALabel, .windowsHostNameTooLong,
             .windowsHostNameAllDigits:
-            MachineNameWords.problem(problem.reason) ?? problem.description
+            MachineNameWords.problem(problem.reason) ?? problem.description(in: words)
         case .invalidUser:
             String(
                 localized: "Start with a lowercase letter, then use lowercase letters, digits, - and _.",
@@ -383,7 +384,7 @@ public enum CreatorWords {
                     "cloud-init would ignore this file: it is no MIME document and starts with none of #cloud-config, #!, #include and the other types cloud-init reads.",
                 bundle: .module)
         case .userDataCompression(let reason):
-            String(localized: "The gzip file cannot be read: \(reason.clause).", bundle: .module)
+            String(localized: "The gzip file cannot be read: \(reason.description(in: words)).", bundle: .module)
         case .userDataNotForSystem:
             String(localized: "User-data is for Linux machines.", bundle: .module)
         case .machineRequired:
@@ -407,7 +408,8 @@ public enum CreatorWords {
         case .notForImport:
             String(localized: "A machine from another app keeps its own system, account and disks.", bundle: .module)
         case .unsuitableMedia(let reason):
-            reason.explanation(file: String(localized: "This file", bundle: .module), creation: nil).text.description
+            reason.explanation(file: String(localized: "This file", bundle: .module), creation: nil, in: words)
+                .description
         case .editionNotOnMedia(let available):
             String(localized: "This ISO installs \(available.formatted(.list(type: .and))).", bundle: .module)
         case .productKeyRequired:
@@ -444,8 +446,8 @@ public enum CreatorWords {
             CreatorWords.acceleratedGraphicsNeedsMacOS(otherEngineHasIt: true)
         case .needsMacOSOnThisEngine(let feature):
             CreatorWords.needsMacOS(feature)
-        case .shareRefused(let reason):
-            reason
+        case .shareRefused(let error):
+            error.description(in: words)
         case .shareNeedsFolder(let name):
             String(localized: "Choose a folder for “\(name)”, or remove it.", bundle: .module)
         case .secureBootNeedsSignedLoader:

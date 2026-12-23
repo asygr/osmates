@@ -22,7 +22,7 @@ extension VirtualMachineRunner {
             do {
                 return try await oneShot(request, with: agent)
             } catch ServiceError.guestAgentUnavailable(let reason) {
-                throw ServiceError.guestAgentUnavailable("\(reason) \(silence())")
+                throw ServiceError.guestAgentUnavailable(.guestAgent(.silent(reason, silence())))
             }
         }
     }
@@ -169,7 +169,7 @@ extension VirtualMachineRunner {
     }
 
     private static func clock(_ date: Date) -> String {
-        date.formatted(date: .omitted, time: .standard)
+        ServiceError.clock(date)
     }
 
     // Why the agent no longer holds a program started through this worker.
@@ -206,7 +206,9 @@ extension VirtualMachineRunner {
     ) async throws -> Result {
         let answering = try await answeringAgent(
             within: timing.answerWait, stopped: ServiceError.guestProcessLost,
-            refused: { isAboutAProgram ? .guestProcessLost(Self.notServed($0)) : .guestAgentUnavailable($0) },
+            refused: {
+                isAboutAProgram ? .guestProcessLost(Self.notServed($0)) : .guestAgentUnavailable(FailureReason($0))
+            },
             refusingHostHolds: refusingHostHolds)
         guard let answering else { throw ServiceError.guestAgentSilent(silence()) }
         do {
@@ -226,7 +228,7 @@ extension VirtualMachineRunner {
             guard left > .zero else { throw ServiceError.guestAgentSilent(silence()) }
             let answering = try await answeringAgent(
                 within: min(left, .seconds(1)), stopped: { _ in .workerNotReady(name) },
-                refused: ServiceError.guestFeatureUnavailable)
+                refused: { .guestFeatureUnavailable(FailureReason($0)) })
             if let answering { return answering.agent }
         }
     }
@@ -237,8 +239,8 @@ extension VirtualMachineRunner {
 
     public func waitForAgent(upTo wait: Duration) async throws -> GuestAgentWait {
         let answering = try await answeringAgent(
-            within: min(wait, Self.longestAgentWait), stopped: ServiceError.guestAgentUnavailable,
-            refused: ServiceError.guestAgentUnavailable, refusingHostHolds: true)
+            within: min(wait, Self.longestAgentWait), stopped: { .guestAgentUnavailable(FailureReason($0)) },
+            refused: { .guestAgentUnavailable(FailureReason($0)) }, refusingHostHolds: true)
         return GuestAgentWait(agent: answering?.identity, silence: silence())
     }
 
@@ -260,7 +262,7 @@ extension VirtualMachineRunner {
                 throw stopped("\(assignment?.spec.name ?? id.description) has stopped.")
             }
             if refusingHostHolds, let pauseReason, pauseReason.refusesWaitsForTheGuest {
-                throw ServiceError.machinePaused(machineName, pauseReason.description, reason: pauseReason)
+                throw ServiceError.machinePaused(machineName, .hold(pauseReason), reason: pauseReason)
             }
             hearAgent()
             switch agent {

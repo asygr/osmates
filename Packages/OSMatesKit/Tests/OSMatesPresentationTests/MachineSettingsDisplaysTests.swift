@@ -64,7 +64,7 @@ extension MachineSettingsModelTests {
         linux.display = DisplaySpec(width: 1280, height: 800)
         try await store.update(linux)
         await #expect(
-            throws: ServiceError.settingOutOfRange(DisplayError.countUnavailable(.linuxWithout3D).description)
+            throws: ServiceError.settingOutOfRange(FailureReason(DisplayError.countUnavailable(.linuxWithout3D)))
         ) {
             _ = try await service.change(.displayCount(2), of: linux.name)
         }

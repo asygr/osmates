@@ -453,26 +453,27 @@ public enum UDFProblem: String, Codable, Hashable, Sendable, CaseIterable {
     case truncated, checksum, location, anchor, descriptorSequence, partition, logicalVolume, partitionMap, fileSet
     case fileEntry, allocation, tooManyExtents, tooManyContinuations, extentOutOfRange, directory, directoryTooLarge
 
-    public var words: String {
+    public var words: String { words(in: .english) }
+
+    public func words(in words: Wording) -> String {
         switch self {
-        case .truncated: "the image ends before its file system does"
-        case .checksum: "a descriptor's checksum is wrong"
-        case .location: "a descriptor is not where it says it is"
-        case .anchor: "it has no anchor volume descriptor"
-        case .descriptorSequence: "its volume descriptor sequence is incomplete"
-        case .partition: "its partition descriptors disagree"
-        case .logicalVolume: "its logical blocks are not 2048 bytes"
-        case .partitionMap: "it has a partition map other than one physical partition"
-        case .fileSet: "its file set descriptor is damaged"
-        case .fileEntry: "a file entry is damaged"
-        case .allocation: "a file's allocation descriptors are damaged"
-        case .tooManyExtents: "a file has more than \(UDFVolume.maximumExtents) extents"
+        case .truncated: words("the image ends before its file system does")
+        case .checksum: words("a descriptor's checksum is wrong")
+        case .location: words("a descriptor is not where it says it is")
+        case .anchor: words("it has no anchor volume descriptor")
+        case .descriptorSequence: words("its volume descriptor sequence is incomplete")
+        case .partition: words("its partition descriptors disagree")
+        case .logicalVolume: words("its logical blocks are not 2048 bytes")
+        case .partitionMap: words("it has a partition map other than one physical partition")
+        case .fileSet: words("its file set descriptor is damaged")
+        case .fileEntry: words("a file entry is damaged")
+        case .allocation: words("a file's allocation descriptors are damaged")
+        case .tooManyExtents: words("a file has more than \(UDFVolume.maximumExtents) extents")
         case .tooManyContinuations:
-            "a file's allocation descriptors continue more than "
-                + "\(UDFVolume.maximumContinuations) times"
-        case .extentOutOfRange: "a file lies outside its partition"
-        case .directory: "a directory is damaged"
-        case .directoryTooLarge: "a directory is larger than \(UDFVolume.maximumDirectorySize >> 20) MiB"
+            words("a file's allocation descriptors continue more than \(UDFVolume.maximumContinuations) times")
+        case .extentOutOfRange: words("a file lies outside its partition")
+        case .directory: words("a directory is damaged")
+        case .directoryTooLarge: words("a directory is larger than \(UDFVolume.maximumDirectorySize >> 20) MiB")
         }
     }
 }

@@ -54,20 +54,19 @@ public struct MachineStatePage: View {
                     action == nil ? nil : String(localized: "Start it to use it here.", bundle: .module)
             case .failed:
                 title = String(localized: "“\(machine)” Failed", bundle: .module)
-                description = report.detail
+                description = report.detail?.description(in: .app)
                 other = actions.allows(.showInLibrary) ? .showInLibrary : nil
             case .suspended:
                 title = String(localized: "“\(machine)” Is Suspended", bundle: .module)
                 description =
-                    report.detail
+                    report.detail?.description(in: .app)
                     ?? String(localized: "Your open apps come back when you resume it.", bundle: .module)
             default:
                 return nil
             }
             symbol = phase.symbolName
             self.isStarting = isStarting
-            // osmatesd words it (ADR-0104).
-            self.wait = wait.map { "\($0.description)." }
+            self.wait = wait.map { "\($0.description(in: .app))." }
         }
 
         private static func pausedTitle(_ reason: PauseReason?, machine: String) -> String {

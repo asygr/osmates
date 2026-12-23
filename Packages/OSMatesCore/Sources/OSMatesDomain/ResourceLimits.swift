@@ -127,23 +127,29 @@ public struct ResourceLimits: Codable, Hashable, Sendable {
     }
 }
 
-public enum ResourceLimitsError: Error, Equatable, Sendable {
+public enum ResourceLimitsError: Error, Codable, Hashable, Sendable {
     case cpuCount(Int, allowed: ClosedRange<Int>)
     case memorySize(UInt64, allowed: ClosedRange<UInt64>)
     case memoryNotInMebibytes(UInt64)
 }
 
-extension ResourceLimitsError: CustomStringConvertible {
-    public var description: String {
+extension ResourceLimitsError: Worded {
+    public func description(in words: Wording) -> String {
         switch self {
         case .cpuCount(let count, let allowed):
-            "\(count) processors is outside what this machine may have on this Mac: "
-                + "\(allowed.lowerBound) to \(allowed.upperBound)."
+            words(
+                """
+                \(count) processors is outside what this machine may have on this Mac: \(allowed.lowerBound) to \
+                \(allowed.upperBound).
+                """)
         case .memorySize(let size, let allowed):
-            "\(Self.size(size)) of memory is outside what this machine may have on this Mac: "
-                + "\(Self.size(allowed.lowerBound)) to \(Self.size(allowed.upperBound))."
+            words(
+                """
+                \(Self.size(size)) of memory is outside what this machine may have on this Mac: \
+                \(Self.size(allowed.lowerBound)) to \(Self.size(allowed.upperBound)).
+                """)
         case .memoryNotInMebibytes(let size):
-            "\(size) bytes of memory is not a whole number of MiB."
+            words("\(size) bytes of memory is not a whole number of MiB.")
         }
     }
 

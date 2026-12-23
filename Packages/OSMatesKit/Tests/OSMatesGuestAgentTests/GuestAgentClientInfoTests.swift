@@ -61,7 +61,8 @@ extension GuestAgentClientTests {
             _ = try await agent.connection()
         } throws: { error in
             guard case .guestAgentUnavailable(let reason) = error as? ServiceError else { return false }
-            return reason.utf8.count <= GuestText.maximumLength && reason.hasPrefix("osmcanary\\u{202e}")
+            return reason.description.utf8.count <= GuestText.maximumLength
+                && reason.description.hasPrefix("osmcanary\\u{202e}")
         }
     }
 }

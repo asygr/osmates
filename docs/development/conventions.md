@@ -20,7 +20,7 @@ Use these rules to place code, keep the interface consistent and change the API 
 | Code that runs in a guest | `osmates-agent/` (Rust); its protocol changes with `OSMatesGuestAgent` and ADR-0032, except the bootstrap of ADR-0040 and `osmates-agent/tests/fixtures/bootstrap.json`, which stay as they are from the first release on |
 | An MCP tool | `OSMatesMCP`, the corresponding CLI command and the plugin skill; see [MCP tools](#mcp-tools). |
 | Code or data from another project that the app links, carries or downloads | a folder in `ThirdParty` with its license and notices unchanged, a README and `component.json` ([`ThirdParty/README.md`](../../ThirdParty/README.md)); code linked into anything OSMates ships must pass the license policy, which every build checks ([ADR-0087](../adr/0087-open-source-notices-and-sbom.md)) |
-| An error a person or an agent can act on | its words in `ServiceError.explanation` or the Domain cause, its steps as `RecoveryAction`, and how each surface runs them in `CommandLineRecovery`, `MCPRecovery` and the app's `RecoveryText`; no OSMates command, flag or tool in the words, which `ServiceWordsScanTests` checks ([ADR-0104](../adr/0104-shared-errors-and-recovery-actions.md)) |
+| An error a person or an agent can act on | its case in `ServiceError`, `FailureReason` or `ExplanationCause`, its words in that case's `explanation(in:)` ([ADR-0275](../adr/0275-failures-carry-their-cause.md)), its steps as `RecoveryAction`, and how each surface runs them in `CommandLineRecovery`, `MCPRecovery` and the app's `RecoveryText`; no OSMates command, flag or tool in the words, which `ServiceWordsScanTests` checks ([ADR-0104](../adr/0104-shared-errors-and-recovery-actions.md)) |
 | What a Mac's edition allows | a gate that reads `Entitlement.features` from `EditionSource`, which osmatesd decides, and an `EditionFeature` case for a Pro or Team feature; the feature's code stays here under the MIT License, and the official app's private package holds only the account ([ADR-0164](../adr/0164-free-pro-and-team-editions.md), [ADR-0238](../adr/0238-free-for-every-use.md)) |
 | Speaking ACP with the person's own coding agent | `OSMatesACP`, over the `LocalAgents` port; the agent's process in Platform's `ChildLocalAgents`, its fake in `FakeACPAgent` ([ADR-0200](../adr/0200-the-persons-own-agent-over-acp.md)) |
 | Drafting a machine with Apple's on-device model | `OSMatesLanguageModel`, over the `MachineDrafter` port; the tools' answers in `MachineDraftFacts`, the check in Domain's `MachineDraft.fitted`, its fake in `FakeMachineDrafter` ([ADR-0201](../adr/0201-setup-assistant-on-apples-on-device-model.md)) |
@@ -158,7 +158,12 @@ as its fallback and the same layout. macOS 26 gets the same screen, never a seco
 - A button says its action; never OK for a choice. Cancel cancels.
 - No em dash and no middle dot in any string.
 - Every string the app or the worker shows is in a String Catalog: the app's, the worker's or `OSMatesInterface`'s.
-  Text osmatesd words, explanations and notices, shows as osmatesd gives it.
+- osmatesd sends the cause of a failure, a notice or a pause, and the app words it: `Explanation.shown`, or
+  `description(in: .app)` ([ADR-0275](../adr/0275-failures-carry-their-cause.md)). The sentence is beside its case in
+  `OSMatesDomain`, as `words("…")` of the `Wording` the function takes, and its translation in `OSMatesInterface`'s
+  catalog. Without a wording it is English in a fixed format, for logs, the audit trail, MCP, JSON and the command line.
+- A sentence is one key, never joined from pieces. A count has a sentence for one and one for more. A number that is a
+  name, such as a port or a process, goes in as `String(port)`, and the guest's words as `words.guest(name)`.
 
 ### Keyboard and accessibility
 
@@ -198,9 +203,9 @@ Review asks whether the screen would look at home in Apple's own apps on macOS 2
 
 ### Checks
 
-- `make build` runs `scripts/build/sync-strings.sh`, which brings each String Catalog in step with the strings the build
-  extracted, as only an Xcode IDE build does by itself. Commit what it writes; a rebase takes main's catalog and builds
-  again rather than merging one by hand.
+- `make build` runs `scripts/build/sync-strings.sh`, which brings each String Catalog in step with the strings the
+  build extracted, `OSMatesDomain`'s into `OSMatesInterface`'s catalog, as only an Xcode IDE build does by itself.
+  Commit what it writes; a rebase takes main's catalog and builds again rather than merging one by hand.
 - `make lint` runs `scripts/check/check-interface.sh` over `OSMates/`, `OSMatesWorker/` and `OSMatesInterface`. It
   rejects red text (including implicit `.red` and `.systemRed`), color literals, drawn rounded rectangles and
   capsules, a fixed corner radius in any form (`cornerRadius`, a `.fixed` or numeric corner, a button's

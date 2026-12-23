@@ -220,10 +220,12 @@ struct MachineNotices: View {
             ExplanationView(failure)
                 .accessibilityIdentifier("overview.failure")
         } else if let detail = facts.failureDetail {
-            Notice(warning: ExplanationView.symbolName(of: .failed), text: detail, identifier: "overview.failure")
+            Notice(
+                warning: ExplanationView.symbolName(of: .failed), text: detail.description(in: .app),
+                identifier: "overview.failure")
         }
         if let wait = entry.startWait {
-            Notice(symbol: "clock", text: wait.description)
+            Notice(symbol: "clock", text: wait.description(in: .app))
         }
         // A template never runs (ADR-0161).
         if entry.isTemplate, let words = OverviewWords.origin(entry) {
@@ -236,7 +238,8 @@ struct MachineNotices: View {
             let title = MachineStatus.Overlay.network(network).title
             if network.warns, !Self.isNamed(network) {
                 Notice(
-                    symbol: "network.slash", title: title, text: network.description, identifier: "overview.network")
+                    symbol: "network.slash", title: title, text: network.description(in: .app),
+                    identifier: "overview.network")
             } else {
                 Notice(symbol: "network.slash", text: title, identifier: "overview.network")
             }
@@ -293,7 +296,7 @@ struct MachineNotices: View {
     // What holds a paused machine and what it waits for; a pause of the person's needs no words.
     private var pauseDetail: String? {
         guard case .paused(let detail) = facts.entry.state, facts.entry.pauseReason != .person else { return nil }
-        return MachineStatus.pausedDetail(facts.entry.pauseReason) ?? detail
+        return MachineStatus.pausedDetail(facts.entry.pauseReason) ?? detail?.description(in: .app)
     }
 
     // The words of these say all there is.
@@ -359,7 +362,7 @@ struct OverviewJobs: View {
         if let move = entry.move {
             JobProgressRow(
                 title: Text("Moving to Another Volume", bundle: .module), fraction: move.fraction,
-                message: move.message,
+                activity: move.activity,
                 cancelHelp: String(localized: "Stop moving; the machine stays where it is", bundle: .module),
                 identifier: "overview.move"
             ) { overview.cancelMove(entry) }
@@ -367,7 +370,7 @@ struct OverviewJobs: View {
         if let export = entry.export {
             JobProgressRow(
                 title: Text("Exporting the Disk", bundle: .module), fraction: export.fraction,
-                message: export.message,
+                activity: export.activity,
                 cancelHelp: String(localized: "Stop exporting; a file the export made is removed", bundle: .module),
                 identifier: "overview.export"
             ) { overview.cancelExport(entry) }
@@ -381,20 +384,20 @@ struct OverviewJobs: View {
         }
         if let roam = entry.roam {
             JobProgressRow(
-                title: Text(verbatim: roam.title), fraction: roam.fraction, message: roam.message,
+                title: Text(verbatim: roam.title), fraction: roam.fraction, activity: roam.activity,
                 cancelHelp: OverviewWords.cancelHelp(roam), identifier: "overview.roamJob"
             ) { overview.cancelRoam(entry) }
         }
     }
 }
 
-// osmatesd's words for the job's step show when it gives them.
+// What the job does now shows once osmatesd says it.
 struct JobProgressRow: View {
     @Environment(\.libraryHandlers) private var handlers
     let title: Text
     // Nil while the job can't say how far it is.
     let fraction: Double?
-    var message = ""
+    var activity: JobActivity?
     let cancelHelp: String
     let identifier: String
     let cancel: @MainActor () -> Void
@@ -405,7 +408,8 @@ struct JobProgressRow: View {
                 title
                     .font(.headline)
             } currentValueLabel: {
-                Text(verbatim: message.isEmpty ? fraction.map { Formats.percent($0) } ?? "" : message)
+                Text(
+                    verbatim: activity?.text(in: .app).description ?? fraction.map { Formats.percent($0) } ?? "")
             }
             Button(String(localized: "Cancel", bundle: .module), action: cancel)
                 .controlSize(.large)

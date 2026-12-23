@@ -45,7 +45,7 @@ import Testing
             name: "win", operatingSystem: .windows, cpuCount: 4, memorySize: 4 << 30, diskSize: 64 << 30,
             network: .nat(macAddress: MACAddress.randomLocallyAdministered()), account: GuestAccount(user: "me"))
         try await world.store.update(machine)
-        await #expect(throws: ServiceError.settingOutOfRange(SecureBootError.notOnThisMachine.description)) {
+        await #expect(throws: ServiceError.settingOutOfRange(FailureReason(SecureBootError.notOnThisMachine))) {
             _ = try await world.supervisor.change(.secureBoot(true), of: "win")
         }
     }

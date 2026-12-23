@@ -1,4 +1,5 @@
 import Foundation
+import OSMatesDomain
 
 // A bucket at an S3-compatible endpoint. The region goes into every signature, and the addressing puts the bucket's
 // name in the path or in the host, as S3's "Virtual hosting of general purpose buckets" describes (ADR-0260 point 3).
@@ -30,28 +31,28 @@ public struct S3Bucket: Hashable, Sendable {
             endpoint.user() == nil, endpoint.password() == nil, endpoint.query() == nil, endpoint.fragment() == nil,
             ["", "/"].contains(endpoint.path(percentEncoded: true))
         else {
-            throw S3Error.invalidBucket("\(endpoint.absoluteString) is not an endpoint's address")
+            throw S3Error.invalidBucket(.notAnEndpoint(endpoint.absoluteString))
         }
         guard scheme == "https" || OCIRegistryClient.isLoopback(host) else {
             throw S3Error.insecure(endpoint: endpoint.absoluteString)
         }
         guard !region.isEmpty, region.utf8.allSatisfy(Self.isRegionByte) else {
-            throw S3Error.invalidBucket("\(region) is not a region")
+            throw S3Error.invalidBucket(.notARegion(region))
         }
         switch addressing {
         case .path:
             guard !name.isEmpty, !name.contains("/"), name != ".", name != ".." else {
-                throw S3Error.invalidBucket("\(name) is not a bucket's name")
+                throw S3Error.invalidBucket(.notABucket(name))
             }
         case .virtualHosted:
             // The provider's wildcard certificate covers one label, so a name with dots fails TLS.
             guard (3...63).contains(name.utf8.count), name.utf8.allSatisfy(Self.isLabelByte),
                 name.first != "-", name.last != "-", scheme == "http" || !name.contains(".")
             else {
-                throw S3Error.invalidBucket("\(name) can't be a host name's first label; use path-style addressing")
+                throw S3Error.invalidBucket(.bucketNeedsPathStyle(name))
             }
             guard !host.contains(":"), !host.utf8.allSatisfy({ $0 == UInt8(ascii: ".") || Self.isDigit($0) }) else {
-                throw S3Error.invalidBucket("an IP address has no host name to put \(name) in")
+                throw S3Error.invalidBucket(.noHostNameForBucket(name))
             }
         }
     }

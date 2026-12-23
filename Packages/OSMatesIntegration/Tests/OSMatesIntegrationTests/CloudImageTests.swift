@@ -145,7 +145,7 @@ extension IntegrationTests {
             let mark = try environment.lastEvent(of: name)
             try environment.run(defaults, "write", domain, key, "-dict-add", machine.id.description, "\(reserve)")
             #expect(try await environment.eventually(timeout: .seconds(5)) { try state() == .paused })
-            let detail = try environment.status(of: spec)?.detail ?? ""
+            let detail = try environment.status(of: spec)?.detail?.description ?? ""
             #expect(detail.contains("is nearly full; the machine continues once it has"), "\(detail)")
             #expect(try environment.event("nearly full", of: name, after: mark) != nil)
             let info = try environment.run(environment.cli, "vm", "info", name)
@@ -191,7 +191,7 @@ extension IntegrationTests {
             print("\(name) was failed \(ContinuousClock.now - asked) after the command that crashed its kernel")
             #expect(failed, "\(environment.console(of: spec).suffix(2000))")
             // The detail is OSMates' own words; the kernel's message stays in the console log (ADR-0102).
-            let detail = try environment.status(of: spec)?.detail ?? ""
+            let detail = try environment.status(of: spec)?.detail?.description ?? ""
             #expect(detail.contains("kernel panicked"), "\(detail)")
             #expect(
                 environment.console(of: spec).contains("sysrq triggered crash"),

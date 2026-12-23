@@ -130,12 +130,12 @@ extension MachineCreatorModelTests {
         await model.load()
         try choose("macos", in: model)
         model.name = "mac"
-        #expect(model.volumeNote == nil)
+        #expect(model.volumeNote(in: .english) == nil)
 
         model.volume = MachineVolumeActionsTests.drive.id
 
         #expect(
-            model.volumeNote
+            model.volumeNote(in: .english)
                 == "If mac starts on another Mac, it gets a new identity there, and iCloud in it asks you to sign in again."
         )
     }

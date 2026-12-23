@@ -5,20 +5,20 @@ import Foundation
 public enum MachineName {
     public static let maximumLength = 64
 
-    public enum Problem: String, Error, Codable, Hashable, Sendable, CaseIterable, CustomStringConvertible {
+    public enum Problem: String, Error, Codable, Hashable, Sendable, CaseIterable, Worded {
         case empty
         case tooLong
         case hiddenCharacters
         case separator
         case identifier
 
-        public var description: String {
+        public func description(in words: Wording) -> String {
             switch self {
-            case .empty: "Enter a name."
-            case .tooLong: "A name has at most \(MachineName.maximumLength) characters."
-            case .hiddenCharacters: "A name can't have control or invisible characters."
-            case .separator: "A name can't have a slash or a colon."
-            case .identifier: "A name can't be a machine identifier."
+            case .empty: words("Enter a name.")
+            case .tooLong: words("A name has at most \(MachineName.maximumLength) characters.")
+            case .hiddenCharacters: words("A name can't have control or invisible characters.")
+            case .separator: words("A name can't have a slash or a colon.")
+            case .identifier: words("A name can't be a machine identifier.")
             }
         }
     }
@@ -352,5 +352,9 @@ public struct MachineMatch: Codable, Hashable, Sendable {
         self.id = id
         self.name = name
         self.fromSpecFile = fromSpecFile
+    }
+
+    func described(in words: Wording) -> String {
+        fromSpecFile ? words("\(name) (\(id.description), from a spec file)") : "\(name) (\(id))"
     }
 }

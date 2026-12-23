@@ -26,7 +26,7 @@ enum AutomaticSave {
         } catch {
             guard memory else { return .failed(error) }
             if case .memoryNotSaved(_, let reason) = error as? ServiceError {
-                refusal = reason
+                refusal = reason.description
             }
         }
         do {

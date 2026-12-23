@@ -3438,7 +3438,7 @@ extension IntegrationTests {
                 try status(of: name, in: environment)?.state == .stopped
             }
             #expect(stopped, "\(name) was not stopped 10 s after vm stop --force")
-            let detail = try status(of: name, in: environment)?.detail ?? ""
+            let detail = try status(of: name, in: environment)?.detail?.description ?? ""
             #expect(!detail.contains("did not answer"), "\(detail)")
             #expect(
                 try await environment.eventually(timeout: .seconds(10)) { kill(worker, 0) != 0 },
@@ -3457,7 +3457,7 @@ extension IntegrationTests {
             }
             let counts = try restartCounts(of: clone, after: mark, in: environment)
             #expect(failed, "the worker did not stop \(clone) within 6 minutes: \(counts)")
-            let detail = try status(of: clone, in: environment)?.detail ?? ""
+            let detail = try status(of: clone, in: environment)?.detail?.description ?? ""
             #expect(detail.hasPrefix("Windows restarted 5 times in a row"), "\(detail)")
             #expect(counts.suffix(5) == [1, 2, 3, 4, 5], "\(counts)")
             // The read of the last frame may land after the count.
@@ -3628,7 +3628,7 @@ extension IntegrationTests {
             var outcome: ForcedStartOutcome?
             _ = try await environment.eventually(timeout: .seconds(1200)) {
                 if let status = try status(of: name, in: environment),
-                    let ended = ForcedStartOutcome(state: status.state, detail: status.detail)
+                    let ended = ForcedStartOutcome(state: status.state, detail: status.detail?.description)
                 {
                     outcome = ended
                 } else if (try? environment.guestOutput(name, "cmd.exe", "/c", "ver"))?.contains("Microsoft Windows")

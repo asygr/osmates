@@ -83,7 +83,7 @@ public struct OtherMachineView: View {
                     Image(systemName: "exclamationmark.triangle")
                 }
             } description: {
-                Text(verbatim: Explanation(error).description)
+                Text(verbatim: Explanation(error).shown.description)
             } actions: {
                 Button {
                     Task { await model.readOtherMachines() }

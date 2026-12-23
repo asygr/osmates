@@ -35,7 +35,7 @@ extension VirtualMachineSupervisor: WorkerCoordinator {
             if records[id]?.run == run {
                 update(id) { status in
                     status.state = .failed
-                    status.detail = String(describing: error)
+                    status.detail = FailureReason(error)
                 }
             }
             throw error
@@ -47,7 +47,7 @@ extension VirtualMachineSupervisor: WorkerCoordinator {
         guard records[id]?.run == run else { return }
         update(id) { status in
             status.state = .failed
-            status.detail = failure.description
+            status.detail = .service(failure)
             status.failure = failure.explanation
         }
         records[id]?.startError = failure
@@ -63,7 +63,7 @@ extension VirtualMachineSupervisor: WorkerCoordinator {
         let spec = assignment.spec
         // Only the connection was interrupted; this supervisor still owns the machine and its network.
         if let record = records[spec.id], assignment.installation == nil || record.isWorker(worker) {
-            guard !record.isEnding else { throw ServiceError.installationEnded("\(spec.name)'s creation ended") }
+            guard !record.isEnding else { throw ServiceError.installationEnded(.installation(.ended(spec.name))) }
             // Before the state: a set-up whose report of its last step was lost meanwhile may have stopped since.
             if let step = assignment.installation?.setUpStep, step.isMacOSSetUp,
                 record.installation?.setsUpMacOS == true
@@ -91,7 +91,7 @@ extension VirtualMachineSupervisor: WorkerCoordinator {
         do {
             try spec.validate()
         } catch {
-            throw ServiceError.invalidSpecification(String(describing: error))
+            throw ServiceError.invalidSpecification(FailureReason(error))
         }
         var status = VirtualMachineStatus(id: spec.id, name: spec.name, state: state, display: spec.display)
         status.workerProcessIdentifier = worker
@@ -189,7 +189,7 @@ extension VirtualMachineSupervisor: WorkerCoordinator {
         } catch let taken as NetworkNameTaken {
             throw ServiceError.networkNameTaken(taken.running, machines: [])
         } catch {
-            throw ServiceError.invalidSpecification(String(describing: error))
+            throw ServiceError.invalidSpecification(FailureReason(error))
         }
         guard let record = records[spec.id], record.run == run else {
             await networks.release(lease)
@@ -216,7 +216,7 @@ extension VirtualMachineSupervisor: WorkerCoordinator {
         do {
             return try networkRecords.load()
         } catch {
-            throw ServiceError.storageFailed(String(describing: error))
+            throw ServiceError.storageFailed(FailureReason(error))
         }
     }
 
@@ -224,7 +224,7 @@ extension VirtualMachineSupervisor: WorkerCoordinator {
         do {
             try networkRecords?.save(records)
         } catch {
-            throw ServiceError.storageFailed(String(describing: error))
+            throw ServiceError.storageFailed(FailureReason(error))
         }
     }
 
@@ -283,7 +283,7 @@ extension VirtualMachineSupervisor: WorkerCoordinator {
         do {
             next = try stored.sending(network, through: interface.name)
         } catch {
-            throw ServiceError.settingOutOfRange(error.description)
+            throw ServiceError.settingOutOfRange(FailureReason(error))
         }
         guard next != stored else { return }
         if activeNetworks(made: running).contains(network.name) {
@@ -352,14 +352,13 @@ extension VirtualMachineSupervisor: WorkerCoordinator {
         let holder = await library.installWorker(of: spec.id)
         try refuseTakingBack(spec)
         guard let creation, creation.phase == (installation.setsUpMacOS ? .setUp : .install) else {
-            throw ServiceError.installationEnded("\(spec.name)'s creation ended")
+            throw ServiceError.installationEnded(.installation(.ended(spec.name)))
         }
         if let failure = creation.failure {
-            throw ServiceError.installationEnded(
-                "\(creation.name)'s creation failed: \(failure.problem.description.clause)")
+            throw ServiceError.installationEnded(.installation(.failed(creation.name, failure)))
         }
         if let holder, holder != worker {
-            throw ServiceError.installationEnded("another worker installs \(creation.name)")
+            throw ServiceError.installationEnded(.installation(.anotherWorker(creation.name)))
         }
         return creation
     }
@@ -367,16 +366,16 @@ extension VirtualMachineSupervisor: WorkerCoordinator {
     private func refuseTakingBack(_ spec: VirtualMachineSpec) throws {
         let (id, name) = (spec.id, spec.name)
         if deleting.contains(id) {
-            throw ServiceError.installationEnded("\(name)'s creation is being deleted")
+            throw ServiceError.installationEnded(.installation(.beingDeleted(name)))
         }
         if endingInstalls.contains(id) {
-            throw ServiceError.installationEnded("\(name)'s creation ended")
+            throw ServiceError.installationEnded(.installation(.ended(name)))
         }
         if claimedResumes[id] != nil {
-            throw ServiceError.installationEnded("a resume installs \(name) again")
+            throw ServiceError.installationEnded(.installation(.resumed(name)))
         }
         if activeCreations[id] != nil || records[id] != nil {
-            throw ServiceError.installationEnded("another worker installs \(name)")
+            throw ServiceError.installationEnded(.installation(.anotherWorker(name)))
         }
     }
 
@@ -415,20 +414,20 @@ extension VirtualMachineSupervisor: WorkerCoordinator {
         var (state, detail) = (report.state, report.detail)
         let notes = [record.savedFirst, record.startNote].compactMap(\.self)
         if report.state == .running, !notes.isEmpty {
-            detail = (notes + [detail].compactMap(\.self)).joined(separator: " ")
+            detail = FailureReason((notes + [detail?.description].compactMap(\.self)).joined(separator: " "))
             records[id]?.startNote = nil
             records[id]?.savedFirst = nil
         }
         // A sandbox's stop resumes the person's pause for its diff, and the machine stays stopping (ADR-0082).
         if report.state == .running, takingDiffs[id] != nil {
-            (state, detail) = (.stopping, Self.takingTheDiff)
+            (state, detail) = (.stopping, FailureReason(Self.takingTheDiff))
         }
         if let failure {
             records[id]?.startError = failure
         }
         update(id) { status in
             status.state = state
-            status.detail = failure?.description ?? detail
+            status.detail = failure.map { .service($0) } ?? detail
             status.pauseReason = report.pauseReason
             status.shutdownWait = report.shutdownWait
             status.suspension = report.state == .suspended ? report.suspension : nil
@@ -439,7 +438,7 @@ extension VirtualMachineSupervisor: WorkerCoordinator {
         if bootsFromDisk, let failure = report.restoreFailure {
             Task {
                 // Before the start, so that the guest hears its memory did not load (ADR-0131).
-                await noteGuestRevertBooted(of: id, because: failure)
+                await noteGuestRevertBooted(of: id, because: failure.description)
                 await bootFromDisk(id, because: failure)
             }
         }
@@ -457,7 +456,8 @@ extension VirtualMachineSupervisor: WorkerCoordinator {
         records[id]?.spec.frameworkSound?.source = source
     }
 
-    private func discardUpdatesMemory(_ id: VirtualMachineID, saved marked: AfterUpdate, because failure: String) async
+    private func discardUpdatesMemory(_ id: VirtualMachineID, saved marked: AfterUpdate, because failure: FailureReason)
+        async
     {
         defer {
             discardingUpdatesMemory.remove(id)
@@ -470,15 +470,15 @@ extension VirtualMachineSupervisor: WorkerCoordinator {
             try await library.discardSuspension(of: machine)
         } catch {
             return update(id) { status in
-                status.detail = "\(failure) Its memory cannot be discarded: \(error)"
+                status.detail = .ended(.memoryNotDiscarded(failure, FailureReason(error)))
             }
         }
         noteSuspensionDiscarded(id, name: machine.name)
-        let reason = failure.hasSuffix(".") ? failure : failure + "."
         await bootFromDisk(
             id,
-            because: "Its memory, saved by OSMates \(marked.version) for the update, does not load in OSMates "
-                + "\(build?.version ?? identity.version): \(reason)",
+            because: .ended(
+                .updateMemoryNotRestored(
+                    savedBy: marked.version, runningOn: build?.version ?? identity.version, failure)),
             withoutNetwork: marked.startOptions.withoutNetwork)
     }
 
@@ -486,7 +486,9 @@ extension VirtualMachineSupervisor: WorkerCoordinator {
     // network included, which a restore's spec may leave out (ADR-0078, ADR-0079); memory the update saved leaves out
     // the network its run left out, as the update's mark says (ADR-0093 point 10). The snapshot its start took first is
     // still to be told (ADR-0094).
-    private func bootFromDisk(_ id: VirtualMachineID, because failure: String, withoutNetwork: Bool = false) async {
+    private func bootFromDisk(_ id: VirtualMachineID, because failure: FailureReason, withoutNetwork: Bool = false)
+        async
+    {
         defer { releasePlace(of: id) }
         guard let record = records[id], record.status.state == .stopped else { return }
         var spec = record.spec
@@ -505,9 +507,7 @@ extension VirtualMachineSupervisor: WorkerCoordinator {
         } catch {
             update(id) { status in
                 status.state = .failed
-                status.detail =
-                    "\(failure) Starting it from its disk failed too: "
-                    + ((error as? ServiceError)?.description ?? String(describing: error))
+                status.detail = .ended(.notStartedFromDisk(failure, FailureReason(error)))
             }
         }
     }

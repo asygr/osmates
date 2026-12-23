@@ -408,7 +408,7 @@ public final class FakeMachineControl: MachineControl {
         callers.withLock { $0.performers.append(caller) }
         control.withLock { $0.origins.append(origin) }
         await pass("perform")
-        if refusesInputWhileUndrawn, let undrawn { throw ServiceError.displayNotDrawn(undrawn) }
+        if refusesInputWhileUndrawn, let undrawn { throw ServiceError.displayNotDrawn(FailureReason(undrawn)) }
         let refusal = inputRefusal.withLock { refusal -> ServiceError? in
             if !refusal.inTurn.isEmpty { return refusal.inTurn.removeFirst() }
             guard refusal.after == 0 else {
@@ -436,7 +436,7 @@ public final class FakeMachineControl: MachineControl {
                 try action.validate(width: shown.width, height: shown.height)
             }
         } catch {
-            throw ServiceError.invalidInput(String(describing: error))
+            throw ServiceError.invalidInput(FailureReason(error))
         }
         for case .paste(let text) in actions {
             _ = try await guest.setClipboard(ClipboardContent(text: text), origin: .host, concealed: false)
@@ -1094,7 +1094,7 @@ public final class FakeMachineControl: MachineControl {
     // The shares the changes applied so far leave the machine.
     public func shares() async throws -> [ShareStatus] {
         if let reported = reportedShares { return reported }
-        let unmounted = sharesUnmounted
+        let unmounted = sharesUnmounted.map { FailureReason($0) }
         return appliedChanges.reduce([SharedFolder]()) { $1.applied(to: $0) }.map {
             ShareStatus(share: $0, unmounted: unmounted)
         }
@@ -1363,7 +1363,7 @@ public final class FakeMachineControl: MachineControl {
     public let seamlessRequests = Mutex<[(on: Bool, opening: String?)]>([])
     public let seamlessEndpoints = Mutex<[(app: String?, opened: Bool)]>([])
     public let seamless = Mutex(SeamlessState(machine: "", on: false, windows: 0, apps: 0))
-    public let seamlessRefusal = Mutex<String?>(nil)
+    public let seamlessRefusal = Mutex<FailureReason?>(nil)
     public let seamlessEndpointValue = Mutex<SeamlessEndpoint?>(nil)
 
     public func setSeamless(_ on: Bool, opening: String?) async throws -> SeamlessState {

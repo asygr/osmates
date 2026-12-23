@@ -66,30 +66,33 @@ public enum VolumeRefusal: String, Codable, Hashable, Sendable, CaseIterable {
 }
 
 extension VolumeRefusal {
-    public func reason(volume: String, format: String?) -> String {
+    public func reason(volume: String, format: String?, in words: Wording = .english) -> String {
         switch self {
         case .notAPFS:
-            "\(volume) is \(MachineVolume.spoken(format: format)), and machines need an APFS volume for their clones "
-                + "and snapshots."
-        case .readOnly: "\(volume) is read-only."
-        case .notLocal: "\(volume) is a network volume, and machines need a volume attached to this Mac."
-        case .notAttached: "\(volume) isn't attached."
+            words(
+                """
+                \(volume) is \(MachineVolume.spoken(format: format, in: words)), and machines need an APFS volume for their \
+                clones and snapshots.
+                """)
+        case .readOnly: words("\(volume) is read-only.")
+        case .notLocal: words("\(volume) is a network volume, and machines need a volume attached to this Mac.")
+        case .notAttached: words("\(volume) isn't attached.")
         }
     }
 }
 
 extension MachineVolume {
-    public var refusalReason: String? {
-        refusal?.reason(volume: name, format: format)
+    public func refusalReason(in words: Wording) -> String? {
+        refusal?.reason(volume: name, format: format, in: words)
     }
 
-    static func spoken(format: String?) -> String {
+    static func spoken(format: String?, in words: Wording = .english) -> String {
         switch format?.lowercased() {
-        case nil: "not APFS"
-        case "hfs": "Mac OS Extended"
-        case "msdos": "FAT"
-        case "exfat": "ExFAT"
-        case "ntfs": "NTFS"
+        case nil: words("not APFS")
+        case "hfs": words("Mac OS Extended")
+        case "msdos": words("FAT")
+        case "exfat": words("ExFAT")
+        case "ntfs": words("NTFS")
         case let other?: other
         }
     }
@@ -136,18 +139,10 @@ public struct MachineMoveResult: Codable, Hashable, Sendable {
         self.copiedBytes = copiedBytes
         self.note = note
     }
-
-    // The copy's bytes, then the reading back's.
-    public static func progress(copied: UInt64, checked: UInt64, total: UInt64) -> HostText {
-        let total = total.formatted(.byteCount(style: .file))
-        return checked == 0
-            ? HostText(host: "Copied \(copied.formatted(.byteCount(style: .file))) of \(total)")
-            : HostText(host: "Checked \(checked.formatted(.byteCount(style: .file))) of \(total) of the copy")
-    }
 }
 
 // Why a machine cannot go to a volume: a move or a creation is refused before anything is copied (ADR-0159).
-public enum VolumeProblem: Error, Codable, Hashable, Sendable, CustomStringConvertible {
+public enum VolumeProblem: Error, Codable, Hashable, Sendable, Worded {
     case running(machine: String)
     case sameVolume(machine: String, volume: String)
     case volume(VolumeRefusal, volume: String, format: String?)
@@ -156,33 +151,35 @@ public enum VolumeProblem: Error, Codable, Hashable, Sendable, CustomStringConve
     case sameName(String)
     case temporary(machine: String)
 
-    public var explanation: Explanation {
+    public var explanation: Explanation { explanation(in: .english) }
+
+    public func explanation(in words: Wording) -> Explanation {
         switch self {
         case .running(let machine):
-            Explanation(
+            words.explanation(
                 problem: "\(machine) runs, and a machine moves only while it's shut down.",
                 suggestion: "Shut it down first.", actions: [.shutDown(machine: machine)], kind: .wrongInput)
         case .sameVolume(let machine, let volume):
-            Explanation(problem: "\(machine) is on \(volume) already.", kind: .wrongInput)
+            words.explanation(problem: "\(machine) is on \(volume) already.", kind: .wrongInput)
         case .volume(let refusal, let volume, let format):
-            Explanation(
-                problem: refusal.reason(volume: volume, format: format),
+            words.explanation(
+                stating: HostText(host: refusal.reason(volume: volume, format: format, in: words)),
                 suggestion: refusal == .notAttached
                     ? "Attach it, then try again." : "Choose an APFS volume on this Mac.",
                 kind: refusal == .notAttached ? .temporary : .wrongInput)
         case .noSuchVolume(let name):
-            Explanation(problem: "No volume on this Mac is named \(name).", kind: .wrongInput)
+            words.explanation(problem: "No volume on this Mac is named \(name).", kind: .wrongInput)
         case .sameName(let name):
-            Explanation(
+            words.explanation(
                 problem: "More than one volume on this Mac is named \(name).",
                 suggestion: "Name the volume by its UUID, which the list of volumes shows.", kind: .wrongInput)
         case .temporary(let machine):
-            Explanation(problem: "\(machine) is temporary and stays where it was made.", kind: .wrongInput)
+            words.explanation(problem: "\(machine) is temporary and stays where it was made.", kind: .wrongInput)
         }
     }
 
-    public var description: String {
-        explanation.description
+    public func description(in words: Wording) -> String {
+        explanation(in: words).description
     }
 }
 

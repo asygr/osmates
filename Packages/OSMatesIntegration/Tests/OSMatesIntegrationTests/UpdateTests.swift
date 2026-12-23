@@ -280,7 +280,7 @@ extension IntegrationTests {
                     try next.info(of: name).status.state == .running
                 }, "\(name) came back")
             #expect(try UpdateSwap.bootID(of: name, in: next) != boot)
-            let detail = try next.info(of: name).status.detail ?? ""
+            let detail = try next.info(of: name).status.detail?.description ?? ""
             #expect(detail.contains("does not load") && detail.contains("from its disk"), "\(detail)")
             #expect(try next.events(of: name).contains { $0.contains("its saved memory was discarded") })
         }

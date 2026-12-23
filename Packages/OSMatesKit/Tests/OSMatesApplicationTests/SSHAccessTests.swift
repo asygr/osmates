@@ -95,7 +95,9 @@ import Testing
                 }
             }
         }
-        await #expect(throws: ServiceError.sshUnavailable("No account nobody in dev.")) {
+        let refusal = ServiceError.sshUnavailable(.ssh(.noAccount(user: "nobody", machine: "dev")))
+        #expect(refusal.description == "No account nobody in dev.")
+        await #expect(throws: refusal) {
             _ = try await guest.access(.linux).authorize(Self.line, as: "nobody")
         }
     }
@@ -106,7 +108,7 @@ import Testing
             _ = try await guest.access(.linux).authorize(Self.line, as: "me")
         } throws: { error in
             guard case ServiceError.sshUnavailable(let reason) = error else { return false }
-            return reason.contains("authorized_keys") && reason.contains("exited with 1")
+            return reason.description.contains("authorized_keys") && reason.description.contains("exited with 1")
         }
     }
 
@@ -116,7 +118,7 @@ import Testing
             _ = try await guest.access(.linux).hostKeys(toPin: false)
         } throws: { error in
             guard case ServiceError.sshUnavailable(let reason) = error else { return false }
-            return reason.contains("openssh-server")
+            return reason.description.contains("openssh-server")
         }
 
         // The key comes once the guest has been asked for it once, within a wait no load outlasts.
@@ -228,8 +230,9 @@ import Testing
                 _ = try await guest.access(.windows).authorize(Self.line, as: "me")
             } throws: { error in
                 guard case ServiceError.sshUnavailable(let reason) = error else { return false }
-                return reason.contains("in an administrator PowerShell in dev, run: ") && reason.contains(command)
-                    && reason.hasSuffix("; Set-NetFirewallRule -Name OpenSSH-Server-In-TCP -Profile Any.")
+                return reason.description.contains("in an administrator PowerShell in dev, run: ")
+                    && reason.description.contains(command)
+                    && reason.description.hasSuffix("; Set-NetFirewallRule -Name OpenSSH-Server-In-TCP -Profile Any.")
             }
         }
     }
@@ -243,8 +246,10 @@ import Testing
         let guest = Guest(stdout: "", stderr: stderr, exitCode: 1)
         await #expect(
             throws: ServiceError.sshUnavailable(
-                "The guest agent could not add OSMates' key to administrators_authorized_keys in dev: the command "
-                    + "exited with 1: Add-Content : Access is denied.")
+                .ssh(
+                    .stepFailed(
+                        .addAdministratorsKey, machine: "dev", .exited(1),
+                        said: "Add-Content : Access is denied.")))
         ) {
             _ = try await guest.access(.windows).authorize(Self.line, as: "me")
         }

@@ -101,10 +101,10 @@ import Testing
         let folder = URL(filePath: "/machines/win.osmate/snapshots/1", directoryHint: .isDirectory)
 
         let refusal = SavedMemoryRefusal.gpuNotStopped("Windows did not stop it")
-        await #expect(throws: ServiceError.memoryNotSaved("win", reason: "\(refusal)")) {
+        await #expect(throws: ServiceError.memoryNotSaved("win", reason: .savedMemory(refusal))) {
             _ = try await runner.snapshot(into: folder, includingMemory: true)
         }
-        await #expect(throws: ServiceError.cannotSuspend("win", reason: refusal.description)) {
+        await #expect(throws: ServiceError.cannotSuspend("win", reason: .savedMemory(refusal))) {
             _ = try await runner.suspend(keepingWindow: false)
         }
 

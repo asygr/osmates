@@ -35,7 +35,10 @@ import Testing
                 try await operation()
                 Issue.record("an outdated osmatesd took it")
             } catch ServiceError.updatePending(let holders) {
-                #expect(!holders.isEmpty)
+                guard case .running = holders else {
+                    Issue.record("\(holders)")
+                    return
+                }
             } catch {
                 Issue.record("refused otherwise: \(error)")
             }

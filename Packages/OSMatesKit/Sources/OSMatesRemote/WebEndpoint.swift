@@ -619,7 +619,8 @@ public final class WebEndpoint: RemoteEndpoint, Sendable {
     static func message(_ error: any Error) -> String {
         guard let error = error as? ServiceError else { return "This Mac didn't answer." }
         switch error {
-        case .deviceNotAllowed(let reason), .remoteUnavailable(let reason): return reason
+        case .deviceNotAllowed(let reason): return reason
+        case .remoteUnavailable(let reason): return reason.description
         default: return error.description
         }
     }

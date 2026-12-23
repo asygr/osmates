@@ -51,7 +51,7 @@ public protocol WorkerCoordinator: Sendable {
 
 public struct WorkerReport: Codable, Hashable, Sendable {
     public var state: VirtualMachineState
-    public var detail: String?
+    @StatedReason public var detail: FailureReason?
     // Why a paused machine holds its guest, and what a stopping one waits for (ADR-0060).
     public var pauseReason: PauseReason?
     public var shutdownWait: ShutdownWait?
@@ -61,16 +61,16 @@ public struct WorkerReport: Codable, Hashable, Sendable {
     // The worker ends with this report, as with a machine it could not stop that is still starting (ADR-0078).
     public var endsWorker: Bool
     // Why saved memory did not load, which leaves the machine stopped for osmatesd to start from its disk (ADR-0079).
-    public var restoreFailure: String?
+    @StatedReason public var restoreFailure: FailureReason?
     // What a suspended machine saved (ADR-0064).
     public var suspension: Suspension?
     // The sound streams the worker built for a run on Virtualization.framework, its source included (ADR-0144 point 8).
     public var frameworkSound: FrameworkSound?
 
     public init(
-        _ state: VirtualMachineState, detail: String? = nil, pauseReason: PauseReason? = nil,
+        _ state: VirtualMachineState, detail: FailureReason? = nil, pauseReason: PauseReason? = nil,
         shutdownWait: ShutdownWait? = nil, startFailure: StartFailure? = nil, worker: Int32,
-        endsWorker: Bool = false, restoreFailure: String? = nil, suspension: Suspension? = nil,
+        endsWorker: Bool = false, restoreFailure: FailureReason? = nil, suspension: Suspension? = nil,
         frameworkSound: FrameworkSound? = nil
     ) {
         self.state = state

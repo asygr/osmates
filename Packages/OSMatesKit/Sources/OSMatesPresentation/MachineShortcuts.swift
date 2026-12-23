@@ -326,7 +326,7 @@ public struct MachineShortcuts: Sendable {
     // Registering stays the person's choice in the library (ADR-0106).
     private func readiness() throws {
         if isCommandLaunch {
-            throw ShortcutFailure.explained(BackgroundServiceProblem.changing, opensApp: false)
+            throw ShortcutFailure.explained(BackgroundServiceProblem.changing.explanation, opensApp: false)
         }
         if isOnReadOnlyVolume {
             throw ShortcutFailure.explained(BackgroundServiceProblem.readOnlyVolume.explanation, opensApp: false)
@@ -335,7 +335,7 @@ public struct MachineShortcuts: Sendable {
         case .enabled:
             return
         case .notRegistered:
-            throw ShortcutFailure.explained(BackgroundServiceProblem.notRegistered, opensApp: true)
+            throw ShortcutFailure.explained(BackgroundServiceProblem.notRegistered.explanation, opensApp: true)
         case .requiresApproval:
             throw ShortcutFailure.explained(BackgroundServiceProblem.waitingForApproval.explanation, opensApp: false)
         }

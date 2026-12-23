@@ -21,7 +21,7 @@ public struct RemoteMacDetail: View {
                 } else {
                     MessagePage(
                         symbol: "exclamationmark.triangle", title: RemoteMacWords.cannotReach(mac.name),
-                        text: mac.problem ?? RemoteMacWords.noAnswer)
+                        text: mac.problem?.shown.description ?? RemoteMacWords.noAnswer)
                 }
             } else {
                 list
@@ -38,7 +38,8 @@ public struct RemoteMacDetail: View {
                 Notice(
                     warning: "exclamationmark.triangle.fill",
                     text: [
-                        RemoteMacWords.cannotReach(mac.name) + ".", mac.problem ?? RemoteMacWords.noAnswer,
+                        RemoteMacWords.cannotReach(mac.name) + ".",
+                        mac.problem?.shown.description ?? RemoteMacWords.noAnswer,
                         RemoteMacWords.lastSent,
                     ].joined(separator: " ")
                 )

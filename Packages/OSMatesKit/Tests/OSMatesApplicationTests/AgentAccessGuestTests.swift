@@ -48,7 +48,9 @@ import Testing
         var dev = try await world.machine()
         dev.isEphemeral = true
         try await world.store.update(dev)
-        await #expect(throws: ServiceError.invalidInput(GuestHostWords.notALibraryMachine)) { _ = try await allow() }
+        await #expect(throws: ServiceError.invalidInput(FailureReason(GuestHostWords.notALibraryMachine))) {
+            _ = try await allow()
+        }
     }
 
     @Test func theNameGuestIsReserved() async throws {

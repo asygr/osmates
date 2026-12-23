@@ -48,7 +48,7 @@ import Testing
                 state.writes.append(name)
                 return state.fails == name
             }
-            if fails { throw ServiceError.storageFailed(name) }
+            if fails { throw ServiceError.storageFailed(FailureReason(name)) }
         }
 
         func index(of machine: VirtualMachineID) async throws -> RoamingIndex? { index }
@@ -136,7 +136,9 @@ import Testing
         try await indexes.noteChange(of: machine)
         indexes.noteCheckpoint(of: machine, isExact: true)
         files.fail(write)
-        await #expect(throws: ServiceError.storageFailed(write)) { try await indexes.setIndex(index, of: machine) }
+        await #expect(throws: ServiceError.storageFailed(FailureReason(write))) {
+            try await indexes.setIndex(index, of: machine)
+        }
         #expect(files.ran)
     }
 

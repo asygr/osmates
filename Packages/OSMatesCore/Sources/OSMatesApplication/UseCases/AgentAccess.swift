@@ -103,7 +103,7 @@ public actor AgentAccess {
             loaded = book
             return book
         } catch {
-            throw ServiceError.storageFailed("The permissions cannot be read: \(error)")
+            throw ServiceError.storageFailed(.storage(.notRead(.agentPermissions, FailureReason(error))))
         }
     }
 
@@ -113,7 +113,7 @@ public actor AgentAccess {
         do {
             try store.save(book)
         } catch {
-            throw ServiceError.storageFailed("The permissions cannot be saved: \(error)")
+            throw ServiceError.storageFailed(.storage(.notSaved(.agentPermissions, FailureReason(error))))
         }
         loaded = book
     }
@@ -650,7 +650,7 @@ public actor AgentAccess {
             do {
                 try allow(question, duration: duration, scopes: scopes, folder: folder, at: at)
             } catch let error as AgentAccessError {
-                throw ServiceError.invalidInput(error.description)
+                throw ServiceError.invalidInput(FailureReason(error))
             }
             answered(id, .allowed)
         }
@@ -780,8 +780,9 @@ public actor AgentAccess {
         guard named.count < 2 else {
             let keys = named.map { "\($0.client.key) (last seen \($0.lastSeen.formatted(.iso8601)))" }
             throw ServiceError.invalidInput(
-                "\(named.count) clients are called \(reference): \(keys.joined(separator: ", ")). Name one by its key "
-                    + "or by the path of its executable.")
+                FailureReason(
+                    "\(named.count) clients are called \(reference): \(keys.joined(separator: ", ")). Name one by its key "
+                        + "or by the path of its executable."))
         }
         guard let found = named.first else { throw Self.unknown(reference) }
         return found.client
@@ -855,7 +856,7 @@ public actor AgentAccess {
             grant = try PermissionGrant.granting(
                 request.scopes, folders: request.folders, to: client, on: target, for: request.duration, at: at)
         } catch let error as AgentAccessError {
-            throw ServiceError.invalidInput(error.description)
+            throw ServiceError.invalidInput(FailureReason(error))
         }
         if request.replacing {
             // The book changes once, markers of End Session too; session grants go only once it is written.

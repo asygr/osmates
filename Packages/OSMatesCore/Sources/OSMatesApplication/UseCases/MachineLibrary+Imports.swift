@@ -94,7 +94,7 @@ extension MachineLibrary {
             }
         } catch {
             await store.discardStaged(id)
-            throw ServiceError.storageFailed(String(describing: error))
+            throw ServiceError.storageFailed(FailureReason(error))
         }
         return creation
     }
@@ -317,7 +317,7 @@ extension MachineLibrary {
         do {
             try machine.validate()
         } catch {
-            throw ServiceError.invalidSpecification(String(describing: error))
+            throw ServiceError.invalidSpecification(FailureReason(error))
         }
         return machine
     }

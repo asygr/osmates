@@ -119,13 +119,17 @@ extension MachineSettingsWords {
         return String(localized: "All", bundle: .module)
     }
 
-    static func destinationRefused(_ check: MachineSettingsModel.DestinationCheck) -> String? {
+    static func destinationRefused(
+        _ check: MachineSettingsModel.DestinationCheck, in words: Wording = .app
+    ) -> String? {
         switch check {
         case .blank, .rule: nil
         case .allowed(let rule):
             String(localized: "“\(rule.description)” is allowed already.", bundle: .module)
         case .refused(let error):
-            String(localized: "OSMates can’t read this destination: \(error.description.clause).", bundle: .module)
+            String(
+                localized: "OSMates can’t read this destination: \(error.description(in: words).clause).",
+                bundle: .module)
         }
     }
 
@@ -140,7 +144,7 @@ extension MachineSettingsWords {
         String(localized: "To \(forward.guest.endpoint(forward.guestPort)) in the machine", bundle: .module)
     }
 
-    static func forwardState(_ status: ForwardStatus) -> String {
+    static func forwardState(_ status: ForwardStatus, in words: Wording = .app) -> String {
         switch status.state {
         case .listening where status.connections > 0:
             String(
@@ -148,7 +152,8 @@ extension MachineSettingsWords {
                     localized: "Listening, ^[\(status.connections) connection](inflect: true)", bundle: .module
                 ).characters)
         case .listening: String(localized: "Listening", bundle: .module)
-        case .unavailable(let reason): String(localized: "Not listening: \(reason)", bundle: .module)
+        case .unavailable(let reason):
+            String(localized: "Not listening: \(reason.description(in: words))", bundle: .module)
         case .stopped: String(localized: "Once it runs", bundle: .module)
         }
     }
@@ -196,7 +201,7 @@ extension MachineSettingsWords {
 
     static func recordingsProblem(_ problem: any Error, of name: String) -> String {
         String(
-            localized: "OSMates can’t read the recordings of “\(name)”: \(Explanation(problem).description)",
+            localized: "OSMates can’t read the recordings of “\(name)”: \(Explanation(problem).shown.description)",
             bundle: .module)
     }
 }

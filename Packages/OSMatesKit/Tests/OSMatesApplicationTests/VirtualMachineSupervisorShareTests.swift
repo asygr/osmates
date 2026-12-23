@@ -22,7 +22,7 @@ extension VirtualMachineSupervisorTests {
 
         let info = try await supervisor.change(.unshare(name: "WORK"), of: machine.name)
         #expect(info.configuration?.shares == [])
-        await #expect(throws: ServiceError.invalidShare(SharedFolderError.noSuchShare("work").description)) {
+        await #expect(throws: ServiceError.invalidShare(FailureReason(SharedFolderError.noSuchShare("work")))) {
             _ = try await supervisor.change(.unshare(name: "work"), of: machine.name)
         }
     }
@@ -54,7 +54,7 @@ extension VirtualMachineSupervisorTests {
         var readOnly = Self.work
         readOnly.readOnly = true
         #expect(try await library.machine(named: machine.name).shares == [readOnly])
-        await #expect(throws: ServiceError.invalidShare(SharedFolderError.noSuchShare("docs").description)) {
+        await #expect(throws: ServiceError.invalidShare(FailureReason(SharedFolderError.noSuchShare("docs")))) {
             _ = try await supervisor.change(.shareReadOnly(name: "docs", readOnly: true), of: machine.name)
         }
 
@@ -79,7 +79,8 @@ extension VirtualMachineSupervisorTests {
         let second = Task { try await supervisor.change(.share(inner), of: machine.name) }
         try await eventually { await supervisor.turns.waiting(.init(machine: machine.id, kind: .settings)) == 1 }
         clock.advance(by: .milliseconds(200))
-        await #expect(throws: ServiceError.invalidShare(SharedFolderError.overlapping("work", "inner").description)) {
+        await #expect(throws: ServiceError.invalidShare(FailureReason(SharedFolderError.overlapping("work", "inner"))))
+        {
             _ = try await second.value
         }
 
@@ -101,12 +102,13 @@ extension VirtualMachineSupervisorTests {
         let supervisor = makeSupervisor()
         let windows = try await windowsMachine(supervisor)
         let invalid = SharedFolder(name: "CON", folder: URL(filePath: "/Users/me/con"))
-        await #expect(throws: ServiceError.invalidShare(SharedFolderError.invalidName("CON").description)) {
+        await #expect(throws: ServiceError.invalidShare(FailureReason(SharedFolderError.invalidName("CON")))) {
             _ = try await supervisor.change(.share(invalid), of: windows.name)
         }
         _ = try await supervisor.change(.share(Self.work), of: windows.name)
         let inner = SharedFolder(name: "inner", folder: URL(filePath: "/Users/me/work/inner"))
-        await #expect(throws: ServiceError.invalidShare(SharedFolderError.overlapping("work", "inner").description)) {
+        await #expect(throws: ServiceError.invalidShare(FailureReason(SharedFolderError.overlapping("work", "inner"))))
+        {
             _ = try await supervisor.change(.share(inner), of: windows.name)
         }
         // The guest must not reach every machine's disks, its own among them.
@@ -115,7 +117,7 @@ extension VirtualMachineSupervisorTests {
             _ = try await supervisor.change(.share(library), of: windows.name)
         } throws: { error in
             if case .invalidShare(let reason) = error as? ServiceError {
-                reason.contains("OSMates' own files")
+                reason.description.contains("OSMates' own files")
             } else {
                 false
             }

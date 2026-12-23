@@ -41,7 +41,7 @@ extension VirtualMachineSupervisor {
         Task { _ = try? await endForeign(id, .shutDown) }
     }
 
-    private static func foreignDetail(_ worker: ForeignWorker) -> String {
+    private static func foreignDetail(_ worker: ForeignWorker) -> FailureReason {
         "It runs in a worker of OSMates \(worker.build) (process \(worker.pid)); suspend or stop it to finish the update."
     }
 

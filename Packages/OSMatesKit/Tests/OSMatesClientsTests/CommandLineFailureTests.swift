@@ -39,7 +39,7 @@ import Testing
             (.explained(ServiceError.noSuchMachine("dev").explanation), 1),
             (.explained(ServiceError.unsupportedImage(.vmdk).explanation), 65),
             (.explained(ServiceError.machineRequestRefused(Self.marsBase).explanation), 65),
-            (.explained(ServiceError.updatePending("dev").explanation), 75),
+            (.explained(ServiceError.updatePending(.running(machines: ["dev"], jobs: 0)).explanation), 75),
             (.refused("--limit takes a number above 0."), 65),
             (.ownFailure(failed), 125),
             (.interrupted(ServiceError.jobCancelled(JobID()).explanation), 130),
@@ -179,7 +179,7 @@ import Testing
         let event = VirtualMachineEvent(
             sequence: 7, machine: VirtualMachineID(), name: HostileGuest.lineBreaking,
             date: Date(timeIntervalSince1970: 1_800_000_000),
-            kind: .state(.stopped, detail: HostileGuest.hostile + HostileGuest.lineBreaking))
+            kind: .state(.stopped, detail: FailureReason(HostileGuest.hostile + HostileGuest.lineBreaking)))
         let line = try CommandLineJSON.line(event)
         let text = String(decoding: line, as: UTF8.self)
         #expect(text.split(whereSeparator: \.isNewline).count == 1)

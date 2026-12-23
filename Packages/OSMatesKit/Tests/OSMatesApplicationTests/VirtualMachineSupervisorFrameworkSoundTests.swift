@@ -214,7 +214,7 @@ import Testing
         _ = try await supervisor.checkIn(spec.id, worker: 7, control: control)
         try await supervisor.report(.running, detail: nil, for: spec.id)
 
-        let refusal = ServiceError.soundNotOnThisMachine(SoundError.takenFromSpecFile.description)
+        let refusal = ServiceError.soundNotOnThisMachine(FailureReason(SoundError.takenFromSpecFile))
         await #expect(throws: refusal) { try await supervisor.change(.mute(true), of: "file-mac") }
         await #expect(throws: refusal) { try await supervisor.change(.microphone(true), of: "file-mac") }
         #expect(control.appliedChanges.isEmpty)
@@ -334,7 +334,9 @@ import Testing
         #expect(assignment.spec.savedState == nil)
         #expect(assignment.spec.frameworkSound == FrameworkSound(plays: true, records: false))
         let reason = "records the Mac's microphone, which no run does while an agent's session holds the machine"
-        #expect(try await supervisor.info(of: "mac").status.detail == "Started from warm's disk: its memory \(reason).")
+        #expect(
+            try await supervisor.info(of: "mac").status.detail?.description
+                == "Started from warm's disk: its memory \(reason).")
         #expect(assignment.guestNotice?.revert?.booted == true)
         #expect(try await world.library.machine(named: "mac").guestNotice?.revert?.reason == "it \(reason)")
         #expect(await world.store.reverts.map(\.snapshot) == [warm.id])
@@ -352,7 +354,9 @@ import Testing
 
         #expect(booted.spec.savedState == nil && booted.spec.frameworkSound?.records == false)
         let reason = "records the Mac's microphone, which is off now, and a program's revert does not turn it back on"
-        #expect(try await supervisor.info(of: "mac").status.detail == "Started from warm's disk: its memory \(reason).")
+        #expect(
+            try await supervisor.info(of: "mac").status.detail?.description
+                == "Started from warm's disk: its memory \(reason).")
         #expect(booted.guestNotice?.revert?.booted == true)
         #expect(try await world.library.machine(named: "mac").guestNotice?.revert?.reason == "it \(reason)")
 

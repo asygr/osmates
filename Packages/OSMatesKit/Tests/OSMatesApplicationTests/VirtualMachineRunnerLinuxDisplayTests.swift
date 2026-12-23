@@ -95,7 +95,7 @@ extension VirtualMachineRunnerDisplayTests {
 
         #expect(
             result.outcome
-                == .failed(reason: "The desktop keeps its 1024 x 768 mode: the guest did not take the new size."))
+                == .failed(reason: .display(.desktopKeeps(width: 1024, height: 768))))
         #expect(result.guest == nil)
         #expect(machine.resizes.last == DisplaySpec(width: 1600, height: 1000), "the device keeps the new size")
         #expect(machine.guestStepMarks.last == .ended(answered: true), "an answer, whichever mode it names")
@@ -149,7 +149,7 @@ extension VirtualMachineRunnerDisplayTests {
         let result = try await runner.resizeDisplay(DisplaySpec(width: 1600, height: 1000))
 
         #expect(
-            result.outcome == .failed(reason: "Linux's display/set failed; the worker log has the guest agent's answer")
+            result.outcome == .failed(reason: .display(.refusedByGuest(.linux)))
         )
         #expect(log.lines.withLock { $0 }.contains { $0.hasPrefix("Linux's display/set failed: ") })
         try await stop(run)

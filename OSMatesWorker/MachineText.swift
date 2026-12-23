@@ -59,7 +59,7 @@ enum MachineText {
         case (.noPlace, .installation?): String(localized: "it is being installed, and the installation ends with it")
         case (.noPlace, .specFile?): String(localized: "its spec file names no place for its memory")
         case (.noPlace, _): String(localized: "it has no place for its memory")
-        case (.unsupported(let reason), _): reason
+        case (.unsupported(let reason), _): reason.description(in: .app)
         case (.starting, _): String(localized: "it is still starting")
         case (.notRunning, _): String(localized: "it is not running")
         case (.held(.volumeFull), _): String(localized: "it is paused because the Mac’s disk is full")
@@ -69,7 +69,7 @@ enum MachineText {
         case (.held(.person), _): String(localized: "it is paused")
         case (.shuttingDown, _): String(localized: "it is shutting down")
         // As a snapshot's refusal words it (ADR-0079 point 13).
-        case (.memoryRefused(let refusal), _): refusal.description
+        case (.memoryRefused, _), (.saveFailed, _): refusal.description(in: .app)
         }
     }
 

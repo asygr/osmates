@@ -32,7 +32,7 @@ struct LibraryAlerts: ViewModifier {
                     .accessibilityIdentifier(RecoveryText.identifier(of: action))
                 }
             } message: { recoverable in
-                Text(recoverable.recoverySuggestion ?? "")
+                Text(recoverable.shownSuggestion)
             }
             .alert(
                 model.rollback?.title ?? "",
@@ -44,7 +44,7 @@ struct LibraryAlerts: ViewModifier {
                     .keyboardShortcut(.defaultAction)
                 Button(RecoveryAction.roamingSettings(store: nil).title()) { settings.show(.roaming, with: openWindow) }
             } message: { notice in
-                Text(verbatim: notice.body)
+                Text(verbatim: notice.body(in: .app))
             }
     }
 

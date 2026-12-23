@@ -54,7 +54,7 @@ enum RemoteWords {
             return String(localized: "Waiting for this Mac’s key", bundle: .module)
         }
         if let problem = model.networkProblem {
-            return String(localized: "Can’t listen: \(problem)", bundle: .module)
+            return String(localized: "Can’t listen: \(problem.description(in: .app))", bundle: .module)
         }
         return String(localized: "Starting", bundle: .module)
     }

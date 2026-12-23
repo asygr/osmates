@@ -134,7 +134,7 @@ extension IntegrationTests.Windows {
             try await environment.eventually(timeout: .seconds(300)) {
                 try environment.info(of: name).status.state == .stopped
             }, "stopped through Windows")
-        let detail = try environment.info(of: name).status.detail ?? ""
+        let detail = try environment.info(of: name).status.detail?.description ?? ""
         #expect(!detail.contains("power cut"), "\(detail)")
         try await run.start()
     }

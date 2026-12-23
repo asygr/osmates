@@ -365,7 +365,7 @@ import Testing
         _ = try await supervisor.checkIn(model.spec.id, worker: 42, control: control)
         try await supervisor.report(.failed, detail: "the disk is missing", for: model.spec.id)
 
-        await #expect(throws: ServiceFailure(explanation: Explanation(problem: "the disk is missing"))) {
+        await #expect(throws: ServiceFailure(explanation: Explanation(.failedToStart(detail: "the disk is missing")))) {
             try await start.value
         }
         #expect(!model.isStarting)
@@ -446,7 +446,7 @@ import Testing
         try await eventually(timeout: .seconds(3)) { launcher.launched.count == 2 }
         _ = try await supervisor.checkIn(model.spec.id, worker: 42, control: control)
         try await supervisor.report(.failed, detail: "the disk is missing", for: model.spec.id)
-        await #expect(throws: ServiceFailure(explanation: Explanation(problem: "the disk is missing"))) {
+        await #expect(throws: ServiceFailure(explanation: Explanation(.failedToStart(detail: "the disk is missing")))) {
             try await start.value
         }
         #expect(!(await isReplaced(model, within: .milliseconds(300))))
@@ -586,7 +586,7 @@ extension MachineWindowModelTests {
     // ADR-0091: a Quit's question reads whether the runner can suspend the machine now. A guest whose memory needs its
     // USB driver cannot until its agent tells (ADR-0079 point 13).
     @Test func quitPlanReadsTheRunner() async throws {
-        let unsupported = "Apple Virtualization cannot save this machine's configuration"
+        let unsupported: FailureReason = "Apple Virtualization cannot save this machine's configuration"
         let cases: [(MemorySaving, QuitPlan)] = [
             (.unsupported(unsupported), .ask(.shutDown(.unsupported(unsupported), cutsPower: false))),
             (.whileGuestDrivesUSB, .ask(.shutDown(.memoryRefused(.notToldByAgent), cutsPower: false))),

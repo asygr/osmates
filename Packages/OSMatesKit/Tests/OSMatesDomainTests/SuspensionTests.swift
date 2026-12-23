@@ -26,7 +26,7 @@ import Testing
     }
 
     @Test func saysWhenItWasSavedWhatItTakesAndWhetherTheDisksWereFlushed() {
-        let size = UInt64(5_200_000_000).formatted(.byteCount(style: .file))
+        let size = UInt64(5_200_000_000).formatted(.byteCount(style: .file).locale(Locale(identifier: "en_US_POSIX")))
         #expect(suspension.summary == "saved 2026-09-21T14:15:00Z, \(size), its disks flushed")
         var unflushed = suspension
         unflushed.flushed = false

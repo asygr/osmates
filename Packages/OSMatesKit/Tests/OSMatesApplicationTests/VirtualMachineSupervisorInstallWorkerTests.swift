@@ -73,8 +73,10 @@ extension VirtualMachineSupervisorTests {
 
     func forceQuits(_ id: VirtualMachineID, in supervisor: VirtualMachineSupervisor) async throws -> [String] {
         try await events(of: id, in: supervisor).compactMap { kind in
-            guard case .state(.stopped, let detail?) = kind, detail.contains("force-quit") else { return nil }
-            return detail
+            guard case .state(.stopped, let detail?) = kind, detail.description.contains("force-quit") else {
+                return nil
+            }
+            return detail.description
         }
     }
 
@@ -274,7 +276,7 @@ extension VirtualMachineSupervisorTests {
         spec.id = id
         let assignment = MachineAssignment(
             spec: spec, lock: library.workerLock(of: id), installation: MachineAssignment.Installation())
-        await #expect(throws: ServiceError.installationEnded("win's creation ended"), "its own worker's rejoin") {
+        await #expect(throws: ServiceError.installationEnded(.installation(.ended("win"))), "its own worker's rejoin") {
             try await supervisor.rejoin(assignment, state: .running, worker: 9, control: control)
         }
         #expect(try await state(of: "win", in: supervisor) == .inProgress(step: .stopping, job: job))
@@ -413,7 +415,7 @@ extension VirtualMachineSupervisorTests {
 
         launcher.exit(9)
 
-        await #expect(throws: ServiceError.installationFailed("The worker exited before it checked in.")) {
+        await #expect(throws: ServiceError.installationFailed(.ended(.workerExitedBeforeCheckIn))) {
             try await creation.value
         }
         guard
@@ -435,7 +437,7 @@ extension VirtualMachineSupervisorTests {
 
         let status = try #require(try await supervisor.virtualMachines().first { $0.id == spec.id })
         #expect(status.state == .failed)
-        #expect(status.detail == "The worker exited before it checked in.")
+        #expect(status.detail?.description == "The worker exited before it checked in.")
     }
 
     @Test func aFailedInstallEndsItsWorkerBeforeItIsInterrupted() async throws {
@@ -467,7 +469,7 @@ extension VirtualMachineSupervisorTests {
         let assignment = MachineAssignment(
             spec: spec, lock: library.workerLock(of: spec.id), installation: MachineAssignment.Installation())
 
-        await #expect(throws: ServiceError.installationEnded("gone's creation ended")) {
+        await #expect(throws: ServiceError.installationEnded(.installation(.ended("gone")))) {
             try await supervisor.rejoin(assignment, state: .running, worker: 9, control: control)
         }
         #expect(try await supervisor.virtualMachines().isEmpty)
@@ -483,7 +485,9 @@ extension VirtualMachineSupervisorTests {
         let restarted = makeSupervisor(rejoinGrace: .seconds(10))
         await restarted.resume()
 
-        await #expect(throws: ServiceError.installationEnded("win's creation failed: Setup failed")) {
+        await #expect(
+            throws: ServiceError.installationEnded(.installation(.failed("win", Explanation(problem: "Setup failed."))))
+        ) {
             try await restarted.rejoin(assignment, state: .running, worker: 9, control: control)
         }
         #expect(try await restarted.virtualMachines().isEmpty)
@@ -507,7 +511,7 @@ extension VirtualMachineSupervisorTests {
         let assignment = MachineAssignment(
             spec: spec, lock: library.workerLock(of: creation.id), installation: MachineAssignment.Installation())
 
-        await #expect(throws: ServiceError.installationEnded("a resume installs mac again")) {
+        await #expect(throws: ServiceError.installationEnded(.installation(.resumed("mac")))) {
             try await restarted.rejoin(assignment, state: .starting, worker: 9, control: control)
         }
         await images.releaseSizes()
@@ -529,7 +533,7 @@ extension VirtualMachineSupervisorTests {
         try await eventually { try await state(of: "win", in: restarted) == .inProgress(step: .stopping, job: nil) }
         bundleLock.releaseQuestions()
 
-        await #expect(throws: ServiceError.installationEnded("win's creation is being deleted")) {
+        await #expect(throws: ServiceError.installationEnded(.installation(.beingDeleted("win")))) {
             try await rejoin.value
         }
         try await deletion.value
@@ -566,7 +570,7 @@ extension VirtualMachineSupervisorTests {
 
         exitsOnPowerOff()
         try await third.deleteMachine(named: "win")
-        await #expect(throws: ServiceError.installationEnded("win's creation ended")) {
+        await #expect(throws: ServiceError.installationEnded(.installation(.ended("win")))) {
             try await third.rejoin(again, state: .running, worker: 9, control: control)
         }
     }
@@ -599,7 +603,7 @@ extension VirtualMachineSupervisorTests {
         let assignment = try await supervisor.checkIn(id, worker: 9, control: control)
         try await supervisor.report(.running, detail: nil, for: id)
 
-        await #expect(throws: ServiceError.installationEnded("another worker installs win")) {
+        await #expect(throws: ServiceError.installationEnded(.installation(.anotherWorker("win")))) {
             try await supervisor.rejoin(assignment, state: .running, worker: 12, control: control)
         }
         #expect(try await supervisor.virtualMachines().first { $0.id == id }?.workerProcessIdentifier == 9)
@@ -615,7 +619,7 @@ extension VirtualMachineSupervisorTests {
         let restarted = makeSupervisor(rejoinGrace: .seconds(10))
         await restarted.resume()
 
-        await #expect(throws: ServiceError.installationEnded("another worker installs win")) {
+        await #expect(throws: ServiceError.installationEnded(.installation(.anotherWorker("win")))) {
             try await restarted.rejoin(assignment, state: .running, worker: 9, control: control)
         }
         #expect(try await restarted.virtualMachines().isEmpty)
@@ -669,7 +673,7 @@ extension VirtualMachineSupervisorTests {
         try await Task.sleep(for: .milliseconds(100))
         bundleLock.releaseQuestions()
 
-        await #expect(throws: ServiceError.installationEnded("win's creation ended")) { try await rejoin.value }
+        await #expect(throws: ServiceError.installationEnded(.installation(.ended("win")))) { try await rejoin.value }
         try await eventually { try await state(of: "win", in: supervisor) == .interrupted(.installerStopped) }
         #expect(launcher.forceTerminated == [21])
     }

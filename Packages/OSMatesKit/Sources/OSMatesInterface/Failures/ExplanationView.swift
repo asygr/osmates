@@ -22,7 +22,7 @@ public struct ExplanationView<More: View>: View {
         _ explanation: Explanation, needsFile: Bool = false, perform: ((RecoveryAction) -> Void)? = nil, hasMore: Bool,
         @ViewBuilder more: () -> More
     ) {
-        self.explanation = explanation
+        self.explanation = explanation.shown
         self.needsFile = needsFile
         self.perform = perform
         self.hasMore = hasMore

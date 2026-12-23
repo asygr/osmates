@@ -29,7 +29,7 @@ import Testing
         #expect(status.workerBuild == "0.1.0 (cccc3333)")
         let info = try await world.supervisor.info(of: "dev")
         #expect(info.status.workerBuild == "0.1.0 (cccc3333)")
-        #expect(info.status.detail?.contains("suspend or stop it to finish the update") == true)
+        #expect(info.status.detail?.description.contains("suspend or stop it to finish the update") == true)
     }
 
     @Test func refusesToStartDeleteRevertCloneGrowOrSnapshotALockedBundle() async throws {

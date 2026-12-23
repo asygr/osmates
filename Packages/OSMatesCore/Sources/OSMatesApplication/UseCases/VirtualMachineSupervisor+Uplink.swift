@@ -94,10 +94,10 @@ extension VirtualMachineSupervisor {
         }
     }
 
-    private func failure(of error: any Error) async -> String {
-        guard let setup = error as? NetworkSetupError else { return ServiceError.text(of: error).description }
+    private func failure(of error: any Error) async -> FailureReason {
+        guard let setup = error as? NetworkSetupError else { return FailureReason(error) }
         var problem = await hostNetwork.explain(setup.problem)
         problem.systemChange = systemChange()
-        return problem.description
+        return .hostNetwork(problem)
     }
 }

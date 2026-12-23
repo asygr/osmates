@@ -14,7 +14,7 @@ public struct GuestUSBController: Codable, Hashable, Sendable {
 // Virtualization.framework fails to restore, with "invalid argument", the saved memory of a Linux guest that left a
 // USB controller without a driver, and the keyboard and pointer of a display sit on one; so such memory is never saved
 // (ADR-0079). Each reason reads after "cannot be saved:", "cannot be suspended:" and "because".
-public enum SavedMemoryRefusal: Codable, Hashable, Sendable, CustomStringConvertible {
+public enum SavedMemoryRefusal: Codable, Hashable, Sendable, Worded {
     case controllersWithoutDriver([String])
     case noControllerSeen
     // Only the guest's agent can tell, and it has not.
@@ -25,6 +25,12 @@ public enum SavedMemoryRefusal: Codable, Hashable, Sendable, CustomStringConvert
     case gpuWithoutAgent
     case gpuWhilePaused
     case gpuNotStopped(String)
+    // A Linux run with 3D acceleration, whose GPU nothing in the guest stops.
+    case linuxGPU
+    // Saved devices without the GPU would come back without it at every restore (ADR-0114).
+    case basicDisplay
+    // Apple Virtualization's own reason.
+    case configuration(String)
 
     // Nil when the guest drives every controller it has.
     public init?(controllers: [GuestUSBController]) {
@@ -44,30 +50,61 @@ public enum SavedMemoryRefusal: Codable, Hashable, Sendable, CustomStringConvert
         address.wholeMatch(of: /[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]/) != nil
     }
 
-    private static let framework =
-        "Apple Virtualization does not load the saved memory of a Linux guest whose USB controller has no driver"
-
-    public var description: String {
+    public func description(in words: Wording) -> String {
         switch self {
         case .controllersWithoutDriver(let addresses) where addresses.isEmpty:
-            "its guest has no driver for the USB controller its keyboard and pointer use, and \(Self.framework)"
+            words(
+                """
+                its guest has no driver for the USB controller its keyboard and pointer use, and Apple Virtualization \
+                does not load the saved memory of a Linux guest whose USB controller has no driver
+                """)
         case .controllersWithoutDriver(let addresses):
-            "its guest has no driver for the USB controller its keyboard and pointer use "
-                + "(\(addresses.joined(separator: ", "))), and \(Self.framework)"
+            words(
+                """
+                its guest has no driver for the USB controller its keyboard and pointer use \
+                (\(words.list(addresses))), and Apple Virtualization \
+                does not load the saved memory of a Linux guest whose USB controller has no driver
+                """)
         case .noControllerSeen:
-            "its guest sees no USB controller for its keyboard and pointer, and \(Self.framework)"
+            words(
+                """
+                its guest sees no USB controller for its keyboard and pointer, and Apple Virtualization does not load \
+                the saved memory of a Linux guest whose USB controller has no driver
+                """)
         case .notToldByAgent:
-            "its guest agent has not told whether the guest drives the USB controller its keyboard and pointer use, "
-                + "and \(Self.framework)"
+            words(
+                """
+                its guest agent has not told whether the guest drives the USB controller its keyboard and pointer \
+                use, and Apple Virtualization \
+                does not load the saved memory of a Linux guest whose USB controller has no driver
+                """)
         case .usbDevicesAttached(let names):
-            "this Mac's USB devices are attached to it (\(names.joined(separator: ", "))), which saved memory cannot "
-                + "hold: detach them first"
+            words(
+                """
+                this Mac's USB devices are attached to it (\(words.list(names))), which saved memory cannot hold: \
+                detach them first
+                """)
         case .gpuWithoutAgent:
-            "3D acceleration is on, and its guest agent, which stops the GPU before the save, is not connected"
+            words(
+                """
+                3D acceleration is on, and its guest agent, which stops the GPU before the save, is not connected
+                """)
         case .gpuWhilePaused:
-            "3D acceleration is on, and its guest agent cannot stop the GPU while the machine is paused: resume it first"
+            words(
+                """
+                3D acceleration is on, and its guest agent cannot stop the GPU while the machine is paused: resume \
+                it first
+                """)
         case .gpuNotStopped(let reason):
-            "its guest agent did not stop the GPU, whose state is not saved: \(reason)"
+            words("its guest agent did not stop the GPU, whose state is not saved: \(reason)")
+        case .linuxGPU:
+            words(
+                """
+                3D acceleration is on, and the GPU's state is not saved; turn 3D acceleration off to save its memory
+                """)
+        case .basicDisplay: words("it runs on its basic display, without its virtio GPU")
+        case .configuration(let reason):
+            words("Apple Virtualization cannot save this machine's configuration: \(reason)")
         }
     }
 }

@@ -74,7 +74,7 @@ struct AddStoreSheet: View {
             .focused($isNameFocused)
             field(String(localized: "Endpoint", bundle: .module), text: $model.endpoint, identifier: "endpoint") {
                 if let refusal = model.endpointRefusal {
-                    ProblemLabel(refusal, severity: .error)
+                    ProblemLabel(refusal.description(in: .app), severity: .error)
                 } else if let tier = model.tier {
                     FormDetail(RoamingWords.tier(tier, tested: false))
                 }

@@ -89,7 +89,9 @@ import Testing
         _ = try await machine()
         let shortcuts = shortcuts(agent: FakeLaunchAgentControl(status: .notRegistered))
 
-        await #expect(throws: ShortcutFailure.explained(BackgroundServiceProblem.notRegistered, opensApp: true)) {
+        await #expect(
+            throws: ShortcutFailure.explained(BackgroundServiceProblem.notRegistered.explanation, opensApp: true)
+        ) {
             try await shortcuts.machines()
         }
         await #expect(throws: ShortcutFailure.self) { try await shortcuts.machines(matching: "dev") }
@@ -163,7 +165,7 @@ import Testing
         let dev = try await machine()
         try await run(dev)
         let shortcuts = shortcuts()
-        try await supervisor.report(.paused, detail: PauseReason.person.description, pauseReason: .person, for: dev.id)
+        try await supervisor.report(.paused, detail: .hold(.person), pauseReason: .person, for: dev.id)
 
         #expect(
             try await shortcuts.start(dev.id, opensWindow: true, until: .running, asking: asker.asker).outcome
@@ -186,7 +188,7 @@ import Testing
         _ = try await supervisor.checkIn(dev.id, worker: 7, control: control)
         let hung = HostNetworkProblem(step: .createNetwork, cause: .noAnswer(afterMilliseconds: 8000))
         launcher.nextWorker = 8
-        try await supervisor.report(.failed, detail: hung.description, startFailure: .network(hung), for: dev.id)
+        try await supervisor.report(.failed, detail: .hostNetwork(hung), startFailure: .network(hung), for: dev.id)
         launcher.exit(7)
         try await eventually(timeout: .seconds(3)) { launcher.launched.count == 2 }
         let assignment = try await supervisor.checkIn(dev.id, worker: 8, control: control)
@@ -411,11 +413,13 @@ import Testing
     @Test func asksToOpenOSMatesWhileTheServiceIsOff() async throws {
         let dev = try await machine()
 
-        await #expect(throws: ShortcutFailure.explained(BackgroundServiceProblem.notRegistered, opensApp: true)) {
+        await #expect(
+            throws: ShortcutFailure.explained(BackgroundServiceProblem.notRegistered.explanation, opensApp: true)
+        ) {
             try await shortcuts(agent: FakeLaunchAgentControl(status: .notRegistered)).start(
                 dev.id, opensWindow: true, until: .running, asking: asker.asker)
         }
-        #expect(asker.openedApp == [BackgroundServiceProblem.notRegistered] && service.callCount == 0)
+        #expect(asker.openedApp == [BackgroundServiceProblem.notRegistered.explanation] && service.callCount == 0)
 
         let approval = BackgroundServiceProblem.waitingForApproval.explanation
         await #expect(throws: ShortcutFailure.explained(approval, opensApp: false)) {
@@ -444,7 +448,8 @@ import Testing
     @Test func refusesInACommandLaunch() async throws {
         let dev = try await machine()
 
-        await #expect(throws: ShortcutFailure.explained(BackgroundServiceProblem.changing, opensApp: false)) {
+        await #expect(throws: ShortcutFailure.explained(BackgroundServiceProblem.changing.explanation, opensApp: false))
+        {
             try await shortcuts(commandLaunch: true).suspend(dev.id, asking: asker.asker)
         }
         #expect(service.callCount == 0 && asker.offered.isEmpty && asker.openedApp.isEmpty)

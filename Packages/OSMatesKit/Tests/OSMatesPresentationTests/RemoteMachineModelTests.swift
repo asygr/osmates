@@ -323,7 +323,7 @@ import Testing
             Issue.record("\(String(describing: model.actionFailure))")
             return
         }
-        #expect(text.contains("No agent drives win"))
+        #expect(text.description.contains("No agent drives win"))
     }
 
     @Test func signInIsForMacOSAndWindowsAndSaysWhenThePasswordWasNotTaken() async throws {
@@ -418,7 +418,7 @@ import Testing
             Issue.record("\(String(describing: model.actionFailure))")
             return
         }
-        #expect(text.contains("The machine is busy"))
+        #expect(text.description.contains("The machine is busy"))
         await model.endAgentSession()
         #expect(asked.controls.withLock { $0 } == [.end])
         guard case .refused(.endAgentSession, _) = model.actionFailure else {
@@ -453,7 +453,7 @@ import Testing
             Issue.record("\(String(describing: model.actionFailure))")
             return
         }
-        #expect(text.contains("The volume is gone"))
+        #expect(text.description.contains("The volume is gone"))
         #expect(asked.opens.withLock { $0 } == 1, "a refused start opens nothing")
 
         asked.refusal.withLock { $0 = nil }

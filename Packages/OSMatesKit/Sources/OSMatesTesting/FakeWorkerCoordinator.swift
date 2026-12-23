@@ -216,7 +216,7 @@ public final class FakeWorkerCoordinator: WorkerCoordinator, ForeignWorkerLink {
 
     public func report(_ report: WorkerReport, for id: VirtualMachineID) async throws {
         let recorded = Report(
-            state: report.state, detail: report.detail, pauseReason: report.pauseReason,
+            state: report.state, detail: report.detail?.description, pauseReason: report.pauseReason,
             shutdownWait: report.shutdownWait)
         let delay = state.withLock { state in
             state.reports.append(recorded)

@@ -110,7 +110,7 @@ private struct MachineSettingsPanes: View {
             }
             .keyboardShortcut(.defaultAction)
         } message: {
-            Text(verbatim: model.failure.map { Explanation($0).description } ?? "")
+            Text(verbatim: model.failure.map { Explanation($0).shown.description } ?? "")
         }
     }
 }
@@ -148,7 +148,7 @@ private struct UnreachableNotice: View {
                 Text(
                     "OSMates’ background service isn’t responding, so these settings are the last it gave, and they can’t change until it answers again.",
                     bundle: .module)
-                Text(verbatim: Explanation(problem).description)
+                Text(verbatim: Explanation(problem).shown.description)
             }
         } icon: {
             Image(systemName: "exclamationmark.triangle.fill")

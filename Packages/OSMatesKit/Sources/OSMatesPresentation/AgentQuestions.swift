@@ -95,7 +95,7 @@ public final class AgentQuestions {
         refusals[question.id] = nil
         if let mac = question.mac {
             guard let model = remoteMacs.approvals[mac] else {
-                throw ServiceError.remoteUnavailable("that Mac is no longer paired")
+                throw ServiceError.remoteUnavailable(.remote(.noLongerPaired))
             }
             try await model.answer(question.question.id, with: answer)
         } else {

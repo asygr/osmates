@@ -199,7 +199,7 @@ public actor HostUpdate: UpdateHost {
                 "Only the OSMates installed at \(path) finishes the update, and this one is another build.")
         }
         let refusals = await plan().refusals(of: choices, engineRevision: installed.engine)
-        guard refusals.isEmpty else { throw ServiceError.invalidInput(refusals.joined(separator: " ")) }
+        guard refusals.isEmpty else { throw ServiceError.invalidInput(FailureReason(refusals.joined(separator: " "))) }
         let outdated = await gate.isOutdated()
         if outdated, !gate.isDraining {
             gate.startDraining()
@@ -313,7 +313,8 @@ public actor HostUpdate: UpdateHost {
             if item.kind == .foreignMachine {
                 try await waitForForeignEnd(of: item)
             } else if status.state != .suspended {
-                throw ServiceError.cannotSuspend(item.name, reason: status.detail ?? "it is \(status.state.rawValue)")
+                throw ServiceError.cannotSuspend(
+                    item.name, reason: status.detail ?? "it is \(status.state.rawValue)")
             }
         } catch {
             await unmarkIfRunning(item)
@@ -329,8 +330,7 @@ public actor HostUpdate: UpdateHost {
             guard ContinuousClock.now < deadline else {
                 throw ServiceError.cannotSuspend(
                     item.name,
-                    reason: "its worker of OSMates \(item.build ?? "another build") did not end it within "
-                        + timing.foreignEndWait.spoken)
+                    reason: .machine(.otherBuildDidNotEnd(build: item.build, timing.foreignEndWait)))
             }
             try await Task.sleep(for: timing.poll)
         }
@@ -441,7 +441,7 @@ public actor HostUpdate: UpdateHost {
             let events = (try? await supervisor.events(after: before, of: machine.name, waiting: .zero)) ?? []
             return BringBack(
                 name: machine.name, step: started ? .started : .failed,
-                detail: status?.detail ?? (status == nil ? "It is no longer listed." : nil),
+                detail: status?.detail?.description ?? (status == nil ? "It is no longer listed." : nil),
                 fromDisk: started && events.contains { $0.kind == .suspensionDiscarded })
         } catch {
             return BringBack(

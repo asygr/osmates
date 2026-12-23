@@ -214,7 +214,7 @@ extension VirtualMachineSupervisorTests {
         let process = GuestProcessID.makeProcess()
         _ = try await supervisor.guest(
             .startProcess(GuestProcessRequest(["cat"]), id: process, again: false), in: machine.id)
-        try await supervisor.report(.paused, detail: PauseReason.person.description, for: machine.id)
+        try await supervisor.report(.paused, detail: .hold(.person), for: machine.id)
         control.hang("guest")
         defer { control.answer("guest") }
         let bound = GuestRequest.waitForProcess(process: process, wait: .zero).answerBound
@@ -374,7 +374,7 @@ extension VirtualMachineSupervisorTests {
         control.refusesInputWhileUndrawn = true
         control.guest.session = GuestSessionState(isGraphical: true, showsLoginScreen: true)
 
-        await #expect(throws: ServiceError.displayNotDrawn(reason)) {
+        await #expect(throws: ServiceError.displayNotDrawn(FailureReason(reason))) {
             try await supervisor.signIn("win", assumingLocked: false)
         }
     }
@@ -475,7 +475,7 @@ extension VirtualMachineSupervisorTests {
             try await supervisor.waitForGuest(machine.id, rule: rule, firstNote: .milliseconds(100))
         } throws: { error in
             guard case .guestAgentUnavailable(let reason) = error as? ServiceError else { return false }
-            return reason.hasPrefix("Nothing answered in the guest. The guest agent has not answered for")
+            return reason.description.hasPrefix("Nothing answered in the guest. The guest agent has not answered for")
         }
         let took = ContinuousClock.now - started
         #expect(took >= .milliseconds(500) && took < .seconds(15), "\(took)")
@@ -493,9 +493,9 @@ extension VirtualMachineSupervisorTests {
             _ = try await supervisor.readyGuest(machine.id, timeout: .milliseconds(300))
         } throws: { error in
             guard case .guestAgentUnavailable(let reason) = error as? ServiceError else { return false }
-            return reason.hasPrefix(
+            return reason.description.hasPrefix(
                 "Nothing answered in the guest. The guest agent has not answered since the guest "
-                    + "started 1 second ago.") && reason.contains("nothing listens on the agent's port")
+                    + "started 1 second ago.") && reason.description.contains("nothing listens on the agent's port")
         }
     }
 }

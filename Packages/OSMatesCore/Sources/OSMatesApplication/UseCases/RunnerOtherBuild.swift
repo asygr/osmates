@@ -7,8 +7,7 @@ extension VirtualMachineRunner {
     // True when the machine still runs and osmatesd is of this worker's build again, so that it rejoins.
     func serveOtherBuild(_ daemon: ServiceIdentity) async -> Bool {
         if installation != nil {
-            await endInstallation(
-                "osmatesd runs OSMates \(daemon.build), which does not take an installation of another build back.")
+            await endInstallation(.ended(.installationNotTaken(byBuild: daemon.build.description)))
             return false
         }
         // A machine that stopped meanwhile ends its worker, as once it stops while served.
@@ -50,7 +49,7 @@ extension VirtualMachineRunner {
     func endForOtherBuild(_ way: QuitWay) async throws {
         let name = assignment?.spec.name ?? id.description
         if way != .shutDown, let refusal = await suspendRefusal() {
-            throw ServiceError.cannotSuspend(name, reason: refusal.description)
+            throw ServiceError.cannotSuspend(name, reason: .suspend(refusal))
         }
         log("osmatesd of OSMates \(servesOtherBuild ?? "another build") ends the machine: \(way).")
         Task {

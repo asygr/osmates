@@ -43,7 +43,7 @@ public struct ProcessorModel: Codable, Hashable, Sendable {
     }
 }
 
-public enum ProcessorModelError: Error, Equatable, Sendable {
+public enum ProcessorModelError: Error, Codable, Hashable, Sendable {
     case invalidName(String)
     case invalidManufacturer(String)
     case unknownClockSpeed
@@ -51,23 +51,31 @@ public enum ProcessorModelError: Error, Equatable, Sendable {
     case notOnThisEngine
 }
 
-extension ProcessorModelError: CustomStringConvertible {
-    public var description: String {
+extension ProcessorModelError: Worded {
+    public func description(in words: Wording) -> String {
         switch self {
         case .invalidName(let name):
-            "\(String(reflecting: name)) cannot name a processor: \(Self.textRule)"
+            words(
+                """
+                \(String(reflecting: name)) cannot name a processor: use 1 to \(ProcessorModel.maximumTextLength) \
+                printable ASCII characters, without a space at either end.
+                """)
         case .invalidManufacturer(let maker):
-            "\(String(reflecting: maker)) cannot be a processor's maker: \(Self.textRule)"
+            words(
+                """
+                \(String(reflecting: maker)) cannot be a processor's maker: use 1 to \
+                \(ProcessorModel.maximumTextLength) printable ASCII characters, without a space at either end.
+                """)
         case .unknownClockSpeed:
-            "A processor's speed is 1 to 65535 MHz: SMBIOS reads 0 as unknown."
+            words("A processor's speed is 1 to 65535 MHz: SMBIOS reads 0 as unknown.")
         case .invalidMIDR(let midr):
-            "0x\(String(format: "%08X", midr)) is not an Armv8 MIDR_EL1: its bits 19 to 16 are 0xF."
+            words("0x\(String(format: "%08X", midr)) is not an Armv8 MIDR_EL1: its bits 19 to 16 are 0xF.")
         case .notOnThisEngine:
-            "Apple Virtualization sets its guests' processor; only machines on the OSMates engine have a processor "
-                + "to name."
+            words(
+                """
+                Apple Virtualization sets its guests' processor; only machines on the OSMates engine have a \
+                processor to name.
+                """)
         }
     }
-
-    private static let textRule =
-        "use 1 to \(ProcessorModel.maximumTextLength) printable ASCII characters, without a space at either end."
 }

@@ -76,7 +76,7 @@ extension VirtualMachineRunnerTests {
         spec.display = DisplaySpec(width: 800, height: 600)
         let (runner, machine, run, _) = try await runningMachine(spec)
         try await runner.pause()
-        let paused = ServiceError.machinePaused(spec.name, PauseReason.person.description, reason: .person)
+        let paused = ServiceError.machinePaused(spec.name, .hold(.person), reason: .person)
 
         await #expect(throws: paused) { try await runner.perform([.type("a")], by: .agent) }
         await #expect(throws: paused) { try await runner.guest(.info) }
@@ -90,8 +90,8 @@ extension VirtualMachineRunnerTests {
         machine.emit(.paused(Self.volumeFull))
         try await eventually { coordinator.reportedStates.last == .paused }
 
-        await #expect(throws: ServiceError.notPausedByPerson(spec.name, Self.fullVolume)) { try await runner.resume() }
-        await #expect(throws: ServiceError.machinePaused(spec.name, Self.fullVolume, reason: Self.volumeFull)) {
+        await #expect(throws: ServiceError.notPausedByPerson(spec.name, Self.volumeFull)) { try await runner.resume() }
+        await #expect(throws: ServiceError.machinePaused(spec.name, .hold(Self.volumeFull), reason: Self.volumeFull)) {
             try await runner.requestShutDown()
         }
         #expect(machine.pauses.isEmpty && machine.stopRequests == 0)
@@ -170,7 +170,7 @@ extension VirtualMachineRunnerTests {
         machine.emit(.paused(Self.volumeFull))
         try await eventually { coordinator.reportedStates.last == .paused }
 
-        await #expect(throws: ServiceError.machinePaused(spec.name, Self.fullVolume, reason: Self.volumeFull)) {
+        await #expect(throws: ServiceError.machinePaused(spec.name, .hold(Self.volumeFull), reason: Self.volumeFull)) {
             try await runner.snapshot(into: URL(filePath: "/tmp/snapshot"), includingMemory: true).isWhole
         }
         #expect(machine.snapshots.isEmpty)

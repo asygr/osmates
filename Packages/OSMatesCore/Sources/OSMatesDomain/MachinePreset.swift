@@ -89,18 +89,28 @@ public struct SandboxEgress: Hashable, Sendable {
 }
 
 // What an agent sandbox never takes.
-public enum SandboxRefusal: String, Codable, Hashable, Sendable, CaseIterable, Error, CustomStringConvertible {
+public enum SandboxRefusal: String, Codable, Hashable, Sendable, CaseIterable, Error, Worded {
     case clipboard
     case dragAndDrop
     case share
     case openNetwork
 
-    public var description: String {
+    // What the refused change is, as an agent's session and a snapshot's name give it.
+    public func description(in words: Wording) -> String {
         switch self {
-        case .clipboard: "shares the clipboard with this Mac"
-        case .dragAndDrop: "takes files dragged to or from this Mac"
-        case .share: "takes a shared folder of this Mac"
-        case .openNetwork: "has open network access"
+        case .clipboard: words("shares the clipboard with this Mac")
+        case .dragAndDrop: words("takes files dragged to or from this Mac")
+        case .share: words("takes a shared folder of this Mac")
+        case .openNetwork: words("has open network access")
+        }
+    }
+
+    public func sentence(of machine: String, in words: Wording = .english) -> String {
+        switch self {
+        case .clipboard: words("\(machine) is an agent sandbox, which never shares the clipboard with this Mac.")
+        case .dragAndDrop: words("\(machine) is an agent sandbox, which never takes files dragged to or from this Mac.")
+        case .share: words("\(machine) is an agent sandbox, which never takes a shared folder of this Mac.")
+        case .openNetwork: words("\(machine) is an agent sandbox, which never has open network access.")
         }
     }
 }

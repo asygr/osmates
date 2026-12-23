@@ -28,7 +28,7 @@ public struct ClipboardFiles: Sendable {
             bytes += item.size
         }
         guard ClipboardLimits.filesFit(count: count, bytes: bytes) else {
-            throw ServiceError.clipboardLeftOut(ClipboardError.filesTooLarge(count: count, bytes: bytes).description)
+            throw ServiceError.clipboardLeftOut(FailureReason(ClipboardError.filesTooLarge(count: count, bytes: bytes)))
         }
         return (count, bytes)
     }
@@ -70,7 +70,7 @@ public struct ClipboardFiles: Sendable {
     // A file in a share goes as its path when folders lead to it there: the guest cannot follow a link.
     private func place(_ paths: [String], shares: SharePaths?, staging: String) throws -> Placement {
         guard paths.count <= ClipboardLimits.maximumFiles else {
-            throw ServiceError.clipboardLeftOut(ClipboardError.tooManyFiles(paths.count).description)
+            throw ServiceError.clipboardLeftOut(FailureReason(ClipboardError.tooManyFiles(paths.count)))
         }
         // A folder's file URL ends with a slash.
         let paths = paths.map { $0.count > 1 && $0.hasSuffix("/") ? String($0.dropLast()) : $0 }
@@ -123,8 +123,9 @@ public struct ClipboardFiles: Sendable {
         let names = paths.map { URL(filePath: $0).lastPathComponent }
         if let name = names.first(where: { $0.unicodeScalars.contains { $0.properties.generalCategory == .control } }) {
             throw ServiceError.clipboardLeftOut(
-                "\(name.debugDescription) holds a control character, which the guest does not take; rename it on "
-                    + "the Mac first.")
+                FailureReason(
+                    "\(name.debugDescription) holds a control character, which the guest does not take; rename it on "
+                        + "the Mac first."))
         }
         guard Set(names.map { $0.lowercased() }).count == names.count else {
             throw ServiceError.clipboardLeftOut(
@@ -139,7 +140,7 @@ public struct ClipboardFiles: Sendable {
         do {
             names = try paths.map { try WindowsFileName.of(URL(filePath: $0).lastPathComponent) }
         } catch let error as ClipboardError {
-            throw ServiceError.clipboardLeftOut(error.description)
+            throw ServiceError.clipboardLeftOut(FailureReason(error))
         }
         guard Set(names.map { $0.lowercased() }).count == names.count else {
             throw ServiceError.clipboardLeftOut(
@@ -179,7 +180,7 @@ public struct ClipboardFiles: Sendable {
     public func copyDragged(_ file: GuestDraggedFile, into folder: String, progress: Progress) async throws -> String {
         guard ClipboardLimits.filesFit(count: file.count, bytes: file.bytes) else {
             throw ServiceError.clipboardLeftOut(
-                ClipboardError.filesTooLarge(count: file.count, bytes: file.bytes).description)
+                FailureReason(ClipboardError.filesTooLarge(count: file.count, bytes: file.bytes)))
         }
         let copy = try await unpack([file.path], count: file.count, bytes: file.bytes, into: folder, progress: progress)
         return copy.paths[0]
@@ -234,8 +235,9 @@ public struct ClipboardFiles: Sendable {
         }
         guard arguments.reduce(0, { $0 + $1.utf16.count + 3 }) < 32000 else {
             throw ServiceError.clipboardLeftOut(
-                "The files' names are too long together for a command line in the guest; copy them as files "
-                    + "instead.")
+                FailureReason(
+                    "The files' names are too long together for a command line in the guest; copy them as files "
+                        + "instead."))
         }
         return arguments
     }

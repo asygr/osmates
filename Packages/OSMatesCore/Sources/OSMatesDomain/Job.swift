@@ -246,25 +246,57 @@ public enum JobState: String, Codable, Hashable, Sendable, CaseIterable {
     public var isFinal: Bool { self != .running }
 }
 
-public struct JobProgress: Codable, Hashable, Sendable {
+public struct JobProgress: Hashable, Sendable {
     // From 0 to 1, when the job knows how far it is.
     public var fraction: Double?
-    // The guest's words in it stay pieces apart, as a silent agent's last error (ADR-0102).
-    public var message: HostText
+    public var activity: JobActivity
     // A creation's step, for clients that show it their own way (ADR-0047).
     public var step: CreationStep?
 
     public init(fraction: Double? = nil, message: HostText, step: CreationStep? = nil) {
+        self.init(fraction: fraction, .text(message), step: step)
+    }
+
+    public init(fraction: Double? = nil, _ activity: JobActivity, step: CreationStep? = nil) {
         self.fraction = fraction
-        self.message = message
+        self.activity = activity
         self.step = step
     }
 
+    // In English. The guest's words in it stay pieces apart, as a silent agent's last error (ADR-0102).
+    public var message: HostText { activity.text(in: .english) }
+
     // With why the creation's machine is paused, while it waits for room on the host's volume (ADR-0046).
-    public init(_ step: CreationStep, pauseReason: String? = nil) {
+    public init(_ step: CreationStep, pauseReason: FailureReason? = nil) {
+        self.init(fraction: step.fraction, .creation(step, paused: pauseReason), step: step)
+    }
+}
+
+// The API's JSON has the English message (ADR-0275).
+extension JobProgress: Codable {
+    private enum CodingKeys: String, CodingKey {
+        case fraction, message, activity, step
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
-            fraction: step.fraction,
-            message: HostText(host: step.description + (pauseReason.map { ", paused: \($0)" } ?? "")), step: step)
+            fraction: try container.decodeIfPresent(Double.self, forKey: .fraction),
+            PublishedJSON.reads(decoder)
+                ? .text(try container.decode(HostText.self, forKey: .message))
+                : try container.decode(JobActivity.self, forKey: .activity),
+            step: try container.decodeIfPresent(CreationStep.self, forKey: .step))
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(fraction, forKey: .fraction)
+        if PublishedJSON.writes(encoder) {
+            try container.encode(message, forKey: .message)
+        } else {
+            try container.encode(activity, forKey: .activity)
+        }
+        try container.encodeIfPresent(step, forKey: .step)
     }
 }
 

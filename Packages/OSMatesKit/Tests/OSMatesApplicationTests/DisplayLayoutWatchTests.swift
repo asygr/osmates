@@ -105,7 +105,7 @@ import Testing
 
     @Test func aDesktopTheAgentCantReadStopsTheWatch() async throws {
         let reason = "the agent reads display layouts on X11, GNOME, Plasma and Hyprland"
-        agent.desktopLayoutRefusal = .guestFeatureUnavailable(reason)
+        agent.desktopLayoutRefusal = .guestFeatureUnavailable(FailureReason(reason))
         let watch = watch()
         await watch.follow(agent)
         try await eventually { self.applied.last?.1 == .unreadable(reason) }

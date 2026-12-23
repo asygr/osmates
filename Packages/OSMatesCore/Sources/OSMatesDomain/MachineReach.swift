@@ -100,11 +100,35 @@ public enum IsolationNetwork: String, Codable, Hashable, Sendable, CaseIterable 
 public struct IsolationReport: Codable, Hashable, Sendable {
     public struct Failure: Codable, Hashable, Sendable {
         public var part: IsolationPart
-        public var reason: String
+        public var reason: FailureReason
 
-        public init(part: IsolationPart, reason: String) {
+        public init(part: IsolationPart, reason: FailureReason) {
             self.part = part
             self.reason = reason
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case part, reason
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.init(
+                part: try container.decode(IsolationPart.self, forKey: .part),
+                reason: PublishedJSON.reads(decoder)
+                    ? FailureReason(try container.decode(String.self, forKey: .reason))
+                    : try container.decode(FailureReason.self, forKey: .reason))
+        }
+
+        // The API's JSON has the reason in English, without its cause (ADR-0275).
+        public func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(part, forKey: .part)
+            if PublishedJSON.writes(encoder) {
+                try container.encode(reason.description, forKey: .reason)
+            } else {
+                try container.encode(reason, forKey: .reason)
+            }
         }
     }
 
@@ -126,14 +150,41 @@ public struct IsolationReport: Codable, Hashable, Sendable {
     }
 }
 
-public enum IsolationError: Error, Hashable, Sendable, CustomStringConvertible {
+// The parts an isolation left on, as the failure the library and the window show (ADR-0243).
+public struct IsolationLeftOn: Error, Codable, Hashable, Sendable, Worded {
+    public var parts: [IsolationReport.Failure]
+
+    public init(_ parts: [IsolationReport.Failure]) {
+        self.parts = parts
+    }
+
+    public func description(in words: Wording) -> String {
+        parts.map { left in
+            let reason = words.reason(left.reason)
+            return switch left.part {
+            case .shares: words("Shared folders stayed on: \(reason)")
+            case .clipboard: words("The clipboard stayed on: \(reason)")
+            case .dragAndDrop: words("Drag and drop stayed on: \(reason)")
+            case .usbDevices: words("USB devices stayed on: \(reason)")
+            case .forwards: words("Port forwards stayed on: \(reason)")
+            case .network: words("The network stayed on: \(reason)")
+            }
+        }
+        .joined(separator: "\n")
+    }
+}
+
+public enum IsolationError: Error, Hashable, Sendable, Worded {
     case noAllowlist(machine: String, mode: EgressMode)
 
-    public var description: String {
+    public func description(in words: Wording) -> String {
         switch self {
         case .noAllowlist(let machine, let mode):
-            "\(machine)'s network access is \(mode.rawValue), not an allowlist to keep; isolate it with its network "
-                + "blocked, or limit it to allowed destinations first."
+            words(
+                """
+                \(machine)'s network access is \(mode.rawValue), not an allowlist to keep; isolate it with its network \
+                blocked, or limit it to allowed destinations first.
+                """)
         }
     }
 }

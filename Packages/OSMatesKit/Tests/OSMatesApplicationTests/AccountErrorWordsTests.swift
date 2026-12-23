@@ -26,7 +26,7 @@ import Testing
         let explanation = ServiceError.accountMacLimit(["Build Mac", "Studio", "Mini"]).explanation
         #expect(
             explanation.problem
-                == "The account's 3 Macs are in use: \(guest: "Build Mac"), \(guest: "Studio") and \(guest: "Mini").")
+                == "The account's 3 Macs are in use: \(guest: "Build Mac"), \(guest: "Studio"), and \(guest: "Mini").")
         #expect(
             ServiceError.accountMacLimit(["Studio"]).explanation.problem
                 == "The account's Mac is in use: \(guest: "Studio").")

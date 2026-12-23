@@ -90,7 +90,7 @@ public enum NoticeSubject: Codable, Hashable, Sendable {
     // A machine its watchdog left stopped, the fourth time in an hour or after a start that failed (ADR-0158).
     case stoppedByWatchdog(machine: VirtualMachineID, name: String, explanation: Explanation)
     // A running macOS machine OSMates could not save while Software Update offered it an update (ADR-0133).
-    case macOSUpdateNotSaved(machine: VirtualMachineID, name: String, offered: MacOSVersion?, reason: String)
+    case macOSUpdateNotSaved(machine: VirtualMachineID, name: String, offered: MacOSVersion?, reason: FailureReason)
     // Files the Mac can run that programs in the machine changed in its writable shares: the first
     // `Notice.shownReturnPaths` of `count` (ADR-0168).
     case returnPathsChanged(machine: VirtualMachineID, name: String, changes: [ReturnPathChange], count: Int)
@@ -194,118 +194,166 @@ public struct Notice: Codable, Hashable, Sendable, Identifiable {
 
     // The event with the machine's name, in sentence case without ending punctuation, as the app's notifications word
     // themselves (ADR-0155 point 16).
-    public var title: String {
+    public var title: String { title(in: .english) }
+
+    public func title(in words: Wording) -> String {
         switch subject {
-        case .ready(_, let name, _): "\(name) is ready"
-        case .creationStopped(_, let name, _): "Creating \(name) stopped"
-        case .notResponding(_, let name, _, _): "\(name) isn’t responding"
-        case .roomRunningLow(let volume, _): "\(volume) is almost full"
+        case .ready(_, let name, _): words("\(name) is ready")
+        case .creationStopped(_, let name, _): words("Creating \(name) stopped")
+        case .notResponding(_, let name, _, _): words("\(name) isn’t responding")
+        case .roomRunningLow(let volume, _): words("\(volume) is almost full")
         case .pausedForRoom(_, let names, _, _):
-            names.count == 1 ? "\(names[0]) paused for disk space" : "\(names.count) machines paused for disk space"
+            names.count == 1
+                ? words("\(names[0]) paused for disk space") : words("\(names.count) machines paused for disk space")
         case .diffTaken(_, let name, _, _, _): name
-        case .notStartedAtLogin(_, let name, _): "\(name) didn’t start at login"
-        case .notStartedWhenReady(_, let name, _): "\(name) is ready but didn’t start"
-        case .overMemoryBudget(_, let name, _): "\(name) uses too much memory"
-        case .macLowOnMemory: "Your Mac is low on memory"
-        case .stoppedByWatchdog(_, let name, _): "\(name) stopped responding"
-        case .macOSUpdateNotSaved(_, let name, let offered, _):
-            "\(name) wasn’t saved before \(offered.map { "macOS \($0)" } ?? "a macOS update")"
-        case .returnPathsChanged(_, let name, _, _): "\(name) changed files this Mac can run"
-        case .updateAvailable: "Update available"
-        case .roamingMovedAway(_, let name, let to?): "“\(name)” moved to “\(to)”"
-        case .roamingMovedAway(_, let name, nil): "“\(name)” moved to another Mac"
-        case .roamingRollback(_, let name, _, _, _, _): "“\(name)”’s store went back to an older checkpoint"
-        case .roamingCheckpointFailed(_, let name, _): "“\(name)” could not take a checkpoint"
+        case .notStartedAtLogin(_, let name, _): words("\(name) didn’t start at login")
+        case .notStartedWhenReady(_, let name, _): words("\(name) is ready but didn’t start")
+        case .overMemoryBudget(_, let name, _): words("\(name) uses too much memory")
+        case .macLowOnMemory: words("Your Mac is low on memory")
+        case .stoppedByWatchdog(_, let name, _): words("\(name) stopped responding")
+        case .macOSUpdateNotSaved(_, let name, let offered?, _):
+            words("\(name) wasn’t saved before macOS \(offered.description)")
+        case .macOSUpdateNotSaved(_, let name, nil, _): words("\(name) wasn’t saved before a macOS update")
+        case .returnPathsChanged(_, let name, _, _): words("\(name) changed files this Mac can run")
+        case .updateAvailable: words("Update available")
+        case .roamingMovedAway(_, let name, let to?): words("“\(name)” moved to “\(to)”")
+        case .roamingMovedAway(_, let name, nil): words("“\(name)” moved to another Mac")
+        case .roamingRollback(_, let name, _, _, _, _): words("“\(name)”’s store went back to an older checkpoint")
+        case .roamingCheckpointFailed(_, let name, _): words("“\(name)” could not take a checkpoint")
         }
     }
 
+    public var body: String { body(in: .english) }
+
     // A guest's piece of a creation's explanation shows escaped and cut, as in the library's alerts (ADR-0102).
-    public var body: String {
+    public func body(in words: Wording) -> String {
         switch subject {
-        case .ready(_, _, .installed(.windows)): "Windows finished installing."
-        case .ready(_, _, .installed(.macOS)): "macOS finished installing."
+        case .ready(_, _, .installed(.windows)): words("Windows finished installing.")
+        case .ready(_, _, .installed(.macOS)): words("macOS finished installing.")
         case .ready(_, _, .installed(.linux)), .ready(_, _, .installed(.freeBSD)), .ready(_, _, .downloaded):
-            "Its disk image finished downloading."
-        case .ready(_, _, .imported): "Its disk finished converting."
-        case .creationStopped(_, _, let explanation): explanation.description
+            words("Its disk image finished downloading.")
+        case .ready(_, _, .imported): words("Its disk finished converting.")
+        case .creationStopped(_, _, let explanation), .notStartedAtLogin(_, _, let explanation),
+            .notStartedWhenReady(_, _, let explanation), .stoppedByWatchdog(_, _, let explanation),
+            .roamingCheckpointFailed(_, _, let explanation):
+            explanation.explanation(in: words).description
         case .notResponding(_, _, true, _):
-            "Its guest agent has not answered for 2 minutes and its screen has not changed."
-        case .notResponding(_, _, false, _): "Its guest agent has not answered for 2 minutes."
+            words("Its guest agent has not answered for 2 minutes and its screen has not changed.")
+        case .notResponding(_, _, false, _): words("Its guest agent has not answered for 2 minutes.")
         case .roomRunningLow(_, let free):
-            "\(Self.spoken(free)) free, not counting purgeable space. Running machines pause if it runs out."
+            words(
+                """
+                \(words.fileSize(free)) free, not counting purgeable space. Running machines pause if it runs out.
+                """)
         case .pausedForRoom(let volume, let names, let full, let resumesAt):
-            Self.paused(volume: volume, names: names, full: full, resumesAt: resumesAt)
+            Self.paused(volume: volume, names: names, full: full, resumesAt: resumesAt, in: words)
         case .diffTaken(_, _, _, let changes, let returnPaths):
-            (changes == 1 ? "1 file changed, " : "\(changes) files changed, ")
-                + (returnPaths == 1 ? "1 of them a return path." : "\(returnPaths) of them return paths.")
-                + " The diff was taken as the machine stopped."
-        case .notStartedAtLogin(_, _, let explanation), .notStartedWhenReady(_, _, let explanation):
-            explanation.description
-        case .overMemoryBudget(_, _, let memory): memory.noticeBody
-        case .macLowOnMemory(let machines): Self.lowOnMemory(machines)
-        case .stoppedByWatchdog(_, _, let explanation): explanation.description
+            Self.diff(changes: changes, returnPaths: returnPaths, in: words)
+        case .overMemoryBudget(_, _, let memory): memory.noticeBody(in: words)
+        case .macLowOnMemory(let machines): Self.lowOnMemory(machines, in: words)
         case .macOSUpdateNotSaved(_, _, _, let reason):
-            (reason.hasSuffix(".") ? reason : reason + ".")
-                + " OSMates tries again in 30 minutes. Until then, installing the update has no way back."
-        case .returnPathsChanged(_, _, let changes, let count): Self.returnPaths(changes, count: count)
-        case .updateAvailable(let offer): "OSMates \(offer.shown) is available."
-        case .roamingMovedAway: "A forced move took it. This copy no longer sends checkpoints."
-        case .roamingRollback(_, _, let store, let held, let found, let answered):
-            "Someone with “\(store)”’s credential put back checkpoint \(found) over checkpoint \(held). "
-                + (answered
-                    ? "This Mac wrote its own again, so the machine stays here."
-                    : "This Mac refused it and keeps checkpoint \(held) as the newest.")
-        case .roamingCheckpointFailed(_, _, let explanation): explanation.description
+            words(
+                """
+                \(words.clause(reason)). OSMates tries again in 30 minutes. Until then, installing the update has no way \
+                back.
+                """)
+        case .returnPathsChanged(_, _, let changes, let count): Self.returnPaths(changes, count: count, in: words)
+        case .updateAvailable(let offer): words("OSMates \(offer.shown) is available.")
+        case .roamingMovedAway: words("A forced move took it. This copy no longer sends checkpoints.")
+        case .roamingRollback(_, _, let store, let held, let found, true):
+            words(
+                """
+                Someone with “\(store)”’s credential put back checkpoint \(String(found)) over checkpoint \
+                \(String(held)). This Mac wrote its own again, so the machine stays here.
+                """)
+        case .roamingRollback(_, _, let store, let held, let found, false):
+            words(
+                """
+                Someone with “\(store)”’s credential put back checkpoint \(String(found)) over checkpoint \
+                \(String(held)). This Mac refused it and keeps checkpoint \(String(held)) as the newest.
+                """)
+        }
+    }
+
+    private static func diff(changes: Int, returnPaths: Int, in words: Wording) -> String {
+        switch (changes, returnPaths) {
+        case (1, 1): words("1 file changed, 1 of them a return path. The diff was taken as the machine stopped.")
+        case (1, _):
+            words("1 file changed, \(returnPaths) of them return paths. The diff was taken as the machine stopped.")
+        case (_, 1):
+            words("\(changes) files changed, 1 of them a return path. The diff was taken as the machine stopped.")
+        default:
+            words(
+                """
+                \(changes) files changed, \(returnPaths) of them return paths. The diff was taken as the machine stopped.
+                """)
         }
     }
 
     // The guest named the files: their names show escaped (ADR-0102).
-    private static func returnPaths(_ changes: [ReturnPathChange], count: Int) -> String {
+    private static func returnPaths(_ changes: [ReturnPathChange], count: Int, in words: Wording) -> String {
         let shares = Set(changes.map(\.share))
         let names = changes.prefix(3).map { change in
             GuestText.escaped(shares.count > 1 ? "\(change.share)/\(change.path)" : change.path)
         }
-        let more = max(0, count - names.count)
-        let list = more > 0 ? names.joined(separator: ", ") + " and \(more) more" : listed(names)
-        let place = shares.count == 1 ? "shared folder \(shares.first ?? "")" : "its shared folders"
-        return "\(list) changed in \(place). Check them before git or an editor on this Mac runs them."
+        let list = listed(names, of: count, in: words)
+        guard shares.count == 1, let share = shares.first else {
+            return words(
+                """
+                \(list) changed in its shared folders. Check them before git or an editor on this Mac runs them.
+                """)
+        }
+        return words(
+            "\(list) changed in shared folder \(share). Check them before git or an editor on this Mac runs them.")
     }
 
     // In Activity Monitor's units, as a machine's budget is worded (ADR-0149 point 5).
-    private static func lowOnMemory(_ machines: [MemoryHolder]) -> String {
+    private static func lowOnMemory(_ machines: [MemoryHolder], in words: Wording) -> String {
         let shown = machines.prefix(3).enumerated().map { index, holder in
-            (index == 0 ? "\(holder.name) runs with " : "\(holder.name) with ") + MachineMemory.spoken(holder.memory)
+            let memory = MachineMemory.spoken(holder.memory, in: words)
+            return index == 0 ? words("\(holder.name) runs with \(memory)") : words("\(holder.name) with \(memory)")
         }
-        let more = machines.count - shown.count
-        let list = more > 0 ? shown.joined(separator: ", ") + " and \(more) more" : listed(shown)
-        let which = machines.count == 1 ? "it" : "one"
-        return "\(list). Shut \(which) down or suspend it to give its memory back."
+        let list = listed(shown, of: machines.count, in: words)
+        return machines.count == 1
+            ? words("\(list). Shut it down or suspend it to give its memory back.")
+            : words("\(list). Shut one down or suspend it to give its memory back.")
     }
 
-    private static func paused(volume: String, names: [String], full: Bool, resumesAt: UInt64?) -> String {
-        let state = full ? "full" : "nearly full"
-        let mark = full ? nil : resumesAt.map { "\(spoken($0)) free, not counting purgeable space" }
+    private static func paused(
+        volume: String, names: [String], full: Bool, resumesAt: UInt64?, in words: Wording
+    ) -> String {
+        let mark = full ? nil : resumesAt.map { words.fileSize($0) }
         guard names.count > 1 else {
-            return "\(volume) is \(state). It continues by itself once "
-                + (mark.map { "\(volume) has \($0)." } ?? "there is room.")
+            return switch (full, mark) {
+            case (true, _): words("\(volume) is full. It continues by itself once there is room.")
+            case (false, nil): words("\(volume) is nearly full. It continues by itself once there is room.")
+            case (false, let mark?):
+                words(
+                    """
+                    \(volume) is nearly full. It continues by itself once \(volume) has \(mark) free, not counting \
+                    purgeable space.
+                    """)
+            }
         }
-        return "\(listed(names)) paused. \(volume) is \(state); they continue by themselves once "
-            + (mark.map { "it has \($0)." } ?? "there is room.")
+        let list = listed(names, in: words)
+        return switch (full, mark) {
+        case (true, _):
+            words("\(list) paused. \(volume) is full; they continue by themselves once there is room.")
+        case (false, nil):
+            words("\(list) paused. \(volume) is nearly full; they continue by themselves once there is room.")
+        case (false, let mark?):
+            words(
+                """
+                \(list) paused. \(volume) is nearly full; they continue by themselves once it has \(mark) free, not \
+                counting purgeable space.
+                """)
+        }
     }
 
-    static func listed(_ names: [String]) -> String {
+    static func listed(_ names: [String], of count: Int? = nil, in words: Wording = .english) -> String {
         let shown = Array(names.prefix(3))
-        let more = names.count - shown.count
-        if more > 0 {
-            return shown.joined(separator: ", ") + " and \(more) more"
-        }
-        guard let last = shown.last, shown.count > 1 else { return shown.first ?? "" }
-        return shown.dropLast().joined(separator: ", ") + " and \(last)"
-    }
-
-    // As PauseReason words its mark.
-    private static func spoken(_ bytes: UInt64) -> String {
-        bytes.formatted(.byteCount(style: .file))
+        let more = (count ?? names.count) - shown.count
+        return words.list(more > 0 ? shown + [words("\(more) more")] : shown)
     }
 
     // In the order the categories name them: Start, Resume, the download page.

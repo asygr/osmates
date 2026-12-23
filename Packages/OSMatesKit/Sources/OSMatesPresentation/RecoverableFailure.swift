@@ -2,8 +2,8 @@ import Foundation
 import OSMatesApplication
 import OSMatesDomain
 
-// A failure as an alert shows it (ADR-0104): its title says what failed, its recovery suggestion is the explanation,
-// and its actions are those the window that shows it performs. OK comes first and is the default; no action is.
+// A failure as an alert shows it (ADR-0104): its title says what failed, its message is the explanation as the app
+// words it, and its actions are those the window that shows it performs. OK comes first and is the default; no action is.
 public struct RecoverableFailure: LocalizedError, Identifiable, Sendable {
     public let id = UUID()
     public var title: String
@@ -17,5 +17,4 @@ public struct RecoverableFailure: LocalizedError, Identifiable, Sendable {
     }
 
     public var errorDescription: String? { title }
-    public var recoverySuggestion: String? { explanation.description }
 }

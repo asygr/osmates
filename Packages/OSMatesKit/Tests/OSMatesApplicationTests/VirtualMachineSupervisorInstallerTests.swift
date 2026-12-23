@@ -96,7 +96,7 @@ extension VirtualMachineSupervisorTests {
         exitsOnPowerOff()
         let (creation, _, _) = try await installingOmarchy(supervisor)
 
-        await #expect(throws: ServiceError.installationFailed("The desktop was not installed in time.")) {
+        await #expect(throws: ServiceError.installationFailed(.creation(.notInTime(.desktop)))) {
             try await creation.value
         }
     }
@@ -164,7 +164,7 @@ extension VirtualMachineSupervisorTests {
         try await eventually { try await state(of: "arch", in: restarted) == .interrupted(.failed(late)) }
     }
 
-    static let desktopLate = ServiceError.installationFailed("The desktop was not installed in time.")
+    static let desktopLate = ServiceError.installationFailed(.creation(.notInTime(.desktop)))
 
     // A clone of an Omarchy machine, which has no cloud-init: its agent's first answer sets its host name, once.
     func cloneLeftToNameItsGuest(_ supervisor: VirtualMachineSupervisor) async throws -> MachineConfiguration {

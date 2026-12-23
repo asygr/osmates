@@ -216,7 +216,7 @@ import Testing
 
         func failures() async throws -> [String] {
             try await events(of: mac).compactMap {
-                if case .macOSUpdateNotSaved(MacOSVersion("27.2"), let reason) = $0 { reason } else { nil }
+                if case .macOSUpdateNotSaved(MacOSVersion("27.2"), let reason) = $0 { reason.description } else { nil }
             }
         }
         await advance(120, updates)
@@ -365,7 +365,7 @@ import Testing
             try await updates.update(machine: "mac", label: nil, install: true)
         } throws: { error in
             guard case .macOSUpdate("mac", .notSaved(let reason)) = error as? ServiceError else { return false }
-            return reason.contains("the volume is full")
+            return reason.description.contains("the volume is full")
         }
         #expect(installs().isEmpty)
         #expect(listings() == 1)

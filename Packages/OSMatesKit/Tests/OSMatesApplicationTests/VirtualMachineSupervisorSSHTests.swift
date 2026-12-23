@@ -143,7 +143,9 @@ extension VirtualMachineSupervisorTests {
         let supervisor = makeSupervisor()
         _ = try await createMachine(in: supervisor)
 
-        await #expect(throws: ServiceError.sshUnavailable("dev is not running; ssh reaches it once it is started.")) {
+        let refusal = ServiceError.sshUnavailable(.ssh(.notRunning("dev")))
+        #expect(refusal.description == "dev is not running; ssh reaches it once it is started.")
+        await #expect(throws: refusal) {
             _ = try await supervisor.sshEndpoint(of: "dev", user: nil, renewHostKey: false)
         }
         #expect(control.guest.commands.isEmpty)
@@ -164,13 +166,13 @@ extension VirtualMachineSupervisorTests {
         let supervisor = makeSupervisor()
         let machine = try await sshMachine(supervisor)
         let hold = PauseReason.volumeLow(path: "/Volumes/Low/disk.img", resumesAt: 6 << 30)
-        try await supervisor.report(.paused, detail: hold.description, pauseReason: hold, for: machine.id)
+        try await supervisor.report(.paused, detail: .hold(hold), pauseReason: hold, for: machine.id)
 
         do {
             _ = try await supervisor.guest(.clipboardState, in: machine.id)
             Issue.record("the clipboard was read")
         } catch let error as ServiceError {
-            #expect(error == .machinePaused(machine.name, hold.description, reason: hold))
+            #expect(error == .machinePaused(machine.name, .hold(hold), reason: hold))
             #expect(error.explanation.kind == .temporary)
             #expect(error.explanation.suggestion?.contains("continues by itself once the volume has room") == true)
         }
@@ -181,7 +183,7 @@ extension VirtualMachineSupervisorTests {
         let supervisor = makeSupervisor(sshAddressWait: .seconds(30))
         let machine = try await sshMachine(supervisor)
         let hold = PauseReason.volumeLow(path: "/Volumes/Low/disk.img", resumesAt: 6 << 30)
-        let paused = ServiceError.machinePaused(machine.name, hold.description)
+        let paused = ServiceError.machinePaused(machine.name, .hold(hold))
         control.agentWaitRefusal = paused
 
         let asked = ContinuousClock.now
@@ -226,7 +228,7 @@ extension VirtualMachineSupervisorTests {
             _ = try await supervisor.sshEndpoint(of: spec.name, user: nil, renewHostKey: false)
         } throws: { error in
             guard case ServiceError.sshUnavailable(let reason) = error else { return false }
-            return reason.contains("spec file")
+            return reason.description.contains("spec file")
         }
         await #expect(throws: ServiceError.noSuchMachine("nothing")) {
             _ = try await supervisor.sshEndpoint(of: "nothing", user: nil, renewHostKey: false)
@@ -291,7 +293,7 @@ extension VirtualMachineSupervisorTests {
             _ = try await supervisor.sshEndpoint(of: "dev", user: nil, renewHostKey: false)
         } throws: { error in
             guard case ServiceError.sshUnavailable(let reason) = error else { return false }
-            return reason.contains("guest agent")
+            return reason.description.contains("guest agent")
         }
     }
 }

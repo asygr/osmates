@@ -169,7 +169,7 @@ import Testing
         let second = try await world.supervisor.checkIn(machine.id, worker: 8, control: FakeMachineControl())
         #expect(second.spec.savedState == nil)
         try await world.supervisor.report(.running, detail: nil, for: machine.id)
-        let detail = try #require(try await world.supervisor.info(of: "dev").status.detail)
+        let detail = try #require(try await world.supervisor.info(of: "dev").status.detail?.description)
         #expect(detail.contains("saved by OSMates 0.1.0 for the update, does not load in OSMates 0.2.0"))
         #expect(detail.contains("invalid argument") && detail.contains("started from its disk"))
         let events = try await world.supervisor.events(after: nil, of: "dev", waiting: .zero).map(\.kind)
@@ -187,7 +187,7 @@ import Testing
 
         #expect(assignment.spec.savedState == nil)
         #expect(await world.store.discardedSuspensions == [machine.id])
-        let detail = try #require(try await world.supervisor.info(of: "dev").status.detail)
+        let detail = try #require(try await world.supervisor.info(of: "dev").status.detail?.description)
         #expect(detail.contains("cannot be read by OSMates 0.2.0") && detail.contains("keyNotFound(withoutNetwork)"))
         #expect(await world.store.afterUpdates[machine.id] == nil)
     }
@@ -452,7 +452,8 @@ import Testing
 
     // A Windows import is told of the agent's disc, a Linux one of the command that installs it.
     @Test(arguments: [
-        (GuestOperatingSystem.windows, AgentDisc.windowsNeverAnsweredHint), (.linux, AgentDisc.linuxInstallCommand),
+        (GuestOperatingSystem.windows, AgentDisc.neverAnsweredHint(for: .windows)),
+        (.linux, AgentDisc.linuxInstallCommand),
     ])
     func anImportWhoseAgentNeverAnsweredIsToldHowToInstallIt(_ system: GuestOperatingSystem, hint: String)
         async throws
@@ -539,7 +540,7 @@ import Testing
 
         let error = await world.supervisor.agentWaitEnded(machine.id, .guestAgentUnavailable("Nothing answered."))
         #expect(error == .guestAgentNeverAnswered(machine: "mac", system: .macOS, imported: true))
-        #expect(error.description.hasSuffix(AgentDisc.macOSNeverAnsweredHint))
+        #expect(error.description.hasSuffix(AgentDisc.neverAnsweredHint(for: .macOS)))
     }
 
     // A clone takes no import record and no disc, and one made before the first sign-in fills its account as the

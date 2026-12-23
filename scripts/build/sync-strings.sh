@@ -14,30 +14,35 @@ INTERMEDIATES="$1/Build/Intermediates.noindex"
 CONFIGURATION="${2:-Debug}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 
-# A target's catalogs, its project's build folder and the target. Xcode builds a package's target in <target>-t.build.
+# A target's catalogs, then the targets whose strings they hold, each in its project's build folder. Xcode builds a
+# package's target in <target>-t.build. OSMatesDomain's sentences are translated in OSMatesInterface's catalog (ADR-0275).
 # The App Intents metadata's strings name their table: parameter summaries go to Localizable, phrases to AppShortcuts.
 CATALOGS=(
-    "OSMates/Localizable.xcstrings OSMates/AppShortcuts.xcstrings" "OSMates.build" OSMates
-    "OSMatesWorker/Localizable.xcstrings" "OSMates.build" OSMatesWorker
-    "OSMatesAppLauncher/Localizable.xcstrings" "OSMates.build" OSMatesAppLauncher
-    "Packages/OSMatesKit/Sources/OSMatesInterface/Resources/Localizable.xcstrings" "OSMatesKit.build" OSMatesInterface
+    "OSMates/Localizable.xcstrings OSMates/AppShortcuts.xcstrings" "OSMates.build/OSMates"
+    "OSMatesWorker/Localizable.xcstrings" "OSMates.build/OSMatesWorker"
+    "OSMatesAppLauncher/Localizable.xcstrings" "OSMates.build/OSMatesAppLauncher"
+    "Packages/OSMatesKit/Sources/OSMatesInterface/Resources/Localizable.xcstrings"
+    "OSMatesKit.build/OSMatesInterface OSMatesCore.build/OSMatesDomain"
 )
 
-for ((i = 0; i < ${#CATALOGS[@]}; i += 3)); do
+for ((i = 0; i < ${#CATALOGS[@]}; i += 2)); do
     catalogs=()
     for catalog in ${CATALOGS[i]}; do
         catalogs+=("$ROOT/$catalog")
     done
-    builds="$INTERMEDIATES/${CATALOGS[i + 1]}/$CONFIGURATION"
-    target="${CATALOGS[i + 2]}"
     arguments=()
-    while IFS= read -r -d '' file; do
-        arguments+=(--stringsdata "$file")
-    done < <(find "$builds/$target.build" "$builds/$target-t.build" -path '*/Objects-normal/*' -name '*.stringsdata' \
-        -print0 2>/dev/null)
-    if [[ ${#arguments[@]} -eq 0 ]]; then
-        echo "error: no strings extracted for $target in $builds; build $CONFIGURATION first" >&2
-        exit 1
-    fi
+    for source in ${CATALOGS[i + 1]}; do
+        target="${source#*/}"
+        builds="$INTERMEDIATES/${source%%/*}/$CONFIGURATION"
+        found=${#arguments[@]}
+        while IFS= read -r -d '' file; do
+            arguments+=(--stringsdata "$file")
+        done < <(find "$builds/$target.build" "$builds/$target-t.build" -path '*/Objects-normal/*' \
+            -name '*.stringsdata' -print0 2>/dev/null)
+        if [[ ${#arguments[@]} -eq $found ]]; then
+            echo "error: no strings extracted for $target in $builds; build $CONFIGURATION first" >&2
+            exit 1
+        fi
+    done
     xcrun xcstringstool sync "${catalogs[@]}" "${arguments[@]}"
 done

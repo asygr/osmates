@@ -30,33 +30,23 @@ public enum GuestReadinessCheck {
         check: NetworkCheck, route: (IPv4Address) -> HostRoute?
     ) -> GuestNetwork {
         guard hasAddress(addresses) else { return .noAddress }
-        guard let internet else { return .isolated(reason: "the Mac is not connected to a network") }
+        guard let internet else { return .isolated(reason: .guestNetwork(.macOffline)) }
         if !targets.isEmpty, check.probes.allSatisfy({ $0.outcome == .timedOut || $0.outcome == .unreachable }) {
-            let names = targets.map(\.description).joined(separator: ", ")
             return .isolated(
-                reason: "the guest reached none of the Mac's name servers (\(names)) on the Mac's way to the "
-                    + "internet, through \(internet)")
+                reason: .guestNetwork(.macNameServersUnreachable(targets.map(\.description), through: internet)))
         }
         if !check.lookups.contains(where: { $0.outcome == .answered }) {
-            guard !check.lookups.isEmpty else { return .noDNS(reason: "the guest has no name server") }
-            let outcomes = check.lookups.map { lookup in
-                switch lookup.outcome {
-                case .answered: "\(lookup.server) answered"
-                case .failed: "\(lookup.server) failed" + (lookup.rcode.map { " (response code \($0))" } ?? "")
-                case .timedOut: "\(lookup.server) did not answer"
-                case .unreachable: "\(lookup.server) was unreachable"
-                }
-            }
-            return .noDNS(reason: "none of the guest's name servers answered: " + outcomes.joined(separator: ", "))
+            return .noDNS(
+                reason: .guestNetwork(check.lookups.isEmpty ? .noNameServer : .nameServersSilent(check.lookups)))
         }
         guard targets.isEmpty else { return .connected }
         if internet.isTunnel {
             return .tunnelUnchecked(interface: internet.interface)
         }
         guard let behind = servers.lazy.compactMap(route).first else {
-            return .unchecked(reason: "the Mac has no name server")
+            return .unchecked(reason: .guestNetwork(.macHasNoNameServer))
         }
-        return .unchecked(reason: "the Mac's name servers are behind \(behind)")
+        return .unchecked(reason: .guestNetwork(.macNameServersBehind(behind)))
     }
 
     // `sentAt` and `receivedAt` bracket the request that read `guestTime`; half its round trip is how uncertain the

@@ -1,3 +1,5 @@
+import OSMatesDomain
+
 // A virtio GPU's display event and the changes it announces, for both of the engine's GPUs (VIRTIO 1.3, 5.7.4;
 // ADR-0044). One event announces every scanout's new size and every port's connection. A size is acknowledged once the
 // driver read the event after the change, cleared it, and had GET_DISPLAY_INFO answer with the size; the clear and the
@@ -16,8 +18,8 @@ struct DisplayChanges {
         case announced
         case acknowledged
         // The driver takes the size when it starts next.
-        case pending(String)
-        case failed(String)
+        case pending(FailureReason)
+        case failed(FailureReason)
     }
 
     private struct Change {
@@ -60,9 +62,9 @@ struct DisplayChanges {
         events |= Self.displayEvent
         let state: State =
             if !isDriverReady {
-                .pending("the display driver has not started")
+                .pending(.display(.driverNotStarted))
             } else if !takesChanges {
-                .pending("the display driver does not use MSI-X")
+                .pending(.display(.driverWithoutMSIX))
             } else {
                 .announced
             }
@@ -71,7 +73,7 @@ struct DisplayChanges {
         return (count, state)
     }
 
-    mutating func refuse(_ reason: String) -> (number: Int, state: State) {
+    mutating func refuse(_ reason: FailureReason) -> (number: Int, state: State) {
         count += 1
         return (count, .failed(reason))
     }
@@ -137,7 +139,7 @@ struct DisplayChanges {
         isNotified = false
         isReadSinceClear = false
         for index in changes.indices where changes[index]?.state == .announced {
-            changes[index]?.state = .pending("the driver reset the device")
+            changes[index]?.state = .pending(.display(.driverReset))
         }
     }
 

@@ -215,8 +215,8 @@ public enum PairingProgress: Codable, Hashable, Sendable {
     // The host said it paired with this Mac as `as`; the person confirms it here.
     case hostPaired(host: String, as: String)
     case kept(RemoteMac)
-    // This Mac's own words for why it ended.
-    case failed(String)
+    // Why it ended on this Mac.
+    case failed(RemoteFailure)
     // The host refused, or speaks another version: a ServiceError's code, which the app and the command line explain.
     case refused(DeviceRefusal)
     // App to helper.

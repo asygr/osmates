@@ -4,9 +4,9 @@ import OSMatesDomain
 extension VirtualMachineSupervisor {
     // As the machine's worker reports: the one that checked in, else the first one FakeWorkerLauncher launches.
     public func report(
-        _ state: VirtualMachineState, detail: String?, pauseReason: PauseReason? = nil,
+        _ state: VirtualMachineState, detail: FailureReason?, pauseReason: PauseReason? = nil,
         shutdownWait: ShutdownWait? = nil, startFailure: StartFailure? = nil, endsWorker: Bool = false,
-        restoreFailure: String? = nil, for id: VirtualMachineID
+        restoreFailure: FailureReason? = nil, for id: VirtualMachineID
     ) async throws {
         try await report(
             WorkerReport(

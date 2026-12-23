@@ -271,7 +271,7 @@ extension PortForward.Key: CustomStringConvertible {
     }
 }
 
-public enum PortForwardError: Error, Equatable, Sendable {
+public enum PortForwardError: Error, Codable, Hashable, Sendable {
     case privilegedPort(UInt16)
     case invalidPort(String)
     case notAGuestAddress(String)
@@ -284,32 +284,41 @@ public enum PortForwardError: Error, Equatable, Sendable {
     case forwardedByAnother(PortForward.Key, machine: String)
 }
 
-extension PortForwardError: CustomStringConvertible {
-    public var description: String {
+extension PortForwardError: Worded {
+    public func description(in words: Wording) -> String {
         switch self {
         case .privilegedPort(let port):
-            "Mac port \(port) is below 1024: macOS lets only root bind ports below 1024 to 127.0.0.1 and ::1, and "
-                + "OSMates listens on no other address. Use 1024 or above, such as \(UInt32(port) + 8000):\(port)."
+            words(
+                """
+                Mac port \(port) is below 1024: macOS lets only root bind ports below 1024 to 127.0.0.1 and ::1, \
+                and OSMates listens on no other address. Use 1024 or above, such as \(UInt32(port) + 8000):\(port).
+                """)
         case .invalidPort(let text):
-            "\(text) is not a port: use 1 to 65535, and 1024 or above on the Mac."
+            words("\(text) is not a port: use 1 to 65535, and 1024 or above on the Mac.")
         case .notAGuestAddress(let text):
-            "A forward reaches the guest itself: localhost, 127.0.0.0/8, [::1], or an address the guest has. \(text) "
-                + "is not one."
+            words(
+                """
+                A forward reaches the guest itself: localhost, 127.0.0.0/8, [::1], or an address the guest has. \
+                \(text) is not one.
+                """)
         case .duplicate(let key):
-            "\(key.spoken) is forwarded twice."
+            words("\(key.spoken) is forwarded twice.")
         case .namedTwice(let key):
-            "\(key.spoken) is named twice in one change."
+            words("\(key.spoken) is named twice in one change.")
         case .tooMany:
-            "A machine has \(PortForward.maximumPerMachine) forwards at most."
+            words("A machine has \(PortForward.maximumPerMachine) forwards at most.")
         case .malformed(let text):
-            "\"\(text)\" is not a forward: use <mac-port>[:[<guest-address>:]<guest-port>][/tcp|/udp], such as "
-                + "8080:80, 15353:53/udp or 9000:[::1]:9000."
+            words(
+                """
+                "\(text)" is not a forward: use <mac-port>[:[<guest-address>:]<guest-port>][/tcp|/udp], such as \
+                8080:80, 15353:53/udp or 9000:[::1]:9000.
+                """)
         case .malformedKey(let text):
-            "\"\(text)\" is not a forwarded Mac port: use <mac-port>[/tcp|/udp], such as 8080 or 15353/udp."
+            words("\"\(text)\" is not a forwarded Mac port: use <mac-port>[/tcp|/udp], such as 8080 or 15353/udp.")
         case .noSuchForward(let key, let machine):
-            "\(machine) has no forward of \(key.spoken)."
+            words("\(machine) has no forward of \(key.spoken).")
         case .forwardedByAnother(let key, let machine):
-            "\(key.spoken) already forwards to \(machine)."
+            words("\(key.spoken) already forwards to \(machine).")
         }
     }
 }
@@ -317,7 +326,7 @@ extension PortForwardError: CustomStringConvertible {
 public struct ForwardStatus: Codable, Hashable, Sendable {
     public enum State: Codable, Hashable, Sendable {
         case listening
-        case unavailable(String)
+        case unavailable(FailureReason)
         case stopped
     }
 
@@ -332,6 +341,36 @@ public struct ForwardStatus: Codable, Hashable, Sendable {
         self.state = state
         self.connections = connections
         self.dropped = dropped
+    }
+}
+
+// Why the worker does not listen on a forward's Mac port now.
+public enum ForwardProblem: Error, Codable, Hashable, Sendable {
+    case notBoundYet
+    // `address` is as people write it: 127.0.0.1:8080 or [::1]:8080.
+    case inUse(address: String, PortForward.Key)
+    case privileged(address: String, PortForward.Key)
+    case notBound(address: String, PortForward.Key, reason: String)
+    case stoppedListening(address: String, PortForward.Key)
+}
+
+extension ForwardProblem: Worded {
+    public func description(in words: Wording) -> String {
+        switch self {
+        case .notBoundYet: return words("not bound yet")
+        case .inUse(let address, let key):
+            let command = "lsof -nP -i\(key.transport.rawValue.uppercased()):\(key.hostPort)"
+            return words("\(address) (\(key.transport.rawValue)) is in use on the Mac; \(command) shows by what")
+        case .privileged(let address, let key):
+            return words(
+                """
+                \(address) (\(key.transport.rawValue)) cannot be bound: macOS lets only root bind ports below 1024
+                """)
+        case .notBound(let address, let key, let reason):
+            return words("\(address) (\(key.transport.rawValue)) cannot be bound: \(reason)")
+        case .stoppedListening(let address, let key):
+            return words("\(address) (\(key.transport.rawValue)) cannot be bound: the socket stopped listening")
+        }
     }
 }
 
@@ -354,7 +393,7 @@ extension ForwardStatus.State {
         let coded = try CaseDecoder<EncodedCase>(decoder)
         switch coded.name {
         case .listening: self = .listening
-        case .unavailable: self = .unavailable(try coded.value("reason"))
+        case .unavailable: self = .unavailable(try coded.reason("reason"))
         case .stopped: self = .stopped
         }
     }
@@ -364,7 +403,7 @@ extension ForwardStatus.State {
         case .listening, .stopped: try CaseEncoder.name(encodedCase, to: encoder)
         case .unavailable(let reason):
             var values = CaseEncoder.values(encodedCase, to: encoder)
-            try values.encode(reason, "reason")
+            try values.encode(reason: reason, "reason")
         }
     }
 }

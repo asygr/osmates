@@ -340,7 +340,7 @@ import Testing
         #expect(try await leftOut("late").isEmpty)
         let failed = try await leftOut("failing")
         #expect(failed.count == 1)
-        #expect(failed.first?.description == "failing is failed after two starts at login: the guest did not boot.")
+        #expect(failed.first?.description == "failing failed after two starts at login: the guest did not boot.")
         let notRestored = try #require(try await world.supervisor.info(of: "suspended").status.lastFailure)
         #expect(try await leftOut("suspended") == [notRestored])
     }

@@ -56,7 +56,7 @@ struct NetworkAccessChoiceSection: View {
                             set: { creator.setPreset(preset, on: $0) })
                     ) {
                         Text(verbatim: MachineSettingsWords.preset(preset))
-                        Text(verbatim: preset.summary)
+                        Text(verbatim: preset.summary(in: .app))
                     }
                     .accessibilityIdentifier("creator.egress.preset.\(preset.rawValue)")
                 }

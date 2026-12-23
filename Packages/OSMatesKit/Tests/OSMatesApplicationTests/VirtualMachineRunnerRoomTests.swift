@@ -136,7 +136,7 @@ extension VirtualMachineRunnerTests {
         let (runner, machine, run, _) = try await machinePausedForRoom()
         machine.refuseShutdownLifts()
 
-        let paused = ServiceError.machinePaused(spec.name, Self.volumeLow.description, reason: Self.volumeLow)
+        let paused = ServiceError.machinePaused(spec.name, .hold(Self.volumeLow), reason: Self.volumeLow)
         await #expect(throws: paused) {
             try await runner.requestShutDown()
         }
@@ -148,7 +148,7 @@ extension VirtualMachineRunnerTests {
     @Test func refusesThePersonsResumeWhilePausedForRoom() async throws {
         let (runner, machine, run, _) = try await machinePausedForRoom()
 
-        await #expect(throws: ServiceError.notPausedByPerson(spec.name, Self.volumeLow.description)) {
+        await #expect(throws: ServiceError.notPausedByPerson(spec.name, Self.volumeLow)) {
             try await runner.resume()
         }
         #expect(machine.pauses.isEmpty)
@@ -159,7 +159,7 @@ extension VirtualMachineRunnerTests {
     // Also a wait that began before the hold (ADR-0073 point 2).
     @Test func refusesAWaitForTheAgentWhilePausedForRoom() async throws {
         let (runner, machine, run, coordinator) = try await runningMachine { $0.isReachable = false }
-        let paused = ServiceError.machinePaused(spec.name, Self.volumeLow.description, reason: Self.volumeLow)
+        let paused = ServiceError.machinePaused(spec.name, .hold(Self.volumeLow), reason: Self.volumeLow)
         #expect(paused.description.contains("is nearly full; the machine continues once it has"))
         let waiting = Task { try await runner.waitForAgent(upTo: .seconds(20)) }
         try await Task.sleep(for: .milliseconds(100))
@@ -192,7 +192,7 @@ extension VirtualMachineRunnerTests {
         }
         machine.emit(.paused(Self.volumeLow))
         try await eventually { coordinator.reports.last == Self.pausedForRoom }
-        let paused = ServiceError.machinePaused(spec.name, Self.volumeLow.description, reason: Self.volumeLow)
+        let paused = ServiceError.machinePaused(spec.name, .hold(Self.volumeLow), reason: Self.volumeLow)
 
         await #expect(throws: paused) {
             try await runner.guest(.startProcess(request, id: GuestProcessID.makeProcess(), again: false))
@@ -204,7 +204,7 @@ extension VirtualMachineRunnerTests {
             try await runner.guest(.startProcess(request, id: sent, again: true))
         } throws: { error in
             guard case .guestAgentSilent(let silence) = error as? ServiceError else { return false }
-            return silence.held == Self.volumeLow.description
+            return silence.held == .paused(Self.volumeLow)
         }
         machine.emit(.resumed)
         try await eventually { coordinator.reportedStates.last == .running }
@@ -223,13 +223,13 @@ extension VirtualMachineRunnerTests {
 
         let held = try await runner.waitForAgent(upTo: .milliseconds(300))
         #expect(held.agent == nil)
-        #expect(held.silence.held == PauseReason.person.description)
+        #expect(held.silence.held == .paused(.person))
         await #expect {
             try await runner.guest(
                 .startProcess(GuestProcessRequest(["true"]), id: GuestProcessID.makeProcess(), again: true))
         } throws: { error in
             guard case .guestAgentSilent(let silence) = error as? ServiceError else { return false }
-            return silence.held == PauseReason.person.description
+            return silence.held == .paused(.person)
         }
         try await runner.resume()
         #expect(try await runner.waitForAgent(upTo: .seconds(1)).agent == FakeGuestAgent.identity())
@@ -247,13 +247,13 @@ extension VirtualMachineRunnerTests {
 
         let held = try await runner.waitForAgent(upTo: .milliseconds(300))
         #expect(held.agent == nil)
-        #expect(held.silence.held == VirtualMachineRunner.takingSnapshot)
+        #expect(held.silence.held == .takingSnapshot)
         await #expect {
             try await runner.guest(
                 .startProcess(GuestProcessRequest(["true"]), id: GuestProcessID.makeProcess(), again: true))
         } throws: { error in
             guard case .guestAgentSilent(let silence) = error as? ServiceError else { return false }
-            return silence.held == VirtualMachineRunner.takingSnapshot
+            return silence.held == .takingSnapshot
         }
         machine.releaseSnapshots()
         _ = try await snapshot.value
@@ -266,7 +266,7 @@ extension VirtualMachineRunnerTests {
     @Test func refusesSnapshotsWhilePausedForRoom() async throws {
         let (runner, machine, run, _) = try await machinePausedForRoom()
 
-        let paused = ServiceError.machinePaused(spec.name, Self.volumeLow.description, reason: Self.volumeLow)
+        let paused = ServiceError.machinePaused(spec.name, .hold(Self.volumeLow), reason: Self.volumeLow)
         await #expect(throws: paused) {
             try await runner.snapshot(into: URL(filePath: "/tmp/snapshot"), includingMemory: false).isWhole
         }

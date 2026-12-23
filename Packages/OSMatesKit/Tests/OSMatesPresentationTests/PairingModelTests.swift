@@ -82,7 +82,7 @@ import Testing
             Issue.record("no failure")
             return
         }
-        #expect(reason.contains("studio.local didn't answer"))
+        #expect(reason.description.contains("studio.local didn't answer"))
     }
 
     // A host on another version of the device protocol: the sheet says which Mac to update.
@@ -96,7 +96,7 @@ import Testing
                     DeviceRefusal(code: "deviceProtocolMismatch", message: "studio.local", version: 2))))
         try await eventually(timeout: .seconds(10)) { if case .failed? = model.joining { true } else { false } }
         guard case .failed(let reason)? = model.joining else { return }
-        #expect(reason.contains("Update OSMates on studio.local"))
+        #expect(reason.description.contains("Update OSMates on studio.local"))
     }
 
     // A close while osmatesd opens the window waits for it, closes it, and shows nothing of it.
@@ -323,6 +323,6 @@ import Testing
             Issue.record("no failure: \(String(describing: model.joining))")
             return
         }
-        #expect(reason.contains("studio.local didn't answer"))
+        #expect(reason.description.contains("studio.local didn't answer"))
     }
 }

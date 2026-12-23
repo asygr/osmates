@@ -41,7 +41,7 @@ extension VirtualMachineRunnerDisplayTests {
                 try await runner.perform([click], by: .agent, origin: .agent, frame: nil)
                 Issue.record("\(system): the point was not refused")
             } catch ServiceError.invalidInput(let reason) {
-                #expect(reason == expected)
+                #expect(reason.description == expected)
             }
             engine.machines.last?.finish(with: .stopped)
             await run.value
@@ -65,7 +65,7 @@ extension VirtualMachineRunnerDisplayTests {
                     Issue.record("call \(call) failed otherwise: \(error)")
                     continue
                 }
-                #expect(reason.hasPrefix("The machine has one display, display 0"))
+                #expect(reason.description.hasPrefix("The machine has one display, display 0"))
             }
         }
         #expect(try await runner.displayState(display: 0).width == 1920)
@@ -189,7 +189,7 @@ extension VirtualMachineRunnerDisplayTests {
             try await runner.connectFullScreenDisplays([1])
             Issue.record("the ports were taken")
         } catch ServiceError.invalidInput(let reason) {
-            #expect(reason == "Windows' display driver draws one display.")
+            #expect(reason.description == "Windows' display driver draws one display.")
         }
         try await stop(run)
     }

@@ -169,7 +169,7 @@ import Testing
         await run.value
     }
 
-    static let unsupported = "Apple Virtualization cannot save this machine's configuration"
+    static let unsupported: FailureReason = "Apple Virtualization cannot save this machine's configuration"
 
     @Test func refusesToSuspendWhenSavingIsUnsupported() async throws {
         engine.memorySaving = .unsupported(Self.unsupported)
@@ -179,7 +179,7 @@ import Testing
             _ = try await runner.suspend(keepingWindow: true)
             Issue.record("a machine whose memory cannot be saved suspended")
         } catch ServiceError.cannotSuspend(_, let reason) {
-            #expect(reason == Self.unsupported)
+            #expect(reason == .suspend(.unsupported(Self.unsupported)))
         }
         #expect(machine.suspends.isEmpty && coordinator.reportedStates == [.running])
         machine.finish(with: .stopped)
@@ -206,7 +206,7 @@ import Testing
             _ = try await runner.suspend(keepingWindow: true)
             Issue.record("a machine without a place suspended")
         } catch ServiceError.cannotSuspend(_, let reason) {
-            #expect(reason.contains("no place"))
+            #expect(reason.description.contains("no place"))
         }
         #expect(machine.suspends.isEmpty)
         machine.finish(with: .stopped)
@@ -376,7 +376,7 @@ import Testing
 
         #expect(engine.machines.isEmpty)
         #expect(coordinator.reportedStates == [.suspended])
-        #expect(coordinator.workerReports.last?.restoreFailure?.contains("has no key networkPath") == true)
+        #expect(coordinator.workerReports.last?.restoreFailure?.description.contains("has no key networkPath") == true)
         #expect(suspensions.discards.isEmpty)
     }
 
@@ -406,7 +406,7 @@ import Testing
 
         #expect(coordinator.reportedStates == [.suspended])
         #expect(
-            coordinator.workerReports.last?.restoreFailure?.contains("the processor differs") == true,
+            coordinator.workerReports.last?.restoreFailure?.description.contains("the processor differs") == true,
             "osmatesd boots the disk only when the update saved it")
         #expect(coordinator.workerReports.last?.suspension == suspension)
         #expect(coordinator.reports.last?.detail?.contains("the processor differs") == true)
@@ -422,7 +422,9 @@ import Testing
 
         #expect(engine.machines.isEmpty)
         #expect(
-            coordinator.reports == [.init(state: .suspended, detail: VirtualMachineRunner.suspendedRefusal("win"))],
+            coordinator.reports == [
+                .init(state: .suspended, detail: MachineEnd.suspendedNoColdStart("win").description)
+            ],
             "it stays suspended, so that a stop can discard it")
         #expect(coordinator.workerReports.last?.suspension == suspension)
     }
@@ -437,8 +439,12 @@ import Testing
         #expect(engine.machines.isEmpty)
         let report = try #require(coordinator.reports.last)
         #expect(report.state == .suspended && coordinator.reports.count == 1)
-        #expect(report.detail?.contains("has no key withoutNetwork") == true, "\(report.detail ?? "")")
-        #expect(report.detail?.contains("Start it from its disk") == true, "\(report.detail ?? "")")
+        #expect(
+            report.detail?.description.contains("has no key withoutNetwork") == true,
+            "\(report.detail?.description ?? "")")
+        #expect(
+            report.detail?.description.contains("Start it from its disk") == true, "\(report.detail?.description ?? "")"
+        )
     }
 
     // ADR-0064 point 15: the staged folder goes, and the machine ends as the forced stop left it.
@@ -453,7 +459,7 @@ import Testing
         await #expect(throws: ServiceError.self) { try await suspend.value }
         await run.value
 
-        #expect(coordinator.reports.last == .init(state: .stopped, detail: VirtualMachineRunner.poweredOff))
+        #expect(coordinator.reports.last == .init(state: .stopped, detail: MachineEnd.turnedOff.description))
         #expect(!coordinator.reportedStates.drop { $0 != .stopping }.contains(.running), "it does not run on")
         #expect(suspensions.staged.isEmpty && suspensions.suspensions.isEmpty)
         #expect(await runner.stopEndsWorker, "the failed suspend leaves the forced stop's end of the worker")
@@ -535,7 +541,7 @@ import Testing
             _ = try await runner.suspend(keepingWindow: false)
             Issue.record("a guest without its USB driver suspended")
         } catch ServiceError.cannotSuspend(_, let reason) {
-            #expect(reason == "\(SavedMemoryRefusal.controllersWithoutDriver(["0000:00:0b.0"]))")
+            #expect(reason.description == "\(SavedMemoryRefusal.controllersWithoutDriver(["0000:00:0b.0"]))")
         }
 
         #expect(machine.suspends.isEmpty && suspensions.suspensions.isEmpty && suspensions.staged.isEmpty)
@@ -635,11 +641,11 @@ import Testing
         try await eventually { await runner.machine != nil }
         engine.holdsStarts = false
         let machine = try #require(engine.machines.last)
-        machine.setMemorySaving(.unsupported(AcceleratedGraphics.memoryNotSaved))
+        machine.setMemorySaving(.unsupported(.savedMemory(.linuxGPU)))
         machine.releaseStart()
         try await eventually { coordinator.reportedStates == [.running] }
 
-        #expect(await runner.suspendRefusal() == .unsupported(AcceleratedGraphics.memoryNotSaved))
+        #expect(await runner.suspendRefusal() == .unsupported(.savedMemory(.linuxGPU)))
         #expect(Self.suspendable(coordinator).last != true)
         machine.finish(with: .stopped)
         await run.value
@@ -681,7 +687,7 @@ import Testing
             try await runner.quit(.suspend)
             Issue.record("a machine without a place suspended")
         } catch ServiceError.cannotSuspend(_, let reason) {
-            #expect(reason == SuspendRefusal.noPlace.description)
+            #expect(reason.description == SuspendRefusal.noPlace.description)
         }
 
         #expect(machine.suspends.isEmpty && machine.stopRequests == 0)
@@ -730,7 +736,7 @@ import Testing
         #expect(SuspendRefusal.notRunning.description == "it is not running")
         #expect(
             SuspendRefusal.held(full).description == "it is paused: the volume holding /Volumes/Full/disk.img is full")
-        #expect(SuspendRefusal.unsupported(Self.unsupported).description == Self.unsupported)
+        #expect(SuspendRefusal.unsupported(Self.unsupported).description == Self.unsupported.description)
         #expect(SuspendRefusal.shuttingDown.description == "it is shutting down")
         #expect(
             SuspendRefusal.memoryRefused(.notToldByAgent).description == "\(SavedMemoryRefusal.notToldByAgent)")

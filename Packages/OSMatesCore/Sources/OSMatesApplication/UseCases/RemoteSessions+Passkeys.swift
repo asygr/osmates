@@ -7,11 +7,11 @@ extension RemoteSessions: RemotePasskeyService, RemotePasskeyHelperService {
 
     public func invitePasskey() async throws -> PasskeyInvite {
         guard try currentSettings().tailnet else {
-            throw ServiceError.remoteUnavailable("the browser at this Mac's tailnet name is off: turn it on first")
+            throw ServiceError.remoteUnavailable(.remote(.browserOffTurnOn))
         }
         guard let site = tailnet.name else {
-            let reason = if case .failed(let problem) = tailnet { problem.reason } else { "it isn't serving yet" }
-            throw ServiceError.remoteUnavailable("the browser at this Mac's tailnet name can't be reached: \(reason)")
+            let problem = if case .failed(let problem) = tailnet { problem } else { nil as TailnetProblem? }
+            throw ServiceError.remoteUnavailable(.remote(.browserUnreachable(problem)))
         }
         let at = now()
         invites = invites.filter { $0.value.expiresAt > at }
@@ -109,7 +109,7 @@ extension RemoteSessions: RemotePasskeyService, RemotePasskeyHelperService {
     // A passkey speaks only while the Tailnet listener is on, and only at the name it was made at.
     func passkey(_ id: RemoteDeviceID) throws -> Passkey {
         guard try currentSettings().tailnet else {
-            throw ServiceError.remoteUnavailable("the browser at this Mac's tailnet name is off")
+            throw ServiceError.remoteUnavailable(.remote(.browserOff))
         }
         guard let passkey = try deviceBook().passkeys.first(where: { $0.id == id }) else {
             throw ServiceError.deviceNotAllowed("its passkey was removed from this Mac")

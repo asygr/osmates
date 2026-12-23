@@ -43,7 +43,7 @@ struct NetworkAccessRows: View {
                             set: { on in Task { await model.setPreset(preset, on: on) } })
                     ) {
                         Text(MachineSettingsItem(preset).title)
-                        Text(verbatim: preset.summary)
+                        Text(verbatim: preset.summary(in: .app))
                     }
                     .accessibilityIdentifier("settings.egress.preset.\(preset.rawValue)")
                     .settingsItem(MachineSettingsItem(preset))

@@ -20,7 +20,7 @@ extension Roaming {
         switch try await readPointer(&context, settling: false) {
         case .missing:
             throw ServiceError.roaming(
-                .storeDamaged(store: context.store, reason: "\(context.name) has no pointer in the store"))
+                .storeDamaged(store: context.store, reason: .noPointer(machine: context.name)))
         case .unverified(_, let reason):
             throw ServiceError.roaming(.objectUnverified(store: context.store, key: context.pointerKey, reason: reason))
         case .rolledBack(let found, _, _):
@@ -76,7 +76,7 @@ extension Roaming {
             await progress(
                 JobProgress(
                     fraction: Double(done + 1) / Double(missing.count),
-                    message: "Prefetching \(host: context.name): \(done + 1) of \(missing.count) chunks"))
+                    .prefetching(machine: context.name, done + 1, of: missing.count)))
         }
     }
 

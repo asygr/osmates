@@ -97,12 +97,12 @@ public final class FUSEServer: @unchecked Sendable {
                 }
                 do throws(ShareProblem) {
                     guard let result = opened[folder.name] else {
-                        throw .cannotOpen(folder.folder.path(percentEncoded: false), "it changed meanwhile")
+                        throw .changedMeanwhile(folder.folder.path(percentEncoded: false))
                     }
                     try add(folder, try result.get())
                     statuses.append(ShareStatus(share: folder))
                 } catch {
-                    statuses.append(ShareStatus(share: folder, problem: error.description))
+                    statuses.append(ShareStatus(share: folder, problem: .servedShare(error)))
                 }
             }
             return statuses
@@ -113,21 +113,21 @@ public final class FUSEServer: @unchecked Sendable {
     // volume, which neither holds nor is inside one of `protected` or `others`, the paths of shares this one goes
     // with (ADR-0082). It opens the folder, so macOS asks the person here for one it guards.
     public static func checkFolder(_ share: SharedFolder, outside protected: [URL], others: [URL]) -> Result<
-        URL, ShareCheckFailure
+        URL, ShareProblem
     > {
         let opened: OpenedFolder
         do throws(ShareProblem) {
             opened = try open(share)
         } catch {
-            return .failure(ShareCheckFailure(description: error.description))
+            return .failure(error)
         }
         close(opened.descriptor)
         let path = share.folder.path(percentEncoded: false)
         if protected.map(volumePath).contains(where: { SharedFolder.overlap(opened.real, $0) }) {
-            return .failure(ShareCheckFailure(description: ShareProblem.protected(path).description))
+            return .failure(.protected(path))
         }
         if others.contains(where: { SharedFolder.overlap(opened.real, $0) }) {
-            return .failure(ShareCheckFailure(description: ShareProblem.overlapping(path).description))
+            return .failure(.overlapping(path))
         }
         return .success(opened.real)
     }
@@ -166,7 +166,7 @@ public final class FUSEServer: @unchecked Sendable {
             } else if others.contains(where: { SharedFolder.overlap(opened.real, $0) }) {
                 .overlapping(folder.folder.path(percentEncoded: false))
             } else if used.count >= Int(UInt8.max) {
-                .cannotOpen(folder.folder.path(percentEncoded: false), "too many shares")
+                .tooManyShares(folder.folder.path(percentEncoded: false))
             } else {
                 nil
             }
@@ -1192,24 +1192,6 @@ public final class FUSEServer: @unchecked Sendable {
 
     static func withName<Result>(_ name: [UInt8], _ body: (UnsafePointer<CChar>) -> Result) -> Result {
         body(name.map { CChar(bitPattern: $0) } + [0])
-    }
-}
-
-public struct ShareCheckFailure: Error, CustomStringConvertible, Sendable {
-    public var description: String
-}
-
-enum ShareProblem: Error, CustomStringConvertible {
-    case cannotOpen(String, String)
-    case protected(String)
-    case overlapping(String)
-
-    var description: String {
-        switch self {
-        case .cannotOpen(let path, let reason): "the worker cannot open \(path): \(reason)"
-        case .protected(let path): "\(path) holds or is inside OSMates' machine library or image cache"
-        case .overlapping(let path): "\(path) is inside another share's folder, or holds it"
-        }
     }
 }
 

@@ -90,7 +90,7 @@ extension VirtualMachineRunnerTests {
         let shares = await runner.shares()
         #expect(shares.first { $0.share.name == "work" }?.guestPath == "/mnt/osmates/work")
         let docs = try #require(shares.first { $0.share.name == "docs" })
-        #expect(docs.guestPath == nil && docs.unmounted?.contains("something in the guest uses") == true)
+        #expect(docs.guestPath == nil && docs.unmounted?.description.contains("something in the guest uses") == true)
         await #expect(throws: ServiceError.self) { _ = try await runner.remountShares() }
 
         machine.guest.shareMountRefusal = nil

@@ -76,7 +76,7 @@ extension MachineLibrary {
                 throw ServiceError.roaming(.parked(machine: machine.name))
             }
             throw ServiceError.invalidInput(
-                "\(machine.name) roams: its TPM's keys come from its store, not from a recovery key or a new TPM.")
+                .machine(.tpmKeysFromStore(machine.name)))
         }
         let bundle = store.bundle(for: machine.id)
         let json = try await storing { try await store.keyProtector(in: bundle) }

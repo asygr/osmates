@@ -3,9 +3,6 @@ import Foundation
 // A machine's display drawn by the app's virgl GPU in place of its engine's 2D one: a Linux machine's once the person
 // turns it on, a Windows machine's unless the person turns it off (ADR-0157, ADR-0193).
 public enum AcceleratedGraphics {
-    // Why a Linux run with the GPU saves no memory, for a suspend's and a snapshot's refusal.
-    public static let memoryNotSaved =
-        "3D acceleration is on, and the GPU's state is not saved; turn 3D acceleration off to save its memory"
     // A Windows run saves its memory once its agent stopped the GPU (ADR-0248); these follow "cannot be saved:" and
     // "because".
     public static let gpuInUse = "the guest's 3D driver still uses the GPU, whose state is not saved"
@@ -29,7 +26,7 @@ extension GuestOperatingSystem {
     }
 }
 
-public enum AcceleratedGraphicsError: Error, Equatable, Sendable, CustomStringConvertible {
+public enum AcceleratedGraphicsError: Error, Codable, Hashable, Sendable, Worded {
     case notOnThisMachine
     // Apple Virtualization's needs macOS 27 on the Mac (ADR-0221).
     case needsMacOS
@@ -40,16 +37,20 @@ public enum AcceleratedGraphicsError: Error, Equatable, Sendable, CustomStringCo
         LinearTextureAlignment.notMatchingWindowsSurfaces(alignments).map(windowsSurfaceRows)
     }
 
-    public var description: String {
+    public func description(in words: Wording) -> String {
         switch self {
         case .notOnThisMachine:
-            "3D acceleration is for Linux and Windows machines with a display."
+            words("3D acceleration is for Linux and Windows machines with a display.")
         case .needsMacOS:
-            HostMacOS.unavailable(.linuxGraphicsOnVirtualization)
+            HostMacOS.unavailable(.linuxGraphicsOnVirtualization, in: words)
         case .windowsSurfaceRows(let alignment):
-            "This Mac's GPU aligns the rows of a linear \(alignment.format) texture to \(alignment.bytes) bytes, and "
-                + "the Windows 3D driver aligns its surfaces' rows to \(LinearTextureAlignment.windowsSurfaceRows), "
-                + "so every Direct3D process that opened one would read it skewed."
+            words(
+                """
+                This Mac's GPU aligns the rows of a linear \(alignment.format) texture to \(alignment.bytes) bytes, \
+                and the Windows 3D driver aligns its surfaces' rows to \
+                \(LinearTextureAlignment.windowsSurfaceRows), so every Direct3D process that opened one would read \
+                it skewed.
+                """)
         }
     }
 }

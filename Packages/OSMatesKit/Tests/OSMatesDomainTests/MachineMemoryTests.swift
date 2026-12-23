@@ -55,7 +55,7 @@ import Testing
     }
 
     static func shown(_ bytes: UInt64) -> String {
-        Int64(bytes).formatted(.byteCount(style: .memory))
+        Int64(bytes).formatted(.byteCount(style: .memory).locale(Locale(identifier: "en_US_POSIX")))
     }
 
     static let engine = MemoryBudget(for: spec(.hypervisor, memory: 6 << 30))

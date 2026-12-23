@@ -19,21 +19,24 @@ public enum ClipboardWords {
     public static let statusHeader = String(localized: "Status", bundle: .module)
     public static let lastCopyHeader = String(localized: "Last Copy", bundle: .module)
 
-    public static func channel(_ channel: ClipboardChannel, locale: Locale = .autoupdatingCurrent) -> String {
+    public static func channel(
+        _ channel: ClipboardChannel, locale: Locale = .autoupdatingCurrent, in words: Wording = .app
+    ) -> String {
         switch channel {
         case .off: String(localized: "Not shared with the Mac", bundle: .module)
         case .connecting: String(localized: "Waiting for the agent in the machine", bundle: .module)
         case .ready(let user): String(localized: "Ready for \(user)", bundle: .module)
         case .waitingForSignIn: String(localized: "Waiting for someone to sign in", bundle: .module)
         case .locked(let user): String(localized: "Waiting for \(user) to unlock the screen", bundle: .module)
-        case .unavailable(let reason): String(localized: "Not available: \(reason)", bundle: .module)
+        case .unavailable(let reason):
+            String(localized: "Not available: \(reason.description(in: words))", bundle: .module)
         case .copying(.toGuest, let fraction?):
             String(localized: "Copying to the machine \(Formats.percent(fraction, locale: locale))", bundle: .module)
         case .copying(.toGuest, nil): String(localized: "Copying to the machine", bundle: .module)
         case .copying(.toMac, let fraction?):
             String(localized: "Copying to the Mac \(Formats.percent(fraction, locale: locale))", bundle: .module)
         case .copying(.toMac, nil): String(localized: "Copying to the Mac", bundle: .module)
-        case .failed(let reason): String(localized: "Failed: \(reason)", bundle: .module)
+        case .failed(let reason): String(localized: "Failed: \(reason.description(in: words))", bundle: .module)
         }
     }
 
@@ -51,9 +54,8 @@ public enum ClipboardWords {
         }
     }
 
-    // The reason is the worker's own words, shown as it gives them.
-    public static func leftOut(_ leftOut: ClipboardLeftOut) -> String {
-        String(localized: "Left out: \(part(leftOut.part)). \(leftOut.reason)", bundle: .module)
+    public static func leftOut(_ leftOut: ClipboardLeftOut, in words: Wording = .app) -> String {
+        String(localized: "Left out: \(part(leftOut.part)). \(leftOut.reason.description(in: words))", bundle: .module)
     }
 
     public static func part(_ part: ClipboardPart) -> String {

@@ -8,7 +8,7 @@ public final class UpdateGate: Sendable {
     private struct State {
         var isOutdated = false
         var isDraining = false
-        var holders: (@Sendable () async -> String)?
+        var holders: (@Sendable () async -> UpdateHolders)?
     }
 
     private let state = Mutex(State())
@@ -19,17 +19,11 @@ public final class UpdateGate: Sendable {
         self.check = check
     }
 
-    // The refusals name what the supervisor and the queue that take this gate run: "debian-13, windows-11 and 1 job".
+    // The refusals name what the supervisor and the queue that take this gate run.
     public func nameHolders(running supervisor: VirtualMachineSupervisor, jobs: JobQueue) {
         state.withLock { state in
             state.holders = {
-                var names = await supervisor.runningNames()
-                let count = await jobs.runningJobs().count
-                if count > 0 {
-                    names.append(count == 1 ? "1 job" : "\(count) jobs")
-                }
-                guard let last = names.popLast() else { return "nothing that holds the update" }
-                return names.isEmpty ? last : "\(names.joined(separator: ", ")) and \(last)"
+                .running(machines: await supervisor.runningNames(), jobs: await jobs.runningJobs().count)
             }
         }
     }
@@ -62,8 +56,8 @@ public final class UpdateGate: Sendable {
 
     public var allowsAutomaticSnapshots: Bool { !isDraining }
 
-    private func holders() async -> String {
-        guard let holders = state.withLock({ $0.holders }) else { return "what it runs" }
+    private func holders() async -> UpdateHolders {
+        guard let holders = state.withLock({ $0.holders }) else { return .unnamed }
         return await holders()
     }
 }

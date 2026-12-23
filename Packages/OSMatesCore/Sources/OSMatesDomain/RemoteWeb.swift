@@ -98,13 +98,15 @@ public enum TailnetProblem: Error, Codable, Hashable, Sendable {
     // A `tailscale` command failed in a way no case above names: the command, how it ended and what it said.
     case commandFailed(String)
 
-    public var reason: String {
+    public var reason: String { reason(in: .english) }
+
+    public func reason(in words: Wording) -> String {
         switch self {
-        case .noTailscale: "Tailscale isn't installed on this Mac"
-        case .notConnected: "this Mac isn't connected to a tailnet"
-        case .httpsOff(let name): "the tailnet doesn't issue HTTPS certificates for \(name)"
-        case .certificate(let said): "Tailscale didn't give a certificate: \(said)"
-        case .cannotListen(let said): "port \(TailnetListener.port) can't be used: \(said)"
+        case .noTailscale: words("Tailscale isn't installed on this Mac")
+        case .notConnected: words("this Mac isn't connected to a tailnet")
+        case .httpsOff(let name): words("the tailnet doesn't issue HTTPS certificates for \(name.description)")
+        case .certificate(let said): words("Tailscale didn't give a certificate: \(said)")
+        case .cannotListen(let said): words("port \(String(TailnetListener.port)) can't be used: \(said)")
         case .commandFailed(let failure): failure
         }
     }

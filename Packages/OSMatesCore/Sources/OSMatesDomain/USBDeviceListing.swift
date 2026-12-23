@@ -33,9 +33,13 @@ public struct USBDeviceListing: Codable, Hashable, Sendable {
     }
 
     // Where the person gives a device to OSMates: no app can ask for one (ADR-0191).
-    public static let accessoriesMenu =
-        "Give OSMates a device in the Virtual Machine Accessories menu, in the menu bar while a machine runs: "
-        + "choose the device there for OSMates, once."
+    static let accessories: String.LocalizationValue =
+        """
+        Give OSMates a device in the Virtual Machine Accessories menu, in the menu bar while a machine runs: \
+        choose the device there for OSMates, once.
+        """
+
+    public static let accessoriesMenu = Wording.english(accessories)
 }
 
 // A device as one machine sees it: whether it is attached here, remembered, and why the machine would not take it.
@@ -87,16 +91,21 @@ public enum USBAvailability: Codable, Hashable, Sendable {
     // This Mac's macOS is older than this version, which USB passthrough needs (ADR-0221).
     case needsMacOS(MacOSVersion)
 
-    public var sentence: String {
+    public var sentence: String { sentence(in: .english) }
+
+    public func sentence(in words: Wording) -> String {
         switch self {
-        case .ready: "It takes the devices given to OSMates."
-        case .notRunning: "It takes devices while it runs: macOS gives them to a running machine."
-        case .notNow(let reason): reason.sentence
-        case .refused(let refusal): "It takes no USB device in this run: \(refusal.reason.clause)."
-        case .unavailable(let reason): "macOS gives OSMates no USB device: \(reason.clause)."
+        case .ready: words("It takes the devices given to OSMates.")
+        case .notRunning: words("It takes devices while it runs: macOS gives them to a running machine.")
+        case .notNow(let reason): reason.sentence(in: words)
+        case .refused(let refusal): words("It takes no USB device in this run: \(refusal.reason(in: words).clause).")
+        case .unavailable(let reason): words("macOS gives OSMates no USB device: \(reason.clause).")
         case .needsMacOS(let minimum):
-            "This Mac doesn't offer \(MacOSFeature.usbPassthrough.spoken ?? ""), which needs macOS "
-                + "\(minimum.shortDescription) or later."
+            words(
+                """
+                This Mac doesn't offer \(MacOSFeature.usbPassthrough.spoken(in: words) ?? ""), which needs macOS \
+                \(minimum.shortDescription) or later.
+                """)
         }
     }
 
@@ -158,13 +167,15 @@ extension USBAvailability: EncodedCases {
 public enum USBNotNow: String, Codable, Hashable, Sendable, CaseIterable {
     case starting, paused, stopping, suspended, creating
 
-    public var sentence: String {
+    public var sentence: String { sentence(in: .english) }
+
+    public func sentence(in words: Wording) -> String {
         switch self {
-        case .starting: "It is starting: wait until it runs."
-        case .paused: "It is paused: resume it first."
-        case .stopping: "It is stopping."
-        case .suspended: "It is suspended: start it to resume it, then attach the device."
-        case .creating: "It is being created."
+        case .starting: words("It is starting: wait until it runs.")
+        case .paused: words("It is paused: resume it first.")
+        case .stopping: words("It is stopping.")
+        case .suspended: words("It is suspended: start it to resume it, then attach the device.")
+        case .creating: words("It is being created.")
         }
     }
 }

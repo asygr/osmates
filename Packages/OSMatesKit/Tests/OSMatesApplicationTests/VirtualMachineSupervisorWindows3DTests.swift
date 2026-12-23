@@ -71,7 +71,7 @@ import Testing
         _ = try await skewing.supervisor.change(.acceleratedGraphics(false), of: "win")
         #expect(try await skewing.library.machine(named: "win").acceleratedGraphics == false)
 
-        let refusal = ServiceError.settingOutOfRange(AcceleratedGraphicsError.windowsSurfaceRows(other).description)
+        let refusal = ServiceError.settingOutOfRange(FailureReason(AcceleratedGraphicsError.windowsSurfaceRows(other)))
         await #expect(throws: refusal) {
             _ = try await skewing.supervisor.change(.acceleratedGraphics(true), of: "win")
         }

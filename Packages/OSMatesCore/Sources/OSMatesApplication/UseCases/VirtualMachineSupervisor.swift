@@ -389,9 +389,14 @@ public actor VirtualMachineSupervisor {
     private var leftDown: [InputCaller: Set<VirtualMachineID>] = [:]
     // Ephemeral machines whose stop takes their workspace's diff first, and why one that stopped is kept (ADR-0082).
     var takingDiffs: [VirtualMachineID: String] = [:]
-    private var keepReasons: [VirtualMachineID: String] = [:]
+    private var keepReasons: [VirtualMachineID: WorkspaceKept] = [:]
     // A push or a diff under way, one at a time per machine, as they share its bundle's workspace folder.
-    private var workspaceWork: [VirtualMachineID: String] = [:]
+    private enum WorkspaceWork: String {
+        case copyIn = "copying in a workspace"
+        case diff = "taking its workspace's diff"
+    }
+
+    private var workspaceWork: [VirtualMachineID: WorkspaceWork] = [:]
     // Runs' throwaway clones whose run ended while the person had them, kept until they give control back, close the
     // window or the lease ends without it shown, or the clone stops; their workers hand them a restart (ADR-0085).
     var keptForThePerson: Set<VirtualMachineID> = []
@@ -778,7 +783,7 @@ public actor VirtualMachineSupervisor {
     func suspendedRefusal(of machine: MachineConfiguration) async -> ServiceError? {
         guard !isActive(machine.id), let held = await library.suspension(of: machine) else { return nil }
         if case .unreadable(let reason) = held {
-            return .suspensionUnreadable(machine.name, reason: reason)
+            return .suspensionUnreadable(machine.name, reason: FailureReason(reason))
         }
         return .machineSuspended(machine.name)
     }
@@ -830,13 +835,12 @@ public actor VirtualMachineSupervisor {
             update(id) { status in
                 if record.poweringOff {
                     status.state = .stopped
-                    status.detail = "Powered off; the worker did not answer and was force-quit."
+                    status.detail = .ended(.workerForceQuit)
                 } else {
                     status.state = .failed
                     status.detail =
                         reported == nil
-                        ? "The worker exited before it checked in."
-                        : "The worker exited without reporting a final state."
+                        ? .ended(.workerExitedBeforeCheckIn) : .ended(.workerExited)
                 }
             }
         }
@@ -915,7 +919,7 @@ public actor VirtualMachineSupervisor {
         if let workspace = machine.workspace {
             guard !deleting.contains(id), takingDiffs[id] == nil, workspaceWork[id] == nil
             else { return }
-            let reason = keepReasons.removeValue(forKey: id) ?? "it stopped without OSMates stopping it"
+            let reason = FailureReason.workspace(keepReasons.removeValue(forKey: id) ?? .stoppedByItself)
             guard workspace.outstanding == nil else { return }
             _ = try? await library.updateWorkspace(workspace.id, of: machine) { $0.outstanding = reason }
             append(.workspaceKept(reason: reason), for: id, name: machine.name)
@@ -942,7 +946,7 @@ public actor VirtualMachineSupervisor {
         defer { deleting.remove(machine.id) }
         if isStopping {
             let stopped = try await forceUnlessStopped(machine.id)
-            guard stopped else { throw ServiceError.controlFailed("\(machine.name) did not stop.") }
+            guard stopped else { throw ServiceError.controlFailed(.machine(.didNotStop(machine.name))) }
         }
         // In a task of its own: a cancelled job's task would end every sleep at once.
         await Task { await self.waitForWorker(of: machine.id) }.value
@@ -1054,7 +1058,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         do {
             try spec.validate()
         } catch {
-            throw ServiceError.invalidSpecification(String(describing: error))
+            throw ServiceError.invalidSpecification(FailureReason(error))
         }
         try library.checkShares(spec.shares ?? [])
         if isActive(spec.id) {
@@ -1128,9 +1132,9 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         } catch {
             update(spec.id) { status in
                 status.state = .failed
-                status.detail = String(describing: error)
+                status.detail = FailureReason(error)
             }
-            throw ServiceError.launchFailed(String(describing: error))
+            throw ServiceError.launchFailed(FailureReason(error))
         }
         return records[spec.id]?.status ?? status
     }
@@ -1184,7 +1188,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             case (.take, false):
                 if let path = try await stopTakingDiff(of: machine) { return path }
             case (.take, true):
-                keepReasons[id] = "it was turned off by a forced stop"
+                keepReasons[id] = .turnedOff
             }
         }
         if force {
@@ -1238,7 +1242,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         do {
             try suspensions?.discard(place)
         } catch {
-            throw ServiceError.storageFailed(String(describing: error))
+            throw ServiceError.storageFailed(FailureReason(error))
         }
         noteSuspensionDiscarded(id, name: name)
     }
@@ -1269,7 +1273,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         if let path = takingDiffs[machine.id] { return path }
         let pause = record.status.state == .paused ? record.status.pauseReason : nil
         if let pause, pause != .person {
-            keepReasons[machine.id] = "it was paused because \(pause.cause)"
+            keepReasons[machine.id] = .paused(pause)
             return nil
         }
         let path = sync.defaultOutput(for: machine)
@@ -1277,7 +1281,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         await keepFinalThumbnail(of: machine.id)
         update(machine.id) { status in
             status.state = .stopping
-            status.detail = Self.takingTheDiff
+            status.detail = FailureReason(Self.takingTheDiff)
         }
         Task { await self.finishStop(of: machine, diffTo: path, with: sync, resuming: pause == .person) }
         return path
@@ -1303,7 +1307,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
                 do {
                     _ = try await withDeadline(wait, on: clock) { try await self.guestInfo(of: machine.id) }
                 } catch is DeadlineExceeded {
-                    throw ServiceError.guestAgentUnavailable("its agent did not answer within \(wait.spoken)")
+                    throw ServiceError.guestAgentUnavailable(.machine(.agentDidNotAnswer(machine.name, wait)))
                 }
                 return try await sync.diff(of: machine, in: machine.id, output: path) { _ in }
             }
@@ -1312,9 +1316,9 @@ extension VirtualMachineSupervisor: VirtualMachineService {
                 try await forgetWorkspace(of: machine)
             }
         } catch is DeadlineExceeded {
-            keepReasons[machine.id] = "its workspace's diff took longer than \(whole.spoken)"
+            keepReasons[machine.id] = .diffTookLong(whole)
         } catch {
-            keepReasons[machine.id] = "its workspace's diff could not be taken: \(error)"
+            keepReasons[machine.id] = .diffFailed(FailureReason(error))
         }
         takingDiffs[machine.id] = nil
         guard records[machine.id]?.status.state.isFinal == false else {
@@ -1375,7 +1379,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         }
         if case .macOS(let boot) = record.spec.boot, boot.restoreImage != nil {
             throw ServiceError.controlFailed(
-                "\(record.spec.name) is installing macOS; a stop that is not forced cancels the installation.")
+                .machine(.stopsAreInstalling(record.spec.name)))
         }
         if keepingThumbnail {
             await keepFinalThumbnail(of: id)
@@ -1534,8 +1538,8 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         }
         status.suspension = held.suspension
         if case .unreadable(let reason) = held {
-            let refusal = ServiceError.suspensionUnreadable(machine.name, reason: reason)
-            status.detail = refusal.description
+            let refusal = ServiceError.suspensionUnreadable(machine.name, reason: FailureReason(reason))
+            status.detail = .service(refusal)
             status.failure = refusal.explanation
         }
         return status
@@ -1616,7 +1620,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
                     await control.agentStatus()
                 }
             } catch {
-                info.agent = GuestAgentStatus(problem: ServiceError.text(of: error))
+                info.agent = GuestAgentStatus(problem: FailureReason(error))
             }
             info.shares = try? await answered(by: id, call: "the shares", within: quick) { try await control.shares() }
             if record.status.state == .running {
@@ -1635,7 +1639,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
                     try await control.clipboardStatus()
                 }
             } catch {
-                info.clipboard = Self.clipboard(record.spec.clipboard ?? .off, unavailable: String(describing: error))
+                info.clipboard = Self.clipboard(record.spec.clipboard ?? .off, unavailable: FailureReason(error))
             }
             info.forwards = try? await answered(by: id, call: "the forwards", within: quick) {
                 try await control.forwards()
@@ -1657,7 +1661,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
                 info.camera = status ?? CameraStatus(settings: record.spec.camera ?? .off)
             }
         } else if let configuration {
-            info.clipboard = Self.clipboard(configuration.clipboard, unavailable: "The machine is not running.")
+            info.clipboard = Self.clipboard(configuration.clipboard, unavailable: .noClipboard(.machineStopped))
         }
         if info.sound == nil, let configuration, configuration.takesSound {
             info.sound = Self.sound(configuration.sound ?? .quiet, thisRun: info.status.suspension?.frameworkSound)
@@ -1947,7 +1951,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
                     }
                 }
             } catch {
-                throw ServiceError.invalidForward(error.description)
+                throw ServiceError.invalidForward(FailureReason(error))
             }
             let changes = removing.map(MachineSettingChange.unforward) + adding.map(MachineSettingChange.forward)
             var made: [MachineSettingChange] = []
@@ -2090,7 +2094,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         ]
     }
 
-    private static func clipboard(_ sharing: ClipboardSharing, unavailable reason: String) -> ClipboardStatus {
+    private static func clipboard(_ sharing: ClipboardSharing, unavailable reason: FailureReason) -> ClipboardStatus {
         ClipboardStatus(sharing: sharing, channel: sharing == .off ? .off : .unavailable(reason))
     }
 
@@ -2235,7 +2239,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             }
             try InputAction.validateTyping(actions)
         } catch {
-            throw ServiceError.invalidInput(String(describing: error))
+            throw ServiceError.invalidInput(FailureReason(error))
         }
         // A Linux or macOS guest's text is printable ASCII, Return and Tab; the worker maps a Windows or macOS guest's
         // on its layout (ADR-0115, ADR-0125).
@@ -2337,7 +2341,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         do {
             try spec.checkDisplay(index)
         } catch {
-            throw ServiceError.invalidInput(String(describing: error))
+            throw ServiceError.invalidInput(FailureReason(error))
         }
         // A Mac display keeps the scale and density its window gave it (ADR-0048).
         if spec.system == .macOS, let scale, scale != current.scale {
@@ -2350,14 +2354,15 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         do {
             try display.validate(engine: spec.boot.engine, system: spec.guestSystem)
         } catch {
-            throw ServiceError.invalidInput(String(describing: error))
+            throw ServiceError.invalidInput(FailureReason(error))
         }
         guard let active else {
             guard let configuration else { throw ServiceError.noSuchMachine(name) }
             guard index == 0 else {
                 throw ServiceError.invalidInput(
-                    "\(configuration.name) is stopped. Display \(index) takes the size of its window when the machine "
-                        + "runs; only display 0's size is kept.")
+                    FailureReason(
+                        "\(configuration.name) is stopped. Display \(index) takes the size of its window when the machine "
+                            + "runs; only display 0's size is kept."))
             }
             if let job = growing[configuration.id] {
                 throw ServiceError.diskBeingGrown(configuration.name, job: job)
@@ -2503,8 +2508,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         guard let record = records[id] else { throw ServiceError.unknownMachine(id) }
         guard !record.status.state.isFinal, let control = record.control else {
             throw ServiceError.guestAgentUnavailable(
-                "\(record.status.name) is \(record.status.state.rawValue)"
-                    + (record.status.detail.map { ": \($0)" } ?? "."))
+                .machine(.notRunning(record.status.name, record.status.state, detail: record.status.detail)))
         }
         let left = max(.zero, deadline - SuspendingClock.now)
         return try await answered(by: id, call: "the wait for the guest agent", within: left + timing.quickAnswer) {
@@ -2523,8 +2527,9 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         let machine = try await library.machine(named: name)
         guard machine.operatingSystem != .linux else {
             throw ServiceError.invalidInput(
-                "OSMates keeps no password for a Linux machine, so it cannot sign in to one. A desktop machine signs "
-                    + "in by itself when it starts; its lock screen takes the password you gave it.")
+                FailureReason(
+                    "OSMates keeps no password for a Linux machine, so it cannot sign in to one. A desktop machine signs "
+                        + "in by itself when it starts; its lock screen takes the password you gave it."))
         }
         guard machine.operatingSystem != .freeBSD else {
             throw ServiceError.invalidInput("FreeBSD machines from the library have no password to sign in with.")
@@ -2735,7 +2740,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         guard let machine = configuration else {
             guard record != nil else { throw ServiceError.noSuchMachine(name) }
             throw ServiceError.sshUnavailable(
-                "\(name) was started from a spec file; ssh reaches the library's machines only.")
+                .ssh(.fromSpecFile(name)))
         }
         if user == nil, machine.account.user.isEmpty {
             throw ServiceError.invalidInput("\(machine.name) has no account name yet: name the user to connect as.")
@@ -2746,7 +2751,8 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         }
         // Its account takes the person's keys at its first boot; OSMates' key and the host key pin need the agent.
         guard machine.operatingSystem.hasGuestAgent else {
-            throw ServiceError.sshUnavailable(Self.sshWithoutAgent(machine))
+            throw ServiceError.sshUnavailable(
+                .ssh(.freeBSD(machine.name, user: machine.account.user)))
         }
         try refuseWhileBusy(machine.id, name: machine.name)
         switch records[machine.id]?.status.state {
@@ -2754,7 +2760,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             break
         default:
             throw ServiceError.sshUnavailable(
-                "\(machine.name) is not running; ssh reaches it once it is started.")
+                .ssh(.notRunning(machine.name)))
         }
         let id = machine.id
         _ = try await startedMachine(id)
@@ -2774,7 +2780,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             }
         } catch ServiceError.guestAgentUnavailable(let reason) {
             throw ServiceError.sshUnavailable(
-                "OSMates sets up ssh to \(machine.name) through its guest agent, which does not answer: \(reason)")
+                .ssh(.noAgent(machine.name, reason)))
         }
         let addresses = SSHRoute.ipv4(info.addresses)
         let key = try await library.sshKey(of: machine)
@@ -2801,12 +2807,6 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             configuration: library.sshConfiguration)
     }
 
-    static func sshWithoutAgent(_ machine: MachineConfiguration) -> String {
-        "\(machine.name) runs FreeBSD, which has no OSMates guest agent to set up OSMates' ssh. Its account "
-            + "\(machine.account.user) takes the keys it was made with: run ssh \(machine.account.user)@<address>, "
-            + "with the address after \"bound to\" in its console log."
-    }
-
     // ssh's %r, or --user: the guest's account database says whether the account exists.
     private static func isAccountName(_ user: String) -> Bool {
         !user.isEmpty && user.utf8.count <= 256
@@ -2824,7 +2824,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         let machine = try await library.machine(named: name)
         guard let sync = workspaceSync else { throw ServiceError.workspaceRefused("osmatesd has no workspaces.") }
         try refuseWhileBusy(machine.id, name: machine.name)
-        return try await withWorkspaceWork(on: machine, "copying in a workspace") {
+        return try await withWorkspaceWork(on: machine, .copyIn) {
             _ = try await startedMachine(machine.id)
             let record = try await sync.push(
                 request, to: machine, in: machine.id, replace: replace, progress: progress)
@@ -2843,7 +2843,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         guard machine.workspace != nil else { throw ServiceError.noWorkspace(machine.name) }
         guard let sync = workspaceSync else { throw ServiceError.workspaceRefused("osmatesd has no workspaces.") }
         try refuseWhileBusy(machine.id, name: machine.name)
-        return try await withWorkspaceWork(on: machine, "taking its workspace's diff") {
+        return try await withWorkspaceWork(on: machine, .diff) {
             guard !isActive(machine.id) else {
                 let result = try await sync.diff(of: machine, in: machine.id, output: output, progress: progress)
                 noteDiff(result, of: machine, atStop: false)
@@ -2876,14 +2876,14 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             }
             guard status.state == .running else {
                 throw ServiceError.launchFailed(
-                    "\(machine.name) did not start: \(status.detail ?? status.state.rawValue)")
+                    .machine(.didNotStart(machine.name, status.detail ?? FailureReason(status.state.rawValue))))
             }
             // The diff needs the agent only, not the guest's network.
             try await waitForGuest(machine.id, rule: .readiness(Self.workspaceStartTimeout))
             result = try await sync.diff(of: machine, in: machine.id, output: output, progress: progress)
         } catch {
             // The machine stops and stays with its workspace, as before.
-            keepReasons[machine.id] = "its workspace's diff could not be taken: \(error)"
+            keepReasons[machine.id] = .diffFailed(FailureReason(error))
             if isActive(machine.id) {
                 try? await requestStop(machine.id)
                 if machine.isEphemeral {
@@ -2907,15 +2907,15 @@ extension VirtualMachineSupervisor: VirtualMachineService {
 
     // A throwaway clone that stopped meanwhile goes after, or stays as its workspace says.
     private func withWorkspaceWork<T: Sendable>(
-        on machine: MachineConfiguration, _ what: String, _ body: () async throws -> T
+        on machine: MachineConfiguration, _ work: WorkspaceWork, _ body: () async throws -> T
     ) async throws -> T {
         if takingDiffs[machine.id] != nil || records[machine.id]?.status.state == .stopping {
             throw ServiceError.workspaceRefused("\(machine.name) is stopping; its stop takes the diff.")
         }
         if let running = workspaceWork[machine.id] {
-            throw ServiceError.workspaceRefused("\(machine.name) is \(running); try again once that ends.")
+            throw ServiceError.workspaceRefused("\(machine.name) is \(running.rawValue); try again once that ends.")
         }
-        workspaceWork[machine.id] = what
+        workspaceWork[machine.id] = work
         let result: Result<T, any Error>
         do {
             result = .success(try await body())
@@ -2930,8 +2930,10 @@ extension VirtualMachineSupervisor: VirtualMachineService {
     }
 
     func refuseDuringWorkspaceWork(_ machine: MachineConfiguration) throws {
-        if let running = workspaceWork[machine.id] {
-            throw ServiceError.workspaceRefused("\(machine.name) is \(running); cancel that job first.")
+        switch workspaceWork[machine.id] {
+        case .copyIn?: throw ServiceError.workspaceRefused(.machine(.copyingInWorkspace(machine.name)))
+        case .diff?: throw ServiceError.workspaceRefused(.machine(.takingWorkspaceDiff(machine.name)))
+        case nil: break
         }
     }
 
@@ -3218,7 +3220,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         }
         return VirtualMachineStatus(
             id: configuration.id, name: configuration.name, hostName: configuration.hostName, state: .offline,
-            detail: "\(machine.volume) isn't attached", display: configuration.display)
+            detail: .ended(.volumeDetached(machine.volume)), display: configuration.display)
     }
 
     private func offlineInfo(of name: String) async throws -> MachineInfo {

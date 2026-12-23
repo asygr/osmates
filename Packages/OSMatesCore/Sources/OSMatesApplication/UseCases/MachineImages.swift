@@ -155,7 +155,7 @@ public struct MachineImages: Sendable {
             throw error
         } catch {
             await library.releaseNames(names)
-            throw ServiceError.invalidSpecification(String(describing: error))
+            throw ServiceError.invalidSpecification(FailureReason(error))
         }
         do {
             let result = try await receive(

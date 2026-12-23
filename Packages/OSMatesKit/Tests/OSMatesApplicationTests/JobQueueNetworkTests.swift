@@ -44,7 +44,7 @@ extension JobQueueTests {
         while launcher.launched.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
         _ = try await supervisor.checkIn(machine.id, worker: 7, control: control)
         try await supervisor.report(
-            .failed, detail: Self.hung.description, startFailure: .network(Self.hung), for: machine.id)
+            .failed, detail: .hostNetwork(Self.hung), startFailure: .network(Self.hung), for: machine.id)
         let status = try await finished(job)
 
         #expect(status.state == .failed)
@@ -77,7 +77,7 @@ extension JobQueueTests {
         let clone = try await launchedClone(of: source)
         _ = try await supervisor.checkIn(clone, worker: 21, control: control)
         try await supervisor.report(
-            .failed, detail: Self.hung.description, startFailure: .network(Self.hung), for: clone)
+            .failed, detail: .hostNetwork(Self.hung), startFailure: .network(Self.hung), for: clone)
         let status = try await finished(job)
         launcher.exit(21)
 
@@ -94,7 +94,7 @@ extension JobQueueTests {
         let clone = try await launchedClone(of: source)
         _ = try await supervisor.checkIn(clone, worker: 21, control: control)
         try await supervisor.report(
-            .failed, detail: Self.hung.description, startFailure: .network(Self.hung), for: clone)
+            .failed, detail: .hostNetwork(Self.hung), startFailure: .network(Self.hung), for: clone)
         launcher.exit(21)
         let status = try await finished(job)
 

@@ -97,7 +97,7 @@ public final class RemoteMachineModel {
         // The machine has no snapshot of an agent's session to return to.
         case noSessionSnapshot
         // Why, as osmatesd on either Mac says it.
-        case refused(Action, String)
+        case refused(Action, Explanation)
     }
 
     public enum Pointer: Hashable, Sendable {
@@ -466,7 +466,7 @@ public final class RemoteMachineModel {
                 actionFailure = .signInFailed
             }
         } catch {
-            actionFailure = .refused(.signIn, Explanation(error).description)
+            actionFailure = .refused(.signIn, Explanation(error))
         }
     }
 
@@ -487,7 +487,7 @@ public final class RemoteMachineModel {
         do {
             try await connection.control(change)
         } catch {
-            actionFailure = .refused(action, Explanation(error).description)
+            actionFailure = .refused(action, Explanation(error))
         }
     }
 
@@ -505,7 +505,7 @@ public final class RemoteMachineModel {
                 await self?.confirmUndo(undo) ?? false
             }
         } catch {
-            actionFailure = .refused(.undoAgentSession, Explanation(error).description)
+            actionFailure = .refused(.undoAgentSession, Explanation(error))
         }
     }
 
@@ -535,7 +535,7 @@ public final class RemoteMachineModel {
             try await connection.power(action)
             return true
         } catch {
-            actionFailure = .refused(.power(action), Explanation(error).description)
+            actionFailure = .refused(.power(action), Explanation(error))
             return false
         }
     }

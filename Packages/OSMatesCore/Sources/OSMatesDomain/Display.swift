@@ -75,7 +75,7 @@ public struct DisplaySpec: Codable, Hashable, Sendable {
     }
 
     // The sizes a display may have on an engine for a system.
-    public struct Limits: Codable, Hashable, Sendable, CustomStringConvertible {
+    public struct Limits: Codable, Hashable, Sendable, Worded {
         public var widths: ClosedRange<Int>
         public var heights: ClosedRange<Int>
         // Widths are multiples of it.
@@ -100,17 +100,19 @@ public struct DisplaySpec: Codable, Hashable, Sendable {
                 && pixels.map { width * height <= $0 } ?? true
         }
 
-        public var description: String {
-            let widths =
+        public func description(in words: Wording) -> String {
+            let (width, widest) = (widths.lowerBound, widths.upperBound)
+            let (height, highest) = (heights.lowerBound, heights.upperBound)
+            let wide =
                 step == 1
-                ? "\(self.widths.lowerBound) to \(self.widths.upperBound) pixels wide"
-                : "\(self.widths.lowerBound) to \(self.widths.upperBound) pixels wide in steps of \(step)"
-            let heights =
+                ? words("\(width) to \(widest) pixels wide")
+                : words("\(width) to \(widest) pixels wide in steps of \(step)")
+            let high =
                 heightStep == 1
-                ? "\(self.heights.lowerBound) to \(self.heights.upperBound) high"
-                : "\(self.heights.lowerBound) to \(self.heights.upperBound) high in steps of \(heightStep)"
-            guard let pixels else { return "\(widths), and \(heights)" }
-            return "\(widths), \(heights), and \(pixels) pixels at most"
+                ? words("\(height) to \(highest) high")
+                : words("\(height) to \(highest) high in steps of \(heightStep)")
+            guard let pixels else { return words("\(wide), and \(high)") }
+            return words("\(wide), \(high), and \(pixels) pixels at most")
         }
     }
 
@@ -426,40 +428,52 @@ public enum DisplayError: Error, Codable, Hashable, Sendable {
     case notConnected(index: Int, connected: Set<Int>)
 }
 
-extension DisplayError: CustomStringConvertible {
-    public var description: String {
+extension DisplayError: Worded {
+    public func description(in words: Wording) -> String {
         switch self {
         case .unsupportedSize(let width, let height, let limits):
-            "A \(width) x \(height) display is not supported here: it must be \(limits)."
+            words("A \(width) x \(height) display is not supported here: it must be \(limits.description(in: words)).")
         case .unsupportedScale(let scale):
-            "A scale of \(scale) is not supported; use 1 or 2."
+            words("A scale of \(scale) is not supported; use 1 or 2.")
         case .scaleUnavailable(let scale):
-            "A scale of \(scale) is for Windows, macOS, and Linux machines; other machines use 1."
+            words("A scale of \(scale) is for Windows, macOS, and Linux machines; other machines use 1.")
         case .densityNeedsMacOS:
-            "Only a macOS machine's display has a density."
+            words("Only a macOS machine's display has a density.")
         case .unsupportedDensity(let density):
-            "A density of \(density) pixels per inch is not supported; use \(DisplaySpec.pixelsPerInchRange.lowerBound) to "
-                + "\(DisplaySpec.pixelsPerInchRange.upperBound)."
+            words(
+                """
+                A density of \(density) pixels per inch is not supported; use \
+                \(DisplaySpec.pixelsPerInchRange.lowerBound) to \(DisplaySpec.pixelsPerInchRange.upperBound).
+                """)
         case .unsupportedCount(let count):
-            "\(count) displays are not supported; use \(DisplaySpec.counts.lowerBound) to "
-                + "\(DisplaySpec.counts.upperBound)."
+            words(
+                """
+                \(count) displays are not supported; use \(DisplaySpec.counts.lowerBound) to \
+                \(DisplaySpec.counts.upperBound).
+                """)
         case .countUnavailable(let reason):
-            reason.description
+            reason.description(in: words)
         case .highDynamicRangeUnavailable:
-            "Only a machine on the OSMates engine with a display, or a Linux machine with 3D acceleration, has HDR."
+            words(
+                """
+                Only a machine on the OSMates engine with a display, or a Linux machine with 3D acceleration, has \
+                HDR.
+                """)
         case .noSuchDisplay(let index, let count):
             count == 1
-                ? "The machine has one display, display 0; there is no display \(index)."
-                : "The machine has \(count) displays, 0 to \(count - 1); there is no display \(index)."
+                ? words("The machine has one display, display 0; there is no display \(index).")
+                : words("The machine has \(count) displays, 0 to \(count - 1); there is no display \(index).")
+        case .notConnected(let index, let connected) where connected.isEmpty:
+            words("Display \(index) isn't connected now; the machine shows no display.")
+        case .notConnected(let index, let connected) where connected.count == 1:
+            words("Display \(index) isn't connected now; the machine shows display \(connected.first ?? 0).")
         case .notConnected(let index, let connected):
-            "Display \(index) isn't connected now; the machine shows \(Self.listed(connected))."
+            words(
+                """
+                Display \(index) isn't connected now; the machine shows displays \
+                \(words.list(connected.sorted().map(String.init))).
+                """)
         }
-    }
-
-    private static func listed(_ displays: Set<Int>) -> String {
-        let names = displays.sorted().map(String.init)
-        guard let last = names.last else { return "no display" }
-        return names.count == 1 ? "display \(last)" : "displays \(names.dropLast().joined(separator: ", ")) and \(last)"
     }
 }
 
@@ -510,12 +524,12 @@ public struct GuestDisplayState: Codable, Hashable, Sendable, CustomStringConver
 }
 
 // What came of a request for a machine's display size and scale.
-public struct DisplayResizeResult: Codable, Hashable, Sendable, CustomStringConvertible {
+public struct DisplayResizeResult: Codable, Hashable, Sendable, Worded {
     public enum Outcome: Codable, Hashable, Sendable {
         // The display shows the size, drawn by the guest.
         case shown
         case pending(reason: DisplayResizePending)
-        case failed(reason: String)
+        case failed(reason: FailureReason)
     }
 
     public var display: DisplaySpec
@@ -542,7 +556,7 @@ public struct DisplayResizeResult: Codable, Hashable, Sendable, CustomStringConv
         }
     }
 
-    public var description: String {
+    public func description(in words: Wording) -> String {
         verification.description
     }
 }
@@ -550,7 +564,7 @@ public struct DisplayResizeResult: Codable, Hashable, Sendable, CustomStringConv
 // Windows takes a new scale on a user's desktop, with the mode, and draws at it from the next sign-in on (ADR-0044).
 public enum DisplayResizePending: Codable, Hashable, Sendable, CustomStringConvertible {
     // No display driver took the size, with what the device saw; the driver takes it when it starts next.
-    case noDriver(reason: String)
+    case noDriver(reason: FailureReason)
     case noAgent
     // Nobody's desktop is on the screen: the login screen, or a secure desktop such as the elevation prompt.
     case noDesktop
@@ -559,7 +573,7 @@ public enum DisplayResizePending: Codable, Hashable, Sendable, CustomStringConve
     public var description: String {
         switch self {
         case .noDriver(let reason):
-            "no display driver took the size (\(reason.clause)); the guest gets it when its driver starts next."
+            "no display driver took the size (\(reason.description.clause)); the guest gets it when its driver starts next."
         case .noAgent:
             "the guest agent is not connected; Windows changes its mode once the agent answers, and draws at a new "
                 + "scale from the sign-in after that."
@@ -703,7 +717,7 @@ extension DisplayResizePending {
     public init(from decoder: any Decoder) throws {
         let coded = try CaseDecoder<EncodedCase>(decoder)
         switch coded.name {
-        case .noDriver: self = .noDriver(reason: try coded.value("reason"))
+        case .noDriver: self = .noDriver(reason: try coded.reason("reason"))
         case .noAgent: self = .noAgent
         case .noDesktop: self = .noDesktop
         case .machineStopped: self = .machineStopped
@@ -715,7 +729,7 @@ extension DisplayResizePending {
         case .noAgent, .noDesktop, .machineStopped: try CaseEncoder.name(encodedCase, to: encoder)
         case .noDriver(let reason):
             var values = CaseEncoder.values(encodedCase, to: encoder)
-            try values.encode(reason, "reason")
+            try values.encode(reason: reason, "reason")
         }
     }
 }
@@ -740,7 +754,7 @@ extension DisplayResizeResult.Outcome {
         switch coded.name {
         case .shown: self = .shown
         case .pending: self = .pending(reason: try coded.value("reason"))
-        case .failed: self = .failed(reason: try coded.value("reason"))
+        case .failed: self = .failed(reason: try coded.reason("reason"))
         }
     }
 
@@ -752,7 +766,7 @@ extension DisplayResizeResult.Outcome {
             try values.encode(reason, "reason")
         case .failed(let reason):
             var values = CaseEncoder.values(encodedCase, to: encoder)
-            try values.encode(reason, "reason")
+            try values.encode(reason: reason, "reason")
         }
     }
 }

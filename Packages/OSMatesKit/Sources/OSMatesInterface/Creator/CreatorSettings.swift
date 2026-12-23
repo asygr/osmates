@@ -214,7 +214,7 @@ private struct TemplateIdentitySection: View {
         } header: {
             Text("Identity", bundle: .module)
         } footer: {
-            if let note = creator.templateIdentityNote {
+            if let note = creator.templateIdentityNote(in: .app) {
                 Text(verbatim: note)
                     .foregroundStyle(.primary)
                     .accessibilityIdentifier("creator.template.identityNote")
@@ -576,7 +576,7 @@ struct ResourcesSection: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("creator.cpus")
             ProblemLabels(creator.problems(for: .cpuCount))
-            if survey != nil, let note = creator.importCPUCountNote {
+            if survey != nil, let note = creator.importCPUCountNote(in: .app) {
                 Text(verbatim: note)
                     .accessibilityIdentifier("creator.import.cpus")
             }
@@ -806,7 +806,7 @@ private struct StorageSection: View {
                     Text("Volume", bundle: .module)
                 }
                 .accessibilityIdentifier("creator.volume")
-                if let note = creator.volumeNote {
+                if let note = creator.volumeNote(in: .app) {
                     ProblemLabel(note, severity: .warning)
                 }
             }

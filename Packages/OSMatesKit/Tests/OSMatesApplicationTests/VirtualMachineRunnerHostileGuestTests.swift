@@ -13,6 +13,7 @@ extension VirtualMachineRunnerTests {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.userInfo[HostText.formKey] = HostText.Form.marked
+        encoder.userInfo[Explanation.formKey] = PublishedErrorForm()
         return try encoder.encode(value)
     }
 
@@ -31,8 +32,8 @@ extension VirtualMachineRunnerTests {
             problems += GuestMarkupScan.problems(inEncoded: json, guestPaths: GuestFields.event)
         }
         for report in coordinator.reports
-        where report.detail?.localizedCaseInsensitiveContains(HostileGuest.canary) == true {
-            problems.append("A detail quotes the guest: \(report.detail ?? "")")
+        where report.detail?.description.localizedCaseInsensitiveContains(HostileGuest.canary) == true {
+            problems.append("A detail quotes the guest: \(report.detail?.description ?? "")")
         }
         return problems
     }
@@ -76,11 +77,11 @@ extension VirtualMachineRunnerTests {
             HostileGuest.prepare(agent)
             agent.identity.architecture = HostileGuest.canary
         })
-        try await eventually { await runner.agentStatus().problem?.quotesGuest == true }
+        try await eventually { await runner.agentStatus().problem?.text.quotesGuest == true }
 
         let status = await runner.agentStatus()
         #expect(
-            status.problem?.pieces.contains(.guest(HostileGuest.canary)) == true,
+            status.problem?.text.pieces.contains(.guest(HostileGuest.canary)) == true,
             "\(String(describing: status.problem))")
         var problems = GuestMarkupScan.problems(
             inEncoded: try Self.encoded(status), guestPaths: Self.paths(under: "agent"))
@@ -134,7 +135,7 @@ extension VirtualMachineRunnerTests {
         var problems = GuestMarkupScan.problems(
             inEncoded: try Self.encoded(await runner.agentStatus()), guestPaths: Self.paths(under: "agent"))
         let shares = await runner.shares()
-        #expect(shares.contains { $0.unmounted?.contains("OSMCANARY") == true }, "\(shares)")
+        #expect(shares.contains { $0.unmounted?.description.contains("OSMCANARY") == true }, "\(shares)")
         problems += GuestMarkupScan.problems(
             inEncoded: try Self.encoded(shares), guestPaths: Self.paths(under: "shares"))
         problems += GuestMarkupScan.problems(inEncoded: try Self.encoded(try await runner.forwards()), guestPaths: [])
@@ -186,7 +187,7 @@ extension VirtualMachineRunnerDisplayTests {
             Issue.record("expected a failure, not \(result.outcome)")
             return
         }
-        #expect(!reason.localizedCaseInsensitiveContains(HostileGuest.canary))
+        #expect(!reason.description.localizedCaseInsensitiveContains(HostileGuest.canary))
         #expect(!result.verification.evidence.localizedCaseInsensitiveContains(HostileGuest.canary))
         #expect(
             GuestMarkupScan.problems(

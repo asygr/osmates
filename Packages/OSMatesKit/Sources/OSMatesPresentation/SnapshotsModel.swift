@@ -137,6 +137,7 @@ public final class SnapshotsModel {
     private let jobs: any JobService
     private let files: any HostFileSystem
     private let quickLookFolder: URL
+    private let words: Wording
     private let timing: Timing
     private var screens: [UUID: Data] = [:]
     private var screenRequests: [UUID: Task<Data?, Never>] = [:]
@@ -148,13 +149,14 @@ public final class SnapshotsModel {
     // `quickLookFolder` is the app's temporary folder for Quick Look's copies, which it empties at launch.
     public init(
         machine: VirtualMachineID, service: any VirtualMachineService, jobs: any JobService,
-        files: any HostFileSystem, quickLookFolder: URL, timing: Timing = Timing()
+        files: any HostFileSystem, quickLookFolder: URL, words: Wording = .english, timing: Timing = Timing()
     ) {
         self.machine = machine
         self.service = service
         self.jobs = jobs
         self.files = files
         self.quickLookFolder = quickLookFolder
+        self.words = words
         self.timing = timing
     }
 
@@ -249,25 +251,27 @@ public final class SnapshotsModel {
     }
 
     private func changed() {
-        rows = Self.sorted(snapshots, by: sort)
+        rows = Self.sorted(snapshots, by: sort, in: words)
     }
 
     // Equal keys keep osmatesd's order, newest first, or oldest first for an ascending sort by date.
-    static func sorted(_ snapshots: [SnapshotDetails], by sort: SnapshotSort) -> [SnapshotDetails] {
+    static func sorted(
+        _ snapshots: [SnapshotDetails], by sort: SnapshotSort, in words: Wording
+    ) -> [SnapshotDetails] {
         guard sort.key != .created else { return sort.ascending ? snapshots.reversed() : snapshots }
         return snapshots.enumerated().sorted { first, second in
-            let order = compare(first.element, second.element, by: sort.key)
+            let order = compare(first.element, second.element, by: sort.key, in: words)
             guard order != .orderedSame else { return first.offset < second.offset }
             return order == (sort.ascending ? .orderedAscending : .orderedDescending)
         }
         .map(\.element)
     }
 
-    private static func compare(_ first: SnapshotDetails, _ second: SnapshotDetails, by key: SnapshotSort.Key)
-        -> ComparisonResult
-    {
+    private static func compare(
+        _ first: SnapshotDetails, _ second: SnapshotDetails, by key: SnapshotSort.Key, in words: Wording
+    ) -> ComparisonResult {
         switch key {
-        case .name: first.record.name.localizedStandardCompare(second.record.name)
+        case .name: first.record.name(in: words).localizedStandardCompare(second.record.name(in: words))
         case .created: compare(first.record.createdAt, second.record.createdAt)
         case .contents: compare(contentsRank(first.record), contentsRank(second.record))
         case .origin: compare(originRank(first.record.origin), originRank(second.record.origin))
@@ -351,7 +355,7 @@ public final class SnapshotsModel {
         quickLookRequest = request
         guard let details = details(of: snapshot), let png = await screen(of: snapshot), quickLookRequest == request
         else { return nil }
-        let name = details.record.name.map { "/:".contains($0) ? "-" : $0 }
+        let name = details.record.name(in: words).map { "/:".contains($0) ? "-" : $0 }
         let folder = quickLookFolder.appending(path: request.uuidString).path(percentEncoded: false)
         let copy = URL(filePath: folder, directoryHint: .isDirectory).appending(path: "\(String(name)).png")
         do {

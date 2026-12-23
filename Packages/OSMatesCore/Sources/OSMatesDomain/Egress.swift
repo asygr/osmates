@@ -255,7 +255,7 @@ extension EgressRule: Codable {
     }
 }
 
-public enum EgressRuleError: Error, Hashable, Sendable, CustomStringConvertible {
+public enum EgressRuleError: Error, Hashable, Sendable, Worded {
     case empty
     case badName(DomainNameError)
     case badDestination(String)
@@ -272,27 +272,37 @@ public enum EgressRuleError: Error, Hashable, Sendable, CustomStringConvertible 
     case loopback(String)
     case notADestination(String)
 
-    public var description: String {
+    public func description(in words: Wording) -> String {
         switch self {
-        case .empty: "the rule is empty"
-        case .badName(let error): error.description
-        case .badDestination(let text): "\(text) is not a name, an address range, host or a preset"
-        case .badWildcard(let text): "\(text): a wildcard is * followed by a dot at the start of the name"
-        case .wildcardTooWide(let text): "\(text): a wildcard needs at least two labels after *."
-        case .ipv6WithoutBrackets(let text): "\(text): write an IPv6 range in brackets, as [2001:db8::/32]:443"
-        case .badPorts(let text): "\(text) is not a port or a range of ports from 1 to 65535"
-        case .hostNeedsPorts: "host needs its ports, as host:8080"
-        case .udpNameNeedsPorts(let name): "udp \(name) needs its ports"
+        case .empty: words("the rule is empty")
+        case .badName(let error): error.description(in: words)
+        case .badDestination(let text): words("\(text) is not a name, an address range, host or a preset")
+        case .badWildcard(let text): words("\(text): a wildcard is * followed by a dot at the start of the name")
+        case .wildcardTooWide(let text): words("\(text): a wildcard needs at least two labels after *.")
+        case .ipv6WithoutBrackets(let text):
+            words(
+                """
+                \(text): write an IPv6 range in brackets, as [2001:db8::/32]:443
+                """)
+        case .badPorts(let text): words("\(text) is not a port or a range of ports from 1 to 65535")
+        case .hostNeedsPorts: words("host needs its ports, as host:8080")
+        case .udpNameNeedsPorts(let name): words("udp \(name) needs its ports")
         case .unknownPreset(let name):
-            "there is no preset \(name); the presets are "
-                + EgressPreset.allCases.map(\.rawValue).joined(separator: ", ")
-        case .presetTakesNothing: "a preset takes no protocol or ports"
-        case .locallyServed(let name): "\(name) is answered on the machine's network and is not a rule"
-        case .tooManyRules(let count): "a policy has at most \(EgressPolicy.maximumRules) rules, not \(count)"
+            words("there is no preset \(name); the presets are \(words.list(EgressPreset.allCases.map(\.rawValue)))")
+        case .presetTakesNothing: words("a preset takes no protocol or ports")
+        case .locallyServed(let name): words("\(name) is answered on the machine's network and is not a rule")
+        case .tooManyRules(let count):
+            words(
+                """
+                a policy has at most \(EgressPolicy.maximumRules) rules, not \(count)
+                """)
         case .loopback(let text):
-            "\(text): a guest never reaches the Mac's loopback; have the service listen on another address and allow "
-                + "host:<port>"
-        case .notADestination(let text): "\(text) is not a destination"
+            words(
+                """
+                \(text): a guest never reaches the Mac's loopback; have the service listen on another address and \
+                allow host:<port>
+                """)
+        case .notADestination(let text): words("\(text) is not a destination")
         }
     }
 }
@@ -338,12 +348,14 @@ public enum EgressPreset: String, Codable, Hashable, Sendable, CaseIterable {
     }
 
     // What the Network pane says each covers.
-    public var summary: String {
+    public var summary: String { summary(in: .english) }
+
+    public func summary(in words: Wording) -> String {
         switch self {
         case .packages:
-            "npm, PyPI, crates.io, Go modules, RubyGems, Maven Central, NuGet and the Debian and Ubuntu archives"
-        case .github: "GitHub's website, raw content, packages and ssh"
-        case .models: "the Anthropic, OpenAI and Gemini APIs"
+            words("npm, PyPI, crates.io, Go modules, RubyGems, Maven Central, NuGet and the Debian and Ubuntu archives")
+        case .github: words("GitHub's website, raw content, packages and ssh")
+        case .models: words("the Anthropic, OpenAI and Gemini APIs")
         }
     }
 }

@@ -78,7 +78,7 @@ import Testing
         }
         #expect(problem.firewall == host.firewall)
         #expect(problem.internet == .through(HostRoute(interface: "en1", isTunnel: false)))
-        #expect(report.detail == problem.description)
+        #expect(report.detail?.description == problem.description)
     }
 
     // Virtualization.framework stops only a running or paused machine.
@@ -183,7 +183,11 @@ import Testing
             guest.probeOutcome = .timedOut
         }
         try await eventually {
-            if case .isolated(let reason)? = networks(coordinator).first { reason.contains("utun4") } else { false }
+            if case .isolated(let reason)? = networks(coordinator).first {
+                reason.description.contains("utun4")
+            } else {
+                false
+            }
         }
         machine.guest.probeOutcome = .connected
         try await eventually { networks(coordinator).last == .connected }
@@ -433,7 +437,7 @@ import Testing
             Issue.record("\(networks(coordinator))")
             return
         }
-        #expect(reason.contains("did not answer within 8 seconds"))
+        #expect(reason.description.contains("did not answer within 8 seconds"))
         #expect(coordinator.reports.contains { $0.detail?.hasPrefix("Network connection lost: The network") == true })
         coordinator.answerRejoins(with: MachineAssignment(spec: spec, sharedNetwork: NetworkLease(networkName: "lab")))
         await rejoin.value
@@ -454,20 +458,20 @@ extension VirtualMachineRunnerNetworkTests {
 
         let report = try #require(coordinator.workerReports.last)
         #expect(report.state == .failed && report.startFailure == failure)
-        #expect(report.detail == failure.description)
+        #expect(report.detail?.description == failure.description)
     }
 
     @Test func anAttachmentDisconnectedAtTheStartNamesTheHostsCause() async throws {
         let (_, machine, run, coordinator) = try await running(startNetworkWindow: .seconds(15))
         machine.emit(.networkLost("The network attachment failed (VZErrorDomain 7)"))
         // The readiness check that follows the loss can report the guest's network again.
-        func lost() -> String? {
+        func lost() -> FailureReason? {
             networks(coordinator).lazy.compactMap { if case .lost(let reason) = $0 { reason } else { nil } }.first
         }
         try await eventually { lost() != nil }
         let reason = try #require(lost())
-        #expect(reason.contains("Apple Virtualization disconnected the machine's network as it started"))
-        #expect(reason.contains("The Mac's firewall"))
+        #expect(reason.description.contains("Apple Virtualization disconnected the machine's network as it started"))
+        #expect(reason.description.contains("The Mac's firewall"))
         machine.finish(with: .stopped)
         await run.value
     }

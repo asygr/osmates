@@ -91,7 +91,7 @@ public struct MachineInfoInspector: View {
                     } else {
                         ValueRow(OverviewWords.clonedFrom(origin)) { Text("Cloned From", bundle: .module) }
                     }
-                    if let copy = MacICloud.copyNote(configuration, forAgent: false) {
+                    if let copy = MacICloud.copyNote(configuration, forAgent: false, in: .app) {
                         Text(verbatim: copy)
                             .accessibilityIdentifier("library.keptIdentifier")
                     }
@@ -103,10 +103,10 @@ public struct MachineInfoInspector: View {
                     Text(verbatim: imported.line)
                         .textSelection(.enabled)
                         .accessibilityIdentifier("library.imported")
-                    if let warning = imported.identityWarning {
+                    if let warning = imported.identityWarning(in: .app) {
                         Text(verbatim: warning)
                     }
-                    let behind = imported.leftBehindLines
+                    let behind = imported.leftBehindLines(in: .app)
                     if !behind.isEmpty {
                         LabeledContent {
                         } label: {

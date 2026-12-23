@@ -32,7 +32,7 @@ extension MachineSettingsModelTests {
         var linux = try await machine()
         linux.display = DisplaySpec(width: 1280, height: 800)
         try await store.update(linux)
-        await #expect(throws: ServiceError.settingOutOfRange(DisplayError.highDynamicRangeUnavailable.description)) {
+        await #expect(throws: ServiceError.settingOutOfRange(FailureReason(DisplayError.highDynamicRangeUnavailable))) {
             _ = try await service.change(.highDynamicRange(true), of: linux.name)
         }
         #expect(try await library.machine(named: linux.name).highDynamicRange == nil)

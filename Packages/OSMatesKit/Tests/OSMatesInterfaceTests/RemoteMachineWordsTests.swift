@@ -40,10 +40,10 @@ import Testing
 
     @Test func eachCommandSaysWhatTheOtherMacDidNotDo() {
         #expect(
-            RemoteMachineWords.failureTitle(.refused(.power(.shutDown), "x"), machine: "win11")
+            RemoteMachineWords.failureTitle(.refused(.power(.shutDown), Explanation(problem: "x")), machine: "win11")
                 == "“win11” did not shut down")
         #expect(
-            RemoteMachineWords.failureTitle(.refused(.power(.suspend), "x"), machine: "win11")
+            RemoteMachineWords.failureTitle(.refused(.power(.suspend), Explanation(problem: "x")), machine: "win11")
                 == "“win11” was not suspended")
         #expect(
             RemoteMachineWords.failureTitle(.noSessionSnapshot, machine: "win11")
@@ -52,7 +52,8 @@ import Testing
             RemoteMachineWords.failureMessage(.noSessionSnapshot, machine: "win11")
                 == "“win11” has no snapshot of an agent’s session to return to.")
         #expect(
-            RemoteMachineWords.failureMessage(.refused(.endAgentSession, "No agent."), machine: "win11") == "No agent.")
+            RemoteMachineWords.failureMessage(
+                .refused(.endAgentSession, Explanation(problem: "No agent.")), machine: "win11") == "No agent.")
         #expect(RemoteMachineWords.help(of: .suspend, mac: "Studio").contains("on “Studio”"))
         #expect(RemoteMachineWords.help(of: .shutDown, mac: "Studio") == MachineAction.shutDown.help)
     }

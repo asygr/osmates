@@ -23,7 +23,7 @@ public final class UpdateMacOSModel {
     public let machine: String
     public private(set) var phase: Phase = .listing
     // The job's last step, as osmatesd words it.
-    public private(set) var progress: String?
+    public private(set) var progress: JobActivity?
     public var password = ""
 
     private let service: any VirtualMachineService
@@ -107,13 +107,13 @@ public final class UpdateMacOSModel {
             var status = try await jobs.startJob(request, media: nil)
             while !status.state.isFinal {
                 status = try await jobs.job(status.id, waiting: poll)
-                progress = status.progress?.message.description
+                progress = status.progress?.activity
             }
             if status.state == .succeeded, case .macOSUpdate(let result)? = status.result {
                 return .done(result)
             }
             return .failed(
-                status.failure?.explanation ?? Explanation(problem: "The update of \(machine) was cancelled."))
+                status.failure?.explanation ?? Explanation(.updateCancelled(machine: machine)))
         } catch {
             return .failed(Explanation(error))
         }

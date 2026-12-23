@@ -1316,7 +1316,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         }
         let alert = NSAlert()
         alert.messageText = String(localized: "Attach “\(entry.label)” to “\(model.name)”?")
-        alert.informativeText = warning.sentence
+        alert.informativeText = warning.sentence(in: .app)
         alert.addButton(withTitle: String(localized: "Attach"))
         let cancel = alert.addButton(withTitle: String(localized: "Cancel"))
         cancel.keyEquivalent = "\u{1b}"
@@ -1666,7 +1666,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
     func present(_ failure: RecoverableFailure) {
         let alert = NSAlert()
         alert.messageText = failure.title
-        alert.informativeText = failure.recoverySuggestion ?? ""
+        alert.informativeText = failure.shownSuggestion
         alert.addButton(withTitle: String(localized: "OK"))
         for action in failure.actions {
             let button = alert.addButton(withTitle: action.title())

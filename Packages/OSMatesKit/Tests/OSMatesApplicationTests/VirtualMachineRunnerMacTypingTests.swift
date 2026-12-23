@@ -329,7 +329,7 @@ extension VirtualMachineRunnerTests {
             await run.value
             return
         }
-        #expect(reason.contains("this Mac lacks"), "\(reason)")
+        #expect(reason.description.contains("this Mac lacks"), "\(reason)")
         machine.finish(with: .stopped)
         await run.value
     }

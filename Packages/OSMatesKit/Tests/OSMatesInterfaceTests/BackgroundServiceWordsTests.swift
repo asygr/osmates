@@ -69,7 +69,7 @@ import Testing
         let ours = Self.states.filter { if case .notResponding = $0 { false } else { true } }
         let words =
             Self.states.flatMap { [BackgroundServiceWords.title($0), BackgroundServiceWords.status($0)] }
-            + ours.map(BackgroundServiceWords.description)
+            + ours.map { BackgroundServiceWords.description($0) }
             + BackgroundServiceAction.allCases.map(BackgroundServiceWords.title(of:))
             + [
                 BackgroundServiceWords.purpose, BackgroundServiceWords.turnOff, BackgroundServiceWords.turnOffQuestion,

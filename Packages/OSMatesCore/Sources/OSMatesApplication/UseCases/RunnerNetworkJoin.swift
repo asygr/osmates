@@ -112,7 +112,7 @@ extension VirtualMachineRunner {
 
     public func joinSharedNetwork(_ join: SharedNetworkJoin) async throws {
         guard let lease = join.lease else {
-            let reason = join.failure ?? "osmatesd could not make \(join.network) again."
+            let reason = join.failure ?? .guestNetwork(.sharedNetworkNotMade(join.network))
             // osmatesd tries again at each read of the route and sends the same failure each time.
             guard readiness.network != .lost(reason: reason) else { return }
             log("The machine has no network: \(reason)")
@@ -165,7 +165,7 @@ extension VirtualMachineRunner {
             }
         log(detail)
         if reasons.contains(.daemonRestarted) {
-            await report(state, detail: detail)
+            await report(state, detail: FailureReason(detail))
         } else {
             await reportNetworkJoin(detail)
         }
@@ -177,7 +177,7 @@ extension VirtualMachineRunner {
     // A paused machine's report keeps its reason's detail.
     private func reportNetworkJoin(_ detail: String) async {
         guard state == .running else { return }
-        await report(.running, detail: detail)
+        await report(.running, detail: FailureReason(detail))
     }
 
     private func withNetworkTurn(_ body: () async throws -> Void) async throws {

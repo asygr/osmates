@@ -141,7 +141,8 @@ public struct DeviceHost: Sendable {
         }
         let message: String =
             switch error {
-            case .deviceNotAllowed(let reason), .remoteUnavailable(let reason): reason
+            case .deviceNotAllowed(let reason): reason
+            case .remoteUnavailable(let reason): reason.description
             case .deviceProtocolMismatch(let update): update
             case .remoteViewUnavailable(let machine, _): machine
             default: error.description

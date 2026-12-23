@@ -16,7 +16,7 @@ public enum LaunchAgentStatus: Hashable, Sendable, CustomStringConvertible {
     }
 }
 
-public enum LaunchAgentError: LocalizedError, Hashable, Sendable, CustomStringConvertible {
+public enum LaunchAgentError: LocalizedError, Hashable, Sendable, CustomStringConvertible, FailureReasonConvertible {
     // launchd still removes the job an unregister ended (ADR-0093 point 9).
     case alreadyRegistered
     case requiresApproval
@@ -26,21 +26,17 @@ public enum LaunchAgentError: LocalizedError, Hashable, Sendable, CustomStringCo
     case failed(String)
 
     // `--register-daemon` says what the app says (ADR-0106).
-    public var description: String {
+    public var failureReason: FailureReason {
         switch self {
-        case .alreadyRegistered:
-            "macOS still had osmatesd's earlier registration."
-        case .requiresApproval:
-            BackgroundServiceProblem.waitingForApproval.explanation.description
-        case .readOnlyVolume:
-            BackgroundServiceProblem.readOnlyVolume.explanation.description
-        case .missingFromApp:
-            BackgroundServiceProblem.missingFromApp.explanation.description
-        case .failed(let reason):
-            reason
+        case .alreadyRegistered: .update(.stillRegistered)
+        case .requiresApproval: .explained(BackgroundServiceProblem.waitingForApproval.explanation)
+        case .readOnlyVolume: .explained(BackgroundServiceProblem.readOnlyVolume.explanation)
+        case .missingFromApp: .explained(BackgroundServiceProblem.missingFromApp.explanation)
+        case .failed(let reason): FailureReason(reason)
         }
     }
 
+    public var description: String { failureReason.description }
     public var errorDescription: String? { description }
 }
 
@@ -81,14 +77,7 @@ extension LaunchAgentControl {
     }
 }
 
-// Why osmatesd does not run for the app, worded once for the welcome, the library, Settings and `--register-daemon`
-// (ADR-0104, ADR-0106). Not registered is no problem: Register is the person's choice.
-public enum BackgroundServiceProblem: Hashable, Sendable {
-    case readOnlyVolume
-    case waitingForApproval
-    case missingFromApp
-    case failed(String)
-
+extension BackgroundServiceProblem {
     // A read-only volume whatever the status: osmatesd would run from a place that goes away (ADR-0083 point 9).
     public init?(status: LaunchAgentStatus, isOnReadOnlyVolume: Bool, failure: LaunchAgentError?) {
         if isOnReadOnlyVolume {
@@ -110,33 +99,4 @@ public enum BackgroundServiceProblem: Hashable, Sendable {
             self = .waitingForApproval
         }
     }
-
-    public var explanation: Explanation {
-        switch self {
-        case .readOnlyVolume:
-            Explanation(
-                problem:
-                    "OSMates is open from a disk image or a temporary copy, so it can't run its background service.",
-                suggestion: "Move OSMates to the Applications folder and open it from there.")
-        case .waitingForApproval:
-            Explanation(
-                problem: "macOS doesn't let OSMates' background service run.",
-                suggestion: "Turn on OSMates in System Settings > General > Login Items & Extensions.",
-                actions: [.openLoginItems])
-        case .missingFromApp:
-            Explanation(
-                problem: "This copy of OSMates lacks its background service.", suggestion: "Download OSMates again.")
-        case .failed(let reason):
-            Explanation(problem: "macOS didn't register OSMates' background service: \(reason)")
-        }
-    }
-
-    // An App Intent's words, as `init?` stays nil for a service only the person registers (ADR-0180).
-    public static let notRegistered = Explanation(
-        problem: "OSMates' background service isn't on.", suggestion: "Open OSMates to turn it on.")
-
-    // An App Intent in a launch that registers, unregisters or finishes an update, which quits once it is done.
-    public static let changing = Explanation(
-        problem: "OSMates is changing its background service.", suggestion: "Run the shortcut again in a moment.",
-        kind: .temporary)
 }

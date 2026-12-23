@@ -112,7 +112,7 @@ import Testing
         try await eventually(timeout: .seconds(10), every: .milliseconds(5)) { clock.sleepers == 1 }
         clock.advance(by: .seconds(100))
         // The Mac's sleep holds the machine through its dark wakes, and the suspending clock stands still between them.
-        note(watchdog, .state(.paused, detail: PauseReason.hostAsleep.description), dev)
+        note(watchdog, .state(.paused, detail: .hold(.hostAsleep)), dev)
         target.set(.paused, of: dev.id)
         target.hold(dev.id, for: .seconds(600))
         clock.advance(by: .seconds(600))
@@ -275,7 +275,7 @@ import Testing
         let dev = machine()
         let (watchdog, running) = makeWatchdog()
         defer { running.cancel() }
-        let update = ServiceError.updatePending("OSMates is updating.")
+        let update = ServiceError.updatePending(.unnamed)
         target.nextRestart(.refused(update))
 
         note(watchdog, .agentLost, dev)
@@ -305,7 +305,7 @@ import Testing
         let dev = machine()
         let (watchdog, running) = makeWatchdog()
         defer { running.cancel() }
-        target.nextRestart(.refused(.updatePending("OSMates is updating.")))
+        target.nextRestart(.refused(.updatePending(.unnamed)))
 
         note(watchdog, .agentLost, dev)
         try await eventually(timeout: .seconds(10), every: .milliseconds(5)) { clock.sleepers == 1 }

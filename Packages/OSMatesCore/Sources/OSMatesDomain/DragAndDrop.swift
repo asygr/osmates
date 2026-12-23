@@ -49,16 +49,16 @@ public enum DragAndDrop {
     }
 }
 
-public enum DragAndDropError: Error, Hashable, Sendable, CustomStringConvertible {
+public enum DragAndDropError: Error, Codable, Hashable, Sendable, Worded {
     case notOnThisGuest(GuestOperatingSystem?)
     case off(machine: String)
 
-    public var description: String {
+    public func description(in words: Wording) -> String {
         switch self {
         case .notOnThisGuest:
-            "Only Windows and macOS guests take files dragged across their window."
+            words("Only Windows and macOS guests take files dragged across their window.")
         case .off(let machine):
-            "Drag and drop is off for \(machine). Turn it on in its Sharing settings."
+            words("Drag and drop is off for \(machine). Turn it on in its Sharing settings.")
         }
     }
 }

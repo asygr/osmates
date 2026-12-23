@@ -238,7 +238,7 @@ extension LibraryModel {
                     status = current
                     if let progress = current.progress, !current.state.isFinal {
                         let roam = LibraryEntry.RoamJob(
-                            job: job, kind: kind, fraction: progress.fraction, message: progress.message.description)
+                            job: job, kind: kind, fraction: progress.fraction, activity: progress.activity)
                         setRoam(roam, of: id, roamingID: roamingID)
                     }
                 } catch ServiceError.noSuchJob {

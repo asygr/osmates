@@ -342,7 +342,7 @@ public actor FakeRemoteDeviceService: RemoteDeviceService {
             return mac.reference
         }
         guard let mac = devices.reached.first(where: { $0.id.rawValue == name || $0.name == name }) else {
-            throw ServiceError.invalidInput(RemoteDeviceProblem.noSuchMac(name).description)
+            throw ServiceError.invalidInput(FailureReason(RemoteDeviceProblem.noSuchMac(name)))
         }
         devices.reached.removeAll { $0.id == mac.id }
         return DeviceReference(id: mac.id, name: mac.name, fingerprint: mac.fingerprint)
@@ -417,7 +417,8 @@ public actor FakeRemoteDeviceService: RemoteDeviceService {
         let problem: DeviceKeyProblem? = if case .refused(let problem) = keyOutcome { problem } else { nil }
         return RemoteStatus(
             settings: RemoteSettings(network: true), tokens: 0, connections: 0, helperRunning: true,
-            networkListening: problem == nil, networkProblem: problem?.reason, fingerprint: devices.thisMac,
+            networkListening: problem == nil, networkProblem: problem.map { .remote(.notListening($0)) },
+            fingerprint: devices.thisMac,
             deviceKey: problem, pairedMacs: devices.paired.count, reachedMacs: devices.reached.count)
     }
 }

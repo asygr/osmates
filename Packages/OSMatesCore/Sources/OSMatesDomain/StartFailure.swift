@@ -14,17 +14,20 @@ public enum StartFailure: Codable, Hashable, Sendable {
 }
 
 // An engine or the worker's runner throws it, which the worker reports and osmatesd words.
-extension StartFailure: Error, CustomStringConvertible {
-    public var description: String {
+extension StartFailure: Error, Worded {
+    public func description(in words: Wording) -> String {
         switch self {
-        case .network(let problem): problem.description
+        case .network(let problem): problem.description(in: words)
         case .machineLimit:
-            "Apple Virtualization runs at most two macOS machines at once, and refused this one."
-        case .noRoom(let volume, _): "\(volume) ran out of space."
-        case .restoreImage(let problem): problem.description
-        case .hardwareModelUnsupported: "This Mac doesn't run the machine's Mac hardware model."
+            words("Apple Virtualization runs at most two macOS machines at once, and refused this one.")
+        case .noRoom(let volume, _): words("\(volume) ran out of space.")
+        case .restoreImage(let problem): problem.description(in: words)
+        case .hardwareModelUnsupported: words("This Mac doesn't run the machine's Mac hardware model.")
         case .nothingToStartFrom(let disc, let reason):
-            "Its disk has no boot loader, and the disc in its drive did not open. \(reason.sentence(name: disc))"
+            words(
+                """
+                Its disk has no boot loader, and the disc in its drive did not open. \(reason.sentence(name: disc, in: words))
+                """)
         }
     }
 }

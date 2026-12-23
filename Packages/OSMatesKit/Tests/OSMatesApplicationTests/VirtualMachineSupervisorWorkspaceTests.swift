@@ -165,7 +165,9 @@ import Testing
         }
         let gone = await isGone(machine)
         #expect(!gone && diffs() == 0)
-        #expect(try await library.machine(named: "sbx").workspace?.outstanding?.contains("did not answer") == true)
+        #expect(
+            try await library.machine(named: "sbx").workspace?.outstanding?.description.contains("did not answer")
+                == true)
         #expect(try await events(of: machine).contains { if case .workspaceKept = $0 { true } else { false } })
     }
 
@@ -177,7 +179,7 @@ import Testing
         control.onResume = { [supervisor] in try? await supervisor.report(.running, detail: nil, for: machine.id) }
         try await supervisor.pause(machine.id)
         try await supervisor.report(
-            .paused, detail: PauseReason.person.description, pauseReason: .person, for: machine.id)
+            .paused, detail: .hold(.person), pauseReason: .person, for: machine.id)
 
         let path = try #require(try await supervisor.stop(machine.id, force: false, workspace: .take))
 
@@ -199,7 +201,7 @@ import Testing
         let machine = try await sandbox()
         try await supervisor.pause(machine.id)
         try await supervisor.report(
-            .paused, detail: PauseReason.person.description, pauseReason: .person, for: machine.id)
+            .paused, detail: .hold(.person), pauseReason: .person, for: machine.id)
         control.pauseRefusal = .notPaused(machine.name)
 
         let path = try #require(try await supervisor.stop(machine.id, force: false, workspace: .take))
@@ -218,7 +220,7 @@ import Testing
     @Test func aStopOfASandboxTheHostHoldsKeepsItAndSaysWhy() async throws {
         let machine = try await sandbox()
         let hold = PauseReason.volumeLow(path: "/Users/me/Library", resumesAt: 6 << 30)
-        try await supervisor.report(.paused, detail: hold.description, pauseReason: hold, for: machine.id)
+        try await supervisor.report(.paused, detail: .hold(hold), pauseReason: hold, for: machine.id)
 
         #expect(try await supervisor.stop(machine.id, force: false, workspace: .take) == nil)
 
@@ -229,7 +231,7 @@ import Testing
             try await library.machine(named: "sbx").workspace?.outstanding != nil
         }
         #expect(
-            try await library.machine(named: "sbx").workspace?.outstanding
+            try await library.machine(named: "sbx").workspace?.outstanding?.description
                 == "it was paused because the volume holding /Users/me/Library is nearly full")
         #expect(await !isGone(machine))
     }
@@ -244,8 +246,8 @@ import Testing
             try await library.machine(named: "sbx").workspace?.outstanding != nil
         }
         let reason = try await library.machine(named: "sbx").workspace?.outstanding
-        #expect(reason?.contains("The connection is closed.") == true)
-        #expect(reason?.contains("did not answer") == false)
+        #expect(reason?.description.contains("The connection is closed.") == true)
+        #expect(reason?.description.contains("did not answer") == false)
     }
 
     // Nothing sent, or records that keep coming past the bound of a stop's diff, keep the machine.
@@ -260,7 +262,8 @@ import Testing
         try await eventually(timeout: .seconds(20)) {
             try await library.machine(named: "sbx").workspace?.outstanding != nil
         }
-        #expect(try await library.machine(named: "sbx").workspace?.outstanding?.contains(outstanding) == true)
+        #expect(
+            try await library.machine(named: "sbx").workspace?.outstanding?.description.contains(outstanding) == true)
     }
 
     // ADR-0060's bound starts once the diff has ended.
@@ -331,7 +334,7 @@ import Testing
         try await eventually(timeout: .seconds(20)) {
             try await library.machine(named: "sbx").workspace?.outstanding != nil
         }
-        #expect(try await library.machine(named: "sbx").workspace?.outstanding?.contains("broken") == true)
+        #expect(try await library.machine(named: "sbx").workspace?.outstanding?.description.contains("broken") == true)
     }
 
     @Test func aForcedStopKeepsTheMachineWithoutADiff() async throws {
@@ -400,7 +403,7 @@ import Testing
             try await library.machine(named: "sbx").workspace?.outstanding != nil
         }
         let hold = PauseReason.volumeLow(path: "/Users/me/Library", resumesAt: 6 << 30)
-        let paused = ServiceError.machinePaused(machine.name, hold.description)
+        let paused = ServiceError.machinePaused(machine.name, .hold(hold))
         control.agentWaitRefusal = paused
 
         let diff = Task { try await supervisor.diffWorkspace(of: "sbx", output: "/Users/me/out/sbx.patch") { _ in } }
