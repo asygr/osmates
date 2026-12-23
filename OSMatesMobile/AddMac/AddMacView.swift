@@ -121,7 +121,7 @@ private struct AddressView: View {
                 )
             }
         }
-        .navigationTitle("Enter Address")
+        .navigationTitle("Address")
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Connect") { model.connect() }.disabled(!model.canConnect)
