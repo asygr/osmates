@@ -55,6 +55,7 @@ struct MachinePage: View {
 
 struct MachineList<Places: View>: View {
     @Binding var selection: Navigation.Row?
+    var isSidebar = false
     // Rows above the machines, which a search leaves out.
     @ViewBuilder let places: Places
     @Environment(AppModel.self) private var app
@@ -67,12 +68,14 @@ struct MachineList<Places: View>: View {
             if navigation.search.isEmpty { places }
             ForEach(sections) { section in
                 Section {
-                    MacSectionRows(section: section)
+                    MacSectionRows(section: section, selection: isSidebar ? selection : nil)
+                        .tint(.rowAccent)
                 } header: {
                     MacHeader(section: section)
                 }
             }
         }
+        .modifier(SelectionTint(isSidebar: isSidebar))
         .overlay {
             if sections.isEmpty { ContentUnavailableView.search(text: navigation.search) }
         }
@@ -82,7 +85,19 @@ struct MachineList<Places: View>: View {
         )
         .refreshable { await app.library.retryAll() }
         .navigationTitle("Machines")
-        .toolbar { LeaveDemoItem() }
+        .toolbar {
+            LeaveDemoItem()
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu("Add", systemImage: "plus") {
+                    if app.canMakeMachine {
+                        Button("New Machine…", systemImage: "desktopcomputer") {
+                            navigation.creating = app.newMachine(beside: navigation.machine)
+                        }
+                    }
+                    Button("Add a Mac…", systemImage: "macstudio") { navigation.adding = app.addMac() }
+                }
+            }
+        }
     }
 }
 
@@ -110,17 +125,27 @@ private struct MacHeader: View {
 
 private struct MacSectionRows: View {
     let section: MacSection
+    let selection: Navigation.Row?
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         if let notice = section.notice { MacNoticeView(notice: notice, section: section) }
+        ForEach(section.creations) { creation in
+            CreationRow(creation: creation, macID: section.id)
+        }
+        .selectionDisabled()
         if let machines = section.machines {
-            if machines.isEmpty {
+            if machines.isEmpty, section.creations.isEmpty {
                 Text("No Machines").foregroundStyle(.secondary)
             } else {
                 ForEach(machines) { machine in
                     let reference = MachineReference(macID: section.id, machineID: machine.id)
-                    MachineRow(machine: machine, reference: reference, isStale: section.isStale)
-                        .tag(Navigation.Row.machine(reference))
+                    MachineRow(
+                        machine: machine, reference: reference, isStale: section.isStale,
+                        isSelected: selection == .machine(reference), job: app.library.job(of: reference)
+                    )
+                    .tag(Navigation.Row.machine(reference))
+                    .modifier(MachineRowActions(machine: machine, macID: section.id, isStale: section.isStale))
                 }
             }
         } else if section.notice == nil {
@@ -132,6 +157,64 @@ private struct MacSectionRows: View {
             .accessibilityHidden(true)
         }
     }
+}
+
+// The same things as on the machine's page.
+private struct MachineRowActions: ViewModifier {
+    let machine: MachineSummary
+    let macID: String
+    // Nothing can be asked of a Mac that isn't there.
+    let isStale: Bool
+
+    func body(content: Content) -> some View {
+        if isStale || machine.actions.isEmpty {
+            content
+        } else {
+            content
+                .swipeActions(edge: .leading) {
+                    if let action = machine.mainPowerAction { button(action).tint(.rowAccent) }
+                }
+                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                    if let action = machine.action(.delete), action.isAvailable { button(action) }
+                    if let action = machine.action(.shutDown), action.isAvailable { button(action) }
+                }
+                .contextMenu {
+                    PowerItems(machine: machine, macID: macID)
+                    MoreItems(machine: machine, macID: macID)
+                }
+        }
+    }
+
+    private func button(_ action: MachineAction) -> some View {
+        ActionButton(action: action, machine: machine, macID: macID, place: .row)
+    }
+}
+
+// The blue of dark mode is too light under the white words of a sidebar's chosen row. That of light mode with more
+// contrast can be read in both.
+private struct SelectionTint: ViewModifier {
+    let isSidebar: Bool
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    private static let blue = Color(
+        uiColor: .systemBlue.resolvedColor(
+            with: UITraitCollection {
+                $0.userInterfaceStyle = .light
+                $0.accessibilityContrast = .high
+            }))
+
+    // In dark mode with more contrast the system makes this blue lighter again.
+    private var color: Color {
+        scheme == .dark && contrast == .increased ? Self.blue.mix(with: .black, by: 0.4) : Self.blue
+    }
+
+    func body(content: Content) -> some View { content.tint(isSidebar ? color : nil) }
+}
+
+extension Color {
+    // accentColor is the list's tint inside the list, which is for its chosen row alone.
+    static let rowAccent = Color(uiColor: .systemBlue)
 }
 
 extension MachineSummary {

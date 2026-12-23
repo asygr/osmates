@@ -18,7 +18,7 @@ public struct RemoteMacLink: MacLink {
     // Opens the socket at a ticket's path.
     public typealias SocketOpening = @Sendable (_ path: String) async throws -> any ScreenChannel
 
-    private let client: Client
+    let client: Client
     private let session: PinnedSession?
     private let openSocket: SocketOpening
 
@@ -39,7 +39,7 @@ public struct RemoteMacLink: MacLink {
         }
     }
 
-    private func call<Output>(_ body: () async throws -> Output) async throws(MacFailure) -> Output {
+    func call<Output>(_ body: () async throws -> Output) async throws(MacFailure) -> Output {
         do {
             return try await RemoteFailure.catching(body)
         } catch {
@@ -154,7 +154,9 @@ extension MacEvent {
             case .stopping: .stopping
             case .macChanged: .mac
             case .machineCreated, .machineDeleted, .machineChanged: .machine(event.data?.machineId)
-            case .heartbeat, .creationChanged, .questionChanged, .jobChanged, nil: .nothing
+            case .jobChanged: .job(event.data?.jobId)
+            case .creationChanged: .creation
+            case .heartbeat, .questionChanged, nil: .nothing
             }
         self.init(id: event.id, change: change)
     }

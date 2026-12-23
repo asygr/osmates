@@ -16,7 +16,8 @@ extension MacDetails {
     init(_ mac: Schemas.Mac) {
         self.init(
             name: mac.name, model: mac.model, macOSVersion: mac.macOSVersion, appVersion: mac.appVersion,
-            addresses: mac.addresses.map(MacAddress.init))
+            addresses: mac.addresses.map(MacAddress.init),
+            capabilities: Set(mac.capabilities.compactMap(MacCapability.init)))
     }
 }
 
@@ -59,7 +60,8 @@ extension MachineSummary {
             systemTitle: machine.systemTitle, cpuCount: machine.cpuCount, memoryBytes: machine.memoryBytes,
             diskBytes: machine.diskBytes, isTemplate: machine.isTemplate,
             isTemporary: machine.isTemporary == true,
-            agent: machine.agent.map { AgentHold(name: $0.name, isPaused: $0.isPaused) }, place: machine.place?.title)
+            agent: machine.agent.map { AgentHold(name: $0.name, isPaused: $0.isPaused) }, place: machine.place?.title,
+            actions: machine.actions.map(MachineAction.init))
     }
 }
 
@@ -77,7 +79,7 @@ extension MachineDetails {
             usbDevices: hardware.usbDevices.map(\.name), hasCamera: hardware.camera,
             hasMicrophone: hardware.microphone, hasSecureBoot: hardware.secureBoot,
             hasTPM: hardware.tpm, hasNestedVirtualization: hardware.nestedVirtualization,
-            snapshotCount: machine.snapshotCount)
+            snapshotCount: machine.snapshotCount, forceStopWarning: machine.forceStopWarning.map(ForceStopWarning.init))
     }
 }
 
@@ -90,6 +92,17 @@ extension MachineDetails.GuestAgent {
             case .running: .running
             case .outdated: .outdated
             case nil: .other(state.text)
+            }
+    }
+}
+
+extension ForceStopWarning {
+    init(_ warning: Schemas.Machine.ForceStopWarningPayload) {
+        self =
+            switch warning.known {
+            case .breaksShutdown: .breaksShutdown
+            case .breaksUpdate: .breaksUpdate
+            case .losesUnsavedWork, nil: .losesUnsavedWork
             }
     }
 }

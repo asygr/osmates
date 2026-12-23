@@ -9,14 +9,14 @@ import Testing
 @Suite(.timeLimit(.minutes(1))) struct DemoTests {
     let demo: DemoMac
 
-    init() throws { demo = try DemoMac(name: "Demo Mac", agent: agent) }
+    init() throws { demo = try DemoMac(name: "Demo Mac", agent: agent) { _ in } }
 
     @Test func everyMachineOfTheDemoOpens() async throws {
         let connection = try await demo.connect(to: demo.paired)
         let machines = try await connection.link.machines()
 
         #expect(connection.details.name == "Demo Mac")
-        #expect(machines.map(\.system) == [.linux, .windows, .macOS, .linux])
+        #expect(machines.map(\.system) == [.linux, .windows, .macOS, .linux, .linux])
         for machine in machines {
             #expect(try await connection.link.machine(machine.id).summary == machine)
             let usage = try await connection.link.usage(of: machine.id)

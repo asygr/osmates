@@ -130,6 +130,7 @@ public final class AddMacModel: Identifiable {
             switch target {
             case .code(let code): (String?.some(code.name), false)
             case .address: (nil, true)
+            case .again(let mac): (mac.name, false)
             }
         step = .asking(macName: name)
         let pairing = makePairing()

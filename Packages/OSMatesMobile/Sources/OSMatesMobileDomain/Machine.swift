@@ -3,12 +3,13 @@ import Foundation
 public struct MachineReference: Hashable, Sendable, Codable, Identifiable {
     public var macID: String
     public var machineID: String
-    public var id: MachineReference { self }
 
     public init(macID: String, machineID: String) {
         self.macID = macID
         self.machineID = machineID
     }
+
+    public var id: Self { self }
 }
 
 public enum MachineState: Hashable, Sendable {
@@ -61,12 +62,13 @@ public struct MachineSummary: Hashable, Sendable, Identifiable {
     public var agent: AgentHold?
     // The Mac's words for where a machine that moves between Macs is.
     public var place: String?
+    public var actions: [MachineAction]
 
     public init(
         id: String, name: String, state: MachineState, stateTitle: String? = nil, problem: MacProblem? = nil,
         system: GuestSystem = .other, systemTitle: String? = nil, cpuCount: Int? = nil, memoryBytes: Int64? = nil,
         diskBytes: Int64? = nil, isTemplate: Bool = false, isTemporary: Bool = false, agent: AgentHold? = nil,
-        place: String? = nil
+        place: String? = nil, actions: [MachineAction] = []
     ) {
         self.id = id
         self.name = name
@@ -82,8 +84,12 @@ public struct MachineSummary: Hashable, Sendable, Identifiable {
         self.isTemporary = isTemporary
         self.agent = agent
         self.place = place
+        self.actions = actions
     }
 }
+
+// What a forced stop would do now.
+public enum ForceStopWarning: Hashable, Sendable { case losesUnsavedWork, breaksShutdown, breaksUpdate }
 
 public struct MachineDetails: Hashable, Sendable {
     public struct Display: Hashable, Sendable {
@@ -138,13 +144,14 @@ public struct MachineDetails: Hashable, Sendable {
     public var hasTPM: Bool?
     public var hasNestedVirtualization: Bool?
     public var snapshotCount: Int?
+    public var forceStopWarning: ForceStopWarning?
 
     public init(
         summary: MachineSummary, displays: [Display] = [], keyCombinations: [KeyCombination] = [],
         guestAgent: GuestAgent = .missing, userName: String? = nil, guestVersion: String? = nil,
         sharedFolders: [SharedFolder] = [], usbDevices: [String] = [],
         hasCamera: Bool? = nil, hasMicrophone: Bool? = nil, hasSecureBoot: Bool? = nil, hasTPM: Bool? = nil,
-        hasNestedVirtualization: Bool? = nil, snapshotCount: Int? = nil
+        hasNestedVirtualization: Bool? = nil, snapshotCount: Int? = nil, forceStopWarning: ForceStopWarning? = nil
     ) {
         self.summary = summary
         self.displays = displays
@@ -160,6 +167,7 @@ public struct MachineDetails: Hashable, Sendable {
         self.hasTPM = hasTPM
         self.hasNestedVirtualization = hasNestedVirtualization
         self.snapshotCount = snapshotCount
+        self.forceStopWarning = forceStopWarning
     }
 }
 

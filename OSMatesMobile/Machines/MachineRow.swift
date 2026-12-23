@@ -7,11 +7,12 @@ struct MachineRow: View {
     // Nil for a placeholder.
     let reference: MachineReference?
     let isStale: Bool
+    var isSelected = false
+    var job: MacJob?
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.backgroundProminence) private var prominence
 
-    // Gray can't be read on the selected row's color.
-    private var quiet: HierarchicalShapeStyle { prominence == .increased ? .primary : .secondary }
+    // Secondary text on the selected row's color can't be read, and a sidebar's row isn't told its prominence.
+    private var quiet: HierarchicalShapeStyle { isSelected ? .primary : .secondary }
 
     var body: some View {
         HStack {
@@ -23,9 +24,22 @@ struct MachineRow: View {
                 Text(verbatim: machine.name)
                     .font(.headline)
                     .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
-                MachineStatusLabel(machine: machine)
-                    .font(.subheadline)
-                    .foregroundStyle(quiet)
+                if let job, job.isRunning {
+                    Text(verbatim: job.status)
+                        .font(.subheadline)
+                        .foregroundStyle(quiet)
+                    JobProgressView(progress: job.progress)
+                        .tint(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.rowAccent))
+                } else {
+                    MachineStatusLabel(machine: machine)
+                        .font(.subheadline)
+                        .foregroundStyle(quiet)
+                    if let job, job.hasFailed {
+                        Text(verbatim: job.failedTitle)
+                            .font(.subheadline)
+                            .foregroundStyle(quiet)
+                    }
+                }
                 if let kind = machine.kind {
                     Text(verbatim: kind)
                         .font(.subheadline)

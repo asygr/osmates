@@ -9,7 +9,7 @@ extension FakeContents {
         contents.name = name
         contents.model = "Mac16,9"
         contents.addresses = [.init(host: "demo.local", port: 7331, kind: .init(.localName))]
-        contents.machines = [ubuntu, windows, macOS, server]
+        contents.machines = [ubuntu, windows, macOS, server, template]
         contents.pictures = ["ubuntu": picture("ubuntu"), "windows": picture("windows")].compactMapValues { $0 }
         contents.screens = [
             "ubuntu": look(
@@ -25,7 +25,17 @@ extension FakeContents {
             "windows": .init(diskBytes: 128 << 30, usedBytes: 47 << 30, snapshotBytes: 12 << 30),
             "macos": .init(diskBytes: 100 << 30, usedBytes: 38 << 30),
             "server": .init(diskBytes: 32 << 30, usedBytes: 4 << 30),
+            "base": .init(diskBytes: 32 << 30, usedBytes: 3 << 30),
         ]
+        contents.capabilities = [.createMachines, .cloneMachines, .snapshots, .settings]
+        for machine in contents.machines {
+            let summary = machine.summary
+            contents.settings[summary.id] = usualSettings(
+                name: summary.name, cpuCount: summary.cpuCount ?? 4, memoryBytes: summary.memoryBytes ?? 8 << 30,
+                diskBytes: summary.diskBytes ?? 64 << 30)
+        }
+        contents.addDemoHistory(until: .now)
+        contents.catalog = demoCatalog
         return contents
     }
 
@@ -70,12 +80,11 @@ extension FakeContents {
     }
 
     private static func machine(
-        _ summary: Schemas.MachineSummary, guest: Schemas.Guest, hardware: Schemas.Hardware, snapshotCount: Int
+        _ summary: Schemas.MachineSummary, guest: Schemas.Guest, hardware: Schemas.Hardware
     ) -> Schemas.Machine {
         .init(
             summary: summary, displays: [.init(id: 1, width: 2560, height: 1600, isPrimary: true)],
-            keyCombinations: combinations(summary.system?.known), guest: guest, hardware: hardware,
-            snapshotCount: snapshotCount)
+            keyCombinations: combinations(summary.system?.known), guest: guest, hardware: hardware)
     }
 
     private static var ubuntu: Schemas.Machine {
@@ -87,8 +96,7 @@ extension FakeContents {
             guest: .init(agentState: .init(.running), userName: "osmates", isLocked: false, version: "26.04.1 LTS"),
             hardware: .init(
                 sharedFolders: [.init(name: "Projects", isReadOnly: false), .init(name: "Fixtures", isReadOnly: true)],
-                usbDevices: [], camera: false, microphone: false),
-            snapshotCount: 4)
+                usbDevices: [], camera: false, microphone: false))
     }
 
     private static var windows: Schemas.Machine {
@@ -100,8 +108,7 @@ extension FakeContents {
             guest: .init(agentState: .init(.running), userName: "osmates", isLocked: false, version: "26H2"),
             hardware: .init(
                 sharedFolders: [], usbDevices: [.init(name: "Security Key", isAttached: true)], camera: false,
-                microphone: true, secureBoot: true, tpm: true),
-            snapshotCount: 2)
+                microphone: true, secureBoot: true, tpm: true))
     }
 
     private static var macOS: Schemas.Machine {
@@ -111,7 +118,7 @@ extension FakeContents {
                 systemTitle: "macOS 27", cpuCount: 4, memoryBytes: 8 << 30, diskBytes: 100 << 30, isTemplate: false,
                 actions: []),
             guest: .init(agentState: .init(.running), version: "27.1"),
-            hardware: .init(sharedFolders: [], usbDevices: [], camera: false, microphone: false), snapshotCount: 1)
+            hardware: .init(sharedFolders: [], usbDevices: [], camera: false, microphone: false))
     }
 
     private static var server: Schemas.Machine {
@@ -121,6 +128,16 @@ extension FakeContents {
                 systemTitle: "Debian 13", cpuCount: 2, memoryBytes: 4 << 30, diskBytes: 32 << 30, isTemplate: false,
                 actions: []),
             guest: .init(agentState: .init(.running)),
-            hardware: .init(sharedFolders: [], usbDevices: [], camera: false, microphone: false), snapshotCount: 0)
+            hardware: .init(sharedFolders: [], usbDevices: [], camera: false, microphone: false))
+    }
+
+    // A template of the person's own.
+    private static var template: Schemas.Machine {
+        machine(
+            .init(
+                id: "base", name: "Debian Base", state: .init(.off), system: .init(.linux), systemTitle: "Debian 13",
+                cpuCount: 2, memoryBytes: 4 << 30, diskBytes: 32 << 30, isTemplate: true, actions: []),
+            guest: .init(agentState: .init(.running)),
+            hardware: .init(sharedFolders: [], usbDevices: [], camera: false, microphone: false))
     }
 }

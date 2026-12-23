@@ -45,14 +45,17 @@ public struct MacDetails: Hashable, Sendable {
     public var macOSVersion: String
     public var appVersion: String
     public var addresses: [MacAddress]
+    public var capabilities: Set<MacCapability>
 
     public init(
-        name: String, model: String? = nil, macOSVersion: String, appVersion: String, addresses: [MacAddress]
+        name: String, model: String? = nil, macOSVersion: String, appVersion: String, addresses: [MacAddress],
+        capabilities: Set<MacCapability> = []
     ) {
         self.name = name
         self.model = model
         self.macOSVersion = macOSVersion
         self.appVersion = appVersion
         self.addresses = addresses
+        self.capabilities = capabilities
     }
 }

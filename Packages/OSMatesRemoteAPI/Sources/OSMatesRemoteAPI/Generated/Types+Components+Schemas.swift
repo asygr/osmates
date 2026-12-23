@@ -4443,6 +4443,10 @@ extension Components {
             public var nextCursor: Swift.String?
             /// - Remark: Generated from `#/components/schemas/SnapshotPage/savesFirst`.
             public var savesFirst: Components.Schemas.SavedFirst
+            /// The machine runs, and a revert turns it off without shutting down, whatever it does afterwards.
+            ///
+            /// - Remark: Generated from `#/components/schemas/SnapshotPage/turnsOff`.
+            public var turnsOff: Swift.Bool
             /// Why nothing would be saved.
             ///
             /// - Remark: Generated from `#/components/schemas/SnapshotPage/savesFirstProblem`.
@@ -4453,22 +4457,26 @@ extension Components {
             ///   - items:
             ///   - nextCursor:
             ///   - savesFirst:
+            ///   - turnsOff: The machine runs, and a revert turns it off without shutting down, whatever it does afterwards.
             ///   - savesFirstProblem: Why nothing would be saved.
             public init(
                 items: [Components.Schemas.Snapshot],
                 nextCursor: Swift.String? = nil,
                 savesFirst: Components.Schemas.SavedFirst,
+                turnsOff: Swift.Bool,
                 savesFirstProblem: Components.Schemas.Problem? = nil
             ) {
                 self.items = items
                 self.nextCursor = nextCursor
                 self.savesFirst = savesFirst
+                self.turnsOff = turnsOff
                 self.savesFirstProblem = savesFirstProblem
             }
             public enum CodingKeys: String, CodingKey {
                 case items
                 case nextCursor
                 case savesFirst
+                case turnsOff
                 case savesFirstProblem
             }
         }

@@ -227,13 +227,7 @@ let phone = DeviceDescription(name: "iPhone", kind: .iPhone, model: "iPhone18,1"
         let connection = try await MacConnector(keys: keys, agent: agent).connect(to: mac)
         defer { connection.link.close() }
 
-        await #expect { try await connection.link.removeThisDevice() } throws: { error in
-            if case .refused(let problem) = error as? MacFailure {
-                problem.code == "confirmationInvalid"
-            } else {
-                false
-            }
-        }
+        await #expect(throws: MacFailure.cannotConfirm) { try await connection.link.removeThisDevice() }
     }
 
     @Test func aStrangersConnectionEndsAfterTheMacsKey() async throws {

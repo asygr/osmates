@@ -18,6 +18,8 @@ public struct ScannedCode: Hashable, Sendable {
 public enum PairingTarget: Hashable, Sendable {
     case code(ScannedCode)
     case address(MacAddress)
+    // A Mac that knows this device already, which has a new key to confirm with.
+    case again(PairedMac)
 }
 
 public struct DeviceDescription: Hashable, Sendable {

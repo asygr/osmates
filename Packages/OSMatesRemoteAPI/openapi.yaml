@@ -2771,11 +2771,14 @@ components:
           $ref: "#/components/schemas/Bytes"
     SnapshotPage:
       type: object
-      required: [items, savesFirst]
+      required: [items, savesFirst, turnsOff]
       properties:
         items: { type: array, items: { $ref: "#/components/schemas/Snapshot" } }
         nextCursor: { type: string }
         savesFirst: { $ref: "#/components/schemas/SavedFirst" }
+        turnsOff:
+          type: boolean
+          description: The machine runs, and a revert turns it off without shutting down, whatever it does afterwards.
         savesFirstProblem: { $ref: "#/components/schemas/Problem", description: "Why nothing would be saved." }
 
     # Settings

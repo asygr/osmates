@@ -55,7 +55,7 @@ private struct PlaceSidebar: View {
         NavigationSplitView(columnVisibility: $columns) {
             if app.library.phase == .list {
                 // The machines stand for their place.
-                MachineList(selection: $navigation.sidebarRow) {
+                MachineList(selection: $navigation.sidebarRow, isSidebar: true) {
                     PlaceRows(places: AppTab.allCases.filter { $0 != .machines })
                 }
             } else {
@@ -78,6 +78,7 @@ private struct PlaceSidebar: View {
 struct PageStack<Root: View>: View {
     let place: AppTab
     @ViewBuilder let root: Root
+    @Environment(AppModel.self) private var app
     @Environment(Navigation.self) private var navigation
 
     var body: some View {
@@ -91,6 +92,10 @@ struct PageStack<Root: View>: View {
                     case .about: AboutView()
                     case .licenses: LicensesView()
                     case .license(let name): LicenseView(name: name)
+                    case .snapshots(let machine): SnapshotsView(machine, in: app.library)
+                    case .snapshot(let machine, let id): SnapshotView(machine, id: id, in: app.library)
+                    case .activity(let machine): ActivityView(machine, in: app.library)
+                    case .machineSettings(let machine): MachineSettingsView(machine, in: app.library)
                     }
                 }
         }
@@ -99,10 +104,18 @@ struct PageStack<Root: View>: View {
 
 private struct PlaceRows: View {
     let places: [AppTab]
+    @Environment(Navigation.self) private var navigation
 
     var body: some View {
         ForEach(places, id: \.self) { place in
-            Label(place.title, systemImage: place.symbol).tag(Navigation.Row.tab(place))
+            let isSelected = navigation.sidebarRow == .tab(place)
+            Label {
+                Text(place.title)
+            } icon: {
+                Image(systemName: place.symbol)
+                    .foregroundStyle(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.rowAccent))
+            }
+            .tag(Navigation.Row.tab(place))
         }
     }
 }

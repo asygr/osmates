@@ -1,7 +1,9 @@
+import CryptoKit
 import Foundation
 import OSMatesFakeMac
 import OSMatesMobileApplication
 import OSMatesMobileClient
+import OSMatesMobileDevice
 import OSMatesMobileDomain
 import OSMatesRemoteAPI
 import OSMatesRemoteProtocol
@@ -12,11 +14,25 @@ public struct DemoMac: Sendable {
     public let mac: FakeMac
     private let name: String
     private let agent: UserAgent
+    private let confirmation: ConfirmationMiddleware
 
-    public init(name: String, agent: UserAgent) throws {
+    // `confirm` asks the person as a real Mac's key would, with the words for this request.
+    public init(
+        name: String, agent: UserAgent, pace: Duration = .milliseconds(400),
+        confirm: @escaping @Sendable (String) async throws -> Void
+    ) throws {
         self.name = name
         self.agent = agent
-        mac = try FakeMac(caller: Caller(id: Self.caller, kind: .device), contents: .demo(name: name))
+        let key = P256.Signing.PrivateKey()
+        var contents = FakeContents.demo(name: name)
+        contents.pace = pace
+        let mac = try FakeMac(
+            caller: Caller(id: Self.caller, kind: .device, confirmationKey: key.publicKey), contents: contents)
+        self.mac = mac
+        confirmation = ConfirmationMiddleware(macID: mac.id, keyID: key.publicKey.thumbprint) { message in
+            try await confirm(Confirming.reason)
+            return try key.signature(for: message).rawRepresentation
+        }
     }
 
     public var paired: PairedMac {
@@ -32,7 +48,10 @@ public struct DemoMac: Sendable {
 extension DemoMac: MacConnecting {
     public func connect(to mac: PairedMac) async throws(MacFailure) -> MacConnection {
         guard let url = URL(string: "https://\(Self.address.text)") else { throw .unreachable }
-        let link = RemoteMacLink(client: Client(serverURL: url, transport: self.mac.transport, agent: agent)) {
+        let link = RemoteMacLink(
+            client: Client(
+                serverURL: url, transport: self.mac.transport, agent: agent, confirmation: confirmation)
+        ) {
             [screens = self.mac.api.screens] path in
             guard let screen = screens.open(path, by: Self.caller) else { throw MacFailure.unreachable }
             return screen.channel
@@ -63,4 +82,17 @@ public struct NoPaths: NetworkPaths {
 extension DemoMac {
     // A Mac on which nobody made a machine yet.
     public func empty() { mac.api.removeAllMachines() }
+
+    public func wasAsked(for path: String) -> Bool {
+        mac.transport.requests.contains { $0.path?.contains(path) == true }
+    }
+
+    // The next machine stops on its way, or the next suspend.
+    public func failNextCreation() {
+        mac.api.failNext(.create, with: ProblemError(502, .imageUnavailable, "The download stopped."))
+    }
+
+    public func failNextSuspend() {
+        mac.api.failNext(.suspend, with: ProblemError(409, .cannotSuspend, "The Mac’s disk is full."))
+    }
 }

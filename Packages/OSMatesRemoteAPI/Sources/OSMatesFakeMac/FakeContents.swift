@@ -25,23 +25,59 @@ public struct FakeContents: Sendable {
     public var machines = [machine("m1", "Debian"), machine("m2", "Windows 11"), machine("m3", "Ubuntu CI")]
     // By machine.
     public var pictures = ["m1": Picture(png: Data([0x89, 0x50, 0x4E, 0x47]))]
+    // By snapshot. Without one it is the machine's.
+    public var snapshotPictures: [String: Picture] = [:]
     public var usage: [String: Schemas.Usage] = [:]
     // What a machine's screen shows. One without a look sends no frames.
     public var screens: [String: ScreenLook] = [:]
+    public var snapshots = [
+        "m1": [
+            snapshot("s3", "After the update", at: 2), snapshot("s2", "Clean", at: 1),
+            snapshot("s1", "Before the update", at: 0, isKept: true),
+        ]
+    ]
+    public var settings: [String: Schemas.Settings] = [:]
+    // Newest first.
+    public var activity: [String: [Schemas.ActivityStep]] = [:]
+    public var undo = [
+        "m1": Schemas.SessionUndo(
+            snapshotId: "s1", agent: "Claude Code", returnsTo: Date(timeIntervalSince1970: 0),
+            savesFirst: .init(.disk), turnsOff: true)
+    ]
+    public var catalog: [Schemas.CatalogSystem] = []
+    // Newest first, both.
+    public var creations: [Schemas.Creation] = []
+    public var jobs: [Schemas.Job] = []
+    public var capabilities: [Schemas.Capability.Value1Payload] = []
+    // How long a tenth of a job's step takes. Nil: a job is done at once, and a machine keeps the actions it was given.
+    public var pace: Duration?
+    var snapshotCount = 0
 
     public init() {}
 
-    private static func machine(_ id: String, _ name: String) -> Schemas.Machine {
+    private static func machine(_ id: String, _ name: String, _ state: Schemas.MachineState.Value1Payload = .running)
+        -> Schemas.Machine
+    {
         let running = ProblemError(409, .machineRunning, "“\(name)” is running. Shut it down first.").problem
+        let isOff = state == .off
         return .init(
             summary: .init(
-                id: id, name: name, state: .init(.running), isTemplate: false,
+                id: id, name: name, state: .init(state), isTemplate: false,
                 actions: [
-                    .init(kind: .init(.start), isAvailable: false, risk: .init(.ordinary)),
-                    .init(kind: .init(.delete), isAvailable: false, risk: .init(.confirm), problem: running),
+                    .init(kind: .init(.start), isAvailable: isOff, risk: .init(.ordinary)),
+                    .init(
+                        kind: .init(.delete), isAvailable: isOff, risk: .init(.confirm), problem: isOff ? nil : running),
                 ]),
             displays: [.init(id: 1, width: 1920, height: 1200, isPrimary: true)],
             keyCombinations: [.init(title: "Ctrl+Alt+Delete", usages: [0xE0, 0xE2, 0x4C])],
             guest: .init(agentState: .init(.running)), hardware: .init(sharedFolders: [], usbDevices: []))
+    }
+
+    private static func snapshot(
+        _ id: String, _ title: String, at time: TimeInterval, isKept: Bool = false
+    ) -> Schemas.Snapshot {
+        .init(
+            id: id, name: title, title: title, createdAt: Date(timeIntervalSince1970: time), contents: .init(.disk),
+            origin: .init(.person), isKept: isKept, hasPicture: false)
     }
 }

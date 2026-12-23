@@ -9,6 +9,7 @@ public actor MacPairing {
     private let device: DeviceDescription
     private var conversation: (any PairingConversation)?
     private var isMatched = false
+    private var isAgain = false
     private var isCancelled = false
     private var waiter: CheckedContinuation<Void, Never>?
 
@@ -20,7 +21,12 @@ public actor MacPairing {
 
     // The six digits, once the Mac asks.
     public func ask(_ target: PairingTarget) async throws(PairingFailure) -> String {
-        if case .code = target { isMatched = true }
+        switch target {
+        case .code: isMatched = true
+        // It knows the Mac's key, and the Mac this device's.
+        case .again: (isMatched, isAgain) = (true, true)
+        case .address: break
+        }
         // Keys that are gone while a Mac still knows them aren't made anew behind the person's back.
         let isFirst = await library.macs.isEmpty
         let conversation = try await service.ask(target, as: device, isFirst: isFirst)
@@ -46,7 +52,12 @@ public actor MacPairing {
         let mac = try await conversation.allowed()
         if !isMatched, !isCancelled { await withCheckedContinuation { waiter = $0 } }
         guard !isCancelled else { throw .otherDigits }
-        do { try await library.add(mac) } catch { throw .notSaved }
+        if isAgain {
+            // Connects with the new key.
+            await library.retry(mac.id)
+        } else {
+            do { try await library.add(mac) } catch { throw .notSaved }
+        }
         return mac
     }
 

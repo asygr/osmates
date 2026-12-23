@@ -37,9 +37,40 @@ public protocol MacLink: Sendable {
     // The text in the machine's clipboard.
     func clipboard(of machineID: String) async throws(MacFailure) -> String
     func setClipboard(of machineID: String, to text: String) async throws(MacFailure)
+    // Work under way, and what ended in the last hour, newest first.
+    func jobs() async throws(MacFailure) -> [MacJob]
+    func job(_ id: String) async throws(MacFailure) -> MacJob
+    func creations() async throws(MacFailure) -> [Creation]
+    func systems() async throws(MacFailure) -> [CatalogSystem]
+    func estimate(of systemID: String, diskBytes: Int64?) async throws(MacFailure) -> SpaceEstimate
+    func snapshots(of machineID: String) async throws(MacFailure) -> SnapshotList
+    func picture(ofSnapshot id: String, of machineID: String) async throws(MacFailure) -> MachinePicture
+    func rename(snapshot id: String, of machineID: String, to name: String) async throws(MacFailure) -> MachineSnapshot
+    func keep(_ isKept: Bool, snapshot id: String, of machineID: String) async throws(MacFailure) -> MachineSnapshot
+    func sessionUndo(of machineID: String) async throws(MacFailure) -> SessionUndo
+    func activity(
+        of machineID: String, by actor: ActivityStep.Actor?, after cursor: String?
+    ) async throws(MacFailure) -> ActivityPage
+    func settings(of machineID: String) async throws(MacFailure) -> MachineSettings
+    func change(
+        _ change: SettingsChange, of machineID: String, tag: String
+    ) async throws(MacFailure) -> MachineSettings
+    func change(
+        _ change: NetworkChange, of machineID: String, tag: String, key: OrderKey
+    ) async throws(MacFailure) -> MachineSettings
+    // The same key is the same order, however often it arrives.
+    func carryOut(_ order: MacOrder, key: OrderKey) async throws(MacFailure) -> OrderAnswer
     // The Mac forgets this device.
     func removeThisDevice() async throws(MacFailure)
     func close()
+}
+
+public struct OrderKey: Hashable, Sendable {
+    public var id: UUID
+
+    public init(_ id: UUID = UUID()) {
+        self.id = id
+    }
 }
 
 public struct MacEvent: Hashable, Sendable {
@@ -52,6 +83,8 @@ public struct MacEvent: Hashable, Sendable {
         case stopping
         case mac
         case machine(String?)
+        case job(String?)
+        case creation
         // A heartbeat, or an event this version doesn't use.
         case nothing
     }

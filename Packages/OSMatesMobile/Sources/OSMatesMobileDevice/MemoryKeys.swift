@@ -5,10 +5,12 @@ import Security
 
 // Keys that never reach a keychain, for tests.
 public struct MemoryKeys: DeviceKeys {
-    private let set: DeviceKeySet
+    private var set: DeviceKeySet
+    // What the person does when asked.
+    public var confirms: @Sendable () throws -> Void = {}
     public let answer = P256.Signing.PrivateKey()
     public let sealing = P256.KeyAgreement.PrivateKey()
-    public let confirmation: P256.Signing.PrivateKey?
+    public private(set) var confirmation: P256.Signing.PrivateKey?
 
     public init(hasPasscode: Bool = true) throws {
         let attributes: [CFString: Any] = [
@@ -26,8 +28,20 @@ public struct MemoryKeys: DeviceKeys {
 
     public func confirmationKey() async throws(KeyFailure) -> ConfirmationKey? {
         confirmation.map { key in
-            ConfirmationKey(publicKey: key.publicKey) { try key.signature(for: $0).rawRepresentation }
+            ConfirmationKey(publicKey: key.publicKey) { [confirms] in
+                try confirms()
+                return try key.signature(for: $0).rawRepresentation
+            }
         }
+    }
+
+    // The same device once a passcode is turned on: the key to confirm with is new.
+    public func withNewPasscode() -> MemoryKeys {
+        var keys = self
+        let key = P256.Signing.PrivateKey()
+        keys.confirmation = key
+        keys.set.confirmation = key.publicKey
+        return keys
     }
 
     public func forPairing(isFirst: Bool) async throws(KeyFailure) -> DeviceKeySet { set }

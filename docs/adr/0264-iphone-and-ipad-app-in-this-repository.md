@@ -26,9 +26,9 @@ date: 2026-12-23
    place that knows the adapters, are in the app target.
 3. **Keys stay in the Secure Enclave.** `EnclaveKeys` makes four P-256 keys for the first Mac: TLS, answers, sealing and
    confirmations. The first three work after the first unlock, the last asks for Face ID, Touch ID or the passcode each
-   time. Every connection to a paired Mac can sign with it, so a Mac may ask for a confirmation where today none does. A
-   missing key is an error the person sees, never a new key behind their back. Tests use `MemoryKeys`, which
-   reaches no keychain.
+   time ([ADR-0269](0269-devices-orders-and-jobs.md)). Every connection to a paired Mac can sign with it, so a Mac may
+   ask for a confirmation where it didn't before. A missing key is an error the person sees, never a new key behind
+   their back. Tests use `MemoryKeys`, which reaches no keychain.
 4. **The Mac's key is pinned.** `URLSession` over TLS 1.3 with this device's certificate takes the key from the QR code
    or from the pairing whose digits the person compared, and nothing else. Every address of a Mac is tried at once and
    the first right key wins. Names are looked up before `URLSession` sees them, as App Transport Security lets IP
@@ -48,6 +48,10 @@ date: 2026-12-23
 9. **The window's width decides the navigation.** A compact width has a tab bar, a regular one a single sidebar with the
    app's other places above the machines of each Mac. The device's kind doesn't matter: a narrow iPad window has tabs, a
    large iPhone on its side the sidebar.
+10. **The sidebar's chosen row is a darker system blue.** White words on the system's own fill have a contrast of 3.9 in
+    light mode and 2.7 in dark mode. The tint is the system blue of light mode with more contrast, darkened further in
+    dark mode with more contrast, which gives 4.5 or more everywhere. A later iOS that changes its fill needs another
+    look.
 
 ## Consequences
 

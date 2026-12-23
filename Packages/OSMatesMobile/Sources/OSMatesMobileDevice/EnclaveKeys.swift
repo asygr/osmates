@@ -1,5 +1,7 @@
 import CryptoKit
 import Foundation
+import LocalAuthentication
+import OSMatesMobileApplication
 import OSMatesMobileDomain
 import Security
 
@@ -12,27 +14,14 @@ import Security
             var tag: Data { Data("com.osmates.device.\(rawValue)".utf8) }
         }
 
-        private struct Signer: Sendable {
-            // Immutable, and Security's calls on it may come from any thread.
-            nonisolated(unsafe) let key: SecKey
-
-            // It waits for the person, so no thread of Swift's pool does.
-            @Sendable func sign(_ message: Data) async throws -> Data {
-                try await withCheckedThrowingContinuation { continuation in
-                    DispatchQueue.global(qos: .userInitiated).async {
-                        let made = SecKeyCreateSignature(key, .ecdsaSignatureMessageX962SHA256, message as CFData, nil)
-                        guard let der = made as Data?,
-                            let signature = try? P256.Signing.ECDSASignature(derRepresentation: der)
-                        else { return continuation.resume(throwing: KeyFailure.unavailable) }
-                        continuation.resume(returning: signature.rawRepresentation)
-                    }
-                }
-            }
-        }
-
         private var identity: TLSIdentity?
 
-        public init() {}
+        // Beside Touch ID or the passcode, for a request that has no words of its own.
+        private let reason: String
+
+        public init(reason: String) {
+            self.reason = reason
+        }
 
         public func tls() async throws(KeyFailure) -> TLSIdentity { try tls(makes: false) }
 
@@ -47,7 +36,25 @@ import Security
             guard let point = try SecKeyCopyPublicKey(key)?.point(),
                 let publicKey = try? P256.Signing.PublicKey(x963Representation: point)
             else { throw .unavailable }
-            return ConfirmationKey(publicKey: publicKey, sign: Signer(key: key).sign)
+            return ConfirmationKey(publicKey: publicKey) { [reason] message in
+                try await Self.confirm(message, reason: Confirming.reason.isEmpty ? reason : Confirming.reason)
+            }
+        }
+
+        // Asks first, so that a person who cancels isn't taken for a key that can't be used. The signature then asks no more.
+        private static func confirm(_ message: Data, reason: String) async throws -> Data {
+            let context = LAContext()
+            let access = try access(to: .confirmation)
+            do {
+                _ = try await context.evaluateAccessControl(access, operation: .useKeySign, localizedReason: reason)
+            } catch {
+                throw KeyFailure(asking: error)
+            }
+            let key = try find(.confirmation, context: context)
+            let made = SecKeyCreateSignature(key, .ecdsaSignatureMessageX962SHA256, message as CFData, nil)
+            guard let der = made as Data?, let signature = try? P256.Signing.ECDSASignature(derRepresentation: der)
+            else { throw KeyFailure.unavailable }
+            return signature.rawRepresentation
         }
 
         public func forPairing(isFirst: Bool) async throws(KeyFailure) -> DeviceKeySet {
@@ -77,25 +84,33 @@ import Security
         }
 
         private func key(_ name: Name, makes: Bool) throws(KeyFailure) -> SecKey {
-            let query: [CFString: Any] = [
+            do throws(KeyFailure) {
+                return try Self.find(name)
+            } catch {
+                guard error == .lost, makes else { throw error }
+                return try make(name)
+            }
+        }
+
+        private static func find(_ name: Name, context: LAContext? = nil) throws(KeyFailure) -> SecKey {
+            var query: [CFString: Any] = [
                 kSecClass: kSecClassKey, kSecAttrApplicationTag: name.tag,
                 kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrTokenID: kSecAttrTokenIDSecureEnclave,
                 kSecReturnRef: true, kSecMatchLimit: kSecMatchLimitAll,
             ]
+            if let context { query[kSecUseAuthenticationContext] = context }
             var found: CFTypeRef?
             switch SecItemCopyMatching(query as CFDictionary, &found) {
             case errSecSuccess:
                 guard let key = (found as? [SecKey])?.first else { throw .unavailable }
                 return key
-            case errSecItemNotFound:
-                guard makes else { throw .lost }
-                return try make(name)
+            case errSecItemNotFound: throw .lost
             case errSecInteractionNotAllowed: throw .locked
             default: throw .unavailable
             }
         }
 
-        private func make(_ name: Name) throws(KeyFailure) -> SecKey {
+        private static func access(to name: Name) throws(KeyFailure) -> SecAccessControl {
             let isConfirmation = name == .confirmation
             guard
                 let access = SecAccessControlCreateWithFlags(
@@ -105,6 +120,11 @@ import Security
                         : kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
                     isConfirmation ? [.privateKeyUsage, .userPresence] : .privateKeyUsage, nil)
             else { throw .unavailable }
+            return access
+        }
+
+        private func make(_ name: Name) throws(KeyFailure) -> SecKey {
+            let access = try Self.access(to: name)
             let attributes: [CFString: Any] = [
                 kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits: 256,
                 kSecAttrTokenID: kSecAttrTokenIDSecureEnclave,

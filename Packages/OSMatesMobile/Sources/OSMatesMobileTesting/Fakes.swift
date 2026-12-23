@@ -81,6 +81,23 @@ public final class FakeLink: MacLink {
         var clipboard = ""
         var controlFailure: MacFailure?
         var controlHold: AsyncStream<Void>?
+        var jobs: [MacJob] = []
+        var creations: [Creation] = []
+        var orders: [SentOrder] = []
+        var answers: [Result<OrderAnswer, MacFailure>] = []
+        var systems: [CatalogSystem] = []
+        var settings = MachineSettings(tag: "1", name: Setting("Debian"))
+        var settingsFailures: [MacFailure] = []
+        var changes: [SettingsChange] = []
+        var networkChanges: [NetworkChange] = []
+        var snapshots = SnapshotList([MachineSnapshot(id: "s1", title: "Clean", createdAt: .distantPast)])
+        var activity: [ActivityStep] = []
+    }
+
+    public struct SentOrder: Hashable, Sendable {
+        public var order: MacOrder
+        public var key: OrderKey
+        public var reason: String
     }
 
     private let state: Mutex<State>
@@ -98,6 +115,19 @@ public final class FakeLink: MacLink {
     public func set(details: MacDetails) { state.withLock { $0.details = details } }
     public func refuse(_ failure: MacFailure?) { state.withLock { $0.failure = failure } }
 
+    public func set(jobs: [MacJob]) { state.withLock { $0.jobs = jobs } }
+    public func set(creations: [Creation]) { state.withLock { $0.creations = creations } }
+    public func set(systems: [CatalogSystem]) { state.withLock { $0.systems = systems } }
+    public func set(settings: MachineSettings) { state.withLock { $0.settings = settings } }
+    public func set(snapshots: SnapshotList) { state.withLock { $0.snapshots = snapshots } }
+    public func set(activity: [ActivityStep]) { state.withLock { $0.activity = activity } }
+    // For the next orders, one after the other. Without one an order is done.
+    public func answer(_ answers: Result<OrderAnswer, MacFailure>...) { state.withLock { $0.answers += answers } }
+    public func refuseChanges(_ failures: MacFailure...) { state.withLock { $0.settingsFailures += failures } }
+
+    public var orders: [SentOrder] { state.withLock { $0.orders } }
+    public var changes: [SettingsChange] { state.withLock { $0.changes } }
+    public var networkChanges: [NetworkChange] { state.withLock { $0.networkChanges } }
     public var readCount: Int { state.withLock { $0.readCount } }
     public var resumedAfter: [String?] { state.withLock { $0.resumedAfter } }
     public var isRemoved: Bool { state.withLock { $0.isRemoved } }
@@ -199,6 +229,122 @@ public final class FakeLink: MacLink {
     public func setClipboard(of machineID: String, to text: String) async throws(MacFailure) {
         try check()
         state.withLock { $0.clipboard = text }
+    }
+
+    public func jobs() async throws(MacFailure) -> [MacJob] {
+        try check()
+        return state.withLock { $0.jobs }
+    }
+
+    public func job(_ id: String) async throws(MacFailure) -> MacJob {
+        try check()
+        guard let job = state.withLock({ $0.jobs.first { $0.id == id } }) else {
+            throw .refused(MacProblem(code: MacProblem.noSuchJob, title: "This Mac no longer knows this work."))
+        }
+        return job
+    }
+
+    public func creations() async throws(MacFailure) -> [Creation] {
+        try check()
+        return state.withLock { $0.creations }
+    }
+
+    public func systems() async throws(MacFailure) -> [CatalogSystem] {
+        try check()
+        return state.withLock { $0.systems }
+    }
+
+    public func estimate(of systemID: String, diskBytes: Int64?) async throws(MacFailure) -> SpaceEstimate {
+        try check()
+        return SpaceEstimate(neededBytes: diskBytes ?? 0, availableBytes: 100, downloadBytes: 3)
+    }
+
+    public func snapshots(of machineID: String) async throws(MacFailure) -> SnapshotList {
+        try check()
+        return state.withLock { $0.snapshots }
+    }
+
+    public func picture(
+        ofSnapshot id: String, of machineID: String
+    ) async throws(MacFailure) -> MachinePicture {
+        try check()
+        throw .refused(MacProblem(code: "noPicture", title: "There is no picture."))
+    }
+
+    public func rename(
+        snapshot id: String, of machineID: String, to name: String
+    ) async throws(MacFailure) -> MachineSnapshot {
+        try check()
+        return MachineSnapshot(id: id, title: name, createdAt: .distantPast)
+    }
+
+    public func keep(
+        _ isKept: Bool, snapshot id: String, of machineID: String
+    ) async throws(MacFailure) -> MachineSnapshot {
+        try check()
+        return MachineSnapshot(id: id, title: "Clean", createdAt: .distantPast, isKept: isKept)
+    }
+
+    public func sessionUndo(of machineID: String) async throws(MacFailure) -> SessionUndo {
+        try check()
+        return SessionUndo(snapshotID: "s1", agent: "Claude Code", returnsTo: .distantPast)
+    }
+
+    // Two steps a page.
+    public func activity(
+        of machineID: String, by actor: ActivityStep.Actor?, after cursor: String?
+    ) async throws(MacFailure) -> ActivityPage {
+        try check()
+        let steps = state.withLock { $0.activity }.filter { actor == nil || $0.actor == actor }
+        let start = cursor.flatMap { cursor in steps.firstIndex { $0.id == cursor } }.map { $0 + 1 } ?? 0
+        let page = Array(steps.dropFirst(start).prefix(2))
+        return ActivityPage(page, next: page.last?.id == steps.last?.id ? nil : page.last?.id)
+    }
+
+    public func settings(of machineID: String) async throws(MacFailure) -> MachineSettings {
+        try check()
+        return state.withLock { $0.settings }
+    }
+
+    public func change(
+        _ change: SettingsChange, of machineID: String, tag: String
+    ) async throws(MacFailure) -> MachineSettings {
+        try check()
+        let answer = state.withLock { state -> Result<MachineSettings, MacFailure> in
+            if !state.settingsFailures.isEmpty { return .failure(state.settingsFailures.removeFirst()) }
+            guard state.settings.tag == tag else {
+                return .failure(.refused(MacProblem(code: MacProblem.changedSinceShown, title: "Changed.")))
+            }
+            state.changes.append(change)
+            state.settings = state.settings.with(change)
+            state.settings.tag += "+"
+            return .success(state.settings)
+        }
+        return try answer.get()
+    }
+
+    public func change(
+        _ change: NetworkChange, of machineID: String, tag: String, key: OrderKey
+    ) async throws(MacFailure) -> MachineSettings {
+        try check()
+        let answer = state.withLock { state -> Result<MachineSettings, MacFailure> in
+            if !state.settingsFailures.isEmpty { return .failure(state.settingsFailures.removeFirst()) }
+            guard state.settings.tag == tag else {
+                return .failure(.refused(MacProblem(code: MacProblem.changedSinceShown, title: "Changed.")))
+            }
+            state.networkChanges.append(change)
+            state.settings.tag += "+"
+            return .success(state.settings)
+        }
+        return try answer.get()
+    }
+
+    public func carryOut(_ order: MacOrder, key: OrderKey) async throws(MacFailure) -> OrderAnswer {
+        let answer = state.withLock { state -> Result<OrderAnswer, MacFailure> in
+            state.orders.append(SentOrder(order: order, key: key, reason: Confirming.reason))
+            return state.answers.isEmpty ? .success(.done) : state.answers.removeFirst()
+        }
+        return try answer.get()
     }
 
     public func removeThisDevice() async throws(MacFailure) {

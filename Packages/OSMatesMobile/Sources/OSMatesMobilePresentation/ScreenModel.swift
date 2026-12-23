@@ -334,7 +334,7 @@ extension MacFailure {
     fileprivate var isWorthAnotherTry: Bool {
         switch self {
         case .refused(let problem): problem.code == MacProblem.serviceUnavailable
-        case .removed, .macTooOld, .appTooOld, .keys: false
+        case .removed, .macTooOld, .appTooOld, .keys, .cannotConfirm: false
         case .noNetwork, .localNetworkDenied, .unreachable, .otherComputer, .endedAfterKey, .maybeRemoved: true
         }
     }

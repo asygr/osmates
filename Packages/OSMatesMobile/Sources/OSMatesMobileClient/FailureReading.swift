@@ -5,7 +5,9 @@ import OSMatesRemoteProtocol
 
 extension MacProblem {
     init(_ problem: Components.Schemas.Problem) {
-        self.init(code: problem.code.text, title: problem.title, detail: problem.detail)
+        self.init(
+            code: problem.code.text, title: problem.title, detail: problem.detail,
+            fields: (problem.errors ?? []).map { Field(pointer: $0.pointer, detail: $0.detail) })
     }
 }
 
@@ -16,10 +18,13 @@ extension MacFailure {
             switch problem.code.known {
             case .deviceNotPaired: self = .removed
             case .clientTooOld: self = .appTooOld
+            // No key was there to sign with, or the Mac doesn't know it.
+            case .confirmationRequired, .confirmationInvalid: self = .cannotConfirm
             default: self = .refused(MacProblem(problem))
             }
         case .failed(_, let error as MacFailure): self = error
         case .failed(_, let error as KeyFailure): self = .keys(error)
+        case .failed(_, _ as ConfirmationError): self = .cannotConfirm
         case .failed(_, let error as URLError): self.init(error, on: session)
         case .failed: self = .unreachable
         }
@@ -42,7 +47,7 @@ extension MacFailure {
     var weight: Int {
         switch self {
         case .removed: 9
-        case .refused, .keys: 8
+        case .refused, .keys, .cannotConfirm: 8
         case .macTooOld, .appTooOld: 7
         case .endedAfterKey, .maybeRemoved: 6
         case .localNetworkDenied: 5

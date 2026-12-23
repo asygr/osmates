@@ -49,8 +49,8 @@ let package = Package(
         .target(
             name: "OSMatesMobileDemo",
             dependencies: [
-                "OSMatesMobileApplication", "OSMatesMobileClient", "OSMatesMobileDomain", api, fakeMac, remoteProtocol,
-                runtime, screenViewer,
+                "OSMatesMobileApplication", "OSMatesMobileClient", "OSMatesMobileDevice", "OSMatesMobileDomain", api,
+                fakeMac, remoteProtocol, runtime, screenViewer,
             ],
             resources: [.process("Resources")]),
         .target(

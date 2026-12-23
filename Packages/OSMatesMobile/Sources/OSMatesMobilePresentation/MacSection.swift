@@ -31,7 +31,7 @@ public enum MacNotice: Hashable, Sendable {
             case .macTooOld: .updateMac
             case .appTooOld: .updateApp
             case .keys(.lost): .keysGone
-            case .keys: .keysUnavailable
+            case .keys, .cannotConfirm: .keysUnavailable
             case .refused(let problem): .refused(problem)
             }
     }
@@ -54,6 +54,8 @@ public struct MacSection: Hashable, Sendable, Identifiable {
     public var isConnecting: Bool
     // Nil until the first read, while there is hope of one.
     public var machines: [MachineSummary]?
+    // Not there yet. A search is for machines.
+    public var creations: [Creation]
     // When the machines were read, until they are read over a new connection.
     public var staleSince: Date?
     // What an agent does is said only while the Mac says it.
@@ -69,6 +71,7 @@ public struct MacSection: Hashable, Sendable, Identifiable {
             words.isEmpty || machine.name.localizedStandardContains(words)
                 || machine.systemTitle?.localizedStandardContains(words) == true
         }
+        creations = words.isEmpty ? snapshot.creations.filter { $0.state != .done } : []
         isStale = !snapshot.isCurrent
         staleSince = isStale && snapshot.machines != nil ? snapshot.readAt : nil
     }

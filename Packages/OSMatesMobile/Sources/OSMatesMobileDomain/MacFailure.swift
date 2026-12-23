@@ -7,15 +7,36 @@ public struct MacProblem: Hashable, Sendable {
     public static let noDisplay = "noDisplay"
     public static let tooManyViews = "tooManyViews"
     public static let serviceUnavailable = "serviceUnavailable"
+    public static let noSuchJob = "noSuchJob"
+    public static let noSuchOperation = "noSuchOperation"
+    public static let changedSinceShown = "changedSinceShown"
+    public static let newTPMNeeded = "newTPMNeeded"
+    public static let diskFragmented = "diskFragmented"
+    public static let machineExists = "machineExists"
+    public static let settingNeedsMachineOff = "settingNeedsMachineOff"
+    public static let idempotencyKeyInUse = "idempotencyKeyInUse"
+
+    // What in the request is wrong, by a JSON pointer.
+    public struct Field: Hashable, Sendable {
+        public var pointer: String
+        public var detail: String
+
+        public init(pointer: String, detail: String) {
+            self.pointer = pointer
+            self.detail = detail
+        }
+    }
 
     public var code: String
     public var title: String
     public var detail: String?
+    public var fields: [Field]
 
-    public init(code: String, title: String, detail: String? = nil) {
+    public init(code: String, title: String, detail: String? = nil, fields: [Field] = []) {
         self.code = code
         self.title = title
         self.detail = detail
+        self.fields = fields
     }
 }
 
@@ -24,6 +45,8 @@ public enum KeyFailure: Error, Hashable, Sendable {
     case lost
     // Before the first unlock after a restart.
     case locked
+    // The person was asked for Face ID, Touch ID or the passcode, and didn't go on.
+    case cancelled
     case unavailable
 }
 
@@ -41,10 +64,26 @@ public enum MacFailure: Error, Hashable, Sendable {
     case macTooOld
     case appTooOld
     case keys(KeyFailure)
+    // The Mac knows no key of this device that needs the person, as when it had no passcode.
+    case cannotConfirm
     case refused(MacProblem)
 
     // Nothing gets better by trying again without the person.
     public var isFinal: Bool { self == .removed || self == .keys(.lost) }
+
+    // Whether what was asked for was done isn't known yet.
+    public var isWithoutAnswer: Bool {
+        switch self {
+        case .noNetwork, .unreachable, .endedAfterKey: true
+        // An earlier try with the same key arrived, and the Mac is still at it.
+        case .refused(let problem): problem.code == MacProblem.idempotencyKeyInUse
+        default: false
+        }
+    }
+
+    public func isRefusal(_ code: String) -> Bool {
+        if case .refused(let problem) = self { problem.code == code } else { false }
+    }
 }
 
 public enum PairingFailure: Error, Hashable, Sendable {

@@ -16,12 +16,14 @@ import Testing
     func app() -> AppModel {
         AppModel(
             library: MacLibrary(store: store, connector: connector, paths: FakePaths(), clock: ManualClock()),
-            service: service, device: DeviceDescription(name: "iPhone", kind: .iPhone, model: "")
-        ) {
-            let demo = try DemoMac(
-                name: "Demo Mac", agent: UserAgent(appVersion: "1", model: "iPhone18,1", system: "iOS 27.1"))
-            return MacLibrary(store: DemoStore([demo.paired]), connector: demo, paths: NoPaths())
-        }
+            service: service, device: DeviceDescription(name: "iPhone", kind: .iPhone, model: ""),
+            hasPasscode: { true },
+            makeDemo: {
+                let demo = try DemoMac(
+                    name: "Demo Mac", agent: UserAgent(appVersion: "1", model: "iPhone18,1", system: "iOS 27.1"),
+                    confirm: { _ in })
+                return MacLibrary(store: DemoStore([demo.paired]), connector: demo, paths: NoPaths())
+            })
     }
 
     @Test func theDemoShowsMachinesAndLeaves() async throws {
@@ -30,7 +32,7 @@ import Testing
         #expect(try await eventually { app.library.phase == .empty })
         app.startDemo()
         #expect(app.isDemo)
-        #expect(try await eventually { app.library.sections(matching: "").first?.machines?.count == 4 })
+        #expect(try await eventually { app.library.sections(matching: "").first?.machines?.count == 5 })
         app.leaveDemo()
 
         #expect(!app.isDemo && app.library.phase == .empty)
@@ -40,7 +42,7 @@ import Testing
     @Test func searchKeepsMacsWithAMatch() async throws {
         let app = app()
         app.startDemo()
-        #expect(try await eventually { app.library.sections(matching: "").first?.machines?.count == 4 })
+        #expect(try await eventually { app.library.sections(matching: "").first?.machines?.count == 5 })
 
         #expect(app.library.sections(matching: "UBUNTU").first?.machines?.map(\.name) == ["ubuntu-dev"])
         #expect(app.library.sections(matching: "nothing").isEmpty)
@@ -51,7 +53,7 @@ import Testing
         let app = app()
         app.startDemo()
         let library = app.library
-        #expect(try await eventually { library.sections(matching: "").first?.machines?.count == 4 })
+        #expect(try await eventually { library.sections(matching: "").first?.machines?.count == 5 })
         let mac = try #require(library.macs.first)
         let reference = MachineReference(macID: mac.id, machineID: "ubuntu")
         let model = MachineModel(reference, in: library)

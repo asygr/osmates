@@ -27,6 +27,15 @@
         case pairingBusy, pairingClosed, pairingNotAnAddress, pairingOtherComputer, pairingNotSaved
         case settings, settingsDemo, macSettings, macSettingsOffline, about, licenses, license
         case macRemoval, macRemovedHere, macNotRemoved
+        case creating, creationStopped, stopCreating, removeCreation, newMachine, cloneMachine, cloneSnapshot,
+            cloneNewTPM,
+            renameMachine
+        case machineBusy, machineFailed, machineStopping, machineSuspended
+        case deleteMachine, deleteRunning, forceStop, startFromDisk, undoSession, orderRefused, orderNotAnswered
+        case confirming, noPasscode, allowAgain
+        case snapshots, snapshotsEmpty, takeSnapshot, takeSnapshotOff, snapshot, revertSnapshot, deleteSnapshot
+        case activity, activityEmpty, machineSettings, machineSettingsOff, growDisk
+        case snapshotsStale, snapshotStale, activityStale, machineSettingsStale
 
         static let current: StagedScene? = {
             let arguments = ProcessInfo.processInfo.arguments
@@ -60,7 +69,9 @@
         private var connection: Connection {
             switch self {
             case .loading: .waiting
-            case .stale, .machineStale, .screenMacAway: .dropped(.unreachable)
+            case .stale, .machineStale, .snapshotsStale, .snapshotStale, .activityStale, .machineSettingsStale,
+                .screenMacAway:
+                .dropped(.unreachable)
             case .connecting, .machineConnecting, .screenConnecting, .screenReconnecting: .dropped(nil)
             case .unreachable, .vpnNeeded, .macSettingsOffline, .machineUnreachable, .macRemovedHere:
                 .failed(.unreachable)
@@ -94,8 +105,16 @@
             var connectors: [String: StagedConnector] = [:]
             let names = self == .severalMacs ? ["Mac Studio", "MacBook Pro"] : ["Mac Studio"]
             for name in hasMacs ? names : [] {
-                guard let mac = try? DemoMac(name: name, agent: agent) else { continue }
+                guard
+                    let mac = try? DemoMac(
+                        name: name, agent: agent, pace: pace,
+                        confirm: { [self] in
+                            if self == .noPasscode || self == .allowAgain { throw MacFailure.cannotConfirm }
+                            try await Composition.confirmForDemo($0)
+                        })
+                else { continue }
                 Self.mac = mac
+                stage(mac)
                 var paired = mac.paired
                 paired.lastAddress = MacAddress(
                     host: self == .vpnNeeded ? "studio.tail1234.ts.net" : "mac-studio.local",
@@ -108,7 +127,7 @@
                 }
                 macs.append(paired)
                 connectors[paired.id] = StagedConnector(
-                    mac: mac, connection: name == names[0] ? connection : .failed(.unreachable),
+                    mac: mac, connection: name == names[0] ? connection : .failed(.unreachable), pageRead: pageRead,
                     lasts: .seconds(isScreen && self != .screenConnecting ? 4 : 1))
             }
             let store: any MacStore =
@@ -120,7 +139,34 @@
             return AppModel(
                 library: MacLibrary(store: store, connector: StagedConnectors(byMac: connectors), paths: NoPaths()),
                 service: StagedPairing(outcome: pairing ?? .waiting), device: device,
+                hasPasscode: { self != .noPasscode },
                 makeDemo: { try Composition.demo(agent: agent) })
+        }
+
+        // Slow where the picture is of work under way.
+        private var pace: Duration {
+            switch self {
+            case .creating, .stopCreating, .machineBusy, .machineStopping: .seconds(1)
+            default: .milliseconds(5)
+            }
+        }
+
+        // What the Mac has to be asked for before a connection drops, so that the page shows something.
+        private var pageRead: String {
+            switch self {
+            case .snapshotsStale, .snapshotStale: "/snapshots"
+            case .activityStale: "/activity"
+            case .machineSettingsStale: "/settings"
+            default: "/machines"
+            }
+        }
+
+        private func stage(_ mac: DemoMac) {
+            switch self {
+            case .creationStopped, .removeCreation: mac.failNextCreation()
+            case .machineFailed: mac.failNextSuspend()
+            default: break
+            }
         }
 
         private struct StagedConnectors: MacConnecting {
@@ -135,12 +181,14 @@
         private final class StagedConnector: MacConnecting {
             private let mac: DemoMac
             private let connection: Connection
+            private let pageRead: String
             private let lasts: Duration
             private let count = Mutex(0)
 
-            init(mac: DemoMac, connection: Connection, lasts: Duration) {
+            init(mac: DemoMac, connection: Connection, pageRead: String, lasts: Duration) {
                 self.mac = mac
                 self.connection = connection
+                self.pageRead = pageRead
                 self.lasts = lasts
             }
 
@@ -158,7 +206,8 @@
                         guard let failure else { return try await never() }
                         throw failure
                     }
-                    Task { [mac, lasts] in
+                    Task { [mac, pageRead, lasts] in
+                        while !mac.wasAsked(for: pageRead) { try? await Task.sleep(for: .milliseconds(50)) }
                         try? await Task.sleep(for: lasts)
                         mac.mac.api.events.cut()
                     }
@@ -252,7 +301,7 @@
 
         // MARK: - Where the window is
 
-        @MainActor func open(_ navigation: Navigation, _ app: AppModel) {
+        @MainActor func open(_ navigation: Navigation, _ app: AppModel, _ actions: ActionModel) {
             switch self {
             case .demo: app.startDemo()
             case .settings, .settingsDemo:
@@ -292,6 +341,15 @@
                 navigation.adding = model
                 model.entries = [.code]
                 model.scanned("code")
+            case .creating, .creationStopped, .stopCreating, .removeCreation, .newMachine, .cloneMachine,
+                .cloneSnapshot, .cloneNewTPM,
+                .renameMachine, .machineBusy, .machineFailed, .machineStopping, .machineSuspended, .deleteMachine,
+                .deleteRunning, .forceStop, .startFromDisk, .undoSession, .orderRefused, .orderNotAnswered, .confirming,
+                .noPasscode,
+                .allowAgain, .snapshots, .snapshotsEmpty, .takeSnapshot, .takeSnapshotOff, .snapshot, .revertSnapshot,
+                .deleteSnapshot, .activity, .activityEmpty, .machineSettings, .machineSettingsOff, .growDisk,
+                .snapshotsStale, .snapshotStale, .activityStale, .machineSettingsStale:
+                Task { await openWork(navigation, app, actions) }
             default: break
             }
         }
@@ -362,10 +420,119 @@
             }
         }
 
+        // The machine a page of work is about.
+        private var workMachine: String? {
+            switch self {
+            case .creating, .creationStopped, .stopCreating, .removeCreation, .newMachine: nil
+            case .cloneNewTPM, .deleteRunning, .machineStopping: "windows"
+            case .deleteMachine, .growDisk, .machineSettingsOff, .machineSettingsStale, .snapshotsEmpty, .activityEmpty,
+                .takeSnapshotOff,
+                .noPasscode, .allowAgain:
+                "server"
+            case .startFromDisk, .machineSuspended: "macos"
+            default: "ubuntu"
+            }
+        }
+
+        @MainActor private func openWork(
+            _ navigation: Navigation, _ app: AppModel, _ actions: ActionModel
+        ) async {
+            while app.library.macs.first?.isCurrent != true {
+                guard (try? await Task.sleep(for: .milliseconds(50))) != nil else { return }
+            }
+            guard let mac = app.library.macs.first else { return }
+            let reference = workMachine.map { MachineReference(macID: mac.id, machineID: $0) }
+            navigation.machine = reference
+            let name = reference.flatMap { app.library.machine($0)?.name } ?? ""
+            func request(_ order: MachineOrder) -> ActionModel.Request {
+                .init(.machine(reference?.machineID ?? "", order), on: mac.id, name: name)
+            }
+            func open(_ pages: Route...) async {
+                // A column that is still coming in drops the pages over it.
+                try? await Task.sleep(for: .seconds(1))
+                navigation[pagesOf: .machines] = pages
+            }
+            func begin(_ kind: MachineAction.Kind) async {
+                guard let machine = reference.flatMap({ app.library.machine($0) }), let action = machine.action(kind)
+                else { return }
+                await actions.begin(action, of: machine, on: mac.id)
+            }
+            switch self {
+            case .creating, .creationStopped, .stopCreating, .removeCreation:
+                let order = MacOrder.create(NewMachine(systemID: "ubuntu", name: "build-agent", password: "staged"))
+                guard
+                    case .creation(let creation) = await actions.perform(
+                        .init(order, on: mac.id, name: "build-agent"))
+                else { return }
+                if self == .stopCreating { actions.delete(creation, on: mac.id) }
+                guard self == .removeCreation else { return }
+                while true {
+                    let stopped = app.library.macs.first?.creations.first { $0.state == .stopped }
+                    if let stopped { return actions.delete(stopped, on: mac.id) }
+                    guard (try? await Task.sleep(for: .milliseconds(50))) != nil else { return }
+                }
+            case .newMachine: navigation.creating = app.newMachine(beside: nil)
+            case .cloneMachine: navigation.cloning = reference.map { CloneSource($0) }
+            case .cloneNewTPM: await actions.perform(request(.clone(CloneOrder(name: "Windows 11 copy"))))
+            case .cloneSnapshot:
+                navigation.cloning = reference.map {
+                    CloneSource(
+                        $0, snapshot: MachineSnapshot(id: "ubuntu-1", title: "Clean install", createdAt: .now))
+                }
+            case .renameMachine: navigation.renaming = reference
+            case .machineBusy:
+                await actions.perform(
+                    request(.takeSnapshot(name: nil, includesMemory: true, acceptsStall: false)))
+            case .machineStopping: await begin(.shutDown)
+            case .machineFailed: await begin(.suspend)
+            case .deleteMachine, .deleteRunning: await begin(.delete)
+            case .forceStop: await begin(.forceStop)
+            case .startFromDisk: await begin(.startFromDisk)
+            case .undoSession: await begin(.undoSession)
+            case .orderRefused: await actions.perform(request(.start))
+            case .orderNotAnswered: actions.show(.unreachable, of: request(.suspend))
+            case .confirming: await actions.perform(request(.forceStop))
+            case .noPasscode, .allowAgain: await actions.perform(request(.delete(snapshotCount: 0)))
+            case .growDisk:
+                if let reference { await open(.machineSettings(reference)) }
+                navigation.growing = reference
+            case .takeSnapshot, .takeSnapshotOff:
+                if let reference { await open(.snapshots(reference)) }
+                navigation.snapshotting = reference
+            case .snapshots, .snapshotsEmpty, .snapshotsStale:
+                if let reference { await open(.snapshots(reference)) }
+            case .snapshot, .snapshotStale, .revertSnapshot, .deleteSnapshot:
+                guard let reference else { return }
+                await open(.snapshots(reference), .snapshot(reference, id: "ubuntu-3"))
+                await askAboutSnapshot(reference, app, actions)
+            case .activity, .activityEmpty, .activityStale:
+                if let reference { await open(.activity(reference)) }
+            case .machineSettings, .machineSettingsOff, .machineSettingsStale:
+                if let reference { await open(.machineSettings(reference)) }
+            default: break
+            }
+        }
+
         // What the fake Mac got from this screen, for the UI tests.
         @MainActor static var receivedInput: String? {
             guard current == .screenInput, let mac else { return nil }
             return mac.mac.api.screens.screen(of: "ubuntu").map { InputLog($0.inputs).text } ?? ""
+        }
+
+        @MainActor private func askAboutSnapshot(
+            _ reference: MachineReference, _ app: AppModel, _ actions: ActionModel
+        ) async {
+            guard self == .revertSnapshot || self == .deleteSnapshot, let machine = app.library.machine(reference)
+            else { return }
+            let model = SnapshotsModel(reference, in: app.library)
+            await model.read()
+            guard let list = model.list, let snapshot = model.snapshot("ubuntu-3") else { return }
+            if self == .revertSnapshot, let action = machine.action(.revert) {
+                await actions.revert(action, of: machine, on: reference.macID, to: snapshot, in: list)
+            }
+            if self == .deleteSnapshot, let action = machine.action(.deleteSnapshot) {
+                await actions.delete(snapshot, action, of: machine, on: reference.macID)
+            }
         }
 
         @MainActor private func openMac(_ navigation: Navigation, _ app: AppModel) async {

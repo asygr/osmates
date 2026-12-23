@@ -112,7 +112,7 @@ private struct AddressView: View {
                         .autocorrectionDisabled()
                         .submitLabel(.go)
                         .onSubmit { model.connect() }
-                        .multilineTextAlignment(.trailing)
+                        .besideLabel()
                         .focused($isFocused)
                 }
             } footer: {

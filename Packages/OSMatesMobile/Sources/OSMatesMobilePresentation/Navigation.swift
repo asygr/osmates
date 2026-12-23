@@ -11,6 +11,23 @@ public enum Route: Hashable, Sendable {
     case about
     case licenses
     case license(String)
+    case snapshots(MachineReference)
+    case snapshot(MachineReference, id: String)
+    case activity(MachineReference)
+    case machineSettings(MachineReference)
+}
+
+// A machine as it is, or one of its snapshots.
+public struct CloneSource: Hashable, Sendable, Identifiable {
+    public var machine: MachineReference
+    public var snapshot: MachineSnapshot?
+
+    public init(_ machine: MachineReference, snapshot: MachineSnapshot? = nil) {
+        self.machine = machine
+        self.snapshot = snapshot
+    }
+
+    public var id: Self { self }
 }
 
 // Where one window is, the same at every width.
@@ -30,6 +47,11 @@ public final class Navigation {
     public var adding: AddMacModel?
     // The machine whose screen covers the window.
     public var fullScreen: MachineReference?
+    public var creating: NewMachineModel?
+    public var cloning: CloneSource?
+    public var renaming: MachineReference?
+    public var snapshotting: MachineReference?
+    public var growing: MachineReference?
 
     public init() {}
 
@@ -65,6 +87,7 @@ public final class Navigation {
         pages = [:]
         fullScreen = nil
         search = ""
+        (creating, cloning, renaming, snapshotting, growing) = (nil, nil, nil, nil, nil)
     }
 
     // The page of a machine goes with its Mac.

@@ -15,6 +15,10 @@ public final class LibraryModel {
     public private(set) var contents = MacLibrary.Contents.loading
     public let pictures: PictureModel
     let library: MacLibrary
+    // Orders on their way, by what they are about: a second tap sends nothing.
+    private var sending: Set<Subject> = []
+    // Failures the person has seen.
+    private var seenJobs: Set<String> = []
     private var follower: Task<Void, Never>?
 
     public init(library: MacLibrary) {
@@ -66,10 +70,55 @@ public final class LibraryModel {
 
     public func mac(_ id: String) -> MacSnapshot? { macs.first { $0.id == id } }
 
+    // Nil when it is gone, or nothing was read yet.
+    public func machine(_ reference: MachineReference) -> MachineSummary? {
+        mac(reference.macID)?.machines?.first { $0.id == reference.machineID }
+    }
+
     // Nil when the machine or its Mac is gone.
     public func mark(of reference: MachineReference) -> ReadMark? {
         mac(reference.macID)?.mark(of: reference.machineID)
     }
+
+    // MARK: - Orders
+
+    private struct Subject: Hashable {
+        var macID: String
+        // Nil for a new machine.
+        var id: String?
+    }
+
+    private static func subject(of request: ActionModel.Request) -> Subject {
+        switch request.order {
+        case .machine(let id, _), .resumeCreation(let id), .deleteCreation(let id, _), .cancelJob(let id):
+            Subject(macID: request.macID, id: id)
+        case .create: Subject(macID: request.macID)
+        }
+    }
+
+    func beginSending(_ request: ActionModel.Request) -> Bool { sending.insert(Self.subject(of: request)).inserted }
+    func endSending(_ request: ActionModel.Request) { sending.remove(Self.subject(of: request)) }
+
+    public func isSending(to id: String?, on macID: String) -> Bool { sending.contains(Subject(macID: macID, id: id)) }
+
+    public func rename(_ reference: MachineReference, to name: String) async throws(MacFailure) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        _ = try await library.read(reference.macID) { [id = reference.machineID] link throws(MacFailure) in
+            try await link.change(SettingsChange(name: name), of: id, tag: try await link.settings(of: id).tag)
+        }
+    }
+
+    // Whether what the Mac said last holds now. Nothing can be asked of a Mac that isn't there.
+    public func isCurrent(_ macID: String) -> Bool { mac(macID)?.isCurrent == true }
+
+    // What goes on with a machine, or how the last of it failed until the person has seen it. What went on when the Mac
+    // was last seen says nothing about now.
+    public func job(of reference: MachineReference) -> MacJob? {
+        guard isCurrent(reference.macID) else { return nil }
+        return mac(reference.macID)?.job(of: reference.machineID).flatMap { seenJobs.contains($0.id) ? nil : $0 }
+    }
+
+    public func seen(_ job: MacJob) { seenJobs.insert(job.id) }
 
     public func retry(_ macID: String) async { await library.retry(macID) }
 

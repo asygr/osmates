@@ -21,7 +21,7 @@ public struct DeviceKeySet: Sendable {
     }
 }
 
-// Signs only after Face ID, Touch ID or the passcode.
+// Signs only after Face ID, Touch ID or the passcode, with the words of `Confirming`.
 public struct ConfirmationKey: Sendable {
     public var publicKey: P256.Signing.PublicKey
     // Gives the raw 64 bytes.

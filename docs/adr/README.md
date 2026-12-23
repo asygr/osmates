@@ -276,3 +276,4 @@ and 0137 to 0140 were never used.
 | 0266 | [`osmatesd` decides on every request of the remote API, and the helper carries it](0266-osmatesd-decides-for-the-remote-api.md) | proposed |
 | 0267 | [The worker speaks the screen's messages, and the remote helper carries them and tells when each came](0267-the-macs-end-of-a-machines-screen.md) | proposed |
 | 0268 | [One viewer module for iOS and macOS shows a machine's screen and sends input to it](0268-one-viewer-module-for-ios-and-macos.md) | proposed |
+| 0269 | [The Mac says what a device may do and how far it is, and the device sends each order under one key](0269-devices-orders-and-jobs.md) | proposed |

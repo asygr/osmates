@@ -132,6 +132,28 @@ public actor MacLibrary {
         return try await keeper.read(body)
     }
 
+    // `reason` stands beside Touch ID or the passcode when the Mac asks for a proof.
+    public func confirming<Value: Sendable>(
+        _ reason: String, on id: String, _ body: @Sendable (any MacLink) async throws(MacFailure) -> Value
+    ) async throws(MacFailure) -> Value {
+        do {
+            return try await Confirming.$reason.withValue(reason) { try await read(id, body) }
+        } catch {
+            throw error as? MacFailure ?? .unreachable
+        }
+    }
+
+    public func carryOut(
+        _ order: MacOrder, on id: String, key: OrderKey, reason: String = ""
+    ) async throws(MacFailure) -> OrderAnswer {
+        guard let keeper = keepers[id] else { throw .unreachable }
+        do {
+            return try await Confirming.$reason.withValue(reason) { try await keeper.carryOut(order, key: key) }
+        } catch {
+            throw error as? MacFailure ?? .unreachable
+        }
+    }
+
     // MARK: -
 
     private var snapshots: [MacSnapshot] {

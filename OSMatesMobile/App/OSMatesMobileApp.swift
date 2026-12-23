@@ -10,7 +10,7 @@ struct OSMatesMobileApp: App {
     var body: some Scene {
         WindowGroup {
             switch composition {
-            case .ready(let model): RootView().environment(model)
+            case .ready(let model): RootView(app: model).environment(model)
             case .failed: NoStorageView()
             }
         }

@@ -132,9 +132,10 @@ private struct NotTheAnswer: Error {}
             try await client.updateSettings(
                 path: .init(machineId: "m1"), headers: .init(ifMatch: tag), body: .applicationMergePatchJson(patch))
         }
-        let settings = try await update("\"Debian\"", .init(name: "Trixie")).ok
+        let tag = try await client.getSettings(path: .init(machineId: "m1")).ok.headers.eTag
+        let settings = try await update(tag, .init(name: "Trixie")).ok
         #expect(try settings.body.json.name.value == "Trixie")
-        guard case .default(412, _) = try await update("\"Debian\"", .init(name: "Sid")) else { throw NotTheAnswer() }
+        guard case .default(412, _) = try await update(tag, .init(name: "Sid")) else { throw NotTheAnswer() }
         guard case .default(409, let answer) = try await update(settings.headers.eTag, .init(cpuCount: 8)) else {
             throw NotTheAnswer()
         }
@@ -379,8 +380,9 @@ private struct NotTheAnswer: Error {}
         let count = Counter()
         let client = mac.client([confirming(mac.id, counting: count)])
         let key = key()
-        #expect(try await delete(client, key: key).accepted.body.json.kind.value1 == .delete)
-        #expect(try await delete(client, key: key).accepted.body.json.id == "d1")
+        let job = try await delete(client, key: key).accepted.body.json
+        #expect(job.kind.value1 == .delete)
+        #expect(try await delete(client, key: key).accepted.body.json.id == job.id)
         #expect(await count.value == 1)
         #expect(try await client.listMachines().ok.body.json.items.count == 2)
     }
@@ -454,8 +456,9 @@ private struct NotTheAnswer: Error {}
         let client = mac.client([ProblemMiddleware(), confirming(mac.id, counting: count)])
         mac.api.change("m1") { $0.summary.agent = .init(name: "Claude Code", isPaused: false) }
         #expect(try await client.takeControl(path: .init(machineId: "m1")).ok.body.json.isPaused)
+        let tag = try await client.getSettings(path: .init(machineId: "m1")).ok.headers.eTag
         let settings = try await client.updateSettings(
-            path: .init(machineId: "m1"), headers: .init(ifMatch: "\"Debian\""),
+            path: .init(machineId: "m1"), headers: .init(ifMatch: tag),
             body: .applicationMergePatchJson(.init(name: "Trixie"))
         ).ok
         #expect(try settings.body.json.name.value == "Trixie")
@@ -661,8 +664,7 @@ private struct NotTheAnswer: Error {}
                 body: HTTPBody(json), baseURL: URL(string: "/")!, operationID: ""
             ).0.status
         }
-        // The fake has no handler for it, so 404 says that the request was read.
-        #expect(try await clone(#"{"name": "a"}"#) == .notFound)
+        #expect(try await clone(#"{"name": "a"}"#) == .accepted)
         #expect(try await clone(#"{"name": "a", "excludesCredentials": true}"#) == .badRequest)
         #expect(throws: DecodingError.self) {
             try JSONDecoder().decode(

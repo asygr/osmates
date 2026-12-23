@@ -1,9 +1,13 @@
+import OSMatesMobileDomain
 import OSMatesMobilePresentation
 import SwiftUI
 
 extension FocusedValues {
     @Entry var navigation: Navigation?
     @Entry var app: AppModel?
+    @Entry var actions: ActionModel?
+    // The one whose page is in front.
+    @Entry var machine: MachineReference?
 }
 
 // An iPad's menu bar and the keyboard shortcuts it lists.
@@ -17,6 +21,11 @@ struct AppCommands: Commands {
 
     var body: some Commands {
         CommandGroup(after: .newItem) {
+            Button("New Machine…", systemImage: "desktopcomputer") {
+                navigation?.creating = app?.newMachine(beside: navigation?.machine)
+            }
+            .keyboardShortcut("n")
+            .disabled(navigation == nil || app?.canMakeMachine != true || navigation?.creating != nil || isInMachine)
             Button("Add a Mac…", systemImage: "plus") {
                 guard let app else { return }
                 navigation?.adding = app.addMac()
@@ -45,6 +54,36 @@ struct AppCommands: Commands {
             .keyboardShortcut("f")
             .disabled(app?.library.phase != .list || isInMachine)
         }
-        CommandMenu("Machine") { ScreenCommands(controls: screen) }
+        MachineCommands()
+    }
+}
+
+private struct MachineCommands: Commands {
+    @FocusedValue(\.navigation) private var navigation
+    @FocusedValue(\.app) private var app
+    @FocusedValue(\.actions) private var actions
+    @FocusedValue(\.machine) private var reference
+    @FocusedValue(\.screen) private var screen
+
+    var body: some Commands {
+        CommandMenu("Machine") {
+            if let navigation, let app, let actions, let reference, let machine = app.library.machine(reference),
+                app.library.mac(reference.macID)?.isCurrent == true
+            {
+                PowerItems(machine: machine, macID: reference.macID)
+                    .environment(navigation)
+                    .environment(app)
+                    .environment(actions)
+                Divider()
+                MoreItems(machine: machine, macID: reference.macID)
+                    .environment(navigation)
+                    .environment(app)
+                    .environment(actions)
+            } else {
+                Button("No Machine Selected") {}.disabled(true)
+            }
+            Divider()
+            ScreenCommands(controls: screen)
+        }
     }
 }

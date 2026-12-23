@@ -19,7 +19,7 @@ Find the app targets, shared modules, tests and supporting files here. Use [Wher
 | `OSMatesDaemonLauncher/` | `Contents/Helpers/osmatesd`, a C program that runs osmatesd's for the LaunchAgents of builds before osmatesd's bundle |
 | `OSMatesCLI/` | `osmates`, the command-line tool |
 | `OSMatesRemoteHelper/` | `osmates-remoted`, Remote's helper, which serves MCP over HTTP on loopback port 7330 while Local is on, and its LaunchAgent's property list |
-| `OSMatesMobile/` | the iPhone and iPad app: `App/` with its composition root, `Machines/`, `AddMac/` and `Settings/` with the views, and `Debug/` with the staged states a Debug build opens with `-scene <name>` |
+| `OSMatesMobile/` | the iPhone and iPad app: `App/` with its composition root, `Machines/`, `Managing/`, `AddMac/` and `Settings/` with the views, and `Debug/` with the staged states a Debug build opens with `-scene <name>` |
 | `OSMatesMobileUITests/` | the iPhone and iPad app's UI tests |
 | `OSMatesSBOMTool/` | `osmates-sbom`, the build tool that writes the SPDX document of the app and of a release |
 | `Packages/OSMatesCore/` | `Sources/<Module>` of the modules a helper shares with another program, the one product `OSMatesCore`, which the app embeds as `OSMatesCore.framework` ([ADR-0220](../adr/0220-shared-framework-and-arm64e-helpers.md)); no tests of its own |

@@ -22,7 +22,17 @@ struct MachineView: View {
                         Section { MacNoticeView(notice: notice, section: section) }
                     }
                     MachinePictureSection(reference: model.reference, summary: summary, library: library)
+                    if let job = library.job(of: model.reference) {
+                        JobSection(job: job, machine: summary, macID: model.reference.macID)
+                    }
+                    if let action = summary.mainPowerAction, action.kind != .suspend, section?.isStale == false {
+                        Section {
+                            ActionButton(
+                                action: action, machine: summary, macID: model.reference.macID, place: .row)
+                        }
+                    }
                     MachineNowSection(summary: summary, isStale: section?.isStale ?? true)
+                    MachineLinks(reference: model.reference, summary: summary, details: model.details)
                     MachineSystemSection(summary: summary, details: model.details)
                     MachineHardwareSection(summary: summary, details: model.details, usage: model.usage)
                     MachineSharingSection(details: model.details)
@@ -41,6 +51,12 @@ struct MachineView: View {
         .navigationTitle(model.summary.map { Text(verbatim: $0.name) } ?? Text("Machine"))
         .navigationSubtitle(Text(verbatim: section.flatMap(\.connectingText) ?? ""))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if let summary = model.summary, section?.isStale == false {
+                MachineMenus(machine: summary, macID: model.reference.macID)
+            }
+        }
+        .focusedSceneValue(\.machine, model.reference)
         .task(id: library.mark(of: model.reference)) { await read() }
     }
 
@@ -85,6 +101,30 @@ private struct MachinePictureSection: View {
             navigation.fullScreen = reference
         } else {
             navigation[pagesOf: .machines].append(.screen(reference))
+        }
+    }
+}
+
+private struct MachineLinks: View {
+    let reference: MachineReference
+    let summary: MachineSummary
+    let details: MachineDetails?
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        let mac = app.library.mac(reference.macID)
+        Section {
+            if mac?.can(.snapshots) == true {
+                NavigationLink(value: Route.snapshots(reference)) {
+                    LabeledContent("Snapshots") {
+                        if let count = details?.snapshotCount { Text(count, format: .number) }
+                    }
+                }
+            }
+            NavigationLink("Activity", value: Route.activity(reference))
+            if mac?.can(.settings) == true, summary.action(.changeSettings) != nil {
+                NavigationLink("Settings", value: Route.machineSettings(reference))
+            }
         }
     }
 }
@@ -134,9 +174,6 @@ private struct MachineSystemSection: View {
             }
             if summary.state.isOn, let agent = details?.guestAgent {
                 LabeledContent("OSMates Agent") { Text(verbatim: agent.status) }
-            }
-            if let count = details?.snapshotCount {
-                LabeledContent("Snapshots") { Text(count, format: .number) }
             }
         }
     }

@@ -11,8 +11,14 @@ public final class FakeAPI: UnimplementedOperations {
 
     struct State {
         var contents: FakeContents
-        var runs = 0
-        var name = "Debian"
+        var startCount = 0
+        var jobCount = 0
+        // How often each machine's settings changed, for their ETag.
+        var settingsVersions: [String: Int] = [:]
+        // What the next job of a kind fails with.
+        var failures: [JobKind: ProblemError] = [:]
+        // To go on with a creation that stopped.
+        var requests: [String: Components.Schemas.NewMachine] = [:]
         var clipboard = ""
         var answers = 0
         var uploads: [String: Data] = [:]
@@ -24,18 +30,20 @@ public final class FakeAPI: UnimplementedOperations {
     public let desk: PairingDesk
     public let screens: FakeScreens
     private let passkeys: Confirmations
-    private let now: @Sendable () -> Date
+    let now: @Sendable () -> Date
     let state: Mutex<State>
 
     init(contents: FakeContents, passkeys: Confirmations, now: @escaping @Sendable () -> Date) {
         self.passkeys = passkeys
         self.now = now
+        var contents = contents
+        if contents.pace != nil { contents.updateActions() }
         state = Mutex(State(contents: contents))
         desk = PairingDesk(name: contents.name, now: now)
         screens = FakeScreens(looks: contents.screens, now: now)
     }
 
-    public var startCount: Int { state.withLock { $0.runs } }
+    public var startCount: Int { state.withLock { $0.startCount } }
     public var answerCount: Int { state.withLock { $0.answers } }
 
     // Changes a machine and says so, as something on the Mac would.
@@ -45,6 +53,7 @@ public final class FakeAPI: UnimplementedOperations {
                 return nil
             }
             body(&state.contents.machines[index])
+            if state.contents.pace != nil { state.contents.updateActions() }
             return state.contents.machines[index]
         }
         guard let changed else { return }
@@ -66,6 +75,10 @@ public final class FakeAPI: UnimplementedOperations {
 
     public func removeAllMachines() { state.withLock { $0.contents.machines = [] } }
 
+    public func failNext(_ kind: Components.Schemas.JobKind.Value1Payload, with problem: ProblemError) {
+        state.withLock { $0.failures[kind] = problem }
+    }
+
     func machine(_ id: String) throws -> Schemas.Machine {
         guard let machine = state.withLock({ $0.contents.machines.first { $0.summary.id == id } }) else {
             throw Self.noMachine()
@@ -73,19 +86,16 @@ public final class FakeAPI: UnimplementedOperations {
         return machine
     }
 
-    private func job(
-        _ id: String, _ kind: Schemas.JobKind.Value1Payload, _ machineID: String
-    ) -> Components.Responses.JobStarted {
-        let now = now()
-        return .init(
-            headers: .init(location: "/v1/jobs/\(id)"),
-            body: .json(
-                .init(
-                    id: id, kind: .init(kind), title: "Working", state: .init(.running), machineId: machineID,
-                    canCancel: false, createdAt: now, updatedAt: now)))
+    // The cursor is the last one's ID.
+    static func page<Item>(
+        _ items: [Item], _ limit: Int?, _ cursor: String?, id: (Item) -> String
+    ) -> (items: [Item], next: String?) {
+        let start = cursor.map { cursor in (items.firstIndex { id($0) == cursor } ?? -1) + 1 } ?? 0
+        let page = items.dropFirst(start).prefix(limit ?? 100)
+        return (Array(page), page.last.map(id) == items.last.map(id) ? nil : page.last.map(id))
     }
 
-    private static func noMachine() -> ProblemError {
+    static func noMachine() -> ProblemError {
         ProblemError(404, .noSuchMachine, "This machine isn't on this Mac.")
     }
 
@@ -103,7 +113,8 @@ public final class FakeAPI: UnimplementedOperations {
                 body: .json(
                     .init(
                         id: desk.signingKey.publicKey.thumbprint, name: contents.name, model: contents.model,
-                        macOSVersion: contents.macOSVersion, appVersion: contents.appVersion, capabilities: [],
+                        macOSVersion: contents.macOSVersion, appVersion: contents.appVersion,
+                        capabilities: contents.capabilities.map { .init($0) },
                         addresses: contents.addresses,
                         limits: .init(
                             cpuCount: 12, memoryBytes: 64 << 30, runningMacOSMachines: 2, viewsPerMachine: 4),
@@ -117,10 +128,8 @@ public final class FakeAPI: UnimplementedOperations {
 
     public func listMachines(_ input: Operations.ListMachines.Input) async throws -> Operations.ListMachines.Output {
         let machines = state.withLock { $0.contents.machines.map(\.summary) }
-        let start = input.query.cursor.map { cursor in (machines.firstIndex { $0.id == cursor } ?? -1) + 1 } ?? 0
-        let page = machines.dropFirst(start).prefix(input.query.limit ?? 100)
-        let hasMore = page.last.map { $0.id != machines.last?.id } ?? false
-        return .ok(.init(body: .json(.init(items: Array(page), nextCursor: hasMore ? page.last?.id : nil))))
+        let (page, next) = Self.page(machines, input.query.limit, input.query.cursor) { $0.id }
+        return .ok(.init(body: .json(.init(items: page, nextCursor: next))))
     }
 
     public func getMachine(_ input: Operations.GetMachine.Input) async throws -> Operations.GetMachine.Output {
@@ -181,18 +190,6 @@ public final class FakeAPI: UnimplementedOperations {
 
     // MARK: - Acting
 
-    public func releaseSnapshot(_ input: Operations.ReleaseSnapshot.Input) async throws
-        -> Operations.ReleaseSnapshot.Output
-    {
-        .ok(
-            .init(
-                body: .json(
-                    .init(
-                        id: input.path.snapshotId, title: "Before the update",
-                        createdAt: now(), contents: .init(.disk),
-                        origin: .init(.person), isKept: false, hasPicture: false))))
-    }
-
     public func confirmWithPasskey(_ input: Operations.ConfirmWithPasskey.Input) async throws
         -> Operations.ConfirmWithPasskey.Output
     {
@@ -204,54 +201,6 @@ public final class FakeAPI: UnimplementedOperations {
             throw ProblemError(410, .ticketExpired, "This confirmation is over.")
         }
         return .noContent
-    }
-
-    public func startMachine(_ input: Operations.StartMachine.Input) async throws -> Operations.StartMachine.Output {
-        _ = try machine(input.path.machineId)
-        let run = state.withLock { state in
-            state.runs += 1
-            return state.runs
-        }
-        return .accepted(job("j\(run)", .start, input.path.machineId))
-    }
-
-    public func deleteMachine(_ input: Operations.DeleteMachine.Input) async throws -> Operations.DeleteMachine.Output {
-        guard input.query.snapshotCount == 3 else {
-            throw ProblemError(409, .changedSinceShown, "The machine has other snapshots now.")
-        }
-        _ = try machine(input.path.machineId)
-        state.withLock { $0.contents.machines.removeAll { $0.summary.id == input.path.machineId } }
-        return .accepted(job("d1", .delete, input.path.machineId))
-    }
-
-    public func undoAgentSession(_ input: Operations.UndoAgentSession.Input) async throws
-        -> Operations.UndoAgentSession.Output
-    {
-        guard case .json(let body) = input.body, body.snapshotId == "s1" else {
-            throw ProblemError(409, .changedSinceShown, "A newer session began.")
-        }
-        return .accepted(job("u1", .undo, input.path.machineId))
-    }
-
-    public func updateSettings(_ input: Operations.UpdateSettings.Input) async throws
-        -> Operations.UpdateSettings.Output
-    {
-        let (name, tag) = try state.withLock { state in
-            guard input.headers.ifMatch == "\"\(state.name)\"" else {
-                throw ProblemError(412, .changedSinceShown, "The settings changed since you opened them.")
-            }
-            guard case .applicationMergePatchJson(let patch) = input.body else { return (state.name, state.name) }
-            if patch.cpuCount != nil {
-                throw ProblemError(409, .settingNeedsMachineOff, "Shut down “\(state.name)” to change this.")
-            }
-            state.name = patch.name ?? state.name
-            return (state.name, state.name)
-        }
-        return .ok(
-            .init(
-                headers: .init(eTag: "\"\(tag)\""),
-                body: .json(
-                    .init(name: .init(value: name, editing: .init(changes: .init(.anyTime), isEditable: true))))))
     }
 
     public func setClipboard(_ input: Operations.SetClipboard.Input) async throws -> Operations.SetClipboard.Output {

@@ -20,17 +20,24 @@ enum Composition {
             let folder = try? FileManager.default.url(
                 for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
         else { return .failed }
-        let keys = EnclaveKeys()
+        let keys = EnclaveKeys(
+            reason: String(localized: "Confirm this with your Mac", comment: "Beside Touch ID"))
         let library = MacLibrary(
             store: MacFile(folder: folder), connector: MacConnector(keys: keys, agent: agent), paths: PathMonitor())
         return .ready(
             AppModel(
                 library: library, service: PairingClient(keys: keys, agent: agent), device: device,
-                makeDemo: { try demo(agent: agent) }))
+                hasPasscode: { DeviceOwner.hasPasscode }, makeDemo: { try demo(agent: agent) }))
+    }
+
+    // Without a passcode the demo is refused as on a real Mac.
+    static func confirmForDemo(_ reason: String) async throws {
+        guard DeviceOwner.hasPasscode else { throw MacFailure.cannotConfirm }
+        try await DeviceOwner.confirm(reason)
     }
 
     static func demo(agent: UserAgent) throws -> MacLibrary {
-        let mac = try DemoMac(name: String(localized: "Demo Mac"), agent: agent)
+        let mac = try DemoMac(name: String(localized: "Demo Mac"), agent: agent, confirm: confirmForDemo)
         return MacLibrary(store: DemoStore([mac.paired]), connector: mac, paths: NoPaths())
     }
 

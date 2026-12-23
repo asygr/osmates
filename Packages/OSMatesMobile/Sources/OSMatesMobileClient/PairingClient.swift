@@ -46,6 +46,7 @@ public struct PairingClient: PairingService {
             switch target {
             case .code(let code): (code.addresses, KeyPin?.some(code.pin))
             case .address(let address): ([address], nil)
+            case .again(let mac): (mac.addresses, KeyPin?.some(mac.pin))
             }
         let winner: MacRace.Winner
         do {
@@ -97,6 +98,9 @@ struct RemotePairing: PairingConversation {
             secret = SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }
             request.method = .compare
             request.commitment = PairingCode.commitment(to: secret)
+        case .again:
+            secret = Data()
+            request.method = .again
         }
         var pairing = try await call(on: winner) { [request] in
             try await client.startPairing(body: .json(request)).created.body.json
@@ -108,7 +112,13 @@ struct RemotePairing: PairingConversation {
                 ).ok.body.json
             }
         }
-        guard let macKey = winner.session.macKey, let nonce = pairing.macNonce.flatMap({ Data(base64URL: $0) }),
+        guard let macKey = winner.session.macKey else { throw .mac(.unreachable) }
+        if case .again = target {
+            return RemotePairing(
+                digits: "", id: pairing.id, expiresAt: pairing.expiresAt, wait: wait, pin: KeyPin(macKey),
+                addresses: addresses, winner: winner)
+        }
+        guard let nonce = pairing.macNonce.flatMap({ Data(base64URL: $0) }),
             nonce.count == 32
         else { throw .mac(.unreachable) }
         return RemotePairing(

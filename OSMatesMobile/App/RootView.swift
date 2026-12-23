@@ -2,14 +2,24 @@ import OSMatesMobilePresentation
 import SwiftUI
 
 struct RootView: View {
-    @Environment(AppModel.self) private var app
+    private let app: AppModel
     @State private var navigation = Navigation()
+    @State private var actions: ActionModel
     @SceneStorage("tab") private var savedTab = AppTab.machines
     @SceneStorage("machine") private var savedMachine = ""
 
+    init(app: AppModel) {
+        self.app = app
+        _actions = State(initialValue: ActionModel(app))
+    }
+
     var body: some View {
         PlacesView()
+            .machineSheets(navigation, app)
+            .orders(actions)
             .environment(navigation)
+            .environment(actions)
+            .focusedSceneValue(\.actions, actions)
             .focusedSceneValue(\.navigation, navigation)
             .focusedSceneValue(\.app, app)
             .sheet(item: $navigation.adding) { model in
@@ -31,7 +41,7 @@ struct RootView: View {
 
     private func restore() {
         #if DEBUG
-            if let scene = StagedScene.current { return scene.open(navigation, app) }
+            if let scene = StagedScene.current { return scene.open(navigation, app, actions) }
         #endif
         navigation.tab = savedTab
         navigation.savedMachine = savedMachine

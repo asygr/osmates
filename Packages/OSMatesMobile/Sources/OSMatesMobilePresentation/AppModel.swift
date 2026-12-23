@@ -10,14 +10,16 @@ public final class AppModel {
     private let makeDemo: () throws -> MacLibrary
     private let service: any PairingService
     private let device: DeviceDescription
+    let hasPasscode: () -> Bool
 
     public init(
         library: MacLibrary, service: any PairingService, device: DeviceDescription,
-        makeDemo: @escaping () throws -> MacLibrary
+        hasPasscode: @escaping () -> Bool, makeDemo: @escaping () throws -> MacLibrary
     ) {
         own = LibraryModel(library: library)
         self.service = service
         self.device = device
+        self.hasPasscode = hasPasscode
         self.makeDemo = makeDemo
     }
 
@@ -42,6 +44,24 @@ public final class AppModel {
     // Always for a real Mac.
     public func addMac() -> AddMacModel {
         AddMacModel(service: service) { [service, device, library = own.library] in
+            MacPairing(service: service, library: library, device: device)
+        }
+    }
+
+    // Nil while no Mac can make one. It begins with the Mac of the chosen machine.
+    public func newMachine(beside machine: MachineReference?) -> NewMachineModel? {
+        let macs = library.macs.filter { $0.state.isConnected && $0.can(.createMachines) }
+        return (macs.first { $0.id == machine?.macID } ?? macs.first).map { NewMachineModel(on: $0.id, in: library) }
+    }
+
+    public var canMakeMachine: Bool {
+        library.macs.contains { $0.state.isConnected && $0.can(.createMachines) }
+    }
+
+    // Nil once the Mac is gone.
+    public func allowAgain(_ macID: String) -> AllowAgainModel? {
+        guard let mac = library.mac(macID)?.mac else { return nil }
+        return AllowAgainModel(mac: mac) { [service, device, library = library.library] in
             MacPairing(service: service, library: library, device: device)
         }
     }

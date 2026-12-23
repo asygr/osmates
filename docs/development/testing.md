@@ -114,13 +114,14 @@ that reach no keychain.
 
 `make uitest-mobile-app` makes an iPhone, an iPhone Duo and an iPad simulator, one after the other, and deletes each. It
 needs an iOS runtime for each, and passes over the iPhone Duo without iOS 27.1, which has no other device. On each it
-walks through the demo, touches and types on a machine's screen and checks what the demo's Mac got, and runs Xcode's
-accessibility audit on the main pages. On the iPad it also uses a pointer and makes the window narrow and wide again.
+walks through the demo, manages its machines, touches and types on a machine's screen and checks what the demo's Mac
+got, and runs Xcode's accessibility audit on the main pages. On the iPad it also uses a pointer and makes the window narrow and wide again.
 
 The audit leaves out contrast and text sizes, where it also fails the system's own colors, toolbars and empty states, so
 look at those yourself: start a Debug build with `-scene <name>`, one of the cases of
 `OSMatesMobile/Debug/StagedScene.swift`, and set the simulator with `xcrun simctl ui`. Some things need a device: the
-camera, a tap or a scroll with two fingers, and an iPhone Duo that is turned or open.
+camera, a tap or a scroll with two fingers, and an iPhone Duo that is turned or open. Under a sheet on an iPad the audit
+also reads the page behind, so there the new sheets are searched for hidden text on the iPhone alone.
 
 A `test-scripts` or `test-sdk` check that fails doesn't stop the others; the goal names the ones that failed.
 
