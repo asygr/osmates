@@ -68,13 +68,13 @@ struct SharedWordsTests {
 
     @Test func undoAgentSessionSaysWhatIsLostAndWhatIsSavedFirst() {
         let date = Date(timeIntervalSince1970: 1_800_000_000)
-        func words(isRunning: Bool?, savedFirst: SavedFirst?) -> ConfirmationWords {
+        func words(isRunning: Bool?, savedFirst: SavedBeforeRevert?) -> ConfirmationWords {
             ConfirmationWords.undoAgentSession(
                 agent: "Codex", machine: "win11", returnsTo: date, isRunning: isRunning, savedFirst: savedFirst)
         }
         let title = words(isRunning: true, savedFirst: nil).title
         #expect(title.contains("Codex") && title.contains("“win11”"))
-        #expect(Set([true, false, nil].map { words(isRunning: $0, savedFirst: nil).message }).count == 3)
+        #expect(Set(([true, false, nil] as [Bool?]).map { words(isRunning: $0, savedFirst: nil).message }).count == 3)
         #expect(
             words(isRunning: true, savedFirst: .wholeMachine).message
                 != words(isRunning: true, savedFirst: .notAsked).message)

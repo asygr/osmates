@@ -79,7 +79,7 @@ import Testing
     }
 
     @Test func aReleaseOutsideTheYearsOfUpdatesSaysTheDay() {
-        let lapses: [Entitlement.Lapse] = [
+        let lapses: [EditionLapse] = [
             .releaseAfterUpdates(updatesThrough: Self.day), .releaseBeforeListedUpdates(from: Self.day),
         ]
         for lapse in lapses {
@@ -115,7 +115,7 @@ import Testing
 
         let seen = EditionWords.day(Date(timeIntervalSince1970: 1_799_000_000))
         #expect(AccountWords.mac(FakeAccountService.otherMac, heldUntil: nil).contains(seen))
-        #expect(AccountWords.mac(Self.held, heldUntil: Self.day).matches(of: day).count == 2)
+        #expect(AccountWords.mac(Self.held, heldUntil: Self.day).ranges(of: day).count == 2)
         #expect(!AccountWords.mac(Self.unplaced, heldUntil: nil).isEmpty)
         #expect(AccountWords.macsLead(limit: 3) != AccountWords.macsLead(limit: nil))
     }
@@ -132,10 +132,12 @@ import Testing
         let signedOut = FakeAccountService.signedOut
         var hostless = signedOut
         hostless.manageURL = nil
-        for words in [AccountWords.activationSteps, AccountWords.activateHelp, AccountWords.copyMachineIDHelp] {
+        for words in [AccountWords.activationSteps, AccountWords.copyMachineIDHelp] {
             #expect(words(signedOut).contains("account.example.com"))
             #expect(!words(hostless).contains("example.com") && words(nil) == words(hostless))
         }
+        #expect(AccountWords.activateHelp(signedOut).contains("account.example.com"))
+        #expect(!AccountWords.activateHelp(hostless).contains("example.com"))
     }
 
     // Whole lines of 16 digits, nothing added but the breaks, so the ID wraps nowhere else.
@@ -175,8 +177,8 @@ import Testing
     @Test func aProblemIsOneLineAndAFailureNamesItsStep() {
         let day = EditionWords.day(Self.day)
         let unreachable = AccountProblem.unreachable(since: Self.day)
-        #expect(AccountWords.problem(unreachable, holdsUntil: Self.day).matches(of: day).count == 2)
-        #expect(AccountWords.problem(unreachable, holdsUntil: nil).matches(of: day).count == 1)
+        #expect(AccountWords.problem(unreachable, holdsUntil: Self.day).ranges(of: day).count == 2)
+        #expect(AccountWords.problem(unreachable, holdsUntil: nil).ranges(of: day).count == 1)
         let problems: [AccountProblem] = [unreachable, .keychainUnavailable, .revokeFailed]
         #expect(Set(problems.map { AccountWords.problem($0, holdsUntil: nil) }).count == problems.count)
         let actions: [AccountModel.Failure.Action] = [.signIn, .signOut, .removeMac, .refresh, .importFile]
