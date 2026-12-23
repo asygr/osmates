@@ -99,8 +99,6 @@ import Testing
         #expect(try await world.supervisor.info(of: "dev").control == nil)
         #expect(try await !world.person.permissions().grants.contains { $0.clientKey == session.client.key })
         #expect(store.devices?.paired.isEmpty == true)
-        let state = try await remote.helperState(after: nil, waiting: .zero)
-        #expect(state.removed == [Self.laptop.fingerprint] && state.paired.isEmpty)
         await #expect(throws: ServiceError.self) { try await remote.open(Self.hello()) }
     }
 
@@ -413,7 +411,6 @@ import Testing
         // The other Mac's person said no: the key goes again.
         try await remote.forgetPairedMac(fingerprint)
         #expect(!(store.devices?.paired.contains { $0.fingerprint == fingerprint } ?? true))
-        #expect(store.devices?.removed == [fingerprint])
     }
 
     @Test func aMacThatLeavesGivesTheWindowBackAndAClosedWindowAnswersItsAsk() async throws {

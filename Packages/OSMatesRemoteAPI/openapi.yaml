@@ -14,6 +14,8 @@ info:
     - `x-problems`: the codes of its own, next to those any operation can give (docs/remote-protocol.md, Errors).
     - `x-repeat: safe`, when it may be sent twice. A POST, and an operation that needs a confirmation, either says so or
       takes an Idempotency-Key.
+    - `x-audited`, on a GET: whether it brings the guest's data out, so that the Mac's audit trail has it. The trail has
+      every other operation.
 
     An enumeration that may grow is an `anyOf` of its known values and any string. One that can't is marked `x-closed`,
     and is only ever sent to the Mac. An object the Mac answers with may gain fields. Neither is a breaking change, and
@@ -47,6 +49,7 @@ paths:
       security: []
       x-risk: none
       x-callers: [anyone, device, watch, browser]
+      x-audited: false
       responses:
         "200":
           description: What this Mac speaks, and whether it knows the caller.
@@ -60,6 +63,7 @@ paths:
       tags: [mac]
       x-risk: none
       x-callers: [device, watch, browser]
+      x-audited: false
       responses:
         "200":
           description: The Mac.
@@ -76,6 +80,7 @@ paths:
       tags: [mac]
       x-risk: none
       x-callers: [device, watch, browser]
+      x-audited: false
       parameters:
         - name: Last-Event-ID
           in: header
@@ -120,6 +125,7 @@ paths:
       security: [{ deviceKey: [] }]
       x-risk: none
       x-callers: [anyone, device]
+      x-audited: false
       x-problems: [noSuchPairing]
       parameters: [{ $ref: "#/components/parameters/Wait" }]
       responses:
@@ -170,6 +176,7 @@ paths:
       tags: [devices]
       x-risk: none
       x-callers: [device, watch]
+      x-audited: false
       responses:
         "200":
           description: The device.
@@ -211,6 +218,7 @@ paths:
       tags: [devices]
       x-risk: none
       x-callers: [device, watch]
+      x-audited: false
       responses:
         "200":
           description: What happens now.
@@ -268,6 +276,7 @@ paths:
       tags: [jobs]
       x-risk: none
       x-callers: [device, browser]
+      x-audited: false
       parameters:
         - name: machineId
           in: query
@@ -291,6 +300,7 @@ paths:
       tags: [jobs]
       x-risk: none
       x-callers: [device, browser]
+      x-audited: false
       x-problems: [noSuchJob]
       parameters: [{ $ref: "#/components/parameters/Wait" }]
       responses:
@@ -326,6 +336,7 @@ paths:
       tags: [machines]
       x-risk: none
       x-callers: [device, watch, browser]
+      x-audited: false
       parameters:
         - { $ref: "#/components/parameters/Limit" }
         - { $ref: "#/components/parameters/Cursor" }
@@ -359,6 +370,7 @@ paths:
       tags: [machines]
       x-risk: none
       x-callers: [device, watch, browser]
+      x-audited: false
       responses:
         "200":
           description: The machine.
@@ -389,6 +401,7 @@ paths:
       tags: [machines]
       x-risk: none
       x-callers: [device, browser]
+      x-audited: false
       x-problems: [noPicture]
       parameters: [{ $ref: "#/components/parameters/IfNoneMatch" }]
       responses:
@@ -404,6 +417,7 @@ paths:
       tags: [machines]
       x-risk: none
       x-callers: [device, browser]
+      x-audited: false
       responses:
         "200":
           description: Sizes.
@@ -515,6 +529,7 @@ paths:
       tags: [creations]
       x-risk: none
       x-callers: [device, browser]
+      x-audited: false
       parameters:
         - { $ref: "#/components/parameters/Limit" }
         - { $ref: "#/components/parameters/Cursor" }
@@ -531,6 +546,7 @@ paths:
       tags: [creations]
       x-risk: none
       x-callers: [device, browser]
+      x-audited: false
       x-problems: [noSuchSystem]
       parameters:
         - { name: diskBytes, in: query, schema: { $ref: "#/components/schemas/Bytes" } }
@@ -547,6 +563,7 @@ paths:
       tags: [creations]
       x-risk: none
       x-callers: [device, browser]
+      x-audited: false
       parameters:
         - { $ref: "#/components/parameters/Limit" }
         - { $ref: "#/components/parameters/Cursor" }
@@ -563,6 +580,7 @@ paths:
       tags: [creations]
       x-risk: none
       x-callers: [device, browser]
+      x-audited: false
       x-problems: [noSuchCreation]
       responses:
         "200":
@@ -625,6 +643,7 @@ paths:
       tags: [moves]
       x-risk: none
       x-callers: [device, browser]
+      x-audited: false
       parameters:
         - { $ref: "#/components/parameters/Limit" }
         - { $ref: "#/components/parameters/Cursor" }
@@ -751,6 +770,7 @@ paths:
       tags: [agent]
       x-risk: none
       x-callers: [device, browser]
+      x-audited: false
       x-problems: [nothingToUndo]
       responses:
         "200":
@@ -788,6 +808,7 @@ paths:
       tags: [agent]
       x-risk: none
       x-callers: [device, browser]
+      x-audited: false
       parameters:
         - { name: sessionId, in: query, schema: { $ref: "#/components/schemas/Id" } }
         - name: actor
@@ -833,6 +854,7 @@ paths:
       tags: [screen]
       x-risk: none
       x-callers: [device, browser]
+      x-audited: false
       x-problems: [noSuchTicket]
       responses:
         "101": { description: A WebSocket of the ticket's protocol. }
@@ -847,6 +869,7 @@ paths:
       tags: [screen]
       x-risk: none
       x-callers: [device, browser]
+      x-audited: true
       x-problems: [clipboardEmpty, clipboardOff, guestUnavailable]
       responses:
         "200":
@@ -891,6 +914,7 @@ paths:
       tags: [snapshots]
       x-risk: none
       x-callers: [device, browser]
+      x-audited: false
       parameters:
         - { $ref: "#/components/parameters/Limit" }
         - { $ref: "#/components/parameters/Cursor" }
@@ -930,6 +954,7 @@ paths:
       tags: [snapshots]
       x-risk: none
       x-callers: [device, browser]
+      x-audited: false
       x-problems: [noSuchSnapshot]
       responses:
         "200":
@@ -1009,6 +1034,7 @@ paths:
       tags: [snapshots]
       x-risk: none
       x-callers: [device, browser]
+      x-audited: false
       x-problems: [noSuchSnapshot, noPicture]
       parameters:
         - { $ref: "#/components/parameters/IfNoneMatch" }
@@ -1056,6 +1082,7 @@ paths:
       tags: [settings]
       x-risk: none
       x-callers: [device, browser]
+      x-audited: false
       responses:
         "200":
           description: The settings.
@@ -1194,6 +1221,7 @@ paths:
       tags: [files]
       x-risk: none
       x-callers: [device, browser]
+      x-audited: false
       x-problems: [guestUnavailable, guestNotSignedIn, noSuchFile, outsideHome]
       parameters:
         - { $ref: "#/components/parameters/Folder" }
@@ -1240,6 +1268,7 @@ paths:
       tags: [files]
       x-risk: none
       x-callers: [device, browser]
+      x-audited: true
       x-problems: [guestUnavailable, guestNotSignedIn, noSuchFile, outsideHome, guestRefused]
       parameters:
         - { $ref: "#/components/parameters/Folder" }
@@ -1265,6 +1294,7 @@ paths:
       tags: [recordings]
       x-risk: none
       x-callers: [device, browser]
+      x-audited: false
       parameters:
         - { $ref: "#/components/parameters/Limit" }
         - { $ref: "#/components/parameters/Cursor" }
@@ -1281,6 +1311,7 @@ paths:
       tags: [recordings]
       x-risk: none
       x-callers: [device, browser]
+      x-audited: false
       x-problems: [noSuchRecording]
       parameters:
         - { $ref: "#/components/parameters/Limit" }
@@ -1301,6 +1332,7 @@ paths:
       tags: [recordings]
       x-risk: none
       x-callers: [device, browser]
+      x-audited: true
       x-problems: [noSuchRecording, noSuchMedia]
       parameters:
         - { $ref: "#/components/parameters/Range" }
@@ -1319,6 +1351,7 @@ paths:
       tags: [questions]
       x-risk: none
       x-callers: [device, watch, browser]
+      x-audited: false
       parameters:
         - { $ref: "#/components/parameters/Limit" }
         - { $ref: "#/components/parameters/Cursor" }
@@ -1335,6 +1368,7 @@ paths:
       tags: [questions]
       x-risk: none
       x-callers: [device, watch, browser]
+      x-audited: false
       x-problems: [noSuchQuestion]
       responses:
         "200":
@@ -1452,6 +1486,7 @@ paths:
       security: []
       x-risk: none
       x-callers: [anyone, browser]
+      x-audited: false
       responses:
         "200":
           description: The session.
@@ -1503,6 +1538,7 @@ paths:
       security: [{ session: [] }]
       x-risk: none
       x-callers: [browser]
+      x-audited: false
       x-problems: [notificationsUnavailable]
       responses:
         "200":
@@ -1584,6 +1620,7 @@ paths:
       security: [{ session: [] }]
       x-risk: none
       x-callers: [browser]
+      x-audited: false
       x-problems: [clientRequestInvalid]
       parameters: [{ $ref: "#/components/parameters/Wait" }]
       responses:

@@ -1,15 +1,12 @@
 import Darwin
 import Foundation
-import Network
 import OSMatesDomain
 import SystemConfiguration
 
-private typealias HostIP = OSMatesDomain.IPAddress
-
-// Read for each connection: machine networks come and go (ADR-0151 point 2).
-enum HostInterfaces {
+// Read each time: machine networks come and go (ADR-0151 point 2).
+public enum HostInterfaces {
     // Every address with its prefix, from getifaddrs.
-    static func ranges() -> [HostInterfaceRange] {
+    public static func ranges() -> [HostInterfaceRange] {
         var list: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&list) == 0, let first = list else { return [] }
         defer { freeifaddrs(list) }
@@ -29,19 +26,19 @@ enum HostInterfaces {
     }
 
     // The interfaces of the Mac's network services, as System Settings lists them.
-    static func services() -> Set<String> {
+    public static func services() -> Set<String> {
         let interfaces = SCNetworkInterfaceCopyAll() as? [SCNetworkInterface] ?? []
         return Set(interfaces.compactMap { SCNetworkInterfaceGetBSDName($0) as String? })
     }
 
-    static func ipAddress(_ socket: UnsafePointer<sockaddr>) -> OSMatesDomain.IPAddress? {
+    private static func ipAddress(_ socket: UnsafePointer<sockaddr>) -> IPAddress? {
         switch Int32(socket.pointee.sa_family) {
         case AF_INET:
             let address = socket.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr }
-            return .ipv4(OSMatesDomain.IPv4Address(UInt32(bigEndian: address.s_addr)))
+            return .ipv4(IPv4Address(UInt32(bigEndian: address.s_addr)))
         case AF_INET6:
             var address = socket.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { $0.pointee.sin6_addr }
-            return OSMatesDomain.IPv6Address(bytes: withUnsafeBytes(of: &address) { Array($0) }).map(HostIP.ipv6)
+            return IPv6Address(bytes: withUnsafeBytes(of: &address) { Array($0) }).map(IPAddress.ipv6)
         default:
             return nil
         }
@@ -57,37 +54,6 @@ enum HostInterfaces {
             return withUnsafeBytes(of: &value) { $0.reduce(0) { $0 + $1.nonzeroBitCount } }
         default:
             return nil
-        }
-    }
-
-    // What Network.framework knows of an accepted connection before it starts, so before any TLS.
-    static func peer(of connection: NWConnection) -> DevicePeer? {
-        guard case .hostPort(let host, _) = connection.endpoint else { return nil }
-        let (remote, scope) = address(of: host)
-        guard let remote else { return nil }
-        let path = connection.currentPath
-        var local: HostIP?
-        if case .hostPort(let localHost, _)? = path?.localEndpoint {
-            local = address(of: localHost).address
-        }
-        return DevicePeer(
-            remote: remote, remoteScope: scope, local: local, interface: path?.availableInterfaces.first?.name)
-    }
-
-    private static func address(of host: NWEndpoint.Host) -> (address: HostIP?, scope: String?) {
-        switch host {
-        case .ipv4(let address):
-            return (HostIP(String(describing: address)), nil)
-        case .ipv6(let address):
-            var text = String(describing: address)
-            if let percent = text.firstIndex(of: "%") {
-                text = String(text[..<percent])
-            }
-            return (HostIP(text), address.interface?.name)
-        case .name:
-            return (nil, nil)
-        @unknown default:
-            return (nil, nil)
         }
     }
 }

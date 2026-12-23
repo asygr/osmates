@@ -394,12 +394,28 @@ let supervisor = VirtualMachineSupervisor(
 // A recording copies its machine's egress log lines from the folder the workers write them to (ADR-0101 point 17).
 let recorder = SessionRecorder(
     store: recordingStore, source: supervisor, audit: trail, egress: (FileEgressLog(), egressFolder))
+// The devices of the remote API: who they are, what each may do, and the keys this Mac shows them.
+let deviceAccess = DeviceAccess(
+    store: FilePairedDeviceStore(),
+    keys: KeychainMacRemoteKeyStore(host: SystemHostIdentity(), accessGroup: keychainAccessGroup), audit: trail,
+    surroundings: DeviceAccess.Surroundings(
+        name: { LocalHostName.computer() }, localName: { LocalHostName.current() },
+        outline: {
+            MacOutline(
+                model: SystemHostFacts().facts().model, macOSVersion: SystemHostFacts.system.version,
+                appVersion: version, cpuCount: host.processorCount, memorySize: host.memorySize,
+                runningMacOSMachines: MacOSSlots.count, viewsPerMachine: VirtualMachineRunner.maximumViews,
+                volumes: await store.volumes())
+        },
+        interfaces: { HostInterfaces.ranges() }, services: { HostInterfaces.services() },
+        machineNetworks: { networks.ranges() }),
+    presentQuestion: { await presenter.openApp() })
 // Remote: settings, tokens and the agent sessions osmates-remoted opens with them (ADR-0150).
 // A cloud client's approval opens the app, as an agent's question does (ADR-0194).
 let remote = RemoteSessions(
     store: FileRemoteStore(), access: access, launcher: XPCRemoteHelperLauncher(),
     machineNetworks: { networks.ranges() }, sessionEnded: { await supervisor.agentSessionEnded($0) },
-    presentConsent: { await presenter.openApp() }, managed: firstPolicy)
+    presentConsent: { await presenter.openApp() }, managed: firstPolicy, api: deviceAccess)
 // A profile installed or removed later reaches Remote and the running machines at once (ADR-0195).
 let policyLogger = Logger(subsystem: "com.osmates.OSMates", category: "policy")
 Task {
@@ -698,7 +714,8 @@ do {
             },
             helperConnected: { await remote.helperConnected() },
             helperEnded: { await remote.helperEnded() }, passkeys: remote, passkeyHelper: remote,
-            views: supervisor, cloud: remote, cloudHelper: remote),
+            views: supervisor, cloud: remote, cloudHelper: remote, pairedDevices: deviceAccess,
+            deviceCalls: deviceAccess),
         credentials: supervisor,
         tpmKeys: supervisor,
         roaming: roaming,

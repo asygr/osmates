@@ -303,6 +303,14 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
     // The answers a new cloud client waits for, which only the app gives.
     case cloudConsents(after: UInt64?, wait: Duration)
     case answerCloudConsent(CloudConsentID, allow: Bool)
+    // The remote API's requests, which osmatesd decides on and osmates-remoted carries (docs/remote-protocol.md).
+    case deviceCall(DeviceCall)
+    // The devices the remote API serves, and the window and the question that add one, which only the app shows.
+    case pairedDevices(after: UInt64?, wait: Duration)
+    case openDeviceWindow(DevicePairingMethod)
+    case closeDeviceWindow
+    case answerDevicePairing(UUID, allow: Bool)
+    case removePairedDevice(RemoteDeviceID)
 
     // The person's credentials, for the app and the command line only; a value goes in with an add or a change and no
     // reply carries one (ADR-0160).
@@ -359,7 +367,7 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
             .remoteStatus, .remoteTokens, .remoteConnections, .remoteDevices, .pairingStatus, .credentials, .edition,
             .managedPolicy, .sessionUndo, .remoteViewers, .ciRunners, .cloudClient, .checkCloudToken, .cloudGrants,
             .cloudConsents, .imageRepositories, .organizationImages, .account, .deviceCodeOutcome, .accountMacs,
-            .teamReport:
+            .teamReport, .pairedDevices:
             true
         default:
             false
@@ -377,8 +385,10 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
         // Only through the helper, as the device it names (ADR-0174).
         case .openRemoteView, .sessionUndo:
             [.device]
-        // Agents don't learn who views a machine; the approval of a cloud client is the person's on this Mac.
-        case .notices, .handleNotice, .remoteViewers, .cloudConsents, .answerCloudConsent:
+        // Agents don't learn who views a machine; the approval of a cloud client and of a device is the person's on
+        // this Mac.
+        case .notices, .handleNotice, .remoteViewers, .cloudConsents, .answerCloudConsent, .pairedDevices,
+            .openDeviceWindow, .closeDeviceWindow, .answerDevicePairing, .removePairedDevice:
             [.app]
         // A paired Mac answers the person's questions too, through the helper (ADR-0151 point 7).
         case .approvals, .answerApproval:
@@ -389,7 +399,7 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
             .reportRemoteNetwork, .askPairing, .pairingAskEnded, .forgetPairedMac, .rememberRemoteMac, .remoteDialed,
             .deviceConnection, .deviceKeyDone, .asDevice, .reportTailnet, .registerPasskey, .passkeySignedIn,
             .addPushSubscription, .removePushSubscription, .reportCloud, .recordFunnel, .registerCloudClient,
-            .cloudClient, .requestCloudConsent, .cloudToken, .checkCloudToken:
+            .cloudClient, .requestCloudConsent, .cloudToken, .checkCloudToken, .deviceCall:
             [.remote]
         case .remoteStatus, .changeRemoteSettings, .remoteTokens, .createRemoteToken, .revokeRemoteToken,
             .remoteConnections, .remoteDevices, .unpairDevice, .openPairingWindow, .pairingStatus, .typePairingCode,
@@ -557,6 +567,9 @@ public indirect enum DaemonReply: Codable, Equatable, Sendable {
     case remoteViewers(RemoteViewers)
     case cloudGrants([CloudGrant])
     case cloudConsents(CloudConsents)
+    case deviceReply(DeviceReply)
+    case pairedDevices(PairedDevicesStatus)
+    case devicePairingAnswered(DevicePairingAnswer)
     case cloudRegistered(CloudRegistered)
     case cloudClient(CloudClientRecord?)
     // The authorization code, which only the helper's request gets back (ADR-0194).

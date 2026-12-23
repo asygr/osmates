@@ -33,6 +33,18 @@ import Testing
         ),
         ("x-callers: [device", "x-callers: [phone", start, "startMachine: x-callers must name who may call it"),
         (
+            "      x-audited: true\n", "", "operationId: getClipboard\n",
+            "getClipboard: x-audited must say whether the audit trail has it"
+        ),
+        (
+            "x-audited: false", "x-audited: maybe", "operationId: getMac\n",
+            "getMac: x-audited must say whether the audit trail has it"
+        ),
+        (
+            "x-risk: none", "x-risk: none\n      x-audited: false", start,
+            "startMachine: only a GET has x-audited, the trail has every other one"
+        ),
+        (
             "      parameters: [{ $ref: \"#/components/parameters/IdempotencyKey\" }]\n", "", start,
             "startMachine: needs an Idempotency-Key"
         ),

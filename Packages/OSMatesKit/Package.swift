@@ -54,6 +54,8 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../OSMatesCore"),
+        // The app for iPhone and iPad, whose client pairs with this Mac's listener in OSMatesRemoteTests alone.
+        .package(path: "../OSMatesMobile"),
         .package(path: "../OSMatesRemoteAPI"),
         .package(url: "https://github.com/apple/swift-nio.git", exact: "2.106.1"),
         .package(url: "https://github.com/apple/swift-nio-extras.git", exact: "1.35.6"),
@@ -275,6 +277,10 @@ let package = Package(
                 core, "OSMatesRemote", "OSMatesExpectations", "OSMatesInterface", "OSMatesPresentation",
                 "OSMatesTesting", .product(name: "OSMatesRemoteAPI", package: "OSMatesRemoteAPI"),
                 .product(name: "OSMatesRemoteProtocol", package: "OSMatesRemoteAPI"),
+                .product(name: "OSMatesMobileApplication", package: "OSMatesMobile"),
+                .product(name: "OSMatesMobileClient", package: "OSMatesMobile"),
+                .product(name: "OSMatesMobileDevice", package: "OSMatesMobile"),
+                .product(name: "OSMatesMobileDomain", package: "OSMatesMobile"),
                 .product(name: "NIOEmbedded", package: "swift-nio"),
                 .product(name: "X509", package: "swift-certificates"),
                 .product(name: "SwiftASN1", package: "swift-asn1"),

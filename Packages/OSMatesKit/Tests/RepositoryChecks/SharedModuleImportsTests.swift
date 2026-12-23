@@ -28,7 +28,8 @@ import Testing
         "OSMatesLanguageModel": ["OSMatesApplication", "OSMatesDomain"],
         "OSMatesLaunchers": ["OSMatesApplication", "OSMatesDomain"],
         "OSMatesPresentation": ["OSMatesApplication", "OSMatesDomain"],
-        "OSMatesRemote": ["OSMatesApplication", "OSMatesDomain", "OSMatesProcess"],
+        // Platform for this Mac's interfaces, which osmatesd's pairing link and the helper's gate share.
+        "OSMatesRemote": ["OSMatesApplication", "OSMatesDomain", "OSMatesPlatform", "OSMatesProcess"],
         "OSMatesReports": ["OSMatesApplication", "OSMatesDomain"],
         "OSMatesSBOM": ["OSMatesDomain"],
         "OSMatesScanout": ["OSMatesDomain"],
@@ -194,8 +195,17 @@ import Testing
         }
         #expect(scanned > 450, "the scan found the sources")
         for manifest in ["OSMatesCore", "OSMatesKit", "OSMatesEdition"] {
-            let text = try String(
+            var text = try String(
                 contentsOf: Self.repository.appending(path: "Packages/\(manifest)/Package.swift"), encoding: .utf8)
+            if manifest == "OSMatesKit" {
+                // The app's client pairs with the Mac's listener in this test target, which no program links.
+                let start = try #require(
+                    text.range(of: "        .testTarget(\n            name: \"OSMatesRemoteTests\","))
+                let end = try #require(text.range(of: "\n            ]),", range: start.upperBound..<text.endIndex))
+                #expect(text[start.lowerBound..<end.upperBound].contains("OSMatesMobileClient"))
+                text.removeSubrange(start.lowerBound..<end.upperBound)
+                text = text.replacing(".package(path: \"../OSMatesMobile\"),", with: "")
+            }
             #expect(!text.contains("OSMatesFakeMac") && !text.contains("OSMatesMobile"), "\(manifest)")
         }
     }

@@ -15,6 +15,8 @@ public struct Contract {
         var callers: Set<String> { Set(object["x-callers"] as? [String] ?? []) }
         var problems: [String] { object["x-problems"] as? [String] ?? [] }
         var isRepeatSafe: Bool { object["x-repeat"] as? String == "safe" }
+        // A GET says it. Everything else changes something, which the trail always has.
+        var isAudited: Bool { method != "get" || object["x-audited"] as? Bool == true }
         var responses: Object { object["responses"] as? Object ?? [:] }
 
         func takes(_ name: String) -> Bool { parameters.contains { $0["name"] as? String == name } }

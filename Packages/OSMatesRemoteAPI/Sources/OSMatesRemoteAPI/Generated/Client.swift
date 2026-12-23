@@ -20,6 +20,8 @@ import HTTPTypes
 /// - `x-problems`: the codes of its own, next to those any operation can give (docs/remote-protocol.md, Errors).
 /// - `x-repeat: safe`, when it may be sent twice. A POST, and an operation that needs a confirmation, either says so or
 ///   takes an Idempotency-Key.
+/// - `x-audited`, on a GET: whether it brings the guest's data out, so that the Mac's audit trail has it. The trail has
+///   every other operation.
 ///
 /// An enumeration that may grow is an `anyOf` of its known values and any string. One that can't is marked `x-closed`,
 /// and is only ever sent to the Mac. An object the Mac answers with may gain fields. Neither is a breaking change, and

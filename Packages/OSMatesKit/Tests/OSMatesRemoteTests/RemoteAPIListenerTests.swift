@@ -2,6 +2,7 @@ import Crypto
 import Darwin
 import Foundation
 import Network
+import OSMatesApplication
 import OSMatesDomain
 import OSMatesExpectations
 import OSMatesRemoteAPI
@@ -27,22 +28,33 @@ import X509
 
     func state(
         paired: [DeviceIdentity] = [], removed: [DeviceIdentity] = [], window: Date? = nil,
-        machineNetworks: [IPRange] = []
+        pairing: DeviceListenerState.Pairing? = nil, machineNetworks: [IPRange] = [], macID: String? = "mac"
     ) -> RemoteHelperState {
         RemoteHelperState(
-            sequence: 1, settings: RemoteSettings(network: true), paired: paired.map(DeviceTLSTests.paired),
-            removed: removed.map(\.fingerprint), pairingUntil: window, machineNetworks: machineNetworks)
+            sequence: 1, settings: RemoteSettings(network: true), machineNetworks: machineNetworks,
+            api: DeviceListenerState(
+                macID: macID, devices: paired.map(Self.device), removed: removed.map(\.fingerprint),
+                windowUntil: window,
+                pairing: pairing))
     }
 
     func listen(
         _ state: RemoteHelperState, limits: RemoteAPIListener.Limits = RemoteAPIListener.Limits(),
-        operations: some APIProtocol = RemoteOperations(), rates: RemoteRequestRates = RemoteRequestRates(),
+        service: any DeviceCallService = FixedCalls(),
+        operations: some APIProtocol = RemoteOperations(service: FixedCalls()),
+        rates: RemoteRequestRates = RemoteRequestRates(),
         admits: @escaping @Sendable (DevicePeer, DevicePeerFilter) -> Bool = { peer, filter in filter.admits(peer) },
         now: @escaping @Sendable () -> Date = { .now }
     ) async throws -> RemoteAPIListener {
         try await RemoteAPIListener(
-            port: 0, identity: studio, state: state, api: RemoteAPI(operations: operations, rates: rates),
+            port: 0, identity: studio, state: state, service: service,
+            api: RemoteAPI(service: service, operations: operations, rates: rates),
             admits: admits, limits: limits, now: now)
+    }
+
+    static func device(_ identity: DeviceIdentity) -> DeviceListenerState.Device {
+        .init(
+            id: DeviceTLSKey(spki: identity.spki)!.id, fingerprint: identity.fingerprint, kind: .iPhone)
     }
 
     static var soon: Date { .now.addingTimeInterval(300) }
@@ -154,7 +166,7 @@ import X509
     @Test func removingADeviceClosesItsConnectionAndTheNextIsToldWhy() async throws {
         let listener = try await listen(state(paired: [phone]))
         let client = RemoteAPIClient(listener.port, as: phone)
-        #expect(try await client.get("/v1/mac")?.problem == "noSuchOperation")
+        #expect(try await client.get("/v1/machines")?.problem == "noSuchOperation")
         listener.update(state(removed: [phone]))
         try await client.end()
         #expect(try await RemoteAPIClient(listener.port, as: phone).get("/v1/mac")?.status == 401)
@@ -196,10 +208,8 @@ import X509
 
     @Test func aKeysOwnPairingAdmitsItAloneUntilItExpires() async throws {
         let time = Mutex(Date.now)
-        let listener = try await listen(state(), now: { time.withLock { $0 } })
-        let pairing = RemoteAdmission.Pairing(key: phone.fingerprint, expiresAt: Self.soon)
-        listener.connections.update { $0.pairing = pairing }
-        listener.update(state())
+        let pairing = DeviceListenerState.Pairing(fingerprint: phone.fingerprint, expiresAt: Self.soon)
+        let listener = try await listen(state(pairing: pairing), now: { time.withLock { $0 } })
         #expect(try await RemoteAPIClient(listener.port, as: phone).get("/hello")?.isPaired == false)
         #expect(try await RemoteAPIClient(listener.port, as: stranger).isRefusedByTLS())
         time.withLock { $0 += 301 }
@@ -350,7 +360,8 @@ import X509
         limits.connection.firstRequest = .seconds(1)
         let received = Shared(0)
         let listener = try await listen(
-            state(paired: [phone]), limits: limits, operations: Receiving(received: received))
+            state(paired: [phone]), limits: limits, service: FixedCalls(admission: .run(UUID())),
+            operations: Receiving(received: received))
         let client = RemoteAPIClient(listener.port, as: phone)
         client.send(Self.upload(20))
         try await Self.trickle(20, to: client)
@@ -483,6 +494,41 @@ import X509
         await listener.close()
     }
 
+    // MARK: - What osmatesd hears
+
+    // An osmatesd that started since says no ID, and knows neither the listener nor who is connected.
+    @Test func aNewOsmatesdIsToldOnceMoreWhatServesAndWhoIsConnected() async throws {
+        let service = FixedCalls()
+        let listener = try await listen(state(paired: [phone]), service: service)
+        let client = RemoteAPIClient(listener.port, as: phone)
+        #expect(try await client.get("/hello")?.isPaired == true)
+        func reports() -> [DeviceCall] {
+            service.calls.withLock { calls in
+                calls.filter {
+                    switch $0 {
+                    case .serving, .connected, .disconnected: true
+                    default: false
+                    }
+                }
+            }
+        }
+        try await eventually(timeout: .seconds(10)) { reports().count == 2 }
+        let first = reports()
+        guard case .serving(let report) = first[0], case .connected(let id, let device, _) = first[1] else {
+            Issue.record("\(first)")
+            return
+        }
+        #expect(report.port == listener.port && device == Self.device(phone).id)
+
+        listener.update(state(paired: [phone], macID: nil))
+        try await eventually(timeout: .seconds(10)) { reports().count == 4 }
+        #expect(Array(reports().suffix(2)) == first, "the connection keeps its ID")
+        listener.update(state(paired: [phone]))
+        #expect(try await client.get("/hello")?.isPaired == true)
+        await listener.close()
+        #expect(reports().dropFirst(4) == [.disconnected(id)])
+    }
+
     // MARK: - Ends
 
     struct Waiting: UnimplementedOperations {
@@ -512,12 +558,53 @@ import X509
         if clientLeaves { await listener.close() }
     }
 
+    struct Working: UnimplementedOperations {
+        let entered: AsyncStream<Void>.Continuation
+        let released: AsyncStream<Void>
+        let isCancelled: AsyncStream<Bool>.Continuation
+
+        func removeDevice(_ input: Operations.RemoveDevice.Input) async throws -> Operations.RemoveDevice.Output {
+            entered.yield()
+            for await _ in released { break }
+            isCancelled.yield(Task.isCancelled)
+            return .noContent
+        }
+    }
+
+    // The device asks again and gets what was done.
+    @Test func aChangeGoesOnWhenItsClientLeaves() async throws {
+        let (entered, enter) = AsyncStream.makeStream(of: Void.self)
+        let (released, release) = AsyncStream.makeStream(of: Void.self)
+        let (ended, end) = AsyncStream.makeStream(of: Bool.self)
+        let service = FixedCalls(admission: .run(UUID()))
+        let listener = try await listen(
+            state(paired: [phone]), service: service,
+            operations: Working(entered: enter, released: released, isCancelled: end))
+        let client = RemoteAPIClient(listener.port, as: phone)
+        client.send("DELETE /v1/devices/self HTTP/1.1\r\nHost: studio\r\n\r\n")
+        for await _ in entered { break }
+        client.cancel()
+        while !service.calls.withLock({ $0.contains { if case .disconnected = $0 { true } else { false } } }) {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        release.yield()
+        for await isCancelled in ended {
+            #expect(!isCancelled)
+            break
+        }
+        while !service.calls.withLock({
+            $0.contains { if case .end(_, .answered(status: 204, nil)) = $0 { true } else { false } }
+        }) { try await Task.sleep(for: .milliseconds(5)) }
+        await listener.close()
+    }
+
     @Test func aTakenPortFails() async throws {
         let holder = try LoopbackPeer(.ipv4, address: .any)
         try holder.bind(0)
         try holder.listen()
         await #expect(throws: (any Error).self) {
-            _ = try await RemoteAPIListener(port: holder.port, identity: studio, state: state())
+            _ = try await RemoteAPIListener(
+                port: holder.port, identity: studio, state: state(), service: FixedCalls())
         }
     }
 }

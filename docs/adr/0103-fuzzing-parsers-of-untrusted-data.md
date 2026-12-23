@@ -384,3 +384,5 @@ Tools on this platform:
   app's icon in place of the spike's window list, with the seeds `desktop`, `desktop-inverted` and `desktop-locked`.
 - Point 7 is amended by [ADR-0263](0263-the-remote-apis-server.md) on 2026-12-23: `OSMatesRemoteTests` has `remote-api-http`, what a device's
   key sends the remote API after TLS, through the listener's own pipeline.
+- Point 7 is amended by [ADR-0266](0266-osmatesd-decides-for-the-remote-api.md) on 2026-12-23: `remote-api-http` reads
+  pairings and signed confirmations too, and `app-links` a device's question's link.

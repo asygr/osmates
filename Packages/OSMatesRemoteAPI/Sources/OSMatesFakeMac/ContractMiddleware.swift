@@ -37,7 +37,6 @@ final class ContractMiddleware: ServerMiddleware {
     static let keyLifetime: TimeInterval = 24 * 60 * 60
     static let keysPerCaller = 1000
 
-    private static let answers: Set = [Operations.AnswerQuestion.id, Operations.ConfirmAnswer.id]
     private static let longestAnswer = 1 << 20
 
     private let macID: String
@@ -92,10 +91,7 @@ final class ContractMiddleware: ServerMiddleware {
             throw ProblemError(404, .callerNotAllowed, "This device can't do that.")
         }
         // A device's answer to a question carries its proof in the token, so only a token may go on without another.
-        let isToken = type == "application/jose"
-        if Self.answers.contains(operationID), isToken != (caller.kind != .browser) {
-            throw ProblemError(400, .badToken, "The answer can't be read.")
-        }
+        let isToken = try AnswerToken.isToken(type, for: operationID, by: caller.kind)
 
         let bytes = try await collected()
         var code = HMAC<SHA256>(key: requestKey)
@@ -103,10 +99,12 @@ final class ContractMiddleware: ServerMiddleware {
         code.update(data: bytes ?? Data())
         let fingerprint = Data(code.finalize())
 
-        let key = try rule.needsKey(request.method) ? Self.key(of: request, by: caller) : nil
+        let key =
+            try rule.needsKey(request.method)
+            ? Key(caller: caller.id, key: IdempotencyKey.text(of: request)) : nil
         // Before the confirmation: the person isn't asked again for an answer that got lost.
         if let key, let kept = try kept(key, fingerprint) { return (kept.response, HTTPBody(kept.body)) }
-        if rule.risk == .confirm, !(operationID == Operations.ConfirmAnswer.id && isToken) {
+        if rule.risk == .confirm, !isToken {
             if caller.kind == .browser {
                 try confirmWithPasskey(caller, fingerprint)
             } else {
@@ -117,16 +115,6 @@ final class ContractMiddleware: ServerMiddleware {
     }
 
     // MARK: - Idempotency-Key
-
-    private static func key(of request: HTTPRequest, by caller: Caller) throws -> Key {
-        guard let text = request.headerFields[.idempotencyKey] else {
-            throw ProblemError(400, .idempotencyKeyMissing, "The request has no Idempotency-Key.")
-        }
-        guard text.wholeMatch(of: /"[A-Za-z0-9-]{16,64}"/) != nil else {
-            throw ProblemError(400, .invalidRequest, "The Idempotency-Key isn't a quoted UUID.")
-        }
-        return Key(caller: caller.id, key: text)
-    }
 
     private func kept(_ key: Key, _ fingerprint: Data) throws -> Answer? {
         let now = now()
@@ -200,8 +188,4 @@ final class ContractMiddleware: ServerMiddleware {
         throw ProblemError(
             401, .confirmationRequired, "Confirm that it's you.", fields: [(.acceptSignature, challenge)])
     }
-}
-
-extension OperationRule {
-    func needsKey(_ method: HTTPRequest.Method) -> Bool { !isRepeatSafe && (risk == .confirm || method == .post) }
 }

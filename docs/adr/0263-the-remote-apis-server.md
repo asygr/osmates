@@ -28,7 +28,7 @@ date: 2026-12-23
 5. **A connection is in its handshake until its key is known.** Handshakes have places of their own, and the oldest
    makes room: a phone opens several connections at once, and shares its address with others behind a router. Unknown
    and removed keys have few places after it.
-6. **`osmatesd` keeps the keys of the last 256 devices removed** in `devices.json`, and the helper gets them with its
+6. **`osmatesd` keeps the keys of the last 256 devices removed** in `paired-devices.json`, and the helper gets them with its
    state. Pairing again takes a key out, and a new device key of the Mac empties the list.
 7. **Debug builds only, on a port of its own.** `OSMATES_REMOTE_TEST_API_PORT` turns it on beside `DeviceListener`.
    `osmatesd` takes a new machine network as closed out only once both listeners have it. It moves to port 7331, with
@@ -41,8 +41,8 @@ date: 2026-12-23
 ## Consequences
 
 - Twelve components ship in `osmates-remoted` for it, ten of them new.
-- Under HTTP/1.1 a connection answers one request at a time, so a device's 8 connections keep it below the 16 requests
-  under way that the protocol allows, without a count.
+- Under HTTP/1.1 a connection answers one request at a time, but work with an Idempotency-Key goes on after its
+  connection drops, so the 16 requests under way of a device are counted.
 - After an answer that ends a connection, such as 413 and 431, what the client still sends is dropped for a second
   before the close. Closing at once can reset the connection before the client read the answer.
 - Hummingbird's WebSocket package comes with the first socket.

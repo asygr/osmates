@@ -402,8 +402,6 @@ public struct RemoteHelperState: Codable, Hashable, Sendable {
     public var open: Set<RemoteSessionID>
     public var detached: [RemoteDetachedSession]
     public var paired: [PairedMac]
-    // Finish a handshake of the remote API still, to be told that they aren't paired.
-    public var removed: [DeviceFingerprint]
     // Until when any self-signed client may pair.
     public var pairingUntil: Date?
     // osmatesd's own networks' subnets and prefixes.
@@ -417,20 +415,22 @@ public struct RemoteHelperState: Codable, Hashable, Sendable {
     public var passkeys: [TailnetPasskey]
     // The funnel config OSMates added and the grants whose tokens the helper may keep (ADR-0194).
     public var cloud: CloudHelperState
+    // The remote API's, while This Network is on.
+    public var api: DeviceListenerState
 
     public init(
         sequence: UInt64, settings: RemoteSettings, open: Set<RemoteSessionID> = [],
         detached: [RemoteDetachedSession] = [], paired: [PairedMac] = [],
-        removed: [DeviceFingerprint] = [], pairingUntil: Date? = nil, machineNetworks: [IPRange] = [],
+        pairingUntil: Date? = nil, machineNetworks: [IPRange] = [],
         dials: [RemoteDial] = [], keyRequest: DeviceKeyRequest? = nil, thisMac: DeviceFingerprint? = nil,
-        passkeys: [TailnetPasskey] = [], cloud: CloudHelperState = CloudHelperState()
+        passkeys: [TailnetPasskey] = [], cloud: CloudHelperState = CloudHelperState(),
+        api: DeviceListenerState = DeviceListenerState()
     ) {
         self.sequence = sequence
         self.settings = settings
         self.open = open
         self.detached = detached
         self.paired = paired
-        self.removed = removed
         self.pairingUntil = pairingUntil
         self.machineNetworks = machineNetworks
         self.dials = dials
@@ -438,6 +438,7 @@ public struct RemoteHelperState: Codable, Hashable, Sendable {
         self.thisMac = thisMac
         self.passkeys = passkeys
         self.cloud = cloud
+        self.api = api
     }
 
     // The helper keeps running while it serves something, osmatesd waits for a dial or the device key, or a funnel

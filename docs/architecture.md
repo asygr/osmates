@@ -276,6 +276,11 @@ This keeps HTTP, WebAuthn, OAuth and remote protocol parsing out of the daemon a
 [ADR-0151](adr/0151-mac-pairing-and-remote-machine-control.md), [ADR-0174](adr/0174-remote-view-and-control.md),
 [ADR-0194](adr/0194-cloud-clients-through-tailscale-funnel.md)).
 
+Of the [remote API](remote-protocol.md) the helper carries requests and `osmatesd` decides
+([ADR-0266](adr/0266-osmatesd-decides-for-the-remote-api.md)). `DeviceAccess` in Application holds the devices, the
+keys this Mac signs with, the pairing window and its question, the confirmations' nonces and the kept answers, and
+writes the audit trail. The helper has the TLS key and sends a `DeviceCall` for each thing it asks or tells.
+
 ### `osmates-agent`
 
 The Rust executable inside each guest runs as root on Linux and macOS, or LocalSystem on Windows. It serves the worker
@@ -412,8 +417,8 @@ links it, statically; the release checks that no other program and not the share
 ### `OSMatesRemoteAPI`
 
 The fifth local package builds for macOS, iOS and watchOS, and has no dependency on another local package. It is the
-contract: `OSMatesRemote` has the Mac's server, which only a Debug build turns on and which has `/hello` so far
-([OSMatesRemote](#osmatesremote)), and [OSMatesMobile](#osmatesmobile) has its client. The
+contract: `OSMatesRemote` has the Mac's server, which only a Debug build turns on ([OSMatesRemote](#osmatesremote)),
+and [OSMatesMobile](#osmatesmobile) has its client. The
 [remote protocol](remote-protocol.md) says what goes over the wire
 ([ADR-0262](adr/0262-one-remote-api-from-an-openapi-document.md)).
 
@@ -423,9 +428,10 @@ contract: `OSMatesRemote` has the Mac's server, which only a Debug build turns o
   `noSuchOperation`. The generated code is in the repository. It depends on the generator's runtime and Apple's HTTP
   types.
 - `OSMatesRemoteProtocol` holds what both sides have to work out alike: confirmation signatures, the six digits of a
-  pairing, the QR code's link, the age of a late input, the agent behind another Mac, how long a body may be, and a
-  refusal as the server writes it and as a call fails with it. It depends on `OSMatesRemoteAPI` and Apple's structured
-  header fields.
+  pairing, the QR code's link, which request takes an Idempotency-Key, the age of a late input, the agent behind another
+  Mac, how long a body may be, and a refusal as the server writes it and as a call fails with it. It depends on
+  `OSMatesRemoteAPI` and Apple's structured header fields. `osmatesd` doesn't link it, so Domain works the digits and
+  the link out too, and `PairingAgreementTests` holds the two against each other.
 - `OSMatesFakeMac` answers the generated client in one process by the document's rules, for tests and the iPhone and
   iPad app's demo. No program of the Mac links it, which `SharedModuleImportsTests` checks.
 
@@ -590,7 +596,9 @@ ports. It supplies mechanisms to the composition roots; the supervisor and acces
 ([ADR-0005](adr/0005-process-model.md), [ADR-0077](adr/0077-agent-permissions-approvals-and-leases.md),
 [ADR-0100](adr/0100-shared-diagnostics-archive-for-all-clients.md)). `KeychainCredentialStore` keeps each credential as
 one generic password in the login keychain, found by its attributes and read, changed or deleted by reference
-([ADR-0160](adr/0160-proxy-credentials.md)). `SystemHostXcode` checks that the Mac's Xcode is Apple's before the
+([ADR-0160](adr/0160-proxy-credentials.md)). `KeychainMacRemoteKeyStore` keeps the keys this Mac shows the remote API's
+devices as one more, which is read or added and never changed ([ADR-0266](adr/0266-osmatesd-decides-for-the-remote-api.md)).
+`SystemHostXcode` checks that the Mac's Xcode is Apple's before the
 template for Xcode work copies it into a machine ([ADR-0179](adr/0179-macos-template-for-xcode-work.md)).
 `HypervisorNestedVirtualization` asks Hypervisor.framework whether this Mac gives a VM EL2, for osmatesd's limits and
 the worker's engine ([ADR-0205](adr/0205-nested-virtualization-at-el2.md)), and `MetalLinearTextures` asks Metal how the
@@ -822,7 +830,7 @@ Remote implements `RemoteHTTPServer`, `DeviceListener`, `DeviceDialer`, `Keychai
 `WebEndpoint`, `TailscaleCommand`, `WebPushSender`, the Funnel's `CloudService`, `CloudWebListener`, `CloudEndpoint` and
 `CloudAuthorizer`, and `ViewRelay`, which carries a view's binary messages between the Device listener's `/v1/view` or
 the Tailnet listener's `/v1/web/view` and the worker's socket osmatesd hands over, each parsed before it goes on. It
-depends on Application, Domain and Process, OSMatesRemoteAPI's contract, and the declared SwiftNIO, Hummingbird,
+depends on Application, Domain, Platform and Process, OSMatesRemoteAPI's contract, and the declared SwiftNIO, Hummingbird,
 certificate, ASN.1 and cryptography products. Only the remote helper links this module. It supplies HTTP, WebSocket,
 pairing, authenticated device connections and the tailnet browser's pages through application ports, leaving MCP tool
 dispatch and daemon authorization in their existing layers.
@@ -848,9 +856,16 @@ connection passes these in order:
    its device's or a stranger's, and closes it when the device is removed.
 3. `RemoteConnectionHandler` gives it 10 seconds for its first request, or for an upload's head, and answers one that
    can't be read. Hummingbird reads the requests.
-4. `RemoteAPI` holds what every request passes: the rate, the route, `RemoteCallerMiddleware` with the operation's
-   `OperationRule` and the body's limit, then the generated code. `RemoteOperations` has the handlers. A new operation
-   is a method there, and a rule for all of them a middleware in `RemoteAPI`.
+4. `RemoteAPI` holds what every request passes: the rate, the route, `RemoteCallMiddleware`, then the generated code.
+   `RemoteOperations` has the handlers. A new operation is a method there, and a rule for all of them a middleware in
+   `RemoteAPI`.
+
+`RemoteCallMiddleware` takes the caller, the risk, the need for an Idempotency-Key and the place in the audit trail from
+the operation's `OperationRule` alone. It reads the body within its limit, checks a confirmation's parts against the
+request, and asks `osmatesd` with `begin`. The answer is to run it, to give the first answer again, to ask for a
+confirmation, or a refusal. A request that runs has an ID, by which it changes something about its device, and ends with
+`end`, which `osmatesd` writes to the trail and keeps for the key. `RemoteReports` sends what has no answer, such as a
+connection's start and end, one after the other.
 
 ### `OSMatesSeamlessWire`
 

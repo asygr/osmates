@@ -78,6 +78,9 @@ public final class DaemonListener: Sendable {
         // Cloud clients at the Funnel name (ADR-0194).
         public var cloud: (any CloudClientService)?
         public var cloudHelper: (any CloudClientHelperService)?
+        // The remote API's devices: the person's list, and the helper's calls.
+        public var pairedDevices: (any PairedDeviceService)?
+        public var deviceCalls: (any DeviceCallService)?
 
         public init(
             service: any RemoteService, helper: any RemoteHelperService, devices: any RemoteDeviceService,
@@ -87,7 +90,8 @@ public final class DaemonListener: Sendable {
             open: @escaping Opener, helperConnected: @escaping @Sendable () async -> Void,
             helperEnded: @escaping @Sendable () async -> Void, passkeys: (any RemotePasskeyService)? = nil,
             passkeyHelper: (any RemotePasskeyHelperService)? = nil, views: (any RemoteViewHosting)? = nil,
-            cloud: (any CloudClientService)? = nil, cloudHelper: (any CloudClientHelperService)? = nil
+            cloud: (any CloudClientService)? = nil, cloudHelper: (any CloudClientHelperService)? = nil,
+            pairedDevices: (any PairedDeviceService)? = nil, deviceCalls: (any DeviceCallService)? = nil
         ) {
             self.service = service
             self.helper = helper
@@ -104,6 +108,8 @@ public final class DaemonListener: Sendable {
             self.views = views
             self.cloud = cloud
             self.cloudHelper = cloudHelper
+            self.pairedDevices = pairedDevices
+            self.deviceCalls = deviceCalls
         }
     }
 
@@ -1080,6 +1086,23 @@ struct Router: Sendable {
             case .answerCloudConsent(let id, let allow):
                 try await cloudService().answerCloudConsent(id, allow: allow)
                 return (.done, nil)
+            case .deviceCall(let call):
+                guard let calls = try remoted().deviceCalls else { throw Self.noDevices }
+                return (.deviceReply(try await calls.answer(call)), nil)
+            case .pairedDevices(let sequence, let wait):
+                return (
+                    .pairedDevices(
+                        try await pairedDevices().pairedDevicesStatus(after: sequence, waiting: wait)), nil
+                )
+            case .openDeviceWindow(let method):
+                return (.pairedDevices(try await pairedDevices().openDeviceWindow(method)), nil)
+            case .closeDeviceWindow:
+                try await pairedDevices().closeDeviceWindow()
+                return (.done, nil)
+            case .answerDevicePairing(let id, let allow):
+                return (.devicePairingAnswered(try await pairedDevices().answerDevicePairing(id, allow: allow)), nil)
+            case .removePairedDevice(let id):
+                return (.deviceReference(try await pairedDevices().removePairedDevice(id)), nil)
             case .machineAccess:
                 return (.access(try await access.machineAccess()), nil)
             case .acquireControl(let machine, let minutes, let wait):
@@ -1257,6 +1280,13 @@ extension Router {
             throw ServiceError.remoteUnavailable("this osmatesd serves no browser at the tailnet name")
         }
         return passkeys
+    }
+
+    private static let noDevices = ServiceError.remoteUnavailable("this osmatesd serves no remote API")
+
+    private func pairedDevices() throws -> any PairedDeviceService {
+        guard let devices = try remoted().pairedDevices else { throw Self.noDevices }
+        return devices
     }
 
     private func cloudService() throws -> any CloudClientService {

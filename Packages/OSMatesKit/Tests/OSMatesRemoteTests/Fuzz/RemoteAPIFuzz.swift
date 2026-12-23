@@ -10,9 +10,9 @@ import OSMatesTesting
 // contract has, and a key the Mac doesn't know gets nothing but what anyone may call (ADR-0103, ADR-0263). The first
 // byte's low bit makes the key a paired device's.
 enum RemoteAPIFuzz {
-    static let statuses: Set<Int> = [200, 400, 401, 404, 413, 431]
-    static let phone = RemoteDeviceID("mac-0123456789ab")
-    static let key = DeviceFingerprint(spki: Data("phone".utf8))
+    static let statuses: Set<Int> = [200, 204, 400, 401, 404, 409, 413, 431]
+    static let key = DeviceTLSKey.random()
+    static let phone = DeviceListenerState.Device(id: key.id, fingerprint: key.fingerprint, kind: .iPhone)
 
     // Less than the listener takes, so that an input can pass it.
     static let header = 1024
@@ -21,6 +21,7 @@ enum RemoteAPIFuzz {
     static let api: RemoteAPI = {
         do {
             return try RemoteAPI(
+                service: FixedCalls(),
                 rates: RemoteRequestRates(limits: RemoteRequestRates.Limits(strangers: .max, device: 1, burst: .max)))
         } catch { fatalError("remote-api-http: \(error)") }
     }()
@@ -34,6 +35,8 @@ enum RemoteAPIFuzz {
             "Content-Type: application/octet-stream\r\n", "Content-Type: text/plain\r\n", "Content-Length: ",
             "Transfer-Encoding: chunked\r\n", "Connection: close\r\n", "Connection: Upgrade\r\nUpgrade: websocket\r\n",
             "Expect: 100-continue\r\n", "Idempotency-Key: \"", "Accept: application/json\r\n", "0\r\n\r\n", "\r\n\r\n",
+            "POST /v1/machines/m1/start-from-disk HTTP/1.1\r\n", "Signature-Input: osmates=(\"@method\"",
+            ";tag=\"osmates-confirm:", "Signature: osmates=:", "Content-Digest: sha-256=:",
         ].map { Array($0.utf8) },
         seeds: seeds
     ) { bytes in
@@ -50,7 +53,7 @@ enum RemoteAPIFuzz {
     // once `handle` returns.
     @discardableResult static func run(_ input: [UInt8]) async throws -> [Int] {
         guard let first = input.first else { return [] }
-        let caller = RemoteCaller(key: key, device: first & 1 == 1 ? phone : nil)
+        let caller = RemoteCaller(key: key, device: first & 1 == 1 ? phone : nil, address: "192.168.1.30")
         var limits = RemoteAPIListener.Limits()
         limits.header = header
         let http = RemoteAPIListener.http(api, limits: limits, caller: { _ in caller }, identify: { _ in true })
@@ -90,7 +93,7 @@ enum RemoteAPIFuzz {
         if answer.status == 200, answer.isPaired != (caller.device != nil), !answer.body.isEmpty {
             fatalError("remote-api-http: hello took the caller for another")
         }
-        if answer.status != 200, answer.fields["content-type"] != "application/problem+json" {
+        if ![200, 204].contains(answer.status), answer.fields["content-type"] != "application/problem+json" {
             fatalError("remote-api-http: a refusal without its problem")
         }
         if answer.status == 401, caller.device != nil || answer.fields["www-authenticate"] == nil {
@@ -112,6 +115,22 @@ enum RemoteAPIFuzz {
         "keys":{"answer":{"kty":"EC","crv":"P-256","x":"YQ","y":"YQ"}}}
         """
 
+    // The curve's own generator is a point as good as another.
+    static let point = """
+        {"kty":"EC","crv":"P-256","x":"axfR8uEsQkf4vOblY6RA8ncDfYEt6zOg9KE5RdiYwpY",\
+        "y":"T-NC4v4af5uO5-tKfA-eFivOM1drMV7Oy7ZAaDe_UfU"}
+        """
+    static let wholePairing = """
+        {"method":"compare","commitment":"cs1uhCLEB_ttCYaQ8RMLfe1-wvf14dML2dUh8BU2N5M",\
+        "device":{"name":"Phone","kind":"iPhone","model":"iPhone18,1"},"keys":{"answer":\(point),"sealing":\(point)}}
+        """
+
+    static let confirmation = """
+        Idempotency-Key: "2f9c1d3e-5b7a-4c8d-9e0f-1a2b3c4d5e6f"\r\n\
+        Signature-Input: osmates=("@method" "@path" "@query" "idempotency-key");created=1800000000;keyid="k";nonce="n"\
+        ;tag="osmates-confirm:m"\r\nSignature: osmates=:AAAA:\r\n
+        """
+
     static let seeds: [FuzzSeed] = [
         seed("hello", paired: false, request("GET /hello")),
         seed("hello-paired", paired: true, request("GET /hello")),
@@ -119,6 +138,8 @@ enum RemoteAPIFuzz {
         seed("mac-unknown", paired: false, request("GET /v1/mac")),
         seed("mac", paired: true, request("GET /v1/mac")),
         seed("pairing", paired: false, request("POST /v1/pairings", body: pairing)),
+        seed("pairing-whole", paired: false, request("POST /v1/pairings", body: wholePairing)),
+        seed("confirmation", paired: true, request("POST /v1/machines/m1/start-from-disk", confirmation)),
         seed("pairing-wrong", paired: false, request("POST /v1/pairings", body: "{}")),
         seed(
             "chunked", paired: true,

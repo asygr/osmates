@@ -4,8 +4,8 @@ import OSMatesDomain
 // What osmatesd records: requests before and after they are served, sessions, jobs' ends, and the supervisor's
 // audited events and its own snapshots in order (ADR-0098 points 2 and 6).
 public protocol AuditRecorder: Sendable {
-    // An agent, or a program in a guest, waits up to 5 seconds for the trail to open and is refused with
-    // `auditUnavailable` when its call cannot be written; anyone else goes on.
+    // An agent, a program in a guest, and a call that must be written wait up to 5 seconds for the trail to open and are
+    // refused with `auditUnavailable` when it cannot be written; anyone else goes on.
     func begin(_ call: AuditCall, by actor: AuditActor, tool: AuditToolCall?) async throws -> AuditTicket?
     func end(_ ticket: AuditTicket?, _ outcome: AuditOutcome, detail: [String: AuditValue]) async
     func session(_ actor: AuditActor, opened: Bool, detail: [String: AuditValue]) async
@@ -23,16 +23,19 @@ public struct AuditCall: Hashable, Sendable {
     public var keepsErrorText: Bool
     // The call's ticket goes with the job, whose end is recorded with it.
     public var startsJob: Bool
+    // A device's request to the remote API, which doesn't run without its line.
+    public var mustBeWritten: Bool
 
     public init(
         op: String, machine: AuditMachine? = nil, detail: [String: AuditValue] = [:], keepsErrorText: Bool = true,
-        startsJob: Bool = false
+        startsJob: Bool = false, mustBeWritten: Bool = false
     ) {
         self.op = op
         self.machine = machine
         self.detail = detail
         self.keepsErrorText = keepsErrorText
         self.startsJob = startsJob
+        self.mustBeWritten = mustBeWritten
     }
 }
 

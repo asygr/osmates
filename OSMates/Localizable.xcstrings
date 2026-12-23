@@ -140,6 +140,9 @@
     "Create a machine from this file" : {
 
     },
+    "Device" : {
+
+    },
     "Don’t Allow" : {
 
     },
@@ -185,6 +188,9 @@
     "It Runs" : {
 
     },
+    "It asks from %@. Answer it in OSMates." : {
+
+    },
     "Its Guest Agent Answers" : {
 
     },
@@ -225,6 +231,9 @@
 
     },
     "No cloud client is waiting" : {
+
+    },
+    "No device is asking" : {
 
     },
     "Off" : {

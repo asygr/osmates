@@ -1076,3 +1076,41 @@ extension XPCVirtualMachineService: CloudClientService, CloudClientHelperService
         }
     }
 }
+
+extension XPCVirtualMachineService: PairedDeviceService, DeviceCallService {
+    public func answer(_ call: DeviceCall) async throws -> DeviceReply {
+        try await send(.deviceCall(call), "deviceCall") {
+            if case .deviceReply(let reply) = $0 { reply } else { nil }
+        }
+    }
+
+    public func pairedDevicesStatus(after sequence: UInt64?, waiting wait: Duration) async throws
+        -> PairedDevicesStatus
+    {
+        try await send(.pairedDevices(after: sequence, wait: wait), "pairedDevices") {
+            if case .pairedDevices(let status) = $0 { status } else { nil }
+        }
+    }
+
+    public func openDeviceWindow(_ method: DevicePairingMethod) async throws -> PairedDevicesStatus {
+        try await send(.openDeviceWindow(method), "openDeviceWindow") {
+            if case .pairedDevices(let status) = $0 { status } else { nil }
+        }
+    }
+
+    public func closeDeviceWindow() async throws {
+        try await perform(.closeDeviceWindow, "closeDeviceWindow")
+    }
+
+    public func answerDevicePairing(_ id: UUID, allow: Bool) async throws -> DevicePairingAnswer {
+        try await send(.answerDevicePairing(id, allow: allow), "answerDevicePairing") {
+            if case .devicePairingAnswered(let answer) = $0 { answer } else { nil }
+        }
+    }
+
+    public func removePairedDevice(_ id: RemoteDeviceID) async throws -> DeviceReference {
+        try await send(.removePairedDevice(id), "removePairedDevice") {
+            if case .deviceReference(let device) = $0 { device } else { nil }
+        }
+    }
+}

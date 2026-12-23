@@ -7,8 +7,8 @@ public enum NetworkListener {
     public static let serviceType = "_osmates._tcp"
 }
 
-// A device that is the person on this Mac, by an id this Mac gives it: `mac-` for a paired Mac, `key-` for a passkey,
-// and 12 lowercase hexadecimal digits.
+// A device that is the person on this Mac: `mac-` for a paired Mac or `key-` for a passkey with 12 lowercase hexadecimal
+// digits this Mac gives it, or for a device of the remote API the RFC 7638 thumbprint of its TLS key.
 public struct RemoteDeviceID: Hashable, Sendable, Codable, LosslessStringConvertible, Comparable {
     static let macPrefix = "mac-"
     static let passkeyPrefix = "key-"
@@ -27,14 +27,29 @@ public struct RemoteDeviceID: Hashable, Sendable, Codable, LosslessStringConvert
         self.rawValue = rawValue
     }
 
+    // `point` is a P-256 key's 64 bytes, x and y.
+    init(thumbprintOf point: Data) {
+        self.init(unchecked: JWK(point: point).thumbprint)
+    }
+
     public init?(_ description: String) {
-        guard description.hasPrefix(Self.macPrefix) || description.hasPrefix(Self.passkeyPrefix),
-            description.dropFirst(4).isASCIIHex(count: 12, allowingUppercase: false)
-        else { return nil }
+        guard Self.isGiven(description) || Self.isThumbprint(description) else { return nil }
         rawValue = description
     }
 
+    private static func isGiven(_ text: String) -> Bool {
+        (text.hasPrefix(macPrefix) || text.hasPrefix(passkeyPrefix))
+            && text.dropFirst(4).isASCIIHex(count: 12, allowingUppercase: false)
+    }
+
+    // 32 bytes in the one base64url form they have.
+    private static func isThumbprint(_ text: String) -> Bool {
+        text.utf8.count == 43 && Base64URL.decode(text).map(Base64URL.encode) == text
+    }
+
     public var isPasskey: Bool { rawValue.hasPrefix(Self.passkeyPrefix) }
+    // A device of the remote API, never a Mac of today's pairing or a passkey.
+    public var isThumbprint: Bool { Self.isThumbprint(rawValue) }
 
     public var description: String { rawValue }
 
@@ -112,6 +127,12 @@ public enum DeviceName {
         let printable = GuestText.printable(name).trimmingCharacters(in: .whitespaces)
         guard !printable.isEmpty, printable.count <= maximumLength, printable == name else { return nil }
         return printable
+    }
+
+    // As a device of the remote API may call itself, or say its model: 1 to 64 Unicode scalars, all printable.
+    public static func isSayable(_ name: String) -> Bool {
+        (1...maximumLength).contains(name.unicodeScalars.count) && GuestText.printable(name) == name
+            && !name.allSatisfy(\.isWhitespace)
     }
 
     // This Mac's own, cut to fit.
@@ -217,47 +238,23 @@ public struct RemoteDeviceBook: Codable, Hashable, Sendable {
     // This Mac's device certificate's, as osmates-remoted reported it.
     public var thisMac: DeviceFingerprint?
     public var paired: [PairedMac]
-    // The keys of the last devices removed, oldest first, which are still told that they were.
-    public private(set) var removed: [DeviceFingerprint]
     public var reached: [RemoteMac]
     // The browsers' passkeys at this Mac's tailnet name, each a device (ADR-0174).
     public var passkeys: [Passkey]
 
     public init(
-        thisMac: DeviceFingerprint? = nil, paired: [PairedMac] = [], removed: [DeviceFingerprint] = [],
-        reached: [RemoteMac] = [], passkeys: [Passkey] = []
+        thisMac: DeviceFingerprint? = nil, paired: [PairedMac] = [], reached: [RemoteMac] = [],
+        passkeys: [Passkey] = []
     ) {
         self.thisMac = thisMac
         self.paired = paired
-        self.removed = removed
         self.reached = reached
         self.passkeys = passkeys
     }
 
-    public static let removedKept = 256
-
-    public mutating func remove(_ mac: PairedMac) {
-        paired.removeAll { $0.id == mac.id }
-        removed.removeAll { $0 == mac.fingerprint }
-        removed = (removed + [mac.fingerprint]).suffix(Self.removedKept)
-    }
-
-    // A key the book has keeps its id, with the name it gives now.
-    public mutating func pair(_ mac: PairedMac) -> PairedMac {
-        var mac = mac
-        removed.removeAll { $0 == mac.fingerprint }
-        if let index = paired.firstIndex(where: { $0.fingerprint == mac.fingerprint }) {
-            mac.id = paired[index].id
-            paired[index] = mac
-        } else {
-            paired.append(mac)
-        }
-        return mac
-    }
-
     // By id or name: ids are unique, and a name two lists hold needs its id.
     public func find(_ name: String) throws(RemoteDeviceProblem) -> DeviceMatch {
-        if let id = RemoteDeviceID(name) {
+        if let id = RemoteDeviceID(name), !id.isThumbprint {
             if let mac = paired.first(where: { $0.id == id }) { return .paired(mac) }
             if let mac = reached.first(where: { $0.id == id }) { return .reached(mac) }
             if let passkey = passkeys.first(where: { $0.id == id }) { return .passkey(passkey) }
@@ -282,18 +279,6 @@ public struct RemoteDeviceBook: Codable, Hashable, Sendable {
 
     public var listing: RemoteDevices {
         RemoteDevices(thisMac: thisMac, paired: paired, reached: reached, passkeys: passkeys.map(\.listing))
-    }
-}
-
-extension RemoteDeviceBook {
-    // `removed` is missing from what 0.8 and earlier wrote.
-    public init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        thisMac = try container.decodeIfPresent(DeviceFingerprint.self, forKey: .thisMac)
-        paired = try container.decode([PairedMac].self, forKey: .paired)
-        removed = try container.decodeIfPresent([DeviceFingerprint].self, forKey: .removed) ?? []
-        reached = try container.decode([RemoteMac].self, forKey: .reached)
-        passkeys = try container.decode([Passkey].self, forKey: .passkeys)
     }
 }
 

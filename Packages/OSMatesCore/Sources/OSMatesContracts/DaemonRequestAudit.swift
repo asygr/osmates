@@ -30,6 +30,7 @@ extension DaemonRequest {
             .revokeCredential, .trustCredentialAuthority, .invitePasskey, .registerPasskey, .addPushSubscription,
             .removePushSubscription, .openRemoteView, .addCIRunner, .removeCIRunner, .requestCloudConsent,
             .answerCloudConsent, .revokeCloudGrant, .changeAuditExportSchedule, .setImageRepositories,
+            .openDeviceWindow, .closeDeviceWindow, .answerDevicePairing, .removePairedDevice,
             .finishBrowserSignIn, .beginDeviceCode, .signOutAccount, .removeAccountMac, .importAccountFile,
             .authorizeTPM, .createRecoveryKey:
             .change
@@ -62,7 +63,11 @@ extension DaemonRequest {
             .passkeySignedIn, .remoteViewEnded, .sessionUndo, .remoteViewers, .ciRunners, .reportCloud,
             .recordFunnel, .registerCloudClient, .cloudClient, .cloudToken, .checkCloudToken, .cloudGrants,
             .cloudConsents, .imageRepositories, .organizationImages, .account, .beginBrowserSignIn,
-            .deviceCodeOutcome, .cancelSignIn, .accountMacs, .refreshAccount, .teamReport, .dismissRecoveryKeyOffer:
+            .deviceCodeOutcome, .cancelSignIn, .accountMacs, .refreshAccount, .teamReport, .dismissRecoveryKeyOffer,
+            .pairedDevices:
+            .none
+        // osmatesd records each by its device, and of a request what the document says to keep.
+        case .deviceCall:
             .none
         // The router records a paired Mac's request as its own, by the Mac (ADR-0151 point 7).
         case .asDevice:
@@ -164,7 +169,8 @@ extension DaemonRequest {
             .imageRepositories, .setImageRepositories, .organizationImages, .account, .beginBrowserSignIn,
             .finishBrowserSignIn, .beginDeviceCode, .deviceCodeOutcome, .cancelSignIn, .signOutAccount, .accountMacs,
             .removeAccountMac, .refreshAccount, .importAccountFile, .teamReport, .createRecoveryKey,
-            .dismissRecoveryKeyOffer, .roaming:
+            .dismissRecoveryKeyOffer, .roaming, .deviceCall, .pairedDevices, .openDeviceWindow, .closeDeviceWindow,
+            .answerDevicePairing, .removePairedDevice:
             nil
         }
     }
@@ -252,6 +258,9 @@ extension DaemonRequest {
                 first
             }
         case .answerCloudConsent(let id, let allow): ["consent": AuditValue(id.rawValue), "allow": AuditValue(allow)]
+        case .openDeviceWindow(let method): ["method": AuditValue(method.rawValue)]
+        case .answerDevicePairing(_, let allow): ["allow": AuditValue(allow)]
+        case .removePairedDevice(let id): ["device": AuditValue(id.rawValue)]
         case .revokeCloudGrant(let id): ["grant": AuditValue(id.rawValue)]
         // Never the link's code, nor a subscription's keys: the passkey and the push service's host.
         case .registerPasskey(let registration):
@@ -334,7 +343,8 @@ extension DaemonRequest {
             .recordFunnel, .registerCloudClient, .cloudClient, .cloudToken, .checkCloudToken, .cloudGrants,
             .cloudConsents, .imageRepositories, .organizationImages, .account, .beginBrowserSignIn,
             .finishBrowserSignIn, .beginDeviceCode, .deviceCodeOutcome, .cancelSignIn, .accountMacs, .refreshAccount,
-            .importAccountFile, .teamReport, .dismissRecoveryKeyOffer:
+            .importAccountFile, .teamReport, .dismissRecoveryKeyOffer, .deviceCall, .pairedDevices,
+            .closeDeviceWindow:
             [:]
         }
     }
@@ -431,6 +441,14 @@ extension DaemonReply {
         case .pairingTyped(.wrong(let left)): (.ok, ["triesLeft": AuditValue(left)])
         case .pairingTyped(.ended(let end)): (.ok, ["ended": AuditValue(end.rawValue)])
         case .deviceReference(let device): (.ok, Self.detail(of: device))
+        case .devicePairingAnswered(let answer):
+            (
+                .ok,
+                Self.detail(of: answer.device).merging([
+                    "method": AuditValue(answer.method.rawValue), "address": AuditValue(answer.address),
+                    "keys": .array(answer.keys.map { AuditValue($0) }),
+                ]) { $1 }
+            )
         case .remoteMac(let mac):
             (.ok, Self.detail(of: DeviceReference(id: mac.id, name: mac.name, fingerprint: mac.fingerprint)))
         case .remoteView(let opened): (.ok, ["view": AuditValue(opened.view.uuidString)])

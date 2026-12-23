@@ -1,6 +1,7 @@
 import NIOCore
 import NIOTransportServices
 import OSMatesDomain
+import OSMatesPlatform
 
 // Decides on an accepted connection while it is unstarted, so before any TLS (ADR-0151 point 2).
 final class PeerGate: Sendable {
@@ -19,7 +20,7 @@ final class PeerGate: Sendable {
     // Nil when the connection may not go on.
     func peer(of channel: any Channel) -> DevicePeer? {
         guard let connection = try? channel.syncOptions?.getOption(NIOTSChannelOptions.connection),
-            let peer = HostInterfaces.peer(of: connection)
+            let peer = DevicePeer(connection)
         else { return nil }
         let filter = DevicePeerFilter.make(
             machineRanges: machineNetworks.withLock { $0 }, hostRanges: HostInterfaces.ranges(),

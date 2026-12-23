@@ -141,6 +141,8 @@ import Testing
             CloudTokenRequest(clientID: "c", secret: "oss_x", grant: .refresh(token: "osr_secret", scope: nil))),
         .checkCloudToken(RemoteTokenDigest(of: "osa_x")), .cloudGrants, .revokeCloudGrant(cloudGrant),
         .cloudConsents(after: nil, wait: .zero), .answerCloudConsent(CloudConsentID(), allow: true),
+        .deviceCall(.mac), .pairedDevices(after: nil, wait: .zero), .openDeviceWindow(.scan), .closeDeviceWindow,
+        .answerDevicePairing(UUID(), allow: true), .removePairedDevice(RemoteDeviceID()),
         .account, .beginBrowserSignIn, .finishBrowserSignIn(flow: flow, callback: callback), .beginDeviceCode,
         .deviceCodeOutcome(flow: flow, wait: .seconds(25)), .cancelSignIn(flow: flow),
         .signOutAccount(removeThisMac: true), .accountMacs, .removeAccountMac(mac), .refreshAccount,
@@ -215,6 +217,7 @@ import Testing
             .revokeCredential, .trustCredentialAuthority, .invitePasskey, .registerPasskey, .addPushSubscription,
             .removePushSubscription, .openRemoteView, .addCIRunner, .removeCIRunner, .requestCloudConsent,
             .answerCloudConsent, .revokeCloudGrant, .changeAuditExportSchedule, .setImageRepositories,
+            .openDeviceWindow, .closeDeviceWindow, .answerDevicePairing, .removePairedDevice,
             .finishBrowserSignIn, .beginDeviceCode, .signOutAccount, .removeAccountMac, .importAccountFile,
             .authorizeTPM, .createRecoveryKey:
             .change
@@ -246,7 +249,8 @@ import Testing
             .reportCloud,
             .recordFunnel, .registerCloudClient, .cloudClient, .cloudToken, .checkCloudToken, .cloudGrants,
             .cloudConsents, .imageRepositories, .organizationImages, .account, .beginBrowserSignIn,
-            .deviceCodeOutcome, .cancelSignIn, .accountMacs, .refreshAccount, .teamReport, .dismissRecoveryKeyOffer:
+            .deviceCodeOutcome, .cancelSignIn, .accountMacs, .refreshAccount, .teamReport, .dismissRecoveryKeyOffer,
+            .deviceCall, .pairedDevices:
             .none
         }
     }
@@ -257,7 +261,7 @@ import Testing
 
     @Test func coversEveryRequest() {
         let names = Set(Self.samples.map { Mirror(reflecting: $0).children.first?.label ?? "\($0)" })
-        #expect(names.count == Self.samples.count && Self.samples.count == 181, "every request but guest, once")
+        #expect(names.count == Self.samples.count && Self.samples.count == 187, "every request but guest, once")
         #expect(Set(Self.guests.map(AuditDetail.guestOp)).count == 19)
     }
 
@@ -289,6 +293,34 @@ import Testing
             CloudTokenRequest(clientID: "c", secret: "oss_x", grant: .refresh(token: "osr_secret", scope: nil)))
         #expect(token.auditCall(by: .remote) == nil && !token.keepsErrorText)
         #expect(DaemonReply.cloudCode("osc_x").auditOutcome(keepingText: true).1.isEmpty)
+    }
+
+    // The person's answer names the device and its keys, and never the digits (docs/remote-protocol.md section 13).
+    @Test func recordsWhichDeviceWasAnswered() throws {
+        let call = try #require(DaemonRequest.answerDevicePairing(UUID(), allow: false).auditCall(by: .app))
+        #expect(call.op == "answerDevicePairing" && call.detail == ["allow": AuditValue(false)])
+        var desk = DevicePairingDesk()
+        let key = DeviceTLSKey(P256.Signing.PrivateKey().publicKey)
+        let secret = Data(repeating: 1, count: 32)
+        desk.open(.scan(secret: secret), at: .now)
+        let asked = DevicePairingRequest(
+            method: .scan, secret: secret, name: "Phone", kind: .iPhone,
+            keys: PairedDeviceKeys(answer: JWK(P256.Signing.PrivateKey().publicKey)))
+        let pairing = try desk.start(
+            asked, by: .init(key: key, address: "192.168.1.30"), mac: key, book: PairedDeviceBook(), at: .now,
+            macNonce: secret
+        ).pairing
+        let answered = desk.answer(pairing.id, allows: false, at: .now)
+        let request = try #require(answered)
+        let (outcome, detail) = DaemonReply.devicePairingAnswered(DevicePairingAnswer(request, isAllowed: false))
+            .auditOutcome(keepingText: true)
+        #expect(outcome == .ok && detail["method"] == "scan" && detail["address"] == "192.168.1.30")
+        #expect(detail["keys"] == .array([AuditValue(asked.keys.answer.thumbprint)]))
+        #expect(!"\(detail)".contains(try #require(request.digits)))
+        let link = DevicePairingLink(
+            name: "Studio", mac: key, secret: secret,
+            addresses: [ReachableAddress(host: "studio.local", port: 7341, kind: .localName)])
+        #expect(!"\(try #require(link))".contains(Base64URL.encode(secret)))
     }
 
     // Never the browser's answer, its code, an activation file or the account's address.

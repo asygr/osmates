@@ -52,14 +52,14 @@ public final class FakeAuditRecorder: AuditRecorder, Sendable {
         state.withLock { $0.recordingDelay = delay }
     }
 
-    // Agents' calls are refused with this reason, as when the trail cannot write; nil records them again.
+    // Agents' calls and those that must be written are refused with this reason, as when the trail cannot write; nil records them again.
     public func refuseAgents(_ reason: String?) {
         state.withLock { $0.refusing = reason }
     }
 
     public func begin(_ call: AuditCall, by actor: AuditActor, tool: AuditToolCall?) async throws -> AuditTicket? {
         try state.withLock { state in
-            if actor.kind == .agent || actor.kind == .guest, let reason = state.refusing {
+            if call.mustBeWritten || actor.kind == .agent || actor.kind == .guest, let reason = state.refusing {
                 throw ServiceError.auditUnavailable(reason)
             }
             state.tickets += 1

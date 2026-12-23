@@ -66,6 +66,7 @@ struct OSMatesApp: App {
     @State private var remoteMacs: RemoteMacsModel
     @State private var viewers: RemoteViewersModel
     @State private var cloudConsents: CloudConsentsModel
+    @State private var pairedDevices: PairedDevicesModel
     @State private var account: AccountModel
     @State private var managedPolicy: ManagedPolicyModel
     private let daemon: DaemonServices
@@ -190,6 +191,11 @@ struct OSMatesApp: App {
             alerts: CloudConsentsModel.Alerts(
                 announce: notifications.cloudClients.announce, withdraw: notifications.cloudClients.withdraw))
         _cloudConsents = State(initialValue: cloudConsents)
+        let pairedDevices = PairedDevicesModel(
+            service: service,
+            alerts: PairedDevicesModel.Alerts(
+                announce: notifications.devices.announce, withdraw: notifications.devices.withdraw))
+        _pairedDevices = State(initialValue: pairedDevices)
         // The app reads only its own helper's lines, parsed and written again there (ADR-0151 point 5).
         let lines: RemoteMacLines = { request in
             let (_, socket) = try await service.connectRemoteMac(request)
@@ -213,6 +219,7 @@ struct OSMatesApp: App {
             remoteMacs.follow()
             viewers.follow()
             cloudConsents.follow()
+            pairedDevices.follow()
         }
         // Its first round a minute after a launch with windows, then a round a day (ADR-0126 point 10).
         if !Self.endsBeforeWindows, let reporter {
@@ -421,6 +428,7 @@ struct OSMatesApp: App {
                     .environment(approvals)
                     .environment(questions)
                     .environment(cloudConsents)
+                    .environment(pairedDevices)
                     .environment(update)
                     .environment(reports)
                     .environment(remoteMacs)
@@ -495,6 +503,18 @@ struct OSMatesApp: App {
         Window("Cloud Client", id: CloudConsentWindow.id) {
             CloudConsentWindow()
                 .environment(cloudConsents)
+        }
+        .windowResizability(.contentSize)
+        .defaultPosition(.center)
+        .restorationBehavior(.disabled)
+        .defaultLaunchBehavior(.suppressed)
+        .handlesExternalEvents(matching: [])
+        .commandsRemoved()
+
+        // An iPhone or iPad that asks for this Mac, opened by its link or its notification.
+        Window("Device", id: DeviceQuestionWindow.id) {
+            DeviceQuestionWindow()
+                .environment(pairedDevices)
         }
         .windowResizability(.contentSize)
         .defaultPosition(.center)
@@ -596,6 +616,7 @@ struct OSMatesApp: App {
                 .environment(commandLine)
                 .environment(reports)
                 .environment(remote)
+                .environment(pairedDevices)
                 .environment(roaming)
                 .environment(pairing)
                 .environment(nearbyMacs)

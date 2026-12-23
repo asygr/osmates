@@ -6,8 +6,9 @@ How an iPhone, an iPad, an Apple Watch, another Mac or a signed-in browser talks
 No released OSMates speaks it yet. Remote access works today as
 [Architecture](architecture.md#osmates-remoted-remotes-helper) describes. The package `Packages/OSMatesRemoteAPI` has
 the document, the code both sides share and a fake Mac for tests. The Mac's server is in `OSMatesRemote`, for Debug
-builds, and has `/hello` so far; an operation it lacks answers 404 `noSuchOperation`. The iPhone and iPad app
-([ADR-0264](adr/0264-iphone-and-ipad-app-in-this-repository.md)) speaks it, so far to the fake Mac alone.
+builds. It has `/hello`, pairing, the devices and `/v1/mac` so far; an operation it lacks answers 404
+`noSuchOperation`. The iPhone and iPad app ([ADR-0264](adr/0264-iphone-and-ipad-app-in-this-repository.md)) pairs with
+it over TLS in `MobileAppPairingTests`.
 
 [`openapi.yaml`](../Packages/OSMatesRemoteAPI/openapi.yaml) is the only source for operations, fields, codes and who may
 call what. This page has what it can't say. Where the two disagree, the document wins.
@@ -159,7 +160,8 @@ know, after answering a `getPairing` that waits.
 - When a device is removed, the Mac closes its connections, streams and sockets, ends its agents' sessions, leases and
   grants, refuses its answers, takes its SSH keys out of the machines, and rewrites open iCloud questions without its
   copy. Its Watches go with it.
-- An operation without `x-risk` or `x-callers` doesn't build. The server refuses an operation that has no rule.
+- An operation without `x-risk` or `x-callers`, or a GET without `x-audited`, doesn't build. The server refuses an
+  operation that has no rule.
 - `/hello` doesn't say whether a window is open. Whoever tries still finds out, by getting in: what protects a pairing
   is the digits, not that nobody knows.
 
@@ -247,6 +249,7 @@ device SPKI `device`, device nonce 32 bytes `01`, mac nonce 32 bytes `02` give c
 ### 4.3 After that
 
 - Lost answer: the same key asking the same again gets the same pairing.
+- The window closes with the sheet that opened it, also after a Don't Allow. Unknown keys then finish no handshake.
 - `again`: a paired device replaces its answer, sealing and confirmation keys, for example after its passcode was
   removed. It needs no window and no digits, since both sides are pinned, but the person at the Mac allows it. The
   person's proof can't come from the device here: the key that would give it is the one that's gone. After a Don't Allow
@@ -421,11 +424,17 @@ work starts.
 | same key, still under way | 409 `idempotencyKeyInUse` |
 | same key, another request | 422 `idempotencyKeyReused` |
 
-- What is kept to compare is an HMAC-SHA-256 of method, target and body, with a key from the Mac's keychain. No body and
-  no plain hash of one is written to disk: a request to create a machine holds its password, and everything else in it
-  can be guessed.
+- What is kept to compare is an HMAC-SHA-256 of the method, the target and the body's SHA-256, with a key from the Mac's
+  keychain. No body and no plain hash of one is written to disk: a request to create a machine holds its password, and
+  everything else in it can be guessed.
 - An upload is compared by its target only, because its body is a stream.
 - A refusal that the handler gives by failing isn't kept, so the same key can be tried again.
+- The work goes on when the device's connection drops. The same request then gets its answer.
+- A request that a restart of `osmatesd` or its helper cut off may have been done or not. The same key gets 500
+  `internalError` with words that say to look, and the work isn't done a second time.
+- A change to the device itself is made only while `osmatesd` still has its request under way. After a restart of
+  `osmatesd` in between it isn't made, and the answer is 500 `internalError`.
+- A removed device's keys and answers go with it.
 
 ### Jobs, pages, stale edits
 
@@ -477,8 +486,8 @@ RFC 9421 HTTP Message Signatures, with `ecdsa-p256-sha256` and the confirmation 
    ```
 
    and remembers for 2 minutes that this nonce is for this device, this method, this target and this body.
-   `idempotency-key` is in the list only when the request has one, and `content-digest` only when it has a body. The
-   nonce already makes the request a single one.
+   `idempotency-key` is in the list only when the request has one, and `content-digest` only when it has a body. An
+   empty body counts as none. The nonce already makes the request a single one.
 3. The app checks that the tag names the Mac it pinned. It works the tag out itself.
 4. The app signs. iOS shows Face ID, Touch ID or the passcode, because the key can't be used without.
 5. The app sends the same request with `Content-Digest` (RFC 9530, sha-256, only when there is a body),
@@ -689,7 +698,7 @@ A person has to be able to see afterwards which device did what. `osmatesd` writ
 | What | When | With |
 |---|---|---|
 | Each connection of a paired device, a browser session or an agent's Mac | start, end | device, way in, address |
-| Each operation that isn't a GET, and each that brings the guest's data out: `getClipboard`, `downloadFile`, `getRecordingMedia` | before it runs, and its result | device, operation, machine, confirmed or not |
+| Each operation that isn't a GET, and each GET that brings the guest's data out, which the document marks `x-audited: true` | before it runs, and its result | device, operation, machine, confirmed or not |
 | A view and a terminal | start, end | device, address, machine. For a terminal also the account and the SSH key's fingerprint |
 | Files | as the operation | name, size, direction |
 | The clipboard | as the operation, and each Set and Get clipboard on the screen's socket | size, direction |

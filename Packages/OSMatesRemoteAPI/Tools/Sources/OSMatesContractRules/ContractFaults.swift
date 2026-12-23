@@ -17,6 +17,11 @@ extension Contract {
             check(
                 !operation.callers.isEmpty && Self.callerKinds.isSuperset(of: operation.callers),
                 "x-callers must name who may call it")
+            if operation.method == "get" {
+                check(operation.object["x-audited"] is Bool, "x-audited must say whether the audit trail has it")
+            } else {
+                check(operation.object["x-audited"] == nil, "only a GET has x-audited, the trail has every other one")
+            }
             for code in operation.problems { check(codes.contains(code), "\(code) isn't in ProblemCode") }
 
             let needsKey = operation.method == "post" || operation.risk == "confirm"

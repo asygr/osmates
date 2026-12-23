@@ -15,12 +15,17 @@ final class RemoteConnectionHandler: ChannelDuplexHandler, RemovableChannelHandl
     // An operation's word that it takes this request's body as a stream, which no time to the request's end bounds.
     struct BodyIsStream: Sendable {}
 
+    // A device that was removed, or a key nothing admits anymore: the answer under way still goes out.
+    struct CloseAfterAnswer: Sendable {}
+
     struct Limits: Sendable {
         // From the connection's start, so TLS is in it, to the request's end or its BodyIsStream.
         var firstRequest = Duration.seconds(10)
         // What the client still sends after a last answer is dropped this long: closing at once can reset the
         // connection before it read the answer (RFC 9112 9.6).
         var goodbye = Duration.seconds(1)
+        // An answer that is a stream has no end of its own.
+        var lastAnswer = Duration.seconds(2)
     }
 
     private struct Unreadable: Error {}
@@ -30,6 +35,7 @@ final class RemoteConnectionHandler: ChannelDuplexHandler, RemovableChannelHandl
     private var deadline: Scheduled<Void>?
     private var unanswered = 0
     private var isLast = false
+    private var isLeaving = false
     private var hasSaidGoodbye = false
 
     init(limits: Limits, identify: @escaping @Sendable (any Channel) -> Bool) {
@@ -58,7 +64,7 @@ final class RemoteConnectionHandler: ChannelDuplexHandler, RemovableChannelHandl
         switch unwrapInboundIn(data) {
         case .head: unanswered += 1
         case .body: break
-        case .end: deadline?.cancel()
+        case .end: if !isLeaving { deadline?.cancel() }
         }
         context.fireChannelRead(data)
     }
@@ -73,7 +79,7 @@ final class RemoteConnectionHandler: ChannelDuplexHandler, RemovableChannelHandl
         case .body: break
         case .end:
             unanswered -= 1
-            if isLast { sayGoodbye(context.channel) }
+            if isLast || isLeaving && unanswered == 0 { sayGoodbye(context.channel) }
         }
         context.write(data, promise: promise)
     }
@@ -81,11 +87,22 @@ final class RemoteConnectionHandler: ChannelDuplexHandler, RemovableChannelHandl
     func triggerUserOutboundEvent(
         context: ChannelHandlerContext, event: Any, promise: EventLoopPromise<Void>?
     ) {
-        guard event is BodyIsStream else {
+        switch event {
+        case is BodyIsStream:
+            if !hasSaidGoodbye, !isLeaving { deadline?.cancel() }
+        case is CloseAfterAnswer:
+            guard !hasSaidGoodbye, !isLeaving else { break }
+            guard unanswered > 0 else {
+                context.close(promise: nil)
+                break
+            }
+            isLeaving = true
+            deadline?.cancel()
+            deadline = close(context.channel, in: limits.lastAnswer)
+        default:
             context.triggerUserOutboundEvent(event, promise: promise)
             return
         }
-        if !hasSaidGoodbye { deadline?.cancel() }
         promise?.succeed()
     }
 

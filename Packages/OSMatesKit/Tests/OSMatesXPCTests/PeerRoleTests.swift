@@ -199,6 +199,17 @@ import Testing
         #expect(answer.allowedCallers == [.app] && !answer.isReadOnly)
     }
 
+    // So is a device's: a program that can run `osmates` can't let one in.
+    @Test func onlyTheAppAnswersADevice() {
+        let status = DaemonRequest.pairedDevices(after: nil, wait: .zero)
+        #expect(status.allowedCallers == [.app] && status.isReadOnly)
+        let changes: [DaemonRequest] = [
+            .openDeviceWindow(.scan), .closeDeviceWindow, .answerDevicePairing(UUID(), allow: true),
+            .removePairedDevice(RemoteDeviceID()),
+        ]
+        #expect(changes.allSatisfy { $0.allowedCallers == [.app] && !$0.isReadOnly })
+    }
+
     // The person's notices are the app's alone, safe to send again, and reach no agent (ADR-0110 point 2).
     @Test func onlyTheAppFollowsNotices() async throws {
         let requests: [DaemonRequest] = [
@@ -747,7 +758,7 @@ import Testing
                 CloudRegistration(name: "C", redirectURIs: ["https://c.example/cb"], authMethod: .none)),
             .cloudClient("x"), .requestCloudConsent(DaemonRequestAuditTests.cloudConsent),
             .cloudToken(CloudTokenRequest(clientID: "c", grant: .refresh(token: "osr_x", scope: nil))),
-            .checkCloudToken(RemoteTokenDigest(of: "osa_x")),
+            .checkCloudToken(RemoteTokenDigest(of: "osa_x")), .deviceCall(.mac),
         ]
         for request in helpers {
             #expect(request.allowedCallers == [.remote], "\(request)")

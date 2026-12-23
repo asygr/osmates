@@ -12,8 +12,14 @@ import Testing
 
 // Each operation of the document, whether this Mac has it yet or not, and the places the listener gives out.
 @Suite(.timeLimit(.minutes(1))) struct RemoteAPITests {
-    static let phone = RemoteDeviceID("mac-0123456789ab")!
-    static let key = DeviceFingerprint(spki: Data("phone".utf8))
+    static let key = DeviceTLSKey.random()
+    static let phone = device(key)
+
+    static func device(
+        _ key: DeviceTLSKey, kind: PairedDevice.Kind = .iPhone
+    ) -> DeviceListenerState.Device {
+        .init(id: key.id, fingerprint: key.fingerprint, kind: kind)
+    }
 
     struct Operation {
         var id: String
@@ -48,15 +54,16 @@ import Testing
     }
 
     static func respond(
-        _ api: RemoteAPI, _ method: HTTPTypes.HTTPRequest.Method, _ path: String, as device: RemoteDeviceID?
+        _ api: RemoteAPI, _ method: HTTPTypes.HTTPRequest.Method, _ path: String, as device: DeviceListenerState.Device?
     ) async throws -> (status: Int, code: String?) {
         var head = HTTPTypes.HTTPRequest(method: method, scheme: "https", authority: "studio", path: path)
         head.headerFields[.contentType] = "application/json"
         let response = try await api.respond(
             to: Request(head: head, body: RequestBody(buffer: ByteBuffer(string: "{}"))),
-            from: RemoteCaller(key: key, device: device), on: NIOAsyncTestingChannel())
+            from: { RemoteCaller(key: key, device: device, address: "192.168.1.30") }, on: NIOAsyncTestingChannel())
         let writer = Collector()
         try await response.body.write(writer)
+        guard !writer.text.isEmpty else { return (response.status.code, nil) }
         let problem = try JSONSerialization.jsonObject(with: Data(writer.text.utf8)) as? [String: Any]
         return (response.status.code, problem?["code"] as? String)
     }
@@ -72,14 +79,17 @@ import Testing
         let operations = try Self.operations()
         #expect(Set(operations.map(\.id)) == Set(OperationRule.all.keys))
         let time = Shared(ContinuousClock.now)
-        let api = try RemoteAPI(rates: RemoteRequestRates(clock: { time.withLock { $0 } }))
+        let api = try RemoteAPI(service: FixedCalls(), rates: RemoteRequestRates(clock: { time.withLock { $0 } }))
         for operation in operations {
             let rule = try #require(OperationRule.all[operation.id])
-            for device in [nil, Self.phone] {
+            for device in [
+                nil, Self.phone, Self.device(Self.key, kind: .appleWatch), Self.device(Self.key, kind: .mac),
+            ] {
+                let kind = RemoteCaller(key: Self.key, device: device, address: "").kind
                 time.withLock { $0 += .seconds(1) }
                 let (status, code) = try await Self.respond(api, operation.method, operation.path, as: device)
-                let name = "\(operation.id) \(device == nil ? "unknown" : "paired"): \(status) \(code ?? "")"
-                if !rule.allows(device == nil ? .anyone : .mac) {
+                let name = "\(operation.id) \(kind): \(status) \(code ?? "")"
+                if !rule.allows(kind) {
                     #expect(
                         device == nil
                             ? status == 401 && code == "deviceNotPaired"
@@ -87,11 +97,17 @@ import Testing
                         "\(name)")
                 } else if operation.id == "getHello" {
                     #expect(status == 200, "\(name)")
+                } else if device != nil, rule.needsKey(operation.method) {
+                    #expect(status == 400 && ["idempotencyKeyMissing", "badToken"].contains(code), "\(name)")
+                } else if device != nil, rule.risk == .confirm || operation.method != .get, !rule.allows(.anyone) {
+                    // osmatesd says no before anything of it runs.
+                    #expect(status == 409 && code == "turnedOff" || code == "badToken", "\(name)")
                 } else {
                     // One whose empty body can't be read gets no further.
                     #expect(
-                        status == 404 && code == "noSuchOperation" || status == 400 && code == "invalidRequest",
-                        "\(name)")
+                        status == 404 && ["noSuchOperation", "noSuchPairing"].contains(code)
+                            || status == 400 && code == "invalidRequest" || status == 409 && code == "turnedOff"
+                            || status == 204, "\(name)")
                 }
             }
         }
@@ -100,7 +116,7 @@ import Testing
     @Test(arguments: ["/", "/v1", "/v2/mac", "/hello/x", "/mcp"]) func anotherPathIsNoOperation(_ path: String)
         async throws
     {
-        let answer = try await Self.respond(try RemoteAPI(), .get, path, as: Self.phone)
+        let answer = try await Self.respond(try RemoteAPI(service: FixedCalls()), .get, path, as: Self.phone)
         #expect(answer.status == 404 && answer.code == "noSuchOperation")
     }
 
@@ -108,7 +124,7 @@ import Testing
         "/v1/machines/m1/files", "/v1/machines/m1/files?folder=documents&name",
         "/v1/machines/m1/files?folder=documents&other&name=a",
     ]) func aQueryThatCannotBeReadIsTheClients(_ path: String) async throws {
-        let answer = try await Self.respond(try RemoteAPI(), .get, path, as: Self.phone)
+        let answer = try await Self.respond(try RemoteAPI(service: FixedCalls()), .get, path, as: Self.phone)
         #expect(answer.status == 400 && answer.code == "invalidRequest")
     }
 
@@ -124,19 +140,45 @@ import Testing
     }
 
     @Test func anOperationWithoutARuleIsRefused() async throws {
-        let answer = try await Self.respond(try RemoteAPI(rules: [:]), .get, "/hello", as: Self.phone)
+        let answer = try await Self.respond(
+            try RemoteAPI(
+                service: FixedCalls(), operations: RemoteOperations(service: FixedCalls()), rules: [:]), .get, "/hello",
+            as: Self.phone)
         #expect(answer.status == 500 && answer.code == "internalError")
     }
 
     @Test func aDeviceMayBurstAndThenGets50ASecond() throws {
         let time = Shared(ContinuousClock.now)
         let rates = RemoteRequestRates(clock: { time.withLock { $0 } })
-        #expect((0..<130).count { _ in rates.admit(Self.phone) } == 100)
+        #expect((0..<130).count { _ in rates.admit(Self.phone.id) } == 100)
         time.withLock { $0 += .seconds(1) }
-        #expect((0..<130).count { _ in rates.admit(Self.phone) } == 50)
+        #expect((0..<130).count { _ in rates.admit(Self.phone.id) } == 50)
         time.withLock { $0 += .seconds(60) }
-        #expect((0..<130).count { _ in rates.admit(Self.phone) } == 100)
+        #expect((0..<130).count { _ in rates.admit(Self.phone.id) } == 100)
         #expect((0..<30).count { _ in rates.admit(nil) } == 20, "strangers count apart")
+    }
+
+    @Test func aDeviceHas16RequestsUnderWay() {
+        let rates = RemoteRequestRates()
+        #expect((0..<20).count { _ in rates.enter(Self.phone.id) } == 16)
+        #expect(rates.enter(DeviceTLSKey.random().id), "another device has its own")
+        rates.leave(Self.phone.id)
+        #expect(rates.enter(Self.phone.id) && !rates.enter(Self.phone.id))
+    }
+
+    @Test(arguments: [
+        ("OSMates/1.2 (iPhone18,1; iOS 27.3)", "1.2", "iOS 27.3"),
+        ("OSMates/0.9.0-beta.1 (Watch7,5; watchOS 27.0.1)", "0.9.0-beta.1", "watchOS 27.0.1"),
+    ]) func theAppsVersionsAreRead(_ text: String, _ app: String, _ system: String) throws {
+        let agent = try #require(UserAgentField(text))
+        #expect(agent.app == app && agent.system == system)
+    }
+
+    @Test(arguments: [
+        "", "curl/8.9", "OSMates/1.2", "OSMates/ (iPhone18,1; iOS 27.3)", "OSMates/1.2 (iPhone18,1; iOS 27.3) more",
+        "OSMates/1.2 (iPhone18,1; <b>iOS 27.3)", "OSMates/1.2 (\(String(repeating: "a", count: 200)); iOS 27.3)",
+    ]) func anotherProgramsNameIsNotKept(_ text: String) {
+        #expect(UserAgentField(text) == nil)
     }
 
     // MARK: - Places
@@ -159,7 +201,7 @@ import Testing
 
     @Test func theOldestHandshakeMakesRoomButNoConnectionWhoseKeyIsKnown() async throws {
         var admission = RemoteAdmission()
-        admission.paired = [Self.key: Self.phone]
+        admission.devices = [Self.key.fingerprint: Self.phone]
         let connections = Self.connections(
             RemoteConnections.Limits(handshakes: 3, handshakesPerAddress: 2), admission)
         let (channels, closed) = Self.watched(6)
@@ -178,10 +220,11 @@ import Testing
     @Test func theOldestStrangerMakesRoomButNotOneThatPairs() async throws {
         var admission = RemoteAdmission()
         admission.windowUntil = .now.addingTimeInterval(60)
-        admission.pairing = RemoteAdmission.Pairing(key: Self.key, expiresAt: .now.addingTimeInterval(60))
+        admission.pairing = DeviceListenerState.Pairing(
+            fingerprint: Self.key.fingerprint, expiresAt: .now.addingTimeInterval(60))
         let connections = Self.connections(RemoteConnections.Limits(strangers: 3, strangersPerAddress: 2), admission)
         let (channels, closed) = Self.watched(5)
-        let other = DeviceFingerprint(spki: Data("other".utf8))
+        let other = DeviceTLSKey.random()
         for (channel, (address, key)) in zip(
             channels, [("a", Self.key), ("a", other), ("a", other), ("b", other), ("c", other)])
         {
@@ -195,28 +238,29 @@ import Testing
     }
 
     @Test func noStrangerGetsInWhilePairingsHoldEveryPlace() {
-        let phone = DeviceFingerprint(spki: Data("paired".utf8))
+        let phone = DeviceTLSKey.random()
         var admission = RemoteAdmission()
-        admission.paired = [phone: Self.phone]
+        admission.devices = [phone.fingerprint: Self.device(phone)]
         admission.windowUntil = .now.addingTimeInterval(60)
-        admission.pairing = RemoteAdmission.Pairing(key: Self.key, expiresAt: .now.addingTimeInterval(60))
+        admission.pairing = DeviceListenerState.Pairing(
+            fingerprint: Self.key.fingerprint, expiresAt: .now.addingTimeInterval(60))
         let connections = Self.connections(RemoteConnections.Limits(strangers: 1), admission)
-        func enters(_ key: DeviceFingerprint) -> Bool {
+        func enters(_ key: DeviceTLSKey) -> Bool {
             let channel = NIOAsyncTestingChannel()
             connections.open(channel, from: "a")
             return connections.identify(channel, as: key)
         }
         #expect(enters(Self.key))
-        #expect(!enters(DeviceFingerprint(spki: Data("other".utf8))))
+        #expect(!enters(.random()))
         #expect(enters(phone), "a paired device has a place of its own")
     }
 
     @Test func pairedDevicesHavePlacesOfTheirOwn() {
-        let other = DeviceFingerprint(spki: Data("other".utf8))
+        let other = DeviceTLSKey.random()
         var admission = RemoteAdmission()
-        admission.paired = [Self.key: Self.phone, other: RemoteDeviceID("mac-ba9876543210")!]
+        admission.devices = [Self.key.fingerprint: Self.phone, other.fingerprint: Self.device(other)]
         let connections = Self.connections(RemoteConnections.Limits(devices: 3, perDevice: 2, strangers: 1), admission)
-        func enters(_ key: DeviceFingerprint) -> Bool {
+        func enters(_ key: DeviceTLSKey) -> Bool {
             let channel = NIOAsyncTestingChannel()
             connections.open(channel, from: "a")
             guard connections.identify(channel, as: key) else {
@@ -235,12 +279,12 @@ import Testing
     // Between the verify block and the end of the handshake.
     @Test func aKeyRemovedDuringItsHandshakeStaysOut() {
         var admission = RemoteAdmission()
-        admission.paired = [Self.key: Self.phone]
+        admission.devices = [Self.key.fingerprint: Self.phone]
         let connections = Self.connections(RemoteConnections.Limits(), admission)
         let channel = NIOAsyncTestingChannel()
         connections.open(channel, from: "a")
-        #expect(connections.admits(Self.key))
-        connections.update { $0.paired = [:] }
+        #expect(connections.admits(Self.key.fingerprint))
+        connections.update { $0.devices = [:] }
         #expect(!connections.identify(channel, as: Self.key) && connections.caller(on: channel) == nil)
     }
 }

@@ -124,7 +124,7 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
     private var managed: ManagedPolicy
     private var book: RemoteTokenBook?
     private var sessions: [RemoteSessionID: Entry] = [:]
-    private var sequence: UInt64 = 1
+    private var changes: UInt64 = 1
     // The latest state a helper applied: it asks for the next one only after it followed the last.
     private var applied: UInt64 = 0
     // This Network's: the paired Macs, the pairing window, what the helper reported and the dials it makes.
@@ -160,6 +160,8 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
     // Grants whose superseded refresh token came back, which the token request's answer ends.
     var replays: Set<CloudGrantID> = []
     let presentConsent: @Sendable () async -> Void
+    // The remote API's devices, whose listener is This Network's too.
+    let api: DeviceAccess?
     private var serial: UInt64 = 0
     private var attachments: UInt64 = 0
     private var helpers = 0
@@ -173,7 +175,8 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
         clock: any Clock<Duration> = ContinuousClock(), now: @escaping @Sendable () -> Date = { .now },
         machineNetworks: @escaping @Sendable () -> [IPRange] = { [] },
         sessionEnded: @escaping @Sendable (AgentSessionID) async -> Void = { _ in },
-        presentConsent: @escaping @Sendable () async -> Void = {}, managed: ManagedPolicy = .unmanaged
+        presentConsent: @escaping @Sendable () async -> Void = {}, managed: ManagedPolicy = .unmanaged,
+        api: DeviceAccess? = nil
     ) {
         self.managed = managed
         self.store = store
@@ -185,6 +188,7 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
         self.machineNetworks = machineNetworks
         ended = sessionEnded
         self.presentConsent = presentConsent
+        self.api = api
     }
 
     public func start() async {
@@ -232,8 +236,11 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
     }
 
     func changed() {
-        sequence += 1
+        changes += 1
     }
+
+    // Both only grow, so one number tells the helper of a change in either.
+    private var sequence: UInt64 { changes + (api?.revision ?? 0) }
 
     // MARK: - The person's
 
@@ -315,6 +322,7 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
             cloud = .starting
         }
         changed()
+        if !new.network { await api?.stopped() }
         for (id, entry) in sessions {
             let wentOff =
                 switch entry.credential {
@@ -399,7 +407,7 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
         if let fingerprint = hello.fingerprint, try deviceBook().thisMac != fingerprint {
             try changeDevices { $0.thisMac = fingerprint }
         }
-        return try state()
+        return try await state()
     }
 
     public func helperState(after sequence: UInt64?, waiting wait: Duration) async throws -> RemoteHelperState {
@@ -411,10 +419,13 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
         while let after = sequence, self.sequence == after, ContinuousClock.now < deadline {
             try await Task.sleep(for: timing.poll)
         }
-        return try state()
+        return try await state()
     }
 
-    private func state() throws -> RemoteHelperState {
+    private func state() async throws -> RemoteHelperState {
+        // Before what it counts, so that a change in between is told again.
+        let sequence = sequence
+        let listener = try await api?.listenerState()
         let settings = try currentSettings()
         let at = now()
         return RemoteHelperState(
@@ -427,7 +438,6 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
                         profile: $0.info.profile, client: $0.client)
                 },
             paired: settings.network ? try deviceBook().paired : [],
-            removed: settings.network ? try deviceBook().removed : [],
             pairingUntil: settings.network ? pairing.flatMap { $0.isOpen(at: at) ? $0.expires : nil } : nil,
             machineNetworks: settings.network || settings.tailnet ? machineNetworks() : [],
             dials: dials.values.map(\.dial),
@@ -435,7 +445,8 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
             passkeys: settings.tailnet ? try deviceBook().passkeys.map(TailnetPasskey.init) : [],
             cloud: CloudHelperState(
                 funnel: try cloudClients().funnel,
-                grants: settings.cloudClients ? Set(try cloudClients().grants.map(\.grant.id)) : []))
+                grants: settings.cloudClients ? Set(try cloudClients().grants.map(\.grant.id)) : []),
+            api: settings.network ? listener ?? DeviceListenerState() : DeviceListenerState())
     }
 
     // A new machine network is in the next state; while This Network or the Tailnet listener is on and a helper runs,
@@ -463,6 +474,8 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
 
     public func helperEnded() async {
         helpers = max(0, helpers - 1)
+        guard helpers == 0 else { return }
+        await api?.stopped()
         guard helpers == 0, needsHelper else { return }
         let clock = ContinuousClock()
         if let lastWake, clock.now - lastWake < timing.wakeEvery { return }

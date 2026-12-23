@@ -6,6 +6,7 @@ final class RemoteRequestRates: Sendable {
         var strangers = 20
         var device = 50
         var burst = 100
+        var underWay = 16
     }
 
     private struct Bucket {
@@ -17,6 +18,8 @@ final class RemoteRequestRates: Sendable {
     private let clock: @Sendable () -> ContinuousClock.Instant
     private let strangers: RateLimit
     private let devices = Shared<[RemoteDeviceID: Bucket]>([:])
+
+    private let underWay = Shared<[RemoteDeviceID: Int]>([:])
 
     init(limits: Limits = Limits(), clock: @escaping @Sendable () -> ContinuousClock.Instant = { .now }) {
         self.limits = limits
@@ -34,5 +37,18 @@ final class RemoteRequestRates: Sendable {
             devices[device] = Bucket(used: isAdmitted ? used + 1 : used, at: now)
             return isAdmitted
         }
+    }
+
+    // False while the device has as many requests under way as it may.
+    func enter(_ device: RemoteDeviceID) -> Bool {
+        underWay.withLock { underWay in
+            guard underWay[device, default: 0] < limits.underWay else { return false }
+            underWay[device, default: 0] += 1
+            return true
+        }
+    }
+
+    func leave(_ device: RemoteDeviceID) {
+        underWay.withLock { $0[device] = $0[device].flatMap { $0 > 1 ? $0 - 1 : nil } }
     }
 }

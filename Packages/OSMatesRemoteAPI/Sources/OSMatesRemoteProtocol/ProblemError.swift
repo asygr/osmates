@@ -12,12 +12,18 @@ public struct ProblemError: Error {
     public var title: String
     public var fields: [(HTTPField.Name, String)]
     public var confirmation: Components.Schemas.Problem.ConfirmationPayload?
+    // What in the body is wrong, all of it at once.
+    public var errors: [Components.Schemas.FieldError]
 
-    public init(_ status: Int, _ code: Code, _ title: String, fields: [(HTTPField.Name, String)] = []) {
+    public init(
+        _ status: Int, _ code: Code, _ title: String, fields: [(HTTPField.Name, String)] = [],
+        errors: [Components.Schemas.FieldError] = []
+    ) {
         self.status = status
         self.code = code
         self.title = title
         self.fields = fields
+        self.errors = errors
     }
 
     // The runtime's own ErrorHandlingMiddleware answers without a body, which this contract doesn't allow.
@@ -36,7 +42,7 @@ public struct ProblemError: Error {
     public var problem: Components.Schemas.Problem {
         .init(
             _type: "tag:osmates.com,2026:problem/\(code.rawValue)", title: title, status: status, code: .init(code),
-            confirmation: confirmation)
+            errors: errors.isEmpty ? nil : errors, confirmation: confirmation)
     }
 
     public func response() throws -> (HTTPResponse, HTTPBody?) {

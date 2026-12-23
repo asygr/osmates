@@ -109,25 +109,45 @@ public enum ConfirmationSignature {
         return nonce
     }
 
-    public static func verify(
-        _ request: HTTPRequest, body: Data?, nonce: String, macID: String, key: P256.Signing.PublicKey
-    ) throws {
+    // What a signed request claims, once the signature is over exactly the parts it has to be over. It proves nothing
+    // before the key checks it.
+    public struct Proof: Hashable, Sendable {
+        public var nonce: String
+        public var keyID: String
+        public var macID: String
+        public var signed: Data
+        // The raw 64 bytes.
+        public var signature: Data
+    }
+
+    public static func proof(of request: HTTPRequest, body: Data?) throws -> Proof {
         let (list, parts) = try input(request.headerFields[.signatureInput])
         guard Set(list.rfc9651Parameters.map(\.0)) == ["created", "keyid", "nonce", "tag"],
-            case .integer = list.rfc9651Parameters["created"]
+            case .integer = list.rfc9651Parameters["created"], let nonce = text("nonce", of: list),
+            let keyID = text("keyid", of: list), let tag = text("tag", of: list)
         else { throw ConfirmationError.malformed }
-        guard text("tag", of: list) == tag(macID) else { throw ConfirmationError.otherMac }
-        guard text("keyid", of: list) == key.thumbprint else { throw ConfirmationError.otherKey }
-        guard text("nonce", of: list) == nonce else { throw ConfirmationError.otherNonce }
+        guard tag.hasPrefix(self.tag("")) else { throw ConfirmationError.otherMac }
         guard request.headerFields[.contentDigest] == body.map(digest) else { throw ConfirmationError.otherBody }
         guard parts == self.parts(of: request) else { throw ConfirmationError.otherParts }
         guard case .item(let item) = try member(request.headerFields[.signature]),
-            case .undecodedByteSequence(let encoded) = item.rfc9651BareItem, let raw = Data(base64Encoded: encoded),
-            let signature = try? P256.Signing.ECDSASignature(rawRepresentation: raw)
+            case .undecodedByteSequence(let encoded) = item.rfc9651BareItem, let raw = Data(base64Encoded: encoded)
         else { throw ConfirmationError.malformed }
-        guard key.isValidSignature(signature, for: try base(values(parts, of: request), list)) else {
-            throw ConfirmationError.badSignature
+        return Proof(
+            nonce: nonce, keyID: keyID, macID: String(tag.dropFirst(self.tag("").count)),
+            signed: try base(values(parts, of: request), list), signature: raw)
+    }
+
+    public static func verify(
+        _ request: HTTPRequest, body: Data?, nonce: String, macID: String, key: P256.Signing.PublicKey
+    ) throws {
+        let proof = try proof(of: request, body: body)
+        guard proof.macID == macID else { throw ConfirmationError.otherMac }
+        guard proof.keyID == key.thumbprint else { throw ConfirmationError.otherKey }
+        guard proof.nonce == nonce else { throw ConfirmationError.otherNonce }
+        guard let signature = try? P256.Signing.ECDSASignature(rawRepresentation: proof.signature) else {
+            throw ConfirmationError.malformed
         }
+        guard key.isValidSignature(signature, for: proof.signed) else { throw ConfirmationError.badSignature }
     }
 
     static func values(_ parts: [String], of request: HTTPRequest) throws -> [(name: String, value: String)] {

@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 import OSMatesApplication
 import OSMatesDomain
@@ -73,35 +72,20 @@ public struct KeychainDeviceKeyStore: DeviceKeyStore {
     }
 
     private func make() throws -> StoredKeys {
-        guard accessGroup != nil else {
-            return StoredKeys(
-                deviceID: DeviceKeys.makeDeviceID(), agreementKey: P256.KeyAgreement.PrivateKey().rawRepresentation,
-                signingKey: P256.Signing.PrivateKey().rawRepresentation)
-        }
-        var error: Unmanaged<CFError>?
-        guard
-            let access = SecAccessControlCreateWithFlags(
-                nil, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly, .privateKeyUsage, &error)
-        else { throw error.map { $0.takeRetainedValue() as Error } ?? KeychainError(status: errSecParam, message: "") }
+        let pair = try KeychainKeyPair.make(inSecureEnclave: accessGroup != nil)
         return StoredKeys(
-            deviceID: DeviceKeys.makeDeviceID(),
-            agreementKey: try SecureEnclave.P256.KeyAgreement.PrivateKey(accessControl: access).dataRepresentation,
-            signingKey: try SecureEnclave.P256.Signing.PrivateKey(accessControl: access).dataRepresentation)
+            deviceID: DeviceKeys.makeDeviceID(), agreementKey: pair.agreementKey, signingKey: pair.signingKey)
     }
 
     private func keys(from stored: StoredKeys) throws -> DeviceKeys {
         guard stored.deviceID.count == DeviceKeys.deviceIDSize else {
             throw KeychainError(status: errSecDecode, message: "the device ID is not 16 bytes")
         }
-        guard accessGroup != nil else {
-            return DeviceKeys(
-                deviceID: stored.deviceID, kind: .software,
-                agreementKey: try P256.KeyAgreement.PrivateKey(rawRepresentation: stored.agreementKey),
-                signingKey: try P256.Signing.PrivateKey(rawRepresentation: stored.signingKey))
-        }
+        let pair = KeychainKeyPair(agreementKey: stored.agreementKey, signingKey: stored.signingKey)
+        let hasEnclave = accessGroup != nil
         return DeviceKeys(
-            deviceID: stored.deviceID, kind: .secureEnclave,
-            agreementKey: try SecureEnclave.P256.KeyAgreement.PrivateKey(dataRepresentation: stored.agreementKey),
-            signingKey: try SecureEnclave.P256.Signing.PrivateKey(dataRepresentation: stored.signingKey))
+            deviceID: stored.deviceID, kind: hasEnclave ? .secureEnclave : .software,
+            agreementKey: try pair.agreement(inSecureEnclave: hasEnclave),
+            signingKey: try pair.signing(inSecureEnclave: hasEnclave))
     }
 }

@@ -3,6 +3,7 @@ import HTTPTypes
 import Hummingbird
 import Logging
 import NIOCore
+import OSMatesApplication
 import OSMatesRemoteAPI
 import OSMatesRemoteProtocol
 import OpenAPIHummingbird
@@ -19,26 +20,36 @@ struct RemoteAPI: Sendable {
 
     private let responder: RouterResponder<BasicRequestContext>
 
+    init(service: any DeviceCallService, rates: RemoteRequestRates = RemoteRequestRates()) throws {
+        try self.init(service: service, operations: RemoteOperations(service: service), rates: rates)
+    }
+
     init(
-        operations: some APIProtocol = RemoteOperations(), rules: [String: OperationRule] = OperationRule.all,
-        rates: RemoteRequestRates = RemoteRequestRates()
+        service: any DeviceCallService, operations: some APIProtocol,
+        rules: [String: OperationRule] = OperationRule.all, rates: RemoteRequestRates = RemoteRequestRates()
     ) throws {
         let router = Router()
         router.add(middleware: RemoteRequestMiddleware(rates: rates))
         let middlewares: [any ServerMiddleware] = [
-            RemoteCallerMiddleware(rules: rules), HeaderFieldMiddleware(), UnreadableInputMiddleware(),
+            RemoteCallMiddleware(rules: rules, service: service, rates: rates), HeaderFieldMiddleware(),
+            UnreadableInputMiddleware(),
         ]
         try operations.registerHandlers(on: router, serverURL: Servers.Server1.url(), middlewares: middlewares)
         responder = router.buildResponder()
     }
 
-    func respond(to request: Request, from caller: RemoteCaller?, on channel: any Channel) async throws -> Response {
-        let response = try await RemoteCaller.$current.withValue(caller) {
-            try await Self.$channel.withValue(channel) {
-                try await responder.respond(
-                    to: request,
-                    context: BasicRequestContext(
-                        source: ApplicationRequestContextSource(channel: channel, logger: Self.silent)))
+    // `caller` is asked again by an operation that waits for its caller to be paired.
+    func respond(
+        to request: Request, from caller: @escaping @Sendable () -> RemoteCaller?, on channel: any Channel
+    ) async throws -> Response {
+        let response = try await RemoteCaller.$current.withValue(caller()) {
+            try await RemoteCaller.$latest.withValue(caller) {
+                try await Self.$channel.withValue(channel) {
+                    try await responder.respond(
+                        to: request,
+                        context: BasicRequestContext(
+                            source: ApplicationRequestContextSource(channel: channel, logger: Self.silent)))
+                }
             }
         }
         return request.method == .head ? response.createHeadResponse() : response
@@ -57,7 +68,7 @@ struct RemoteRequestMiddleware: RouterMiddleware {
         _ request: Request, context: Context, next: (Request, Context) async throws -> Response
     ) async throws -> Response {
         do {
-            guard rates.admit(RemoteCaller.current?.device) else {
+            guard rates.admit(RemoteCaller.current?.device?.id) else {
                 throw ProblemError(
                     429, .tooManyRequests, "These are more requests than the Mac takes.", fields: [(.retryAfter, "1")])
             }
@@ -66,6 +77,7 @@ struct RemoteRequestMiddleware: RouterMiddleware {
             return response
         } catch {
             let problem = Self.problem(of: error)
+            if RemoteCaller.current?.device == nil { RemoteCaller.reports?.refusedStranger() }
             if problem.status >= 500 {
                 Self.logger.error("A request failed: \(String(describing: error), privacy: .private)")
             }
@@ -80,34 +92,5 @@ struct RemoteRequestMiddleware: RouterMiddleware {
             return ProblemError(404, .noSuchOperation, "This Mac doesn't know the request.")
         }
         return ProblemError(answering: error)
-    }
-}
-
-// Who may call an operation, and how much it reads (docs/remote-protocol.md sections 3 and 11).
-struct RemoteCallerMiddleware: ServerMiddleware {
-    let rules: [String: OperationRule]
-
-    func intercept(
-        _ request: HTTPTypes.HTTPRequest, body: HTTPBody?, metadata: ServerRequestMetadata, operationID: String,
-        next:
-            @Sendable (HTTPTypes.HTTPRequest, HTTPBody?, ServerRequestMetadata) async throws -> (
-                HTTPTypes.HTTPResponse, HTTPBody?
-            )
-    ) async throws -> (HTTPTypes.HTTPResponse, HTTPBody?) {
-        guard let rule = rules[operationID] else {
-            throw ProblemError(500, .internalError, "\(operationID) has no rule.")
-        }
-        let caller = RemoteCaller.current?.kind ?? .anyone
-        guard rule.allows(caller) else {
-            throw caller == .anyone
-                ? ProblemError(401, .deviceNotPaired, "This Mac isn't paired with the device.")
-                : ProblemError(404, .callerNotAllowed, "This device can't do that.")
-        }
-        guard let body else { return try await next(request, nil, metadata) }
-        guard let limit = BodyLimit.longest(of: request.headerFields[.contentType], for: operationID) else {
-            RemoteAPI.channel?.triggerUserOutboundEvent(RemoteConnectionHandler.BodyIsStream(), promise: nil)
-            return try await next(request, body, metadata)
-        }
-        return try await next(request, HTTPBody(try await BodyLimit.collect(body, upTo: limit)), metadata)
     }
 }

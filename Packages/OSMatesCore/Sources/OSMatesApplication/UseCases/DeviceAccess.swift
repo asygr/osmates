@@ -1,0 +1,302 @@
+import CryptoKit
+import Foundation
+import OSMatesDomain
+import Synchronization
+
+// Who may use the remote API and what each request of a device needs first. It holds the Mac's keys towards devices, the
+// devices, the person's window and question, and the requests under way (docs/remote-protocol.md sections 2 to 8, 13).
+public actor DeviceAccess: PairedDeviceService, DeviceCallService {
+    public struct Timing: Sendable {
+        // How often a wait for a change looks again.
+        public var poll: Duration
+
+        public init(poll: Duration = .milliseconds(100)) {
+            self.poll = poll
+        }
+    }
+
+    // What this Mac says of itself.
+    public struct Surroundings: Sendable {
+        public var name: @Sendable () -> String
+        // Without `.local`.
+        public var localName: @Sendable () -> String
+        public var outline: @Sendable () async -> MacOutline
+        public var interfaces: @Sendable () -> [HostInterfaceRange]
+        // The interfaces of the Mac's network services.
+        public var services: @Sendable () -> Set<String>
+        public var machineNetworks: @Sendable () -> [IPRange]
+
+        public init(
+            name: @escaping @Sendable () -> String, localName: @escaping @Sendable () -> String,
+            outline: @escaping @Sendable () async -> MacOutline,
+            interfaces: @escaping @Sendable () -> [HostInterfaceRange] = { [] },
+            services: @escaping @Sendable () -> Set<String> = { [] },
+            machineNetworks: @escaping @Sendable () -> [IPRange] = { [] }
+        ) {
+            self.name = name
+            self.localName = localName
+            self.outline = outline
+            self.interfaces = interfaces
+            self.services = services
+            self.machineNetworks = machineNetworks
+        }
+    }
+
+    // A request that passed and hasn't ended.
+    struct Running {
+        var device: DeviceReference
+        var operation: String
+        var isConfirmed: Bool
+        // A request changes its device once.
+        var hasChanged = false
+        var fingerprint: Data
+        var ticket: AuditTicket?
+        // With an Idempotency-Key.
+        var attempt: DeviceAttempt?
+    }
+
+    let store: any PairedDeviceStore
+    let keyStore: any MacRemoteKeyStore
+    let audit: any AuditRecorder
+    let surroundings: Surroundings
+    let timing: Timing
+    let now: @Sendable () -> Date
+    // Brings the app to ask the person.
+    let presentQuestion: @Sendable () async -> Void
+    // Counts what the helper and the app follow.
+    private let revisions = Mutex<UInt64>(1)
+    private var loaded: PairedDeviceBook?
+    // Set while the helper serves the remote API.
+    var listener: (report: DeviceListenerReport, keys: MacRemoteKeys)?
+    var desk = DevicePairingDesk()
+    var nonces = DeviceNonces()
+    var running: [UUID: Running] = [:]
+    var connections: [UUID: AuditActor] = [:]
+    private var expiry: Task<Void, Never>?
+
+    public init(
+        store: any PairedDeviceStore, keys: any MacRemoteKeyStore, audit: any AuditRecorder,
+        surroundings: Surroundings, timing: Timing = Timing(), now: @escaping @Sendable () -> Date = { .now },
+        presentQuestion: @escaping @Sendable () async -> Void = {}
+    ) {
+        self.store = store
+        keyStore = keys
+        self.audit = audit
+        self.surroundings = surroundings
+        self.timing = timing
+        self.now = now
+        self.presentQuestion = presentQuestion
+    }
+
+    // MARK: - What others follow
+
+    // Read before the state it stands for, so that a change in between is only told twice.
+    nonisolated var revision: UInt64 { revisions.withLock { $0 } }
+
+    func changed() {
+        revisions.withLock { $0 += 1 }
+        followExpiry()
+    }
+
+    // A window and a question end by the clock alone.
+    private func followExpiry() {
+        expiry?.cancel()
+        let now = now()
+        let ends = [desk.window(at: now)?.end, desk.request?.expiresAt].compactMap(\.self)
+        guard let end = ends.filter({ $0 > now }).min() else { return }
+        expiry = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(0, end.timeIntervalSince(now))))
+            guard !Task.isCancelled else { return }
+            await self?.changed()
+        }
+    }
+
+    func listenerState() throws -> DeviceListenerState {
+        guard let listener else { return DeviceListenerState() }
+        let now = now()
+        let book = try book()
+        return DeviceListenerState(
+            macID: listener.keys.macID,
+            devices: book.devices.map { .init(id: $0.id, fingerprint: $0.fingerprint, kind: $0.kind) },
+            removed: book.removed, windowUntil: desk.window(at: now)?.end,
+            pairing: desk.request.map {
+                .init(fingerprint: $0.caller.key.fingerprint, expiresAt: $0.expiresAt)
+            })
+    }
+
+    // The helper went, or This Network was turned off. What it had under way may have been done or not.
+    func stopped() async {
+        guard listener != nil else { return }
+        listener = nil
+        desk = DevicePairingDesk()
+        running = [:]
+        let ended = connections.values
+        connections = [:]
+        changed()
+        for actor in ended {
+            await audit.session(actor, opened: false, detail: Self.connectionDetail)
+        }
+    }
+
+    func isPaired(_ device: RemoteDeviceID) -> Bool { (try? book())?.device(device) != nil }
+
+    func reference(_ device: RemoteDeviceID) throws -> DeviceReference {
+        guard let device = try book().device(device) else {
+            throw ServiceError.deviceNotAllowed("it isn't paired with this Mac")
+        }
+        return device.reference
+    }
+
+    // MARK: - The devices
+
+    func book() throws -> PairedDeviceBook {
+        if let loaded { return loaded }
+        do {
+            let book = try store.load()
+            loaded = book
+            return book
+        } catch {
+            throw ServiceError.storageFailed("Remote's devices cannot be read: \(error)")
+        }
+    }
+
+    func changeBook<Result>(_ body: (inout PairedDeviceBook) -> Result) throws -> Result {
+        var changed = try book()
+        let result = body(&changed)
+        do {
+            try store.save(changed)
+        } catch {
+            throw ServiceError.storageFailed("Remote's devices cannot be saved: \(error)")
+        }
+        loaded = changed
+        return result
+    }
+
+    // MARK: - The person's
+
+    public func pairedDevicesStatus(after sequence: UInt64?, waiting wait: Duration) async throws
+        -> PairedDevicesStatus
+    {
+        let deadline = ContinuousClock.now + wait
+        while let sequence, revision == sequence, ContinuousClock.now < deadline {
+            try await Task.sleep(for: timing.poll)
+        }
+        return try status()
+    }
+
+    private func status() throws -> PairedDevicesStatus {
+        let sequence = revision
+        let now = now()
+        return PairedDevicesStatus(
+            sequence: sequence, isServed: listener != nil, devices: try book().devices,
+            window: desk.window(at: now).map { window in
+                let link: DevicePairingLink? =
+                    if case .scan(let secret) = window.kind { link(secret) } else { nil }
+                return .init(
+                    method: window.kind.method, expiresAt: window.end, link: link, addresses: addresses(),
+                    attemptsLeft: desk.attemptsLeft)
+            },
+            question: desk.question(at: now).map { request in
+                // `again` keeps the name and kind the person knows the device by.
+                let known = request.asked.method == .again ? loaded?.device(request.caller.key.id) : nil
+                return .init(
+                    id: request.id, name: known?.name ?? request.asked.name, kind: known?.kind ?? request.asked.kind,
+                    model: known?.model ?? request.asked.model, address: request.caller.address,
+                    digits: request.digits, expiresAt: request.expiresAt)
+            })
+    }
+
+    private func link(_ secret: Data) -> DevicePairingLink? {
+        listener.flatMap {
+            DevicePairingLink(
+                name: DeviceName.own(surroundings.name()), mac: $0.report.key, secret: secret, addresses: addresses())
+        }
+    }
+
+    func addresses() -> [ReachableAddress] {
+        guard let listener else { return [] }
+        return ReachableAddress.list(
+            localName: surroundings.localName(), interfaces: surroundings.interfaces(),
+            services: surroundings.services(), machineNetworks: surroundings.machineNetworks(),
+            port: listener.report.port)
+    }
+
+    public func openDeviceWindow(_ method: DevicePairingMethod) async throws -> PairedDevicesStatus {
+        guard listener != nil else {
+            throw ServiceError.remoteUnavailable("This Network isn't on: turn it on before you add a device")
+        }
+        switch method {
+        case .scan: desk.open(.scan(secret: Self.random()), at: now())
+        case .compare: desk.open(.compare, at: now())
+        case .again: throw ServiceError.invalidInput("A device that is paired asks for its new keys by itself.")
+        }
+        changed()
+        return try status()
+    }
+
+    public func closeDeviceWindow() async throws {
+        desk.close()
+        changed()
+    }
+
+    public func answerDevicePairing(_ id: UUID, allow: Bool) async throws -> DevicePairingAnswer {
+        let at = now()
+        var answered = desk
+        guard let request = answered.answer(id, allows: allow, at: at) else {
+            throw ServiceError.invalidInput("The device no longer asks.")
+        }
+        if allow { try keep(request, at: at) }
+        desk = answered
+        changed()
+        return DevicePairingAnswer(request, isAllowed: allow)
+    }
+
+    private func keep(_ request: DevicePairingDesk.Request, at now: Date) throws {
+        let id = request.caller.key.id
+        let asked = request.asked
+        // Whatever it was asked to confirm, it was asked with the old key.
+        nonces.forget(id)
+        try changeBook { book in
+            guard asked.method == .again else {
+                book.add(
+                    PairedDevice(
+                        id: id, name: asked.name, kind: asked.kind, model: asked.model,
+                        fingerprint: request.caller.key.fingerprint, keys: asked.keys, pairedAt: now))
+                return
+            }
+            book.change(id) { $0.keys = asked.keys }
+        }
+    }
+
+    public func removePairedDevice(_ id: RemoteDeviceID) async throws -> DeviceReference {
+        let reference = try reference(id)
+        try remove(id)
+        return reference
+    }
+
+    func remove(_ id: RemoteDeviceID) throws {
+        let gone = try changeBook { $0.remove(id) }
+        for device in gone {
+            nonces.forget(device.id)
+            desk.forget(device.id)
+            try? store.removeAttempts(of: device.id)
+        }
+        changed()
+    }
+
+    // The Mac has a new TLS key, which none of them takes, so none is left to be told that it was removed. An open
+    // window's code and digits were made with the old one.
+    func removeAll() throws -> [DeviceReference] {
+        let gone = try book().devices
+        try changeBook { $0 = PairedDeviceBook() }
+        nonces = DeviceNonces()
+        desk = DevicePairingDesk()
+        for device in gone { try? store.removeAttempts(of: device.id) }
+        changed()
+        return gone.map(\.reference)
+    }
+
+    static func random() -> Data { SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) } }
+
+    static let connectionDetail: [String: AuditValue] = ["route": AuditValue("api")]
+}

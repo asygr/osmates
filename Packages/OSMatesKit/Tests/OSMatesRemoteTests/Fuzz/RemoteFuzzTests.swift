@@ -114,8 +114,9 @@ enum RemoteFuzzTargets {
     // A seed that is a whole request gets the answer it is there for.
     @Test(.timeLimit(.minutes(1))) func remoteAPISeedsReachWhatTheyAimAt() async throws {
         let statuses = [
-            "hello": [200], "hello-paired": [200], "two-requests": [200, 401], "mac-unknown": [401], "mac": [404],
-            "pairing": [404], "pairing-wrong": [400], "chunked": [404], "upload": [404], "query-without-value": [400],
+            "hello": [200], "hello-paired": [200], "two-requests": [200, 401], "mac-unknown": [401], "mac": [409],
+            "pairing": [400], "pairing-whole": [409], "confirmation": [409], "pairing-wrong": [400], "chunked": [409],
+            "upload": [409], "query-without-value": [400],
             "no-route": [404],
             "long-header": [431], "garbage": [400], "half-a-body": [],
         ]

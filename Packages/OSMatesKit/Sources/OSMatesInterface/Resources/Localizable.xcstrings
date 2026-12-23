@@ -1018,6 +1018,12 @@
     "Add an S3 bucket as a store. A machine then moves to any Mac of the store, one Mac at a time." : {
 
     },
+    "Add iPhone or iPad" : {
+
+    },
+    "Add iPhone or iPad…" : {
+
+    },
     "Add to the PATH" : {
 
     },
@@ -1241,6 +1247,9 @@
     "Allow every port of %@?" : {
 
     },
+    "Allow it only if it shows this number. Otherwise choose Don’t Allow." : {
+
+    },
     "Allow more" : {
 
     },
@@ -1254,6 +1263,9 @@
 
     },
     "Allow “%@” to use OSMates?" : {
+
+    },
+    "Allow “%@” to use this Mac?" : {
 
     },
     "Allowed" : {
@@ -1350,6 +1362,9 @@
         }
       }
     },
+    "Answer a device that asks to pair" : {
+
+    },
     "Answer a question" : {
 
     },
@@ -1387,6 +1402,9 @@
 
     },
     "Apple Virtualization shows one display for Linux without 3D acceleration. With 3D acceleration on, it shows up to 4." : {
+
+    },
+    "Apple Watch" : {
 
     },
     "Apple didn’t answer." : {
@@ -1449,6 +1467,9 @@
     "Ask to join “%@”" : {
 
     },
+    "Ask to pair" : {
+
+    },
     "Ask your own coding agent to work on the machine" : {
 
     },
@@ -1477,6 +1498,9 @@
 
     },
     "Asks again first" : {
+
+    },
+    "Asks from" : {
 
     },
     "Asks to Join: %@" : {
@@ -1621,6 +1645,9 @@
     "Both Ways" : {
 
     },
+    "Both screens then show a number to compare. This Mac waits until %@." : {
+
+    },
     "Break (Ctrl+Pause)" : {
 
     },
@@ -1758,6 +1785,9 @@
 
     },
     "Change a credential" : {
+
+    },
+    "Change a paired device’s name" : {
 
     },
     "Change a setting" : {
@@ -2096,6 +2126,9 @@
     "Code" : {
 
     },
+    "Code to scan with the iPhone or iPad" : {
+
+    },
     "Codes go to" : {
 
     },
@@ -2133,6 +2166,9 @@
 
     },
     "Compacting the Disk" : {
+
+    },
+    "Compare a Number Instead" : {
 
     },
     "Confirmed through" : {
@@ -2551,6 +2587,9 @@
 
     },
     "Details from" : {
+
+    },
+    "Device" : {
 
     },
     "Devices" : {
@@ -3138,6 +3177,9 @@
     "Get Started…" : {
 
     },
+    "Getting ready…" : {
+
+    },
     "Getting the systems from OSMates’ background service" : {
 
     },
@@ -3411,6 +3453,12 @@
     "In %@, start a new session and ask:" : {
 
     },
+    "In OSMates on the device, choose Add a Mac and scan this code." : {
+
+    },
+    "In OSMates on the device, choose Add a Mac, then Enter Address Instead, and type an address of this Mac." : {
+
+    },
     "In Progress" : {
 
     },
@@ -3579,6 +3627,12 @@
 
     },
     "It asks to install a machine from %@. The machine gets what the file holds." : {
+
+    },
+    "It can’t use this Mac from now on, and neither can its Apple Watch. Add it again to use it." : {
+
+    },
+    "It can’t use this Mac from now on. Add it again to use it." : {
 
     },
     "It continues by itself once the Mac is awake." : {
@@ -3913,6 +3967,9 @@
     "It’s on “%@”. Move it here first." : {
 
     },
+    "It’s paired with this Mac and made new keys, as after its passcode changed. Choose Don’t Allow if you aren’t using it now." : {
+
+    },
     "It’s parked. Move it here first." : {
 
     },
@@ -4116,6 +4173,9 @@
         }
       }
     },
+    "Let “%@” use new keys?" : {
+
+    },
     "Lets ssh, scp and editors reach machines by name: adds two lines at the top of ~/.ssh/config, after copying it to %@. Turning this off removes exactly those lines." : {
 
     },
@@ -4301,6 +4361,9 @@
 
     },
     "MCP over HTTP couldn’t change." : {
+
+    },
+    "Mac" : {
 
     },
     "Mac CPU" : {
@@ -4796,6 +4859,9 @@
     "No credential is granted to “%@”." : {
 
     },
+    "No device was added." : {
+
+    },
     "No display driver took %@ yet (%@). The machine gets it when its driver starts next." : {
       "localizations" : {
         "en" : {
@@ -4805,6 +4871,9 @@
           }
         }
       }
+    },
+    "No iPhone or iPad is paired yet." : {
+
     },
     "No machine can start until you turn it on again here. OSMates doesn’t turn it on by itself." : {
 
@@ -4899,6 +4968,9 @@
     "Not started once made" : {
 
     },
+    "Not used yet" : {
+
+    },
     "Not yet" : {
 
     },
@@ -4942,6 +5014,9 @@
 
     },
     "Num Lock" : {
+
+    },
+    "Number" : {
 
     },
     "OK" : {
@@ -5376,6 +5451,9 @@
     "Once a day: versions, the Mac’s model and memory, and counts of machines, starts and crashes." : {
 
     },
+    "Once allowed, it sees this Mac’s machines, uses them and answers agents’ questions, until you remove it in Settings > Remote." : {
+
+    },
     "Once it runs" : {
 
     },
@@ -5572,6 +5650,9 @@
 
     },
     "Pair a Mac…" : {
+
+    },
+    "Pair an Apple Watch" : {
 
     },
     "Pair the two Macs again in Settings > Remote." : {
@@ -5828,6 +5909,9 @@
     "Put off a roaming store’s recovery key" : {
 
     },
+    "QR code" : {
+
+    },
     "QR code of the link" : {
 
     },
@@ -6018,6 +6102,9 @@
     "Recovery Key" : {
 
     },
+    "Refuse devices that aren’t paired" : {
+
+    },
     "Refused" : {
 
     },
@@ -6082,7 +6169,13 @@
     "Remove a credential" : {
 
     },
+    "Remove a paired device" : {
+
+    },
     "Remove a runner pool" : {
+
+    },
+    "Remove an Apple Watch" : {
 
     },
     "Remove the Authority" : {
@@ -6860,6 +6953,12 @@
     "Show This Session" : {
 
     },
+    "Show a Code Instead" : {
+
+    },
+    "Show a code that pairs an iPhone or iPad with this Mac" : {
+
+    },
     "Show a display of the machine in full screen on each screen, arranged as your Mac’s screens are." : {
 
     },
@@ -7164,6 +7263,9 @@
     "Start pairing" : {
 
     },
+    "Start pairing an iPhone or iPad" : {
+
+    },
     "Start roaming a machine" : {
 
     },
@@ -7286,6 +7388,9 @@
 
     },
     "Stop pairing" : {
+
+    },
+    "Stop pairing an iPhone or iPad" : {
 
     },
     "Stop roaming a machine" : {
@@ -7668,6 +7773,9 @@
     "The cloud client couldn’t be revoked." : {
 
     },
+    "The code works once, until %@." : {
+
+    },
     "The command line can also check a copy of the trail kept elsewhere, such as in Time Machine." : {
 
     },
@@ -7675,6 +7783,9 @@
 
     },
     "The desktop signs in by itself at each start. The password unlocks its screen and answers admin prompts, and OSMates doesn’t keep it." : {
+
+    },
+    "The device couldn’t be removed." : {
 
     },
     "The device key couldn’t be read." : {
@@ -9849,6 +9960,15 @@
     "hypervisor" : {
 
     },
+    "iPad" : {
+
+    },
+    "iPhone" : {
+
+    },
+    "iPhone and iPad" : {
+
+    },
     "image" : {
       "comment" : "A clipboard part inside a list"
     },
@@ -10555,6 +10675,9 @@
           }
         }
       }
+    },
+    "“%@” can use this Mac now." : {
+
     },
     "“%@” can’t be a machine’s name." : {
 

@@ -10,7 +10,7 @@ extension Contract {
         let rows = operations.sorted { $0.id < $1.id }.map { operation in
             let callers = operation.callers.sorted().map { ".\($0)" }.joined(separator: ", ")
             return "        \"\(operation.id)\": .init(risk: .\(operation.risk ?? ""), callers: [\(callers)], "
-                + "isRepeatSafe: \(operation.isRepeatSafe)),"
+                + "isRepeatSafe: \(operation.isRepeatSafe), isAudited: \(operation.isAudited)),"
         }
         return """
             \(Self.head)
