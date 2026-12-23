@@ -109,6 +109,7 @@ struct PairingFailedView: View {
                 addressInstead
             }
         }
+        .pageActions()
         .navigationTitle("Add a Mac")
     }
 

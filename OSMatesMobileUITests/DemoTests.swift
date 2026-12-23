@@ -20,6 +20,8 @@ final class DemoTests: XCTestCase {
     }
 
     @MainActor func testEveryPageOfTheAppPassesTheAccessibilityAudit() throws {
+        // One run names the faults of every page.
+        continueAfterFailure = true
         let scenes = [
             "empty", "demo", "connecting", "stale", "machine", "machineSecure", "machineUnreachable", "machineGone",
             "addMac",

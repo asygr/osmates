@@ -158,6 +158,7 @@ private struct NoMachinesView: View {
                 Button("Try the Demo") { app.startDemo() }
                 ShareLink("Get OSMates for Mac", item: Links.osmates)
             }
+            .pageActions()
         case .localNetworkOff:
             ContentUnavailableView {
                 Label("Local Network Is Off", systemImage: "network.slash")
@@ -170,6 +171,7 @@ private struct NoMachinesView: View {
                 .buttonStyle(.borderedProminent)
                 Button("Try Again") { Task { await app.library.retryAll() } }
             }
+            .pageActions()
         case .unreadable:
             ContentUnavailableView {
                 Label("Can’t Read Your Macs", systemImage: "exclamationmark.triangle")
@@ -178,6 +180,7 @@ private struct NoMachinesView: View {
             } actions: {
                 Button("Try Again") { Task { await app.library.retryAll() } }
             }
+            .pageActions()
         }
     }
 }

@@ -93,6 +93,7 @@ private struct AddMacStartView: View {
                 .buttonStyle(.borderedProminent)
             Button("Enter Address Instead") { model.entries = [.address] }
         }
+        .pageActions()
     }
 }
 
@@ -229,6 +230,7 @@ private struct AddedView: View {
         } actions: {
             Button("Done", action: done).buttonStyle(.borderedProminent)
         }
+        .pageActions()
         .navigationTitle("Add a Mac")
     }
 }

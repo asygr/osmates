@@ -81,6 +81,7 @@ private struct CameraOffView: View {
             .buttonStyle(.borderedProminent)
             Button("Enter Address Instead") { model.entries = [.address] }
         }
+        .pageActions()
     }
 }
 
@@ -95,6 +96,7 @@ private struct CameraMissingView: View {
         } actions: {
             Button("Enter Address Instead") { model.entries = [.address] }.buttonStyle(.borderedProminent)
         }
+        .pageActions()
     }
 }
 
