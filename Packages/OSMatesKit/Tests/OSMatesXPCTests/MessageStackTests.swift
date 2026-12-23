@@ -31,7 +31,7 @@ import Testing
         let failures = ServiceErrorSamples.all
         let messages: [any MessageRoundTripTests.Message] =
             try MessageRoundTripTests.messages() + failures.map(DaemonReply.failure) + failures.map(WorkerReply.failure)
-            + [importedMachine()]
+            + [importedMachine(), createdMachine()]
         return try messages.map { try decoding($0) }
     }
 
@@ -48,6 +48,18 @@ import Testing
         return .job(
             JobStatus(
                 id: JobID(), kind: .createMachine, summary: "Import debian", machine: "debian", state: .succeeded,
+                result: .machine(MachineDetails(machine))))
+    }
+
+    static func createdMachine() -> DaemonReply {
+        var machine = MachineConfiguration(
+            name: "linux-test", cpuCount: 2, memorySize: 4 << 30, diskSize: 64 << 30,
+            network: .nat(macAddress: MACAddress.randomLocallyAdministered()), account: GuestAccount(user: "me"))
+        machine.source = ImageSource(image: AgentTemplate.image)
+        return .job(
+            JobStatus(
+                id: JobID(), kind: .createMachine, summary: "Create linux-test", machine: "linux-test",
+                state: .succeeded,
                 result: .machine(MachineDetails(machine))))
     }
 }
