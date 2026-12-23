@@ -1,90 +1,6 @@
 import Foundation
 import OSMatesApplication
 import OSMatesDomain
-import Synchronization
-
-// A read is never cancelled: a cancelled wait would end the stream for good.
-final class StreamReader: @unchecked Sendable {
-    // Read by one task at a time, which every route's sequence of steps keeps to.
-    private var iterator: AsyncStream<Data>.AsyncIterator
-
-    init(_ stream: AsyncStream<Data>) {
-        iterator = stream.makeAsyncIterator()
-    }
-
-    convenience init(_ channel: any DeviceChannel) {
-        self.init(channel.frames)
-    }
-
-    // Nil once the connection ended.
-    func next() async -> Data? {
-        await iterator.next()
-    }
-
-    // The read left waiting ends with the connection, which the caller then closes.
-    func next(within limit: Duration, on clock: any Clock<Duration> = ContinuousClock()) async -> Data? {
-        let reading = Task { await self.next() }
-        let waiting = Task { try? await clock.sleep(for: limit) }
-        let raced = await withTaskCancellationHandler {
-            await race(reading, waiting)
-        } onCancel: {
-            waiting.cancel()
-        }
-        switch raced {
-        case .first(let frame):
-            waiting.cancel()
-            return frame
-        case .second:
-            return nil
-        }
-    }
-}
-
-enum Raced<First: Sendable, Second: Sendable>: Sendable {
-    case first(First)
-    case second(Second)
-}
-
-// Whichever task ends first; neither is cancelled, so the one that loses still gives its value later.
-func race<First: Sendable, Second: Sendable>(_ first: Task<First, Never>, _ second: Task<Second, Never>) async
-    -> Raced<First, Second>
-{
-    await withCheckedContinuation { continuation in
-        let done = RaceDone()
-        Task {
-            let value = await first.value
-            if done.claim() { continuation.resume(returning: .first(value)) }
-        }
-        Task {
-            let value = await second.value
-            if done.claim() { continuation.resume(returning: .second(value)) }
-        }
-    }
-}
-
-private final class RaceDone: Sendable {
-    private let claimed = Mutex(false)
-
-    func claim() -> Bool {
-        claimed.withLock { claimed in
-            defer { claimed = true }
-            return !claimed
-        }
-    }
-}
-
-// Who connected, as TLS proved it, and from where.
-public struct DevicePeerIdentity: Sendable {
-    public var spki: Data
-    public var address: String
-
-    public init(spki: Data, address: String) {
-        self.spki = spki
-        self.address = address
-    }
-
-    public var fingerprint: DeviceFingerprint { DeviceFingerprint(spki: spki) }
-}
 
 // The host's side of the device protocol, without sockets: pairing, events and MCP (ADR-0151 points 4, 6 and 7).
 public struct DeviceHost: Sendable {
@@ -230,7 +146,7 @@ public struct DeviceHost: Sendable {
             case .view: DeviceFrames.encode(DeviceViewControl.refused(refusal))
             }
         await channel.send(frame)
-        await channel.close(refusal)
+        await channel.close(DeviceClose(refusal))
     }
 
     // MARK: - /v1/pair
@@ -239,13 +155,13 @@ public struct DeviceHost: Sendable {
     private func pair(_ channel: any DeviceChannel, reader: StreamReader, peer: DevicePeerIdentity) async {
         guard let first = await reader.next(within: messageWait),
             case .hello(let peerName, let commitment)? = try? DeviceFrames.pairing(first)
-        else { return await channel.close(Self.malformed) }
+        else { return await channel.close(DeviceClose(Self.malformed)) }
         activity()
         let hostNonce = PairingNonce.make()
         await channel.send(DeviceFrames.encode(PairingMessage.nonce(hostNonce, host: name)))
         guard let second = await reader.next(within: messageWait),
             case .reveal(let clientNonce)? = try? DeviceFrames.pairing(second), commitment.opens(with: clientNonce)
-        else { return await channel.close(Self.malformed) }
+        else { return await channel.close(DeviceClose(Self.malformed)) }
         activity()
         let ask = PairingAsk(
             name: peerName, fingerprint: peer.fingerprint,
@@ -279,11 +195,11 @@ public struct DeviceHost: Sendable {
             if kept == false {
                 try? await service.forgetPairedMac(mac.fingerprint)
             }
-            await channel.close(nil)
+            await channel.close(.normal)
         case .refused(let end):
             let refusal = DeviceRefusal(code: ServiceError.EncodedCase.deviceNotAllowed.rawValue, message: end.reason)
             await channel.send(DeviceFrames.encode(PairingMessage.refused(refusal)))
-            await channel.close(refusal)
+            await channel.close(DeviceClose(refusal))
         }
     }
 
@@ -301,7 +217,7 @@ public struct DeviceHost: Sendable {
         let (requests, trust, every, wait, activity) = (requests, trust, machinesEvery, questionsWait, activity)
         // Then `caughtUp`, so the Mac drops an open question this Mac forgot, as after a restart here.
         guard let known = try? await requests.questions(as: device, after: nil, waiting: .zero) else {
-            return await channel.close(trust.device(of: fingerprint) == device ? nil : Self.notPaired)
+            return await channel.close(DeviceClose(trust.device(of: fingerprint) == device ? nil : Self.notPaired))
         }
         let knownUpTo = await Self.send(known, on: channel)
         await channel.send(DeviceFrames.encode(DeviceEvent.caughtUp))
@@ -334,7 +250,7 @@ public struct DeviceHost: Sendable {
                 await withDiscardingTaskGroup { running in
                     while let frame = await reader.next() {
                         guard let request = try? DeviceFrames.eventRequest(frame) else {
-                            await channel.close(Self.malformed)
+                            await channel.close(DeviceClose(Self.malformed))
                             break
                         }
                         activity()
@@ -363,7 +279,7 @@ public struct DeviceHost: Sendable {
             await group.next()
             group.cancelAll()
         }
-        await channel.close(trust.device(of: fingerprint) == device ? nil : Self.notPaired)
+        await channel.close(DeviceClose(trust.device(of: fingerprint) == device ? nil : Self.notPaired))
     }
 
     private static func answer(
@@ -459,22 +375,23 @@ public struct DeviceHost: Sendable {
     {
         guard let first = await reader.next(within: messageWait),
             case .open(let hello)? = try? DeviceFrames.mcpControl(first), let checked = hello.checked
-        else { return await channel.close(Self.malformed) }
+        else { return await channel.close(DeviceClose(Self.malformed)) }
         let attachment: DeviceAttachment
         do {
             attachment = try await sessions.open(checked, device: device, address: address)
         } catch {
             let refusal = Self.refusal(error)
             await channel.send(DeviceFrames.encode(DeviceMCPControl.refused(refusal)))
-            await channel.close(refusal)
+            await channel.close(DeviceClose(refusal))
             return
         }
         await channel.send(DeviceFrames.encode(DeviceMCPControl.opened(session: attachment.session, host: name)))
         await sessions.attach(
-            attachment, peer: DeviceSessionPeer(send: { await channel.send($0) }, end: { await channel.close($0) }))
+            attachment,
+            peer: DeviceSessionPeer(send: { await channel.send($0) }, end: { await channel.close(DeviceClose($0)) }))
         while let frame = await reader.next() {
             guard DeviceFrames.isMCPLine(frame) else {
-                await channel.close(Self.malformed)
+                await channel.close(DeviceClose(Self.malformed))
                 break
             }
             await sessions.receive(frame, on: attachment)
@@ -484,75 +401,5 @@ public struct DeviceHost: Sendable {
         } else {
             await sessions.cut(attachment)
         }
-    }
-}
-
-// One at a time for a machine and kind, 16 in all: the Mac answers every wait of a machine and kind with one answer.
-final class EventRequestsUnderWay: Sendable {
-    enum Work: Hashable, Sendable {
-        case signIn(String)
-        case control(String, PersonControl)
-        case sessionUndo(String)
-        case undo(String, UUID)
-        case power(String, RemoteMachinePower)
-
-        init?(_ request: DeviceEventRequest) {
-            switch request {
-            case .signIn(let machine, _): self = .signIn(machine)
-            case .control(let machine, let change): self = .control(machine, change)
-            case .sessionUndo(let machine): self = .sessionUndo(machine)
-            case .undoAgentSession(let machine, let snapshot): self = .undo(machine, snapshot)
-            case .power(let machine, let action): self = .power(machine, action)
-            case .answer: return nil
-            }
-        }
-
-        fileprivate var slot: Slot {
-            switch self {
-            case .signIn(let machine): Slot(machine: machine, kind: .signIn)
-            case .control(let machine, _): Slot(machine: machine, kind: .control)
-            case .sessionUndo(let machine): Slot(machine: machine, kind: .sessionUndo)
-            case .undo(let machine, _): Slot(machine: machine, kind: .undo)
-            case .power(let machine, _): Slot(machine: machine, kind: .power)
-            }
-        }
-    }
-
-    enum Admission: Hashable, Sendable {
-        case runs
-        case answeredWithTheOneUnderWay
-        case refused(String)
-    }
-
-    fileprivate struct Slot: Hashable {
-        enum Kind: Hashable {
-            case signIn, control, sessionUndo, undo, power
-        }
-
-        var machine: String
-        var kind: Kind
-    }
-
-    static let most = 16
-
-    private let underWay = Mutex<[Slot: Work]>([:])
-
-    func admit(_ work: Work) -> Admission {
-        underWay.withLock { underWay in
-            if let running = underWay[work.slot] {
-                return running == work
-                    ? .answeredWithTheOneUnderWay
-                    : .refused("another request of this kind for this machine is still under way")
-            }
-            guard underWay.count < Self.most else {
-                return .refused("\(Self.most) requests are already under way")
-            }
-            underWay[work.slot] = work
-            return .runs
-        }
-    }
-
-    func end(_ work: Work) {
-        underWay.withLock { _ = $0.removeValue(forKey: work.slot) }
     }
 }

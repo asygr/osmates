@@ -499,5 +499,7 @@ The Human Interface Guidelines ask for:
   glass draw, and a pull request that changes what a person sees carries before and after captures of the whole window.
 - Point 10 is rewritten in place by [ADR-0258](0258-new-machine-asks-only-what-a-system-needs.md) on 2026-12-17: one
   sheet with the systems' list and the chosen one's questions, in place of two steps.
+- Point 2 is amended by [ADR-0270](0270-standard-checks-in-place-of-home-made-ones.md) on 2026-12-23: `make lint`
+  checks the catalogs' keys alone. The test on macOS' download size in the help and the tools goes.
 - Point 6 is amended by [ADR-0271](0271-a-persons-shut-down-only-asks.md) on 2026-12-24: the library's Shut Down only
   asks the guest.

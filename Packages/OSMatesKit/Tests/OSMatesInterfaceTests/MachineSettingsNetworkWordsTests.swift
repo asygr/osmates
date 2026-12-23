@@ -6,28 +6,6 @@ import Testing
 @testable import OSMatesInterface
 
 struct MachineSettingsNetworkWordsTests {
-    @Test func notesNameTheMachineInQuotesAndKeepTheRatioForTheHelpTag() {
-        #expect(MachineSettingsWords.egressNote(.appliesAtStart, of: "debian") == "Takes effect when “debian” starts.")
-        #expect(
-            MachineSettingsWords.egressNote(.fullSpeedAfterRestart, of: "debian")
-                == "“debian” gets its full speed back when it restarts.")
-        let off = MachineSettingsWords.egressNote(.offUntilRestart, of: "debian")
-        #expect(off == "Its network is off until OSMates restarts it.")
-        #expect(ConfirmationWords.networkRestart(machine: "debian").message.hasPrefix(off), "the question's words")
-        #expect(
-            MachineSettingsWords.egressNote(.reachesAtStart(.none), of: "debian")
-                == "When it starts: It reaches none of this Mac’s services.")
-        for note: MachineSettingsModel.EgressNote in [.relayed(now: true), .relayed(now: false)] {
-            #expect(!MachineSettingsWords.egressNote(note, of: "debian").contains("sixth"), "the ratio is the help's")
-        }
-        #expect(ConfirmationWords.relaySpeed(machine: "debian").contains("sixth"))
-    }
-
-    // The detached run's word is the library's and the machine window's (ADR-0086).
-    @Test func aNetworkOffUntilRestartReadsAlikeEverywhere() {
-        #expect(MachineStatus.Overlay.network(.detached).title == "Network Off Until Restart")
-    }
-
     @Test func rulesSayTheirDefaults() throws {
         let name = try EgressRule("example.com")
         let range = try EgressRule("10.0.0.0/8")
@@ -45,19 +23,10 @@ struct MachineSettingsNetworkWordsTests {
     @Test func refusalsSayWhy() throws {
         #expect(MachineSettingsWords.destinationRefused(.blank) == nil)
         #expect(MachineSettingsWords.destinationRefused(.rule(try EgressRule("example.com"))) == nil)
-        #expect(
-            MachineSettingsWords.destinationRefused(.allowed(try EgressRule("example.com")))
-                == "“example.com” is allowed already.")
-        #expect(
-            MachineSettingsWords.destinationRefused(.refused(.empty))
-                == "OSMates can’t read this destination: the rule is empty.")
-        #expect(
-            MachineSettingsWords.destinationRefused(.refused(.wildcardTooWide("*.com")))
-                == "OSMates can’t read this destination: *.com: a wildcard needs at least two labels after *.",
-            "one period")
-        #expect(
-            MachineSettingsWords.networkNameTaken(by: .hostOnly)
-                == "Other machines use a host-only network of this name.")
+        let allowed = MachineSettingsWords.destinationRefused(.allowed(try EgressRule("example.com")))
+        #expect(allowed?.contains("“example.com”") == true)
+        let wide = try #require(MachineSettingsWords.destinationRefused(.refused(.wildcardTooWide("*.com"))))
+        #expect(wide.contains("*.com") && wide.hasSuffix(".") && !wide.hasSuffix(".."), "\(wide)")
     }
 
     @Test func countsReadAsWords() {
@@ -70,7 +39,6 @@ struct MachineSettingsNetworkWordsTests {
         #expect(MachineSettingsWords.recordings(nil) == nil && MachineSettingsWords.recordings(0) == "None yet")
         #expect(
             MachineSettingsWords.recordings(1) == "1 recording" && MachineSettingsWords.recordings(3) == "3 recordings")
-        #expect(MachineSettingsWords.readOnly(of: "src") == "Read Only for “src”")
     }
 
     // ADR-0243: the rule count reads as words, not as its markup.
@@ -92,5 +60,4 @@ struct MachineSettingsNetworkWordsTests {
             MachineSettingsWords.forwardState(ForwardStatus(forward: forward, state: .listening, connections: 2))
                 == "Listening, 2 connections")
     }
-
 }

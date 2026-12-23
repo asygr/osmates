@@ -150,3 +150,5 @@ alone, uses free options only, and applies to no programme.
 - Adds the step `agent-file` after `agent` to point 1 of [ADR-0055](0055-windows-suite-on-a-base-install.md), 60 steps in all.
 - Points 4 and 5 are amended by [ADR-0092](0092-publishing-docs-with-each-release.md): the guide is `docs/guide/windows-guest-agent.md`, and the notes link it from the known
   issue about the unsigned agent.
+- Point 4 is superseded by [ADR-0270](0270-standard-checks-in-place-of-home-made-ones.md) on 2026-12-23: the notes
+  link the known issues page, which links the Windows agent's, now `https://osmates.com/docs/guest-agent`.

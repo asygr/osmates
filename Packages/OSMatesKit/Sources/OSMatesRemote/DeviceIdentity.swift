@@ -1,4 +1,6 @@
 import Foundation
+import NIOCore
+import NIOTransportServices
 import Network
 import OSMatesDomain
 import Security
@@ -17,6 +19,19 @@ public struct DeviceIdentity: @unchecked Sendable {
         self.spki = spki
         fingerprint = DeviceFingerprint(spki: spki)
     }
+}
+
+// Who connected, as TLS proved it, and from where.
+public struct DevicePeerIdentity: Sendable {
+    public var spki: Data
+    public var address: String
+
+    public init(spki: Data, address: String) {
+        self.spki = spki
+        self.address = address
+    }
+
+    public var fingerprint: DeviceFingerprint { DeviceFingerprint(spki: spki) }
 }
 
 // Why the device key doesn't serve now.
@@ -68,7 +83,8 @@ public final class DeviceKeychain: Sendable {
 }
 
 public enum KeychainIdentities {
-    public static let label = DeviceProtocol.subject
+    // The certificate's subject, which names nothing of the person's.
+    public static let label = "OSMates device"
     static let tag = Data("com.osmates.OSMates.device".utf8)
 
     public enum Failure: Error, CustomStringConvertible {
@@ -364,6 +380,16 @@ enum DeviceTLS {
         return options
     }
 
+    // The key of the certificate the handshake checked.
+    static func peerKey(of channel: any Channel) -> Data? {
+        guard
+            let metadata = try? channel.syncOptions?.getOption(NIOTSChannelOptions.metadata(NWProtocolTLS.definition))
+                as? NWProtocolTLS.Metadata,
+            let leaf = DeviceKey.leaf(of: metadata.securityProtocolMetadata)
+        else { return nil }
+        return DeviceKey.spki(of: leaf)
+    }
+
     // Without a pin, as for a pairing, any self-signed device certificate, which `seen` records for the code.
     static func client(
         _ identity: DeviceIdentity, pin: DeviceFingerprint?, seen: @escaping @Sendable (Data) -> Void
@@ -380,9 +406,8 @@ enum DeviceTLS {
                 guard let leaf = DeviceKey.leaf(of: peerTrust), let spki = DeviceKey.spki(of: leaf),
                     DeviceKey.isSelfSigned(leaf)
                 else { return complete(false) }
-                if let pin, DeviceFingerprint(spki: spki) != pin { return complete(false) }
                 seen(spki)
-                complete(true)
+                complete(pin.map { DeviceFingerprint(spki: spki) == $0 } ?? true)
             }, queue)
         return options
     }

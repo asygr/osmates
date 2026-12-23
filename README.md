@@ -118,6 +118,10 @@ Report a bug or ask for a feature in [issues](https://github.com/osmates/osmates
 Read [Contributing](CONTRIBUTING.md) before you open a pull request, and sign off each commit with `git commit -s`.
 Report a vulnerability privately, as [SECURITY.md](SECURITY.md) explains.
 
+## Star history
+
+<a href="https://star-history.com/#osmates/osmates&amp;Date"><picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=osmates/osmates&amp;type=Date&amp;theme=dark"><img src="https://api.star-history.com/svg?repos=osmates/osmates&amp;type=Date" width="600" alt="Line chart of this repository's GitHub stars over time."></picture></a>
+
 ## License
 
 The code is under the [MIT License](LICENSE). TablePro, the copyright holder, is the name OSMates' maker publishes apps

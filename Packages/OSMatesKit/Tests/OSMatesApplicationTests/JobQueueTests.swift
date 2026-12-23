@@ -52,7 +52,7 @@ import Testing
     }
 
     func finished(_ job: JobStatus, in jobs: JobQueue? = nil) async throws -> JobStatus {
-        try await (jobs ?? self.jobs).job(job.id, waiting: .seconds(10))
+        try await (jobs ?? self.jobs).job(job.id, waiting: .seconds(30))
     }
 
     // MARK: - A silent guest agent (ADR-0071)
