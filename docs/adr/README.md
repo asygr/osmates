@@ -271,3 +271,4 @@ and 0137 to 0140 were never used.
 | 0261 | [A change to another project's code is a commit on OSMates' fork of it, stays in the fork, and the build takes that commit](0261-fork-changes-stay-in-forks.md) | accepted |
 | 0262 | [The remote API is one OpenAPI document, with its Swift code in the repository, for every device](0262-one-remote-api-from-an-openapi-document.md) | proposed |
 | 0263 | [The remote API's server is Hummingbird's HTTP on Network.framework, behind OSMates' own accept](0263-the-remote-apis-server.md) | proposed |
+| 0270 | [Checks hold what breaks a user or a release, with standard tools where one exists](0270-standard-checks-in-place-of-home-made-ones.md) | accepted |

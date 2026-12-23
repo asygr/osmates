@@ -6,15 +6,14 @@ Choose the unit, UI or fuzz checks for a change. Run `make check` before opening
 
 | Command | What it runs |
 |---|---|
-| `make check` | Lint and every test goal but `test-timing`, `test-fuzz-corpus` and `test-roaming-model`, before a push or pull request. |
+| `make check` | Lint and every test goal but `test-fuzz-corpus` and `test-roaming-model`, before a push or pull request. |
 | `make test` | Every `test-` goal below, one after another; a goal that fails doesn't stop the next, and `make test` fails at the end. |
 | `make test-swift` | The package's unit tests. |
 | `make test-repository` | `RepositoryChecks`, the checks of the repository's scripts, docs, release files and module imports. |
-| `make test-timing` | The timing tests, alone. |
 | `make test-fuzz-corpus` | Each fuzz target's committed corpus and seeded mutations. |
 | `make test-roaming-model` | Random runs of a roaming store's Macs, one for each seed of `ROAMING_SEEDS` (`1-200`). |
 | `make test-agent` | The guest agent's Rust tests and the tests of its capture package and of `scripts/test/metal-probe`. |
-| `make test-scripts` | The release, appcast, cask, announcement, interface check, benchmark and API baseline scripts' checks. |
+| `make test-scripts` | The release, appcast, cask, announcement, String Catalog, benchmark and API baseline scripts' checks. |
 | `make test-sdk` | The SDKs' and integrations' suites. |
 | `make test-remote-api` | The remote API's document, generated code, packages and break check. |
 | `make build-tests` | Compile unit and UI test plans without running them. |
@@ -37,7 +36,7 @@ For other targets, see [Building](building.md#make-targets) or run `make help`.
 
 ## Unit tests
 
-`make test-build` builds the package's tests once with `swift build --build-tests`, and five goals run on that build,
+`make test-build` builds the package's tests once with `swift build --build-tests`, and four goals run on that build,
 each in `swift test` runs of its own:
 
 1. `make test-swift`: the unit tests, without the fuzz suites, `RepositoryChecks`, `OSMatesApplicationTests`,
@@ -48,19 +47,8 @@ each in `swift test` runs of its own:
 2. `make test-repository`: `RepositoryChecks`, which tests no module of its own. It checks the scripts, the docs, the
    release files and what each module imports, such as `ReferenceTests`, `ReleaseNotesTests`, `ThreatModelTests` and
    `SharedModuleImportsTests`, so a change to a script or a doc is checked with this goal alone.
-3. `make test-timing`: the timing tests alone, so that no other suite's work counts in their figures (`OSMATES_TIMING`
-   and `OSMATES_ACTIVITY_TIMING` turn them on). CI runs them in the Timing job, on a runner of their own
-   ([CI checks](#ci-checks)):
-   - `ActivityTableTimingTests`. Besides the table's steps, it opens Activity over 1,500 deleted clones, pages to the
-     100,000-record cap with a filter that keeps nothing, and answers `auditMachines` over more than 100 files. Each
-     test writes its figures, with the main thread's frames at each wait past 100 ms, to
-     `.build/test-results/activity-timing.txt` or a file beside it, which the Timing job prints with Swift names
-     demangled, and uploads with the runs' events when it fails.
-   - `HostFilesFromGuestTests.marksFiveThousandFiles`, which copies 5,000 files from a guest's archive and prints how
-     long marking them took, the figure ADR-0129 records. It adds 5,000 rows to your quarantine database. The unit run
-     marks a tree of 50 files instead.
-4. `make test-fuzz-corpus`: the fuzz targets' committed corpus and seeded mutations ([Swift targets](#swift-targets)).
-5. `make test-roaming-model`: `RoamingModelTests` over the seeds of `ROAMING_SEEDS` (`1-200`), one at a time, instead of
+3. `make test-fuzz-corpus`: the fuzz targets' committed corpus and seeded mutations ([Swift targets](#swift-targets)).
+4. `make test-roaming-model`: `RoamingModelTests` over the seeds of `ROAMING_SEEDS` (`1-200`), one at a time, instead of
    the ones `make test-swift` runs (`OSMATES_ROAMING_SEEDS` sets them). Each seed is a random run of three Macs over two
    machines, with someone who plants or deletes the store's objects. After every step it checks who holds each
    checkpoint's key, and that only a forced move gave the machine older disks; at the end, that every machine goes on
@@ -77,7 +65,7 @@ without a Metal device.
 - `scripts/test/test-cask.sh`
 - `scripts/test/test-release.sh`
 - `scripts/test/test-announce.sh`
-- `scripts/test/test-check-interface.sh`
+- `scripts/test/test-check-catalogs.sh`
 - `scripts/test/test-benchmark.sh`
 - `scripts/test/test-api-baseline.sh`
 
@@ -105,8 +93,8 @@ A `test-scripts` or `test-sdk` check that fails doesn't stop the others; the goa
 ### Deadlines and hung tests
 
 Each `swift test` runs under `scripts/test/with-deadline.sh` with a deadline: 15 minutes for the unit tests, 8 for
-`OSMatesApplicationTests` and `OSMatesHypervisorTests`, 5 for `OSMatesRoamingTests`, 5 for the repository checks, 10 for
-the timing tests, 20 for the fuzz corpus, 12 for the roaming model, and 15 each for the capture and Metal packages and
+`OSMatesApplicationTests` and `OSMatesHypervisorTests`, 5 for `OSMatesRoamingTests`, 5 for the repository checks, 20 for
+the fuzz corpus, 12 for the roaming model, and 15 each for the capture and Metal packages and
 the two of the remote API, whose builds count in theirs. The three runs of `make test-swift` fit CI's 30 minutes for the
 step together, and the roaming model its 15. Past its deadline the script samples every test process of the run with
 `/usr/bin/sample`, prints the samples and keeps them in `.build/test-results`, ends the run and exits 124. For a run
@@ -358,9 +346,8 @@ menu, the status item's menu and a window's menus share titles. `UITestSupport.a
 that window, its sheets and what no window holds; a window behind it is audited by its own test in front.
 `AgentActivityUITests` measures the Activity table over a Debug fixture trail of 10,000 calls in a folder of its own
 (`-TestActivityTrail`), never your trail, and times each change by the app's own journal (`-TestActivityJournal`), from
-the click or key to the table laid out and drawn with it, with the main thread answering within 250 ms; `make test` runs
-the same steps over the model and the AppKit table in `ActivityTableTimingTests`, alone after the other unit tests,
-whose main thread work would count as its own. `LibraryUITests` audits the empty library with `-TestEmptyLibrary`, which
+the click or key to the table laid out and drawn with it, with the main thread answering within 250 ms; `ActivityModelTests` loads,
+filters and sorts 10,000 rows in the unit tests, within seconds. `LibraryUITests` audits the empty library with `-TestEmptyLibrary`, which
 lists none of your machines. A machine window test writes the worker's toolbar configurations back in `tearDown`, once
 the worker ended. A drag into the app fails at once when no view of it took the file, which a Debug app logs
 (`-TestDropLog`).
@@ -638,7 +625,7 @@ Actions tab. Its jobs read the repository and nothing else, and use no secrets
 maintainer to approve each run.
 
 SDKs, Schemas, Docs links, Sign-off and Changes start at once. Lint, Frameworks, Agent and scripts, Remote API and Agent
-on Linux start after Changes, the four jobs that link the frameworks after Frameworks, and macOS 26 after Unit tests and
+on Linux start after Changes, the three jobs that link the frameworks after Frameworks, and macOS 26 after Unit tests and
 App, so a run takes about as long as its longest chain. A pull request whose files are all in `sdk/` and `integrations/`
 skips every job after Changes, and SDKs, Schemas, Docs links and Sign-off check it on Ubuntu. The macOS jobs run on the
 `xcode-27` runner, and macOS 26 on `macos-26`:
@@ -646,10 +633,9 @@ skips every job after Changes, and SDKs, Schemas, Docs links and Sign-off check 
 | Job | What it checks |
 | --- | --- |
 | Changes | Whether a pull request changes a file outside `sdk/` and `integrations/`, from the diff of its merge commit against the base, where a moved file counts at both paths; a push or a run by hand counts as one that does. |
-| Frameworks | That GitHub's cache holds libtpms, the GPU renderer and DXMT for their scripts and manifests; one it lacks is built and saved as soon as it is built, the renderer after ANGLE. Unit tests, Timing, Integration build and App start after it. |
+| Frameworks | That GitHub's cache holds libtpms, the GPU renderer and DXMT for their scripts and manifests; one it lacks is built and saved as soon as it is built, the renderer after ANGLE. Unit tests, Integration build and App start after it. |
 | Lint | `make lint`. |
 | Unit tests | `make api-baseline`, then on one build `make test-swift` with `APIBaselineTests`, `make test-repository` with `ReferenceTests`, `make test-fuzz-corpus` and `make test-roaming-model`, each step also after another failed. Before them it packs the bundles macOS 26 runs, with this Xcode's Swift Testing. |
-| Timing | `make test-timing` on a build of its own, with the bounds a Mac has, then its figures in the log. Not a required check. |
 | macOS 26 | The host-side suites `scripts/test/previous-macos.sh` lists, from the Unit tests build, on macOS 26.7.2: disk images through `diskutil` and `hdiutil`, ISO, UDF and WIM files, the import readers, seed images and the private mount folder. Then App's Debug build opens to its library window ([ADR-0247](../adr/0247-host-tests-on-macos-26-in-ci.md)). |
 | Agent and scripts | `make test-agent` and `make test-scripts`, without the package's build. |
 | Remote API | `make test-remote-api`, an unsigned `make build-remote-api` for iOS and watchOS, and `make check-remote-api` against the last release that has the document. |
@@ -662,12 +648,11 @@ skips every job after Changes, and SDKs, Schemas, Docs links and Sign-off check 
 | Sign-off | Pull requests only: every commit that isn't a merge has a `Signed-off-by:` line with its author's name and email. |
 | brew style, audit and livecheck | `make cask-check`, when the cask's files change. |
 
-Every job and step has a time limit: 60 minutes for the Unit tests, Timing and Integration build jobs, 30 or less for
+Every job and step has a time limit: 60 minutes for the Unit tests and Integration build jobs, 30 or less for
 macOS 26 and each test step, 120 for App and 240 for Frameworks, which builds ANGLE when the renderer's cache is gone.
 The jobs that link the frameworks restore them with `.github/actions/frameworks` and touch them, so make keeps them. A
-failed Unit tests job uploads `.build/test-results` as the `test-results` artifact, a failed Timing job as
-`timing-test-results`, a failed macOS 26 job as `previous-macos-test-results`, a failed Agent and scripts job as
-`agent-test-results`, and a failed Remote API job as `remote-api-test-results`
+failed Unit tests job uploads `.build/test-results` as the `test-results` artifact, a failed macOS 26 job as
+`previous-macos-test-results`, a failed Agent and scripts job as `agent-test-results`, and a failed Remote API job as `remote-api-test-results`
 ([Deadlines and hung tests](#deadlines-and-hung-tests)).
 
 No Xcode on the `macos-26` image has the macOS 27 SDK, so the macOS 26 job builds nothing. The Unit tests job uploads
@@ -677,21 +662,14 @@ runner's `swiftpm-testing-helper` in a checkout at the same path, so `#filePath`
 a macOS tool or file system behaves belongs in one of its suites. A hosted runner starts no virtual machine, so the
 guest suites stay on the Mac.
 
-The timing tests bound how long the main thread is held, and a hosted runner's speed varies from run to run: the same
-build's steps read several times what they read on a Mac, more on a busy run than a quiet one. So they run in the Timing
-job, apart from the unit tests, and a pull request can merge with it red. The bounds are the same there as in
-`make test` on a Mac, where they still gate, and the job's log shows each step's figures
-([ADR-0107](../adr/0107-agent-window-and-machine-access-settings.md) point 7).
-
 The Unit tests job restores `Packages/OSMatesKit/.build` from GitHub's cache, keyed by the Swift toolchain and
-`Package.resolved`, and saves it after a build when the cache lacks the key; the Timing job restores it too. A checkout
-gives every source a new modification time, so the package's own modules build again; the cache keeps the
-dependencies' checkouts and builds.
+`Package.resolved`, and saves it after a build when the cache lacks the key. A checkout gives every source a new
+modification time, so the package's own modules build again; the cache keeps the dependencies' checkouts and builds.
 
-`make lint` checks the schemas with `scripts/check/check-schemas.sh`, which installs the `jsonschema` that
-`scripts/check/jsonschema-requirements.txt` pins into `.build/schemas`, and the links with
-`scripts/check/check-links.sh`, which runs lychee offline and skips without it. The Schemas and Docs links jobs run the
-same checks on Linux. osmates/docs checks the user guide against `docs/reference` ([Write and update docs](docs.md)).
+`make lint` checks the shell scripts with `scripts/check/check-shell.sh`, which skips without ShellCheck, the schemas with
+`scripts/check/check-schemas.sh`, which installs the `jsonschema` that `scripts/check/jsonschema-requirements.txt` pins
+into `.build/schemas`, and the links with `scripts/check/check-links.sh`, which runs lychee offline and skips without it. The Schemas and Docs links jobs run the
+same checks on Linux.
 
 Every action CI uses is pinned to a commit, with its version in a comment beside it.
 `.github/dependabot.yml` proposes the next version each week, and the Swift packages', the guest agent's crates' and the

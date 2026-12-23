@@ -39,7 +39,7 @@ What a new device can be on each engine:
 The candidates were virtio-media, virtio-video, Vulkan Video through Venus, virglrenderer's video path and software
 decode in the guest; point 1 and the alternatives give where each stands.
 
-Measured with `scripts/probes/video-decode` on an M4 Pro, 60 fps clips: VideoToolbox's hardware decoders took 4 to 7%
+Measured with [`video-decode`](https://github.com/osmates/osmates/tree/d01cf296b615f284016b3e69eb3ae3854255e2bd/scripts/probes/video-decode) on an M4 Pro, 60 fps clips: VideoToolbox's hardware decoders took 4 to 7%
 of a core for H.264, HEVC and AV1 at 1080p and 2160p, each frame copied out; ffmpeg's software decode took a fifth to
 a third of a core at 1080p and two thirds of a core to more than one at 2160p.
 
@@ -63,7 +63,7 @@ a third of a core at 1080p and two thirds of a core to more than one at 2160p.
    (Debian, Ubuntu, Fedora or Omarchy), or when a browser on Linux decodes through V4L2's stateful interface by
    default; or when accelerating FFmpeg, GStreamer and mpv before that is worth an out-of-tree module.
 4. **The guest's cost.** A guest run measures software decode in an Ubuntu 26.04 guest with
-   `scripts/probes/video-decode/software-decode.sh`. If the guest cannot play the 1080p clips at 60 fps with its 4
+   [`software-decode.sh`](https://github.com/osmates/osmates/blob/d01cf296b615f284016b3e69eb3ae3854255e2bd/scripts/probes/video-decode/software-decode.sh). If the guest cannot play the 1080p clips at 60 fps with its 4
    processors, this decision is reviewed; if it cannot play the 2160p ones, the known issues page says so.
 
 ## Consequences

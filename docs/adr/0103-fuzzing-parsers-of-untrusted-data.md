@@ -384,3 +384,5 @@ Tools on this platform:
   app's icon in place of the spike's window list, with the seeds `desktop`, `desktop-inverted` and `desktop-locked`.
 - Point 7 is amended by [ADR-0263](0263-the-remote-apis-server.md) on 2026-12-23: `OSMatesRemoteTests` has `remote-api-http`, what a device's
   key sends the remote API after TLS, through the listener's own pipeline.
+- Point 2 is amended by [ADR-0270](0270-standard-checks-in-place-of-home-made-ones.md) on 2026-12-23:
+  `ThreatModelTests` checks the fuzz coverage alone, not the headings.

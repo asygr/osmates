@@ -292,3 +292,5 @@ date: 2026-11-02
   prints the same.
 - Point 11 is amended in place by [ADR-0241](0241-mcp-serves-the-agent-skill.md) on 2026-12-08: `osmates mcp` serves
   the same `SKILL.md` through the MCP skills extension, and its front matter is one `key: <JSON value>` a line.
+- Point 11 is amended by [ADR-0270](0270-standard-checks-in-place-of-home-made-ones.md) on 2026-12-23: the skill has
+  no byte budget, and no test holds its wording.
