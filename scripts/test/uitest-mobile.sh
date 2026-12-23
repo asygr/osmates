@@ -31,6 +31,8 @@ for family in iPhone iPad; do
         continue
     }
     device="$(xcrun simctl create "OSMates UI tests" "$type" "$runtime")"
+    # A new simulator's first start takes minutes on CI, longer than a test's wait for the app.
+    xcrun simctl bootstatus "$device" -b
     rm -rf "$RESULTS/mobile-$family.xcresult"
     xcodebuild -project "$ROOT/OSMates.xcodeproj" -scheme OSMatesMobile -derivedDataPath "$ROOT/.build/mobile" \
         -onlyUsePackageVersionsFromResolvedFile -destination "platform=iOS Simulator,id=$device" \
