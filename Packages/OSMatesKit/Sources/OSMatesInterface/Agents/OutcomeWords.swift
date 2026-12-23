@@ -6,7 +6,9 @@ import OSMatesPresentation
 extension ActivityRow.Outcome {
     public var title: String {
         switch self {
-        case .ok: String(localized: "OK", bundle: .module)
+        case .ok:
+            String(
+                localized: "outcome.ok", defaultValue: "OK", bundle: .module, comment: "What was asked for was done")
         case .refused: String(localized: "Refused", bundle: .module)
         case .asked: String(localized: "Asked", bundle: .module)
         case .failed: String(localized: "Failed", bundle: .module)

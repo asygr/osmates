@@ -18,9 +18,15 @@ public enum CreationWords {
         let step = step(progress.phase, system: system)
         var parts: [String]
         if let completed = progress.completed, let amount = amount(progress.phase, completed, progress.total, locale) {
-            parts = [progress.phase == .downloading ? "\(step) \(amount)" : "\(step), \(amount)"]
+            parts =
+                progress.phase == .downloading
+                ? [
+                    String(
+                        localized: "Downloading \(amount)", bundle: .module,
+                        comment: "How much came, as Downloading 210 MB of 634 MB")
+                ] : [step, amount]
         } else if let fraction = progress.fraction {
-            parts = ["\(step), \(Formats.percent(fraction, locale: locale))"]
+            parts = [step, Formats.percent(fraction, locale: locale)]
         } else {
             parts = [step]
         }

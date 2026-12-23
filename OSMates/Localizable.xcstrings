@@ -2,7 +2,8 @@
   "sourceLanguage" : "en",
   "strings" : {
     "%@" : {
-      "comment" : "Words OSMates already wrote"
+      "comment" : "Words OSMates already wrote",
+      "shouldTranslate" : false
     },
     "%@ asks for permission" : {
 
@@ -81,7 +82,26 @@
 
     },
     "%lld machines" : {
-
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld machine"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld machines"
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "1 update" : {
 
@@ -90,10 +110,10 @@
 
     },
     "Acknowledgments" : {
-
+      "comment" : "A menu bar item's or a button's command"
     },
     "Agent" : {
-
+      "comment" : "The window of an AI agent's conversations"
     },
     "Agent Question" : {
 
@@ -105,19 +125,19 @@
 
     },
     "Back" : {
-
+      "comment" : "A menu bar item's or a button's command"
     },
     "Cancel" : {
-
+      "comment" : "A button"
     },
     "Change" : {
-
+      "comment" : "The second half of a disc button's title when a disc is in: puts another in"
     },
     "Check for Updates…" : {
 
     },
     "Choose" : {
-
+      "comment" : "A button that opens a file panel to choose a file or a folder"
     },
     "Choose an ISO or CDR image for the DVD drive of “%@”." : {
 
@@ -125,7 +145,7 @@
     "Choose an ISO or IPSW file, a disk image, or another app’s machine." : {
 
     },
-    "Choose the machine's folder, or one of its disk files." : {
+    "Choose the machine’s folder, or one of its disk files." : {
 
     },
     "Choose the program that runs OSMates’ MCP server." : {
@@ -144,16 +164,16 @@
 
     },
     "Export" : {
-
+      "comment" : "A button"
     },
     "Export Disk" : {
 
     },
     "Failed" : {
-
+      "comment" : "A machine's state, in Shortcuts: it stopped with an error"
     },
     "Find" : {
-
+      "comment" : "A menu bar item's or a button's command"
     },
     "Finds machines of your OSMates library by name, system or state." : {
 
@@ -164,14 +184,17 @@
     "Finish updating OSMates" : {
 
     },
+    "Force ${machine} to stop" : {
+
+    },
     "Force Stop Machine" : {
 
     },
     "Forward" : {
-
+      "comment" : "A menu bar item's or a button's command"
     },
     "FreeBSD" : {
-
+      "comment" : "A system's name: stays as it is"
     },
     "Hide Sidebar" : {
 
@@ -180,7 +203,7 @@
 
     },
     "Insert" : {
-
+      "comment" : "A disc button's title when no disc is in: puts one in"
     },
     "It Runs" : {
 
@@ -198,10 +221,10 @@
 
     },
     "Library" : {
-
+      "comment" : "The window that lists the machines"
     },
     "Linux" : {
-
+      "comment" : "A system's name: stays as it is"
     },
     "Loading Snapshots" : {
 
@@ -210,7 +233,7 @@
 
     },
     "Machine" : {
-
+      "comment" : "The menu bar's menu for the selected machine"
     },
     "Machine Settings" : {
 
@@ -222,19 +245,16 @@
 
     },
     "Name" : {
-
+      "comment" : "The name of a machine or a snapshot, as a field in Shortcuts"
     },
     "No cloud client is waiting" : {
 
     },
-    "Off" : {
-
-    },
     "OK" : {
-
+      "comment" : "A button"
     },
     "OSMates" : {
-
+      "comment" : "The app's name: stays as it is"
     },
     "OSMates Help" : {
 
@@ -242,20 +262,23 @@
     "OSMates couldn’t read this Mac’s edition, which decides the updates it gets. Settings > Account says why." : {
 
     },
+    "Off" : {
+      "comment" : "A machine's state, in Shortcuts: it is shut down"
+    },
     "Offline" : {
-
+      "comment" : "A machine's state, in Shortcuts: the Mac it is on does not answer"
     },
     "Open" : {
-
+      "comment" : "A menu bar item's or a button's command"
     },
     "Open Window" : {
 
     },
     "Paused" : {
-
+      "comment" : "A machine's state, in Shortcuts"
     },
     "Readiness" : {
-
+      "comment" : "A choice in Shortcuts: how far a machine has started before the shortcut goes on"
     },
     "Reading the library…" : {
 
@@ -267,16 +290,16 @@
 
     },
     "Running" : {
-
+      "comment" : "A machine's state, in Shortcuts"
     },
     "Saves a running machine’s memory and turns it off. Start Machine continues it where it was." : {
 
     },
     "Settings" : {
-
+      "comment" : "The app's Settings window"
     },
     "Settings…" : {
-
+      "comment" : "A menu bar item's or a button's command"
     },
     "Show Sidebar" : {
 
@@ -287,31 +310,43 @@
     "Shut Down Machine" : {
 
     },
+    "Shut down ${machine}" : {
+
+    },
     "Shutting Down" : {
+
+    },
+    "Start ${machine}" : {
 
     },
     "Start Machine" : {
 
     },
     "Starting" : {
-
+      "comment" : "A machine's state, in Shortcuts"
     },
     "Starts a machine of your OSMates library, or continues one where it was suspended." : {
 
     },
     "State" : {
+      "comment" : "A machine's state, as a field in Shortcuts: Running, Paused, Off"
+    },
+    "Suspend ${machine}" : {
 
     },
     "Suspend Machine" : {
 
     },
     "Suspended" : {
-
+      "comment" : "A machine's state, in Shortcuts: its memory is saved"
     },
     "System" : {
-
+      "comment" : "Which system a machine runs, as a field in Shortcuts"
     },
     "Take Snapshot" : {
+
+    },
+    "Take a snapshot of ${machine}" : {
 
     },
     "Takes a snapshot of a machine, with its memory while it has some, as the Snapshots view does." : {
@@ -320,7 +355,7 @@
     "The agent on %@ could not be changed" : {
 
     },
-    "The agent's session on %@ could not be undone" : {
+    "The agent’s session on %@ could not be undone" : {
 
     },
     "The creation of %@ could not resume" : {
@@ -369,10 +404,10 @@
 
     },
     "Windows" : {
-
+      "comment" : "A system's name: stays as it is"
     },
     "macOS" : {
-
+      "comment" : "A system's name: stays as it is"
     },
     "“%@” could not be opened" : {
 

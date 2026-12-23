@@ -208,16 +208,6 @@
     "%@ receives one report a day from this Mac: the app, the Mac, the managed keys in force, how the last daily audit export went, the number of temporary machines and each other machine’s system, version, source and settings. A report never holds a machine’s name, a path or what a guest wrote." : {
 
     },
-    "%@ records could not be written from %@ to %@: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ records could not be written from %2$@ to %3$@: %4$@"
-          }
-        }
-      }
-    },
     "%@ runs OSMates %@ at %@. Turn this on to use this copy." : {
       "localizations" : {
         "en" : {
@@ -264,6 +254,7 @@
       }
     },
     "%@ × %@" : {
+      "comment" : "A display's width and height in pixels",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -279,17 +270,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ × %2$@ at %3$lld%%"
-          }
-        }
-      }
-    },
-    "%@, %@" : {
-      "comment" : "A host and where in a request to it the credential goes\nA machine in Shortcuts: its system and its state, as Windows, Running",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@, %2$@"
           }
         }
       }
@@ -368,12 +348,12 @@
     "%@, copied into the machine, as Apple Virtualization can’t read it on another volume. Ejecting it frees that room." : {
 
     },
-    "%@, digest %@" : {
+    "%@, digest %@." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "%1$@, digest %2$@"
+            "value" : "%1$@, digest %2$@."
           }
         }
       }
@@ -390,12 +370,12 @@
     "%@, on the command line" : {
 
     },
-    "%@, published by %@, digest %@" : {
+    "%@, published by %@, digest %@." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "%1$@, published by %2$@, digest %3$@"
+            "value" : "%1$@, published by %2$@, digest %3$@."
           }
         }
       }
@@ -442,16 +422,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@. %2$@"
-          }
-        }
-      }
-    },
-    "%@: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@: %2$@"
           }
         }
       }
@@ -505,8 +475,30 @@
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld CPUs, %2$@ memory, %3$@ disk"
+            "state" : "translated",
+            "value" : "%#@cpus@, %2$@ memory, %3$@ disk"
+          },
+          "substitutions" : {
+            "cpus" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg CPU"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg CPUs"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -515,8 +507,30 @@
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld CPUs, %2$@ memory, its %3$@ disk"
+            "state" : "translated",
+            "value" : "%#@cpus@, %2$@ memory, its %3$@ disk"
+          },
+          "substitutions" : {
+            "cpus" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg CPU"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg CPUs"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -525,8 +539,30 @@
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld CPUs, %2$@ memory, its disk"
+            "state" : "translated",
+            "value" : "%#@cpus@, %2$@ memory, its disk"
+          },
+          "substitutions" : {
+            "cpus" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg CPU"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg CPUs"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -535,17 +571,77 @@
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld CPUs, %2$@ memory, up to %3$@ of disk"
+            "state" : "translated",
+            "value" : "%#@cpus@, %2$@ memory, up to %3$@ of disk"
+          },
+          "substitutions" : {
+            "cpus" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg CPU"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg CPUs"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
     },
     "%lld Problems Found" : {
-
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Problem Found"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Problems Found"
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "%lld lines of the recording could not be read." : {
-
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld line of the recording could not be read."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld lines of the recording could not be read."
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "%lld machines" : {
       "comment" : "How many machines a paired Mac has",
@@ -590,8 +686,30 @@
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld processors and %2$@"
+            "state" : "translated",
+            "value" : "%#@processors@ and %2$@"
+          },
+          "substitutions" : {
+            "processors" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg processor"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg processors"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -599,15 +717,108 @@
     "%lld questions are waiting…" : {
 
     },
+    "%lld records could not be written from %@ to %@: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@records@ could not be written from %2$@ to %3$@: %4$@"
+          },
+          "substitutions" : {
+            "records" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg record"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg records"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld snapshots" : {
-
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "One snapshot"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld snapshots"
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "%lld steps and %lld files are in %@." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld steps and %2$lld files are in %3$@."
+            "state" : "translated",
+            "value" : "%#@steps@ and %#@files@ are in %3$@."
+          },
+          "substitutions" : {
+            "files" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg file"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg files"
+                    }
+                  }
+                }
+              }
+            },
+            "steps" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg step"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg steps"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -616,14 +827,55 @@
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld steps, %2$@"
+            "state" : "translated",
+            "value" : "%#@steps@, %2$@"
+          },
+          "substitutions" : {
+            "steps" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg step"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg steps"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
     },
     "%lld unchanged lines" : {
-
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld unchanged line"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld unchanged lines"
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "%lld waiting" : {
       "comment" : "Questions of agents that wait for an answer"
@@ -643,12 +895,9 @@
 
     },
     ".osmates" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "1 Hour" : {
-
-    },
-    "1 Problem Found" : {
 
     },
     "24 Hours" : {
@@ -667,7 +916,7 @@
 
     },
     "3D acceleration" : {
-
+      "comment" : "What an engine gives a machine or lacks, after With or Without. Joined with others into a list"
     },
     "3D acceleration is off: this image has no display that draws in 3D." : {
 
@@ -693,7 +942,7 @@
     "A MIME document" : {
 
     },
-    "A URL and a checksum are for a disk image's URL." : {
+    "A URL and a checksum are for a disk image’s URL." : {
 
     },
     "A USB camera in Windows and Linux that shows what the Mac’s camera sees. macOS asks once whether OSMates may use the camera." : {
@@ -814,7 +1063,7 @@
     "A new machine gets EDK2 %@." : {
 
     },
-    "A new machine's disk has at most %@." : {
+    "A new machine’s disk has at most %@." : {
 
     },
     "A new store needs a recovery key. No Mac keeps it: it opens the store’s machines if every Mac is lost." : {
@@ -877,7 +1126,7 @@
     "A small Linux machine agents copy for each task. It shares the Debian download." : {
 
     },
-    "A system UUID is Windows'; this machine keeps its identity or takes a new one." : {
+    "A system UUID is Windows’; this machine keeps its identity or takes a new one." : {
 
     },
     "A template doesn’t start; its clones do." : {
@@ -893,7 +1142,7 @@
 
     },
     "API keys" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "About %@" : {
 
@@ -905,10 +1154,10 @@
 
     },
     "Accessibility" : {
-
+      "comment" : "macOS' permission to control the Mac, by its name in System Settings"
     },
     "Account" : {
-
+      "comment" : "An account in the machine, or the person's TablePro account"
     },
     "Account Settings…" : {
 
@@ -917,7 +1166,7 @@
 
     },
     "Action" : {
-
+      "comment" : "A column's title and a row's label: what was asked for"
     },
     "Activate Without Internet" : {
 
@@ -935,19 +1184,19 @@
 
     },
     "Activity" : {
-
+      "comment" : "What agents and people did with the machines"
     },
     "Activity Can’t Be Read" : {
 
     },
     "Add" : {
-
+      "comment" : "A button"
     },
     "Add %@ to the PATH" : {
 
     },
     "Add Apps to the Applications Folder" : {
-
+      "comment" : "A setting's label: the Mac gets an app for each app of the machine"
     },
     "Add Credential…" : {
 
@@ -1019,7 +1268,7 @@
 
     },
     "Add to the PATH" : {
-
+      "comment" : "A setting's label: a folder joins the PATH, so the Terminal finds the osmates command"
     },
     "Added: %@" : {
 
@@ -1028,16 +1277,16 @@
 
     },
     "Adding…" : {
-
+      "comment" : "A change goes on"
     },
     "Address" : {
-
+      "comment" : "A network address"
     },
     "Addresses" : {
-
+      "comment" : "A machine's IP addresses"
     },
     "Adds" : {
-
+      "comment" : "A heading over the lines a settings file gains"
     },
     "Adds two lines to the end of %@, after copying it to %@. Turn this off to remove exactly those lines." : {
       "localizations" : {
@@ -1050,10 +1299,10 @@
       }
     },
     "Advanced" : {
-
+      "comment" : "A group of settings few people need"
     },
     "After" : {
-
+      "comment" : "A choice: ends after a number of days"
     },
     "After a restart: %@" : {
 
@@ -1062,10 +1311,10 @@
 
     },
     "Agent" : {
-
+      "comment" : "An AI agent, or what OSMates runs inside the machine for it"
     },
     "Agent Apps" : {
-
+      "comment" : "A settings section's title: AI apps that may use the machines"
     },
     "Agent Sandbox" : {
 
@@ -1077,7 +1326,7 @@
 
     },
     "Agents" : {
-
+      "comment" : "AI agents, as a settings pane's title and a section"
     },
     "Agents can’t read its screen’s elements" : {
 
@@ -1089,7 +1338,7 @@
 
     },
     "All" : {
-
+      "comment" : "Everything, as a filter or a choice"
     },
     "All Displays" : {
       "comment" : "A toolbar item's label: full screen on every screen"
@@ -1104,7 +1353,7 @@
 
     },
     "Allow" : {
-
+      "comment" : "A button that gives a permission"
     },
     "Allow %@ on %@…" : {
       "localizations" : {
@@ -1159,12 +1408,12 @@
         }
       }
     },
-    "Allow %@ to forward this Mac's ports to “%@”?" : {
+    "Allow %@ to forward this Mac’s ports to “%@”?" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Allow %1$@ to forward this Mac's ports to “%2$@”?"
+            "value" : "Allow %1$@ to forward this Mac’s ports to “%2$@”?"
           }
         }
       }
@@ -1257,10 +1506,10 @@
 
     },
     "Allowed" : {
-
+      "comment" : "A connection was let through, or a permission is on"
     },
     "Allowed Destinations" : {
-
+      "comment" : "A settings section's title: the servers the machine may reach"
     },
     "Allowed Destinations Only" : {
 
@@ -1271,8 +1520,14 @@
     "Allowed by a rule" : {
 
     },
-    "Allow…" : {
+    "Allowed, network access is open" : {
 
+    },
+    "Allowed, the name is answered on the machine’s network" : {
+
+    },
+    "Allow…" : {
+      "comment" : "A button that gives a permission"
     },
     "Also remove this Mac from the account" : {
 
@@ -1284,10 +1539,10 @@
 
     },
     "Alt+Tab" : {
-
+      "comment" : "Keys by their names on a PC keyboard: stay as they are"
     },
     "Always" : {
-
+      "comment" : "How long a permission lasts"
     },
     "Always Allow" : {
 
@@ -1354,7 +1609,7 @@
 
     },
     "Answer…" : {
-
+      "comment" : "A button that opens an agent's question"
     },
     "Any copy from %@" : {
 
@@ -1396,10 +1651,10 @@
 
     },
     "Applying…" : {
-
+      "comment" : "A change goes on"
     },
     "Approve" : {
-
+      "comment" : "A button that lets another Mac use the store"
     },
     "Approve a Mac for a roaming store" : {
 
@@ -1417,16 +1672,16 @@
 
     },
     "Approve…" : {
-
+      "comment" : "A button that lets another Mac use the store"
     },
     "Apps Only" : {
       "comment" : "A toolbar item's label: the guest's apps in Mac windows of their own, without its desktop"
     },
     "Ascending" : {
-
+      "comment" : "A list's order"
     },
     "Ask" : {
-
+      "comment" : "A choice: ask each time"
     },
     "Ask Your Agent" : {
 
@@ -1456,7 +1711,7 @@
 
     },
     "Asked" : {
-
+      "comment" : "The person was asked, and the action waits"
     },
     "Asked For" : {
 
@@ -1486,12 +1741,12 @@
 
     },
     "Attach" : {
-
+      "comment" : "A button that gives a USB device to the machine"
     },
     "Attach a USB device" : {
 
     },
-    "Attach and detach this Mac's USB devices" : {
+    "Attach and detach this Mac’s USB devices" : {
 
     },
     "Attach “%@”" : {
@@ -1515,10 +1770,10 @@
 
     },
     "Authorization" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "Automatic" : {
-
+      "comment" : "OSMates chooses"
     },
     "Automatic Snapshots" : {
 
@@ -1533,19 +1788,19 @@
 
     },
     "Available" : {
-
+      "comment" : "The disk space this Mac has left"
     },
     "Back" : {
-
+      "comment" : "A button that goes to the page before"
     },
     "Back and Forward" : {
 
     },
     "Back up machines with Time Machine" : {
-
+      "comment" : "A setting's label: machines are in the Mac's backups"
     },
     "Background Service" : {
-
+      "comment" : "A settings section's title: the program that keeps machines running without the app"
     },
     "Background Service Didn’t Start" : {
 
@@ -1560,7 +1815,7 @@
 
     },
     "Backups" : {
-
+      "comment" : "Copies by Time Machine and other backup programs"
     },
     "Basic Authentication Password" : {
 
@@ -1595,7 +1850,7 @@
 
     },
     "Before Reverting" : {
-
+      "comment" : "A setting's label: a snapshot is taken before the machine goes back to another"
     },
     "Before the Value" : {
 
@@ -1610,10 +1865,10 @@
 
     },
     "BitLocker" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "Blocked" : {
-
+      "comment" : "A machine reaches no network"
     },
     "Both" : {
       "comment" : "The welcome's goal: a desktop and agents"
@@ -1631,10 +1886,10 @@
 
     },
     "Bucket" : {
-
+      "comment" : "A bucket of an S3 service"
     },
     "Build" : {
-
+      "comment" : "A system's build number"
     },
     "Build %@, Arm64: %@; %@. %@, copied first." : {
       "localizations" : {
@@ -1662,22 +1917,22 @@
 
     },
     "CLI" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "CPU name" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "CPU time this machine takes on the Mac, as Activity Monitor counts it: a whole core is 100 percent." : {
 
     },
     "CPUs" : {
-
+      "comment" : "A machine's processors"
     },
     "CPUs changed from %lld to %lld to fit this Mac and the system." : {
 
     },
     "Call" : {
-
+      "comment" : "A kind of record in the audit trail: an agent called a tool"
     },
     "Calls Itself" : {
 
@@ -1686,13 +1941,13 @@
 
     },
     "Camera" : {
-
+      "comment" : "The camera a machine sees"
     },
     "Can suspend changed" : {
 
     },
     "Cancel" : {
-
+      "comment" : "A button"
     },
     "Cancel Start" : {
 
@@ -1701,15 +1956,18 @@
 
     },
     "Cancelled" : {
-
+      "comment" : "The person or an agent stopped it"
     },
     "Cancelled before the update" : {
 
     },
     "Cancelling" : {
-
+      "comment" : "What runs is being stopped"
     },
     "Can’t Reach %@" : {
+
+    },
+    "Can’t Reach %@." : {
 
     },
     "Can’t Read Reports" : {
@@ -1743,7 +2001,7 @@
 
     },
     "Change" : {
-
+      "comment" : "A button that opens a value to change it"
     },
     "Change %@’s Tools" : {
 
@@ -1812,7 +2070,7 @@
 
     },
     "Changed" : {
-
+      "comment" : "What happened, in the activity"
     },
     "Changed %@. %@" : {
       "localizations" : {
@@ -1837,7 +2095,7 @@
 
     },
     "Change…" : {
-
+      "comment" : "A button that opens a value to change it"
     },
     "Changing where it goes takes its value again." : {
 
@@ -1864,7 +2122,7 @@
 
     },
     "Check for updates automatically" : {
-
+      "comment" : "A setting's label: of OSMates"
     },
     "Check that it is the vendor’s." : {
 
@@ -1915,13 +2173,13 @@
 
     },
     "Checkpoint when the machine shuts down" : {
-
+      "comment" : "A setting's label: a roaming machine then sends its disk to the store"
     },
     "Checkpoints from now on open with the new key alone. The old one opens older checkpoints until the store deletes them." : {
 
     },
     "Checksum" : {
-
+      "comment" : "A row's label: the digest a download has to match"
     },
     "Choose Another System" : {
 
@@ -1965,7 +2223,7 @@
     "Choose a folder for “%@”, or remove it." : {
 
     },
-    "Choose a keyboard layout; add input methods in the machine's System Settings." : {
+    "Choose a keyboard layout; add input methods in the machine’s System Settings." : {
 
     },
     "Choose an empty folder for downloaded images." : {
@@ -1989,7 +2247,7 @@
     "Choose one language." : {
 
     },
-    "Choose one of Apple's keyboard layouts, which a new machine has." : {
+    "Choose one of Apple’s keyboard layouts, which a new machine has." : {
 
     },
     "Choose the File and Resume…" : {
@@ -1998,7 +2256,7 @@
     "Choose the installation file." : {
 
     },
-    "Choose the machine's folder, or one of its disk files." : {
+    "Choose the machine’s folder, or one of its disk files." : {
 
     },
     "Choose the order of the recordings" : {
@@ -2020,7 +2278,7 @@
 
     },
     "Choose…" : {
-
+      "comment" : "A button"
     },
     "Chosen when the machine was created." : {
 
@@ -2032,8 +2290,30 @@
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "Click %1$lld times at %2$@, %3$@"
+            "state" : "translated",
+            "value" : "%#@clicks@ at %2$@, %3$@"
+          },
+          "substitutions" : {
+            "clicks" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Click %arg time"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Click %arg times"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -2064,10 +2344,10 @@
 
     },
     "Clipboard" : {
-
+      "comment" : "The clipboard the Mac and the machine share"
     },
     "Clone" : {
-
+      "comment" : "A command on a machine, and its name in the activity"
     },
     "Clone Anyway" : {
 
@@ -2079,7 +2359,7 @@
 
     },
     "Close" : {
-
+      "comment" : "A button"
     },
     "Closing the lid or a low battery still puts the Mac to sleep." : {
 
@@ -2094,7 +2374,7 @@
 
     },
     "Code" : {
-
+      "comment" : "A code that both Macs show"
     },
     "Codes go to" : {
 
@@ -2109,7 +2389,7 @@
 
     },
     "Command" : {
-
+      "comment" : "A command to run in a terminal"
     },
     "Command Line" : {
 
@@ -2121,7 +2401,7 @@
 
     },
     "Compact" : {
-
+      "comment" : "A command that gives unused disk space back to the Mac"
     },
     "Compact Disk…" : {
 
@@ -2139,7 +2419,7 @@
 
     },
     "Connect" : {
-
+      "comment" : "A button that connects, and a section's title over the ways to reach a machine"
     },
     "Connect %@" : {
 
@@ -2182,10 +2462,10 @@
 
     },
     "Connecting…" : {
-
+      "comment" : "A change goes on"
     },
     "Connection" : {
-
+      "comment" : "A setting's label: which network the machine is on"
     },
     "Connector URL" : {
 
@@ -2194,16 +2474,16 @@
 
     },
     "Connect…" : {
-
+      "comment" : "A button that connects an AI app to OSMates"
     },
     "Content the panel doesn’t show." : {
 
     },
     "Contents" : {
-
+      "comment" : "What a snapshot holds"
     },
     "Continue" : {
-
+      "comment" : "A button"
     },
     "Continue where the machine was" : {
 
@@ -2212,7 +2492,7 @@
 
     },
     "Conversations" : {
-
+      "comment" : "Earlier talks with an agent"
     },
     "Converting the Disk" : {
 
@@ -2221,7 +2501,7 @@
 
     },
     "Copied" : {
-
+      "comment" : "The text is on the clipboard"
     },
     "Copies on this Mac stay as they are." : {
 
@@ -2233,7 +2513,7 @@
 
     },
     "Copy" : {
-
+      "comment" : "A button"
     },
     "Copy %@ from this Mac to “%@”" : {
       "localizations" : {
@@ -2310,7 +2590,7 @@
 
     },
     "Copying" : {
-
+      "comment" : "A step of making a machine. A percentage can follow"
     },
     "Copying Xcode" : {
 
@@ -2331,10 +2611,10 @@
 
     },
     "Copyright" : {
-
+      "comment" : "A row's label in the acknowledgments"
     },
     "Coverage" : {
-
+      "comment" : "A settings section's title: how long a license brings updates"
     },
     "Crash and resource reports" : {
 
@@ -2343,7 +2623,7 @@
 
     },
     "Create" : {
-
+      "comment" : "A button"
     },
     "Create Later" : {
 
@@ -2394,10 +2674,10 @@
 
     },
     "Created" : {
-
+      "comment" : "When a machine or a snapshot was made"
     },
     "Creating" : {
-
+      "comment" : "A new machine is being made"
     },
     "Creating “%@”" : {
 
@@ -2412,7 +2692,7 @@
 
     },
     "Credential" : {
-
+      "comment" : "A secret a machine may use without seeing it"
     },
     "Credential Authority" : {
 
@@ -2421,7 +2701,7 @@
 
     },
     "Credentials" : {
-
+      "comment" : "Secrets a machine may use without seeing them"
     },
     "Credentials May Be Out of Date" : {
 
@@ -2430,7 +2710,7 @@
 
     },
     "Ctrl+Alt+Delete" : {
-
+      "comment" : "Keys by their names on a PC keyboard: stay as they are"
     },
     "Ctrl+Alt+F%lld (Console %lld)" : {
       "localizations" : {
@@ -2446,28 +2726,28 @@
 
     },
     "Custom" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "Custom Size" : {
 
     },
     "Customize" : {
-
+      "comment" : "The page with all choices for the new machine"
     },
     "Customize “%@”" : {
 
     },
     "Customize…" : {
-
+      "comment" : "A button that opens more choices for the new machine"
     },
     "Custom…" : {
-
+      "comment" : "A menu item that asks for a size of one's own"
     },
     "Daily snapshot" : {
 
     },
     "Date" : {
-
+      "comment" : "A column's title: when a recording was made"
     },
     "Date and time" : {
 
@@ -2476,7 +2756,7 @@
 
     },
     "Delete" : {
-
+      "comment" : "A command on a machine or a snapshot, and its name in the activity"
     },
     "Delete Anyway" : {
 
@@ -2503,7 +2783,7 @@
 
     },
     "Deleted" : {
-
+      "comment" : "A machine is gone, in the activity and as a filter of its machines"
     },
     "Deleted when it stops." : {
 
@@ -2512,16 +2792,16 @@
 
     },
     "Deletes" : {
-
+      "comment" : "A heading over the folders that connecting an agent app deletes"
     },
     "Delete…" : {
-
+      "comment" : "A command that asks first"
     },
     "Deleting It Frees" : {
 
     },
     "Descending" : {
-
+      "comment" : "A list's order"
     },
     "Describe It" : {
 
@@ -2530,16 +2810,16 @@
 
     },
     "Description" : {
-
+      "comment" : "The field in which a person describes the machine they want"
     },
     "Desktop" : {
-
+      "comment" : "A Linux system with a desktop"
     },
     "Destination" : {
-
+      "comment" : "Where a program in the machine connects to"
     },
     "Detach" : {
-
+      "comment" : "A button that gives a USB device back to the Mac"
     },
     "Detach a USB device" : {
 
@@ -2548,16 +2828,16 @@
 
     },
     "Details" : {
-
+      "comment" : "More about it"
     },
     "Details from" : {
 
     },
     "Devices" : {
-
+      "comment" : "A settings pane's title: the camera and the security key a machine gets"
     },
     "Devices Given to OSMates" : {
-
+      "comment" : "A settings section's title: USB devices macOS lets OSMates use"
     },
     "Diagnostics Saved" : {
 
@@ -2582,16 +2862,16 @@
 
     },
     "Digest" : {
-
+      "comment" : "An image's checksum as its registry names it"
     },
     "Disc" : {
-
+      "comment" : "The disc in the machine's drive"
     },
     "Discard its saved memory and start it from its disk" : {
 
     },
     "Disconnect" : {
-
+      "comment" : "A button that ends a connection"
     },
     "Disconnect %@" : {
 
@@ -2607,10 +2887,10 @@
       }
     },
     "Disconnect…" : {
-
+      "comment" : "A button that ends a connection"
     },
     "Disk" : {
-
+      "comment" : "A machine's disk"
     },
     "Disk %lld" : {
 
@@ -2628,19 +2908,19 @@
 
     },
     "Disk:" : {
-
+      "comment" : "A menu's label in a file panel: which disk"
     },
     "Display" : {
-
+      "comment" : "A machine's screen"
     },
     "Displays" : {
-
+      "comment" : "A setting's label: how many screens the machine has"
     },
     "Dock" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "Done" : {
-
+      "comment" : "A button"
     },
     "Don’t Allow" : {
 
@@ -2649,7 +2929,7 @@
 
     },
     "Download" : {
-
+      "comment" : "A row's label, before the size of a download"
     },
     "Download Ahead" : {
 
@@ -2658,7 +2938,7 @@
 
     },
     "Download and install updates automatically" : {
-
+      "comment" : "A setting's label: of OSMates"
     },
     "Download from Microsoft" : {
 
@@ -2669,11 +2949,8 @@
     "Download what a move would, so the move takes less time" : {
 
     },
-    "Downloaded" : {
-
-    },
     "Downloaded Images" : {
-
+      "comment" : "A settings section's title: installation files kept for new machines"
     },
     "Downloaded on First Use" : {
 
@@ -2681,8 +2958,14 @@
     "Downloaded when a machine first needs it" : {
 
     },
+    "Downloaded." : {
+      "comment" : "The image is on this Mac already"
+    },
     "Downloading" : {
-
+      "comment" : "A step of making a machine. A percentage can follow"
+    },
+    "Downloading %@" : {
+      "comment" : "How much came, as Downloading 210 MB of 634 MB"
     },
     "Downloading Ahead" : {
 
@@ -2690,10 +2973,7 @@
     "Downloading the iOS Simulator" : {
 
     },
-    "Downloads %@" : {
-
-    },
-    "Downloads about %@" : {
+    "Downloads %@." : {
 
     },
     "Downloads about %@, then packages. Setup can take up to an hour." : {
@@ -2715,13 +2995,13 @@
 
     },
     "Draft" : {
-
+      "comment" : "A button that writes a proposal for a machine from the description"
     },
     "Drafted by Apple Intelligence" : {
 
     },
     "Drafting…" : {
-
+      "comment" : "OSMates writes a proposal for a machine from the description"
     },
     "Drag and Drop" : {
 
@@ -2746,16 +3026,16 @@
 
     },
     "Duration" : {
-
+      "comment" : "VoiceOver's label for how long a permission holds"
     },
     "EDK2" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "EDK2 %@" : {
 
     },
     "EDR" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "Each Copy Uses" : {
 
@@ -2773,16 +3053,16 @@
 
     },
     "Edition" : {
-
+      "comment" : "Which edition of a system, such as Windows 11 Pro, or of OSMates, such as Pro"
     },
     "Edition Unavailable" : {
 
     },
     "Edit…" : {
-
+      "comment" : "A button that opens a value to change it"
     },
     "Eject" : {
-
+      "comment" : "A command that takes the disc out of the machine"
     },
     "Eject Anyway" : {
 
@@ -2800,7 +3080,7 @@
 
     },
     "Ended" : {
-
+      "comment" : "What ran is over"
     },
     "Ended Because" : {
 
@@ -2816,10 +3096,10 @@
       }
     },
     "Endpoint" : {
-
+      "comment" : "The address of an S3 service"
     },
     "Engine" : {
-
+      "comment" : "The virtualization a machine runs on"
     },
     "Enter Full Screen on All Displays" : {
 
@@ -2834,16 +3114,16 @@
 
     },
     "Erase" : {
-
+      "comment" : "A button that deletes all the security key holds"
     },
     "Erase the security key?" : {
 
     },
     "Error" : {
-
+      "comment" : "A row's label: what went wrong"
     },
     "Event" : {
-
+      "comment" : "A kind of record in the audit trail: something happened to a machine"
     },
     "Every Day" : {
 
@@ -2867,13 +3147,13 @@
 
     },
     "Everyone" : {
-
+      "comment" : "A filter: actions of people, agents and OSMates"
     },
     "Exit Full Screen on All Displays" : {
 
     },
     "Expanding" : {
-
+      "comment" : "A step of making a machine. A percentage can follow"
     },
     "Expanding the image" : {
 
@@ -2882,7 +3162,7 @@
 
     },
     "Expires" : {
-
+      "comment" : "When a token ends"
     },
     "Expires %@" : {
 
@@ -2903,13 +3183,13 @@
 
     },
     "Export…" : {
-
+      "comment" : "A button that asks where to save a copy"
     },
     "FIDO2" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "Failed" : {
-
+      "comment" : "It did not work"
     },
     "Failed: %@" : {
 
@@ -2918,16 +3198,16 @@
 
     },
     "File" : {
-
+      "comment" : "A row's label: a file. In the audit trail, a kind of record that begins a file"
     },
     "Files" : {
-
+      "comment" : "How many files or which files"
     },
     "Finder" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "Fingerprint" : {
-
+      "comment" : "A key's short form, which two people compare"
     },
     "Finish Moving" : {
 
@@ -2948,13 +3228,13 @@
 
     },
     "Finishing" : {
-
+      "comment" : "A step of making a machine. A percentage can follow"
     },
     "Finishing the Update" : {
 
     },
     "Firmware" : {
-
+      "comment" : "A settings section's title: the machine's UEFI and its updates"
     },
     "Firmware updated" : {
 
@@ -2966,7 +3246,7 @@
 
     },
     "Folder" : {
-
+      "comment" : "The folder on this Mac an agent works in"
     },
     "Folders whose copies don’t ask" : {
 
@@ -2975,7 +3255,7 @@
 
     },
     "For" : {
-
+      "comment" : "A menu's label: how long a permission holds"
     },
     "For %@" : {
 
@@ -3028,7 +3308,7 @@
 
     },
     "Forget" : {
-
+      "comment" : "A button: a USB device no longer attaches by itself"
     },
     "Forget a paired Mac" : {
 
@@ -3043,31 +3323,31 @@
 
     },
     "Format:" : {
-
+      "comment" : "A menu's label in a file panel: which kind of file to write"
     },
     "Forward" : {
-
+      "comment" : "A button that goes to the next page"
     },
     "Forward ports" : {
 
     },
-    "Forward this Mac's ports to it, and change its network" : {
+    "Forward this Mac’s ports to it, and change its network" : {
 
     },
-    "Forward this Mac's ports to “%@”" : {
+    "Forward this Mac’s ports to “%@”" : {
 
     },
     "Found “%@” beside the image" : {
 
     },
     "Free" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "Free its place for another Mac" : {
 
     },
     "FreeBSD" : {
-
+      "comment" : "A system's or a product's name: stays as it is"
     },
     "FreeBSD grows its root file system once “service growfs onestart” runs as root in the machine." : {
 
@@ -3075,14 +3355,14 @@
     "FreeBSD has no OSMates guest agent: use ssh with the address in the machine’s console log." : {
 
     },
-    "FreeBSD machines run without OSMates' guest agent: reach them with ssh, their screen and their keyboard." : {
+    "FreeBSD machines run without OSMates’ guest agent: reach them with ssh, their screen and their keyboard." : {
 
     },
     "FreeBSD’s display driver draws one display." : {
 
     },
     "From" : {
-
+      "comment" : "Who asked for an action, or where it came from"
     },
     "From %@" : {
 
@@ -3115,25 +3395,25 @@
 
     },
     "Full" : {
-
+      "comment" : "A preset of tools: all of them"
     },
     "Funnel" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "GB" : {
-
+      "comment" : "Gigabytes, beside a size's field"
     },
     "GPU" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "Gap" : {
-
+      "comment" : "A kind of record in the audit trail: some records could not be written"
     },
     "Gave the machine back" : {
 
     },
     "General" : {
-
+      "comment" : "A settings pane's title: what fits no other pane"
     },
     "Get Started…" : {
 
@@ -3142,7 +3422,7 @@
 
     },
     "GitHub" : {
-
+      "comment" : "A system's or a product's name: stays as it is"
     },
     "Give It a New TPM" : {
 
@@ -3153,7 +3433,7 @@
     "Give a URL without a user name or password." : {
 
     },
-    "Give a checksum: a digest, or the URL of the vendor's checksum file." : {
+    "Give a checksum: a digest, or the URL of the vendor’s checksum file." : {
 
     },
     "Give an https URL." : {
@@ -3187,7 +3467,7 @@
 
     },
     "Grant" : {
-
+      "comment" : "A button that lets a machine use a credential"
     },
     "Grant Again…" : {
 
@@ -3230,10 +3510,10 @@
 
     },
     "Grant…" : {
-
+      "comment" : "A button that lets a machine use a credential"
     },
     "Grow" : {
-
+      "comment" : "A button that makes a disk larger"
     },
     "Grow Disk…" : {
 
@@ -3255,7 +3535,7 @@
 
     },
     "Guest" : {
-
+      "comment" : "The system that runs in the machine, as a section's title"
     },
     "Guest Agent" : {
 
@@ -3270,16 +3550,16 @@
 
     },
     "HDR" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "HTTP" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "Hardware" : {
-
+      "comment" : "A machine's processors, memory and engine"
     },
     "Header" : {
-
+      "comment" : "A line of an HTTP request in which a credential is sent"
     },
     "Header Field" : {
 
@@ -3288,7 +3568,7 @@
 
     },
     "Height" : {
-
+      "comment" : "A display's height in pixels"
     },
     "Held while an agent drives the machine" : {
 
@@ -3300,7 +3580,7 @@
 
     },
     "HiDPI" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "Hide personal details" : {
 
@@ -3309,7 +3589,7 @@
 
     },
     "High Dynamic Range" : {
-
+      "comment" : "A setting's label: the machine's screen shows HDR"
     },
     "High priority" : {
 
@@ -3318,10 +3598,10 @@
 
     },
     "Homebrew" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "Host" : {
-
+      "comment" : "The server a credential is sent to"
     },
     "Host Name" : {
 
@@ -3333,34 +3613,34 @@
 
     },
     "Hosts" : {
-
+      "comment" : "The servers a credential is sent to"
     },
     "Hourly snapshot" : {
 
     },
     "Hyper-V" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "IP address" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "IPSW" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "IPSW File" : {
 
     },
     "ISO" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "ISO File" : {
 
     },
     "Identifier" : {
-
+      "comment" : "A record's or a program's identifier"
     },
     "Identity" : {
-
+      "comment" : "What a guest knows a machine by: its identifiers"
     },
     "If BitLocker protects the drive and you didn’t suspend it in Windows, Windows asks for its 48-digit recovery key at the next start. A snapshot is saved first." : {
 
@@ -3391,13 +3671,13 @@
       }
     },
     "Image" : {
-
+      "comment" : "The file or the published machine a new machine is made from"
     },
     "Images of any kind, disks, memory, TPM and NVRAM, clipboard and typed text, workspace and share contents, keys, tokens and passwords." : {
 
     },
     "Import" : {
-
+      "comment" : "A button"
     },
     "Import Activation File…" : {
 
@@ -3437,20 +3717,20 @@
         }
       }
     },
-    "In the library already" : {
+    "In the library already." : {
 
     },
     "In the notice" : {
 
     },
     "Include" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "Include Memory" : {
-
+      "comment" : "A setting's label: automatic snapshots hold the memory too"
     },
     "Include beta versions" : {
-
+      "comment" : "A setting's label: updates of OSMates may be betas"
     },
     "Include memory" : {
 
@@ -3459,19 +3739,19 @@
 
     },
     "Included" : {
-
+      "comment" : "A plan has this feature"
     },
     "Included in OSMates" : {
 
     },
     "Includes" : {
-
+      "comment" : "What a file of diagnostics holds"
     },
     "Info" : {
-
+      "comment" : "A toolbar button that shows or hides details"
     },
     "Input" : {
-
+      "comment" : "What an agent gave a tool"
     },
     "Input Didn’t Reach “%@”" : {
 
@@ -3479,14 +3759,11 @@
     "Input waited more than 10 seconds for “%@”, so the view ended rather than let it land late. Check the network between the two Macs, then open the view again." : {
 
     },
-    "Insert" : {
-
-    },
     "Insert Disc…" : {
 
     },
     "Inspector" : {
-
+      "comment" : "The panel at the window's side with details"
     },
     "Install Anyway" : {
 
@@ -3504,7 +3781,7 @@
 
     },
     "Installed" : {
-
+      "comment" : "A program or an update is in the machine already"
     },
     "Installed, it runs as OSMates Free, and renewing doesn’t change that. This version keeps Pro." : {
 
@@ -3513,7 +3790,7 @@
 
     },
     "Installing" : {
-
+      "comment" : "A step of making a machine. A percentage can follow"
     },
     "Installing %@" : {
 
@@ -3555,10 +3832,10 @@
 
     },
     "Intel" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "Isolate" : {
-
+      "comment" : "A button that cuts the machine off from its network, and its name in the activity"
     },
     "Isolate turns off the shared folders, clipboard, drag and drop, USB devices and port forwards, and blocks the network or keeps its allowed destinations." : {
 
@@ -3567,7 +3844,7 @@
 
     },
     "Isolate…" : {
-
+      "comment" : "A command that cuts the machine off from its network, after a question"
     },
     "It Did" : {
 
@@ -3642,6 +3919,7 @@
 
     },
     "It may %@ with %@ while it may create machines." : {
+      "comment" : "What the agent may do, as a list such as see the screen and run programs, then the machine",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3740,12 +4018,28 @@
 
     },
     "Its disk and its %lld snapshots are deleted. You can’t undo this." : {
-
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Its disk and its snapshot are deleted. You can’t undo this."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Its disk and its %lld snapshots are deleted. You can’t undo this."
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "Its disk and its saved password are deleted. You can’t undo this." : {
-
-    },
-    "Its disk and its snapshot are deleted. You can’t undo this." : {
 
     },
     "Its disk and its snapshots are deleted. You can’t undo this." : {
@@ -3761,10 +4055,26 @@
 
     },
     "Its disk, its %lld snapshots and its saved password are deleted. You can’t undo this." : {
-
-    },
-    "Its disk, its snapshot and its saved password are deleted. You can’t undo this." : {
-
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Its disk, its snapshot and its saved password are deleted. You can’t undo this."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Its disk, its %lld snapshots and its saved password are deleted. You can’t undo this."
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "Its disk, its snapshots and its saved password are deleted. You can’t undo this." : {
 
@@ -3926,10 +4236,10 @@
 
     },
     "Job" : {
-
+      "comment" : "Work that goes on in the background, such as making a machine"
     },
     "Join" : {
-
+      "comment" : "A button"
     },
     "Join a roaming store" : {
 
@@ -3947,10 +4257,10 @@
 
     },
     "KVM" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "Keep" : {
-
+      "comment" : "A command and a switch: this snapshot is not deleted by itself. In Settings, how many automatic snapshots stay"
     },
     "Keep %lld of each kind?" : {
 
@@ -3968,7 +4278,7 @@
 
     },
     "Keep This Mac Awake While It Runs" : {
-
+      "comment" : "A setting's label: the Mac does not sleep while the machine runs"
     },
     "Keep it when OSMates deletes older automatic snapshots" : {
 
@@ -3986,7 +4296,7 @@
 
     },
     "Kept" : {
-
+      "comment" : "A snapshot that is not deleted by itself"
     },
     "Kept because %@." : {
 
@@ -3998,31 +4308,31 @@
 
     },
     "Keyboard" : {
-
+      "comment" : "A row's label in a machine's language and region"
     },
     "Keyboards" : {
-
+      "comment" : "A row's label in a machine's language and region"
     },
     "Keys" : {
-
+      "comment" : "A menu of keys and shortcuts to send to the machine"
     },
     "Keys a Mac Keyboard Lacks" : {
 
     },
     "Kind" : {
-
+      "comment" : "What kind of file the user data is"
     },
     "Known once converted" : {
 
     },
     "Language" : {
-
+      "comment" : "A row's label in a machine's language and region"
     },
     "Language & Region" : {
 
     },
     "Languages" : {
-
+      "comment" : "A row's label in a machine's language and region"
     },
     "Last 30 Days" : {
 
@@ -4061,13 +4371,13 @@
 
     },
     "Lasts" : {
-
+      "comment" : "How long a permission or a credential's grant lasts"
     },
     "Later" : {
-
+      "comment" : "A button"
     },
     "Launchpad" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "Learn More" : {
 
@@ -4089,22 +4399,22 @@
       }
     },
     "Length" : {
-
+      "comment" : "A column's title: how long a recording takes"
     },
     "Let a Mac that chooses Connect to a Mac… pair with this one" : {
 
     },
     "Let browsers in your tailnet sign in" : {
-
+      "comment" : "A setting's label: access from browsers over Tailscale"
     },
     "Let cloud clients connect" : {
-
+      "comment" : "A setting's label: access for AI services on the internet"
     },
     "Let the template start and change again" : {
 
     },
     "Let your other Macs connect" : {
-
+      "comment" : "A setting's label: access from paired Macs on the network"
     },
     "Let “%@” reach %@" : {
       "localizations" : {
@@ -4132,7 +4442,7 @@
 
     },
     "License" : {
-
+      "comment" : "The license of a component OSMates is built with"
     },
     "License Agreement" : {
 
@@ -4141,7 +4451,7 @@
 
     },
     "Line" : {
-
+      "comment" : "The line of a record in its file"
     },
     "Line %lld of %@ is no record" : {
       "localizations" : {
@@ -4154,13 +4464,13 @@
       }
     },
     "Link" : {
-
+      "comment" : "A link to open on another device"
     },
     "Links %@ to this copy of OSMates. Updates keep the link working." : {
 
     },
     "Linux" : {
-
+      "comment" : "A system's or a product's name: stays as it is"
     },
     "Linux from a Disk Image" : {
 
@@ -4171,7 +4481,7 @@
     "Linux grows its root file system to fill the disk at its next start." : {
 
     },
-    "Linux has no locale for this Mac's language in its region, so it takes the language's own." : {
+    "Linux has no locale for this Mac’s language in its region, so it takes the language’s own." : {
 
     },
     "Linux has no locale for this language." : {
@@ -4202,7 +4512,7 @@
 
     },
     "Listening" : {
-
+      "comment" : "A forwarded port takes connections"
     },
     "Listening on port %@" : {
 
@@ -4247,16 +4557,16 @@
 
     },
     "Locale" : {
-
+      "comment" : "A row's label in a machine's language and region"
     },
     "Location" : {
-
+      "comment" : "The folder installation files are kept in, or the bucket or folder of a store"
     },
     "Lock Screen" : {
 
     },
     "Login Items" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "Logs from" : {
 
@@ -4289,10 +4599,10 @@
 
     },
     "MAC address" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "MCP" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "MCP clients on the web reach this Mac through your Tailscale Funnel. Each one asks you to sign in with a passkey on the tailnet page, then to allow it here." : {
 
@@ -4307,13 +4617,13 @@
 
     },
     "Mac Camera" : {
-
+      "comment" : "A setting's label: which camera of the Mac the machine sees"
     },
     "Mac to Machine" : {
 
     },
     "Machine" : {
-
+      "comment" : "A row's label or a column's title: which machine"
     },
     "Machine ID" : {
 
@@ -4331,7 +4641,7 @@
 
     },
     "Machines" : {
-
+      "comment" : "Machines, as a filter or a settings group's title"
     },
     "Machines and Jobs" : {
 
@@ -4361,10 +4671,10 @@
 
     },
     "Macs" : {
-
+      "comment" : "The Macs an account or a license is used on"
     },
     "Macs of a store" : {
-
+      "comment" : "A settings section's title: the Macs that may use a store of roaming machines"
     },
     "Macs of “%@”" : {
 
@@ -4373,7 +4683,7 @@
 
     },
     "Macs…" : {
-
+      "comment" : "The Macs an account or a license is used on"
     },
     "Made by %@." : {
 
@@ -4430,7 +4740,7 @@
 
     },
     "Manage…" : {
-
+      "comment" : "A button that opens a value to change it"
     },
     "Measuring the space it needs…" : {
 
@@ -4439,7 +4749,7 @@
 
     },
     "Memory" : {
-
+      "comment" : "A machine's RAM, or what a snapshot holds of it"
     },
     "Memory and disk" : {
 
@@ -4451,13 +4761,13 @@
 
     },
     "Menu" : {
-
+      "comment" : "The Menu key of a PC keyboard"
     },
     "Menu Bar" : {
 
     },
     "Microphone" : {
-
+      "comment" : "The Mac's microphone, which a machine may record from"
     },
     "Microphone changed" : {
 
@@ -4472,7 +4782,7 @@
 
     },
     "More" : {
-
+      "comment" : "A menu with further commands"
     },
     "More input came than “%@” takes at once. Open the view again." : {
 
@@ -4481,7 +4791,7 @@
 
     },
     "Move" : {
-
+      "comment" : "A button"
     },
     "Move Here" : {
 
@@ -4554,16 +4864,16 @@
 
     },
     "Mute" : {
-
+      "comment" : "A command and a switch: no sound from the machine"
     },
     "Muted, the Mac plays nothing from the machine, and the machine still plays. With the microphone on, macOS asks once for OSMates, and the machine hears the Mac’s microphone only while it records and no agent drives it. Machines that agents make or clone, and throwaway runs, start muted, and every machine starts with its microphone off." : {
 
     },
     "NAT" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "Name" : {
-
+      "comment" : "A row's label or a column's title"
     },
     "Names, folders and public addresses are replaced. Secrets it recognizes always are." : {
 
@@ -4572,13 +4882,13 @@
 
     },
     "Nearby" : {
-
+      "comment" : "Macs found on the local network"
     },
     "Needed" : {
-
+      "comment" : "The disk space a new machine takes"
     },
     "Needs" : {
-
+      "comment" : "What a move takes"
     },
     "Needs Microsoft’s Windows 11 for Arm ISO and a Windows license. Setup runs about 20 minutes on its own." : {
 
@@ -4587,10 +4897,10 @@
 
     },
     "Nested Virtualization" : {
-
+      "comment" : "A setting's label: the machine can run machines itself"
     },
     "Network" : {
-
+      "comment" : "A settings pane's title: a machine's connection, access and addresses"
     },
     "Network Access" : {
 
@@ -4611,7 +4921,7 @@
 
     },
     "Never" : {
-
+      "comment" : "A choice: at no time"
     },
     "Never Allow" : {
 
@@ -4647,7 +4957,7 @@
 
     },
     "New Network" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "New Network…" : {
 
@@ -4680,7 +4990,7 @@
 
     },
     "Newer Release" : {
-
+      "comment" : "A settings section's title: a newer version than the license covers"
     },
     "Next Step" : {
 
@@ -4825,7 +5135,7 @@
 
     },
     "None" : {
-      "comment" : "No installation file chosen"
+      "comment" : "Nothing is chosen, listed or there: a file, a disc, addresses, records"
     },
     "None (headless)" : {
 
@@ -4893,6 +5203,9 @@
     "Not signed in" : {
 
     },
+    "Not signed." : {
+
+    },
     "Not started at login" : {
 
     },
@@ -4903,7 +5216,7 @@
 
     },
     "Notes" : {
-
+      "comment" : "What a check of the activity says that is not a problem"
     },
     "Nothing Refused" : {
 
@@ -4930,10 +5243,10 @@
 
     },
     "Notice" : {
-
+      "comment" : "A component's license text"
     },
     "Notifications" : {
-
+      "comment" : "macOS' notifications"
     },
     "Notifications are off for OSMates. Turn them on in System Settings > Notifications." : {
 
@@ -4945,10 +5258,10 @@
 
     },
     "OK" : {
-
+      "comment" : "A button"
     },
     "OSMates" : {
-
+      "comment" : "The app's name: stays as it is"
     },
     "OSMates %@ at %@ runs the service. Open that copy to finish its update." : {
       "localizations" : {
@@ -5055,9 +5368,6 @@
     "OSMates adds this rule to the allowed destinations of “%@”, which Machine Settings lists. It applies while Network Access is Allowed Destinations Only." : {
 
     },
-    "OSMates cannot read where the connection goes" : {
-
-    },
     "OSMates can’t reach its background service" : {
 
     },
@@ -5129,9 +5439,6 @@
         }
       }
     },
-    "OSMates did not resolve the name to that address" : {
-
-    },
     "OSMates didn’t find an agent app on this Mac. It works with Claude Code, Codex, Cursor, VS Code, Zed and others." : {
 
     },
@@ -5145,7 +5452,7 @@
 
     },
     "OSMates engine" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "OSMates found none of these apps on this Mac." : {
 
@@ -5290,13 +5597,13 @@
 
     },
     "Off" : {
-
+      "comment" : "The value of a switch or a choice, or a service that does not run"
     },
     "Off: machine bundles stay out of Time Machine. Their disks are large and change while machines run. Snapshots stay on this Mac and do not replace a backup. On includes every machine." : {
 
     },
     "Offline" : {
-
+      "comment" : "A paired Mac does not answer"
     },
     "Old snapshots deleted" : {
 
@@ -5305,7 +5612,7 @@
 
     },
     "On" : {
-
+      "comment" : "The value of a switch or a choice, or a service that runs"
     },
     "On %@" : {
 
@@ -5382,9 +5689,6 @@
     "One archive of text on this Mac, to attach to an issue on GitHub." : {
 
     },
-    "One snapshot" : {
-
-    },
     "Only %@ would stay free after the copy. How few pieces the disk ends in depends on the free space, so it may stay fragmented." : {
 
     },
@@ -5413,7 +5717,7 @@
 
     },
     "Open" : {
-
+      "comment" : "A button: shows a machine's window, or a file"
     },
     "Open Again" : {
 
@@ -5479,10 +5783,10 @@
 
     },
     "OpenGL" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "Opening" : {
-
+      "comment" : "A connection to the machine is being opened"
     },
     "Opening the TPM" : {
 
@@ -5491,16 +5795,16 @@
 
     },
     "Open…" : {
-
+      "comment" : "A menu command that opens a file panel"
     },
     "Operation" : {
-
+      "comment" : "A row's label: what was done, as the engine names it"
     },
     "Operator" : {
-
+      "comment" : "A preset of tools: all but those that change machines' setup"
     },
     "Optional" : {
-
+      "comment" : "A field's placeholder: it may stay empty"
     },
     "Optional. OSMates keeps it in your Keychain, and types it to sign in." : {
 
@@ -5512,10 +5816,10 @@
 
     },
     "Order" : {
-
+      "comment" : "A list's order"
     },
     "Organization" : {
-
+      "comment" : "The company that signed a program or that manages this Mac"
     },
     "Organization Images" : {
 
@@ -5524,10 +5828,10 @@
 
     },
     "Origin" : {
-
+      "comment" : "What made a machine or a snapshot"
     },
     "Other" : {
-
+      "comment" : "A system OSMates has no name for"
     },
     "Other Addresses" : {
 
@@ -5551,22 +5855,22 @@
 
     },
     "Outcome" : {
-
+      "comment" : "A column's title and a row's label: how an action ended"
     },
     "Output" : {
-
+      "comment" : "What a program printed"
     },
     "Overview" : {
-
+      "comment" : "A machine's first page"
     },
     "PATH" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "Package Registries" : {
 
     },
     "Pair" : {
-
+      "comment" : "A button that connects two Macs for good"
     },
     "Pair a Mac" : {
 
@@ -5587,7 +5891,7 @@
 
     },
     "Paired Macs" : {
-
+      "comment" : "A settings section's title: Macs that may connect to this one"
     },
     "Paired with “%@”" : {
 
@@ -5599,10 +5903,10 @@
 
     },
     "Parameter" : {
-
+      "comment" : "A part of an address after its question mark"
     },
     "Park" : {
-
+      "comment" : "A command that sends a machine to its store and removes it from this Mac"
     },
     "Park a roaming machine" : {
 
@@ -5611,16 +5915,16 @@
 
     },
     "Parked" : {
-
+      "comment" : "A roaming machine is in its store and on no Mac"
     },
     "Parked in “%@”" : {
 
     },
     "Parking" : {
-
+      "comment" : "A machine is being sent to its store"
     },
     "Park…" : {
-
+      "comment" : "A command that sends a machine to its store and removes it from this Mac"
     },
     "Partly for its session" : {
 
@@ -5632,7 +5936,7 @@
 
     },
     "Password" : {
-
+      "comment" : "A password field's label"
     },
     "Password of “%@”" : {
 
@@ -5647,13 +5951,13 @@
 
     },
     "Pause" : {
-
+      "comment" : "A command on a machine, and its name in the activity"
     },
     "Pause the agent and use the machine yourself" : {
 
     },
     "Paused" : {
-
+      "comment" : "A machine's or a service's state"
     },
     "Paused: the Mac is asleep" : {
 
@@ -5668,13 +5972,13 @@
 
     },
     "Permissions" : {
-
+      "comment" : "What agents and clients may do"
     },
     "Permissions May Be Out of Date" : {
 
     },
     "Plan" : {
-
+      "comment" : "The steps an agent means to take"
     },
     "Plays on %@" : {
 
@@ -5702,10 +6006,10 @@
 
     },
     "Ports" : {
-
+      "comment" : "A row's label: port numbers"
     },
     "Power" : {
-
+      "comment" : "A settings pane's title: the Mac's sleep, start at login and restarts of a machine"
     },
     "Power the machine’s process draws on the Mac." : {
 
@@ -5717,13 +6021,13 @@
 
     },
     "Prefix" : {
-
+      "comment" : "The start of the names of the files in a bucket"
     },
     "Prepare the Old Machine" : {
 
     },
     "Preparing" : {
-
+      "comment" : "A step of making a machine. A percentage can follow"
     },
     "Press the button at %@, %@" : {
       "localizations" : {
@@ -5745,13 +6049,13 @@
 
     },
     "Privacy" : {
-
+      "comment" : "A settings pane's title, and a row's label: a file of diagnostics hides personal details"
     },
     "Privacy Policy" : {
 
     },
     "Pro" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "Pro keeps credentials out of your machines, exports recordings and agent trajectories, and runs a test matrix. OSMates Free is for any use and needs no account." : {
 
@@ -5766,7 +6070,7 @@
 
     },
     "Problems" : {
-
+      "comment" : "What a check of the activity found wrong"
     },
     "Problems Only" : {
 
@@ -5775,19 +6079,19 @@
 
     },
     "Processor Name" : {
-
+      "comment" : "A setting's label: the name of the processor the system shows"
     },
     "Product Key" : {
 
     },
     "Program" : {
-
+      "comment" : "The program that asks"
     },
     "Programs OSMates starts in a machine find the placeholder in this variable." : {
 
     },
     "Programs in This Machine May Ask for Snapshots, Reverts and Restarts" : {
-
+      "comment" : "A setting's label: programs inside the machine may ask OSMates for them"
     },
     "Programs in the machine" : {
 
@@ -5802,10 +6106,10 @@
 
     },
     "Protocol" : {
-
+      "comment" : "A row's label: TCP or UDP"
     },
     "Provider" : {
-
+      "comment" : "The service that keeps the store, such as Amazon S3"
     },
     "Public Keys" : {
 
@@ -5838,7 +6142,7 @@
 
     },
     "Quit" : {
-
+      "comment" : "A button"
     },
     "Quit Agent" : {
 
@@ -5847,16 +6151,16 @@
 
     },
     "RAM" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "Range" : {
-
+      "comment" : "A menu: the days whose activity is shown"
     },
     "Reach it by name with ssh" : {
 
     },
     "Reached with .osmates" : {
-
+      "comment" : "A settings section's title: machines ssh reaches only by their name with .osmates after it"
     },
     "Reaches no network" : {
 
@@ -5952,7 +6256,26 @@
 
     },
     "Reading the trail: %lld records" : {
-
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Reading the trail: %lld record"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Reading the trail: %lld records"
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "Reading the trail’s machines…" : {
 
@@ -5964,16 +6287,16 @@
 
     },
     "Reason" : {
-
+      "comment" : "Why an action was refused or failed"
     },
     "Record" : {
-
+      "comment" : "The number of a record in the activity"
     },
     "Record Agent Sessions" : {
-
+      "comment" : "A setting's label: what agents do in the machine is recorded"
     },
     "Recorded" : {
-
+      "comment" : "The window or the machine is being recorded"
     },
     "Recording ended" : {
 
@@ -5991,13 +6314,13 @@
 
     },
     "Recordings" : {
-
+      "comment" : "Films and steps of what agents did"
     },
     "Recordings Can’t Be Read" : {
 
     },
     "Records" : {
-
+      "comment" : "How many records of the activity"
     },
     "Records %@ to %@ of %@, removed %@" : {
       "localizations" : {
@@ -6019,19 +6342,79 @@
 
     },
     "Refused" : {
+      "comment" : "A connection or an action was not let through"
+    },
+    "Refused, OSMates cannot read where the connection goes" : {
+
+    },
+    "Refused, OSMates did not resolve the name to that address" : {
+
+    },
+    "Refused, a credential is granted for the host" : {
+
+    },
+    "Refused, a limit was reached" : {
+
+    },
+    "Refused, its network access changed" : {
+
+    },
+    "Refused, no rule allows it" : {
+
+    },
+    "Refused, the address is not the name’s" : {
+
+    },
+    "Refused, the answer named an address on a private network" : {
+
+    },
+    "Refused, the connection names no server" : {
+
+    },
+    "Refused, the credential’s grant to the machine ended" : {
+
+    },
+    "Refused, the frame failed a link-layer check" : {
+
+    },
+    "Refused, the machine sent from an address that is not its own" : {
+
+    },
+    "Refused, the machine’s network access is blocked" : {
+
+    },
+    "Refused, the name is answered on the machine’s network" : {
+
+    },
+    "Refused, the name it sent is not allowed or not at that address" : {
+
+    },
+    "Refused, the network is off" : {
+
+    },
+    "Refused, the request is ambiguous or names another host" : {
+
+    },
+    "Refused, the service could not be reached safely" : {
+
+    },
+    "Refused, this Mac is reached only through rules for it" : {
+
+    },
+    "Refused, this Mac’s loopback is never reached" : {
 
     },
     "Region" : {
-
+      "comment" : "A row's label in a machine's language and region"
     },
-    "Region, keyboards and time zone start at this Mac's settings. Another display language needs Microsoft's ISO in that language." : {
+    "Region, keyboards and time zone start at this Mac’s settings. Another display language needs Microsoft’s ISO in that language." : {
 
     },
     "Register" : {
-
+      "comment" : "A button that makes the background service start machines"
     },
     "Relaunch" : {
-
+      "comment" : "A button"
     },
     "Release the button at %@, %@" : {
       "localizations" : {
@@ -6044,13 +6427,13 @@
       }
     },
     "Reload" : {
-
+      "comment" : "A button that reads the file again"
     },
     "Remembered" : {
-
+      "comment" : "USB devices that attach by themselves"
     },
     "Remote" : {
-
+      "comment" : "A settings pane's title: access to this Mac's machines from elsewhere"
     },
     "Remote Login" : {
 
@@ -6059,7 +6442,7 @@
 
     },
     "Remove" : {
-
+      "comment" : "A button"
     },
     "Remove %@" : {
 
@@ -6120,7 +6503,7 @@
 
     },
     "Removed" : {
-
+      "comment" : "A certificate is no longer in the machine"
     },
     "Removed by Retention" : {
 
@@ -6132,28 +6515,28 @@
 
     },
     "Removes" : {
-
+      "comment" : "A heading over the lines a settings file loses"
     },
     "Removes OSMates’ entry from %@’s settings." : {
 
     },
     "Remove…" : {
-
+      "comment" : "A button that takes something off, after a question"
     },
     "Removing a Mac frees its place and signs it out. A Mac activated without internet keeps its place until its file runs out." : {
 
     },
     "Rename" : {
-
+      "comment" : "A command on a machine or a snapshot, and its name in the activity"
     },
     "Rename “%@”" : {
 
     },
     "Renamed" : {
-
+      "comment" : "What happened, in the activity"
     },
     "Rename…" : {
-
+      "comment" : "A command that asks first"
     },
     "Renew a paired Mac’s key" : {
 
@@ -6162,7 +6545,7 @@
 
     },
     "Replace" : {
-
+      "comment" : "A button"
     },
     "Replace Access Key…" : {
 
@@ -6198,7 +6581,7 @@
 
     },
     "Report" : {
-
+      "comment" : "The text of a crash or usage report, and its title where OSMates cannot read it"
     },
     "Report a Problem…" : {
 
@@ -6210,7 +6593,7 @@
 
     },
     "Reports" : {
-
+      "comment" : "Reports of crashes and of use"
     },
     "Reports appear here before and after OSMates sends them." : {
 
@@ -6237,7 +6620,7 @@
 
     },
     "Required" : {
-
+      "comment" : "A field's placeholder: it cannot stay empty"
     },
     "Requires OSMates Pro." : {
 
@@ -6249,16 +6632,16 @@
 
     },
     "Resources" : {
-
+      "comment" : "A group of settings: processors, memory and disk"
     },
     "Restart" : {
-
+      "comment" : "A command on a machine, and its name in the activity"
     },
     "Restart Later" : {
 
     },
     "Restart When Not Responding" : {
-
+      "comment" : "A setting's label: the machine restarts when it hangs"
     },
     "Restart when not responding" : {
 
@@ -6273,10 +6656,10 @@
 
     },
     "Result" : {
-
+      "comment" : "What a call or a step gave back"
     },
     "Resume" : {
-
+      "comment" : "A command on a paused or suspended machine or a stopped creation, and its name in the activity"
     },
     "Resume Agent" : {
 
@@ -6297,13 +6680,13 @@
 
     },
     "Retention" : {
-
+      "comment" : "A kind of record in the audit trail: old records were deleted as set"
     },
     "Retention removed a file" : {
 
     },
     "Retina" : {
-
+      "comment" : "A setting's label: Apple's name for screens of high resolution, stays as it is"
     },
     "Return the machine to this snapshot" : {
 
@@ -6312,7 +6695,7 @@
 
     },
     "Revert" : {
-
+      "comment" : "A button that takes a machine back to a snapshot, or a setting to its earlier value"
     },
     "Revert to a snapshot" : {
 
@@ -6328,7 +6711,7 @@
       }
     },
     "Reverting" : {
-
+      "comment" : "A section's title: what going back to this snapshot does"
     },
     "Reverting to it puts back the snapshot’s disk, and the machine stays off." : {
 
@@ -6340,10 +6723,10 @@
 
     },
     "Revert…" : {
-
+      "comment" : "A command that asks first"
     },
     "Revoke" : {
-
+      "comment" : "A button that takes a permission or a credential back"
     },
     "Revoke Everything" : {
 
@@ -6391,10 +6774,10 @@
 
     },
     "Revoke…" : {
-
+      "comment" : "A button that takes a permission or a credential back"
     },
     "Roam" : {
-
+      "comment" : "A button that lets a machine move between a person's Macs"
     },
     "Roam Again" : {
 
@@ -6406,7 +6789,7 @@
 
     },
     "Roaming" : {
-
+      "comment" : "Machines that move between a person's Macs"
     },
     "Roaming Settings…" : {
 
@@ -6425,13 +6808,13 @@
       }
     },
     "Rosetta" : {
-
+      "comment" : "A system's or a product's name: stays as it is"
     },
     "Rosetta for Linux isn’t installed on this Mac." : {
 
     },
     "Rule" : {
-
+      "comment" : "The network rule that allowed or refused a connection"
     },
     "Run Machines in the Background" : {
 
@@ -6452,10 +6835,10 @@
 
     },
     "Run x86_64 Programs with Rosetta" : {
-
+      "comment" : "A setting's label: programs for Intel processors run in the machine"
     },
     "Running" : {
-
+      "comment" : "A machine or an action runs now"
     },
     "Running Networks" : {
 
@@ -6476,16 +6859,16 @@
 
     },
     "S3" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "SSH" : {
-
+      "comment" : "The protocol to reach a machine with, as a label: stays as it is"
     },
     "SSH takes keys, never the password: these, and a key OSMates gives the machine for Open in Terminal and the command line." : {
 
     },
     "Save" : {
-
+      "comment" : "A button"
     },
     "Save Preparation Disc…" : {
 
@@ -6558,7 +6941,7 @@
 
     },
     "Save…" : {
-
+      "comment" : "A button"
     },
     "Saving Memory" : {
 
@@ -6579,7 +6962,7 @@
 
     },
     "Screen" : {
-
+      "comment" : "A part of a recorded step: the screen's picture"
     },
     "Screen of %@" : {
 
@@ -6617,7 +7000,7 @@
 
     },
     "Screenshot" : {
-
+      "comment" : "The Mac's screenshot shortcut"
     },
     "Scroll Lock" : {
 
@@ -6636,7 +7019,7 @@
 
     },
     "Search" : {
-
+      "comment" : "A search field's placeholder"
     },
     "Search Activity" : {
 
@@ -6669,7 +7052,7 @@
 
     },
     "Security Key" : {
-
+      "comment" : "A settings section's title: a virtual security key for passkeys in the machine"
     },
     "See Plans" : {
 
@@ -6687,7 +7070,7 @@
 
     },
     "Send" : {
-
+      "comment" : "A button"
     },
     "Send Keys" : {
 
@@ -6696,7 +7079,7 @@
 
     },
     "Send crash reports" : {
-
+      "comment" : "A setting's label: to OSMates' makers"
     },
     "Send keys the Mac keeps for itself or lacks" : {
 
@@ -6705,31 +7088,31 @@
 
     },
     "Send usage statistics" : {
-
+      "comment" : "A setting's label: to OSMates' makers"
     },
     "Send what changed to the machine’s store" : {
 
     },
     "Sent" : {
-
+      "comment" : "A report has been sent"
     },
     "Sent As" : {
 
     },
     "Serve MCP over HTTP on this Mac" : {
-
+      "comment" : "A setting's label: programs on this Mac reach OSMates' tools by an address"
     },
     "Server" : {
-
+      "comment" : "A Linux system without a desktop"
     },
     "Server ISO" : {
 
     },
     "Serving" : {
-
+      "comment" : "Remote access takes connections"
     },
     "Session" : {
-
+      "comment" : "One connection of an agent or a client"
     },
     "Session ended" : {
 
@@ -6765,7 +7148,7 @@
 
     },
     "Settings" : {
-
+      "comment" : "The settings a new machine was asked for with"
     },
     "Settings Can’t Be Read" : {
 
@@ -6798,10 +7181,10 @@
 
     },
     "Sharing" : {
-
+      "comment" : "A settings pane's title: the clipboard, files and folders shared with a machine"
     },
     "Show" : {
-
+      "comment" : "A button or a filter's label: shows what it names"
     },
     "Show Agent Activity" : {
 
@@ -6831,7 +7214,7 @@
 
     },
     "Show OSMates in the menu bar" : {
-
+      "comment" : "A setting's label: OSMates' item in the Mac's menu bar"
     },
     "Show Permissions for This Machine" : {
 
@@ -6843,7 +7226,7 @@
 
     },
     "Show Reports" : {
-
+      "comment" : "A button in the privacy settings: opens the reports sent and waiting"
     },
     "Show Reports…" : {
 
@@ -7032,13 +7415,16 @@
 
     },
     "Signature" : {
-
+      "comment" : "A signature by which OSMates knows who made an image or a program"
     },
     "Signature not valid" : {
 
     },
-    "Signed" : {
+    "Signature not valid." : {
 
+    },
+    "Signed" : {
+      "comment" : "An image's signature is valid"
     },
     "Signed By" : {
 
@@ -7061,6 +7447,9 @@
     "Signed without a developer’s certificate" : {
 
     },
+    "Signed." : {
+      "comment" : "An image's signature is valid"
+    },
     "Signing Out" : {
 
     },
@@ -7068,10 +7457,10 @@
 
     },
     "Size" : {
-
+      "comment" : "The size of a file or a disk, or of a display in pixels"
     },
     "Snapshots" : {
-
+      "comment" : "A machine's saved states"
     },
     "Snapshots take their own room on the other volume." : {
 
@@ -7096,25 +7485,25 @@
       }
     },
     "Sort" : {
-
+      "comment" : "A menu that chooses a list's order"
     },
     "Sort By" : {
 
     },
     "Sound" : {
-
+      "comment" : "A settings pane's title: a machine's sound and microphone"
     },
     "Source" : {
-
+      "comment" : "Where a file or a component comes from"
     },
     "Span" : {
-
+      "comment" : "The time from the first to the last record or step"
     },
     "Spotlight" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "Start" : {
-
+      "comment" : "A command on a machine, and its name in the activity"
     },
     "Start Again" : {
 
@@ -7135,7 +7524,7 @@
 
     },
     "Start at Login" : {
-
+      "comment" : "A setting's label: the machine starts when the person logs in to the Mac"
     },
     "Start in Recovery" : {
 
@@ -7195,7 +7584,7 @@
 
     },
     "Starting" : {
-
+      "comment" : "A machine's or a service's state"
     },
     "Starting macOS" : {
 
@@ -7212,10 +7601,10 @@
     "Starts an arm64 cloud image in qcow2, RAW or ASIF." : {
 
     },
-    "Starts at this Mac's settings. An IPSW older than macOS 27 asks in Setup Assistant." : {
+    "Starts at this Mac’s settings. An IPSW older than macOS 27 asks in Setup Assistant." : {
 
     },
-    "Starts at this Mac's settings. User data that sets locale, timezone or keyboard wins over these." : {
+    "Starts at this Mac’s settings. User data that sets locale, timezone or keyboard wins over these." : {
 
     },
     "Starts the machine once it’s made, even if you quit OSMates." : {
@@ -7225,13 +7614,13 @@
 
     },
     "Status" : {
-
+      "comment" : "A label or a heading: the state of a service, an agent, the sound, the camera or the clipboard"
     },
     "Stays Behind" : {
 
     },
     "Step" : {
-
+      "comment" : "One action in a recording"
     },
     "Step %lld of %lld" : {
       "localizations" : {
@@ -7244,10 +7633,10 @@
       }
     },
     "Steps" : {
-
+      "comment" : "The actions in a recording"
     },
     "Stop" : {
-
+      "comment" : "A button that ends what runs, and a machine's stop in the activity"
     },
     "Stop Creating" : {
 
@@ -7319,34 +7708,34 @@
 
     },
     "Stopping" : {
-
+      "comment" : "A creation is being stopped"
     },
     "Stopping Roaming" : {
 
     },
     "Storage" : {
-
+      "comment" : "Disk space, as a settings pane and a section"
     },
     "Store" : {
-
+      "comment" : "The bucket or folder that keeps the machines that move between Macs"
     },
     "Stores" : {
-
+      "comment" : "A settings section's title: where roaming machines are kept between Macs"
     },
     "Suspend" : {
-
+      "comment" : "A command on a machine, and its name in the activity"
     },
     "Suspended" : {
-
+      "comment" : "A machine's or a service's state"
     },
     "Suspended, then resumed" : {
 
     },
     "Suspending" : {
-
+      "comment" : "A machine is saving its memory"
     },
     "System" : {
-
+      "comment" : "A row's label and a section's title: which system a machine runs"
     },
     "System UUID" : {
 
@@ -7361,13 +7750,13 @@
 
     },
     "TPM" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "Tailnet Browser" : {
 
     },
     "Tailscale" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "Tailscale didn’t add the funnel: %@" : {
 
@@ -7477,22 +7866,22 @@
 
     },
     "Team" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "Template" : {
-
+      "comment" : "A machine that only new machines are made from"
     },
     "Template Since" : {
 
     },
     "Templates" : {
-
+      "comment" : "Machines that only new machines are made from"
     },
     "Temporary" : {
-
+      "comment" : "Machines that are deleted when they stop"
     },
     "Terminal" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "Terms of Service" : {
 
@@ -7513,7 +7902,7 @@
 
     },
     "Text" : {
-
+      "comment" : "The text an agent typed or a record holds"
     },
     "That isn’t a recovery key." : {
 
@@ -7527,7 +7916,7 @@
     "The Account’s Macs" : {
 
     },
-    "The Image's Language" : {
+    "The Image’s Language" : {
 
     },
     "The Mac Is Asleep" : {
@@ -7560,7 +7949,7 @@
     "The Mac’s microphone did not start" : {
 
     },
-    "The OSMATES disc holds OSMates' agent and the preparation." : {
+    "The OSMATES disc holds OSMates’ agent and the preparation." : {
 
     },
     "The OSMates engine lacks this for Linux." : {
@@ -7615,7 +8004,26 @@
 
     },
     "The account’s plan runs on up to %lld Macs." : {
-
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The account’s plan runs on %lld Mac."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The account’s plan runs on up to %lld Macs."
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "The activation file couldn’t be imported." : {
 
@@ -7718,7 +8126,7 @@
         }
       }
     },
-    "The display language's region, as this Mac's region has no format in Windows." : {
+    "The display language’s region, as this Mac’s region has no format in Windows." : {
 
     },
     "The download goes on if you close this." : {
@@ -7775,16 +8183,16 @@
     "The host name is the machine’s name on the network." : {
 
     },
-    "The image has no locale for this Mac's language, so it keeps its own." : {
+    "The image has no locale for this Mac’s language, so it keeps its own." : {
 
     },
     "The image is downloaded and checked against its digest before the machine appears." : {
 
     },
-    "The image's" : {
+    "The image’s" : {
 
     },
-    "The image's disk is %@, so the machine's disk takes that size." : {
+    "The image’s disk is %@, so the machine’s disk takes that size." : {
 
     },
     "The image’s settings" : {
@@ -7800,13 +8208,48 @@
 
     },
     "The last %lld days" : {
-
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The last day"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The last %lld days"
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "The last %lld hours" : {
-
-    },
-    "The last hour" : {
-
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The last hour"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The last %lld hours"
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "The last report the team took, exactly as it went on %@." : {
 
@@ -7935,6 +8378,9 @@
 
     },
     "The newest macOS this Mac runs, build %@, downloaded from Apple." : {
+
+    },
+    "The other Mac closed the connection before the pairing was kept." : {
 
     },
     "The paired Mac doesn’t list it now. Open it again from Remote Macs in the library." : {
@@ -8096,7 +8542,7 @@
 
     },
     "Thinking" : {
-
+      "comment" : "The agent's thoughts before it answers"
     },
     "This ISO holds %@." : {
 
@@ -8165,7 +8611,26 @@
 
     },
     "This Mac gives a machine at most %lld CPUs." : {
-
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "This Mac gives a machine at most %lld CPU."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "This Mac gives a machine at most %lld CPUs."
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "This Mac has %@ available." : {
 
@@ -8183,7 +8648,7 @@
     "This Mac has a store by this name." : {
 
     },
-    "This Mac has no such keyboard layout of Apple's." : {
+    "This Mac has no such keyboard layout of Apple’s." : {
 
     },
     "This Mac has too little room for the disk to grow." : {
@@ -8228,45 +8693,6 @@
     "This Mac was signed out by its account on %@, so it runs Free. Machines that run keep running, and signing in again turns its plan on." : {
 
     },
-    "This Mac's Keyboards (%@)" : {
-
-    },
-    "This Mac's Language" : {
-
-    },
-    "This Mac's Language (%@)" : {
-
-    },
-    "This Mac's Languages" : {
-
-    },
-    "This Mac's Languages (%@)" : {
-
-    },
-    "This Mac's Layouts" : {
-
-    },
-    "This Mac's Layouts (%@)" : {
-
-    },
-    "This Mac's Region" : {
-
-    },
-    "This Mac's Region (%@)" : {
-
-    },
-    "This Mac's Time Zone" : {
-
-    },
-    "This Mac's Time Zone (%@)" : {
-
-    },
-    "This Mac's password policy asks for more: %@" : {
-
-    },
-    "This Mac's region format." : {
-
-    },
     "This Mac." : {
 
     },
@@ -8276,10 +8702,43 @@
     "This Mac’s Key" : {
 
     },
-    "This Mac’s Screen" : {
+    "This Mac’s Keyboards (%@)" : {
 
     },
+    "This Mac’s Language" : {
+
+    },
+    "This Mac’s Language (%@)" : {
+
+    },
+    "This Mac’s Languages" : {
+
+    },
+    "This Mac’s Languages (%@)" : {
+
+    },
+    "This Mac’s Layouts" : {
+
+    },
+    "This Mac’s Layouts (%@)" : {
+
+    },
+    "This Mac’s Region" : {
+
+    },
+    "This Mac’s Region (%@)" : {
+
+    },
+    "This Mac’s Screen" : {
+      "comment" : "A word that finds a setting in the search, never shown"
+    },
     "This Mac’s Screen (%@)" : {
+
+    },
+    "This Mac’s Time Zone" : {
+
+    },
+    "This Mac’s Time Zone (%@)" : {
 
     },
     "This Mac’s account gives it everything Pro adds." : {
@@ -8307,6 +8766,12 @@
 
     },
     "This Mac’s own key to the bucket. Delete the old one at your provider once this works." : {
+
+    },
+    "This Mac’s password policy asks for more: %@" : {
+
+    },
+    "This Mac’s region format." : {
 
     },
     "This Mac’s request could not be read" : {
@@ -8464,16 +8929,35 @@
 
     },
     "This system needs at least %lld CPUs." : {
-
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "This system needs at least %lld CPU."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "This system needs at least %lld CPUs."
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "Time" : {
-
+      "comment" : "A column's title and a row's label: when it happened"
     },
     "Time Zone" : {
 
     },
     "To" : {
-
+      "comment" : "The Mac or the store a machine moves to"
     },
     "To %@ in the machine" : {
 
@@ -8497,7 +8981,7 @@
 
     },
     "Today" : {
-
+      "comment" : "The day an action happened"
     },
     "Token %@" : {
 
@@ -8506,7 +8990,7 @@
 
     },
     "Tokens" : {
-
+      "comment" : "A settings section's title: secrets with which programs sign in to OSMates"
     },
     "Took the machine" : {
 
@@ -8532,16 +9016,16 @@
       }
     },
     "Tool" : {
-
+      "comment" : "The command an agent called"
     },
     "Tools" : {
-
+      "comment" : "What an agent may call"
     },
     "Total on This Mac" : {
 
     },
     "Touch ID" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "Touch ID or your Mac’s password confirms it." : {
 
@@ -8550,16 +9034,16 @@
 
     },
     "Trajectories" : {
-
+      "comment" : "Recordings of what agents did, step by step, as AI research names them"
     },
     "Trajectory" : {
-
+      "comment" : "A recording of what an agent did, step by step, as AI research names it"
     },
     "Tree" : {
-
+      "comment" : "A part of a recorded step: the screen's elements as accessibility gives them"
     },
     "Trusted" : {
-
+      "comment" : "A certificate the machine trusts"
     },
     "Try Again" : {
 
@@ -8661,16 +9145,16 @@
 
     },
     "UEFI" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "URL" : {
-
+      "comment" : "A web address, as a label and a choice: stays as it is"
     },
     "US comes first, so that OSMates can type the password at the sign-in screen." : {
 
     },
     "USB" : {
-
+      "comment" : "A settings pane's title: USB devices of the Mac in a machine. Stays as it is"
     },
     "USB Devices" : {
 
@@ -8716,7 +9200,7 @@
 
     },
     "Unknown" : {
-
+      "comment" : "A connection whose result OSMates does not know"
     },
     "Unknown Mac" : {
 
@@ -8734,7 +9218,7 @@
 
     },
     "Unpair" : {
-
+      "comment" : "A button that ends the pairing of two Macs"
     },
     "Unpair “%@”?" : {
 
@@ -8743,10 +9227,10 @@
 
     },
     "Unpair…" : {
-
+      "comment" : "A button that ends the pairing of two Macs"
     },
     "Unreadable" : {
-
+      "comment" : "A record OSMates cannot read"
     },
     "Unsent checkpoint deleted" : {
 
@@ -8767,10 +9251,10 @@
 
     },
     "Untitled" : {
-
+      "comment" : "A conversation without a title"
     },
     "Update" : {
-
+      "comment" : "A button that installs a newer version"
     },
     "Update Firmware…" : {
 
@@ -8803,7 +9287,7 @@
 
     },
     "Updates" : {
-
+      "comment" : "A settings pane's title"
     },
     "Updates couldn’t start: %@" : {
 
@@ -8812,7 +9296,7 @@
 
     },
     "Update…" : {
-
+      "comment" : "A button that installs a newer version"
     },
     "Updating the Firmware…" : {
 
@@ -8821,7 +9305,7 @@
 
     },
     "Usage" : {
-
+      "comment" : "What a machine takes of the Mac now"
     },
     "Usage for %@" : {
 
@@ -8917,7 +9401,7 @@
 
     },
     "User" : {
-
+      "comment" : "An account's name in the machine"
     },
     "User Data" : {
 
@@ -8929,7 +9413,7 @@
 
     },
     "Uses" : {
-
+      "comment" : "A row's label: what a new machine takes of the Mac"
     },
     "Uses OSMates’ command line" : {
 
@@ -8944,40 +9428,40 @@
 
     },
     "VPN" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "VS Code reaches the machine by name: turn on ssh by name first." : {
 
     },
     "Value" : {
-
+      "comment" : "The secret itself, such as an API key"
     },
     "Variable" : {
-
+      "comment" : "The environment variable a credential is given in"
     },
     "Verify" : {
-
+      "comment" : "A second password field, to type it again"
     },
     "Verify Trail…" : {
 
     },
     "Verifying" : {
-
+      "comment" : "A step of making a machine. A percentage can follow"
     },
     "Verifying the image" : {
 
     },
     "Version" : {
-
+      "comment" : "A row's label: a version number"
     },
     "Version %@ beta" : {
 
     },
     "Video" : {
-
+      "comment" : "A recording's film of the screen"
     },
     "View" : {
-
+      "comment" : "A menu's label: list or icons"
     },
     "View and use the machine in a window of this Mac" : {
 
@@ -8986,19 +9470,19 @@
 
     },
     "Virtual Machine Accessories" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "Volume" : {
-
+      "comment" : "The disk of the Mac a file is on"
     },
     "Vulkan Off Until Restart" : {
 
     },
     "WSL" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "Wait" : {
-
+      "comment" : "A button"
     },
     "Wait for the screen" : {
 
@@ -9007,7 +9491,7 @@
 
     },
     "Waiting" : {
-
+      "comment" : "A step has not begun, a creation waits for macOS, or a report is not sent yet"
     },
     "Waiting for %@ to unlock the screen" : {
 
@@ -9064,10 +9548,10 @@
 
     },
     "WebAuthn" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "Website" : {
-
+      "comment" : "A row's label in the acknowledgments"
     },
     "Welcome to OSMates" : {
 
@@ -9083,13 +9567,13 @@
       }
     },
     "What It Reaches" : {
-
+      "comment" : "A settings section's title: what of the Mac and the network the machine can get at"
     },
     "What OSMates runs" : {
 
     },
     "What Pro and Team Add" : {
-
+      "comment" : "A settings section's title: the features of the paid plans"
     },
     "What Stays Behind" : {
 
@@ -9177,30 +9661,30 @@
 
     },
     "When you quit a machine" : {
-
+      "comment" : "A setting's label: ask, suspend or shut down"
     },
     "Where" : {
-
+      "comment" : "Which Mac a roaming machine is on"
     },
     "Which agents may use “%@”, and what each may do, are in the library’s Permissions." : {
 
     },
     "While Running" : {
-
+      "comment" : "A setting's label: how often a snapshot is taken by itself while the machine runs"
     },
     "Who" : {
-
+      "comment" : "Who did an action"
     },
     "Width" : {
-
+      "comment" : "A display's width in pixels"
     },
     "Windows" : {
-
+      "comment" : "A system's or a product's name: stays as it is"
     },
     "Windows 11" : {
 
     },
-    "Windows 11 Pro installs, and its first sign-in upgrades it to %@ with Microsoft's setup key, which activates nothing. Enter a product key for it in Settings > System > Activation once Windows runs." : {
+    "Windows 11 Pro installs, and its first sign-in upgrades it to %@ with Microsoft’s setup key, which activates nothing. Enter a product key for it in Settings > System > Activation once Windows runs." : {
 
     },
     "Windows 11 Pro installs, and its first sign-in upgrades it with Microsoft’s setup key." : {
@@ -9218,7 +9702,7 @@
     "Windows grows C: to fill the disk at its next start." : {
 
     },
-    "Windows has no format for this Mac's language in its region, so it takes the region's own language." : {
+    "Windows has no format for this Mac’s language in its region, so it takes the region’s own language." : {
 
     },
     "Windows has no such keyboard." : {
@@ -9230,7 +9714,7 @@
     "Windows has no such time zone." : {
 
     },
-    "Windows has no time zone that matches this Mac's, so it takes UTC." : {
+    "Windows has no time zone that matches this Mac’s, so it takes UTC." : {
 
     },
     "Windows has not finished shutting down. If the machine stops now, Windows may not start normally, and unsaved work in it is lost." : {
@@ -9318,7 +9802,7 @@
 
     },
     "Working" : {
-
+      "comment" : "An agent is at work on this step"
     },
     "Working with Its Store" : {
 
@@ -9354,7 +9838,7 @@
 
     },
     "You" : {
-
+      "comment" : "The person at this Mac, as who did an action"
     },
     "You added the Include to ~/.ssh/config yourself, so remove it there to turn this off." : {
 
@@ -9521,157 +10005,220 @@
 
     },
     "a camera" : {
-
+      "comment" : "What an engine gives a machine or lacks, after With or Without. Joined with others into a list"
     },
     "a checkpoint received" : {
-
+      "comment" : "When or by whom a snapshot was taken, after its date and a comma"
     },
     "a checkpoint sent" : {
-
-    },
-    "a credential is granted for the host" : {
-
-    },
-    "a limit was reached" : {
-
+      "comment" : "When or by whom a snapshot was taken, after its date and a comma"
     },
     "a machine’s Virtualization service" : {
-
-    },
-    "a rule allows it" : {
-
+      "comment" : "Apple's service that runs one machine, as an app that could use the network"
     },
     "a security key" : {
-
+      "comment" : "What an engine gives a machine or lacks, after With or Without. Joined with others into a list"
     },
     "about %@ left" : {
       "comment" : "A creation's time left"
     },
     "access" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "access key" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "activate" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
+    },
+    "activity.created" : {
+      "comment" : "A machine was created",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Created"
+          }
+        }
+      }
     },
     "addresses" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
+    },
+    "agent.app.file" : {
+      "comment" : "A settings file's path, then whether it is connected",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: %2$@"
+          }
+        }
+      }
+    },
+    "agent.conversation.line" : {
+      "comment" : "A conversation's title, then when it was last used",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, %2$@"
+          }
+        }
+      }
+    },
+    "agent.message" : {
+      "comment" : "An agent's name, then what it wrote",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: %2$@"
+          }
+        }
+      }
+    },
+    "agent.start" : {
+      "comment" : "Starts the agent's program on this Mac",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Start"
+          }
+        }
+      }
+    },
+    "agent.step.done" : {
+      "comment" : "An agent finished this step",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Done"
+          }
+        }
+      }
     },
     "amd64" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "an unidentified program" : {
-
+      "comment" : "Stands for a program OSMates cannot name, inside a sentence"
     },
     "analytics" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "approve" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "as after a power cut" : {
-
+      "comment" : "What a snapshot holds, after its date and a comma"
     },
     "attach" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "attach USB devices" : {
-
+      "comment" : "What an agent may do: a verb phrase after “It may”, or a row of its own. Joined with others into a list"
     },
     "attached" : {
-
+      "comment" : "A USB device's state, after its name"
     },
     "audio" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "authority" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "automatic" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "automatic snapshots" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "automatically" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "available" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "awake" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "back and forward mouse buttons" : {
-
+      "comment" : "What an engine gives a machine or lacks, after With or Without. Joined with others into a list"
     },
     "bash" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "bearer" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "before %@’s session" : {
-
+      "comment" : "When or by whom a snapshot was taken, after its date and a comma"
     },
     "before a coding session" : {
-
+      "comment" : "When or by whom a snapshot was taken, after its date and a comma"
     },
     "before a firmware update" : {
-
+      "comment" : "When or by whom a snapshot was taken, after its date and a comma"
     },
     "before a macOS update" : {
-
+      "comment" : "When or by whom a snapshot was taken, after its date and a comma"
     },
     "before a program in the machine reverted it" : {
-
+      "comment" : "When or by whom a snapshot was taken, after its date and a comma"
     },
     "before a revert" : {
-
+      "comment" : "When or by whom a snapshot was taken, after its date and a comma"
     },
     "before an OSMates update" : {
-
+      "comment" : "When or by whom a snapshot was taken, after its date and a comma"
     },
     "before new Windows drivers" : {
-
+      "comment" : "When or by whom a snapshot was taken, after its date and a comma"
     },
     "betas" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "boot loader" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "boundary" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "brightness" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "bucket" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "by %@" : {
-
+      "comment" : "When or by whom a snapshot was taken, after its date and a comma"
     },
     "by a program in the machine" : {
-
+      "comment" : "When or by whom a snapshot was taken, after its date and a comma"
     },
     "camera" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "certificates" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "channel" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "check for updates" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "checkpoint" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "cloud-init applies it at the first start with OSMates’ account and agent, before the desktop is installed. Where both set a value, yours wins." : {
 
@@ -9683,40 +10230,52 @@
 
     },
     "codes" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
+    },
+    "column.deleted" : {
+      "comment" : "A column's title: when a machine was deleted",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Deleted"
+          }
+        }
+      }
     },
     "command line" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "computer name" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "config" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "confirmed through" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "connect" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "connect to a Mac" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "connectors" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "copy" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "copy files with this Mac" : {
-
+      "comment" : "What an agent may do: a verb phrase after “It may”, or a row of its own. Joined with others into a list"
     },
     "cores" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "crashes" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "create a passkey for %@ on the security key of “%@”" : {
       "comment" : "Follows “OSMates is trying to”; the site, then the machine",
@@ -9729,199 +10288,245 @@
         }
       }
     },
+    "creator.from" : {
+      "comment" : "What a new machine is made from: a download or a file",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "From"
+          }
+        }
+      }
+    },
+    "credential.use" : {
+      "comment" : "A host and where in a request to it the credential goes",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, %2$@"
+          }
+        }
+      }
+    },
     "daily" : {
-
+      "comment" : "When or by whom a snapshot was taken, after its date and a comma"
     },
     "delete" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "destinations" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "detach" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "device key" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "dns" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "domains" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "downloads" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "drives" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "drop" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "egress" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "email" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "energy" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "erase the security key of “%@”" : {
       "comment" : "Follows “OSMates is trying to”"
     },
     "example.com, *.example.com, 10.0.0.0/8 or tcp host:8080" : {
-
+      "comment" : "Examples in an empty field"
     },
     "exclude" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "extra" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "features" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "files" : {
       "comment" : "A clipboard part inside a list"
     },
     "fingerprint" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "firewall" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "fish" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "folder" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "folders" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "forget" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "forward ports" : {
-
+      "comment" : "What an agent may do: a verb phrase after “It may”, or a row of its own. Joined with others into a list"
     },
     "forwards" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "frozen" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "grant" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "grants" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "graphics" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "grow" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "guest" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "hangs" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "height" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "host names" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "hostname" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "hosts" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "hourly" : {
-
+      "comment" : "When or by whom a snapshot was taken, after its date and a comma"
     },
     "hypervisor" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "image" : {
       "comment" : "A clipboard part inside a list"
     },
     "image cache" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "input" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "install" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "install anyway" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "installers" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "internet" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "isolate" : {
-
-    },
-    "its network access changed" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "join" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "keep" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "kernel modules" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
+    },
+    "key.insert" : {
+      "comment" : "The Insert key",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Insert"
+          }
+        }
+      }
+    },
+    "key.pause" : {
+      "comment" : "The Pause key",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Pause"
+          }
+        }
+      }
     },
     "keyboard %@" : {
-
+      "comment" : "A new machine's setting. Joined with others into a list"
     },
     "keys" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "label" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "last checked" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "last confirmed" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "launch" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "less than a minute left" : {
-
+      "comment" : "Beside a progress bar"
     },
     "license" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "lid" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "link" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "localhost" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "localhost:%@ (UDP)" : {
-
+      "comment" : "A forwarded UDP port's address on this Mac"
     },
     "localhost:%@ on this Mac to %@ in the guest" : {
+      "comment" : "A forwarded port: its address on the Mac, then in the machine",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9932,31 +10537,31 @@
       }
     },
     "location" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "log out" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "login" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "login window language %@" : {
-
+      "comment" : "A new machine's setting. Joined with others into a list"
     },
     "macOS" : {
-
+      "comment" : "A system's or a product's name: stays as it is"
     },
     "macOS %@" : {
-
+      "comment" : "A system and its version"
     },
     "macOS %@ is offered as an upgrade. Install it from System Settings in the machine." : {
 
     },
     "macOS %@, the newest for this Mac" : {
-
+      "comment" : "The newest macOS as a choice"
     },
     "macOS Recovery" : {
-
+      "comment" : "macOS' recovery system, by Apple's name"
     },
     "macOS asks for the account in Setup Assistant, and you install the guest agent from My Shared Files in the machine." : {
 
@@ -10018,176 +10623,206 @@
     "macOS was still turning it off. Try again in a moment." : {
 
     },
+    "machine.off" : {
+      "comment" : "A machine is shut down",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Off"
+          }
+        }
+      }
+    },
     "manage" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "manage its lifecycle" : {
-
+      "comment" : "What an agent may do: a verb phrase after “It may”, or a row of its own. Joined with others into a list"
     },
     "memory" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "menu bar" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "mic" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "model" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "model APIs" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "monitors" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "move" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "nested virtualization" : {
-
-    },
-    "network access is open" : {
-
+      "comment" : "What an engine gives a machine or lacks, after With or Without. Joined with others into a list"
     },
     "network name" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
+    },
+    "network.open" : {
+      "comment" : "A machine's network access has no limits",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Open"
+          }
+        }
+      }
     },
     "new token" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "no" : {
-
-    },
-    "no rule allows it" : {
-
+      "comment" : "A value in a record's details"
     },
     "offline" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "osmates in Terminal" : {
-
+      "comment" : "A setting's label: the osmates command works in the Terminal"
     },
     "osmates-agent host" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "osmates-remoted isn’t running yet." : {
 
     },
     "osmatesd" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "osmatesd couldn’t make the report to your team now." : {
 
     },
+    "outcome.ok" : {
+      "comment" : "What was asked for was done",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "OK"
+          }
+        }
+      }
+    },
     "output" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "packages" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "pair" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "passkeys" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "paste" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "phones" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "pixels" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "placeholder" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "plans" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "ports" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "prerelease" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "process" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "processors" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "provider" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "quit" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "read and write files" : {
-
+      "comment" : "What an agent may do: a verb phrase after “It may”, or a row of its own. Joined with others into a list"
     },
     "record" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "recording now" : {
-
+      "comment" : "Beside a recording's name, in small letters: it is still being made"
     },
     "recordings" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "recovery key" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "register" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "remembered" : {
-
+      "comment" : "A USB device's state, after its name"
     },
     "remove" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "rename" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "renew" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "renewal" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "renewed late" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "reports" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "requests" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "resize" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "resolution" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "restart" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "restore" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "restore images" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "revert" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "revoke" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "roaming.place.unknown" : {
       "comment" : "Where a roaming machine is",
@@ -10202,73 +10837,85 @@
       }
     },
     "roster" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "rules" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "run programs" : {
-
+      "comment" : "What an agent may do: a verb phrase after “It may”, or a row of its own. Joined with others into a list"
     },
     "run programs as an administrator" : {
-
+      "comment" : "What an agent may do: a verb phrase after “It may”, or a row of its own. Joined with others into a list"
     },
     "sandbox" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "scale" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "schedule" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "scheduled" : {
-
+      "comment" : "When or by whom a snapshot was taken, after its date and a comma"
     },
     "scp" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "screens" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "screenshots" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "secrets" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "security" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "see the screen" : {
-
+      "comment" : "What an agent may do: a verb phrase after “It may”, or a row of its own. Joined with others into a list"
     },
     "send" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "sent" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "service" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "sha256:… or the URL of the checksum file" : {
-
+      "comment" : "Examples in an empty field"
     },
     "shares" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "shell" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "shim" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
+    },
+    "shortcut.machine.line" : {
+      "comment" : "A machine in Shortcuts: its system and its state, as Windows, Running",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, %2$@"
+          }
+        }
+      }
     },
     "shut down" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "sign in" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "sign in to %@ with the security key of “%@”" : {
       "comment" : "Follows “OSMates is trying to”; the site, then the machine",
@@ -10282,34 +10929,34 @@
       }
     },
     "sign out" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "signed" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "size" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "sleep" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "snapshots with memory and suspend" : {
-
+      "comment" : "What an engine gives a machine or lacks, after With or Without. Joined with others into a list"
     },
     "sound" : {
-
+      "comment" : "What an engine gives a machine or lacks, after With or Without. Joined with others into a list"
     },
     "space" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "speakers" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "ssh" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "ssh by Name" : {
-
+      "comment" : "A setting's label: ssh reaches a machine by its name"
     },
     "ssh, scp and editors then reach it as %@." : {
 
@@ -10318,163 +10965,145 @@
       "comment" : "After a creation's step that can't tell how far it is, as started 4 minutes ago"
     },
     "status" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "stop roaming" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "store" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
+    },
+    "store.region" : {
+      "comment" : "The region of a bucket, as us-east-1",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Region"
+          }
+        }
+      }
     },
     "studio.local or 100.64.0.2" : {
-
+      "comment" : "Examples in an empty field"
     },
     "system volume" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "take and revert snapshots" : {
-
+      "comment" : "What an agent may do: a verb phrase after “It may”, or a row of its own. Joined with others into a list"
     },
     "text" : {
       "comment" : "A clipboard part inside a list"
     },
     "the Mac’s battery" : {
-
-    },
-    "the address is not the name’s" : {
-
+      "comment" : "What an engine gives a machine or lacks, after With or Without. Joined with others into a list"
     },
     "the agent" : {
-
-    },
-    "the answer named an address on a private network" : {
-
-    },
-    "the connection names no server" : {
-
-    },
-    "the credential’s grant to the machine ended" : {
-
-    },
-    "the frame failed a link-layer check" : {
-
-    },
-    "the machine sent from an address that is not its own" : {
-
-    },
-    "the machine’s network access is blocked" : {
-
-    },
-    "the name is answered on the machine’s network" : {
-
-    },
-    "the name it sent is not allowed or not at that address" : {
-
-    },
-    "the network is off" : {
-
-    },
-    "the request is ambiguous or names another host" : {
-
-    },
-    "the service could not be reached safely" : {
-
+      "comment" : "Stands for an AI agent without a name, inside a sentence"
     },
     "this Mac" : {
-
-    },
-    "this Mac is reached only through rules for it" : {
-
-    },
-    "this Mac’s loopback is never reached" : {
-
+      "comment" : "A destination in the network activity"
     },
     "time zone %@" : {
-
+      "comment" : "A new machine's setting. Joined with others into a list"
     },
     "title" : {
-
+      "comment" : "A word that finds a machine's name in the search of its settings"
     },
     "token “%@”" : {
-
+      "comment" : "A remote token by its name, inside a sentence"
     },
     "tokens" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "trajectory" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "turn off" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "turn on" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "type and click" : {
-
+      "comment" : "What an agent may do: a verb phrase after “It may”, or a row of its own. Joined with others into a list"
     },
     "unpair" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "unregister" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "unresponsive" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "update" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "update firmware" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "updates through" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
+    },
+    "usage.power" : {
+      "comment" : "How many watts a machine draws",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Power"
+          }
+        }
+      }
     },
     "use the security key of “%@”" : {
       "comment" : "Follows “OSMates is trying to”"
     },
     "version" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "video" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "volume" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "waiting" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "watchdog" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "web" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "webcam" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "width" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "windows" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "with memory" : {
-
+      "comment" : "What a snapshot holds, after its date and a comma"
     },
     "x86" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "yes" : {
-
+      "comment" : "A value in a record's details"
     },
     "zsh" : {
-
+      "comment" : "A word that finds a setting in the search, never shown"
     },
     "“%@”" : {
-
+      "comment" : "A program's or an app's name inside a sentence"
     },
     "“%@” (unverified)" : {
 
@@ -10935,8 +11564,30 @@
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "“%1$@”, its disk and its %2$lld snapshots are deleted. This cannot be undone."
+            "state" : "translated",
+            "value" : "“%1$@”, its disk and %#@snapshots@ are deleted. This cannot be undone."
+          },
+          "substitutions" : {
+            "snapshots" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "its snapshot"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "its %arg snapshots"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }

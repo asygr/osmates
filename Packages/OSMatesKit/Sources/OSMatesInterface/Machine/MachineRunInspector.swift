@@ -31,7 +31,10 @@ struct UsageSection: View {
                                 bundle: .module))
                     if let watts = activity.watts {
                         ValueRow(Formats.power(watts), identifier: "overview.power") {
-                            Text("Power", bundle: .module)
+                            Text(
+                                verbatim: String(
+                                    localized: "usage.power", defaultValue: "Power", bundle: .module,
+                                    comment: "How many watts a machine draws"))
                         }
                         .help(String(localized: "Power the machine’s process draws on the Mac.", bundle: .module))
                     }

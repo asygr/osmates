@@ -34,14 +34,11 @@
     "Allow System Shortcuts…" : {
 
     },
-    "Allowed Destinations Only" : {
-
-    },
     "Always Show Toolbar in Full Screen" : {
 
     },
     "Attach" : {
-
+      "comment" : "A button that attaches a disk to the machine"
     },
     "Attach “%@” to “%@”?" : {
       "localizations" : {
@@ -53,17 +50,14 @@
         }
       }
     },
-    "Blocked" : {
-
-    },
     "Bring All to Front" : {
 
     },
     "Camera" : {
-
+      "comment" : "A toolbar item's label: the camera the machine sees"
     },
     "Cancel" : {
-
+      "comment" : "A button"
     },
     "Capture Keyboard" : {
 
@@ -72,7 +66,7 @@
 
     },
     "Change" : {
-
+      "comment" : "A button that puts another disc in the machine"
     },
     "Change Disc…" : {
 
@@ -81,46 +75,68 @@
 
     },
     "Clipboard" : {
-
+      "comment" : "The clipboard the Mac and the machine share"
     },
     "Close Window" : {
 
     },
     "Continue" : {
-
+      "comment" : "A button"
     },
     "Copy" : {
-
+      "comment" : "A menu command"
     },
     "Copying from the guest" : {
 
     },
+    "Copying from the guest: %@" : {
+
+    },
     "Copying to the guest" : {
+
+    },
+    "Copying to the guest: %@" : {
 
     },
     "Customize Toolbar…" : {
 
     },
     "Cut" : {
-
+      "comment" : "A menu command"
     },
     "Delete" : {
-
+      "comment" : "A menu command"
     },
     "Disc" : {
-
+      "comment" : "The disc in the machine's drive"
     },
     "Display of %@" : {
 
     },
     "Dropping %lld items in the guest" : {
-
-    },
-    "Dropping 1 item in the guest" : {
-
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Dropping 1 item in the guest"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Dropping %lld items in the guest"
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "Edit" : {
-
+      "comment" : "A menu bar item's menu"
     },
     "Edit Allowed Destinations…" : {
 
@@ -132,10 +148,10 @@
 
     },
     "File" : {
-
+      "comment" : "A menu bar item's menu"
     },
     "Help" : {
-
+      "comment" : "A menu bar item's menu"
     },
     "Hide OSMates" : {
 
@@ -147,9 +163,12 @@
 
     },
     "I/O" : {
-
+      "comment" : "The menu for the machine's keyboard, pointer, clipboard and devices: input and output"
     },
     "Insert" : {
+      "comment" : "A button that puts a disc in the machine"
+    },
+    "It stops at once, as a computer that loses power does. Unsaved work in it is lost." : {
 
     },
     "Keyboard Shortcuts" : {
@@ -174,13 +193,13 @@
 
     },
     "Machine" : {
-
+      "comment" : "A menu bar item's menu"
     },
     "Minimize" : {
-
+      "comment" : "A menu command"
     },
     "Muted" : {
-
+      "comment" : "The machine's sound is off"
     },
     "Network Access" : {
 
@@ -189,12 +208,9 @@
 
     },
     "OK" : {
-
+      "comment" : "A button"
     },
     "OSMates Help" : {
-
-    },
-    "Open" : {
 
     },
     "Open %@, turn on OSMates, then click the machine’s window." : {
@@ -204,43 +220,55 @@
 
     },
     "Paste" : {
-
+      "comment" : "A menu command"
     },
     "Quit OSMates" : {
 
     },
-    "Quitting turns the machine off, and it cannot be suspended now: %@. It stops at once, as a computer that loses power does. Unsaved work in it is lost. %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Quitting turns the machine off, and it cannot be suspended now: %1$@. It stops at once, as a computer that loses power does. Unsaved work in it is lost. %2$@"
-          }
-        }
-      }
+    "Quitting turns the machine off, and it cannot be suspended now: %@." : {
+      "comment" : "A clause without its period, as the machine’s engine words it"
     },
-    "Quitting turns the machine off, and it cannot be suspended now: %@. Shut Down can close its apps without saving. %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Quitting turns the machine off, and it cannot be suspended now: %1$@. Shut Down can close its apps without saving. %2$@"
-          }
-        }
-      }
+    "Quitting turns the machine off, and it cannot be suspended now: it has no place for its memory." : {
+
     },
-    "Quitting turns the machine off. Suspend saves its memory, up to %@, on this Mac, and Start resumes it where it was. Shut Down can close its apps without saving. %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Quitting turns the machine off. Suspend saves its memory, up to %1$@, on this Mac, and Start resumes it where it was. Shut Down can close its apps without saving. %2$@"
-          }
-        }
-      }
+    "Quitting turns the machine off, and it cannot be suspended now: it is a temporary machine, deleted when it stops." : {
+
+    },
+    "Quitting turns the machine off, and it cannot be suspended now: it is being installed, and the installation ends with it." : {
+
+    },
+    "Quitting turns the machine off, and it cannot be suspended now: it is not running." : {
+
+    },
+    "Quitting turns the machine off, and it cannot be suspended now: it is paused because the Mac is asleep." : {
+
+    },
+    "Quitting turns the machine off, and it cannot be suspended now: it is paused because the Mac’s disk is full." : {
+
+    },
+    "Quitting turns the machine off, and it cannot be suspended now: it is paused because the Mac’s disk is nearly full." : {
+
+    },
+    "Quitting turns the machine off, and it cannot be suspended now: it is paused because the TPM cannot save its state." : {
+
+    },
+    "Quitting turns the machine off, and it cannot be suspended now: it is paused." : {
+
+    },
+    "Quitting turns the machine off, and it cannot be suspended now: it is shutting down." : {
+
+    },
+    "Quitting turns the machine off, and it cannot be suspended now: it is still starting." : {
+
+    },
+    "Quitting turns the machine off, and it cannot be suspended now: its spec file names no place for its memory." : {
+
+    },
+    "Quitting turns the machine off. Suspend saves its memory, up to %@, on this Mac, and Start resumes it where it was. Shut Down can close its apps without saving." : {
+
     },
     "Redo" : {
-
+      "comment" : "A menu command"
     },
     "Release Keyboard" : {
 
@@ -260,11 +288,14 @@
     "Show Toolbar" : {
 
     },
+    "Shut Down can close its apps without saving." : {
+
+    },
     "Shut down “%@”?" : {
 
     },
     "Sound" : {
-
+      "comment" : "A toolbar item's label: the machine's sound"
     },
     "Suspend or shut down “%@”?" : {
 
@@ -272,7 +303,7 @@
     "The agent was not resumed" : {
 
     },
-    "The agent's session did not end" : {
+    "The agent’s session did not end" : {
 
     },
     "The agent’s session was not undone" : {
@@ -336,10 +367,10 @@
 
     },
     "Undo" : {
-
+      "comment" : "A menu command"
     },
     "View" : {
-
+      "comment" : "A menu bar item's menu"
     },
     "Whether the Mac plays this machine’s sound, and whether it hears your microphone" : {
 
@@ -348,52 +379,16 @@
 
     },
     "Window" : {
-
+      "comment" : "A menu bar item's menu"
     },
     "Zoom" : {
-
-    },
-    "it has no place for its memory" : {
-
-    },
-    "it is a temporary machine, deleted when it stops" : {
-
-    },
-    "it is being installed, and the installation ends with it" : {
-
-    },
-    "it is not running" : {
-
-    },
-    "it is paused" : {
-
-    },
-    "it is paused because the Mac is asleep" : {
-
-    },
-    "it is paused because the Mac’s disk is full" : {
-
-    },
-    "it is paused because the Mac’s disk is nearly full" : {
-
-    },
-    "it is paused because the TPM cannot save its state" : {
-
-    },
-    "it is shutting down" : {
-
-    },
-    "it is still starting" : {
-
-    },
-    "its spec file names no place for its memory" : {
-
+      "comment" : "A menu command"
     },
     "macOS lists this under %@. OSMates then turns off the Mac’s shortcuts, such as ⌘Space and Mission Control, while a machine’s window holds the keyboard. Any app allowed here can press buttons and type in other apps. Machines on the OSMates engine run their devices inside OSMates, so a guest that broke out of them would get the same control." : {
 
     },
     "the agent" : {
-
+      "comment" : "Stands for an AI agent without a name, inside a sentence"
     },
     "“%@” could not be suspended" : {
 

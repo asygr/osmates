@@ -14,7 +14,8 @@ public enum ShortcutWords {
 
     public static func subtitle(of machine: LibraryEntry) -> String {
         String(
-            localized: "\(system(of: machine)), \(state(of: machine))", bundle: .module,
+            localized: "shortcut.machine.line", defaultValue: "\(system(of: machine)), \(state(of: machine))",
+            bundle: .module,
             comment: "A machine in Shortcuts: its system and its state, as Windows, Running")
     }
 

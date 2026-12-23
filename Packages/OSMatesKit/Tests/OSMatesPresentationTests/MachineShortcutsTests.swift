@@ -77,8 +77,10 @@ import Testing
     @Test func findsMachinesByIdentifierAndName() async throws {
         let dev = try await machine("dev")
         let dev2 = try await machine("dev2")
+        _ = try await machine("Đồ họa")
         let shortcuts = shortcuts()
 
+        #expect(try await shortcuts.machines(matching: "do hoa").map(\.name) == ["Đồ họa"])
         #expect(try await shortcuts.machines(matching: "DEV").map(\.name) == ["dev"])
         #expect(try await shortcuts.machines(matching: "ev").map(\.name) == ["dev", "dev2"])
         #expect(

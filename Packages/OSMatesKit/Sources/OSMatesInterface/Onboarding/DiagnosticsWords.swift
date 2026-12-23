@@ -20,7 +20,6 @@ public enum DiagnosticsWords {
 
     public static func window(_ window: Duration) -> String {
         let hours = Int(window.components.seconds / 3600)
-        if hours == 1 { return String(localized: "The last hour", bundle: .module) }
         return hours <= 24
             ? String(localized: "The last \(hours) hours", bundle: .module)
             : String(localized: "The last \(hours / 24) days", bundle: .module)

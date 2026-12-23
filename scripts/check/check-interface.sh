@@ -4,11 +4,12 @@ set -euo pipefail
 # Usage: check-interface.sh [--list | --catalog <sources> <catalog>]
 # The interface conventions in docs/development/conventions.md that a search can check: no homemade decoration,
 # fixed radius or geometry, dash or middle dot in a string, or status word outside OSMatesInterface in the app's,
-# worker's and shared views, and no key used in code that its String Catalog lacks. The system's concentric shapes and
-# the glass APIs pass: a search can't tell a control from content, so review holds where glass goes. A measured
-# exception is allowed one line in scripts/check/check-interface/allowed.txt; any other offender fails, and so does an
+# worker's and shared views, no key used in code that its String Catalog lacks, and no text in a catalog whose format
+# specifiers are not its key's. The system's concentric shapes and the glass APIs pass: a search can't tell a control
+# from content, so review holds where glass goes. A measured exception is allowed one line in
+# scripts/check/check-interface/allowed.txt; any other offender fails, and so does an
 # allowed line whose file or offender is gone. `--list` prints every offender in the allow list's form and checks
-# nothing; `--catalog` checks only that the catalog has the keys of the Swift files under <sources>.
+# nothing; `--catalog` checks only the catalog, against the Swift files under <sources>.
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
@@ -70,6 +71,17 @@ missing_keys() {
     fi
 }
 
+# Texts of the catalogs whose format specifiers are not their key's, by which a translation would show another argument
+# or crash.
+other_formats() {
+    local wrong
+    if ! wrong="$(python3 -I "$ROOT/scripts/check/check-interface/catalog-formats.py" "$@")"; then
+        echo "error: a String Catalog's text takes other arguments than its key:" >&2
+        printf '%s\n' "$wrong" | sed 's/^/  /' >&2
+        return 1
+    fi
+}
+
 if [[ "${1:-}" == --list ]]; then
     offenders
     exit 0
@@ -85,6 +97,7 @@ if [[ "${1:-}" == --catalog ]]; then
         exit 64
     }
     missing_keys "$2" "$3" || status=1
+    other_formats "$3" || status=1
     exit $status
 fi
 
@@ -124,5 +137,10 @@ CATALOGS=(
 for ((i = 0; i < ${#CATALOGS[@]}; i += 2)); do
     missing_keys "${CATALOGS[i]}" "${CATALOGS[i + 1]}" || status=1
 done
+catalogs=()
+while IFS= read -r -d '' catalog; do
+    catalogs+=("$catalog")
+done < <(find OSMates OSMatesWorker OSMatesAppLauncher "$INTERFACE" -name '*.xcstrings' -print0)
+other_formats "${catalogs[@]}" || status=1
 
 exit $status

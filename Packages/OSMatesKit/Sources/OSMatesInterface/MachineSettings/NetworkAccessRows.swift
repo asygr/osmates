@@ -23,11 +23,11 @@ struct NetworkAccessRows: View {
                         }
                     })
             ) {
-                Text("Open", bundle: .module).tag(EgressMode.open)
+                Text(verbatim: MachineSettingsWords.title(of: .open)).tag(EgressMode.open)
                     .selectionDisabled(model.isAgentSandbox || policy?.allows(.open) == false)
-                Text("Allowed Destinations Only", bundle: .module).tag(EgressMode.allowlist)
+                Text(verbatim: MachineSettingsWords.title(of: .allowlist)).tag(EgressMode.allowlist)
                     .selectionDisabled(policy?.allows(.allowlist) == false)
-                Text("Blocked", bundle: .module).tag(EgressMode.blocked)
+                Text(verbatim: MachineSettingsWords.title(of: .blocked)).tag(EgressMode.blocked)
             } label: {
                 Text(MachineSettingsItem.networkAccess.title)
             }

@@ -42,7 +42,10 @@ public enum CreatorWords {
 
     static func variantLabel(_ choices: [MachineCreatorModel.Choice]) -> String {
         choices.contains { $0.template.source == .diskImage }
-            ? String(localized: "From", bundle: .module) : String(localized: "Edition", bundle: .module)
+            ? String(
+                localized: "creator.from", defaultValue: "From", bundle: .module,
+                comment: "What a new machine is made from: a download or a file")
+            : String(localized: "Edition", bundle: .module)
     }
 
     // A template's system and disk, and how many machines were made from it (ADR-0161).
@@ -62,13 +65,13 @@ public enum CreatorWords {
         return "\(repository):\(image.tag)"
     }
 
-    static func detail(of image: OrganizationImage) -> String {
+    private static func origin(of image: OrganizationImage) -> String {
         let system = LibraryWords.system(image.operatingSystem)
         let digest = image.shortDigest
         return if let publisher = image.publisher {
-            String(localized: "\(system), published by \(publisher), digest \(digest)", bundle: .module)
+            String(localized: "\(system), published by \(publisher), digest \(digest).", bundle: .module)
         } else {
-            String(localized: "\(system), digest \(digest)", bundle: .module)
+            String(localized: "\(system), digest \(digest).", bundle: .module)
         }
     }
 
@@ -78,6 +81,15 @@ public enum CreatorWords {
         case .verified: String(localized: "Signed", bundle: .module)
         case .unsigned: String(localized: "Not signed", bundle: .module)
         case .invalid: String(localized: "Signature not valid", bundle: .module)
+        case nil: nil
+        }
+    }
+
+    private static func signatureNote(of image: OrganizationImage) -> String? {
+        switch image.signature?.state {
+        case .verified: String(localized: "Signed.", bundle: .module)
+        case .unsigned: String(localized: "Not signed.", bundle: .module)
+        case .invalid: String(localized: "Signature not valid.", bundle: .module)
         case nil: nil
         }
     }
@@ -125,11 +137,11 @@ public enum CreatorWords {
 
     static func lead(of image: OrganizationImage) -> String {
         [
-            detail(of: image), signature(of: image),
+            origin(of: image), signatureNote(of: image),
             image.template == nil
-                ? String(localized: "Downloads \(Formats.size(image.size))", bundle: .module)
-                : String(localized: "In the library already", bundle: .module),
-        ].compactMap(\.self).map { "\($0)." }.joined(separator: " ")
+                ? String(localized: "Downloads \(Formats.size(image.size)).", bundle: .module)
+                : String(localized: "In the library already.", bundle: .module),
+        ].compactMap(\.self).joined(separator: " ")
     }
 
     // What the machine will be, and what making it downloads.
@@ -137,7 +149,7 @@ public enum CreatorWords {
     static func lead(of choice: MachineCreatorModel.Choice, in creator: MachineCreatorModel) -> String {
         [
             what(choice, latest: creator.latestRestoreImage, latestFailed: creator.latestRestoreImageProblem != nil),
-            download(of: choice, size: creator.downloadSizes[choice.template.id]).map { "\($0)." },
+            download(of: choice, size: creator.downloadSizes[choice.template.id]),
         ].compactMap(\.self).joined(separator: " ")
     }
 
@@ -180,12 +192,12 @@ public enum CreatorWords {
         guard choice.template.source == .cloudImage else { return nil }
         if let desktop = choice.template.desktop {
             let total = (size ?? 0) + desktop.packagesDownload
-            return String(localized: "Downloads about \(Formats.fileSize(total))", bundle: .module)
+            return String(localized: "Downloads about \(Formats.fileSize(total)).", bundle: .module)
         }
         guard let size else { return nil }
         return size == 0
-            ? String(localized: "Downloaded", bundle: .module)
-            : String(localized: "Downloads \(Formats.fileSize(size))", bundle: .module)
+            ? String(localized: "Downloaded.", bundle: .module)
+            : String(localized: "Downloads \(Formats.fileSize(size)).", bundle: .module)
     }
 
     @MainActor
@@ -333,7 +345,7 @@ public enum CreatorWords {
         case .passwordTooLong(let maximum):
             String(localized: "Use a shorter password, of at most \(maximum) bytes.", bundle: .module)
         case .passwordRefusedByMac(let rule):
-            String(localized: "This Mac's password policy asks for more: \(rule)", bundle: .module)
+            String(localized: "This Mac’s password policy asks for more: \(rule)", bundle: .module)
         case .userRefusedByMac(let rule):
             String(localized: "This Mac refuses this account name: \(rule)", bundle: .module)
         case .tooFewCPUs(let minimum):
@@ -349,7 +361,7 @@ public enum CreatorWords {
         case .diskTooSmall(let minimum):
             String(localized: "This system needs a disk of at least \(Formats.size(minimum)).", bundle: .module)
         case .diskTooLarge(let maximum):
-            String(localized: "A new machine's disk has at most \(Formats.size(maximum)).", bundle: .module)
+            String(localized: "A new machine’s disk has at most \(Formats.size(maximum)).", bundle: .module)
         case .diskNotInBlocks:
             String(localized: "Use a whole number of 512-byte blocks.", bundle: .module)
         case .display:
@@ -365,9 +377,9 @@ public enum CreatorWords {
         case .imageURLHasCredentials:
             String(localized: "Give a URL without a user name or password.", bundle: .module)
         case .imageURLNotForTemplate:
-            String(localized: "A URL and a checksum are for a disk image's URL.", bundle: .module)
+            String(localized: "A URL and a checksum are for a disk image’s URL.", bundle: .module)
         case .checksumRequired:
-            String(localized: "Give a checksum: a digest, or the URL of the vendor's checksum file.", bundle: .module)
+            String(localized: "Give a checksum: a digest, or the URL of the vendor’s checksum file.", bundle: .module)
         case .checksumInvalid:
             String(
                 localized:
@@ -387,7 +399,7 @@ public enum CreatorWords {
         case .userDataNotForSystem:
             String(localized: "User-data is for Linux machines.", bundle: .module)
         case .machineRequired:
-            String(localized: "Choose the machine's folder, or one of its disk files.", bundle: .module)
+            String(localized: "Choose the machine’s folder, or one of its disk files.", bundle: .module)
         case .identityRequired:
             String(
                 localized: "Paste the system UUID Prepare for OSMates printed, or give it a new identity.",
@@ -400,7 +412,7 @@ public enum CreatorWords {
             String(localized: "Paste a UUID such as B6D43842-9000-753E-9406-B310EAFA2B1E.", bundle: .module)
         case .identityNotForSystem:
             String(
-                localized: "A system UUID is Windows'; this machine keeps its identity or takes a new one.",
+                localized: "A system UUID is Windows’; this machine keeps its identity or takes a new one.",
                 bundle: .module)
         case .otherDisksNotForTemplate:
             String(localized: "Only a machine from another app brings other disks.", bundle: .module)
@@ -464,13 +476,13 @@ public enum CreatorWords {
         case .unknownMacTimeZone:
             String(localized: "macOS has no such time zone.", bundle: .module)
         case .unknownMacKeyboard(_, .notInstalled):
-            String(localized: "This Mac has no such keyboard layout of Apple's.", bundle: .module)
+            String(localized: "This Mac has no such keyboard layout of Apple’s.", bundle: .module)
         case .unknownMacKeyboard(_, .inputMethod):
             String(
-                localized: "Choose a keyboard layout; add input methods in the machine's System Settings.",
+                localized: "Choose a keyboard layout; add input methods in the machine’s System Settings.",
                 bundle: .module)
         case .unknownMacKeyboard(_, .otherVendor):
-            String(localized: "Choose one of Apple's keyboard layouts, which a new machine has.", bundle: .module)
+            String(localized: "Choose one of Apple’s keyboard layouts, which a new machine has.", bundle: .module)
         case .keyboardsNeedLatin(let maximum):
             String(
                 localized: "Choose at most \(maximum) layouts, or one that types Latin letters, as ABC joins them.",
@@ -519,7 +531,7 @@ public enum CreatorWords {
                 bundle: .module)
         case .diskSmallerThanImage(let size):
             String(
-                localized: "The image's disk is \(Formats.size(size)), so the machine's disk takes that size.",
+                localized: "The image’s disk is \(Formats.size(size)), so the machine’s disk takes that size.",
                 bundle: .module)
         }
     }
@@ -599,47 +611,47 @@ public enum CreatorWords {
 
     // This Mac's items send nothing: osmatesd takes the Mac's values when the creation begins (ADR-0125).
     static func thisMacsLanguages(_ tags: [String]) -> String {
-        guard !tags.isEmpty else { return String(localized: "This Mac's Languages", bundle: .module) }
+        guard !tags.isEmpty else { return String(localized: "This Mac’s Languages", bundle: .module) }
         return String(
-            localized: "This Mac's Languages (\(tags.map(language).formatted(.list(type: .and))))", bundle: .module)
+            localized: "This Mac’s Languages (\(tags.map(language).formatted(.list(type: .and))))", bundle: .module)
     }
 
     static func thisMacsRegion(_ code: String?) -> String {
-        guard let code else { return String(localized: "This Mac's Region", bundle: .module) }
-        return String(localized: "This Mac's Region (\(regionName(code)))", bundle: .module)
+        guard let code else { return String(localized: "This Mac’s Region", bundle: .module) }
+        return String(localized: "This Mac’s Region (\(regionName(code)))", bundle: .module)
     }
 
     static func thisMacsTimeZone(_ zone: String?) -> String {
-        guard let zone else { return String(localized: "This Mac's Time Zone", bundle: .module) }
-        return String(localized: "This Mac's Time Zone (\(zone))", bundle: .module)
+        guard let zone else { return String(localized: "This Mac’s Time Zone", bundle: .module) }
+        return String(localized: "This Mac’s Time Zone (\(zone))", bundle: .module)
     }
 
     static func thisMacsLayouts(_ layouts: [HostKeyboardLayout]) -> String {
-        guard !layouts.isEmpty else { return String(localized: "This Mac's Layouts", bundle: .module) }
+        guard !layouts.isEmpty else { return String(localized: "This Mac’s Layouts", bundle: .module) }
         return String(
-            localized: "This Mac's Layouts (\(layouts.map { $0.name ?? $0.id }.formatted(.list(type: .and))))",
+            localized: "This Mac’s Layouts (\(layouts.map { $0.name ?? $0.id }.formatted(.list(type: .and))))",
             bundle: .module)
     }
 
     static func thisMacsLinuxLocale(_ defaults: LinuxLocale?) -> String {
-        guard let defaults else { return String(localized: "This Mac's Language", bundle: .module) }
-        guard let locale = defaults.locale else { return String(localized: "The Image's Language", bundle: .module) }
-        return String(localized: "This Mac's Language (\(locale))", bundle: .module)
+        guard let defaults else { return String(localized: "This Mac’s Language", bundle: .module) }
+        guard let locale = defaults.locale else { return String(localized: "The Image’s Language", bundle: .module) }
+        return String(localized: "This Mac’s Language (\(locale))", bundle: .module)
     }
 
     static func thisMacsLinuxLayouts(_ layouts: [String]) -> String {
-        guard !layouts.isEmpty else { return String(localized: "This Mac's Layouts", bundle: .module) }
+        guard !layouts.isEmpty else { return String(localized: "This Mac’s Layouts", bundle: .module) }
         let names = layouts.map { LinuxKeyboards.name(of: $0) ?? $0 }
-        return String(localized: "This Mac's Layouts (\(names.formatted(.list(type: .and))))", bundle: .module)
+        return String(localized: "This Mac’s Layouts (\(names.formatted(.list(type: .and))))", bundle: .module)
     }
 
     static func linuxLocaleReason(_ defaults: LinuxLocale?) -> String? {
         switch defaults {
         case let defaults? where defaults.locale == nil:
-            String(localized: "The image has no locale for this Mac's language, so it keeps its own.", bundle: .module)
+            String(localized: "The image has no locale for this Mac’s language, so it keeps its own.", bundle: .module)
         case let defaults? where defaults.localeSource == .macLanguage:
             String(
-                localized: "Linux has no locale for this Mac's language in its region, so it takes the language's own.",
+                localized: "Linux has no locale for this Mac’s language in its region, so it takes the language’s own.",
                 bundle: .module)
         default: nil
         }
@@ -661,15 +673,15 @@ public enum CreatorWords {
 
     static func regionReason(_ source: WindowsSetup.RegionSource?) -> String? {
         switch source {
-        case .macLocale?: String(localized: "This Mac's region format.", bundle: .module)
+        case .macLocale?: String(localized: "This Mac’s region format.", bundle: .module)
         case .macRegion?:
             String(
                 localized:
-                    "Windows has no format for this Mac's language in its region, so it takes the region's own language.",
+                    "Windows has no format for this Mac’s language in its region, so it takes the region’s own language.",
                 bundle: .module)
         case .displayLanguage?:
             String(
-                localized: "The display language's region, as this Mac's region has no format in Windows.",
+                localized: "The display language’s region, as this Mac’s region has no format in Windows.",
                 bundle: .module)
         case .chosen?, nil: nil
         }
@@ -677,7 +689,7 @@ public enum CreatorWords {
 
     static func timeZoneReason(_ source: WindowsSetup.TimeZoneSource?) -> String? {
         source == .unmapped
-            ? String(localized: "Windows has no time zone that matches this Mac's, so it takes UTC.", bundle: .module)
+            ? String(localized: "Windows has no time zone that matches this Mac’s, so it takes UTC.", bundle: .module)
             : nil
     }
 

@@ -78,8 +78,8 @@ public enum AgentWords {
         case .snapshots: String(localized: "Take and revert snapshots", bundle: .module)
         case .lifecycle:
             String(localized: "Start, stop, clone, rename and delete it, and grow its disk", bundle: .module)
-        case .network: String(localized: "Forward this Mac's ports to it, and change its network", bundle: .module)
-        case .usb: String(localized: "Attach and detach this Mac's USB devices", bundle: .module)
+        case .network: String(localized: "Forward this Mac’s ports to it, and change its network", bundle: .module)
+        case .usb: String(localized: "Attach and detach this Mac’s USB devices", bundle: .module)
         }
     }
 
@@ -155,7 +155,7 @@ public enum AgentWords {
         case .useAgain(_, let name):
             String(localized: "Use “\(name)” again", bundle: .module)
         case .forward(let question):
-            String(localized: "Forward this Mac's ports to “\(question.machineName)”", bundle: .module)
+            String(localized: "Forward this Mac’s ports to “\(question.machineName)”", bundle: .module)
         case .egress(let question):
             String(localized: "Let “\(question.machineName)” reach \(question.rule.description)", bundle: .module)
         }
@@ -191,7 +191,7 @@ public enum AgentWords {
             String(localized: "Allow \(client) to use “\(name)” again?", bundle: .module)
         case .forward(let question):
             String(
-                localized: "Allow \(client) to forward this Mac's ports to “\(question.machineName)”?", bundle: .module)
+                localized: "Allow \(client) to forward this Mac’s ports to “\(question.machineName)”?", bundle: .module)
         case .egress(let question):
             String(
                 localized: "Allow \(client) to let “\(question.machineName)” reach \(question.rule.description)?",

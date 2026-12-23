@@ -3,6 +3,17 @@ import OSMatesDomain
 
 // What a machine reaches past its disks, in the General pane (ADR-0243).
 extension MachineSettingsWords {
+    public static func title(of mode: EgressMode) -> String {
+        switch mode {
+        case .open:
+            String(
+                localized: "network.open", defaultValue: "Open", bundle: .module,
+                comment: "A machine's network access has no limits")
+        case .allowlist: String(localized: "Allowed Destinations Only", bundle: .module)
+        case .blocked: String(localized: "Blocked", bundle: .module)
+        }
+    }
+
     static let reachShares = String(localized: "Shared Folders", bundle: .module)
     static let reachClipboard = String(localized: "Clipboard", bundle: .module)
     static let reachDragAndDrop = String(localized: "Drag and Drop", bundle: .module)
@@ -33,13 +44,12 @@ extension MachineSettingsWords {
 
     static func network(_ network: MachineReach.Network) -> String {
         switch network.mode {
-        case .open: String(localized: "Open", bundle: .module)
+        case .open, .blocked: title(of: network.mode)
         case .allowlist:
             String(
                 AttributedString(
                     localized: "Allowed Destinations Only, ^[\(network.rules) rule](inflect: true)", bundle: .module
                 ).characters)
-        case .blocked: String(localized: "Blocked", bundle: .module)
         }
     }
 

@@ -1,0 +1,78 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Apple Device Software Update File" : {
+      "comment" : "The kind Finder shows for an IPSW file",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Apple Device Software Update File"
+          }
+        }
+      }
+    },
+    "ISO Disk Image" : {
+      "comment" : "The kind Finder shows for an ISO file",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "ISO Disk Image"
+          }
+        }
+      }
+    },
+    "Installation File" : {
+      "comment" : "A file OSMates can make a machine from: an ISO or an IPSW",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Installation File"
+          }
+        }
+      }
+    },
+    "NSLocalNetworkUsageDescription" : {
+      "comment" : "Shown in the question macOS asks before OSMates may reach the local network",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "OSMates connects ssh in your terminal and editor to your machines, and connects to the Macs you pair with this one."
+          }
+        }
+      }
+    },
+    "NSRemovableVolumesUsageDescription" : {
+      "comment" : "Shown in the question macOS asks before OSMates may read an external drive",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "OSMates reads and writes the machines and downloaded images you keep on this drive."
+          }
+        }
+      }
+    },
+    "OSMates Machine" : {
+      "comment" : "The kind Finder shows for a machine’s file",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "OSMates Machine"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

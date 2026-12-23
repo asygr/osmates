@@ -266,7 +266,7 @@ struct LocaleSection: View {
             }
         } else if let given {
             Section(String(localized: "Language & Region", bundle: .module)) {
-                ValueRow(given.locale ?? String(localized: "The image's", bundle: .module)) {
+                ValueRow(given.locale ?? String(localized: "The image’s", bundle: .module)) {
                     Text("Locale", bundle: .module)
                 }
                 ValueRow(Self.linuxLayouts(given.keyboardLayouts)) { Text("Keyboards", bundle: .module) }

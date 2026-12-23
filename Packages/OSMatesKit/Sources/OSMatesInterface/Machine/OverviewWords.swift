@@ -241,7 +241,7 @@ public enum OverviewWords {
             (
                 String(
                     localized:
-                        "FreeBSD machines run without OSMates' guest agent: reach them with ssh, their screen and their keyboard.",
+                        "FreeBSD machines run without OSMates’ guest agent: reach them with ssh, their screen and their keyboard.",
                     bundle: .module),
                 nil
             )
@@ -300,9 +300,7 @@ public enum OverviewWords {
 
     // The snapshots' count in words for a row's second line.
     public static func snapshots(_ count: Int) -> String {
-        count == 1
-            ? String(localized: "One snapshot", bundle: .module)
-            : String(localized: "\(count) snapshots", bundle: .module)
+        String(localized: "\(count) snapshots", bundle: .module)
     }
 
     // A disk's size beside what it takes on this Mac, as Finder's Get Info says both.

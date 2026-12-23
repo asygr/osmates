@@ -18,9 +18,7 @@ public enum ActivityWords {
     // MARK: - Verify Trail…
 
     public static func problemsFound(_ count: Int) -> String {
-        count == 1
-            ? String(localized: "1 Problem Found", bundle: .module)
-            : String(localized: "\(count) Problems Found", bundle: .module)
+        String(localized: "\(count) Problems Found", bundle: .module)
     }
 
     // The records the check read, by their sequence numbers.
@@ -52,7 +50,7 @@ public enum ActivityWords {
     public static func gap(_ gap: AuditGapNote) -> String {
         String(
             localized:
-                "\(gap.count.formatted()) records could not be written from \(gap.from) to \(gap.to): \(gap.reason)",
+                "\(gap.count) records could not be written from \(gap.from) to \(gap.to): \(gap.reason)",
             bundle: .module)
     }
 

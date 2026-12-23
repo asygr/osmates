@@ -504,16 +504,14 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
     private func drop(_ files: [URL], at point: DisplayPoint) {
         guard let runner else { return }
         let paths = files.map { $0.path(percentEncoded: false) }
-        windowController?.showDrop(
-            files.count == 1
-                ? String(localized: "Dropping 1 item in the guest")
-                : String(localized: "Dropping \(files.count) items in the guest"))
+        windowController?.showDrop(String(localized: "Dropping \(files.count) items in the guest"))
         Task { [weak self] in
             await runner.personUsedWindow()
             do {
                 let effect = try await runner.drop(paths, at: point) { [weak self] fraction in
                     await self?.windowController?.showDrop(
-                        Self.progress(String(localized: "Copying to the guest"), fraction))
+                        fraction.map { String(localized: "Copying to the guest: \(Formats.percent($0))") }
+                            ?? String(localized: "Copying to the guest"))
                 }
                 self?.windowController?.showDrop(
                     effect == .none ? String(localized: "Nothing in the guest took the dropped files") : nil)
@@ -523,10 +521,6 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
                     String(localized: "The files could not be dropped in the guest."), Explanation(error).description)
             }
         }
-    }
-
-    private static func progress(_ text: String, _ fraction: Double?) -> String {
-        fraction.map { "\(text): \(Int($0 * 100))%" } ?? text
     }
 
     private func takeDrag(at point: DisplayPoint, nudge: @escaping FileDragOut.Nudge) async -> [DraggedFile] {
@@ -556,7 +550,8 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
             try await runner.copyDragged(file, to: (try? HostFiles().resolve(folder).path) ?? folder) {
                 [weak self] fraction in
                 await self?.windowController?.showDrop(
-                    Self.progress(String(localized: "Copying from the guest"), fraction))
+                    fraction.map { String(localized: "Copying from the guest: \(Formats.percent($0))") }
+                        ?? String(localized: "Copying from the guest"))
             }
         } catch {
             windowController?.alert(

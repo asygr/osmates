@@ -105,11 +105,18 @@ public struct ConnectToMacSheet: View {
             )
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("connect.kept")
-        case .failed(let reason):
-            title()
-            Warning(Text(verbatim: reason))
-                .accessibilityIdentifier("connect.failed")
+        case .failed(let reason): failed(reason)
+        case .closedEarly:
+            failed(
+                String(
+                    localized: "The other Mac closed the connection before the pairing was kept.", bundle: .module))
         }
+    }
+
+    @ViewBuilder private func failed(_ reason: String) -> some View {
+        title()
+        Warning(Text(verbatim: reason))
+            .accessibilityIdentifier("connect.failed")
     }
 
     private func title(_ lead: String? = nil) -> PageTitle {
@@ -128,7 +135,7 @@ public struct ConnectToMacSheet: View {
 
     @ViewBuilder private var buttons: some View {
         switch pairing.joining {
-        case .kept?, .failed?:
+        case .kept?, .failed?, .closedEarly?:
             Button {
                 dismiss()
             } label: {
@@ -168,7 +175,7 @@ public struct ConnectToMacSheet: View {
 
     private var isDone: Bool {
         switch pairing.joining {
-        case .kept?, .failed?: true
+        case .kept?, .failed?, .closedEarly?: true
         default: false
         }
     }

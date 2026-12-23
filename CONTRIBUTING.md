@@ -85,6 +85,7 @@ either. For Markdown in this repository, `scripts/check/check-links.sh` checks l
 - Put code where [Code conventions](docs/development/conventions.md) says, and follow its interface, API and error
   rules.
 - A comment says why, not what the code already shows.
+- Write new text in English only. [TRANSLATION.md](TRANSLATION.md) is for translating it, in a pull request of its own.
 - Tests come with the change. [Testing](docs/development/testing.md) lists the suites and how to run one.
 
 Run this before every push:

@@ -11,7 +11,7 @@ import Testing
 @Suite struct SettingsWordsTests {
     @Test func thePanesAreInTheirOrderAndAGoneOneOpensGeneral() {
         #expect(
-            SettingsPane.allCases.map(\.title) == [
+            SettingsPane.allCases.map { String(localized: $0.title) } == [
                 "General", "Account", "Agents", "Command Line", "Remote", "Roaming", "Storage", "Updates", "Privacy",
             ])
         #expect(SettingsPane(rawValue: "license") == nil)

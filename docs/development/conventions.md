@@ -157,8 +157,42 @@ as its fallback and the same layout. macOS 26 gets the same screen, never a seco
 - Name what happens, not the mechanism; no SHA-256, JSON-RPC or relay ratios in primary text.
 - A button says its action; never OK for a choice. Cancel cancels.
 - No em dash and no middle dot in any string.
-- Every string the app or the worker shows is in a String Catalog: the app's, the worker's or `OSMatesInterface`'s.
-  Text osmatesd words, explanations and notices, shows as osmatesd gives it.
+- Every string the app or the worker shows is in a String Catalog
+  ([Strings and translations](#strings-and-translations)).
+- One kind of apostrophe and quotation mark, the curly one: “It’s ready.”
+
+### Strings and translations
+
+OSMates is written in English and translated into Vietnamese in String Catalogs: the app's, the worker's, the
+launcher's and `OSMatesInterface`'s, which holds most of the text. `InfoPlist.xcstrings` of the app and the worker
+translates the permission questions and file kinds of their Info.plist, and `AppShortcuts.xcstrings` the phrases for
+Siri. Text osmatesd words, explanations and notices, shows as osmatesd gives it.
+
+macOS picks the language, and OSMates has no setting for it. A package's text follows the languages of the app that
+shows it, so the app, the worker and the launcher each list theirs as `CFBundleLocalizations`. The worker and the
+launchers are apps of their own: a language chosen in System Settings for OSMates alone doesn't reach the machines'
+windows.
+
+- `String(localized:bundle:)` with the English text as its key. In a package, the bundle is `.module`.
+- One key, one meaning. A word with two meanings gets a key of its own with its English as `defaultValue`:
+  `String(localized: "machine.off", defaultValue: "Off", bundle: .module, comment: "A machine is shut down")`.
+- One key per whole sentence. Join whole sentences with a space, never a sentence from pieces, as other languages order
+  them differently. Names, facts and short phrases may form a list, through `ListFormatStyle` or with commas; the
+  comment on such a phrase says where the list stands.
+- A count goes into the text as a number, `"\(count) snapshots"`, and its plural forms into the catalog. No branch on 1
+  in code.
+- A comment on a one-word key, on part of a sentence and on a key of placeholders alone: what it names and where it
+  shows. Write it in code or in the catalog; the sync keeps the catalog's while the code has none.
+- Dates, numbers, sizes and lists go through `Formats` or a `FormatStyle`. A field that takes a number reads the
+  person's own decimal separator.
+- A text in an Info.plist or a build setting is in `InfoPlist.xcstrings` too. Change both.
+- A feature's pull request carries English only. A missing translation shows English and never holds a pull request
+  back. One pull request brings the translations before a release, by [TRANSLATION.md](../../TRANSLATION.md).
+- `make build` brings each catalog in step with the strings the build extracted, as only an Xcode IDE build does by
+  itself. Commit what it writes; CI fails when its build changes a catalog. A rebase takes main's catalog and builds
+  again rather than merging one by hand, so only the translation pull request may hold translations.
+- `make lint` fails on a key a catalog lacks and on a translation whose format specifiers are not its key's. Only the
+  English plural form for one may leave its number out, as in “One snapshot”.
 
 ### Keyboard and accessibility
 
@@ -198,15 +232,12 @@ Review asks whether the screen would look at home in Apple's own apps on macOS 2
 
 ### Checks
 
-- `make build` runs `scripts/build/sync-strings.sh`, which brings each String Catalog in step with the strings the build
-  extracted, as only an Xcode IDE build does by itself. Commit what it writes; a rebase takes main's catalog and builds
-  again rather than merging one by hand.
 - `make lint` runs `scripts/check/check-interface.sh` over `OSMates/`, `OSMatesWorker/` and `OSMatesInterface`. It
   rejects red text (including implicit `.red` and `.systemRed`), color literals, drawn rounded rectangles and
   capsules, a fixed corner radius in any form (`cornerRadius`, a `.fixed` or numeric corner, a button's
   `.roundedRectangle(radius:)`), shadows, gradients, blurs, fixed font sizes and widths, em dashes and middle dots in
-  strings, and status words outside `OSMatesInterface`. It also rejects keys missing from a String Catalog. An
-  interpolation whose type extraction cannot infer matches any format specifier.
+  strings, and status words outside `OSMatesInterface`. It also checks the String Catalogs, where an interpolation whose
+  type extraction cannot infer matches any format specifier.
   `scripts/test/test-check-interface.sh` checks these rules.
 - The check takes the system's concentric shapes and the glass APIs. A search can't tell content from controls, so
   review holds where glass goes.

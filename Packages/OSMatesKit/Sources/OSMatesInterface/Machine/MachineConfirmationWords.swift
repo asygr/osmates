@@ -20,12 +20,6 @@ extension ConfirmationWords {
                 case (0?, true):
                     String(
                         localized: "Its disk and its saved password are deleted. You can’t undo this.", bundle: .module)
-                case (1?, false):
-                    String(localized: "Its disk and its snapshot are deleted. You can’t undo this.", bundle: .module)
-                case (1?, true):
-                    String(
-                        localized: "Its disk, its snapshot and its saved password are deleted. You can’t undo this.",
-                        bundle: .module)
                 case (let count?, false):
                     String(
                         localized: "Its disk and its \(count) snapshots are deleted. You can’t undo this.",

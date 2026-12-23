@@ -2,7 +2,7 @@ import Foundation
 
 // A pane of a window that searches what it holds: the app's Settings and each machine's (ADR-0217, ADR-0219).
 public protocol SettingsIndexPane: Hashable, CaseIterable, RawRepresentable<String>, Sendable {
-    var title: String { get }
+    var title: LocalizedStringResource { get }
     var symbolName: String { get }
 }
 

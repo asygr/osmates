@@ -11,10 +11,10 @@
 
     },
     "Close" : {
-
+      "comment" : "A menu command"
     },
     "Edit" : {
-
+      "comment" : "A menu bar item's menu"
     },
     "Hide %@" : {
 
@@ -23,7 +23,7 @@
 
     },
     "Minimize" : {
-
+      "comment" : "A menu command"
     },
     "Open OSMates, then open this app again." : {
 
@@ -38,7 +38,7 @@
 
     },
     "Paste" : {
-
+      "comment" : "A menu command"
     },
     "Quit %@" : {
 
@@ -53,10 +53,10 @@
 
     },
     "View" : {
-
+      "comment" : "A menu bar item's menu"
     },
     "Window" : {
-
+      "comment" : "A menu bar item's menu"
     }
   },
   "version" : "1.0"

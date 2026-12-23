@@ -26,6 +26,8 @@ public final class PairingModel {
         case confirm(host: String, as: String)
         case kept(RemoteMac)
         case failed(String)
+        // The other Mac closed the connection before the pairing was kept.
+        case closedEarly
     }
 
     public private(set) var host: Host?
@@ -189,9 +191,8 @@ public final class PairingModel {
 
     private func joinEnded() {
         switch joining {
-        case .kept?, .failed?, nil: break
-        default:
-            joining = .failed(String(localized: "The other Mac closed the connection before the pairing was kept."))
+        case .kept?, .failed?, .closedEarly?, nil: break
+        default: joining = .closedEarly
         }
         channel = nil
     }

@@ -87,7 +87,7 @@ private struct MachineSettingsPanes: View {
         SettingsSplitView(
             panes: panes, search: MachineSettingsItem.search(of: model, screen: host.screen),
             identifier: "machineSettings", title: MachineSettingsWords.title(of: model.name),
-            subtitle: navigation.pane.title
+            subtitle: String(localized: navigation.pane.title)
         ) { pane in
             VStack(spacing: 0) {
                 if let problem = model.connectionProblem {

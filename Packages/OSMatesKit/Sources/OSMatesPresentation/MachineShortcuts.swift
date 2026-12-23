@@ -121,12 +121,15 @@ public struct MachineShortcuts: Sendable {
     public func machines(matching text: String) async throws -> [LibraryEntry] {
         let listed = try await machines()
         let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        let spoken = text.foldedForSearch
         let named = listed.filter { entry in
-            [entry.name, entry.hostName].contains { $0?.compare(text, options: options) == .orderedSame }
+            [entry.name, entry.hostName].contains {
+                $0?.foldedForSearch.compare(spoken, options: options) == .orderedSame
+            }
         }
         guard named.isEmpty else { return named }
         return listed.filter { entry in
-            [entry.name, entry.hostName].contains { $0?.range(of: text, options: options) != nil }
+            [entry.name, entry.hostName].contains { $0?.foldedForSearch.range(of: spoken, options: options) != nil }
         }
     }
 
