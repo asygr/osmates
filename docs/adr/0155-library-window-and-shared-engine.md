@@ -505,3 +505,5 @@ Note of 2026-11-08 (accessibility and keyboard):
   running window in light and dark, where the title bar, toolbar, menus, sheet presentation, Liquid Glass behind other
   windows and a selected row's emphasis draw, and its pull request carries before and after captures of the whole
   window. The accessibility and keyboard checks of point 18 stay.
+- Points 16 and 18 are amended by [ADR-0270](0270-standard-checks-in-place-of-home-made-ones.md) on 2026-12-23: no
+  check enforces the visual rules, and the code conventions keep the ones the Human Interface Guidelines leave open.

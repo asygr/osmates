@@ -7,8 +7,8 @@ person allowed, a profile and a lease of the machine
 ([ADR-0077](adr/0077-agent-permissions-approvals-and-leases.md)). This document says where untrusted bytes enter,
 which code reads them, in which process and thread, and what a fault there costs. Every parser of untrusted bytes has
 a row in [Parsers](#parsers), with a fuzz target or the reason it has none
-([ADR-0103](adr/0103-fuzzing-parsers-of-untrusted-data.md)). `ThreatModelTests` checks this
-document against the fuzz corpus.
+([ADR-0103](adr/0103-fuzzing-parsers-of-untrusted-data.md)). `ThreatModelTests` checks that
+table against the fuzz corpus.
 
 ## Assets
 

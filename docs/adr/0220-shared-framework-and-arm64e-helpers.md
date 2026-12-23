@@ -178,3 +178,5 @@ date: 2026-12-03
 - Point 3 is amended by [ADR-0260](0260-one-machine-on-several-macs.md) on 2026-12-17: osmatesd is
   `Contents/Helpers/osmatesd.app/Contents/MacOS/osmatesd`, in a bundle of its own, and its rpath is
   `@executable_path/../../../../Frameworks`, the app's, as the worker's last one is.
+- Point 1 is amended by [ADR-0270](0270-standard-checks-in-place-of-home-made-ones.md) on 2026-12-23:
+  `SharedModuleImportsTests` holds a few layer rules in place of a list for each module and program.

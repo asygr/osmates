@@ -382,3 +382,5 @@ Tools on this platform:
   program of `agent-replies` and its seed `device-drivers` gain `device/stop` and `device/start`.
 - Point 7 is amended by [ADR-0249](0249-windows-apps-in-mac-windows.md) on 2026-12-09: `agent-replies` reads the desktop's window list, the app list and an
   app's icon in place of the spike's window list, with the seeds `desktop`, `desktop-inverted` and `desktop-locked`.
+- Point 2 is amended by [ADR-0270](0270-standard-checks-in-place-of-home-made-ones.md) on 2026-12-23:
+  `ThreatModelTests` checks the fuzz coverage alone, not the headings.
