@@ -292,9 +292,9 @@ extension VirtualMachineToolbox {
             description: """
                 Makes a new machine from another, as it is now or as one of its snapshots was, without copying its \
                 disk. A running source keeps running, held while its disk is copied. The clone has a new name and \
-                MAC address, a new identity unless keep_identifier, keeps its source's shared folders of the Mac, \
-                which it can change, does not share the clipboard, has none of its source's forwards of this Mac's \
-                ports, and is muted on the Mac. A template's clone is a machine like any other.
+                MAC address, a new identity unless keep_identifier, has none of its source's shared folders of the \
+                Mac or forwards of this Mac's ports, does not share the clipboard, and is muted on the Mac. A \
+                template's clone is a machine like any other.
                 """,
             inputSchema: object(
                 [

@@ -9,7 +9,7 @@ import { OSMates, type Machine } from './client.ts';
 import { Computer, ComputerError, HostApproval, present } from './computer.ts';
 import type { JSONValue, Screenshot } from './types.ts';
 
-// openai 7.55.0, src/helpers/computer.ts: beforeAction runs before each action and the closing screenshot.
+// openai 7.76.0, src/helpers/computer.ts: beforeAction runs before each action and the closing screenshot.
 
 // What stops the run when OSMates did not let an action through or could not do it; `cause` is OSMates' error.
 export class ActionRefused extends Error {
