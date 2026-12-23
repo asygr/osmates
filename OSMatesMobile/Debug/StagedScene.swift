@@ -247,9 +247,9 @@
                 if self == .settingsDemo { app.startDemo() }
             case .about, .licenses, .license:
                 navigation.tab = .settings
-                navigation.settings = [.about]
-                if self != .about { navigation.settings.append(.licenses) }
-                if self == .license { navigation.settings.append(.license("BoringSSL")) }
+                navigation[pagesOf: .settings] = [.about]
+                if self != .about { navigation[pagesOf: .settings].append(.licenses) }
+                if self == .license { navigation[pagesOf: .settings].append(.license("BoringSSL")) }
             case .search, .searchWithoutMatch: navigation.search = self == .search ? "ubuntu" : "fedora"
             case .machine, .machineOff, .machineStale, .machineConnecting, .machineSecure, .machineGone,
                 .machineUnreachable, .macSettings, .macSettingsOffline, .macRemoval, .macRemovedHere, .macNotRemoved:
@@ -294,7 +294,7 @@
             switch self {
             case .macSettings, .macSettingsOffline, .macRemoval, .macRemovedHere, .macNotRemoved:
                 navigation.tab = .settings
-                navigation.settings = [.mac(mac.id)]
+                navigation[pagesOf: .settings] = [.mac(mac.id)]
             case .machineGone: navigation.machine = MachineReference(macID: mac.id, machineID: "deleted")
             case .machineSecure: navigation.machine = MachineReference(macID: mac.id, machineID: "windows")
             case .machineOff: navigation.machine = MachineReference(macID: mac.id, machineID: "server")

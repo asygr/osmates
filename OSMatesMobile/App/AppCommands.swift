@@ -1,37 +1,5 @@
-import OSMatesMobileDomain
 import OSMatesMobilePresentation
-import Observation
 import SwiftUI
-
-enum AppTab: String, Hashable { case machines, settings }
-
-// Where one window is.
-@Observable
-final class Navigation {
-    var tab = AppTab.machines
-    var machine: MachineReference?
-    var settings: [SettingsRoute] = []
-    var search = ""
-    var isSearching = false
-    var adding: AddMacModel?
-
-    func leaveMachines() {
-        machine = nil
-        search = ""
-    }
-
-    // The page of a machine goes with its Mac.
-    func leaveMachine(ofMacsBut macIDs: Set<String>?) {
-        if let macIDs, let machine, !macIDs.contains(machine.macID) { self.machine = nil }
-    }
-}
-
-enum SettingsRoute: Hashable {
-    case mac(String)
-    case about
-    case licenses
-    case license(String)
-}
 
 extension FocusedValues {
     @Entry var navigation: Navigation?
@@ -53,12 +21,11 @@ struct AppCommands: Commands {
             .disabled(navigation == nil || app == nil || navigation?.adding != nil)
         }
         CommandGroup(before: .toolbar) {
-            Button("Machines", systemImage: "desktopcomputer") { navigation?.tab = .machines }
-                .keyboardShortcut("1")
-                .disabled(navigation == nil)
-            Button("Settings", systemImage: "gear") { navigation?.tab = .settings }
-                .keyboardShortcut("2")
-                .disabled(navigation == nil)
+            ForEach(Array(AppTab.allCases.enumerated()), id: \.element) { index, tab in
+                Button(tab.title, systemImage: tab.symbol) { navigation?.tab = tab }
+                    .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
+                    .disabled(navigation == nil)
+            }
             Button("Try Again", systemImage: "arrow.clockwise") {
                 guard let library = app?.library else { return }
                 Task { await library.retryAll() }

@@ -2,36 +2,33 @@ import OSMatesMobileDomain
 import OSMatesMobilePresentation
 import SwiftUI
 
+// The Machines tab.
 struct MachinesView: View {
     @Environment(AppModel.self) private var app
     @Environment(Navigation.self) private var navigation
 
     var body: some View {
         @Bindable var navigation = navigation
-        // Two columns with nothing in them say less than one page.
         if app.library.phase == .list {
             NavigationSplitView {
-                MachineList()
-                    .navigationTitle("Machines")
-                    .toolbar { leaveDemo }
+                MachineList(selection: $navigation.listRow) {}
             } detail: {
-                if let machine = navigation.machine {
-                    NavigationStack { MachineView(machine, in: app.library) }.id(machine)
-                } else {
-                    ContentUnavailableView("Select a Machine", systemImage: "desktopcomputer")
-                }
+                PageStack(place: .machines) { MachinePage() }
             }
-            .navigationSplitViewStyle(.balanced)
         } else {
             NavigationStack {
                 NoMachinesView(phase: app.library.phase)
                     .navigationTitle("Machines")
-                    .toolbar { leaveDemo }
+                    .toolbar { LeaveDemoItem() }
             }
         }
     }
+}
 
-    @ToolbarContentBuilder private var leaveDemo: some ToolbarContent {
+struct LeaveDemoItem: ToolbarContent {
+    @Environment(AppModel.self) private var app
+
+    var body: some ToolbarContent {
         if app.isDemo {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Leave Demo", systemImage: "rectangle.portrait.and.arrow.right") { app.leaveDemo() }
@@ -40,14 +37,34 @@ struct MachinesView: View {
     }
 }
 
-private struct MachineList: View {
+// The chosen machine, or why there is none.
+struct MachinePage: View {
+    @Environment(AppModel.self) private var app
+    @Environment(Navigation.self) private var navigation
+
+    var body: some View {
+        if app.library.phase != .list {
+            NoMachinesView(phase: app.library.phase)
+        } else if let machine = navigation.machine {
+            MachineView(machine, in: app.library).id(machine)
+        } else {
+            ContentUnavailableView("Select a Machine", systemImage: "desktopcomputer")
+        }
+    }
+}
+
+struct MachineList<Places: View>: View {
+    @Binding var selection: Navigation.Row?
+    // Rows above the machines, which a search leaves out.
+    @ViewBuilder let places: Places
     @Environment(AppModel.self) private var app
     @Environment(Navigation.self) private var navigation
 
     var body: some View {
         @Bindable var navigation = navigation
         let sections = app.library.sections(matching: navigation.search)
-        List(selection: $navigation.machine) {
+        List(selection: $selection) {
+            if navigation.search.isEmpty { places }
             ForEach(sections) { section in
                 Section {
                     MacSectionRows(section: section)
@@ -64,6 +81,8 @@ private struct MachineList: View {
             placement: .navigationBarDrawer(displayMode: .always), prompt: "Find Machines"
         )
         .refreshable { await app.library.retryAll() }
+        .navigationTitle("Machines")
+        .toolbar { LeaveDemoItem() }
     }
 }
 
@@ -101,7 +120,7 @@ private struct MacSectionRows: View {
                 ForEach(machines) { machine in
                     let reference = MachineReference(macID: section.id, machineID: machine.id)
                     MachineRow(machine: machine, reference: reference, isStale: section.isStale)
-                        .tag(reference)
+                        .tag(Navigation.Row.machine(reference))
                 }
             }
         } else if section.notice == nil {

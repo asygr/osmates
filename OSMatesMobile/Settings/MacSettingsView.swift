@@ -72,7 +72,7 @@ struct MacSettingsView: View {
         Task {
             do {
                 switch try await app.library.remove(id) {
-                case .fromBoth: navigation.settings = []
+                case .fromBoth: navigation[pagesOf: .settings] = []
                 case .fromThisDevice: isLeftOver = true
                 }
             } catch {

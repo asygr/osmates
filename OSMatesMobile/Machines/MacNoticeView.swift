@@ -104,7 +104,7 @@ struct MacNoticeView: View {
         case .openSettings: Button("Open Settings") { openSettings() }
         case .manageMacs:
             Button("Manage Macs") {
-                navigation.settings = []
+                navigation[pagesOf: .settings] = []
                 navigation.tab = .settings
             }
         }

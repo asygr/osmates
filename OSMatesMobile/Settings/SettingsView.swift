@@ -7,49 +7,37 @@ struct SettingsView: View {
     @Environment(Navigation.self) private var navigation
 
     var body: some View {
-        @Bindable var navigation = navigation
-        NavigationStack(path: $navigation.settings) {
-            Form {
-                Section("Macs") {
-                    ForEach(app.library.macs) { mac in
-                        NavigationLink(value: SettingsRoute.mac(mac.id)) {
-                            VStack(alignment: .leading) {
-                                Text(verbatim: mac.mac.name)
-                                Text(verbatim: mac.status)
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                            }
+        Form {
+            Section("Macs") {
+                ForEach(app.library.macs) { mac in
+                    NavigationLink(value: Route.mac(mac.id)) {
+                        VStack(alignment: .leading) {
+                            Text(verbatim: mac.mac.name)
+                            Text(verbatim: mac.status)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
                         }
                     }
-                    Button("Add a Mac…") { navigation.adding = app.addMac() }
                 }
-                Section {
-                    if app.isDemo {
-                        Button("Leave Demo") { app.leaveDemo() }
-                    } else {
-                        Button("Try the Demo") {
-                            app.startDemo()
-                            navigation.tab = .machines
-                        }
-                    }
-                } footer: {
-                    Text("The demo shows a Mac with example machines. It needs no Mac of yours.")
-                }
-                Section {
-                    NavigationLink("About OSMates", value: SettingsRoute.about)
-                }
+                Button("Add a Mac…") { navigation.adding = app.addMac() }
             }
-            .navigationTitle("Settings")
-            .navigationDestination(for: SettingsRoute.self) { route in
-                switch route {
-                case .mac(let id): MacSettingsView(id: id)
-                case .about: AboutView()
-                case .licenses: LicensesView()
-                case .license(let name): LicenseView(name: name)
+            Section {
+                if app.isDemo {
+                    Button("Leave Demo") { app.leaveDemo() }
+                } else {
+                    Button("Try the Demo") {
+                        app.startDemo()
+                        navigation.tab = .machines
+                    }
                 }
+            } footer: {
+                Text("The demo shows a Mac with example machines. It needs no Mac of yours.")
+            }
+            Section {
+                NavigationLink("About OSMates", value: Route.about)
             }
         }
-        .onChange(of: app.isDemo) { navigation.settings = [] }
+        .navigationTitle("Settings")
     }
 }
 

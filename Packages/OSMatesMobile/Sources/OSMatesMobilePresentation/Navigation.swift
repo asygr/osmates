@@ -1,0 +1,78 @@
+import OSMatesMobileDomain
+import Observation
+
+// The app's places: tabs in a compact width, rows of the sidebar in a regular one.
+public enum AppTab: String, Hashable, CaseIterable, Sendable { case machines, settings }
+
+// Every page over a place's first one. SwiftUI traps when a column's path changes its type, so there is one type.
+public enum Route: Hashable, Sendable {
+    case mac(String)
+    case about
+    case licenses
+    case license(String)
+}
+
+// Where one window is, the same at every width.
+@Observable
+public final class Navigation {
+    public enum Row: Hashable, Sendable {
+        case tab(AppTab)
+        case machine(MachineReference)
+    }
+
+    public var tab = AppTab.machines
+    public var machine: MachineReference?
+    private var pages: [AppTab: [Route]] = [:]
+    public var search = ""
+    public var isSearching = false
+    public var adding: AddMacModel?
+
+    public init() {}
+
+    // The pages over a place's first one.
+    public subscript(pagesOf place: AppTab) -> [Route] {
+        get { pages[place] ?? [] }
+        set { pages[place] = newValue }
+    }
+
+    // The Machines tab's list: no row is chosen once its page is left.
+    public var listRow: Row? {
+        get { machine.map(Row.machine) }
+        set { if case .machine(let machine) = newValue { self.machine = machine } else { machine = nil } }
+    }
+
+    // The sidebar's list, which always has a page beside it.
+    public var sidebarRow: Row? {
+        get { tab == .machines ? listRow ?? .tab(.machines) : .tab(tab) }
+        set {
+            switch newValue {
+            case .tab(let tab): self.tab = tab
+            case .machine(let machine):
+                tab = .machines
+                self.machine = machine
+            case nil: break
+            }
+        }
+    }
+
+    // The demo's Macs and one's own have nothing in common.
+    public func leaveMacs() {
+        machine = nil
+        pages = [:]
+        search = ""
+    }
+
+    // The page of a machine goes with its Mac.
+    public func leaveMachine(ofMacsBut macIDs: Set<String>?) {
+        if let macIDs, let machine, !macIDs.contains(machine.macID) { self.machine = nil }
+    }
+
+    // The Mac's ID and the machine's, both without a space.
+    public var savedMachine: String {
+        get { machine.map { "\($0.macID) \($0.machineID)" } ?? "" }
+        set {
+            let parts = newValue.split(separator: " ", maxSplits: 1).map(String.init)
+            machine = parts.count == 2 ? MachineReference(macID: parts[0], machineID: parts[1]) : nil
+        }
+    }
+}

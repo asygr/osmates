@@ -446,9 +446,12 @@ Apple Watch app and extensions can link it too. macOS is there for `swift test` 
 - `OSMatesMobileClient` is the generated client over `URLSession`, with the Mac's key pinned and this device's shown,
   the search over a Mac's addresses, the pairing, and the signature for what the Mac wants confirmed.
 - `OSMatesMobileDemo` answers the same client with the fake Mac and its example machines.
-- `OSMatesMobilePresentation` holds the models, which depend on Application and Domain.
+- `OSMatesMobilePresentation` holds the models and `Navigation`, where a window is. It depends on Application and Domain.
 
 The `OSMatesMobile` target has the views, their words and `Composition`, the one place that names the adapters.
+`PlacesView` shows the cases of `AppTab` as a tab bar in a compact width, and in a regular one as rows above the machines
+of a single sidebar. Both show the same pages and read the same `Navigation`, so a window that changes width keeps its
+machine, page and search.
 `SharedModuleImportsTests` checks the inner layers and that no module imports SwiftUI or UIKit.
 
 ### `OSMatesContracts`

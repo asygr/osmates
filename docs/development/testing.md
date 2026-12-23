@@ -103,12 +103,12 @@ without a Metal device.
    refuses breaking ones. It fetches oasdiff at the version and digest of `scripts/check/fetch-oasdiff.sh`.
 
 `make test-mobile-app` runs the client against the fake Mac behind a real TLS listener on this Mac's loopback, with keys
-that reach no keychain. `make uitest-mobile-app` makes an iPhone and an iPad simulator, walks through the demo, runs
-Xcode's accessibility audit on the main pages and deletes both. It needs an iOS runtime for each: that of iOS 27.1 has
-the iPhone Duo alone. The audit leaves out contrast and text sizes, where it also fails the system's own colors, toolbars
-and empty states, so look at those yourself: start a Debug build with `-scene <name>`, one of the cases of
-`OSMatesMobile/Debug/StagedScene.swift`, and set the simulator with `xcrun simctl ui`. The simulator has no camera, so
-the scanner's page has only its hint there.
+that reach no keychain. `make uitest-mobile-app` makes an iPhone and an iPad simulator, walks through the demo, makes
+the iPad's window narrow and wide again, runs Xcode's accessibility audit on the main pages and deletes both. It needs
+an iOS runtime for each: that of iOS 27.1 has the iPhone Duo alone. The audit leaves out contrast and text sizes, where
+it also fails the system's own colors, toolbars and empty states, so look at those yourself: start a Debug build with
+`-scene <name>`, one of the cases of `OSMatesMobile/Debug/StagedScene.swift`, and set the simulator with
+`xcrun simctl ui`. The simulator has no camera, so the scanner's page has only its hint there.
 
 A `test-scripts` or `test-sdk` check that fails doesn't stop the others; the goal names the ones that failed.
 

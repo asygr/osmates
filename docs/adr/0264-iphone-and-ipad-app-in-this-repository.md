@@ -45,6 +45,9 @@ date: 2026-12-23
 8. **Licenses come from `ThirdParty`.** The usage `linkedIntoMobileApp` puts a component's notices on the app's Licenses
    page. The Mac app's SBOM leaves out what only the iPhone and iPad app links
    ([ADR-0087](0087-open-source-notices-and-sbom.md)).
+9. **The window's width decides the navigation.** A compact width has a tab bar, a regular one a single sidebar with the
+   app's other places above the machines of each Mac. The device's kind doesn't matter: a narrow iPad window has tabs, a
+   large iPhone on its side the sidebar.
 
 ## Consequences
 
@@ -65,4 +68,6 @@ date: 2026-12-23
 - **The app's code in OSMatesKit.** Every iOS build would load a manifest with the Mac's frameworks and pins.
 - **Network framework in place of `URLSession`.** It reads the local network's state itself, but the generated client,
   background transfers and HTTP come with `URLSession`.
+- **`TabView` with its own sidebar.** Each Mac becomes a tab of the bar, which comes back over the title when the
+  sidebar is hidden, and a Mac's notice with its button can't stand among the machines.
 - **Keys in the keychain as data.** They would be in backups and could move to another device.

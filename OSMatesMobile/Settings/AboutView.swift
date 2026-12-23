@@ -1,3 +1,4 @@
+import OSMatesMobilePresentation
 import SwiftUI
 
 struct AboutView: View {
@@ -9,7 +10,7 @@ struct AboutView: View {
             Section {
                 Link("Help and Contact", destination: Links.help)
                 Link("Privacy Policy", destination: Links.privacy)
-                NavigationLink("Licenses", value: SettingsRoute.licenses)
+                NavigationLink("Licenses", value: Route.licenses)
             }
         }
         .navigationTitle("About OSMates")
@@ -22,7 +23,7 @@ struct LicensesView: View {
 
     var body: some View {
         List(licenses) { license in
-            NavigationLink(value: SettingsRoute.license(license.name)) { Text(verbatim: license.name) }
+            NavigationLink(value: Route.license(license.name)) { Text(verbatim: license.name) }
         }
         .navigationTitle("Licenses")
         .navigationBarTitleDisplayMode(.inline)
