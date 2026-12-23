@@ -109,12 +109,12 @@ extension ForceStopWarning {
 
 extension PairedMac {
     // Nil for a Mac whose keys aren't on the curve.
-    init?(_ mac: Schemas.PairedMac, pin: KeyPin, addresses: [MacAddress]) {
+    public init?(_ mac: Components.Schemas.PairedMac, deviceID: String, pin: KeyPin, addresses: [MacAddress]) {
         guard let signing = mac.signingKey.signingKey, let sealing = mac.sealingKey.agreementKey,
             signing.thumbprint == mac.id
         else { return nil }
         self.init(
-            id: mac.id, name: mac.name, pin: pin, signingKey: signing.x963Representation,
+            id: mac.id, deviceID: deviceID, name: mac.name, pin: pin, signingKey: signing.x963Representation,
             sealingKey: sealing.x963Representation, addresses: addresses)
     }
 }

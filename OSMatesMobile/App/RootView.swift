@@ -5,6 +5,7 @@ struct RootView: View {
     private let app: AppModel
     @State private var navigation = Navigation()
     @State private var actions: ActionModel
+    @Environment(\.scenePhase) private var scenePhase
     @SceneStorage("tab") private var savedTab = AppTab.machines
     @SceneStorage("machine") private var savedMachine = ""
 
@@ -37,6 +38,18 @@ struct RootView: View {
                 savedMachine = navigation.savedMachine
             }
             .onAppear(perform: restore)
+            .onChange(of: app.opened) { showOpened() }
+            .onChange(of: scenePhase, initial: true) { showOpened() }
+            .onChange(of: app.own.questions.wantsNotifications, initial: true) {
+                if app.own.questions.wantsNotifications { UIApplication.shared.registerForRemoteNotifications() }
+            }
+    }
+
+    // In the window the person looks at.
+    private func showOpened() {
+        guard scenePhase == .active, let opened = app.opened else { return }
+        app.opened = nil
+        navigation.open(opened)
     }
 
     private func restore() {

@@ -16,6 +16,7 @@ actor MacKeeper {
         var details = false
         var machines = false
         var creations = false
+        var questions = false
         var allJobs = false
         var jobs: Set<String> = []
     }
@@ -77,6 +78,8 @@ actor MacKeeper {
         }
     }
 
+    var openLink: (any MacLink)? { snapshot.state.isConnected ? link : nil }
+
     func read<Value: Sendable>(
         _ body: @Sendable (any MacLink) async throws(MacFailure) -> Value
     ) async throws(MacFailure) -> Value {
@@ -136,6 +139,13 @@ actor MacKeeper {
             needsRead?.yield()
         case .done: return
         }
+        await changed(snapshot)
+    }
+
+    // Shown at once, before the Mac's event comes.
+    func took(_ question: AgentQuestion) async {
+        guard let index = snapshot.questions.firstIndex(where: { $0.id == question.id }) else { return }
+        snapshot.questions[index] = question
         await changed(snapshot)
     }
 
@@ -243,7 +253,7 @@ actor MacKeeper {
             delay = Self.firstDelay
             snapshot.connection += 1
             // The Mac may have changed between the details and the stream.
-            needs = Needs(details: true, machines: true, creations: true, allJobs: true)
+            needs = Needs(details: true, machines: true, creations: true, questions: true, allJobs: true)
             needsRead()
         case .resync:
             snapshot.machines = nil
@@ -251,6 +261,7 @@ actor MacKeeper {
             snapshot.changes = [:]
             snapshot.jobs = []
             snapshot.creations = []
+            snapshot.questions = []
         case .machine(let id):
             if let id { snapshot.changes[id, default: 0] += 1 }
             needs.machines = true
@@ -263,6 +274,9 @@ actor MacKeeper {
             needsRead()
         case .creation:
             needs.creations = true
+            needsRead()
+        case .question:
+            needs.questions = true
             needsRead()
         case .stopping, .nothing: break
         }
@@ -285,6 +299,10 @@ actor MacKeeper {
         }
         if needs.creations {
             snapshot.creations = try await offered([]) { () throws(MacFailure) in try await link.creations() }
+            isChanged = true
+        }
+        if needs.questions {
+            snapshot.questions = try await offered([]) { () throws(MacFailure) in try await link.questions() }
             isChanged = true
         }
         if needs.machines {

@@ -9,7 +9,8 @@ import Synchronization
 extension PairedMac {
     public static func sample(_ id: String = "studio", name: String = "Mac Studio") -> PairedMac {
         PairedMac(
-            id: id, name: name, pin: KeyPin(sha256: Data(repeating: 1, count: 32)), signingKey: Data([1]),
+            id: id, deviceID: "phone", name: name, pin: KeyPin(sha256: Data(repeating: 1, count: 32)),
+            signingKey: Data([1]),
             sealingKey: Data([2]), addresses: [MacAddress(host: "mac-studio.local", kind: .localName)])
     }
 }
@@ -92,6 +93,13 @@ public final class FakeLink: MacLink {
         var networkChanges: [NetworkChange] = []
         var snapshots = SnapshotList([MachineSnapshot(id: "s1", title: "Clean", createdAt: .distantPast)])
         var activity: [ActivityStep] = []
+        var questions: [AgentQuestion] = []
+        var questionAnswers: [SentAnswer] = []
+        var answerFailures: [MacFailure] = []
+        var answerHold: AsyncStream<Void>?
+        var answerEnd: AsyncStream<Void>.Continuation?
+        var notifications: [(isOn: Bool, account: String?)] = []
+        var notificationsProblem: MacProblem?
     }
 
     public struct SentOrder: Hashable, Sendable {
@@ -345,6 +353,55 @@ public final class FakeLink: MacLink {
             return state.answers.isEmpty ? .success(.done) : state.answers.removeFirst()
         }
         return try answer.get()
+    }
+
+    public func set(questions: [AgentQuestion]) { state.withLock { $0.questions = questions } }
+    // For the next answers to questions, one after the other.
+    public func refuseAnswers(_ failures: MacFailure...) { state.withLock { $0.answerFailures += failures } }
+    // The next answer arrives, and what comes of it stays open until `letAnswersGo`.
+    public func holdNextAnswer() {
+        let (hold, end) = AsyncStream.makeStream(of: Void.self)
+        state.withLock { ($0.answerHold, $0.answerEnd) = (hold, end) }
+    }
+    public func letAnswersGo() { state.withLock { $0.answerEnd }?.finish() }
+    public func refuseNotifications(_ problem: MacProblem?) { state.withLock { $0.notificationsProblem = problem } }
+    public var questionAnswers: [SentAnswer] { state.withLock { $0.questionAnswers } }
+    public var notifications: [(isOn: Bool, account: String?)] { state.withLock { $0.notifications } }
+
+    public func questions() async throws(MacFailure) -> [AgentQuestion] {
+        try check()
+        return state.withLock { $0.questions }
+    }
+
+    public func send(_ answer: SentAnswer) async throws(MacFailure) -> AgentQuestion {
+        try check()
+        let hold = state.withLock { state in
+            state.questionAnswers.append(answer)
+            defer { state.answerHold = nil }
+            return state.answerHold
+        }
+        if let hold { for await _ in hold {} }
+        let result = state.withLock { state -> Result<AgentQuestion, MacFailure> in
+            if !state.answerFailures.isEmpty { return .failure(state.answerFailures.removeFirst()) }
+            guard let index = state.questions.firstIndex(where: { $0.id == answer.question.questionID }) else {
+                return .failure(.refused(MacProblem(code: MacProblem.noSuchQuestion, title: "Gone.")))
+            }
+            if state.questions[index].closing == nil {
+                state.questions[index] = state.questions[index]
+                    .closed(answer.answer.isAllowed ? .allowed : .denied, by: .thisDevice)
+            }
+            return .success(state.questions[index])
+        }
+        return try result.get()
+    }
+
+    public func setNotifications(_ isOn: Bool, account: String?) async throws(MacFailure) -> MacNotifications {
+        try check()
+        return state.withLock { state in
+            state.notifications.append((isOn, account))
+            return MacNotifications(
+                isOn: isOn && state.notificationsProblem == nil, problem: state.notificationsProblem)
+        }
     }
 
     public func removeThisDevice() async throws(MacFailure) {

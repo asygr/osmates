@@ -9,8 +9,7 @@ date: 2026-12-23
 
 - An iPhone and an iPad show and use the machines of a person's Macs over the remote API
   ([ADR-0262](0262-one-remote-api-from-an-openapi-document.md)).
-- An Apple Watch app, widgets and a notification extension come later and need the same connection, keys and list of
-  Macs.
+- A notification extension, and later an Apple Watch app and widgets, need the same connection, keys and list of Macs.
 - The Mac's modules use AppKit, XPC and Virtualization, so none of them builds for iOS.
 - The device's key is the only proof the Mac asks for. Whoever copies it is the device.
 - App Review and people without a Mac at hand have to see the app work.
@@ -21,14 +20,15 @@ date: 2026-12-23
    iOS and iPadOS 26. The app's `Icon` is the Mac's. The Mac's scheme doesn't build them.
 2. **One package under it.** `Packages/OSMatesMobile` builds for iOS and watchOS 26, and for macOS for `swift test`
    alone. It depends on `Packages/OSMatesRemoteAPI` and on no module of the Mac. Its layers are the Mac's: Domain,
-   Application with the ports, the adapters `OSMatesMobileDevice`, `OSMatesMobileClient` and `OSMatesMobileDemo`, and
-   Presentation with the models. No module imports SwiftUI or UIKit. The views, their words and `Composition`, the one
-   place that knows the adapters, are in the app target.
+   Application with the ports, the adapters `OSMatesMobileDevice`, `OSMatesMobileQuestions`, `OSMatesMobileClient` and
+   `OSMatesMobileDemo`, and Presentation with the models. No module imports SwiftUI or UIKit. The views, their words and
+   `Composition`, the one place that knows the adapters, are in the app target.
 3. **Keys stay in the Secure Enclave.** `EnclaveKeys` makes four P-256 keys for the first Mac: TLS, answers, sealing and
    confirmations. The first three work after the first unlock, the last asks for Face ID, Touch ID or the passcode each
    time ([ADR-0269](0269-devices-orders-and-jobs.md)). Every connection to a paired Mac can sign with it, so a Mac may
-   ask for a confirmation where it didn't before. A missing key is an error the person sees, never a new key behind
-   their back. Tests use `MemoryKeys`, which reaches no keychain.
+   ask for a confirmation where it didn't before. The notification extension can use the sealing key alone
+   ([ADR-0274](0274-questions-and-notifications-on-the-phone.md)). A missing key is an error the person sees, never a
+   new key behind their back. Tests use `MemoryKeys`, which reaches no keychain.
 4. **The Mac's key is pinned.** `URLSession` over TLS 1.3 with this device's certificate takes the key from the QR code
    or from the pairing whose digits the person compared, and nothing else. Every address of a Mac is tried at once and
    the first right key wins. Names are looked up before `URLSession` sees them, as App Transport Security lets IP

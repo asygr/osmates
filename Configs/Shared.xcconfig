@@ -33,6 +33,11 @@ OSMATES_WORKER_ENTITLEMENTS = OSMatesWorker/OSMatesWorker.entitlements
 // macOS won't launch a build that claims it without one (ADR-0260 point 21).
 OSMATES_DAEMON_PROFILE =
 OSMATES_DAEMON_ENTITLEMENTS = OSMatesDaemon/OSMatesDaemon.entitlements
+// Whether the iPhone and iPad app gets questions through iCloud. YES needs profiles only the OSMates team can make, and
+// iOS ends an app that calls CloudKit without them (ADR-0274).
+OSMATES_MOBILE_ICLOUD = NO
+OSMATES_ICLOUD_CONTAINER_YES = iCloud.com.osmates.OSMates
+OSMATES_ICLOUD_CONTAINER = $(OSMATES_ICLOUD_CONTAINER_$(OSMATES_MOBILE_ICLOUD))
 // The app's and the worker's About panels show it.
 OSMATES_COPYRIGHT = Copyright © 2026 TablePro. Released under the MIT License.
 

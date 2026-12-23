@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import OSMatesMobileDomain
+import OSMatesRemoteProtocol
 
 // The keys this device shows a Mac. The private halves stay where they were made.
 public struct DeviceKeySet: Sendable {
@@ -21,8 +22,7 @@ public struct DeviceKeySet: Sendable {
     }
 }
 
-// Signs only after Face ID, Touch ID or the passcode, with the words of `Confirming`.
-public struct ConfirmationKey: Sendable {
+public struct SigningKey: Sendable {
     public var publicKey: P256.Signing.PublicKey
     // Gives the raw 64 bytes.
     public var sign: @Sendable (Data) async throws -> Data
@@ -36,8 +36,13 @@ public struct ConfirmationKey: Sendable {
 public protocol DeviceKeys: Sendable {
     // For a connection to a paired Mac. It never makes a key: a missing one is `.lost`.
     func tls() async throws(KeyFailure) -> TLSIdentity
-    // Nil when there is none, as after the passcode was turned off.
-    func confirmationKey() async throws(KeyFailure) -> ConfirmationKey?
+    // Signs only after Face ID, Touch ID or the passcode, with the words of `Confirming`. Nil when there is none, as
+    // after the passcode was turned off.
+    func confirmationKey() async throws(KeyFailure) -> SigningKey?
+    // Signs Don't Allow and an Allow that needs no proof, in the background too.
+    func answerKey() async throws(KeyFailure) -> SigningKey
+    // Opens what a Mac left in iCloud.
+    func sealingKey() async throws(KeyFailure) -> any SealingKey
     // Makes what is missing for the first Mac. Later only the confirmation key, which iOS deletes with the passcode.
     func forPairing(isFirst: Bool) async throws(KeyFailure) -> DeviceKeySet
 }

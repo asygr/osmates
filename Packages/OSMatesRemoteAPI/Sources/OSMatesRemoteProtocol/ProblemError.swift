@@ -52,6 +52,6 @@ public struct ProblemError: Error {
         response.headerFields[.contentType] = "application/problem+json"
         if status == 401 { response.headerFields[.wwwAuthenticate] = "OSMates error=\"\(code.rawValue)\"" }
         for (name, value) in fields { response.headerFields[name] = value }
-        return (response, HTTPBody(try JSONEncoder().encode(problem)))
+        return (response, HTTPBody(try TokenJSON.encode(problem)))
     }
 }

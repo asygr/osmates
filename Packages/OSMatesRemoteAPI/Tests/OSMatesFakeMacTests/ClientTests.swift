@@ -21,7 +21,11 @@ private struct NotTheAnswer: Error {}
 
 @Suite(.timeLimit(.minutes(1))) struct ClientTests {
     let confirmation = P256.Signing.PrivateKey()
-    var phone: Caller { Caller(id: "phone", kind: .device, confirmationKey: confirmation.publicKey) }
+    let answering = P256.Signing.PrivateKey()
+    var phone: Caller {
+        Caller(
+            id: "phone", kind: .device, confirmationKey: confirmation.publicKey, answerKey: answering.publicKey)
+    }
 
     func confirming(_ macID: String, counting count: Counter = Counter()) -> ConfirmationMiddleware {
         ConfirmationMiddleware(macID: macID, keyID: confirmation.publicKey.thumbprint) { [confirmation] data in
@@ -176,11 +180,10 @@ private struct NotTheAnswer: Error {}
 
     @Test func aSealedAnswer() async throws {
         let mac = try FakeMac(caller: phone)
-        let entry = try await mac.client().answerQuestion(
-            path: .init(questionId: "q1"), body: .applicationJose("e30.a..b.")
-        ).ok.body.json
-        #expect(entry.closing?.reason.value1 == .denied)
-        #expect(mac.api.answerCount == 1)
+        let answer = try await sealed(.init(isAllowed: false), on: mac, by: "phone", with: answering)
+        let entry = try await mac.client().answerQuestion(path: .init(questionId: "q1"), body: answer).ok.body.json
+        #expect(entry.closing?.reason.value1 == .denied && entry.closing?.isByCaller == true)
+        #expect(mac.api.questions.answerCount == 1)
     }
 
     @Test func aSocketWithoutAnUpgrade() async throws {
@@ -321,9 +324,11 @@ private struct NotTheAnswer: Error {}
     }
 
     @Test func aWatchOnlyReadsAndAnswers() async throws {
-        let client = try FakeMac(caller: Caller(id: "watch", kind: .watch)).client()
+        let mac = try FakeMac(caller: Caller(id: "watch", kind: .watch, answerKey: answering.publicKey))
+        let client = mac.client()
         _ = try await client.listMachines().ok
-        _ = try await client.answerQuestion(path: .init(questionId: "q1"), body: .applicationJose("e30.a..b.")).ok
+        let answer = try await sealed(.init(isAllowed: false), on: mac, by: "watch", with: answering)
+        _ = try await client.answerQuestion(path: .init(questionId: "q1"), body: answer).ok
         guard
             case .default(404, let answer) = try await client.startMachine(
                 path: .init(machineId: "m1"), headers: .init(idempotencyKey: key()))
@@ -539,6 +544,22 @@ private struct NotTheAnswer: Error {}
         return nil
     }
 
+    static let observing = Components.Schemas.GivenDecision(
+        isAllowed: true, scopes: [.init(.observe)], duration: .init(.session))
+
+    func sealed(
+        _ decision: Components.Schemas.GivenDecision, on mac: FakeMac, by device: String,
+        with key: P256.Signing.PrivateKey
+    ) async throws -> Components.RequestBodies.Answer {
+        let entry = try await mac.client().getQuestion(path: .init(questionId: "q1")).ok.body.json
+        let answer = try UnsignedAnswer(
+            decision, to: "q1", digest: entry.digest, macID: mac.id,
+            macKey: try #require(mac.api.desk.identity.sealingKey.agreementKey), from: device,
+            keyID: key.publicKey.thumbprint, at: .now)
+        return .applicationJose(
+            HTTPBody(try answer.sealed(key.signature(for: answer.signingInput).rawRepresentation)))
+    }
+
     @Test func onlyATokenIsItsOwnProof() async throws {
         let json = Components.RequestBodies.Answer.json(.init(digest: "d", decision: .init(isAllowed: true)))
         let token = Components.RequestBodies.Answer.applicationJose("e30.a..b.")
@@ -548,20 +569,24 @@ private struct NotTheAnswer: Error {}
         let mac = try FakeMac(caller: phone)
         let client = mac.client([ProblemMiddleware()])
         #expect(await confirm(client, json) == "badToken")
+        #expect(await confirm(client, token) == "badToken")
+        let unconfirmed = try await sealed(Self.observing, on: mac, by: "phone", with: answering)
+        #expect(await confirm(client, unconfirmed) == "badToken")
         #expect(
             await code {
                 try await client.answerQuestion(
                     path: .init(questionId: "q1"), body: .json(.init(digest: "d", decision: .init(isAllowed: false)))
                 ).ok
             } == "badToken")
-        #expect(mac.api.answerCount == 0)
-        #expect(await confirm(client, token) == nil)
-        #expect(mac.api.answerCount == 1)
+        #expect(mac.api.questions.answerCount == 0)
+        let confirmed = try await sealed(Self.observing, on: mac, by: "phone", with: confirmation)
+        #expect(await confirm(client, confirmed) == nil)
+        #expect(mac.api.questions.answerCount == 1)
 
         let page = try FakeMac(caller: Caller(id: "session", kind: .browser))
         #expect(await confirm(page.client([ProblemMiddleware()]), token) == "badToken")
         #expect(await confirm(page.client([ProblemMiddleware()]), json) == "confirmationRequired")
-        #expect(page.api.answerCount == 0)
+        #expect(page.api.questions.answerCount == 0)
     }
 
     @Test func aBrowserSaysNoWithoutAConfirmation() async throws {
@@ -576,12 +601,14 @@ private struct NotTheAnswer: Error {}
         }
         #expect(await code { try await answer(.applicationJose("e30.a..b.")) } == "badToken")
         #expect(
-            await code { try await answer(.json(.init(digest: "d", decision: .init(isAllowed: true)))) }
-                == "notOffered")
-        #expect(mac.api.answerCount == 0)
-        let entry = try await answer(.json(.init(digest: "d", decision: .init(isAllowed: false))))
+            await code { try await answer(.json(.init(digest: "d", decision: .init(isAllowed: false)))) }
+                == "questionChanged")
+        let digest = try await client.getQuestion(path: .init(questionId: "q1")).ok.body.json.digest
+        #expect(await code { try await answer(.json(.init(digest: digest, decision: Self.observing))) } == "notOffered")
+        #expect(mac.api.questions.answerCount == 0)
+        let entry = try await answer(.json(.init(digest: digest, decision: .init(isAllowed: false))))
         #expect(entry.closing?.reason.known == .denied && entry.closing?.by == "session")
-        #expect(mac.api.answerCount == 1)
+        #expect(mac.api.questions.answerCount == 1)
     }
 
     @Test func aBrowserConfirmsOneRequestOnce() async throws {
@@ -591,7 +618,7 @@ private struct NotTheAnswer: Error {}
             try await RemoteFailure.catching {
                 _ = try await client.confirmAnswer(
                     path: .init(questionId: "q1"),
-                    body: .json(.init(digest: digest, decision: .init(isAllowed: true)))
+                    body: .json(.init(digest: digest, decision: Self.observing))
                 ).ok
             }
         }
@@ -599,8 +626,9 @@ private struct NotTheAnswer: Error {}
             do { try await answer(digest) } catch { return error.problem?.confirmation?.ticket }
             return nil
         }
-        let asked = try #require(await ticket("d"))
-        #expect(await ticket("d") != nil)
+        let digest = try await client.getQuestion(path: .init(questionId: "q1")).ok.body.json.digest
+        let asked = try #require(await ticket(digest))
+        #expect(await ticket(digest) != nil)
         _ = try await client.confirmWithPasskey(
             body: .json(
                 .init(
@@ -609,10 +637,10 @@ private struct NotTheAnswer: Error {}
         )
         .noContent
         #expect(await ticket("other") != nil)
-        #expect(mac.api.answerCount == 0)
-        try await answer("d")
-        #expect(mac.api.answerCount == 1)
-        #expect(await ticket("d") != nil)
+        #expect(mac.api.questions.answerCount == 0)
+        try await answer(digest)
+        #expect(mac.api.questions.answerCount == 1)
+        #expect(await ticket(digest) != nil)
     }
 
     // MARK: - Errors

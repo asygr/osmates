@@ -20,6 +20,8 @@
 			</dict>
 		</dict>
 	</dict>
+	<key>OSMatesCloudContainer</key>
+	<string>$(OSMATES_ICLOUD_CONTAINER)</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

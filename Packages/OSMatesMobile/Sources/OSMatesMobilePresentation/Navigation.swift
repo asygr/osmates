@@ -2,11 +2,13 @@ import OSMatesMobileDomain
 import Observation
 
 // The app's places: tabs in a compact width, rows of the sidebar in a regular one.
-public enum AppTab: String, Hashable, CaseIterable, Sendable { case machines, settings }
+public enum AppTab: String, Hashable, CaseIterable, Sendable { case machines, questions, settings }
 
 // Every page over a place's first one. SwiftUI traps when a column's path changes its type, so there is one type.
 public enum Route: Hashable, Sendable {
     case mac(String)
+    case question(QuestionReference)
+    case notifications
     case screen(MachineReference)
     case about
     case licenses
@@ -15,6 +17,13 @@ public enum Route: Hashable, Sendable {
     case snapshot(MachineReference, id: String)
     case activity(MachineReference)
     case machineSettings(MachineReference)
+}
+
+// Where a tapped notification leads.
+public enum OpenedNotification: Hashable, Sendable {
+    case question(QuestionReference)
+    // One without a question that can be opened: it is over, or its words couldn't be read.
+    case list
 }
 
 // A machine as it is, or one of its snapshots.
@@ -59,6 +68,22 @@ public final class Navigation {
     public subscript(pagesOf place: AppTab) -> [Route] {
         get { pages[place] ?? [] }
         set { pages[place] = newValue }
+    }
+
+    // Only when the person asks for it: a page never comes up by itself under their fingers.
+    public func open(_ question: QuestionReference) { showQuestions([.question(question)]) }
+
+    public func open(_ notification: OpenedNotification) {
+        switch notification {
+        case .question(let question): open(question)
+        case .list: showQuestions([])
+        }
+    }
+
+    private func showQuestions(_ pages: [Route]) {
+        fullScreen = nil
+        tab = .questions
+        self[pagesOf: .questions] = pages
     }
 
     // The Machines tab's list: no row is chosen once its page is left.

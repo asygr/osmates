@@ -84,4 +84,15 @@ import Testing
         navigation.leaveMacs()
         #expect(navigation.machine == nil && navigation[pagesOf: .settings].isEmpty && navigation.search.isEmpty)
     }
+
+    @Test func aQuestionOpensOverAnythingAndLeavesTheMachine() {
+        let question = QuestionReference(macID: "studio", questionID: "q1")
+        navigation.sidebarRow = .machine(ubuntu)
+        navigation.fullScreen = ubuntu
+        navigation.open(question)
+        #expect(navigation.fullScreen == nil && navigation.sidebarRow == .tab(.questions))
+        #expect(navigation[pagesOf: .questions] == [.question(question)] && navigation.machine == ubuntu)
+        navigation.open(.list)
+        #expect(navigation[pagesOf: .questions].isEmpty && navigation.sidebarRow == .tab(.questions))
+    }
 }

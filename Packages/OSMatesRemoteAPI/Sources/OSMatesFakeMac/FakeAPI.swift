@@ -20,15 +20,18 @@ public final class FakeAPI: UnimplementedOperations {
         // To go on with a creation that stopped.
         var requests: [String: Components.Schemas.NewMachine] = [:]
         var clipboard = ""
-        var answers = 0
+        // By device.
+        var notifications: [String: Components.Schemas.NotificationsRequest] = [:]
         var uploads: [String: Data] = [:]
     }
 
     private static let longestClipboard = 16 << 20
+    private static let longestAnswer = 64 * 1024
 
     public let events = EventLog(run: "r1")
     public let desk: PairingDesk
     public let screens: FakeScreens
+    public let questions: FakeQuestions
     private let passkeys: Confirmations
     let now: @Sendable () -> Date
     let state: Mutex<State>
@@ -41,10 +44,10 @@ public final class FakeAPI: UnimplementedOperations {
         state = Mutex(State(contents: contents))
         desk = PairingDesk(name: contents.name, now: now)
         screens = FakeScreens(looks: contents.screens, now: now)
+        questions = FakeQuestions(contents.questions, desk: desk, events: events, now: now)
     }
 
     public var startCount: Int { state.withLock { $0.startCount } }
-    public var answerCount: Int { state.withLock { $0.answers } }
 
     // Changes a machine and says so, as something on the Mac would.
     public func change(_ machineID: String, _ body: (inout Components.Schemas.Machine) -> Void) {
@@ -250,46 +253,79 @@ public final class FakeAPI: UnimplementedOperations {
                 body: .binary(HTTPBody(Data(data[start...])))))
     }
 
-    private static func question(at now: Date) -> Schemas.Question {
-        .init(
-            id: "q1", kind: .init(.useMachine), title: "Allow “Claude Code” to use “Debian”?",
-            summary: [.init(text: "Use “Debian”")], agent: .init(name: "Claude Code", identity: .init(.signed)),
-            durations: [.init(duration: .init(.session), title: "For This Session")], risk: .init(.ordinary),
-            askedAt: now, expiresAt: now + 600,
-            useMachine: .init(needed: [.init(scope: .init(.observe), title: "See the screen")], offered: []))
+    // MARK: - Questions
+
+    private func caller() throws -> Caller {
+        guard let caller = Caller.current else { throw ProblemError(401, .deviceNotPaired, "No caller.") }
+        return caller
+    }
+
+    public func listQuestions(_ input: Operations.ListQuestions.Input) async throws -> Operations.ListQuestions.Output {
+        let (page, next) = Self.page(
+            try questions.entries(for: caller()), input.query.limit, input.query.cursor
+        ) { $0.question.id }
+        return .ok(.init(body: .json(.init(items: page, nextCursor: next))))
+    }
+
+    public func getQuestion(_ input: Operations.GetQuestion.Input) async throws -> Operations.GetQuestion.Output {
+        .ok(.init(body: .json(try questions.entry(input.path.questionId, for: caller()))))
     }
 
     public func answerQuestion(_ input: Operations.AnswerQuestion.Input) async throws
         -> Operations.AnswerQuestion.Output
     {
-        switch input.body {
-        case .json(let answer):
-            // The fake's question has no quickAllow.
-            guard !answer.decision.isAllowed else {
-                throw ProblemError(409, .notOffered, "This Allow needs a confirmation.")
-            }
-        case .applicationJose(let body):
-            // Opening the token needs the keys of both sides, which a fake doesn't have.
-            let token = try await String(collecting: body, upTo: 64 * 1024)
-            guard token.split(separator: ".", omittingEmptySubsequences: false).count == 5 else {
-                throw ProblemError(400, .badToken, "The answer can't be read.")
-            }
-        }
-        return .ok(.init(body: .json(close(.denied))))
+        .ok(.init(body: .json(try await take(input.body, to: input.path.questionId, isConfirmed: false))))
     }
 
-    // A token is the caller's proof and a browser's was asked for before, so both only close the question here. A server
-    // also has to see that the token's signature is the confirmation key's.
     public func confirmAnswer(_ input: Operations.ConfirmAnswer.Input) async throws -> Operations.ConfirmAnswer.Output {
-        .ok(.init(body: .json(close(.allowed))))
+        .ok(.init(body: .json(try await take(input.body, to: input.path.questionId, isConfirmed: true))))
     }
 
-    private func close(_ reason: Schemas.Closing.ReasonPayload.Value1Payload) -> Schemas.QuestionEntry {
-        let now = now()
-        state.withLock { $0.answers += 1 }
-        return .init(
-            question: Self.question(at: now), digest: "d",
-            closing: .init(reason: .init(reason), at: now, by: Caller.current?.id, isByCaller: true))
+    private func take(
+        _ body: Components.RequestBodies.Answer, to id: String, isConfirmed: Bool
+    ) async throws -> Schemas.QuestionEntry {
+        let caller = try caller()
+        switch body {
+        case .json(let answer): return try questions.answer(answer, to: id, by: caller, isConfirmed: isConfirmed)
+        case .applicationJose(let token):
+            let sealed = try await String(collecting: token, upTo: Self.longestAnswer)
+            return try questions.answer(sealed, to: id, by: caller, mustBeConfirmed: isConfirmed)
+        }
+    }
+
+    public func getNotifications(_ input: Operations.GetNotifications.Input) async throws
+        -> Operations.GetNotifications.Output
+    {
+        .ok(.init(body: .json(notifications(of: try caller().id))))
+    }
+
+    public func setNotifications(_ input: Operations.SetNotifications.Input) async throws
+        -> Operations.SetNotifications.Output
+    {
+        guard case .json(let request) = input.body else { throw ProblemError(400, .invalidRequest, "No request.") }
+        let caller = try caller().id
+        state.withLock { $0.notifications[caller] = request }
+        return .ok(.init(body: .json(notifications(of: caller))))
+    }
+
+    // The Mac pushes nothing to another Apple Account's iCloud.
+    private func notifications(of caller: String) -> Schemas.Notifications {
+        state.withLock { state in
+            let asked = state.notifications[caller]
+            guard asked?.questions == true else { return .init(questions: false) }
+            guard let problem = state.contents.notificationsProblem else { return .init(questions: true) }
+            return .init(questions: false, problem: problem.problem)
+        }
+    }
+
+    // What stops the Mac from pushing, from now on.
+    public func refuseNotifications(_ problem: ProblemError?) {
+        state.withLock { $0.contents.notificationsProblem = problem }
+    }
+
+    // What a device asked for last.
+    public func notificationsRequest(of device: String) -> Components.Schemas.NotificationsRequest? {
+        state.withLock { $0.notifications[device] }
     }
 
     public func streamEvents(_ input: Operations.StreamEvents.Input) async throws -> Operations.StreamEvents.Output {

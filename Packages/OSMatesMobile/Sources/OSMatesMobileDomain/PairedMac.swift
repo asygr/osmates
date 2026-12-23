@@ -13,6 +13,8 @@ public struct KeyPin: Hashable, Sendable, Codable {
 public struct PairedMac: Hashable, Sendable, Codable, Identifiable {
     // The thumbprint of the Mac's signing key.
     public var id: String
+    // This device's, as that Mac knows it.
+    public var deviceID: String
     public var name: String
     public var pin: KeyPin
     // Both in X9.63 form: what signs the Mac's questions, and what opens this device's answers.
@@ -24,10 +26,11 @@ public struct PairedMac: Hashable, Sendable, Codable, Identifiable {
     public var appVersion: String?
 
     public init(
-        id: String, name: String, pin: KeyPin, signingKey: Data, sealingKey: Data, addresses: [MacAddress],
-        lastAddress: MacAddress? = nil, appVersion: String? = nil
+        id: String, deviceID: String, name: String, pin: KeyPin, signingKey: Data, sealingKey: Data,
+        addresses: [MacAddress], lastAddress: MacAddress? = nil, appVersion: String? = nil
     ) {
         self.id = id
+        self.deviceID = deviceID
         self.name = name
         self.pin = pin
         self.signingKey = signingKey

@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import OSMatesMobileDomain
+import OSMatesRemoteProtocol
 import Security
 
 // Keys that never reach a keychain, for tests.
@@ -26,14 +27,20 @@ public struct MemoryKeys: DeviceKeys {
 
     public func tls() async throws(KeyFailure) -> TLSIdentity { set.tls }
 
-    public func confirmationKey() async throws(KeyFailure) -> ConfirmationKey? {
+    public func confirmationKey() async throws(KeyFailure) -> SigningKey? {
         confirmation.map { key in
-            ConfirmationKey(publicKey: key.publicKey) { [confirms] in
+            SigningKey(publicKey: key.publicKey) { [confirms] in
                 try confirms()
                 return try key.signature(for: $0).rawRepresentation
             }
         }
     }
+
+    public func answerKey() async throws(KeyFailure) -> SigningKey {
+        SigningKey(publicKey: answer.publicKey) { [answer] in try answer.signature(for: $0).rawRepresentation }
+    }
+
+    public func sealingKey() async throws(KeyFailure) -> any SealingKey { sealing }
 
     // The same device once a passcode is turned on: the key to confirm with is new.
     public func withNewPasscode() -> MemoryKeys {

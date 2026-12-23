@@ -43,6 +43,8 @@ public struct MacSnapshot: Hashable, Sendable, Identifiable {
     // Under way, and what ended in the last hour. Newest first.
     public var jobs: [MacJob] = []
     public var creations: [Creation] = []
+    // Waiting ones, oldest first, then those the Mac still keeps after they closed.
+    public var questions: [AgentQuestion] = []
 
     public var id: String { mac.id }
 

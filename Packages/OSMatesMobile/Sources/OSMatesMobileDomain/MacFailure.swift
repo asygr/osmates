@@ -15,6 +15,10 @@ public struct MacProblem: Hashable, Sendable {
     public static let machineExists = "machineExists"
     public static let settingNeedsMachineOff = "settingNeedsMachineOff"
     public static let idempotencyKeyInUse = "idempotencyKeyInUse"
+    public static let noSuchQuestion = "noSuchQuestion"
+    public static let questionClosed = "questionClosed"
+    public static let questionExpired = "questionExpired"
+    public static let questionChanged = "questionChanged"
 
     // What in the request is wrong, by a JSON pointer.
     public struct Field: Hashable, Sendable {
@@ -26,6 +30,10 @@ public struct MacProblem: Hashable, Sendable {
             self.detail = detail
         }
     }
+
+    // The Mac can say something else a moment later.
+    private static let temporary: Set = ["auditUnavailable", serviceUnavailable, "tooManyRequests"]
+    public var isTemporary: Bool { Self.temporary.contains(code) }
 
     public var code: String
     public var title: String

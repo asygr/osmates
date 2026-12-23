@@ -36,6 +36,17 @@
         case snapshots, snapshotsEmpty, takeSnapshot, takeSnapshotOff, snapshot, revertSnapshot, deleteSnapshot
         case activity, activityEmpty, machineSettings, machineSettingsOff, growDisk
         case snapshotsStale, snapshotStale, activityStale, machineSettingsStale
+        case questions, questionsEmpty, questionsNoMac, questionsOffer, questionsUnreachable, questionsEarlier
+        case questionUseMachine, questionUseAgain, questionCreateMachines, questionCopyFile, questionReadFile,
+            questionDeleteMachine, questionForwardPort, questionReachAddress, questionLaterKind
+        case questionConfirming, questionNoPasscode, questionSending, questionSent, questionUnconfirmed,
+            questionNotSent, questionRefused, questionOffline, questionNotFound
+        case questionAllowed, questionDenied, questionAllowedElsewhere, questionDeniedOnMac, questionWithdrawn,
+            questionReplaced, questionExpired, questionTimeUp
+        case screenQuestion
+        case notificationsOn, notificationsOff, notificationsDenied, notificationsNoAccount, notificationsRestricted,
+            notificationsUnavailable, notificationsNotInBuild, notificationsMacProblem, notificationsMacNotTold,
+            notificationsNotTurnedOn, notificationsNotTurnedOff
 
         static let current: StagedScene? = {
             let arguments = ProcessInfo.processInfo.arguments
@@ -70,10 +81,12 @@
             switch self {
             case .loading: .waiting
             case .stale, .machineStale, .snapshotsStale, .snapshotStale, .activityStale, .machineSettingsStale,
-                .screenMacAway:
+                .screenMacAway, .questionSending, .questionSent, .questionUnconfirmed, .questionNotSent,
+                .questionOffline, .questionTimeUp, .questionsUnreachable:
                 .dropped(.unreachable)
             case .connecting, .machineConnecting, .screenConnecting, .screenReconnecting: .dropped(nil)
-            case .unreachable, .vpnNeeded, .macSettingsOffline, .machineUnreachable, .macRemovedHere:
+            case .unreachable, .vpnNeeded, .macSettingsOffline, .machineUnreachable, .macRemovedHere,
+                .notificationsMacNotTold:
                 .failed(.unreachable)
             case .noNetwork: .failed(.noNetwork)
             case .localNetworkOff: .failed(.localNetworkDenied)
@@ -93,12 +106,12 @@
 
         private var hasMacs: Bool {
             switch self {
-            case .empty, .demo, .settingsDemo, .unreadable: false
+            case .empty, .demo, .settingsDemo, .unreadable, .questionsNoMac: false
             default: camera == nil && pairing == nil && self != .addMac && self != .address
             }
         }
 
-        @MainActor private static var mac: DemoMac?
+        @MainActor static var mac: DemoMac?
 
         @MainActor func model(device: DeviceDescription, agent: UserAgent) -> AppModel {
             var macs: [PairedMac] = []
@@ -109,7 +122,9 @@
                     let mac = try? DemoMac(
                         name: name, agent: agent, pace: pace,
                         confirm: { [self] in
-                            if self == .noPasscode || self == .allowAgain { throw MacFailure.cannotConfirm }
+                            if self == .noPasscode || self == .allowAgain || self == .questionNoPasscode {
+                                throw MacFailure.cannotConfirm
+                            }
                             try await Composition.confirmForDemo($0)
                         })
                 else { continue }
@@ -136,10 +151,11 @@
                 case .macNotRemoved: FullStore(macs: macs)
                 default: DemoStore(macs)
                 }
+            let library = MacLibrary(store: store, connector: StagedConnectors(byMac: connectors), paths: NoPaths())
             return AppModel(
-                library: MacLibrary(store: store, connector: StagedConnectors(byMac: connectors), paths: NoPaths()),
+                desk: desk(library, of: Self.mac),
                 service: StagedPairing(outcome: pairing ?? .waiting), device: device,
-                hasPasscode: { self != .noPasscode },
+                hasPasscode: { self != .noPasscode && self != .questionNoPasscode },
                 makeDemo: { try Composition.demo(agent: agent) })
         }
 
@@ -157,6 +173,7 @@
             case .snapshotsStale, .snapshotStale: "/snapshots"
             case .activityStale: "/activity"
             case .machineSettingsStale: "/settings"
+            case _ where isAboutQuestions: "/questions"
             default: "/machines"
             }
         }
@@ -165,7 +182,8 @@
             switch self {
             case .creationStopped, .removeCreation: mac.failNextCreation()
             case .machineFailed: mac.failNextSuspend()
-            default: break
+            case .notificationsMacProblem: mac.refuseNotifications()
+            default: stageQuestions(mac)
             }
         }
 
@@ -286,7 +304,8 @@
                 switch outcome {
                 case .added:
                     return PairedMac(
-                        id: "studio", name: "Mac Studio", pin: KeyPin(sha256: Data()), signingKey: Data(),
+                        id: "studio", deviceID: "phone", name: "Mac Studio", pin: KeyPin(sha256: Data()),
+                        signingKey: Data(),
                         sealingKey: Data(), addresses: [])
                 case .failedAfterDigits(let failure): throw failure
                 case .waiting, .digits, .failed:
@@ -317,6 +336,13 @@
                 .machineUnreachable, .macSettings, .macSettingsOffline, .macRemoval, .macRemovedHere, .macNotRemoved:
                 Task { await openMac(navigation, app) }
             case _ where isScreen: Task { await openMac(navigation, app) }
+            case _ where isAboutQuestions: Task { await openQuestions(navigation, app) }
+            case .notificationsOn, .notificationsOff, .notificationsDenied, .notificationsNoAccount,
+                .notificationsRestricted, .notificationsUnavailable, .notificationsNotInBuild,
+                .notificationsMacProblem, .notificationsMacNotTold, .notificationsNotTurnedOn,
+                .notificationsNotTurnedOff:
+                navigation.tab = .settings
+                navigation[pagesOf: .settings] = [.notifications]
             case .addMac: navigation.adding = app.addMac()
             case .scanner, .scannerOtherCode, .cameraOff, .cameraMissing:
                 let model = app.addMac()
@@ -415,6 +441,7 @@
             case .screenAsleep: screen?.set(noPicture: NoPicture.displayAsleep.rawValue)
             case .screenOff: api.change(id) { $0.summary.state = .init(.off) }
             case .screenTooMany: screen?.end(.tooManyViewers)
+            case .screenQuestion: Self.mac?.ask(.copyFile)
             case .screenGone: api.removeMachine(id)
             default: break
             }

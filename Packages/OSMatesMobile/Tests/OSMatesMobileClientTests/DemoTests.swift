@@ -51,4 +51,20 @@ import Testing
             if case .refused(let problem) = error as? MacFailure { problem.code == "noPicture" } else { false }
         }
     }
+
+    @Test func theDemosQuestionsCanBeAnswered() async throws {
+        let link = try await demo.connect(to: demo.paired).link
+        demo.ask(.laterKind)
+        for question in try await link.questions() where question.isWaiting(at: .now) {
+            #expect(question.canBeAllowedHere == (question.id != "useCamera"))
+            let allow = question.canBeAllowedHere
+            let answer = try await demo.signer.sign(
+                QuestionAnswer(
+                    isAllowed: allow, scopes: allow ? Set(question.access?.needed.map(\.id) ?? []) : [],
+                    duration: allow ? question.durations.first?.id : nil),
+                to: question, of: demo.paired, isConfirmed: allow)
+            #expect(try await link.send(answer).closing?.by == .thisDevice)
+        }
+        #expect(try await link.questions().count == 3)
+    }
 }

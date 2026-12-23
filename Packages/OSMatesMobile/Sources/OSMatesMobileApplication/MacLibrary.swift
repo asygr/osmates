@@ -88,6 +88,21 @@ public actor MacLibrary {
 
     public var macs: [PairedMac] { snapshots.map(\.mac) }
 
+    // Also before the library started, as when a notification's button starts the app in the background.
+    func known() async -> [PairedMac] {
+        guard contents == .loading else { return macs }
+        return (try? await store.load()) ?? []
+    }
+
+    // Nil while the list isn't read, or can't be.
+    var macIDs: Set<String>? { if case .macs(let macs) = contents { Set(macs.map(\.id)) } else { nil } }
+
+    // Those whose questions and machines are what the Mac has now.
+    var current: [MacSnapshot] { snapshots.filter(\.isCurrent) }
+
+    // Nil for a Mac that isn't connected.
+    func current(_ id: String) -> MacSnapshot? { current.first { $0.id == id } }
+
     // A Mac that is paired again takes its old place.
     public func add(_ mac: PairedMac) async throws {
         guard contents != .unreadable else { throw CocoaError(.fileReadCorruptFile) }
@@ -132,6 +147,27 @@ public actor MacLibrary {
         return try await keeper.read(body)
     }
 
+    // Over the connection there is, or one of its own that ends with the call: in the background none is kept.
+    func visit<Value: Sendable>(
+        _ id: String, within limit: Duration,
+        _ body: @escaping @Sendable (any MacLink) async throws(MacFailure) -> Value
+    ) async throws(MacFailure) -> Value {
+        let link = await keepers[id]?.openLink
+        guard let mac = await known().first(where: { $0.id == id }) else { throw .removed }
+        let answer: Result<Value, MacFailure>? = await within(limit, on: clock) { [connector] in
+            do throws(MacFailure) {
+                let used: any MacLink
+                if let link { used = link } else { used = try await connector.connect(to: mac).link }
+                defer { if link == nil { used.close() } }
+                return .success(try await body(used))
+            } catch {
+                return .failure(error)
+            }
+        }
+        guard let answer else { throw .unreachable }
+        return try answer.get()
+    }
+
     // `reason` stands beside Touch ID or the passcode when the Mac asks for a proof.
     public func confirming<Value: Sendable>(
         _ reason: String, on id: String, _ body: @Sendable (any MacLink) async throws(MacFailure) -> Value
@@ -153,6 +189,9 @@ public actor MacLibrary {
             throw error as? MacFailure ?? .unreachable
         }
     }
+
+    // The question as the Mac has it after an answer over another connection too.
+    func took(_ question: AgentQuestion) async { await keepers[question.macID]?.took(question) }
 
     // MARK: -
 

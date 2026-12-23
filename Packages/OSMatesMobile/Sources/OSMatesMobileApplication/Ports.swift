@@ -60,6 +60,12 @@ public protocol MacLink: Sendable {
     ) async throws(MacFailure) -> MachineSettings
     // The same key is the same order, however often it arrives.
     func carryOut(_ order: MacOrder, key: OrderKey) async throws(MacFailure) -> OrderAnswer
+    // Those whose signature is this Mac's, with the waiting ones first.
+    func questions() async throws(MacFailure) -> [AgentQuestion]
+    // The question as it is after the answer.
+    func send(_ answer: SentAnswer) async throws(MacFailure) -> AgentQuestion
+    // Whether the Mac pushes questions to this device through the iCloud account with this name.
+    func setNotifications(_ isOn: Bool, account: String?) async throws(MacFailure) -> MacNotifications
     // The Mac forgets this device.
     func removeThisDevice() async throws(MacFailure)
     func close()
@@ -85,6 +91,7 @@ public struct MacEvent: Hashable, Sendable {
         case machine(String?)
         case job(String?)
         case creation
+        case question
         // A heartbeat, or an event this version doesn't use.
         case nothing
     }
@@ -97,6 +104,57 @@ public struct MacEvent: Hashable, Sendable {
         self.id = id
         self.change = change
     }
+}
+
+// Signs with this device's keys and seals for the Mac. A confirmed answer asks for Face ID, Touch ID or the passcode.
+public protocol AnswerSigning: Sendable {
+    func sign(
+        _ answer: QuestionAnswer, to question: AgentQuestion, of mac: PairedMac, isConfirmed: Bool
+    ) async throws(MacFailure) -> SentAnswer
+    // Read again from what a notification carried, so nothing in between can change it.
+    func question(token: String, of macs: [PairedMac]) -> AgentQuestion?
+}
+
+// The person's own iCloud, where a Mac and this device leave sealed records for each other.
+public protocol QuestionCloud: Sendable {
+    func state() async -> CloudState
+    // This device gets a notification for every new question and closing.
+    func subscribe() async throws
+    func unsubscribe() async throws
+    // What is there for this device: open questions and those a closing came for.
+    func questions(of macs: [PairedMac]) async throws -> [AgentQuestion]
+    func send(_ answer: SentAnswer) async throws
+}
+
+// Read in the background too, after the first unlock.
+public protocol QuestionStore: Sendable {
+    func load() async throws -> KeptQuestions
+    func save(_ kept: KeptQuestions) async throws
+}
+
+// The system's notifications.
+public protocol QuestionNotices: Sendable {
+    func permission() async -> NotificationPermission
+    // The system asks once. Later it answers what the person said then.
+    func ask() async -> Bool
+    // Takes away what the Mac's list says is over, and what was said about how its questions ended.
+    func clear(_ questions: [AgentQuestion], of macID: String) async
+    // Takes away every notification that says less than the app shows once iCloud was read.
+    func clearNews() async
+    // The person answered from a notification and it didn't count. Nil for a question that can't be opened.
+    func say(_ failure: LostAnswer, about question: AgentQuestion?, macName: String) async
+}
+
+// Why an answer from a notification didn't count.
+public enum LostAnswer: Hashable, Sendable {
+    // No way to the Mac took it. It can be given again.
+    case notSent
+    // The Mac no longer has the question.
+    case gone
+    // The Mac said no.
+    case refused
+    // This device couldn't read the question or sign the answer.
+    case failed
 }
 
 public protocol PairingService: Sendable {

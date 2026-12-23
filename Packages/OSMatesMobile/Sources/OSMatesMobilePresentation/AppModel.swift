@@ -7,16 +7,18 @@ public final class AppModel {
     // The Macs of this device. They stay connected beside the demo.
     public let own: LibraryModel
     public private(set) var demo: LibraryModel?
-    private let makeDemo: () throws -> MacLibrary
+    // What a notification the person tapped is about, until a window shows it.
+    public var opened: OpenedNotification?
+    private let makeDemo: () throws -> QuestionDesk
     private let service: any PairingService
     private let device: DeviceDescription
     let hasPasscode: () -> Bool
 
     public init(
-        library: MacLibrary, service: any PairingService, device: DeviceDescription,
-        hasPasscode: @escaping () -> Bool, makeDemo: @escaping () throws -> MacLibrary
+        desk: QuestionDesk, service: any PairingService, device: DeviceDescription,
+        hasPasscode: @escaping () -> Bool, makeDemo: @escaping () throws -> QuestionDesk
     ) {
-        own = LibraryModel(library: library)
+        own = LibraryModel(desk: desk)
         self.service = service
         self.device = device
         self.hasPasscode = hasPasscode
@@ -28,9 +30,26 @@ public final class AppModel {
 
     public func start() { own.start() }
 
+    // A notification's button started the app without a window. No Mac is connected then but the one that gets the answer.
+    public func startInBackground() async {
+        await own.enterBackground()
+        own.start()
+    }
+
+    // `token` is nil when the notification's words couldn't be opened or its question is over.
+    public func open(notification token: String?) async {
+        leaveDemo()
+        start()
+        guard let token, let question = await own.questions.open(token: token) else {
+            opened = .list
+            return
+        }
+        opened = .question(question)
+    }
+
     public func startDemo() {
-        guard demo == nil, let library = try? makeDemo() else { return }
-        let model = LibraryModel(library: library)
+        guard demo == nil, let desk = try? makeDemo() else { return }
+        let model = LibraryModel(desk: desk)
         model.start()
         demo = model
     }

@@ -19,7 +19,10 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 # A target's catalogs, its project's build folder and the target. Xcode builds a package's target in <target>-t.build.
 # The App Intents metadata's strings name their table: parameter summaries go to Localizable, phrases to AppShortcuts.
 if [[ "$CONFIGURATION" == *-iphonesimulator ]]; then
-    CATALOGS=("OSMatesMobile/Localizable.xcstrings" "OSMates.build" OSMatesMobile)
+    CATALOGS=(
+        "OSMatesMobile/Localizable.xcstrings" "OSMates.build" OSMatesMobile
+        "OSMatesMobileNotifications/Localizable.xcstrings" "OSMates.build" OSMatesMobileNotifications
+    )
 else
     CATALOGS=(
         "OSMates/Localizable.xcstrings OSMates/AppShortcuts.xcstrings" "OSMates.build" OSMates
