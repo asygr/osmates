@@ -332,7 +332,7 @@ import Testing
         await page.send(binary: beep)
         #expect(try ViewMessage.decode(try #require(await frames.next()), from: .toViewer) == .ended(.malformed))
         #expect(await toWorker.next() == nil, "nothing past the bounds reaches the worker")
-        await page.close(nil)
+        await page.close(.normal)
         await serving.value
     }
 }

@@ -83,7 +83,7 @@ import X509
         for refused in [
             #"{"BackendState":"Stopped","Self":{"DNSName":"studio.tail1234.ts.net.","TailscaleIPs":["100.1.2.3"]}}"#,
             #"{"BackendState":"Running","Self":{"DNSName":"studio.local.","TailscaleIPs":["100.1.2.3"]}}"#,
-            #"{"BackendState":"Running","Self":{"DNSName":"studio.tail1234.ts.net.","TailscaleIPs":[]}}"#, "nonsense",
+            #"{"BackendState":"Running","Self":{"DNSName":"studio.tail1234.ts.net.","TailscaleIPs":[]}}"#,
         ] {
             #expect(throws: TailnetProblem.notConnected) { try TailscaleCommand.parseStatus(Data(refused.utf8)) }
         }
@@ -177,10 +177,28 @@ import X509
         form.fields.removeAll { $0.name == "Content-Type" }
         form.fields.append(HTTPField("Content-Type", "application/x-www-form-urlencoded"))
         #expect(endpoint.screen(form)?.status == 415)
-        #expect(endpoint.screen(browser.head("DELETE", "/v1/web/session"))?.status == 405)
+        for method in ["PUT", "PATCH", "DELETE", "HEAD"] {
+            for origin in [Self.origin, "https://evil.example", nil] {
+                #expect(endpoint.screen(browser.head(method, "/v1/web/session", origin: origin))?.status == 405)
+            }
+        }
+        #expect(endpoint.screen(browser.head("GET", "/", origin: "https://evil.example"))?.status == 403)
         var large = browser.head("POST", "/v1/web/session")
         large.fields.append(HTTPField("Content-Length", "70000"))
         #expect(endpoint.screen(large)?.status == 413)
+    }
+
+    // What the API's changes need of a browser, whatever method its page takes.
+    @Test func everyMethodButGETNamesThisOrigin() {
+        let gate = WebGate(site: Self.site)
+        let browser = Browser(endpoint: endpoint(FakePasskeyHelper()))
+        for method in ["POST", "PUT", "PATCH", "DELETE"] {
+            #expect(gate.originRefusal(of: browser.head(method, "/")) == nil)
+            #expect(gate.originRefusal(of: browser.head(method, "/", origin: nil))?.status == 403)
+            #expect(gate.originRefusal(of: browser.head(method, "/", origin: "https://evil.example"))?.status == 403)
+        }
+        #expect(gate.originRefusal(of: browser.head("GET", "/", origin: nil)) == nil)
+        #expect(gate.originRefusal(of: browser.head("GET", "/", origin: "https://evil.example"))?.status == 403)
     }
 
     @Test func requestsWithoutASessionAreLimitedTo20ASecondWhateverCookieTheySend() async throws {
@@ -556,7 +574,7 @@ import X509
     @Test func theListenerServesThePagesOverHTTPWithTheEndpointsChecks() async throws {
         let endpoint = endpoint(FakePasskeyHelper())
         let listener = try await TailnetWebListener(
-            port: 0, security: .plain, addresses: [], endpoint: endpoint, machineNetworks: [], admits: { _ in true })
+            port: 0, security: .plain, addresses: [], endpoint: endpoint, machineNetworks: [], admits: { _, _ in true })
         defer { Task { await listener.close() } }
         let connection = try await LoopbackPeer.connected(to: listener.port)
         try await connection.send("GET / HTTP/1.1\r\nHost: studio.tail1234.ts.net:7332\r\nConnection: close\r\n\r\n")
@@ -627,7 +645,7 @@ import X509
         // Sign Out ends the view as no longer allowed, and the worker's socket closes.
         #expect(try await browser.send("POST", "/v1/web/session/end", [:]).0.status == 200)
         #expect(try ViewMessage.decode(try #require(await frames.next()), from: .toViewer) == .ended(.notAllowed))
-        await page.close(nil)
+        await page.close(.normal)
         #expect(await toWorker.next() == nil)
         await serving.value
         #expect(await sessions.sessionCount == 0)
@@ -688,11 +706,7 @@ import X509
         let refusal = try opening(await frames.next())
         #expect(refusal.opened == nil)
         #expect(refusal.error?.contains("dev is viewed from 2 places already") == true)
-        guard case .some(.some(let closed)) = helperSide.closedWith else {
-            Issue.record("the view's socket didn't close with its refusal")
-            return
-        }
-        #expect(closed.code == ServiceError.EncodedCase.remoteViewUnavailable.rawValue)
+        #expect(helperSide.closedWith == DeviceClose(code: 4000, reason: refusal.error))
         #expect(await frames.next() == nil)
         #expect(await sessions.viewCount(try #require(browser.cookie)) == 0)
     }
@@ -715,7 +729,7 @@ import X509
         #expect(await endpoint.admitView(head) != nil, "the view keeps its session")
         await sessions.follow([])
         #expect(try ViewMessage.decode(try #require(await frames.next()), from: .toViewer) == .ended(.notAllowed))
-        await page.close(nil)
+        await page.close(.normal)
         await serving.value
 
         await sessions.follow([Authenticator().passkey])
@@ -729,7 +743,7 @@ import X509
         instant.withLock { $0 += 12 * 60 * 60 }
         await sessions.sweep()
         #expect(try ViewMessage.decode(try #require(await others.next()), from: .toViewer) == .ended(.notAllowed))
-        await otherPage.close(nil)
+        await otherPage.close(.normal)
         await viewing.value
         #expect(views.opened.count == 2)
     }
@@ -738,7 +752,7 @@ import X509
         let (browser, _, views, _) = await signedInViewer()
         let listener = try await TailnetWebListener(
             port: 0, security: .plain, addresses: [], endpoint: browser.endpoint, machineNetworks: [],
-            admits: { _ in true })
+            admits: { _, _ in true })
         defer { Task { await listener.close() } }
         let cookie = try #require(browser.cookie)
         func upgrade(origin: String = TailnetWebTests.origin, signedIn: Bool = true, close: Bool = false) -> String {

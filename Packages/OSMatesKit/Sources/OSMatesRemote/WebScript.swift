@@ -202,6 +202,16 @@ enum WebScript {
             return "avc1." + hex(avcC[1]) + hex(avcC[2]) + hex(avcC[3]);
           }
 
+          // The host's ViewColor: the stream itself names BT.709's curve, which a machine doesn't draw in.
+          function decoder(avcC) {
+            return {
+              codec: codec(avcC),
+              description: avcC,
+              colorSpace: { primaries: "bt709", transfer: "iec61966-2-1", matrix: "bt709", fullRange: false },
+              optimizeForLatency: true,
+            };
+          }
+
           function fit(width, height, bounds) {
             if (width <= 0 || height <= 0) return bounds;
             const scale = Math.min(bounds.width / width, bounds.height / height);
@@ -818,7 +828,7 @@ enum WebScript {
             || (answer !== null && typeof answer === "object" && ANSWERS[path] in answer);
 
           return { encode64, decode64, utf8, text, KEYS, BUTTONS, BUTTON_NAMES, ENDS, encodeInput, encodeAck, alive,
-            keyFrame, decode, heldWords, codec, placement, video, displayPoint, inside, videoPoint, ARROW, motion,
+            keyFrame, decode, heldWords, codec, decoder, placement, video, displayPoint, inside, videoPoint, ARROW, motion,
             agentPointer, leaseWords, keyChanges, pieces, allowance, viewerInput, frameAcks, opening, flagKeys, isApple,
             shortcutStyle, keyEvent, keyRouter, machineCommands, TITLES, failureTitle, SIGN_IN_FAILED, noSessionSnapshot,
             undoQuestion, answered };
@@ -1420,7 +1430,7 @@ enum WebScript {
                   send(OSM.keyFrame());
                 },
               });
-              decoder.configure({ codec: OSM.codec(stream.avcC), description: stream.avcC, optimizeForLatency: true });
+              decoder.configure(OSM.decoder(stream.avcC));
             }
             // The last frame dims under why the screen can't be sent; a held login window or lock is what Sign In ends.
             function readHeld(code) {

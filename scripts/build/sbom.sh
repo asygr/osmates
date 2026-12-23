@@ -8,6 +8,8 @@ set -euo pipefail
 # (ADR-0230).
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# shellcheck source=scripts/build/python-venv.sh
+source "$ROOT/scripts/build/python-venv.sh"
 DOWNLOADS="${OSMATES_DOWNLOADS:-}"
 WORK="$ROOT/.build/sbom"
 TOOL="$WORK/Release/osmates-sbom"
@@ -54,32 +56,8 @@ fetch_sources() {
     done
 }
 
-# spdx-tools needs 3.10, which Xcode's python3 is not, and the lock's PyYAML has wheels up to 3.14.
-python() {
-    local candidate
-    for candidate in python3 python3.14 python3.13 python3.12 python3.11 python3.10; do
-        if command -v "$candidate" >/dev/null &&
-            "$candidate" -c 'import sys; sys.exit(not (3, 10) <= sys.version_info[:2] <= (3, 14))' 2>/dev/null; then
-            command -v "$candidate"
-            return
-        fi
-    done
-    die "spdx-tools needs CPython 3.10 to 3.14 on the PATH, such as Homebrew's: brew install python@3.14"
-}
-
-# Wheels only, each checked by its SHA-256 in the lock, as a release runs beside the signing identities.
 validator() {
-    local interpreter problems
-    if ! cmp -s "$REQUIREMENTS" "$SPDX_TOOLS/requirements.txt"; then
-        interpreter="$(python)"
-        rm -rf "$SPDX_TOOLS"
-        "$interpreter" -m venv "$SPDX_TOOLS"
-        "$SPDX_TOOLS/bin/pip" install --quiet --disable-pip-version-check --require-hashes --only-binary=:all: \
-            --no-deps -r "$REQUIREMENTS"
-        problems="$("$SPDX_TOOLS/bin/pip" check --disable-pip-version-check)" ||
-            die "$REQUIREMENTS misses what spdx-tools needs: $problems"
-        cp "$REQUIREMENTS" "$SPDX_TOOLS/requirements.txt"
-    fi
+    pinned_venv "$SPDX_TOOLS" "$REQUIREMENTS" || die "no spdx-tools from $REQUIREMENTS"
     "$SPDX_TOOLS/bin/pyspdxtools" --help >/dev/null || die "pyspdxtools does not start"
 }
 

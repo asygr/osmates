@@ -43,7 +43,7 @@ struct ViewRelay: Sendable {
             await group.next()
             group.cancelAll()
             worker.close()
-            await channel.close(nil)
+            await channel.close(.normal)
         }
     }
 

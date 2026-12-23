@@ -18,7 +18,7 @@ import { OSMates, type Machine } from './client.ts';
 import { Computer, ComputerError, HostApproval, present } from './computer.ts';
 import type { Screenshot } from './types.ts';
 
-// @anthropic-ai/sdk 1.8.0, src/helpers/beta/toolsets/computer.ts: confirm runs before each member, execute serves all.
+// @anthropic-ai/sdk 1.22.0, src/helpers/beta/toolsets/computer.ts: confirm runs before each member, execute serves all.
 
 export interface OSMatesComputerOptions {
     client?: OSMates | undefined;

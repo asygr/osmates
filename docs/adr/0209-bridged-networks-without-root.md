@@ -45,7 +45,7 @@ What the platform documents, as of the macOS 27.0 SDK and Apple's pages on 2026-
 - An `XPCListener` made with a `requirement`, an `XPCPeerRequirement` (both macOS 26), takes only peers that match it,
   such as `isFromSameTeam(andMatchesSigningIdentifier:)`.
 - [ADR-0005](0005-process-model.md) point 5: nothing runs as root and there is no privileged helper.
-- Measured on macOS 27.0.1 with `scripts/probes/bridged-helper`, without root: vmnet started a bridged interface on
+- Measured on macOS 27.0.1 with [`bridged-helper`](https://github.com/osmates/osmates/tree/d01cf296b615f284016b3e69eb3ae3854255e2bd/scripts/probes/bridged-helper), without root: vmnet started a bridged interface on
   Ethernet and Wi-Fi for an ad hoc signed process with `com.apple.security.virtualization` alone and refused one
   without it, and a client relayed through it took a DHCP lease and reached the router and the Mac. No guest ran on it.
 

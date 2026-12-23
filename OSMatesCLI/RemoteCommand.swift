@@ -18,7 +18,7 @@ struct RemoteCommand: AsyncParsableCommand {
             only. Each request needs a token you made, as `Authorization: Bearer <token>`, and its session is held \
             to the token's profile.
 
-            With This Network on, your other Macs pair with this one on port \(DeviceProtocol.port) and see its \
+            With This Network on, your other Macs pair with this one on port \(NetworkListener.port) and see its \
             machines. An agent there drives them with `osmates mcp --mac`.
 
             With the tailnet browser on, a browser in your Tailscale tailnet opens this Mac on port \
@@ -74,8 +74,8 @@ struct RemoteCommand: AsyncParsableCommand {
             discussion: """
                 `set local on` listens on port \(LocalListener.port) of \(LocalListener.host) and \
                 \(LocalListener.ipv6Host) alone, out of reach of machines and other computers. `set network on` \
-                listens on port \(DeviceProtocol.port) of every interface for your paired Macs alone, and announces \
-                this Mac as \(DeviceProtocol.serviceType). Machines are shut out before any TLS.
+                listens on port \(NetworkListener.port) of every interface for your paired Macs alone, and announces \
+                this Mac as \(NetworkListener.serviceType). Machines are shut out before any TLS.
 
                 `set tailnet on` serves HTTPS on port \(TailnetListener.port) of this Mac's tailnet addresses, with a \
                 certificate Tailscale issues; the tailnet must issue HTTPS certificates. `set cloud-clients on` needs \
@@ -250,7 +250,7 @@ struct RemoteCommand: AsyncParsableCommand {
             let state =
                 status.networkProblem.map { "can't listen: \($0)" }
                 ?? (status.networkListening
-                    ? "listens on port \(DeviceProtocol.port)" : "starts on port \(DeviceProtocol.port)")
+                    ? "listens on port \(NetworkListener.port)" : "starts on port \(NetworkListener.port)")
             lines.append(
                 "This Network is on and \(state), with \(count(status.pairedMacs, "Mac")) that may connect here.")
             if status.localNetworkDenied {

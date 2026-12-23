@@ -6,7 +6,6 @@ import NIOWebSocket
 import Network
 import OSMatesApplication
 import OSMatesDomain
-import Synchronization
 
 // Machine networks' peers close before TLS (ADR-0151 point 2).
 public final class DeviceListener: RemoteListener, Sendable {
@@ -30,7 +29,7 @@ public final class DeviceListener: RemoteListener, Sendable {
     private let group: NIOTSEventLoopGroup
     private let channel: any Channel
     private let trust: DeviceTrust
-    private let machineNetworks: Shared<[IPRange]>
+    private let gate: PeerGate
     private let open: RemoteHTTPServer.Count
     // Each paired Mac's connections, which its unpairing closes.
     private let connections: Shared<[ObjectIdentifier: Connection]>
@@ -42,24 +41,19 @@ public final class DeviceListener: RemoteListener, Sendable {
     }
     public let port: Int
 
-    // `admits` decides before TLS; nil is the Mac's own filter of machine networks.
+    // `admits` decides before TLS.
     public init(
-        port: UInt16 = DeviceProtocol.port, security: Security, host: DeviceHost, advertises: Bool,
-        state: RemoteHelperState, admits: (@Sendable (DevicePeer) -> Bool)? = nil, limits: Limits = Limits()
+        port: UInt16 = NetworkListener.port, security: Security, host: DeviceHost, advertises: Bool,
+        state: RemoteHelperState,
+        admits: @escaping @Sendable (DevicePeer, DevicePeerFilter) -> Bool = { peer, filter in filter.admits(peer) },
+        limits: Limits = Limits()
     ) async throws {
         let group = NIOTSEventLoopGroup(loopCount: 1)
         let trust = host.trust
         trust.update(paired: state.paired, pairingUntil: state.pairingUntil)
-        let machineNetworks = Shared<[IPRange]>(state.machineNetworks)
         let open = RemoteHTTPServer.Count()
         let connections = Shared<[ObjectIdentifier: Connection]>([:])
-        let admits =
-            admits ?? { peer in
-                DevicePeerFilter.make(
-                    machineRanges: machineNetworks.withLock { $0 }, hostRanges: HostInterfaces.ranges(),
-                    services: HostInterfaces.services()
-                ).admits(peer)
-            }
+        let gate = PeerGate(machineNetworks: state.machineNetworks, admits: admits)
         let parameters: NWParameters
         switch security {
         case .tls(let identity):
@@ -78,19 +72,15 @@ public final class DeviceListener: RemoteListener, Sendable {
         }
         if advertises {
             listener.service = NWListener.Service(
-                name: nil, type: DeviceProtocol.serviceType, domain: nil,
+                name: nil, type: NetworkListener.serviceType, domain: nil,
                 txtRecord: NWTXTRecord(DeviceProtocol.textRecord))
         }
         do {
             channel = try await NIOTSListenerBootstrap(group: group)
                 .childChannelInitializer { channel in
-                    // Before TLS: Network.framework knows the peer and its interface while the connection is unstarted.
-                    guard
-                        let connection = try? channel.syncOptions?.getOption(NIOTSChannelOptions.connection),
-                        let peer = HostInterfaces.peer(of: connection), admits(peer)
-                    else { return channel.close() }
+                    guard let peer = gate.peer(of: channel) else { return channel.close() }
                     guard open.admit(below: limits.connections) else { return channel.close() }
-                    let address = "\(peer.remote):\(Self.port(of: connection))"
+                    let address = "\(peer.remote):\(Self.port(of: channel))"
                     let key = ObjectIdentifier(channel)
                     channel.closeFuture.whenComplete { _ in
                         open.release()
@@ -117,7 +107,7 @@ public final class DeviceListener: RemoteListener, Sendable {
                             do {
                                 // A view's device sends only binary messages.
                                 let socket = try DeviceSocket.install(
-                                    on: channel, masks: false,
+                                    on: channel, masks: false, backlog: DeviceProtocol.maximumLine,
                                     framing: route == .view ? .binary(textFirst: 0) : .text)
                                 let identity = DevicePeerIdentity(spki: spki, address: address)
                                 connections.withLock {
@@ -153,7 +143,7 @@ public final class DeviceListener: RemoteListener, Sendable {
         }
         self.group = group
         self.trust = trust
-        self.machineNetworks = machineNetworks
+        self.gate = gate
         self.open = open
         self.connections = connections
         self.port = Int(listener.port?.rawValue ?? port)
@@ -166,7 +156,7 @@ public final class DeviceListener: RemoteListener, Sendable {
 
     func update(_ state: RemoteHelperState, at now: Date) {
         trust.update(paired: state.paired, pairingUntil: state.pairingUntil)
-        machineNetworks.withLock { $0 = state.machineNetworks }
+        gate.update(machineNetworks: state.machineNetworks)
         let paired = Dictionary(state.paired.map { ($0.fingerprint, $0.id) }) { first, _ in first }
         let pairing = state.pairingUntil.map { now < $0 } ?? false
         let gone = connections.withLock { connections in
@@ -197,8 +187,11 @@ public final class DeviceListener: RemoteListener, Sendable {
         String(target.prefix { $0 != "?" && $0 != "#" })
     }
 
-    private static func port(of connection: NWConnection) -> UInt16 {
-        if case .hostPort(_, let port) = connection.endpoint { port.rawValue } else { 0 }
+    private static func port(of channel: any Channel) -> UInt16 {
+        guard let connection = try? channel.syncOptions?.getOption(NIOTSChannelOptions.connection),
+            case .hostPort(_, let port) = connection.endpoint
+        else { return 0 }
+        return port.rawValue
     }
 
     // The client certificate's key, which the handshake checked against the trust.
@@ -207,15 +200,12 @@ public final class DeviceListener: RemoteListener, Sendable {
         case .plain(let peer):
             return peer(address)
         case .tls:
-            guard
-                let metadata = try? channel.syncOptions?.getOption(
-                    NIOTSChannelOptions.metadata(NWProtocolTLS.definition)) as? NWProtocolTLS.Metadata,
-                let leaf = DeviceKey.leaf(of: metadata.securityProtocolMetadata)
-            else { return nil }
-            return DeviceKey.spki(of: leaf)
+            return DeviceTLS.peerKey(of: channel)
         }
     }
 }
+
+extension DeviceListener: DeviceListening {}
 
 // A request that is no route's WebSocket gets 404, and the connection closes.
 private final class NotARoute: ChannelInboundHandler, RemovableChannelHandler, Sendable {
@@ -232,18 +222,5 @@ private final class NotARoute: ChannelInboundHandler, RemovableChannelHandler, S
             promise: nil)
         let channel = context.channel
         context.writeAndFlush(wrapOutboundOut(.end(nil))).whenComplete { _ in channel.close(promise: nil) }
-    }
-}
-
-// A value behind a lock that closures can share.
-final class Shared<Value: Sendable>: Sendable {
-    private let value: Mutex<Value>
-
-    init(_ value: Value) {
-        self.value = Mutex(value)
-    }
-
-    func withLock<Result>(_ body: (inout Value) -> Result) -> Result {
-        value.withLock { body(&$0) }
     }
 }

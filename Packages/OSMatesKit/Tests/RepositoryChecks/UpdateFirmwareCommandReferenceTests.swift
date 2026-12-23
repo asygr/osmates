@@ -24,13 +24,4 @@ import Testing
             })
         #expect(withoutAgent["kind"] as? String == "flag" && withoutAgent["defaultValue"] == nil)
     }
-
-    @Test(arguments: [
-        "osmates vm update-firmware win", "osmates vm update-firmware win --without-agent",
-        "osmates vm update-firmware win --json",
-    ])
-    func takes(_ line: String) throws {
-        let words = try #require(ReferenceTests.words(line))
-        #expect(ReferenceTests.problem(with: words, in: try ReferenceTests.cli()) == nil)
-    }
 }

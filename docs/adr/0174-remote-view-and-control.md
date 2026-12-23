@@ -575,3 +575,9 @@ date: 2026-11-10
   view unless its source holds it. A session that comes after its view ended, or for a size or a session replaced
   meanwhile, is invalidated at once. The worker's view sources take the encoder's factory, so tests give them one that
   answers each frame.
+- 2026-12-22, a view's colour. Guests draw in sRGB, and `osmates-capture` sends sRGB's curve in its '420v', but the
+  encoder and the '420v' canvas said BT.709's. So the transfer to the encoder's buffer darkened a BGRA canvas, a grey of
+  41 to 36, and a macOS guest's stream named a curve its pixels don't have. The canvas, the encoder's buffers, the
+  session and the viewer's format now all say BT.709's primaries and matrix with sRGB's curve, so no step changes a
+  pixel. VideoToolbox still writes BT.709's curve into the stream, so each viewer names sRGB itself: `ViewSamples` in
+  the format description, the page in its decoder's `colorSpace`.

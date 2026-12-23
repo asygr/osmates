@@ -7,8 +7,8 @@ person allowed, a profile and a lease of the machine
 ([ADR-0077](adr/0077-agent-permissions-approvals-and-leases.md)). This document says where untrusted bytes enter,
 which code reads them, in which process and thread, and what a fault there costs. Every parser of untrusted bytes has
 a row in [Parsers](#parsers), with a fuzz target or the reason it has none
-([ADR-0103](adr/0103-fuzzing-parsers-of-untrusted-data.md)). `ThreatModelTests` checks this
-document against the fuzz corpus.
+([ADR-0103](adr/0103-fuzzing-parsers-of-untrusted-data.md)). `ThreatModelTests` checks that
+table against the fuzz corpus.
 
 ## Assets
 
@@ -739,8 +739,9 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   window's requests and, for its `osmates mcp --mac`, an opening and MCP lines of up to 16 MiB. On the other side, a paired host's frames reach the
   helper that dialed it ([ADR-0151](adr/0151-mac-pairing-and-remote-machine-control.md)).
 - Entry points: `OSMatesRemote/DeviceListener.swift` (Network.framework's TLS, NIOHTTP1's decoder, NIOWebSocket's frame
-  decoder and aggregator), `DeviceIdentity.swift` (the verify block, swift-certificates' parser for a self-signed
-  check), `DeviceSocket.swift`, `DeviceHost.swift`, `DeviceClient.swift`, `OSMatesDomain/DeviceMessage.swift`, then
+  decoder and aggregator), `PeerGate.swift` before any of them, `DeviceIdentity.swift` (the verify block,
+  swift-certificates' parser for a self-signed check), `DeviceSocket.swift`, `WebSocketFrameCheck.swift`,
+  `DeviceHost.swift`, `DeviceClient.swift`, `OSMatesDomain/DeviceMessage.swift`, `DeviceEventRequest.swift`, then
   `OSMatesMCP/DeviceMCPSessions.swift` and `MCPServer` as for stdio.
 - Process: `osmates-remoted`, then `osmatesd` over its own session for pairings and `asDevice`, and one XPC session per
   agent session.
@@ -781,8 +782,9 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   ([ADR-0194](adr/0194-cloud-clients-through-tailscale-funnel.md)). Out of the helper: Web Push messages to
   the browsers' push services, and Tailscale's own commands, whose output it reads within 1 MiB
   ([ADR-0174](adr/0174-remote-view-and-control.md)).
-- Entry points: `OSMatesRemote/TailnetWebListener.swift` (Network.framework's TLS, NIOHTTP1's decoder),
-  `WebEndpoint.swift`, `WebControl.swift`, `WebSessions.swift`, `CloudAuthorizer.swift` for the authorization page,
+- Entry points: `OSMatesRemote/TailnetWebListener.swift` (Network.framework's TLS, NIOHTTP1's decoder), `PeerGate.swift`,
+  `WebEndpoint.swift`, `WebGate.swift`, `PasskeySignIn.swift`, `WebControl.swift`, `WebSessions.swift`,
+  `CloudAuthorizer.swift` for the authorization page,
   `OSMatesDomain/WebAuthn.swift`, `RemoteWeb.swift`, `TailscaleCommand.swift` and `TailnetIdentity.swift` for
   Tailscale's answers, `WebPushSender.swift` for what goes out.
 - Process: `osmates-remoted`, then `osmatesd` over its own session for passkeys, sign-ins, subscriptions, `asDevice`
@@ -1306,12 +1308,12 @@ output, events, the trail or a log; a line of output that holds it is left out
 | An MCP client's lines: JSON-RPC requests and notifications, their ids and cancellations, tool calls and their arguments | `OSMatesMCP/StdioTransport.swift`, `JSONRPC.swift`, `MCPServer.swift`, `MachineTools.swift`, `GuestTools.swift`, `ScreenTools.swift`, `ElementTools.swift`, `AccessTools.swift` | an MCP client | `osmates mcp` | that agent's session; a line is read whole, at the client's own cost | `mcp-messages` |
 | An MCP request over HTTP: Host, Origin, the bearer token, MCP's mirrored headers and their `=?base64?` names, the Mcp-Session-Id and the body against them, after NIOHTTP1's decoder | `OSMatesMCP/StreamableHTTPExchange.swift`, `OSMatesMCP/MCPEndpoint.swift` | a program of the person's user on loopback | `osmates-remoted` | the helper's sessions, which `osmatesd` keeps 2 minutes | `mcp-http` |
 | A device connection's pairing frames: hello, commitment, nonce, reveal, the host's answer and the other Mac's confirmation, and the progress lines the helper hands the app | `OSMatesDomain/DeviceMessage.swift`, `Pairing.swift`, through `OSMatesRemote/DeviceHost.swift` and `DeviceClient.swift` | another computer on the network or the person's VPN | `osmates-remoted`, the app, `osmates` | that pairing | `pairing-message` |
-| A paired Mac's events and answers, its Sign In, Take Control, Resume Agent, End and Undo Agent Session, Start, Shut Down and Suspend and what came of them, its MCP opening and lines, and a view's opening | `OSMatesDomain/DeviceMessage.swift`, `RemoteDevice.swift`, through `OSMatesRemote/DeviceHost.swift`, `DeviceClient.swift` and `OSMatesPresentation/RemoteMacsModel.swift` | a paired Mac, a paired host | `osmates-remoted`, the app | that connection | `device-message` |
+| A paired Mac's events and answers, its Sign In, Take Control, Resume Agent, End and Undo Agent Session, Start, Shut Down and Suspend and what came of them, its MCP opening and lines, and a view's opening | `OSMatesDomain/DeviceMessage.swift`, `DeviceEventRequest.swift`, `RemoteMachine.swift`, `RemoteDevice.swift`, through `OSMatesRemote/DeviceHost.swift`, `DeviceClient.swift` and `OSMatesPresentation/RemoteMacsModel.swift` | a paired Mac, a paired host | `osmates-remoted`, the app | that connection | `device-message` |
 | A USB device's device descriptor, configuration descriptor set and strings: lengths, interfaces of every alternate setting, endpoints, interface associations | `OSMatesDomain/USBDescriptors.swift`, `HostUSBDevice.swift`, through `OSMatesAccessories/AccessoryAccessDevices.swift` | a device the person gave OSMates | worker, AccessoryAccess's queue | the machine | `usb-descriptors` |
-| A browser's passkey at the tailnet name: WebAuthn's client data and authenticator data, a credential id, an SPKI key and a signature | `OSMatesDomain/WebAuthn.swift`, through `OSMatesRemote/WebEndpoint.swift` | a browser in the person's tailnet | `osmates-remoted` | that sign-in | `webauthn` |
+| A browser's passkey at the tailnet name: WebAuthn's client data and authenticator data, a credential id, an SPKI key and a signature | `OSMatesDomain/WebAuthn.swift`, through `OSMatesRemote/PasskeySignIn.swift` | a browser in the person's tailnet | `osmates-remoted` | that sign-in | `webauthn` |
 | What cloud clients send the authorization server: an authorization request's query, a token request's form and Basic header, an RFC 7591 registration, a client ID metadata document, redirect URIs and resource indicators | `OSMatesDomain/OAuth.swift`, through `OSMatesRemote/CloudEndpoint.swift` and `CloudAuthorizer.swift` | anyone on the internet, through the Funnel | `osmates-remoted` | the cloud clients' sessions | `oauth-forms` |
 | A request to the Funnel name's endpoint: Host, Origin, Content-Type and Content-Length, the path, a bearer token, the discovery documents' GETs, registrations, token requests and MCP, after NIOHTTP1's decoder | `OSMatesRemote/CloudEndpoint.swift`, `OSMatesMCP/MCPEndpoint.swift` | anyone on the internet, through the Funnel | `osmates-remoted` | the cloud clients' sessions | `cloud-http` |
-| A request to the browser's endpoint at the tailnet name: Host, Origin, Content-Type and Content-Length, the cookie, the path and a question's id, the JSON bodies of passkey options, registrations, sign-ins, push subscriptions, answers and a machine's control, the authorization page's request, answer and poll for a cloud client, and a view's upgrade and its machine, after NIOHTTP1's decoder | `OSMatesRemote/WebEndpoint.swift`, `WebControl.swift`, `WebSessions.swift`, `CloudAuthorizer.swift` | a computer in the person's tailnet | `osmates-remoted` | that browser's session | `tailnet-http` |
+| A request to the browser's endpoint at the tailnet name: Host, Origin, Content-Type and Content-Length, the cookie, the path and a question's id, the JSON bodies of passkey options, registrations, sign-ins, push subscriptions, answers and a machine's control, the authorization page's request, answer and poll for a cloud client, and a view's upgrade and its machine, after NIOHTTP1's decoder | `OSMatesRemote/WebEndpoint.swift`, `WebGate.swift`, `PasskeySignIn.swift`, `WebControl.swift`, `WebSessions.swift`, `CloudAuthorizer.swift` | a computer in the person's tailnet | `osmates-remoted` | that browser's session | `tailnet-http` |
 | A view's messages: frames, streams, marks, input and its answers, held reasons and ends; on the viewing Mac, the frames' H.264 the app's decoder takes | `OSMatesDomain/RemoteView.swift`, `ViewInput.swift`, `ViewOutput.swift`, through `OSMatesPlatform/ViewSocket.swift`, `OSMatesRemote/ViewRelay.swift`, `OSMatesApplication/UseCases/RemoteViewSession.swift`, `OSMatesApplication/UseCases/ViewReceiver.swift`, `OSMatesPresentation/RemoteMachineModel.swift` and `OSMatesVideo/RendererFrames.swift` | a paired Mac, a paired host, a signed-in browser, the machine's worker | `osmates-remoted`, the worker, the app | that view | `view-message` |
 | `osmates://` links: a question's, a cloud client's approval, the update's, the account's and a machine window's | `OSMatesDomain/Approval.swift`, `OSMatesDomain/CloudClients.swift`, `OSMatesPresentation/UpdateModel.swift`, `OSMatesContracts/AccountLink.swift`, `OSMatesContracts/AppLink.swift`, through `LibraryView.open(_:)` | any local app | `OSMates.app` | its windows | `app-links` |
 | The host's frames to the agent | `osmates-agent/src/protocol.rs` (`read_message`, `read_message_within`) | the host, or whatever holds the channel | the agent | its requests in flight | `agent_frame` |

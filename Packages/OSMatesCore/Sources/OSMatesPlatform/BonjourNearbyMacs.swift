@@ -10,7 +10,7 @@ public struct BonjourNearbyMacs: NearbyMacs {
 
     public func browse() -> AsyncStream<NearbyMacsUpdate> {
         AsyncStream { continuation in
-            let browser = NWBrowser(for: .bonjour(type: DeviceProtocol.serviceType, domain: nil), using: .tcp)
+            let browser = NWBrowser(for: .bonjour(type: NetworkListener.serviceType, domain: nil), using: .tcp)
             // Results that drain once the person turns the permission off don't clear the refusal.
             browser.browseResultsChangedHandler = { results, _ in
                 if let update = Self.update(for: browser.state, results: results) {
