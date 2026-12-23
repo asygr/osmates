@@ -80,3 +80,7 @@ An evaluation measured `windows-service` 0.8.1 for the service control manager p
   service serves `\\.\pipe\osmates-agent-host` for `osmates-agent host`.
 - Point 1 is amended by [ADR-0187](0187-linux-on-the-engine.md): the port stays on every engine machine, but a
   Linux guest's agent answers on the engine's virtio socket device, which Windows has no driver for.
+- Point 3: the agent closes the port when Windows asks to remove its device (`CM_Register_Notification` on the port's
+  handle), and opens it again within a second. Windows restarts the device while it sets up a clone's new one. A port
+  the agent kept open vetoed that, and Windows restarted the whole machine about 20 seconds into the clone's first
+  start.
