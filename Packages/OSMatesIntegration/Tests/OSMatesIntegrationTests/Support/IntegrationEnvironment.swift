@@ -7,7 +7,9 @@ import Testing
 struct IntegrationEnvironment: Sendable {
     static let current: IntegrationEnvironment? = {
         guard let app = setting("OSMATES_APP"), let guest = setting("OSMATES_TEST_GUEST") else { return nil }
-        return IntegrationEnvironment(app: URL(filePath: app), guest: URL(filePath: guest))
+        let environment = IntegrationEnvironment(app: URL(filePath: app), guest: URL(filePath: guest))
+        try? FileManager.default.createDirectory(at: environment.workDirectory, withIntermediateDirectories: true)
+        return environment
     }()
 
     // An empty value counts as unset, as Make passes a variable nobody gave.
@@ -285,7 +287,6 @@ extension IntegrationEnvironment {
         display: DisplaySpec? = nil,
         kernelOptions: String = ""
     ) throws -> (url: URL, spec: VirtualMachineSpec) {
-        try FileManager.default.createDirectory(at: workDirectory, withIntermediateDirectories: true)
         // The worker empties the log a moment after `vm start` returns; an earlier run's must not be read meanwhile.
         let log = workDirectory.appending(path: "\(name).console.log")
         try? FileManager.default.removeItem(at: log)
@@ -435,7 +436,6 @@ extension IntegrationEnvironment {
         _ host: String, _ command: String, options: [String] = [], sourceLocation: SourceLocation = #_sourceLocation
     ) throws -> String {
         let configuration = workDirectory.appending(path: "ssh-include-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: workDirectory, withIntermediateDirectories: true)
         let editor = SSHConfigEditor(
             home: FileManager.default.homeDirectoryForCurrentUser, includedFile: SSHConfigEditor.defaultIncludedFile)
         try "\(editor.includeLine)\n".write(to: configuration, atomically: true, encoding: .utf8)
@@ -794,7 +794,6 @@ extension IntegrationEnvironment {
             deleteDefault(Self.daemonLabel, "TestEdition")
             return true
         }
-        try FileManager.default.createDirectory(at: workDirectory, withIntermediateDirectories: true)
         try JSONEncoder().encode(Self.proEntitlement).write(to: proEdition, options: .atomic)
         guard named != proEdition.path else { return false }
         try writeDefault(Self.daemonLabel, "TestEdition", proEdition.path)
