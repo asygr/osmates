@@ -93,6 +93,7 @@ extension LibraryModelTests {
 
         await model.creationStarted(try await jobs.startJob(.createMachine(startingRequest("dev"))))
         try await eventually(timeout: .seconds(3)) { launcher.launched.count == 1 }
+        try await observing { item(model, "dev") != nil }
         let dev = try #require(item(model, "dev"))
         _ = try await supervisor.checkIn(dev.id, worker: 8, control: control)
         try await supervisor.report(

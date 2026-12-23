@@ -53,13 +53,13 @@ final class MachineSettingsUITests: UITestCase {
         app.typeKey(.escape, modifierFlags: [])
     }
 
-    // The pane's Shut Down stops the machine.
+    // The pane's Shut Down asks the machine's system, which takes it once it has started.
     @MainActor
     func testHardwareWaitsForShutDownWhileRunning() throws {
         let name = UITestSupport.uniqueName()
         made.append(name)
         try UITestSupport.createMachine(name)
-        try UITestSupport.osmates("vm", "start", name)
+        try UITestSupport.osmates("vm", "start", name, "--wait", "agent")
         let (_, window) = try settingsWindow(of: name)
 
         let processors = element("settings.processors", in: window).steppers.firstMatch

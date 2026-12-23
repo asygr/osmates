@@ -58,10 +58,11 @@ import Testing
         let words = [
             ShortcutWords.outcome(.init(machine, .started)), ShortcutWords.outcome(.init(machine, .keepsItsMemory)),
             ShortcutWords.outcome(.init(machine, .stillShuttingDown(updates))),
+            ShortcutWords.outcome(.init(machine, .didNotShutDown)),
             ShortcutWords.outcome(.init(machine, .snapshot(record))),
         ]
         #expect(Set(words).count == words.count && words.allSatisfy { $0.contains("“dev”") }, "\(words)")
-        #expect(words[2].contains("40") && words[3].contains("“clean”"))
+        #expect(words[2].contains("40") && words[4].contains("“clean”"))
     }
 
     @Test func refusalsAreSentencesThatNameTheMachine() {

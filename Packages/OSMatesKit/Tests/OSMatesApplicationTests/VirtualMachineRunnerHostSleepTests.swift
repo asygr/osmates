@@ -155,7 +155,7 @@ import Testing
         await run.value
 
         #expect(machine.sleepCalls == ["hold", "release"])
-        #expect(machine.guest.powerOffs == 1)
+        #expect(machine.stopRequests == 1 && machine.guest.powerOffs == 0, "the power button, as the window's")
         #expect(world.coordinator.reports.last == .init(state: .stopped))
     }
 

@@ -9,14 +9,14 @@ public enum QuitPolicy {
     public static func draft(_ report: MachineReport?, choice: QuitChoice, origin: QuitOrigin) -> QuitDraft {
         guard let report, !report.state.isFinal else { return .plan(.now) }
         if report.isSuspending {
-            return .plan(.run(origin == .person ? .suspend : .suspendElseShutDown))
+            return .plan(.run(origin == .person ? .suspend : .suspendElseStop))
         }
         if report.state == .stopping {
-            return .plan(origin == .macOS && report.shutdownWait != nil ? .refuse : .run(.shutDown))
+            return .plan(origin == .macOS && report.shutdownWait != nil ? .refuse : .run(.stop))
         }
         switch origin {
         case .macOS:
-            return .plan(.run(choice == .shutDown ? .shutDown : .suspendElseShutDown))
+            return .plan(.run(choice == .shutDown ? .stop : .suspendElseStop))
         case .person:
             if let held = report.pauseReason, !held.letsTheGuestShutDown {
                 return .needsRefusal(heldBy: held)
@@ -30,21 +30,35 @@ public enum QuitPolicy {
     ) -> QuitPlan {
         switch (draft(report, choice: choice, origin: origin), refusal) {
         case (.plan(let plan), _): plan
-        case (.needsRefusal(heldBy: let held?), _): .ask(.shutDown(refusal ?? .held(held), cutsPower: true))
+        case (.needsRefusal(heldBy: let held?), _): .ask(.forceStop(refusal ?? .held(held)))
         case (.needsRefusal(heldBy: nil), nil): choice == .suspend ? .run(.suspend) : .ask(.suspendOrShutDown)
-        case (.needsRefusal(heldBy: nil), let refusal?): .ask(.shutDown(refusal, cutsPower: false))
+        case (.needsRefusal(heldBy: nil), let refusal?): .ask(.shutDown(refusal))
         }
     }
 
-    // One quit at a time: macOS's takes over a question, and joins the person's action under way.
+    // One quit at a time: macOS's takes over a question, and joins the person's action under way. The person's next one
+    // during the wait for a guest asks whether to go on with it.
     public static func arrival(_ origin: QuitOrigin, during progress: QuitProgress) -> QuitArrival {
         switch (progress, origin) {
         case (.idle, .person): .planForPerson
         case (.idle, .macOS), (.acting, .macOS): .planForMacOS(closesQuestion: false)
-        case (.asking, .macOS): .planForMacOS(closesQuestion: true)
+        case (.asking, .macOS), (.waitingForGuest, .macOS): .planForMacOS(closesQuestion: true)
         case (.asking, .person): .bringQuestionForward
+        case (.waitingForGuest, .person): .askAboutTheWait
         case (.acting, .person), (.macOSQuit, _): .cancel
         }
+    }
+
+    // A guest that did not shut down, or that the Mac holds before it could, waits for the person (ADR-0271).
+    public static func asksAboutTheWait(_ report: MachineReport) -> Bool {
+        report.isShutDownUnanswered || report.pauseReason.map { !$0.letsTheGuestShutDown } ?? false
+    }
+
+    // A Shut Down that failed because the Mac holds the guest leaves the Force Stop, which the next Quit would not reach
+    // on its own (ADR-0271).
+    public static func question(after error: any Error, quitting way: QuitWay) -> QuitQuestion? {
+        guard way == .shutDown, case .machinePaused(_, _, let reason?) = error as? ServiceError else { return nil }
+        return .forceStop(.held(reason))
     }
 
     // A logout does not wait for Windows' servicing; the worker quits once the guest powered off (ADR-0060).
@@ -68,14 +82,15 @@ public enum QuitOrigin: Sendable {
 
 public enum QuitQuestion: Hashable, Sendable {
     case suspendOrShutDown
-    // For a machine that cannot suspend now; `cutsPower` when its stop turns it off at once (ADR-0049 point 5).
-    case shutDown(SuspendRefusal, cutsPower: Bool)
+    // For a machine that cannot suspend now, and for one whose guest cannot be asked either (ADR-0049 point 5).
+    case shutDown(SuspendRefusal)
+    case forceStop(SuspendRefusal)
 }
 
 public enum QuitDraft: Hashable, Sendable {
     case plan(QuitPlan)
-    // The person's quit of a machine that starts, runs or is paused; `heldBy` a hold whose stop cuts power, which asks
-    // whatever the choice.
+    // The person's quit of a machine that starts, runs or is paused; `heldBy` a hold the guest cannot shut down
+    // in, which asks whatever the choice.
     case needsRefusal(heldBy: PauseReason?)
 }
 
@@ -90,8 +105,10 @@ public enum QuitPlan: Hashable, Sendable {
 public enum QuitProgress: Sendable {
     case idle
     case asking
-    // The person's Suspend or Shut Down runs.
+    // The person's Suspend or Force Stop runs.
     case acting
+    // The person's Shut Down asked the guest, which may decline.
+    case waitingForGuest
     // macOS's quit waits for its reply.
     case macOSQuit
 }
@@ -100,5 +117,6 @@ public enum QuitArrival: Hashable, Sendable {
     case planForPerson
     case planForMacOS(closesQuestion: Bool)
     case bringQuestionForward
+    case askAboutTheWait
     case cancel
 }

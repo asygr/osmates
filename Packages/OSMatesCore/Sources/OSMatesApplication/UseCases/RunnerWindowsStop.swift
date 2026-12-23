@@ -316,10 +316,11 @@ extension VirtualMachineRunner {
     }
 
     // The window's Shut Down: its notice lasts `shutDownRequestShown`, and for Windows on the engine as long as the
-    // screen shows Windows' update work, which the notice then names.
+    // screen shows Windows' update work, which the notice then names. It ends early at the lock screen, where Windows
+    // ignores the button (ADR-0271).
     func followShutDownRequest() async {
         let ends = guestNow + timing.shutDownRequestShown
-        if isWindowsOnEngine, screenReader != nil {
+        if isWindowsOnEngine {
             while !Task.isCancelled {
                 let left = ends - guestNow
                 try? await sleep(for: left > .zero ? min(timing.shutdownWatch, left) : timing.shutdownWatch)
@@ -327,13 +328,26 @@ extension VirtualMachineRunner {
                 let found = await readScreen().value.flatMap { WindowsScreen.updateWork(in: $0) }
                 guard !Task.isCancelled else { return }
                 await showUpdateWork(found)
-                if found == nil, guestNow >= ends { break }
+                guard found == nil else { continue }
+                if await isScreenLocked() {
+                    guard !Task.isCancelled else { return }
+                    return await endShutDownRequest(because: .screenLocked)
+                }
+                if guestNow >= ends { break }
             }
         } else {
             try? await sleep(until: ends)
         }
         guard !Task.isCancelled else { return }
         await endShutDownRequest()
+    }
+
+    // False when the agent does not answer in time, as while Windows shuts down.
+    private func isScreenLocked() async -> Bool {
+        guard pauseReason == nil, let agent = readyAgent(),
+            let session = try? await withTimeout(timing.heartbeatTimeout, { try await agent.sessionState() })
+        else { return false }
+        return session.user != nil && session.isLocked == true
     }
 
     private func showUpdateWork(_ found: WindowsScreen.UpdateWork?) async {

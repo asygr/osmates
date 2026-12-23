@@ -260,6 +260,19 @@
       ],
       "type": "string"
     },
+    "ShutDownObstacle": {
+      "enum": [
+        "screenLocked"
+      ],
+      "type": "string"
+    },
+    "ShutDownRequest": {
+      "enum": [
+        "asked",
+        "unanswered"
+      ],
+      "type": "string"
+    },
     "ShutdownWait": {
       "properties": {
         "percent": {
@@ -424,6 +437,12 @@
         },
         "pauseReason": {
           "$ref": "#/$defs/PauseReason"
+        },
+        "shutDownObstacle": {
+          "$ref": "#/$defs/ShutDownObstacle"
+        },
+        "shutDownRequest": {
+          "$ref": "#/$defs/ShutDownRequest"
         },
         "shutdownWait": {
           "$ref": "#/$defs/ShutdownWait"

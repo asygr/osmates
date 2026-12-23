@@ -84,15 +84,15 @@ with `automatic` disks); its product rows have not run yet.
    `volumeFull` and the TPM's hold refuse the same way, since only the Mac's room or the TPM's save ends them. The
    person's pause, which the person ends, and a snapshot's hold keep ADR-0071's wait, which stands still through them
    (`PauseReason`'s `refusesWaitsForTheGuest`).
-3. **Stopping a machine paused for room.** The reserve is there for the guest's shutdown. `vm stop`, `vm_stop` and the
-   worker's Quit lift the volume's hold, with the person's, for the rest of the shutdown's grace, once per stop, also a
-   hold that comes while the guest shuts down, and the window's Shut Down for the 2 minutes its notice shows, through
+3. **Stopping a machine paused for room.** The reserve is there for the guest's shutdown. `vm stop`, `vm_stop` and
+   macOS's quit lift the volume's hold, with the person's, for the rest of the shutdown's grace, once per stop, also a
+   hold that comes while the guest shuts down, and a person's Shut Down for the 2 minutes its notice shows, through
    `RunningMachine.resumeForShutdown(within:)`; the guest is then asked as
    [ADR-0049](0049-shut-down-through-the-guest-agent.md) does, again if the hold ended the wait for the agent's answer.
    While lifted the volume is read every 50 ms, and the hold comes back under 512 MiB, or under twice what the volume
    lost in the last second if that is more; a stop then turns the machine off as by a power cut, naming the volume. A
-   volume already that low refuses the lift: the stop cuts at once and the window's Shut Down is refused. A guest still
-   running when the window's 2 minutes end is paused again, and so is one the person pauses meanwhile, for room. A
+   volume already that low refuses the lift: the stop cuts at once and a person's Shut Down is refused. A guest still
+   running when those 2 minutes end is paused again, and so is one the person pauses meanwhile, for room. A
    stop's lift ends with its grace and, like the grace, leaves out a sleep of the Mac; a guest still running then is cut
    with "The guest did not shut down within 30 seconds", though the lift's end has held it again.
    `PauseReason.letsTheGuestShutDown` is true for the person and `volumeLow`, false for `volumeFull` and the TPM; the
@@ -103,7 +103,7 @@ with `automatic` disks); its product rows have not run yet.
    the host presses the power button. A `shutdown -h now` that fails after the answer is only in the agent's log, and
    the stop goes on as for a guest that said yes and runs on ([ADR-0049](0049-shut-down-through-the-guest-agent.md)
    point 4). Windows' agent keeps its order, since `InitiateShutdownW` returns before Windows ends the services. Linux's
-   agent still answers -32007, and the window's Shut Down stays a press.
+   agent still answers -32007, and a person's Shut Down stays a press.
 4. **Room before an operation.** `osmatesd` checks the library volume's free space, the quantity point 1 reads, on both
    engines, before it starts a library machine, clones it, also for a throwaway run, or snapshots it, also for the
    snapshot a revert takes first ([ADR-0079](0079-snapshots-and-machine-settings.md)), and after a revert that starts it
@@ -315,3 +315,5 @@ with `automatic` disks); its product rows have not run yet.
 - Point 7 is amended on 2026-11-22: a clone's new instance that finds the settings and a newer menu in place rebuilds
   no menu and skips the freeze, about 0.35 seconds of a run's clone of the template for agents
   ([ADR-0162](0162-template-for-agents.md)). Point 7 has the rule for each tool.
+- Point 3 is amended by [ADR-0271](0271-a-persons-shut-down-only-asks.md): the library's Shut Down and a person's Quit
+  lift the hold as the window's Shut Down does, and are refused instead of cut when the volume is too low.

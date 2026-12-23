@@ -97,7 +97,8 @@
       "request": {
         "bootstrap": "foreignWorker", "build": "cccc3333", "machine": "A1B2C3D4-0000-4000-8000-000000000002",
         "name": "windows", "pid": 900, "version": "0.1.0", "engineRevision": "e1", "state": "running",
-        "engine": true, "memory": 8589934592, "refusal": "it is still starting"
+        "engine": true, "memory": 8589934592, "refusal": "it is still starting", "asksToShutDown": true,
+        "shutDownRequest": "unanswered", "shutDownObstacle": "screenLocked"
       }
     },
     "remoteHandoff": {
@@ -131,6 +132,7 @@
     },
     "end": {
       "request": {"bootstrap": "end", "build": "aaaa1111", "way": "shutDown"},
+      "asking": {"bootstrap": "end", "build": "aaaa1111", "way": "askToShutDown"},
       "ending": {"bootstrap": "ending", "build": "cccc3333"},
       "refused": {"bootstrap": "refused", "build": "cccc3333", "reason": "windows cannot be suspended: it is still starting."}
     }
@@ -140,7 +142,7 @@
     "kind": ["machine", "foreignMachine", "job", "creation"],
     "step": ["holds", "suspending", "shuttingDown", "cancelling", "suspended", "stopped", "ended", "paused", "failed"],
     "choice": ["suspend", "shutDown", "wait", "cancel"],
-    "way": ["suspend", "shutDown"],
+    "way": ["suspend", "shutDown", "askToShutDown"],
     "action": ["resume", "start"]
   },
   "files": {

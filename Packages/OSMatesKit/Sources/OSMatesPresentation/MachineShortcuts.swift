@@ -34,6 +34,8 @@ public struct MachineShortcuts: Sendable {
             case paused, shuttingDown
             case shutDown
             case stillShuttingDown(ShutdownWait?)
+            // Asked, and still running: the guest declined or waits for an answer in it.
+            case didNotShutDown
             case forcedOff
             case startCancelled
             case notRunning
@@ -176,7 +178,7 @@ public struct MachineShortcuts: Sendable {
         }
     }
 
-    // The library's Shut Down, which turns a guest still running 30 seconds later off (ADR-0060).
+    // The library's Shut Down, which asks the guest and never turns it off (ADR-0271).
     public func shutDown(_ id: VirtualMachineID, asking asker: Asker) async throws -> Done {
         try await action(asking: asker) { _ in
             let machine = try await settled(id, for: .shutDown)
@@ -188,13 +190,13 @@ public struct MachineShortcuts: Sendable {
             }
             let actions = machine.actions
             if let refusal = actions.refusal(of: .shutDown) {
-                // A guest the host holds at a write cannot answer, so its Shut Down cuts its power (ADR-0073).
+                // A guest the host holds at a write cannot answer, which leaves Force Stop (ADR-0073).
                 guard machine.condition.hostHold != nil, actions.allows(.forceStop) else {
                     throw ShortcutFailure.refused(.shutDown, refusal, machine: machine)
                 }
                 return try await force(machine, asking: asker)
             }
-            try await service.stop(id)
+            _ = try await service.requestShutDown(id)
             return try await untilOff(machine, outcome: .shutDown)
         }
     }
@@ -419,11 +421,19 @@ public struct MachineShortcuts: Sendable {
     // A temporary machine leaves the library once it is off.
     private func untilOff(_ machine: LibraryEntry, outcome: Done.Outcome) async throws -> Done {
         do {
-            let after = try await follow(machine.id, within: timing.shutdownWait) { $0.condition.phase.isOff }
-            return Done(after, after.condition.phase.isOff ? outcome : .stillShuttingDown(after.shutdownWait))
+            let after = try await follow(machine.id, within: timing.shutdownWait) {
+                $0.condition.phase.isOff || Self.declined($0)
+            }
+            if after.condition.phase.isOff { return Done(after, outcome) }
+            return Done(after, Self.declined(after) ? .didNotShutDown : .stillShuttingDown(after.shutdownWait))
         } catch ShortcutFailure.notInLibrary where machine.isTemporary {
             return Done(machine, outcome)
         }
+    }
+
+    private static func declined(_ machine: LibraryEntry) -> Bool {
+        machine.shutDownRequest == .unanswered
+            || machine.condition.phase == .paused && machine.condition.hostHold != nil
     }
 
     // The library's long poll; cancelling the shortcut ends only the wait.

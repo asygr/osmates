@@ -260,11 +260,11 @@ public final class MachineWindowModel {
         try await runner.resume()
     }
 
-    // A throwaway clone with a workspace stops through osmatesd, whose stop takes the diff first and keeps the clone
-    // when it cannot (ADR-0082 point 11).
+    // A throwaway clone with a workspace is asked through osmatesd, which takes the diff first and keeps the clone when
+    // it cannot (ADR-0082 point 11).
     public func shutDown() async throws {
         if await stopsThroughOsmatesd() {
-            _ = try await service.stop(spec.id, force: false, workspace: .take)
+            _ = try await service.requestShutDown(spec.id)
             return
         }
         try await runner.requestShutDown()
@@ -285,15 +285,26 @@ public final class MachineWindowModel {
         return QuitPolicy.plan(report, refusal: refusal, choice: choice, origin: .person)
     }
 
-    // Returns once the machine ended; a suspend the person chose that fails throws and keeps it. The choice the person
-    // asked to keep is kept only then, so a failed suspend asks again at the next quit (ADR-0091).
+    // Returns once the machine ended; a suspend the person chose that fails, or a Shut Down the Mac's hold refuses or
+    // `cancelQuit()` ends, throws and keeps it. The choice the person asked to keep is kept only then, so a failed
+    // suspend asks again at the next quit (ADR-0091).
     public func quit(_ way: QuitWay, remembering preference: QuitPreference? = nil) async throws {
         let quit = Task { [runner] in
             try await runner.quit(way)
-            preference?.remember(way == .shutDown ? .shutDown : .suspend)
+            switch way {
+            case .shutDown: preference?.remember(.shutDown)
+            case .suspend: preference?.remember(.suspend)
+            case .forceStop, .stop, .suspendElseStop: break
+            }
         }
         quitting = quit
         try await quit.value
+    }
+
+    // The wait for a guest that was asked to shut down ends, and the machine runs on.
+    public func cancelQuit() {
+        quitting?.cancel()
+        quitting = nil
     }
 
     // The run can end before the quit that ended it returns: the worker waits here, and ends once the choice is kept.

@@ -116,6 +116,9 @@ public final class TracedService: VirtualMachineService {
         try await current(force ? "forceStop" : "stop").stop(
             id, force: force, workspace: workspace, discardingMemory: discardingMemory)
     }
+    public func requestShutDown(_ id: VirtualMachineID) async throws -> String? {
+        try await current("requestShutDown").requestShutDown(id)
+    }
     public func suspendMachine(named name: String) async throws -> VirtualMachineStatus {
         try await current("suspendMachine").suspendMachine(named: name)
     }

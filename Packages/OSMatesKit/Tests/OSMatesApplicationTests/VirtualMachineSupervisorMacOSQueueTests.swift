@@ -287,7 +287,8 @@ import Testing
 
         world.update()
         _ = try await world.host().drain(
-            [:], application: world.app.launchPath.path(percentEncoded: false), caller: FakeInstalledApp.b.signature)
+            [:], application: world.app.launchPath.path(percentEncoded: false), unattended: false,
+            caller: FakeInstalledApp.b.signature)
 
         let ended = try await world.jobs.job(job.id, waiting: .seconds(10))
         #expect(ended.state == .failed)
@@ -375,7 +376,8 @@ import Testing
 
         world.update()
         _ = try await world.host().drain(
-            [:], application: world.app.launchPath.path(percentEncoded: false), caller: FakeInstalledApp.b.signature)
+            [:], application: world.app.launchPath.path(percentEncoded: false), unattended: false,
+            caller: FakeInstalledApp.b.signature)
 
         let ended = try await world.jobs.job(job.id, waiting: .seconds(10))
         #expect(ended.state == .failed)

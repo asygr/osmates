@@ -171,6 +171,12 @@
     "It stops at once, as a computer that loses power does. Unsaved work in it is lost." : {
 
     },
+    "It was asked to shut down, and may be asking about unsaved work. Quitting finishes once it is off. Cancel stops the wait, and it may still shut down.\n\nForce Stop: %@" : {
+
+    },
+    "Keep Waiting" : {
+
+    },
     "Keyboard Shortcuts" : {
 
     },
@@ -264,7 +270,7 @@
     "Quitting turns the machine off, and it cannot be suspended now: its spec file names no place for its memory." : {
 
     },
-    "Quitting turns the machine off. Suspend saves its memory, up to %@, on this Mac, and Start resumes it where it was. Shut Down can close its apps without saving." : {
+    "Quitting turns the machine off. Suspend saves its memory, up to %@, on this Mac, and Start resumes it where it was." : {
 
     },
     "Redo" : {
@@ -288,7 +294,7 @@
     "Show Toolbar" : {
 
     },
-    "Shut Down can close its apps without saving." : {
+    "Shut Down asks its system, which may ask about unsaved work first." : {
 
     },
     "Shut down “%@”?" : {
@@ -381,6 +387,9 @@
     "Window" : {
       "comment" : "A menu bar item's menu"
     },
+    "Windows was locked when it was asked to shut down. Unlock it, then choose Shut Down from the Machine menu again. Quitting finishes once it is off. Cancel stops the wait.\n\nForce Stop: %@" : {
+
+    },
     "Zoom" : {
       "comment" : "A menu command"
     },
@@ -393,7 +402,13 @@
     "“%@” could not be suspended" : {
 
     },
+    "“%@” did not shut down" : {
+
+    },
     "“%@” has no snapshot of an agent’s session to return to." : {
+
+    },
+    "“%@” is still on" : {
 
     },
     "“%@” was not attached" : {

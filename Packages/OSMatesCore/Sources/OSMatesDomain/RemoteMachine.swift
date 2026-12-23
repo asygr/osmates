@@ -13,10 +13,12 @@ public struct RemoteMachine: Codable, Hashable, Sendable, Identifiable {
     // Which keys Send Keys offers (ADR-0048, ADR-0175); nil for a machine started from a spec file.
     public var engine: VirtualMachineEngineKind?
     public var acceleratedGraphics: Bool?
+    public var shutDownRequest: ShutDownRequest?
 
     public init(
         id: VirtualMachineID, name: String, state: VirtualMachineState, system: GuestOperatingSystem? = nil,
-        control: ControlSummary? = nil, engine: VirtualMachineEngineKind? = nil, acceleratedGraphics: Bool? = nil
+        control: ControlSummary? = nil, engine: VirtualMachineEngineKind? = nil, acceleratedGraphics: Bool? = nil,
+        shutDownRequest: ShutDownRequest? = nil
     ) {
         self.id = id
         self.name = name
@@ -25,13 +27,15 @@ public struct RemoteMachine: Codable, Hashable, Sendable, Identifiable {
         self.control = control
         self.engine = engine
         self.acceleratedGraphics = acceleratedGraphics
+        self.shutDownRequest = shutDownRequest
     }
 
     public init(_ listed: ListedMachine) {
         self.init(
             id: listed.id, name: listed.status.name, state: listed.status.state,
             system: listed.configuration?.operatingSystem, control: listed.status.control,
-            engine: listed.configuration?.engine, acceleratedGraphics: listed.configuration?.acceleratedGraphics)
+            engine: listed.configuration?.engine, acceleratedGraphics: listed.configuration?.acceleratedGraphics,
+            shutDownRequest: listed.status.shutDownRequest)
     }
 
     var isWithinBounds: Bool {

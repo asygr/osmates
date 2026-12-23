@@ -77,7 +77,7 @@ extension SnapshotsModelTests {
         await store.holdCompactions()
 
         let compacting = Task { await model.perform(.compactDisk(machine: "dev")) }
-        try await eventually { control.stopCount == 1 }
+        try await eventually { control.shutDownRequestCount == 1 }
         try await Task.sleep(for: .milliseconds(100))
         #expect(try await jobs.jobs().isEmpty)
         try await supervisor.report(.stopped, detail: nil, for: machine.id)
@@ -87,5 +87,18 @@ extension SnapshotsModelTests {
         #expect(model.failure == nil)
         #expect(try await jobs.jobs().map(\.kind) == [.compactDisk])
         await store.releaseCompactions()
+    }
+
+    // Nothing turns Windows off for the compaction: its window comes forward and the person decides (ADR-0271).
+    @Test func compactsNothingWhenWindowsDeclines() async throws {
+        let (machine, model) = try await runningWindowsOnAStallingDisk()
+        try await supervisor.answersShutDown(machine.id, by: control, launcher: launcher, declines: true)
+
+        await model.perform(.compactDisk(machine: "dev"))
+
+        #expect(model.failure?.action == .compact)
+        #expect(control.stopCount == 0 && control.powerOffCount == 0)
+        #expect(try await jobs.jobs().isEmpty)
+        #expect(try await supervisor.info(of: "dev").status.state == .running)
     }
 }

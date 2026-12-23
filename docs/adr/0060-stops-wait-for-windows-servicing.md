@@ -96,21 +96,22 @@ without reinstallation" (Apple Platform Security). Debian's and Ubuntu's unatten
    same way, then deletes it; a machine that runs, or one a revert stops, is still refused. The machine takes no other
    work from the delete's start, and a cancelled delete job stops waiting and leaves it. `vm_delete` is a job, so its
    call answers within `wait_seconds`; `vm delete` waits in its call, as `snapshot revert` does for its stop.
-5. **Quit.** The worker's Quit, from its menu, the Dock, osmatesd or a logout or restart of the Mac, shuts down as a
-   stop does. A Quit that meets a wait for Windows, or one whose stop comes to wait, is refused, and the worker quits
-   once the guest has powered off. SIGTERM, from Force Quit or from osmatesd's force-quit, which a dispatch source
-   catches, stops the vCPUs and the disks as a forced stop does, reports `stopped` with "The machine was turned off as
-   by a power cut: its worker was terminated.", and exits. A queue of its own ends the worker 10 seconds after the
-   signal when a hung main thread or runner keeps the stop from returning.
-6. **The press.** Before a Windows machine on the engine is asked to shut down, through its agent or the power
-   button, and before every press of its power button, the worker moves the pointer one pixel and back and waits 2
-   seconds, so that a Windows whose power plan turned the display off takes the press as a shutdown and not as input
-   that turns the display on, and shows its update screen. Input that holds the turn already turns the display on, and
-   the move is left out then. Of three `vm stop` presses measured with the display off, two shut Windows down and one
-   was not taken, for a reason not established. The window's Shut Down still sends no `power/off`, which closes apps
-   without asking to save. Its notice, "Shutting Down", lasts 2 minutes, and on a Windows machine on the engine as
-   long as the screen shows update work, as "Installing Updates, 19%"; then the window says "Did Not Shut Down" for 2
-   minutes more, which covers a press Windows did not take.
+5. **Quit.** macOS's quit at a logout, restart or shutdown of the Mac shuts down as a stop does. One that meets a wait
+   for Windows, or whose stop comes to wait, is refused, and the worker quits once the guest has powered off. A
+   person's Quit joins such a stop, and its Shut Down only asks the guest
+   ([ADR-0271](0271-a-persons-shut-down-only-asks.md)). SIGTERM, from Force Quit or from osmatesd's force-quit, which
+   a dispatch source catches, stops the vCPUs and the disks as a forced stop does, reports `stopped` with "The machine
+   was turned off as by a power cut: its worker was terminated.", and exits. A queue of its own ends the worker 10
+   seconds after the signal when a hung main thread or runner keeps the stop from returning.
+6. **The press.** Before a Windows machine on the engine is asked to shut down, through its agent or the power button,
+   and before every press of its power button, the worker moves the pointer one pixel and back and waits 2 seconds, so
+   that a Windows whose power plan turned the display off takes the press as a shutdown and not as input that turns
+   the display on, and shows its update screen. Input that holds the turn already turns the display on, and the move
+   is left out then. Of three `vm stop` presses measured with the display off, two shut Windows down and one was not
+   taken, for a reason not established. A person's Shut Down, from the window or anywhere else, still sends no
+   `power/off`, which closes apps without asking to save. Its notice, "Shutting Down", lasts 2 minutes, and on a
+   Windows machine on the engine as long as the screen shows update work, as "Installing Updates, 19%"; then the
+   window and the library say "Did Not Shut Down" for 2 minutes more, which covers a press Windows did not take.
 7. **Restarts.** The engine reports every restart, with the frame a Windows machine showed before it. The worker reads
    that frame with Vision, one read at a time, and keeps only a `Stop code:` line, an underscore read as a space taken
    back. A restart counts when the boot it ends lasted under 3 minutes and either no agent answered in it or its frame
@@ -150,15 +151,15 @@ without reinstallation" (Apple Platform Security). Debian's and Ubuntu's unatten
 
 ## Consequences
 
-- `vm stop`, the library's Shut Down, the worker's Quit and a Mac logout never cut a Windows that services in its
-  shutdown while it makes progress. Such a stop lasts as long as Windows' work. `vm info`, `vm_info`, the events, the
+- `vm stop` and a Mac logout never cut a Windows that services in its shutdown while it makes progress, and a person's
+  Shut Down cuts none. Such a stop lasts as long as Windows' work. `vm info`, `vm_info`, the events, the
   window and the library say why, and a forced stop ends it.
 - The guest decides how long such a stop takes, up to 2 hours unless forced, and a Mac logout or restart is refused
   meanwhile. A Windows that takes the shutdown and then hangs without writing is turned off after 10 minutes instead
   of 30 seconds.
 - A press reaches a Windows whose display is off more often, but not always: one of three measured presses was not
-  taken. The window then says "Did Not Shut Down", and Force Stop is left. Whether the window's Shut Down shuts down
-  such a Windows is a manual check, as only real input on the window drives it.
+  taken. The window and the library then say "Did Not Shut Down", and Force Stop is left. Whether the window's Shut
+  Down shuts down such a Windows is a manual check, as only real input on the window drives it.
 - Without its agent, a Windows that took the press but shows no update work still gets ADR-0049's 30 seconds: the host
   does not see that shutdown, and one at the login screen, slowed by the Windows Update service, was cut after
   EventLog 6006. `vm stop --help`, `vm_stop` and the README promise the wait only for a Windows whose agent took the
@@ -252,3 +253,5 @@ without reinstallation" (Apple Platform Security). Debian's and Ubuntu's unatten
   (2026-11-09): a machine's watchdog stops a kept machine as `vm stop` does and forces the stop past the old bound
   too, but only while the worker reports no wait for Windows, the bound counting again from the end of each wait. A
   worker that does not take the stop reports none, so it is forced past the bound.
+- Points 5 and 6 and the first consequence are amended by [ADR-0271](0271-a-persons-shut-down-only-asks.md): a
+  person's Shut Down in the library or in a Quit asks the guest as the window's does and has no time limit.

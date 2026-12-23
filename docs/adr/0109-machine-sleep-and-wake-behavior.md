@@ -76,9 +76,9 @@ Sleep and assertions:
    command line ends with 75; requests in flight and followed programs wait. Snapshots and suspends are refused, as for
    every hold but the person's.
 4. **Resume, Shut Down and Quit.** Resume, from the window, the Dock menu or `vm resume`, ends the hold with the
-   person's pause. The window's Shut Down and the person's Quit end it first. Only a full wake shows them, so the Mac is
+   person's pause. A person's Shut Down and Quit end it first. Only a full wake shows them, so the Mac is
    awake. A script's `vm resume` in a dark wake runs the guest until the next full wake; agents have no resume tool.
-5. **Stops.** A stop through osmatesd (`vm stop`, `vm_stop`, the library's Shut Down) waits while the Mac sleeps,
+5. **Stops.** A stop with a time limit through osmatesd (`vm stop`, `vm_stop`) waits while the Mac sleeps,
    without "Turning the paused machine off.", and counts its grace without that time, from the pause's own start to
    its end however late the stop's loop sees them; one asked while the hold stands asks the guest after the wake, on
    both stop paths. A hold that starts during a stop is not reported: the machine shows stopping through it.
@@ -192,3 +192,6 @@ Sleep and assertions:
 
 - Amended by [ADR-0238](0238-free-for-every-use.md) on 2026-12-06: keeping the Mac awake is in every edition, as
   before [ADR-0164](0164-free-pro-and-team-editions.md).
+
+- Points 4 and 5 are amended by [ADR-0271](0271-a-persons-shut-down-only-asks.md) on 2026-12-24: the library's Shut Down
+  asks the guest as the window's does, and ends the hold first.

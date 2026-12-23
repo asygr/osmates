@@ -886,12 +886,11 @@ public final class LibraryModel {
     // The machine whose Use Recovery Key… the library's sheet asks for.
     public internal(set) var recoveryKeyRequest: VirtualMachineID?
 
-    // The guest is asked to shut down, and the machine is stopped after 30 seconds, unless Windows works on its
-    // shutdown (ADR-0060).
+    // The guest is asked as the machine's window asks it, and is never turned off for it (ADR-0271).
     public func shutDown(_ item: LibraryEntry) async {
         guard item.canShutDown else { return }
         do {
-            try await service.stop(item.id)
+            _ = try await service.requestShutDown(item.id)
             try await reloadListing()
         } catch {
             fail(.shutDown, item, error)

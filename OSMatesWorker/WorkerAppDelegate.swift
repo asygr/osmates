@@ -48,10 +48,11 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
     private var copiesOut = 0
     // A quit ends the machine: the window goes with it (ADR-0048).
     private var isTerminating = false
+    private static let windowlessWait = Duration.seconds(10)
     // Where the worker is with a quit, the question it shows, and whether it decided to end (ADR-0091).
     private var quitProgress = QuitProgress.idle
     private var question: QuitQuestionAlert?
-    // The note that a chosen suspend failed, which goes when the worker ends.
+    // The note that a chosen quit failed, which goes when the worker ends.
     private var failure: QuitQuestionAlert?
     private var endsNow = false
     private var terminationSignal: TerminationSignal?
@@ -359,8 +360,17 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         let follower = HostSleepFollower(sleep: sleep, runner: runner) { logger.notice("\($0, privacy: .public)") }
         Task { await follower.run() }
         Task {
-            for await report in await runner.reports() where QuitPolicy.refusesPendingQuit(report) {
-                refusePendingQuit()
+            var isStuck = false
+            for await report in await runner.reports() {
+                if QuitPolicy.refusesPendingQuit(report) {
+                    refusePendingQuit()
+                }
+                let wasStuck = isStuck
+                isStuck = QuitPolicy.asksAboutTheWait(report)
+                // Once each time, so that Keep Waiting is not asked again by the next report.
+                if isStuck, !wasStuck {
+                    askAboutTheWait(report, activating: false)
+                }
             }
         }
 
@@ -414,9 +424,9 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
     private func machineStopped() async {
         await model?.quitSettled()
         if quitProgress == .asking {
-            closeQuestion()
             isTerminating = true
         }
+        closeQuestion()
         let endsWorker = await runner?.stopEndsWorker ?? false
         if !isTerminating, !endsWorker {
             _ = try? await model?.learnTraits()
@@ -868,6 +878,9 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
             attract(activating: activating, hasWindow: window != nil)
             question?.bringForward()
             return .terminateCancel
+        case .askAboutTheWait:
+            askAboutTheWait(activating: event?.activates ?? true)
+            return .terminateCancel
         case .cancel:
             return .terminateCancel
         }
@@ -886,12 +899,12 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
                 "macOS's quit is refused: the stop waits for Windows, and the worker quits once the guest is off")
             quitProgress = .idle
             if let model {
-                Task { try? await model.quit(.shutDown) }
+                Task { try? await model.quit(.stop) }
             }
             return .terminateCancel
         case .run(let planned): way = planned
         // macOS's quit never asks.
-        case .ask: way = .suspendElseShutDown
+        case .ask: way = .suspendElseStop
         }
         logger.notice("macOS's quit runs \(String(describing: way), privacy: .public)")
         quitProgress = .macOSQuit
@@ -973,21 +986,21 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         let asks =
             switch question {
             case .suspendOrShutDown: "Asks whether to suspend or shut down"
-            case .shutDown(let refusal, let cutsPower):
-                "Asks whether to shut down\(cutsPower ? ", which cuts its power" : ""): \(refusal)"
+            case .shutDown(let refusal): "Asks whether to shut down: \(refusal)"
+            case .forceStop(let refusal): "Asks whether to force it to stop: \(refusal)"
             }
         logger.notice(
             "\(asks, privacy: .public), in \(window == nil ? "an alert" : "a sheet", privacy: .public), for a quit from \(Self.source(of: event), privacy: .public)"
         )
-        alert.begin(on: window) { [weak self] way, remembers in
-            self?.answered(way, remembers: remembers, for: event)
+        alert.begin(on: window) { [weak self] answer, remembers in
+            self?.answered(answer, remembers: remembers, for: event)
         }
     }
 
-    private func answered(_ way: QuitWay?, remembers: Bool, for event: QuitEvent?) {
+    private func answered(_ answer: QuitQuestionAlert.Answer, remembers: Bool, for event: QuitEvent?) {
         question = nil
         guard quitProgress == .asking else { return }
-        guard let way else {
+        guard case .end(let way) = answer else {
             quitProgress = .idle
             logger.notice("The quit was cancelled")
             return
@@ -995,34 +1008,87 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         act(way, remembering: remembers ? quitPreference : nil, for: event)
     }
 
-    // The worker ends once the machine ended, and a choice the person asked to keep is kept only then. A suspend the
-    // person chose that fails keeps the machine, running or paused as it was, and says why; while macOS's quit waits,
-    // that quit shuts the machine down instead.
+    // The worker ends once the machine ended, and a choice the person asked to keep is kept only then. A quit that
+    // fails keeps the machine, running or paused as it was, and says why; while macOS's quit waits, that quit stops the
+    // machine instead. A Shut Down shows the window, where the guest may ask about unsaved work; a machine without one
+    // says that it is still on when it takes a while.
     private func act(_ way: QuitWay, remembering preference: QuitPreference? = nil, for event: QuitEvent?) {
         guard let model else { return }
-        quitProgress = .acting
+        let progress: QuitProgress = way == .shutDown ? .waitingForGuest : .acting
+        quitProgress = progress
         isTerminating = true
+        if way == .shutDown {
+            let activating = event?.activates ?? true
+            if windowController?.prepareForQuestion(activating: activating) == nil {
+                Task {
+                    try? await Task.sleep(for: Self.windowlessWait)
+                    askAboutTheWait(activating: activating)
+                }
+            }
+        }
         Task {
             do {
                 try await model.quit(way, remembering: preference)
                 endWorker()
             } catch {
-                guard quitProgress == .acting else { return }
+                guard quitProgress == progress else { return }
+                closeQuestion()
                 quitProgress = .idle
                 isTerminating = false
                 logger.notice(
-                    "The quit's suspend failed, so the machine stays: \(String(describing: error), privacy: .public)")
-                tell(error, of: model, for: event)
+                    "The quit failed, so the machine stays: \(String(describing: error), privacy: .public)")
+                if let question = QuitPolicy.question(after: error, quitting: way) {
+                    quitProgress = .asking
+                    ask(question, of: model, for: event)
+                } else {
+                    tell(error, of: model, quitting: way, for: event)
+                }
             }
         }
     }
 
-    private func tell(_ error: any Error, of model: MachineWindowModel, for event: QuitEvent?) {
+    // Which machine is still on, with Force Stop beside the wait and its end (ADR-0271).
+    private func askAboutTheWait(_ report: MachineReport? = nil, activating: Bool) {
+        guard let model, quitProgress == .waitingForGuest else { return }
+        let window = windowController?.prepareForQuestion(activating: activating)
+        attract(activating: activating, hasWindow: window != nil)
+        if let question {
+            return question.bringForward()
+        }
+        let report = report ?? model.report
+        let alert = QuitQuestionAlert(
+            waitingFor: model.name, StopPolicy.forceStopWarning(report),
+            didNotShutDown: QuitPolicy.asksAboutTheWait(report), because: report.shutDownObstacle)
+        question = alert
+        logger.notice("The quit waits: the machine is still on")
+        alert.begin(on: window) { [weak self] answer, _ in self?.answeredTheWait(answer) }
+    }
+
+    private func answeredTheWait(_ answer: QuitQuestionAlert.Answer) {
+        question = nil
+        guard quitProgress == .waitingForGuest, let model else { return }
+        switch answer {
+        case .keepWaiting:
+            break
+        case .end:
+            logger.notice("The person forces the machine to stop")
+            Task { await model.forceStop() }
+        case .cancel:
+            quitProgress = .idle
+            isTerminating = false
+            model.cancelQuit()
+            logger.notice("The quit was cancelled; the machine runs on")
+        }
+    }
+
+    private func tell(
+        _ error: any Error, of model: MachineWindowModel, quitting way: QuitWay, for event: QuitEvent?
+    ) {
         let activating = event?.activates ?? true
         let window = windowController?.prepareForQuestion(activating: activating)
         attract(activating: activating, hasWindow: window != nil)
         let alert = QuitQuestionAlert(
-            failure: MachineText.suspendFailed(machine: model.name), Explanation(error).description)
+            failure: MachineText.quitFailed(way, machine: model.name), Explanation(error).description)
         failure = alert
         alert.begin(on: window) { [weak self] _, _ in self?.failure = nil }
     }
