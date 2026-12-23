@@ -46,9 +46,10 @@ public actor DeviceAccess: PairedDeviceService, DeviceCallService {
     struct Running {
         var device: DeviceReference
         var operation: String
+        var machine: String?
         var isConfirmed: Bool
-        // A request changes its device once.
-        var hasChanged = false
+        // A request changes its device, or opens its screen, once.
+        var isSpent = false
         var fingerprint: Data
         var ticket: AuditTicket?
         // With an Idempotency-Key.

@@ -43,6 +43,9 @@ public protocol ViewChannel: AnyObject, Sendable {
     func write(_ bytes: Data) -> Int?
     // Calls `handler` once, when the socket can take more.
     func whenWritable(_ handler: @escaping @Sendable () -> Void)
+    // True once this end or the other closed the socket, asked of the system: it says so while messages the other end
+    // wrote before still wait here.
+    var isClosed: Bool { get }
     func close()
 }
 
@@ -50,7 +53,7 @@ public protocol ViewChannel: AnyObject, Sendable {
 public protocol RemoteViewHosting: Sendable {
     // The worker's end of the view's socket; refused with `remoteViewUnavailable` for a machine that doesn't run, has
     // no display or already has 2 views.
-    func openRemoteView(of machine: String, for device: DeviceReference) async throws -> (
+    func openRemoteView(of machine: String, for device: DeviceReference, as kind: RemoteViewKind) async throws -> (
         opened: RemoteViewOpened, socket: FileHandle
     )
     // Only views the worker opened; once the sequence is past `after`, waiting up to `wait`.

@@ -33,6 +33,7 @@ import Testing
         "OSMatesReports": ["OSMatesApplication", "OSMatesDomain"],
         "OSMatesSBOM": ["OSMatesDomain"],
         "OSMatesScanout": ["OSMatesDomain"],
+        "OSMatesScreen": ["OSMatesApplication", "OSMatesDomain"],
         "OSMatesSecurityKey": ["OSMatesApplication", "OSMatesDomain"],
         "OSMatesSignatureProbe": ["OSMatesPlatform"],
         "OSMatesStateProbe": ["OSMatesDomain"],
@@ -240,6 +241,22 @@ import Testing
             for tool in ["swift-openapi-generator", "Yams", "yams", "path: "] {
                 #expect(!text.contains(tool), "\(file) has \(tool)")
             }
+        }
+    }
+
+    // The worker links it, and with it nothing else of the package: no OpenAPI runtime, no HTTP types (ADR-0265).
+    @Test func theScreensMessagesDependOnNothing() throws {
+        let package = Self.repository.appending(path: "Packages/OSMatesRemoteAPI", directoryHint: .isDirectory)
+        let manifest = try String(contentsOf: package.appending(path: "Package.swift"), encoding: .utf8)
+        #expect(manifest.contains(#".target(name: "OSMatesScreenWire"),"#))
+        #expect(manifest.contains(#".library(name: "OSMatesScreenWire", targets: ["OSMatesScreenWire"]),"#))
+        let files = Self.swiftFiles(
+            in: package.appending(path: "Sources/OSMatesScreenWire", directoryHint: .isDirectory))
+        #expect(files.count > 5, "the scan found the sources")
+        for file in files {
+            let outside = Self.imports(of: try String(contentsOf: file, encoding: .utf8))
+                .subtracting(["CoreMedia", "Darwin", "Foundation"])
+            #expect(outside.isEmpty, "\(file.lastPathComponent) imports \(outside.sorted())")
         }
     }
 

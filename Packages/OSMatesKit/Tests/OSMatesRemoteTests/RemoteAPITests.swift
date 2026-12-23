@@ -102,6 +102,8 @@ import Testing
                 } else if device != nil, rule.risk == .confirm || operation.method != .get, !rule.allows(.anyone) {
                     // osmatesd says no before anything of it runs.
                     #expect(status == 409 && code == "turnedOff" || code == "badToken", "\(name)")
+                } else if operation.id == "openSocket" {
+                    #expect(status == 404 && code == "noSuchTicket", "\(name)")
                 } else {
                     // One whose empty body can't be read gets no further.
                     #expect(

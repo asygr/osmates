@@ -24,8 +24,10 @@ date: 2026-12-22
    codes and who may call what. [The remote protocol](../remote-protocol.md) has what it can't say: ports, keys,
    pairing, sockets, confirmations, limits and what may change.
 2. **One package.** `Packages/OSMatesRemoteAPI` builds for macOS 26.4, iOS 26 and watchOS 26 and depends on no other
-   local package. `OSMatesRemoteAPI` has the generated code, `OSMatesRemoteProtocol` what both sides work out alike, and
-   `OSMatesFakeMac` a Mac in one process for tests and the app's demo, which no program of the Mac may link.
+   local package. `OSMatesRemoteAPI` has the generated code, `OSMatesRemoteProtocol` what both sides work out alike,
+   `OSMatesScreenWire` the messages of the screen's socket
+   ([ADR-0265](0265-the-screens-messages-are-a-format-of-our-own.md)), and `OSMatesFakeMac` a Mac in one process for
+   tests and the app's demo, which no program of the Mac may link.
 3. **The generated code is in the repository.** Apple's swift-openapi-generator writes it through `make remote-api`, and
    `make test-remote-api` fails when it isn't what the document gives. The generator's own build plugin fails when Xcode
    builds an iPhone app together with its Watch app.

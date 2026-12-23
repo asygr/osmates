@@ -2,19 +2,19 @@ import Foundation
 import OSMatesApplication
 import OSMatesDomain
 
-// One machine's views and the canvas they share: each view's ViewStream, ticked every 500 ms, told of every change to
+// One machine's views and the canvas they share: each view's CanvasViewer, ticked every 500 ms, told of every change to
 // the canvas, every hold and every resume (ADR-0174 points 8 and 9). Two views share the canvas, so the slower one
 // encodes what the canvas holds when it has a reservation free.
 actor ViewHub {
     static let tick = Duration.milliseconds(500)
 
     private struct Attached {
-        let stream: ViewStream
+        let viewer: any CanvasViewer
         let ticking: Task<Void, Never>
     }
 
     let canvas: ViewCanvasBuffer
-    let interval: Duration
+    private let interval: Duration
     private let encoder: ViewStream.MakeEncoder
     // A reservation came free in a view, which may let the source give the guest a credit.
     private let freed: @Sendable () -> Void
@@ -37,26 +37,36 @@ actor ViewHub {
 
     func attach(_ view: UUID, write: @escaping @Sendable (ViewMessage) -> Void) async -> ViewStream {
         let stream = ViewStream(canvas: canvas, interval: interval, encoder: encoder, write: write, freed: freed)
+        await attach(view, stream)
+        return stream
+    }
+
+    func attach(
+        _ view: UUID, _ make: @Sendable (any ViewCanvas, @escaping @Sendable () -> Void) -> any CanvasViewer
+    ) async {
+        await attach(view, make(canvas, freed))
+    }
+
+    private func attach(_ view: UUID, _ viewer: any CanvasViewer) async {
         let ticking = Task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: Self.tick)
-                await stream.tick()
+                await viewer.tick()
             }
         }
-        views[view] = Attached(stream: stream, ticking: ticking)
+        views[view] = Attached(viewer: viewer, ticking: ticking)
         if let held {
-            await stream.held(held)
+            await viewer.held(held)
         } else if var change {
             change.startsAnew = true
-            await stream.canvasChanged(change)
+            await viewer.canvasChanged(change)
         }
-        return stream
     }
 
     func detach(_ view: UUID) async {
         guard let attached = views.removeValue(forKey: view) else { return }
         attached.ticking.cancel()
-        await attached.stream.end()
+        await attached.viewer.end()
     }
 
     func changed(_ change: CanvasChange) async {
@@ -65,9 +75,9 @@ actor ViewHub {
         held = nil
         for attached in views.values {
             if resumes {
-                await attached.stream.resumed()
+                await attached.viewer.resumed()
             }
-            await attached.stream.canvasChanged(change)
+            await attached.viewer.canvasChanged(change)
         }
     }
 
@@ -75,7 +85,16 @@ actor ViewHub {
         guard held != reason else { return }
         held = reason
         for attached in views.values {
-            await attached.stream.held(reason)
+            await attached.viewer.held(reason)
+        }
+    }
+
+    // The fastest viewer's, or the source's own.
+    var fastest: Duration {
+        get async {
+            var least = interval
+            for attached in views.values { least = min(least, await attached.viewer.interval) }
+            return least
         }
     }
 
@@ -83,7 +102,7 @@ actor ViewHub {
     func freeReservations() async -> Int {
         var most = 0
         for attached in views.values {
-            most = max(most, ViewLedger.maximumInFlight - (await attached.stream.inFlight))
+            most = max(most, ViewLedger.maximumInFlight - (await attached.viewer.inFlight))
         }
         return most
     }

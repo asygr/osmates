@@ -98,6 +98,8 @@ public enum DeviceCall: Codable, Hashable, Sendable {
     case device(RemoteDeviceID)
     // By the ID its request's admission gave.
     case change(DeviceChange, run: UUID)
+    // Whose screen it is, asked by osmatesd itself before it opens the machine's.
+    case screen(machine: String, run: UUID)
     case mac
 }
 
@@ -146,6 +148,7 @@ public enum DeviceReply: Codable, Hashable, Sendable {
     case pairing(DevicePairing, DevicePaired?)
     case device(DeviceListing)
     case mac(MacDescription)
+    case viewer(DeviceReference)
     case refused(DeviceRefusalReason)
 }
 

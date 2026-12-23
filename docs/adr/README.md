@@ -274,3 +274,4 @@ and 0137 to 0140 were never used.
 | 0264 | [The iPhone and iPad app is a target of this project, over a package a Watch app can share](0264-iphone-and-ipad-app-in-this-repository.md) | proposed |
 | 0265 | [A machine's screen, sound and input go over one WebSocket in a small format of our own, in a module without dependencies](0265-the-screens-messages-are-a-format-of-our-own.md) | proposed |
 | 0266 | [`osmatesd` decides on every request of the remote API, and the helper carries it](0266-osmatesd-decides-for-the-remote-api.md) | proposed |
+| 0267 | [The worker speaks the screen's messages, and the remote helper carries them and tells when each came](0267-the-macs-end-of-a-machines-screen.md) | proposed |

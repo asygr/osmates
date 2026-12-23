@@ -4,7 +4,7 @@ import OSMatesApplication
 import OSMatesDomain
 
 // An engine machine's picture for its views: the framebuffer it draws itself, on each new frame id (ADR-0174 point 3).
-public actor EngineViewSource: ViewSource {
+public actor EngineViewSource: ViewSource, CanvasSource {
     public typealias Frames = @Sendable (_ after: FrameID?) async -> (image: CGImage, frame: FrameID)?
     public typealias Display = @Sendable () async -> DisplayState?
 
@@ -30,10 +30,25 @@ public actor EngineViewSource: ViewSource {
     public func open(_ view: UUID, write: @escaping @Sendable (ViewMessage) -> Void) async throws -> any ViewPicture {
         let hub = madeHub()
         let stream = await hub.attach(view, write: write)
-        if looking == nil {
-            looking = Task { [weak self] in await self?.look() }
-        }
+        startLooking()
         return HubPicture(view: view, hub: hub, stream: stream) { [weak self] in await self?.viewEnded() }
+    }
+
+    public func attach(
+        _ view: UUID, _ make: @Sendable (any ViewCanvas, @escaping @Sendable () -> Void) -> any CanvasViewer
+    ) async -> @Sendable () async -> Void {
+        let hub = madeHub()
+        await hub.attach(view, make)
+        startLooking()
+        return { [weak self] in
+            await hub.detach(view)
+            await self?.viewEnded()
+        }
+    }
+
+    private func startLooking() {
+        guard looking == nil else { return }
+        looking = Task { [weak self] in await self?.look() }
     }
 
     private func madeHub() -> ViewHub {
@@ -49,7 +64,7 @@ public actor EngineViewSource: ViewSource {
         looking = nil
     }
 
-    // A look each interval; a frame only when the display's frame changed, a key frame at a new epoch.
+    // A look in the fastest viewer's interval; a frame only when the display's frame changed, a key frame at a new epoch.
     private func look() async {
         while !Task.isCancelled {
             let started = ContinuousClock.now
@@ -64,7 +79,8 @@ public actor EngineViewSource: ViewSource {
                             epoch: next.frame.epoch, display: whole, mode: size, size: size, startsAnew: startsAnew))
                 }
             }
-            try? await Task.sleep(until: started + interval)
+            let interval = await hub?.fastest ?? interval
+            try? await Task.sleep(until: started + interval, tolerance: .milliseconds(1))
         }
     }
 }

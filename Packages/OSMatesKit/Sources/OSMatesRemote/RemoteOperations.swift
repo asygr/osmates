@@ -3,10 +3,12 @@ import OSMatesApplication
 import OSMatesDomain
 import OSMatesRemoteAPI
 import OSMatesRemoteProtocol
+import OSMatesScreenWire
 
 // The operations this Mac has. Another one answers `noSuchOperation`.
 struct RemoteOperations: UnimplementedOperations {
     let service: any DeviceCallService
+    var sockets: RemoteSockets?
 
     func getHello(_ input: Operations.GetHello.Input) async throws -> Operations.GetHello.Output {
         .ok(.init(body: .json(.init(apiVersions: [1], isPaired: RemoteCaller.current?.device != nil))))
@@ -112,6 +114,47 @@ struct RemoteOperations: UnimplementedOperations {
     private func caller() throws -> RemoteDeviceID {
         guard let device = RemoteCaller.current?.device else { throw ProblemError(.notPaired) }
         return device.id
+    }
+
+    // MARK: - A machine's screen
+
+    func openView(_ input: Operations.OpenView.Input) async throws -> Operations.OpenView.Output {
+        guard let sockets else {
+            throw ProblemError(503, .serviceUnavailable, "This Mac serves no screens.", fields: [(.retryAfter, "5")])
+        }
+        guard let run = RemoteCaller.run else { throw ProblemError(.notAdmitted) }
+        let device = try caller()
+        let ticket: RemoteSockets.Ticket
+        do {
+            ticket = try await sockets.ticket(for: input.path.machineId, as: device, run: run)
+        } catch let error as ServiceError {
+            throw Self.problem(of: error) ?? error
+        }
+        return .created(
+            .init(
+                body: .json(
+                    .init(path: ticket.path, _protocol: ScreenWire.subprotocol, expiresAt: ticket.expiresAt))))
+    }
+
+    // Reached only without an upgrade the connection took: a ticket stays good for one.
+    func openSocket(_ input: Operations.OpenSocket.Input) async throws -> Operations.OpenSocket.Output {
+        guard sockets?.holds(input.path.ticketId, for: RemoteCaller.current?.device?.id) ?? false else {
+            throw ProblemError(404, .noSuchTicket, "The ticket was used, ran out or belongs to somebody else.")
+        }
+        return .upgradeRequired(.init())
+    }
+
+    private static func problem(of error: ServiceError) -> ProblemError? {
+        switch error {
+        case .noSuchMachine: ProblemError(404, .noSuchMachine, "This Mac has no such machine.")
+        case .remoteViewUnavailable(_, .notRunning):
+            ProblemError(409, .machineNotRunning, "The machine isn't running.")
+        case .remoteViewUnavailable(_, .noDisplay): ProblemError(409, .noDisplay, "The machine has no display.")
+        case .remoteViewUnavailable(_, .tooManyViews):
+            ProblemError(409, .tooManyViews, "Other viewers have every place at the machine's screen.")
+        case .deviceNotAllowed: ProblemError(.notAdmitted)
+        default: nil
+        }
     }
 
     // MARK: -

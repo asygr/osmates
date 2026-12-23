@@ -5,10 +5,11 @@ How an iPhone, an iPad, an Apple Watch, another Mac or a signed-in browser talks
 
 No released OSMates speaks it yet. Remote access works today as
 [Architecture](architecture.md#osmates-remoted-remotes-helper) describes. The package `Packages/OSMatesRemoteAPI` has
-the document, the code both sides share and a fake Mac for tests. The Mac's server is in `OSMatesRemote`, for Debug
-builds. It has `/hello`, pairing, the devices and `/v1/mac` so far; an operation it lacks answers 404
-`noSuchOperation`. The iPhone and iPad app ([ADR-0264](adr/0264-iphone-and-ipad-app-in-this-repository.md)) pairs with
-it over TLS in `MobileAppPairingTests`.
+the document, the code both sides share, the screen's messages and a fake Mac for tests. The Mac's server is in
+`OSMatesRemote`, for Debug builds. It has `/hello`, pairing, the devices, `/v1/mac` and a machine's screen so far, which
+is `openView`, `openSocket` and the WebSocket of section 5.1. An operation it lacks answers 404 `noSuchOperation`. The
+iPhone and iPad app ([ADR-0264](adr/0264-iphone-and-ipad-app-in-this-repository.md)) pairs with it over TLS in
+`MobileAppPairingTests`.
 
 [`openapi.yaml`](../Packages/OSMatesRemoteAPI/openapi.yaml) is the only source for operations, fields, codes and who may
 call what. This page has what it can't say. Where the two disagree, the document wins.
@@ -273,7 +274,7 @@ A refused upgrade reaches URLSession as `-1005` without a status. That is why th
 | Rule for both | |
 |---|---|
 | Messages | Binary only. No `permessage-deflate`. |
-| Largest message | 8 MiB to the client, which sets `maximumMessageSize` to it. 512 KiB to the Mac |
+| Largest message | 8 MiB to the client, which sets `maximumMessageSize` to it. 512 KiB to the Mac, which reads a message in pieces and closes with 4002 once it is too long |
 | Liveness | Each side pings every 10 s, the Mac every 0.5 s while it sends pictures. 30 s without anything closes. The client keeps a `receive()` waiting, or it gets no pong |
 | Before the Mac stops | The event `stopping`, then the close |
 
@@ -289,8 +290,65 @@ A refused upgrade reaches URLSession as `-1005` without a status. That is why th
 
 ### 5.1 The screen, `v1.screen.osmates.com`
 
-The format of the picture messages comes with the code that sends them. What is settled is the reasons for no picture,
-the first byte of a Status message, and what happens to input.
+One socket carries one viewer's screens, sound and input for one machine
+([ADR-0265](adr/0265-the-screens-messages-are-a-format-of-our-own.md)). `openView` has answered every reason not to open
+it.
+
+| What | Where in `Packages/OSMatesRemoteAPI` |
+|---|---|
+| The messages, the limits and `InputClock` in Swift | `Sources/OSMatesScreenWire`, which depends on no other module |
+| The messages and the limits for a browser | `Browser/screen-wire.js` |
+| Bytes of every message, of messages to refuse, and every number below | `Vectors/screen.txt`, which the tests of both read |
+
+#### Format
+
+- One WebSocket message is one message here. The first byte is its type, the rest its fields. WebSocket gives the
+  length, so there is none here.
+- Numbers are big-endian, `i` is two's complement, text is UTF-8 without a zero at the end.
+- 01 to 3F go from the Mac to the viewer, 41 to 7F from the viewer to the Mac.
+- A reader skips a type it doesn't know and ignores bytes after a message's last field. Unused bits are written 0 and
+  ignored. So version 1 may gain types, and fields at the end of a message that doesn't end in data. Any other change is
+  `v2`, which the Mac offers next to `v1`.
+- A message that ends early or breaks a limit closes with 4002. A writer refuses to make one: names, pictures and text
+  of a guest pass through it.
+
+#### From the Mac
+
+| Type | Name | Fields |
+|---|---|---|
+| 01 | Displays | u8 count, at most 16, then for each: u8 id, u8 flags (1 primary), u16 width, u16 height, i32 x, i32 y, in the machine's pixels |
+| 02 | Video configuration | u8 display, u8 configuration, u16 width, u16 height, u8 length and codec name, rest: decoder record, at most 64 KiB |
+| 03 | Video frame | u8 display, u8 configuration, u8 flags (1 key), u32 sequence, u64 capture time in µs, rest: NAL units |
+| 04 | Pointer image | u8 slot, 1 to 32, u16 hot x, u16 hot y, rest: PNG, at most 256 KiB |
+| 05 | Pointer | u8 display, u8 slot, u16 x, u16 y. Slot 0: hidden. Slot 255: the picture has it drawn in |
+| 06 | Sound | u64 capture time in µs, rest: one Opus packet, at most 1275 bytes |
+| 07 | Input done | u32 the last input the machine is done with |
+| 08 | Clipboard changed | u32 serial, u32 size in bytes |
+| 09 | Clipboard | u32 serial, rest: text, at most 256 KiB |
+| 0A | Status | u8 picture, u8 flags (1 takes input) |
+| 0B | Mark | u32 number, from 1 |
+
+- Displays comes first, and again when a display comes, goes or changes size. No id is in it twice, and no side is 0.
+- A configuration comes before the first frame that names it, and that frame is a key frame. A new size, codec or
+  encoder is a new configuration. Its number wraps.
+- The codec name is RFC 6381's, such as `avc1.640033` or `hvc1.1.6.L153.B0`, and the record is `avcC` or `hvcC` of
+  ISO/IEC 14496-15. Each NAL unit is behind its length, as the record says. So WebCodecs and VideoToolbox take and give
+  both as they are.
+- Sequence counts one display's frames from 1. Every frame has to be decoded, because the next one builds on it. The Mac
+  leaves pictures out before it encodes them, never after.
+- Pointer and Pointer image come only where the Mac has the guest's pointer. A viewer that got no Pointer draws one of
+  its own where it points.
+- Capture time and sound time are one clock, which starts when the socket opens.
+- Sound is Opus (RFC 6716), 48 kHz stereo in packets of 20 ms. Silence isn't sent, so a gap in the times is one. The
+  times never go back.
+- Input done comes before the first frame captured after that input, so a viewer can time an input to its picture.
+- A clipboard's text is never sent unasked. Text above 256 KiB goes through the clipboard operations. The machine's
+  clipboard setting and its direction hold on both ways.
+- Pixels are sRGB with BT.709 primaries and matrix, 4:2:0, video range. VideoToolbox writes BT.709 as the transfer
+  function into the stream even when told sRGB, so an Apple viewer sets
+  `kCMFormatDescriptionExtension_TransferFunction` to sRGB itself. Chrome and WebKit show the pixels unchanged.
+
+Status says why there is no picture.
 
 | Byte | No picture because | Byte | No picture because |
 |---|---|---|---|
@@ -307,51 +365,114 @@ the first byte of a Status message, and what happens to input.
 An unknown byte shows "No picture right now". The socket stays open through all of them, so the picture comes without
 another request.
 
+#### From the viewer
+
+| Type | Name | Fields |
+|---|---|---|
+| 41 | View | u8 codecs (1 H.264, 2 HEVC), u8 most frames a second, from 1, u8 flags (1 sound), u8 count, at most 16, then for each display: u8 id, u16 width, u16 height |
+| 42 | Frame done | u8 display, u32 sequence, u8 flags (1 shown), u32 µs from its arrival to this answer |
+| 43 | Key frame | u8 display |
+| 44 | Key | u32 time, u16 usage, u8 flags (1 down) |
+| 45 | Pointer | u32 time, u8 display, u8 buttons, u16 x, u16 y |
+| 46 | Pointer moved by | u32 time, u8 buttons, i16 dx, i16 dy |
+| 47 | Scroll | u32 time, i16 dx, i16 dy |
+| 48 | Text | u32 time, rest: text, 1 to 1024 bytes, no control characters |
+| 49 | Set clipboard | rest: text, at most 256 KiB |
+| 4A | Get clipboard | u32 serial |
+| 4B | Mark seen | u32 number, u32 time |
+
+- View is the viewer's first message and says everything it wants. It comes again on rotation, on another display, and
+  without a display when the app leaves the screen. That pauses the picture and the sound.
+- Width and height are the most pixels the viewer shows. The Mac fits the display into them and never enlarges it. No id
+  is in it twice, and no side is 0.
+- The Mac takes a codec the View names, H.264 before HEVC. Without one it can encode, Status says 68.
+- Every frame gets one Frame done, in order, "shown" only when the viewer showed it. The Mac works out from these and
+  its pings how much the path takes, and decides alone what it sends.
+- Key frame asks for one after a picture that couldn't be decoded. The Mac makes at most four a second.
+
+#### Input
+
+Input is 44 to 48. The first is number 1 and both sides count, so no number is sent.
+
+- Time is the event's own, in ms on the viewer's clock from any start. That clock goes on while the device sleeps.
+- A key is a usage of the HID Usage Tables' Keyboard/Keypad page. One outside 04 to E7 is left out, and so is a key that
+  goes up without having gone down.
+- Buttons are bits in the order of the HID Button page: left, right, middle, back, forward.
+- A place is `(2 * pixel + 1) * 32768 / side`, rounded down, a fraction of the display's side. The Mac takes
+  `place * side / 65536`. Every pixel up to 8192 comes back exactly.
+- Pointer is a state, not an event: a press is the same place with another button bit.
+- Scroll happens at the pointer. 120 is one notch, positive is down and right.
+- Text is what an input method has finished. Return, Tab and Delete are keys. An input method that replaces its last
+  letters sends Delete keys, then Text. A paste is Set clipboard.
 - Input counts only while Status says "takes input" and the last View names a display. While an agent uses the machine
   it doesn't, until `takeControl`. The Mac drops input before that and doesn't pause the agent.
 - When either ends, the Mac lets every key and button go and drops what still waits. Input made before the Status that
   says "takes input" was sent is dropped too, by its age below: it was meant for what was on the screen before.
+- However the socket ends, the Mac lets every key and button go, and nothing that came before the end reaches the
+  machine after it, also when the machine's process was hung and goes on later.
 - Dropped input is still counted as done. A button pressed in it stays out until the viewer lets it go.
-- Text above 256 KiB goes through the clipboard operations. The machine's clipboard setting and its direction hold on
-  both ways.
 
 #### Input that comes late
 
 Somebody on the way can hold the encrypted stream and let it go later. A click or a typed command must not land on a
 screen that has changed meanwhile, so the Mac works out each input's age from marks of its own.
 
-| Type | Name | From | Fields |
-|---|---|---|---|
-| 0B | Mark | Mac | u32 number, from 1 |
-| 4B | Mark seen | viewer | u32 number, u32 time in ms on the clock of the inputs |
-
-1. The Mac sends a Mark after Displays, and then every 10 s. The viewer answers each at once.
+1. The Mac sends a Mark after Displays, and then every 10 s. The viewer answers each at once with Mark seen and the time
+   it has then, where it reads the socket and not where the app draws: a slow app would make its own input look old.
 2. The answer can't have been made before the Mark was sent. So `sent - time` is never more than the true distance
    between the clocks, and the largest of the last 6 answers is the closest. Older ones don't count: with 50 millionths
    between two clocks, an answer from ten hours ago would make input look 1.8 s too young. An input's age is
    `now - (distance + its time)`, too high by one trip through the network at most, and too low by 3 ms at most at that
    drift.
 3. Marks are answered in order, each once. Input before the first Mark seen, or an answer to any other Mark, closes with
-   4002.
+   4002. So a viewer takes no input from the person before it has answered the first Mark.
 
 `InputClock` does it for the Mac.
 
-| Limit | Over it |
+| Older than 3 s when it arrives | |
 |---|---|
-| 3 s of age when it arrives: Key, Text, Scroll, Pointer moved by, a Pointer with another button bit | 4005, and nothing after it lands |
-| 3 s of age: a Pointer that only moves | left out, counted as done |
-| 10 s from its time until the machine takes it, for all of them | 4005 |
-| 128 inputs or 16 KiB waiting for the machine, moves merged | 4002 |
+| Key, Text, Scroll, Pointer moved by, a Pointer with another button bit | 4005, and nothing after it lands |
+| A Pointer that only moves | left out, counted as done |
+
+- "Another button bit" compares with the last Pointer or Pointer moved by that arrived in time.
+- A late press ends the view instead of being skipped. A command with one letter missing is worse than one that stops.
+- The viewer compares its count with the last Input done. If the socket ends with inputs in between, it says that the
+  last input didn't arrive.
+
+#### Input that waits
+
+| Limit of the Mac | Over it |
+|---|---|
+| 10 s from an input's time until the machine takes it, for every kind | 4005 |
+| 128 inputs, or 16 KiB of their messages, waiting for the machine | 4002 |
 | 64 KiB of input the machine's process hasn't read | 4002 |
 
+- The Mac hands the machine one input at a time, with the time after which the machine must not take it.
 - The viewer keeps clear of these limits: at most 64 inputs and 8 KiB of their messages are on the way without Input
-  done. The rest waits with the viewer in its order and keeps the event's own time.
-- A late press ends the view instead of being skipped. A command with one letter missing is worse than one that stops,
-  and the viewer has to say that the last input didn't arrive.
-- When a display changes its size, presses and scrolls on it are left out until the viewer answers a frame of the new
-  configuration with Frame done. What lets a key or a button go always passes.
-- However the socket ends, the Mac lets every key and button go, and nothing that came before the end reaches the
-  machine after it.
+  done. The rest waits with the viewer in its order and keeps the event's own time, so it can still be too old when it
+  arrives. What still waits there when the socket ends didn't arrive.
+- On both sides two waiting moves in a row become one: the later place of a Pointer, the sum of a Pointer moved by,
+  which keeps the older one's time. An input that changes a button is no move and keeps its place in the line, or a
+  press would land where the pointer went after it.
+
+#### A press aimed at an older size
+
+When a display changes its size, what the viewer shows and what the machine has aren't the same picture for a while. An
+input belongs to the size the viewer had last shown when the input arrived: that of the newest frame of the display it
+answered with Frame done and "shown".
+
+| While that isn't the display's size now | |
+|---|---|
+| A button that goes down, by Pointer or Pointer moved by | the button is left out, the move counts |
+| Scroll | left out |
+| A button or a key that goes up | passes |
+| Key down, Text | pass: they go to the window with the focus, not to a place |
+
+- This is decided when the machine takes the input, so a press that was waiting while the size changed is left out too.
+  All of it counts as done.
+- A button that was left out stays out until the viewer lets it go. Otherwise the next move would press it.
+- Scroll and Pointer moved by belong to the display of the last Pointer, or to the primary one before any.
+- On a display that has gone, a Pointer only changes the buttons.
 
 ### 5.2 The terminal, `v1.ssh.osmates.com`
 

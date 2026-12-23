@@ -30,6 +30,7 @@ extension DeviceAccess {
             if desk.cancel(id, by: key) { changed() }
         case .device(let id): return .device(try listing(id))
         case .change(let change, let run): return try self.change(change, run: run)
+        case .screen(let machine, let run): return .viewer(try viewer(of: machine, run: run))
         case .mac: return .mac(try await description())
         }
         return .done
@@ -126,10 +127,10 @@ extension DeviceAccess {
     // MARK: - Devices
 
     private func change(_ change: DeviceChange, run id: UUID) throws -> DeviceReply {
-        guard let run = running[id], run.operation == change.operation, !run.hasChanged,
+        guard let run = running[id], run.operation == change.operation, !run.isSpent,
             run.isConfirmed || !change.needsConfirmation
         else { throw DeviceRefusalReason.notAdmitted }
-        running[id]?.hasChanged = true
+        running[id]?.isSpent = true
         let device = run.device.id
         _ = try listing(device)
         switch change {
@@ -167,6 +168,16 @@ extension DeviceAccess {
         try changeBook { $0.add(watch) }
         changed()
         return DeviceListing(device: watch)
+    }
+
+    // MARK: - A machine's screen
+
+    private func viewer(of machine: String, run id: UUID) throws -> DeviceReference {
+        guard let run = running[id], run.operation == "openView", run.machine == machine, !run.isSpent,
+            isPaired(run.device.id)
+        else { throw DeviceRefusalReason.notAdmitted }
+        running[id]?.isSpent = true
+        return run.device
     }
 
     // MARK: - The Mac

@@ -759,6 +759,7 @@ import Testing
             .cloudClient("x"), .requestCloudConsent(DaemonRequestAuditTests.cloudConsent),
             .cloudToken(CloudTokenRequest(clientID: "c", grant: .refresh(token: "osr_x", scope: nil))),
             .checkCloudToken(RemoteTokenDigest(of: "osa_x")), .deviceCall(.mac),
+            .openDeviceScreen(machine: "dev", run: UUID()),
         ]
         for request in helpers {
             #expect(request.allowedCallers == [.remote], "\(request)")

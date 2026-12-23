@@ -170,8 +170,8 @@ public final class XPCWorkerCoordinator: WorkerCoordinator, ForeignWorkerLink, L
                     // XPC holds a duplicate; this end closes with the handle.
                     return (.guestStream, XPCObject(try MessageEnvelope.attachment(for: socket)))
                 }
-                if case .openView(let view, let viewer) = request {
-                    let socket = try await control.openView(view, viewer: viewer)
+                if case .openView(let view, let viewer, let kind) = request {
+                    let socket = try await control.openView(view, viewer: viewer, as: kind)
                     return (.view, XPCObject(try MessageEnvelope.attachment(for: socket)))
                 }
                 if case .seamlessEndpoint(let app, let opened) = request {

@@ -4,8 +4,8 @@ import VideoToolbox
 
 // A view's colour from the canvas to the decoder: BT.709's primaries and matrix with sRGB's curve, which every guest
 // draws in. No step may name another curve, or the pixels change on the way (ADR-0174).
-enum ViewColor {
-    static func tag(_ buffer: CVPixelBuffer) {
+public enum ViewColor {
+    public static func tag(_ buffer: CVPixelBuffer) {
         CVBufferSetAttachment(
             buffer, kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_709_2, .shouldPropagate)
         CVBufferSetAttachment(
@@ -14,7 +14,7 @@ enum ViewColor {
             buffer, kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_709_2, .shouldPropagate)
     }
 
-    static var encoderProperties: [CFString: Any] {
+    public static var encoderProperties: [CFString: Any] {
         [
             kVTCompressionPropertyKey_ColorPrimaries: kCVImageBufferColorPrimaries_ITU_R_709_2,
             kVTCompressionPropertyKey_TransferFunction: kCVImageBufferTransferFunction_sRGB,

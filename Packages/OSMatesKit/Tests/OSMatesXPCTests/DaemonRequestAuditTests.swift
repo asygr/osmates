@@ -141,7 +141,8 @@ import Testing
             CloudTokenRequest(clientID: "c", secret: "oss_x", grant: .refresh(token: "osr_secret", scope: nil))),
         .checkCloudToken(RemoteTokenDigest(of: "osa_x")), .cloudGrants, .revokeCloudGrant(cloudGrant),
         .cloudConsents(after: nil, wait: .zero), .answerCloudConsent(CloudConsentID(), allow: true),
-        .deviceCall(.mac), .pairedDevices(after: nil, wait: .zero), .openDeviceWindow(.scan), .closeDeviceWindow,
+        .deviceCall(.mac), .openDeviceScreen(machine: "dev", run: UUID()), .pairedDevices(after: nil, wait: .zero),
+        .openDeviceWindow(.scan), .closeDeviceWindow,
         .answerDevicePairing(UUID(), allow: true), .removePairedDevice(RemoteDeviceID()),
         .account, .beginBrowserSignIn, .finishBrowserSignIn(flow: flow, callback: callback), .beginDeviceCode,
         .deviceCodeOutcome(flow: flow, wait: .seconds(25)), .cancelSignIn(flow: flow),
@@ -250,7 +251,7 @@ import Testing
             .recordFunnel, .registerCloudClient, .cloudClient, .cloudToken, .checkCloudToken, .cloudGrants,
             .cloudConsents, .imageRepositories, .organizationImages, .account, .beginBrowserSignIn,
             .deviceCodeOutcome, .cancelSignIn, .accountMacs, .refreshAccount, .teamReport, .dismissRecoveryKeyOffer,
-            .deviceCall, .pairedDevices:
+            .deviceCall, .openDeviceScreen, .pairedDevices:
             .none
         }
     }
@@ -261,7 +262,7 @@ import Testing
 
     @Test func coversEveryRequest() {
         let names = Set(Self.samples.map { Mirror(reflecting: $0).children.first?.label ?? "\($0)" })
-        #expect(names.count == Self.samples.count && Self.samples.count == 187, "every request but guest, once")
+        #expect(names.count == Self.samples.count && Self.samples.count == 188, "every request but guest, once")
         #expect(Set(Self.guests.map(AuditDetail.guestOp)).count == 19)
     }
 

@@ -61,6 +61,11 @@ each in `swift test` runs of its own:
    - `HostFilesFromGuestTests.marksFiveThousandFiles`, which copies 5,000 files from a guest's archive and prints how
      long marking them took, the figure ADR-0129 records. It adds 5,000 rows to your quarantine database. The unit run
      marks a tree of 50 files instead.
+
+   `ScreenTimingTests` runs only by hand, on a Mac that does nothing else, since it needs the hardware encoder and
+   times each picture: `OSMATES_SCREEN_TIMING=1 swift test --package-path Packages/OSMatesKit --skip-build --filter
+   ScreenTimingTests`. It sends made pictures through the worker's encoder, TLS and slowed links to a decoder, prints a
+   line a trial, and fails past the limits it holds.
 4. `make test-fuzz-corpus`: the fuzz targets' committed corpus and seeded mutations ([Swift targets](#swift-targets)).
 5. `make test-roaming-model`: `RoamingModelTests` over the seeds of `ROAMING_SEEDS` (`1-200`), one at a time, instead of
    the ones `make test-swift` runs (`OSMATES_ROAMING_SEEDS` sets them). Each seed is a random run of three Macs over two
@@ -99,7 +104,9 @@ without a Metal device.
    gives.
 2. The tests of `Packages/OSMatesRemoteAPI/Tools`, which break each rule once, and of `Packages/OSMatesRemoteAPI`, whose
    client talks to the fake Mac in one process.
-3. `scripts/test/test-check-breaking.py`: `scripts/check/check-breaking.sh` passes harmless changes to the document and
+3. `scripts/test/test-screen-wire.sh`: the browser's reader and writer of the screen's messages against
+   `Vectors/screen.txt`, which the Swift tests read too. Skipped without Node, which fails in CI.
+4. `scripts/test/test-check-breaking.py`: `scripts/check/check-breaking.sh` passes harmless changes to the document and
    refuses breaking ones. It fetches oasdiff at the version and digest of `scripts/check/fetch-oasdiff.sh`.
 
 `make test-mobile-app` runs the client against the fake Mac behind a real TLS listener on this Mac's loopback, with keys

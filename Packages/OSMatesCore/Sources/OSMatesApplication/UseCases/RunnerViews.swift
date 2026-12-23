@@ -20,19 +20,22 @@ extension VirtualMachineRunner {
 
     // osmatesd checked the device and counted the views; the worker checks the machine again, since it may have
     // stopped meanwhile. The socket's other end goes back to osmatesd, which hands it to the helper.
-    public func openView(_ view: UUID, viewer: String) async throws -> FileHandle {
+    public func openView(
+        _ view: UUID, viewer: String, as kind: RemoteViewKind = .view
+    ) async throws -> FileHandle {
         let name = machineName
-        guard let viewChannels else {
-            throw ServiceError.controlFailed("This worker makes no sockets for views.")
-        }
         guard let machine, await machine.isRunning, state == .running || state == .paused else {
             throw ServiceError.remoteViewUnavailable(machine: name, reason: .notRunning)
         }
         guard assignment?.spec.display != nil else {
             throw ServiceError.remoteViewUnavailable(machine: name, reason: .noDisplay)
         }
-        guard views[view] == nil, views.count < Self.maximumViews else {
+        guard views[view] == nil, screens[view] == nil, viewCount < Self.maximumViews else {
             throw ServiceError.remoteViewUnavailable(machine: name, reason: .tooManyViews)
+        }
+        if kind == .screen { return try await openScreen(view, viewer: viewer, of: machine) }
+        guard let viewChannels else {
+            throw ServiceError.controlFailed("This worker makes no sockets for views.")
         }
         let source = try await machine.viewSource()
         let pair: (local: any ViewChannel, remote: FileHandle)
@@ -41,7 +44,9 @@ extension VirtualMachineRunner {
         } catch {
             throw ServiceError.controlFailed("A socket pair could not be made: \(error)")
         }
-        let session = RemoteViewSession(id: view, gate: ViewInputGate(), channel: pair.local)
+        let session = RemoteViewSession(
+            id: view, gate: ViewInputGate(hasLeft: { [channel = pair.local] in channel.isClosed }),
+            channel: pair.local)
         session.mark()
         session.send(.lease(control.map { ControlSummary($0.lease) }))
         if let pointer = viewsAgentPointer {
@@ -57,7 +62,7 @@ extension VirtualMachineRunner {
         session.attach(picture)
         views[view] = RunnerView(session: session, viewer: viewer)
         publishViewers()
-        log("A view from \(viewer) opened (\(views.count) of \(Self.maximumViews))")
+        log("A view from \(viewer) opened (\(viewCount) of \(Self.maximumViews))")
         Task { await session.markEvery() }
         Task { [weak self] in
             let end = await session.read { [weak self] received in await self?.receiveViewInput(view, received) }
@@ -81,7 +86,7 @@ extension VirtualMachineRunner {
         Task {
             await ended.session.finish(end)
             try? await coordinator.remoteViewEnded(view, end, worker: worker, for: id)
-            await self.letGoOfView(ended)
+            await self.letGoOfView(ended.caller, at: ended.lastPoint)
         }
     }
 
@@ -90,6 +95,7 @@ extension VirtualMachineRunner {
         for view in Array(views.keys) {
             await endView(view, end)
         }
+        await endScreens(end)
     }
 
     // The lease each view shows, as the window does (ADR-0085).
@@ -101,6 +107,7 @@ extension VirtualMachineRunner {
         if control.map({ $0.isPaused }) ?? true {
             sendAgentPointerToViews(nil)
         }
+        showChangeInScreens()
     }
 
     // From the cue the window's pointer takes, so a view's pointer is the window's (ADR-0085, ADR-0174).
@@ -119,19 +126,22 @@ extension VirtualMachineRunner {
         }
     }
 
-    public var viewCount: Int { views.count }
+    public var viewCount: Int { views.count + screens.count }
 
-    private func publishViewers() {
-        let viewers = views.values.sorted { $0.openedAt < $1.openedAt }.map(\.viewer)
+    func publishViewers() {
+        let open =
+            views.values.map { ($0.openedAt, $0.viewer) }
+            + screens.values.filter(\.isOpen).map { ($0.openedAt, $0.viewer) }
+        let viewers = open.sorted { $0.0 < $1.0 }.map(\.1)
         publish { $0.viewers = viewers }
     }
 
-    private func letGoOfView(_ view: RunnerView) async {
+    func letGoOfView(_ caller: InputCaller, at lastPoint: DisplayPoint?) async {
         await withInputTurn {
-            shortcutKeys[view.caller] = nil
-            let held = heldByCallers.end(view.caller)
+            shortcutKeys[caller] = nil
+            let held = heldByCallers.end(caller)
             guard !held.isEmpty else { return }
-            let place = view.lastPoint ?? pointer ?? DisplayPoint(x: 0, y: 0)
+            let place = lastPoint ?? pointer ?? DisplayPoint(x: 0, y: 0)
             for release in held.releases(at: place) {
                 try? await send([await fitted(release)])
             }

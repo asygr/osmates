@@ -115,7 +115,9 @@ let network = RemoteHelper.Network(
                 do {
                     return ListenerPair(
                         listener,
-                        try await RemoteAPIListener(port: port, identity: identity, state: state, service: daemon))
+                        try await RemoteAPIListener(
+                            port: port, identity: identity, state: state, service: daemon,
+                            screen: { SocketPairs.screen($0) }))
                 } catch {
                     let reason = String(describing: error)
                     logger.error("The remote API can't listen on port \(port): \(reason, privacy: .public)")

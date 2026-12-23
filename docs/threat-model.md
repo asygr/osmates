@@ -738,17 +738,19 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   messages from a Mac in the pairing window, and from a paired Mac its answers to the person's questions, its machine
   window's requests and, for its `osmates mcp --mac`, an opening and MCP lines of up to 16 MiB. On the other side, a paired host's frames reach the
   helper that dialed it ([ADR-0151](adr/0151-mac-pairing-and-remote-machine-control.md)). In a Debug build whose test
-  default names a port, the [remote API](remote-protocol.md)'s HTTP/1.1 requests on it, over the same TLS
-  ([ADR-0263](adr/0263-the-remote-apis-server.md)); no released build listens for them.
+  default names a port, the [remote API](remote-protocol.md)'s HTTP/1.1 requests on it and the WebSocket of a machine's
+  screen, over the same TLS ([ADR-0263](adr/0263-the-remote-apis-server.md),
+  [ADR-0267](adr/0267-the-macs-end-of-a-machines-screen.md)); no released build listens for them.
 - Entry points: `OSMatesRemote/DeviceListener.swift` (Network.framework's TLS, NIOHTTP1's decoder, NIOWebSocket's frame
   decoder and aggregator), `PeerGate.swift` before any of them, `DeviceIdentity.swift` (the verify block,
   swift-certificates' parser for a self-signed check), `DeviceSocket.swift`, `WebSocketFrameCheck.swift`,
   `DeviceHost.swift`, `DeviceClient.swift`, `OSMatesDomain/DeviceMessage.swift`, `DeviceEventRequest.swift`, then
   `OSMatesMCP/DeviceMCPSessions.swift` and `MCPServer` as for stdio. For the remote API `RemoteAPIListener.swift`,
   `RemoteConnections.swift`, `RemoteConnectionHandler.swift` and `RemoteAPI.swift`, with Hummingbird's HTTP/1.1 channel
-  and router and the generated code of `OSMatesRemoteAPI`.
+  and router and the generated code of `OSMatesRemoteAPI`. For a screen `RemoteHTTPChannel.swift`, `RemoteSockets.swift`
+  and `ScreenSocket.swift` with NIOWebSocket, then `OSMatesScreen/ScreenSession.swift`.
 - Process: `osmates-remoted`, then `osmatesd` over its own session for pairings and `asDevice`, and one XPC session per
-  agent session.
+  agent session. A screen's messages are read by the machine's worker alone.
 - A crash costs the paired Macs' connections and the sessions they carry; `osmatesd` keeps those 2 minutes.
 - Code execution runs as the person, outside App Sandbox, with the requests of every paired Mac's sessions and the
   keychain items the helper owns, its device key among them.
@@ -794,6 +796,13 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   device needs a person: Allow at the Mac, or for a Watch a signature of its iPhone's confirmation key over a nonce that
   `osmatesd` gave, good for one Watch. Such a signature could be one the person gave for something else, and the Watch
   another one. They can't forge a signature, answer the Mac's question or read the Mac's signing key.
+- A screen's controls: `osmatesd` opens one for the device whose admitted request asks for it, once, records it as it
+  does a view, and both count in the same two for a machine. Its ticket is 256 random bits, for one use within 30 seconds by the same device. A message is at most 512 KiB,
+  64 KiB may wait unread and 128 inputs for the machine, 30 seconds without a word end it, and a broken rule does at
+  once. Input is dated by the Mac's own marks, so a stream somebody held and let go later ends the view. The worker's
+  socket closes before anything else at a removal, and the worker asks for that inside the lock each input goes to the
+  machine through. The answers to frames only change how much is sent. Key frames and encoder sessions are limited in
+  time, and a viewer has one session at most. An agent that uses the machine isn't disturbed.
 - Left: a paired Mac, or a program of the person's account that asks the keychain for the device key, is the person
   within those limits, who may shut a machine down or return its disks to an agent's session snapshot, losing the
   changes since; a Mac on the network can reach the TLS handshake and, while the window is open, show a code nobody
@@ -1347,6 +1356,7 @@ output, events, the trail or a log; a line of output that holds it is left out
 | A request to the browser's endpoint at the tailnet name: Host, Origin, Content-Type and Content-Length, the cookie, the path and a question's id, the JSON bodies of passkey options, registrations, sign-ins, push subscriptions, answers and a machine's control, the authorization page's request, answer and poll for a cloud client, and a view's upgrade and its machine, after NIOHTTP1's decoder | `OSMatesRemote/WebEndpoint.swift`, `WebGate.swift`, `PasskeySignIn.swift`, `WebControl.swift`, `WebSessions.swift`, `CloudAuthorizer.swift` | a computer in the person's tailnet | `osmates-remoted` | that browser's session | `tailnet-http` |
 | A view's messages: frames, streams, marks, input and its answers, held reasons and ends; on the viewing Mac, the frames' H.264 the app's decoder takes | `OSMatesDomain/RemoteView.swift`, `ViewInput.swift`, `ViewOutput.swift`, through `OSMatesPlatform/ViewSocket.swift`, `OSMatesRemote/ViewRelay.swift`, `OSMatesApplication/UseCases/RemoteViewSession.swift`, `OSMatesApplication/UseCases/ViewReceiver.swift`, `OSMatesPresentation/RemoteMachineModel.swift` and `OSMatesVideo/RendererFrames.swift` | a paired Mac, a paired host, a signed-in browser, the machine's worker | `osmates-remoted`, the worker, the app | that view | `view-message` |
 | The remote API's own formats: a pairing link from a QR code, the `OSMates-Agent` field, RFC 9421 confirmation signatures and their challenges, and P-256 public keys as JSON Web Keys, as the app reads them ([ADR-0262](adr/0262-one-remote-api-from-an-openapi-document.md)) | `PairingLink.swift`, `AgentField.swift`, `ConfirmationSignature.swift`, `PublicKey.swift` and `Encoding.swift` of `OSMatesRemoteProtocol`, in `Packages/OSMatesRemoteAPI` | a camera, another computer on the network or the person's VPN | the iPhone and iPad app | the app | none: `MutationTests` run seeded changes of each format. What `osmates-remoted` reads of them, signatures and keys, is in `remote-api-http` |
+| The messages of a screen's socket: displays, codec records, frames, pointer images, sound, clipboard text, a view's request, input and marks ([ADR-0265](adr/0265-the-screens-messages-are-a-format-of-our-own.md)) | `HostMessage.swift`, `ViewerMessage.swift` and `MessageBytes.swift` of `OSMatesScreenWire`, in `Packages/OSMatesRemoteAPI`; `Browser/screen-wire.js` there for a page | a paired device, in Debug builds; for a viewer, its Mac, with a guest's pictures, text and sound in the messages | the worker | that view | `screen-messages` |
 | `osmates://` links: a question's, a cloud client's approval, a device's that asks to pair, the update's, the account's and a machine window's | `OSMatesDomain/Approval.swift`, `OSMatesDomain/CloudClients.swift`, `OSMatesPresentation/UpdateModel.swift`, `OSMatesPresentation/PairedDevicesModel.swift`, `OSMatesContracts/AccountLink.swift`, `OSMatesContracts/AppLink.swift`, through `LibraryView.open(_:)` | any local app | `OSMates.app` | its windows | `app-links` |
 | The host's frames to the agent | `osmates-agent/src/protocol.rs` (`read_message`, `read_message_within`) | the host, or whatever holds the channel | the agent | its requests in flight | `agent_frame` |
 | A program's DNS query on 127.79.83.53:53, over UDP or TCP: one question of the Internet class without compression, at most an OPT whose options fit it, within 4,096 bytes; the worker's frames on the DNS connection, each answer checked against the query it answers, its names pointing only back, within the size the query's transport takes, and the Mac's search domains as host names ([ADR-0015](adr/0015-linux-machines-from-cloud-images.md), amended) | `osmates-agent/src/dns_wire.rs`, `dns.rs` | any program in the guest; the host, or whatever holds the channel | the agent | the guest's names until the agent starts again | `agent_dns` |

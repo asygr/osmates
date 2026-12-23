@@ -19,6 +19,11 @@ public protocol DeviceCallService: Sendable {
     func answer(_ call: DeviceCall) async throws -> DeviceReply
 }
 
+// The worker's socket of a machine's screen, for the request osmatesd admitted as `run` (ADR-0267).
+public protocol DeviceScreenOpener: Sendable {
+    func openScreen(of machine: String, run: UUID) async throws -> FileHandle
+}
+
 // What osmatesd keeps of the devices: who they are, and what their Idempotency-Keys stood for.
 public protocol PairedDeviceStore: Sendable {
     // Empty when nothing was stored yet.

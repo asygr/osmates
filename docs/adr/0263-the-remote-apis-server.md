@@ -18,8 +18,8 @@ date: 2026-12-23
 ## Decision
 
 1. **Hummingbird reads HTTP and routes**, with swift-openapi-hummingbird under the generated handlers. Its traits are off.
-2. **OSMates accepts.** `RemoteAPIListener` makes the `NWListener` and hands each connection to Hummingbird's child
-   channel, `HTTP1Channel`, which is public. Hummingbird's own server binds an address itself and has no place for a
+2. **OSMates accepts.** `RemoteAPIListener` makes the `NWListener`, and each connection's requests go to Hummingbird's
+   `HTTP1Channel`, which is public. Hummingbird's own server binds an address itself and has no place for a
    check on an accepted connection. It also waits for idle clients when it stops, which this one doesn't.
 3. **The filter runs first**, on the connection before it starts. A refused one gets no byte.
 4. **The handshake decides who gets in**, by the rules of [the remote protocol](../remote-protocol.md) section 3.
@@ -45,7 +45,8 @@ date: 2026-12-23
   connection drops, so the 16 requests under way of a device are counted.
 - After an answer that ends a connection, such as 413 and 431, what the client still sends is dropped for a second
   before the close. Closing at once can reset the connection before the client read the answer.
-- Hummingbird's WebSocket package comes with the first socket.
+- A WebSocket's upgrade comes before Hummingbird, in a pipeline of OSMates' own with NIO's handlers
+  ([ADR-0267](0267-the-macs-end-of-a-machines-screen.md)).
 
 ## Alternatives
 

@@ -205,6 +205,31 @@ import Testing
         await run.value
     }
 
+    // The worker doesn't know yet that the view ended, and asks the socket.
+    @Test func inputThatWaitsWhenTheViewerLeavesDoesNotReachTheMachine() async throws {
+        let (runner, machine, run, _) = try await running()
+        _ = try await runner.openView(UUID(), viewer: "Studio")
+        let channel = try #require(channels.made.withLock { $0.first })
+        machine.holdInput()
+        for (index, key) in [Key.a, .b].enumerated() {
+            channel.viewerSends(.input(ViewInputItem(sequence: UInt64(index + 1), after: 0, input: .keyDown(key))))
+        }
+        try await eventually { machine.viewFrames.count == 1 }
+
+        channel.viewerLeavesUnread()
+        machine.releaseInput()
+
+        // Behind the first key in the input turn.
+        try await runner.perform([.press(Keystroke(.c))], by: .window, origin: .person, frame: nil)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(machine.viewInput.isEmpty)
+        #expect(await runner.viewCount == 1, "the view's end comes later")
+        channel.viewerCloses()
+        try await eventually { await runner.viewCount == 0 }
+        machine.finish(with: .stopped)
+        await run.value
+    }
+
     @Test func aViewsPressTakesTheMachineFromADrivingAgent() async throws {
         let (runner, machine, run, coordinator) = try await running()
         _ = try await runner.beginControl(ControlState(VirtualMachineRunnerTests.lease))

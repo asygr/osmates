@@ -74,8 +74,8 @@ extension DeviceAccess {
         }
         // Only a confirmed request that needs it gets here.
         running[id] = Running(
-            device: device.reference, operation: request.operation, isConfirmed: request.needsConfirmation,
-            fingerprint: fingerprint, attempt: attempt)
+            device: device.reference, operation: request.operation, machine: request.machine,
+            isConfirmed: request.needsConfirmation, fingerprint: fingerprint, attempt: attempt)
         var ticket: AuditTicket?
         if request.isAudited {
             var detail = Self.detail(of: request)

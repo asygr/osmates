@@ -690,11 +690,12 @@ extension VirtualMachineSupervisorTests {
         bundleLock.releaseQuestions()
 
         await #expect(throws: ServiceError.creationExists("win", interrupted: false)) { try await resume.value }
-        try await eventually(every: .milliseconds(5)) { launcher.forceTerminated == [22] }
-        #expect(
+        try await eventually(every: .milliseconds(5)) {
             try await forceQuits(failed.id, in: supervisor) == [
                 "osmatesd force-quit a worker that still held win's staged files."
-            ])
+            ]
+        }
+        #expect(launcher.forceTerminated == [22])
         #expect(
             try await state(of: "win", in: supervisor) == .interrupted(.failed(Explanation(problem: "Setup failed."))))
     }

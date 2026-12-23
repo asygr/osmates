@@ -304,11 +304,11 @@ struct XPCMachineControl: MachineControl {
     }
 
     // The worker's end of the view's socket pair travels as the reply's attachment (ADR-0174).
-    func openView(_ view: UUID, viewer: String) async throws -> FileHandle {
+    func openView(_ view: UUID, viewer: String, as kind: RemoteViewKind) async throws -> FileHandle {
         let response: (reply: WorkerReply, attachment: XPCObject?)
         do {
             response = try await session.request(
-                WorkerRequest.openView(view, viewer: viewer), replyType: WorkerReply.self, build: build)
+                WorkerRequest.openView(view, viewer: viewer, kind: kind), replyType: WorkerReply.self, build: build)
         } catch {
             throw ServiceError.controlFailed(String(describing: error))
         }

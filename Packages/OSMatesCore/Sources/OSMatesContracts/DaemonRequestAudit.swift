@@ -67,7 +67,7 @@ extension DaemonRequest {
             .pairedDevices:
             .none
         // osmatesd records each by its device, and of a request what the document says to keep.
-        case .deviceCall:
+        case .deviceCall, .openDeviceScreen:
             .none
         // The router records a paired Mac's request as its own, by the Mac (ADR-0151 point 7).
         case .asDevice:
@@ -137,7 +137,8 @@ extension DaemonRequest {
             .editSnapshot(let name, _, _), .snapshotScreen(let name, _), .resourceLimits(let name),
             .log(_, let name, _), .acquireControl(let name, _, _), .releaseControl(let name),
             .personControl(_, let name), .undoAgentSession(let name, _), .makeTemplate(let name),
-            .removeTemplate(let name), .openRemoteView(let name), .sessionUndo(let name), .authorizeTPM(let name, _, _):
+            .removeTemplate(let name), .openRemoteView(let name), .sessionUndo(let name), .authorizeTPM(let name, _, _),
+            .openDeviceScreen(let name, _):
             AuditMachine(name: name)
         case .events(_, let name, _): name.map { AuditMachine(name: $0) }
         case .cloneMachine(let request): AuditMachine(name: request.name)
@@ -169,7 +170,8 @@ extension DaemonRequest {
             .imageRepositories, .setImageRepositories, .organizationImages, .account, .beginBrowserSignIn,
             .finishBrowserSignIn, .beginDeviceCode, .deviceCodeOutcome, .cancelSignIn, .signOutAccount, .accountMacs,
             .removeAccountMac, .refreshAccount, .importAccountFile, .teamReport, .createRecoveryKey,
-            .dismissRecoveryKeyOffer, .roaming, .deviceCall, .pairedDevices, .openDeviceWindow, .closeDeviceWindow,
+            .dismissRecoveryKeyOffer, .roaming, .deviceCall, .pairedDevices, .openDeviceWindow,
+            .closeDeviceWindow,
             .answerDevicePairing, .removePairedDevice:
             nil
         }
@@ -343,7 +345,7 @@ extension DaemonRequest {
             .recordFunnel, .registerCloudClient, .cloudClient, .cloudToken, .checkCloudToken, .cloudGrants,
             .cloudConsents, .imageRepositories, .organizationImages, .account, .beginBrowserSignIn,
             .finishBrowserSignIn, .beginDeviceCode, .deviceCodeOutcome, .cancelSignIn, .accountMacs, .refreshAccount,
-            .importAccountFile, .teamReport, .dismissRecoveryKeyOffer, .deviceCall, .pairedDevices,
+            .importAccountFile, .teamReport, .dismissRecoveryKeyOffer, .deviceCall, .openDeviceScreen, .pairedDevices,
             .closeDeviceWindow:
             [:]
         }

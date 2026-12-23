@@ -1089,6 +1089,14 @@ struct Router: Sendable {
             case .deviceCall(let call):
                 guard let calls = try remoted().deviceCalls else { throw Self.noDevices }
                 return (.deviceReply(try await calls.answer(call)), nil)
+            // The device's request is in the trail already, and the screen's start and end go there as a view's do.
+            case .openDeviceScreen(let machine, let run):
+                guard let calls = try remoted().deviceCalls else { throw Self.noDevices }
+                guard case .viewer(let device) = try await calls.answer(.screen(machine: machine, run: run)) else {
+                    throw ServiceError.deviceNotAllowed("no request of its own is under way for this screen")
+                }
+                let (opened, socket) = try await viewHosting().openRemoteView(of: machine, for: device, as: .screen)
+                return (.remoteView(opened), try MessageEnvelope.attachment(for: socket))
             case .pairedDevices(let sequence, let wait):
                 return (
                     .pairedDevices(
@@ -1332,7 +1340,8 @@ extension Router {
             // XPC sends a duplicate; osmatesd's copy closes with the handle once the reply is made (ADR-0084 point 10).
             case .openRemoteView(let machine):
                 do {
-                    let (opened, socket) = try await viewHosting().openRemoteView(of: machine, for: reference)
+                    let (opened, socket) = try await viewHosting().openRemoteView(
+                        of: machine, for: reference, as: .view)
                     attachment = try MessageEnvelope.attachment(for: socket)
                     reply = .remoteView(opened)
                 } catch let error as ServiceError {

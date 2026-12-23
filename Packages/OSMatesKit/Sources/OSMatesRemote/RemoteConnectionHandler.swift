@@ -1,16 +1,16 @@
 import HTTPTypes
 import NIOCore
 import NIOHTTP1
-import NIOHTTPTypes
+import NIOHTTPTypesHTTP1
 import OSMatesRemoteProtocol
 
 // One connection of the remote API: who it is once TLS is up, the time its first request has, a request that can't be
 // read, and the end after a last answer.
 final class RemoteConnectionHandler: ChannelDuplexHandler, RemovableChannelHandler {
-    typealias InboundIn = HTTPRequestPart
-    typealias InboundOut = HTTPRequestPart
-    typealias OutboundIn = HTTPResponsePart
-    typealias OutboundOut = HTTPResponsePart
+    typealias InboundIn = HTTPServerRequestPart
+    typealias InboundOut = HTTPServerRequestPart
+    typealias OutboundIn = HTTPServerResponsePart
+    typealias OutboundOut = HTTPServerResponsePart
 
     // An operation's word that it takes this request's body as a stream, which no time to the request's end bounds.
     struct BodyIsStream: Sendable {}
@@ -32,15 +32,24 @@ final class RemoteConnectionHandler: ChannelDuplexHandler, RemovableChannelHandl
 
     private let limits: Limits
     private let identify: @Sendable (any Channel) -> Bool
+    private let upgrades: (any Channel, HTTPRequestHead) -> Bool
     private var deadline: Scheduled<Void>?
+    private var isFirst = true
     private var unanswered = 0
+    private var answeredAt: NIODeadline?
+    private var hasRefusedUpgrade = false
     private var isLast = false
     private var isLeaving = false
     private var hasSaidGoodbye = false
+    // A WebSocket's from its answer on, which is a head alone: what passes then is no HTTP.
+    private var hasSwitched = false
 
-    init(limits: Limits, identify: @escaping @Sendable (any Channel) -> Bool) {
-        self.limits = limits
-        self.identify = identify
+    // `upgrades`: whether the connection's first request becomes what it asks for in place of an answer.
+    init(
+        limits: Limits, identify: @escaping @Sendable (any Channel) -> Bool,
+        upgrades: @escaping (any Channel, HTTPRequestHead) -> Bool
+    ) {
+        (self.limits, self.identify, self.upgrades) = (limits, identify, upgrades)
     }
 
     func handlerAdded(context: ChannelHandlerContext) {
@@ -60,9 +69,16 @@ final class RemoteConnectionHandler: ChannelDuplexHandler, RemovableChannelHandl
     }
 
     func channelRead(context: ChannelHandlerContext, data: NIOAny) {
+        guard !hasSwitched else { return context.fireChannelRead(data) }
         guard !hasSaidGoodbye else { return }
         switch unwrapInboundIn(data) {
-        case .head: unanswered += 1
+        case .head(let head):
+            unanswered += 1
+            defer { isFirst = false }
+            if head.headers.contains(name: "upgrade"), !(isFirst && upgrades(context.channel, head)) {
+                hasRefusedUpgrade = true
+                return context.fireChannelRead(wrapInboundOut(.head(Self.plain(head))))
+            }
         case .body: break
         case .end: if !isLeaving { deadline?.cancel() }
         }
@@ -70,15 +86,21 @@ final class RemoteConnectionHandler: ChannelDuplexHandler, RemovableChannelHandl
     }
 
     func write(context: ChannelHandlerContext, data: NIOAny, promise: EventLoopPromise<Void>?) {
+        guard !hasSwitched else { return context.write(data, promise: promise) }
         guard !hasSaidGoodbye else {
             promise?.fail(ChannelError.ioOnClosedChannel)
             return
         }
         switch unwrapOutboundIn(data) {
-        case .head(let head): isLast = head.headerFields[.connection]?.lowercased() == "close"
+        case .head(var head):
+            if hasRefusedUpgrade { head.headers.replaceOrAdd(name: "connection", value: "close") }
+            isLast = head.headers["connection"].contains { $0.lowercased() == "close" }
+            hasSwitched = head.status == .switchingProtocols
+            return context.write(wrapOutboundOut(.head(head)), promise: promise)
         case .body: break
         case .end:
             unanswered -= 1
+            answeredAt = context.eventLoop.now
             if isLast || isLeaving && unanswered == 0 { sayGoodbye(context.channel) }
         }
         context.write(data, promise: promise)
@@ -93,7 +115,7 @@ final class RemoteConnectionHandler: ChannelDuplexHandler, RemovableChannelHandl
         case is CloseAfterAnswer:
             guard !hasSaidGoodbye, !isLeaving else { break }
             guard unanswered > 0 else {
-                context.close(promise: nil)
+                closeOnceRead(context)
                 break
             }
             isLeaving = true
@@ -129,9 +151,30 @@ final class RemoteConnectionHandler: ChannelDuplexHandler, RemovableChannelHandl
             return
         }
         sayGoodbye(context.channel)
-        context.write(wrapOutboundOut(.head(head)), promise: nil)
-        context.write(wrapOutboundOut(.body(body)), promise: nil)
+        context.write(wrapOutboundOut(.head(HTTPResponseHead(head))), promise: nil)
+        context.write(wrapOutboundOut(.body(.byteBuffer(body))), promise: nil)
         context.writeAndFlush(wrapOutboundOut(.end(nil)), promise: nil)
+    }
+
+    // NIO's upgrade handler loses the request it can't upgrade, so it sees none. NIO's decoder reads nothing after such
+    // a request, so its answer is the connection's last.
+    private static func plain(_ head: HTTPRequestHead) -> HTTPRequestHead {
+        var head = head
+        head.headers.remove(name: "upgrade")
+        head.headers.replaceOrAdd(name: "connection", value: "close")
+        return head
+    }
+
+    // The answer written last may still be on its way.
+    private func closeOnceRead(_ context: ChannelHandlerContext) {
+        let now = context.eventLoop.now
+        guard let end = answeredAt.map({ $0 + RemoteHTTPServer.timeAmount(limits.goodbye) }), end > now else {
+            return context.close(promise: nil)
+        }
+        hasSaidGoodbye = true
+        deadline?.cancel()
+        let channel = context.channel
+        deadline = context.eventLoop.scheduleTask(deadline: end) { channel.close(promise: nil) }
     }
 
     private func sayGoodbye(_ channel: any Channel) {

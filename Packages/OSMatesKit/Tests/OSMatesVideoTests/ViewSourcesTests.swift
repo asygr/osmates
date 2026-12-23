@@ -179,6 +179,103 @@ import Testing
         await picture.end()
     }
 
+    // A viewer of another protocol on the source's canvas.
+    private final class Watcher: CanvasViewer {
+        private struct State {
+            var changes: [CanvasChange] = []
+            var held: [RemoteViewReason] = []
+            var resumes = 0
+            var hasEnded = false
+        }
+
+        let interval: Duration
+        let inFlight = 0
+        let canvas: any ViewCanvas
+        private let state = Mutex(State())
+
+        init(_ canvas: any ViewCanvas, every interval: Duration) { (self.canvas, self.interval) = (canvas, interval) }
+
+        var changes: [CanvasChange] { state.withLock { $0.changes } }
+        var held: [RemoteViewReason] { state.withLock { $0.held } }
+        var resumes: Int { state.withLock { $0.resumes } }
+        var hasEnded: Bool { state.withLock { $0.hasEnded } }
+
+        func canvasChanged(_ change: CanvasChange) { state.withLock { $0.changes.append(change) } }
+        func held(_ reason: RemoteViewReason) { state.withLock { $0.held.append(reason) } }
+        func resumed() { state.withLock { $0.resumes += 1 } }
+        func tick() {}
+        func end() { state.withLock { $0.hasEnded = true } }
+    }
+
+    private static func watch(
+        _ source: any CanvasSource, every interval: Duration
+    ) async throws -> (Watcher, @Sendable () async -> Void) {
+        let made = Mutex<Watcher?>(nil)
+        let leave = await source.attach(UUID()) { canvas, _ in
+            let watcher = Watcher(canvas, every: interval)
+            made.withLock { $0 = watcher }
+            return watcher
+        }
+        return (try #require(made.withLock { $0 }), leave)
+    }
+
+    // The source by itself would look once an hour.
+    @Test func anEngineIsLookedAtAsFastAsItsFastestViewer() async throws {
+        let looks = Mutex(UInt64(0))
+        let image = try #require(Self.image(width: 800, height: 600))
+        let source = EngineViewSource(
+            frames: { _ in
+                let number = looks.withLock { looks in
+                    looks += 1
+                    return looks
+                }
+                return (image, FrameID(epoch: DisplayEpoch(rawValue: 3), number: number))
+            },
+            display: {
+                DisplayState(frame: FrameID(epoch: DisplayEpoch(rawValue: 3), number: 1), width: 800, height: 600)
+            },
+            interval: .seconds(3600), encoder: sessions.make)
+        let (fast, leaveFast) = try await Self.watch(source, every: .milliseconds(5))
+        let (slow, leaveSlow) = try await Self.watch(source, every: .seconds(3600))
+        try await eventually(timeout: .seconds(20)) { fast.changes.count >= 10 && slow.changes.count >= 5 }
+        #expect(fast.changes[0].size == ViewPixels(width: 800, height: 600) && fast.changes[0].startsAnew)
+        #expect(!fast.changes[1].startsAnew)
+        #expect(fast.canvas.withCanvas { CVPixelBufferGetWidth($0) } == 800)
+
+        await leaveSlow()
+        await leaveFast()
+        #expect(slow.hasEnded && fast.hasEnded)
+        // One look may be under way.
+        let last = looks.withLock { $0 }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(looks.withLock { $0 } <= last + 1, "nobody looks at a machine without viewers")
+    }
+
+    @Test func aGuestsCaptureFillsTheCanvasOfAViewerOfAnotherProtocol() async throws {
+        let (channel, display) = (FakeCaptureChannel(), Display())
+        let source = GuestScreenSource(
+            open: { channel }, display: { display.read() },
+            timing: GuestScreenSource.Timing(linger: .milliseconds(100), display: .milliseconds(10)),
+            encoder: sessions.make)
+        let (watcher, leave) = try await Self.watch(source, every: .milliseconds(16))
+        #expect(watcher.held == [.agentNotUp])
+        try await eventually(timeout: .seconds(20)) { channel.given == [2] }
+        Self.send([Self.format] + Self.frame(1, full: true, shade: 0x80), on: channel)
+        try await eventually(timeout: .seconds(20)) { watcher.changes.count == 1 }
+        #expect(watcher.resumes == 1)
+        #expect(watcher.changes[0].display == ViewPixels(width: 1280, height: 800))
+        #expect(watcher.changes[0].size == Self.size)
+        let shade = watcher.canvas.withCanvas { buffer in
+            CVPixelBufferLockBaseAddress(buffer, .readOnly)
+            defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+            return CVPixelBufferGetBaseAddress(buffer)?.load(as: UInt8.self)
+        }
+        #expect(shade == 0x80)
+        await leave()
+        #expect(watcher.hasEnded)
+        try await eventually(timeout: .seconds(20)) { channel.isClosed }
+    }
+
     @Test func aCanvasTakesARectsRowsWhereTheFormatPutsThem() throws {
         let canvas = ViewCanvasBuffer()
         #expect(canvas.reset(to: ViewPixels(width: 64, height: 64), format: .yuv420v))

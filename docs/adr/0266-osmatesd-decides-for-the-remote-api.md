@@ -23,9 +23,10 @@ date: 2026-12-23
 3. **The rule comes from `OperationRule`**, which the generator writes from the document: the callers, the risk, whether
    it may be sent twice, and whether the audit trail has it. The helper sends what it says with the request. There is no
    second list of operations.
-4. **What changes a device needs its admitted request.** `osmatesd` takes a new name, a removal and a Watch once, with
-   the ID that `begin` gave, for that request's operation and device. A Watch is a new device without a question at the
-   Mac, so `osmatesd` adds one only from a confirmed request, whatever the helper says of the rule.
+4. **What changes a device or opens a machine's screen needs its admitted request.** `osmatesd` takes a new name, a
+   removal, a Watch and a screen once, with the ID that `begin` gave, for that request's operation, device and machine.
+   A Watch is a new device without a question at the Mac, so `osmatesd` adds one only from a confirmed request, whatever
+   the helper says of the rule.
 5. **The body stays in the helper.** `osmatesd` gets its SHA-256, and the signature base the helper worked out.
 6. **The devices have a file of their own**, `paired-devices.json`, beside the Macs of today's pairing. A device is its
    TLS key's thumbprint. A kept request is a file named by the hash of its key, so that one answer never rewrites the

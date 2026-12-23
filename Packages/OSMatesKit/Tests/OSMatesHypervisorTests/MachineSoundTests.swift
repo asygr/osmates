@@ -134,6 +134,25 @@ final class ScriptedSoundHost: Sendable {
         stride(from: 0, to: data.count, by: 2).map { Int16(data[$0]) | Int16(data[$0 + 1]) << 8 }
     }
 
+    @Test func aListenerHearsWhatTheGuestPlaysAlsoWhileMuted() {
+        let sound = sound(SoundSettings(muted: true, microphone: false))
+        let heard = Mutex<[Data]>([])
+        let id = UUID()
+        let packets = [Self.packet([100, -100, 200, -200]), Self.packet([1, 2])]
+        sound.play(packets[1])
+        sound.listen(id) { data in heard.withLock { $0.append(data) } }
+        for packet in packets { sound.play(packet) }
+        #expect(heard.withLock { $0 } == packets)
+        #expect(scripted.state.withLock { $0.outputs } == 0, "the Mac stays silent")
+
+        sound.set(SoundSettings(muted: false, microphone: false))
+        sound.play(packets[0])
+        #expect(heard.withLock { $0.count } == 3 && scripted.state.withLock { $0.outputs } == 1)
+        sound.leave(id)
+        sound.play(packets[0])
+        #expect(heard.withLock { $0.count } == 3)
+    }
+
     // A stream's end counts the frames it sent while the microphone was off, and those not zero: none while off, and
     // the Mac's frames sent while on are not counted.
     @Test func countsWhatTheMicrophoneSentWhileOff() {

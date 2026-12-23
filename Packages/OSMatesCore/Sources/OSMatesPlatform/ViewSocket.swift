@@ -35,9 +35,11 @@ public final class ViewSocket: ViewChannel, Sendable {
 
         let state = Mutex(State())
         let limit: Int
+        let largest: Int
 
-        init(limit: Int) {
+        init(limit: Int, largest: Int) {
             self.limit = limit
+            self.largest = largest
         }
 
         func taken(_ count: Int) {
@@ -79,12 +81,15 @@ public final class ViewSocket: ViewChannel, Sendable {
         }
     }
 
-    public init(_ handle: FileHandle, limit: Int = ViewSocket.defaultLimit) {
+    // A message is a type, its length and at most `largest` bytes: a view's, or a `ScreenLink`.
+    public init(
+        _ handle: FileHandle, limit: Int = ViewSocket.defaultLimit, largest: Int = ViewMessage.maximumPayload
+    ) {
         let descriptor = dup(handle.fileDescriptor)
         try? handle.close()
         _ = fcntl(descriptor, F_SETFD, FD_CLOEXEC)
         self.descriptor = descriptor
-        let sources = Sources(limit: limit)
+        let sources = Sources(limit: limit, largest: largest)
         self.sources = sources
         let (queued, continuation) = AsyncStream.makeStream(of: Data.self, bufferingPolicy: .unbounded)
         self.continuation = continuation
@@ -144,7 +149,7 @@ public final class ViewSocket: ViewChannel, Sendable {
                     while state.buffer.count >= ViewMessage.headerSize {
                         let start = state.buffer.startIndex
                         let length = state.buffer[start + 1..<start + 5].reduce(0) { $0 << 8 | Int($1) }
-                        guard length <= ViewMessage.maximumPayload else { return nil }
+                        guard length <= sources.largest else { return nil }
                         let whole = ViewMessage.headerSize + length
                         guard state.buffer.count >= whole else { break }
                         ready.append(Data(state.buffer[start..<start + whole]))
@@ -220,6 +225,15 @@ public final class ViewSocket: ViewChannel, Sendable {
         }
     }
 
+    // poll(2) says POLLHUP once the other end closed, whatever still waits to be read.
+    public var isClosed: Bool {
+        sources.state.withLock { state in
+            guard !state.closed else { return true }
+            var asked = pollfd(fd: descriptor, events: Int16(POLLIN), revents: 0)
+            return poll(&asked, 1, 0) > 0 && asked.revents & Int16(POLLHUP | POLLERR | POLLNVAL) != 0
+        }
+    }
+
     public func close() {
         let ended = sources.state.withLock {
             state -> (DispatchSourceRead?, DispatchSourceWrite?, [@Sendable () -> Void])? in
@@ -255,13 +269,36 @@ public final class ViewSocket: ViewChannel, Sendable {
 extension SocketPairs {
     // A view's pair: this end read and written as view messages, the other handed on (ADR-0174).
     public static func views() throws -> (local: any ViewChannel, remote: FileHandle) {
+        let (local, remote) = try pair()
+        return (ViewSocket(local), remote)
+    }
+
+    // A screen's pair, which carries `ScreenLink`.
+    public static func screens() throws -> (local: any ViewChannel, remote: FileHandle) {
+        let (local, remote) = try pair()
+        // A picture is many times the 8 KiB a pair holds by itself, and each refill wakes both processes.
+        for descriptor in [local.fileDescriptor, remote.fileDescriptor] {
+            for option in [SO_SNDBUF, SO_RCVBUF] {
+                _ = Sockets.set(descriptor, SOL_SOCKET, option, 256 << 10)
+            }
+        }
+        return (screen(local), remote)
+    }
+
+    // Either end of a screen's pair.
+    public static func screen(_ handle: FileHandle) -> any ViewChannel {
+        ViewSocket(
+            handle, limit: ViewMessage.headerSize + ScreenLink.maximumPayload, largest: ScreenLink.maximumPayload)
+    }
+
+    private static func pair() throws -> (local: FileHandle, remote: FileHandle) {
         var descriptors: [Int32] = [-1, -1]
         guard socketpair(AF_UNIX, SOCK_STREAM, 0, &descriptors) == 0 else { throw POSIXError.current }
         for descriptor in descriptors {
             Sockets.configure(descriptor)
         }
         return (
-            ViewSocket(FileHandle(fileDescriptor: descriptors[0], closeOnDealloc: true)),
+            FileHandle(fileDescriptor: descriptors[0], closeOnDealloc: true),
             FileHandle(fileDescriptor: descriptors[1], closeOnDealloc: true)
         )
     }

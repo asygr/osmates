@@ -1,9 +1,11 @@
 import Crypto
 import Foundation
-import OSMatesApplication
 import OSMatesDomain
+import OSMatesExpectations
 import OSMatesTesting
+import Testing
 
+@testable import OSMatesApplication
 @testable import OSMatesRemote
 
 // An osmatesd that has one word for every request and no answer to any other call.
@@ -47,6 +49,64 @@ struct DeviceWorld: Sendable {
     }
 }
 
+// A Mac whose osmatesd knows `identities`, with screens that open for a request it admitted and for no other.
+struct ScreenWorld: DeviceCallService, DeviceScreenOpener {
+    let devices: DeviceWorld
+    let views = FakeRemoteViewOpener()
+    // Runs once a screen has opened, before the listener has it.
+    var opened: @Sendable () -> Void = {}
+
+    init(_ identities: [DeviceIdentity]) {
+        devices = DeviceWorld(
+            identities.compactMap { DeviceTLSKey(spki: $0.spki) }.map { key in
+                PairedDevice(
+                    id: key.id, name: "Phone", kind: .iPhone, fingerprint: key.fingerprint,
+                    keys: PairedDeviceKeys(answer: JWK(P256.Signing.PrivateKey().publicKey)), pairedAt: .now)
+            })
+    }
+
+    func answer(_ call: DeviceCall) async throws -> DeviceReply { try await devices.access.answer(call) }
+
+    func openScreen(of machine: String, run: UUID) async throws -> FileHandle {
+        defer { opened() }
+        guard case .viewer = try await answer(.screen(machine: machine, run: run)) else {
+            throw ServiceError.deviceNotAllowed("no request of its own is under way for this screen")
+        }
+        return try await views.openScreen(of: machine, run: run)
+    }
+
+    static func state(
+        _ devices: [DeviceIdentity], removed: [DeviceIdentity] = [], sequence: UInt64 = 1
+    ) -> RemoteHelperState {
+        RemoteHelperState(
+            sequence: sequence, settings: RemoteSettings(network: true),
+            api: DeviceListenerState(
+                macID: "mac", devices: devices.map(RemoteAPIListenerTests.device), removed: removed.map(\.fingerprint)))
+    }
+
+    // The helper says that it serves without waiting for the answer, and before it osmatesd admits nothing.
+    func isServing() async throws {
+        try await eventually { try await devices.access.listenerState().macID != nil }
+    }
+}
+
 extension DeviceTLSKey {
     static func random() -> DeviceTLSKey { DeviceTLSKey(P256.Signing.PrivateKey().publicKey) }
+}
+
+extension DeviceAccess {
+    func serve() async throws {
+        _ = try await answer(.serving(DeviceListenerReport(key: .random(), port: 7341)))
+    }
+
+    // The ID of an admitted request.
+    func run(_ operation: String, of machine: String, by device: RemoteDeviceID) async throws -> UUID {
+        let request = DeviceRequest(
+            device: device, address: "192.168.1.30", operation: operation, method: "POST",
+            target: "/v1/machines/\(machine)/views", machine: machine, isAudited: true)
+        guard case .admission(.run(let id)) = try await answer(.begin(request)) else {
+            throw ServiceError.invalidInput("not admitted")
+        }
+        return id
+    }
 }

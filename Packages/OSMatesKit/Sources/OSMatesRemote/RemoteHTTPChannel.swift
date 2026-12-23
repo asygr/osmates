@@ -1,0 +1,113 @@
+import Hummingbird
+import HummingbirdCore
+import NIOCore
+import NIOHTTP1
+import NIOHTTPTypes
+import NIOHTTPTypesHTTP1
+import NIOWebSocket
+import OSMatesApplication
+import OSMatesScreenWire
+import Synchronization
+
+// One connection of the remote API: Hummingbird's requests, or the WebSocket of a ticket when its first request asks
+// for it. Hummingbird's own setup has no place for an upgrade (ADR-0267), so the handlers it adds are added here.
+struct RemoteHTTPChannel: Sendable {
+    enum Kind: Sendable {
+        case requests(HTTP1Channel.Value)
+        case socket
+    }
+
+    // The worker's socket of the ticket the first request came with, until the WebSocket has it.
+    private final class Taken: Sendable {
+        private let worker = Mutex<(any ViewChannel)?>(nil)
+
+        deinit { take()?.close() }
+
+        func put(_ worker: any ViewChannel) { self.worker.withLock { $0 = worker } }
+        func take() -> (any ViewChannel)? { worker.withLock { $0.take() } }
+    }
+
+    let requests: HTTP1Channel
+    let limits: RemoteAPIListener.Limits
+    let sockets: RemoteSockets?
+    // Runs once TLS is up, and closes the connection by its false.
+    let identify: @Sendable (any Channel) -> Bool
+    let caller: @Sendable (any Channel) -> RemoteCaller?
+    // False for a connection that was closed meanwhile; else the closure runs when its device is removed.
+    let whenRemoved: @Sendable (any Channel, @escaping @Sendable () -> Void) -> Bool
+
+    // On the channel's loop. The kind comes with the first request.
+    func setup(channel: any Channel) throws -> EventLoopFuture<Kind> {
+        let limits = limits
+        let ticket = Taken()
+        let upgrade = NIOTypedHTTPServerUpgradeConfiguration<Kind>(upgraders: [upgrader(ticket)]) { channel in
+            channel.eventLoop.makeCompletedFuture {
+                let pipeline = channel.pipeline.syncOperations
+                try pipeline.addHandler(HTTP1ToHTTPServerCodec(secure: false))
+                try pipeline.addHandler(HTTPConnectionStateHandler(idleTimeout: limits.idle, logger: RemoteAPI.silent))
+                return .requests(
+                    try NIOAsyncChannel(
+                        wrappingChannelSynchronously: channel, configuration: .init(isOutboundHalfClosureEnabled: true))
+                )
+            }
+        }
+        var configuration = NIOUpgradableHTTPServerPipelineConfiguration(upgradeConfiguration: upgrade)
+        configuration.enablePipelining = false
+        configuration.enableErrorHandling = false
+        configuration.enableResponseHeaderValidation = false
+        configuration.decoderConfiguration.maxHeaderFieldSize = limits.header
+        configuration.decoderConfiguration.maxHeaderListSize = limits.header
+        let pipeline = channel.pipeline.syncOperations
+        let kind = try pipeline.configureUpgradableHTTPServerPipeline(configuration: configuration)
+        try pipeline.addHandler(
+            RemoteConnectionHandler(limits: limits.connection, identify: identify) { [self] channel, head in
+                guard Self.isHandshake(head), let device = caller(channel)?.device?.id,
+                    let worker = sockets?.take(head.uri, by: device)
+                else { return false }
+                ticket.put(worker)
+                return true
+            },
+            position: .before(pipeline.handler(type: NIOTypedHTTPServerUpgradeHandler<Kind>.self)))
+        return kind
+    }
+
+    // To the end of its requests. A socket goes on by itself.
+    func serve(_ kind: EventLoopFuture<Kind>) async {
+        guard case .requests(let value)? = try? await kind.get() else { return }
+        await requests.handle(value: value, logger: RemoteAPI.silent)
+    }
+
+    // RFC 6455 4.2.1, and this API's subprotocol. Any other goes on to `openSocket`, which says what is wrong.
+    private static func isHandshake(_ head: HTTPRequestHead) -> Bool {
+        func values(_ name: String) -> [String] { head.headers[canonicalForm: name].map(String.init) }
+        return head.method == .GET && head.version == .http1_1
+            && values("connection").contains { $0.lowercased() == "upgrade" }
+            && values("upgrade").map { $0.lowercased() } == ["websocket"]
+            && head.headers["sec-websocket-version"] == ["13"] && head.headers["sec-websocket-key"].count == 1
+            && values("sec-websocket-protocol").contains(ScreenWire.subprotocol)
+            && !head.headers.contains(name: "transfer-encoding") && (values("content-length").allSatisfy { $0 == "0" })
+    }
+
+    private func upgrader(_ ticket: Taken) -> NIOTypedWebSocketServerUpgrader<Kind> {
+        let (sockets, whenRemoved) = (sockets, whenRemoved)
+        return NIOTypedWebSocketServerUpgrader(
+            maxFrameSize: ScreenWire.largestToHost, enableAutomaticErrorHandling: false,
+            shouldUpgrade: { channel, _ in
+                channel.eventLoop.makeSucceededFuture(["Sec-WebSocket-Protocol": ScreenWire.subprotocol])
+            },
+            upgradePipelineHandler: { channel, _ in
+                channel.eventLoop.makeCompletedFuture {
+                    guard let worker = ticket.take() else { throw ChannelError.eof }
+                    let socket = ScreenSocket(
+                        channel: channel, worker: worker, timing: sockets?.timing ?? ScreenSocket.Timing())
+                    guard whenRemoved(channel, { socket.end(.deviceRemoved) }) else {
+                        worker.close()
+                        throw ChannelError.alreadyClosed
+                    }
+                    sockets?.follow(socket)
+                    try socket.start()
+                    return .socket
+                }
+            })
+    }
+}

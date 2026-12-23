@@ -63,12 +63,13 @@ import Testing
 
     func request(
         _ operation: String = "createMachine", target: String = "/v1/machines", body: String = "a",
-        key: String? = nil, needsConfirmation: Bool = false, isAudited: Bool = true, signature: DeviceSignature? = nil
+        machine: String? = nil, key: String? = nil, needsConfirmation: Bool = false, isAudited: Bool = true,
+        signature: DeviceSignature? = nil
     ) -> DeviceRequest {
         DeviceRequest(
             device: phone.key.id, address: phone.address, operation: operation, method: "POST", target: target,
-            bodyDigest: Data(SHA256.hash(data: Data(body.utf8))), needsConfirmation: needsConfirmation, key: key,
-            isAudited: isAudited, signature: signature)
+            bodyDigest: Data(SHA256.hash(data: Data(body.utf8))), machine: machine,
+            needsConfirmation: needsConfirmation, key: key, isAudited: isAudited, signature: signature)
     }
 
     func begin(_ request: DeviceRequest) async throws -> DeviceAdmission {
@@ -263,6 +264,27 @@ import Testing
         let removing = try await run(request("removeDevice"))
         #expect(try await access.answer(.change(.remove, run: removing)) == .done)
         #expect(store.book.devices.isEmpty && store.book.removed == [phone.key.fingerprint])
+    }
+
+    // The helper can't open a screen on its own word, nor two for one request.
+    @Test func aScreenNeedsItsRequestUnderWay() async throws {
+        try await serve()
+        try await pair()
+        let refused = DeviceReply.refused(.notAdmitted)
+        #expect(try await access.answer(.screen(machine: "dev", run: UUID())) == refused)
+        let other = try await run(request("getMachine", machine: "dev"))
+        #expect(try await access.answer(.screen(machine: "dev", run: other)) == refused)
+        let opening = try await run(request("openView", machine: "dev"))
+        #expect(try await access.answer(.screen(machine: "build-01", run: opening)) == refused)
+        guard case .viewer(let viewer) = try await access.answer(.screen(machine: "dev", run: opening)) else {
+            Issue.record("no viewer")
+            return
+        }
+        #expect(viewer.id == phone.key.id)
+        #expect(try await access.answer(.screen(machine: "dev", run: opening)) == refused)
+        let removed = try await run(request("openView", machine: "dev"))
+        _ = try await access.removePairedDevice(phone.key.id)
+        #expect(try await access.answer(.screen(machine: "dev", run: removed)) == refused)
     }
 
     // Each of them pinned the old key, so none finishes a handshake to be told anything.

@@ -35,6 +35,8 @@ let package = Package(
         .library(name: "OSMatesSBOM", targets: ["OSMatesSBOM"]),
         .library(name: "OSMatesAudio", targets: ["OSMatesAudio"]),
         .library(name: "OSMatesVideo", targets: ["OSMatesVideo"]),
+        // The worker's end of the remote API's screens (ADR-0267).
+        .library(name: "OSMatesScreen", targets: ["OSMatesScreen"]),
         // For the app only: no other process sends reports (ADR-0126).
         .library(name: "OSMatesReports", targets: ["OSMatesReports"]),
         // For the build tool osmates-sbom and the tests; no shipped target links it (ADR-0087).
@@ -131,6 +133,12 @@ let package = Package(
         .target(name: "OSMatesAudio", dependencies: [core, "OSMatesAudioRealtime"]),
         // A recording's video, which the worker hands both engines (ADR-0101 point 13), and a view's picture (ADR-0174).
         .target(name: "OSMatesVideo", dependencies: [core]),
+        // A device's screen, sound and input in the worker, over the canvas a machine's views share (ADR-0267).
+        .target(
+            name: "OSMatesScreen",
+            dependencies: [
+                core, "OSMatesVideo", .product(name: "OSMatesScreenWire", package: "OSMatesRemoteAPI"),
+            ]),
         .target(name: "OSMatesReports", dependencies: [core]),
         // SwiftNIO on Network.framework, swift-certificates and Hummingbird, for osmates-remoted only (ADR-0150, ADR-0151,
         // ADR-0263).
@@ -140,11 +148,13 @@ let package = Package(
                 core,
                 .product(name: "OSMatesRemoteAPI", package: "OSMatesRemoteAPI"),
                 .product(name: "OSMatesRemoteProtocol", package: "OSMatesRemoteAPI"),
+                .product(name: "OSMatesScreenWire", package: "OSMatesRemoteAPI"),
                 .product(name: "NIOCore", package: "swift-nio"),
                 .product(name: "NIOHTTP1", package: "swift-nio"),
                 .product(name: "NIOWebSocket", package: "swift-nio"),
                 .product(name: "NIOTransportServices", package: "swift-nio-transport-services"),
                 .product(name: "NIOHTTPTypes", package: "swift-nio-extras"),
+                .product(name: "NIOHTTPTypesHTTP1", package: "swift-nio-extras"),
                 .product(name: "X509", package: "swift-certificates"),
                 .product(name: "SwiftASN1", package: "swift-asn1"),
                 .product(name: "Crypto", package: "swift-crypto"),
@@ -267,6 +277,12 @@ let package = Package(
             name: "OSMatesAudioTests", dependencies: [core, "OSMatesAudio", "OSMatesAudioRealtime"]),
         .testTarget(
             name: "OSMatesVideoTests", dependencies: [core, "OSMatesVideo", "OSMatesExpectations", "OSMatesTesting"]),
+        .testTarget(
+            name: "OSMatesScreenTests",
+            dependencies: [
+                core, "OSMatesScreen", "OSMatesVideo", "OSMatesExpectations", "OSMatesTesting",
+                .product(name: "OSMatesScreenWire", package: "OSMatesRemoteAPI"),
+            ]),
         .testTarget(name: "OSMatesSSHTests", dependencies: [core]),
         .testTarget(
             name: "OSMatesSBOMTests", dependencies: [core, "OSMatesSBOM"], resources: [.copy("Fixtures")]),
@@ -275,12 +291,15 @@ let package = Package(
             dependencies: [
                 // The page's keys, commands and words are checked against the app's own.
                 core, "OSMatesRemote", "OSMatesExpectations", "OSMatesInterface", "OSMatesPresentation",
-                "OSMatesTesting", .product(name: "OSMatesRemoteAPI", package: "OSMatesRemoteAPI"),
+                // The way of a screen from its machine's worker to a viewer is measured whole.
+                "OSMatesScreen", "OSMatesVideo", "OSMatesTesting",
+                .product(name: "OSMatesRemoteAPI", package: "OSMatesRemoteAPI"),
                 .product(name: "OSMatesRemoteProtocol", package: "OSMatesRemoteAPI"),
                 .product(name: "OSMatesMobileApplication", package: "OSMatesMobile"),
                 .product(name: "OSMatesMobileClient", package: "OSMatesMobile"),
                 .product(name: "OSMatesMobileDevice", package: "OSMatesMobile"),
                 .product(name: "OSMatesMobileDomain", package: "OSMatesMobile"),
+                .product(name: "OSMatesScreenWire", package: "OSMatesRemoteAPI"),
                 .product(name: "NIOEmbedded", package: "swift-nio"),
                 .product(name: "X509", package: "swift-certificates"),
                 .product(name: "SwiftASN1", package: "swift-asn1"),

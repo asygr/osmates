@@ -2,10 +2,10 @@ import Foundation
 import OSMatesTesting
 import Testing
 
-// ADR-0103, ADR-0174, ADR-0194, ADR-0263.
+// ADR-0103, ADR-0174, ADR-0194, ADR-0263, ADR-0265.
 enum RemoteFuzzTargets {
     static let all: [FuzzTarget] = [
-        TailnetHTTPFuzz.target, CloudHTTPFuzz.target, RemoteAPIFuzz.target,
+        TailnetHTTPFuzz.target, CloudHTTPFuzz.target, RemoteAPIFuzz.target, ScreenMessagesFuzz.target,
     ]
     static let names = all.map(\.name)
 
@@ -124,6 +124,14 @@ enum RemoteFuzzTargets {
         for seed in RemoteAPIFuzz.seeds {
             #expect(try await RemoteAPIFuzz.run(seed.bytes) == statuses[seed.label], "\(seed.label)")
         }
+    }
+
+    @Test func screenSeedsAreTheVectors() throws {
+        #expect(ScreenMessagesFuzz.seeds.count > 60)
+        let corpus = try FuzzCorpus.inputs(of: "screen-messages").filter { $0.name.hasPrefix("seed-") }
+        #expect(
+            Dictionary(uniqueKeysWithValues: corpus.map { ($0.name, $0.bytes) })
+                == Dictionary(uniqueKeysWithValues: ScreenMessagesFuzz.seeds.map { ("seed-\($0.label)", $0.bytes) }))
     }
 
     @Test func everyCorpusHasATarget() throws {

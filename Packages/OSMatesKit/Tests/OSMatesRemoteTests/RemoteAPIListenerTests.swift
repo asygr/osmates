@@ -59,6 +59,12 @@ import X509
 
     static var soon: Date { .now.addingTimeInterval(300) }
 
+    @Test func smallWritesDoNotWaitForTheAnswerToEarlierOnes() throws {
+        let parameters = RemoteAPIListener.parameters(NWProtocolTLS.Options())
+        let tcp = try #require(parameters.defaultProtocolStack.transportProtocol as? NWProtocolTCP.Options)
+        #expect(tcp.noDelay)
+    }
+
     // MARK: - Before TLS
 
     enum Way: String, CaseIterable {
@@ -604,7 +610,8 @@ import X509
         try holder.listen()
         await #expect(throws: (any Error).self) {
             _ = try await RemoteAPIListener(
-                port: holder.port, identity: studio, state: state(), service: FixedCalls())
+                port: holder.port, identity: studio, state: state(), service: FixedCalls(),
+                api: RemoteAPI(service: FixedCalls()))
         }
     }
 }

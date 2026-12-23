@@ -69,7 +69,7 @@ implement the ports, and executable entry points connect them. Package targets m
 | Agent tools and API | `OSMatesMCP`, `OSMatesClients`, `OSMatesAPI` | `OSMatesACP` |
 | Presentation | `OSMatesVision` | `OSMatesPresentation`, `OSMatesInterface`, `OSMatesLanguageModel` |
 | App windows and launchers | | `OSMatesSeamlessWire`, `OSMatesSeamlessHost`, `OSMatesLaunchers` |
-| Sound and video | | `OSMatesAudio`, `OSMatesAudioRealtime`, `OSMatesVideo` |
+| Sound and video | | `OSMatesAudio`, `OSMatesAudioRealtime`, `OSMatesVideo`, `OSMatesScreen` |
 | Remote access and reports | | `OSMatesRemote`, `OSMatesReports` |
 | Notices and build metadata | | `OSMatesSBOM`, `OSMatesThirdParty` |
 | Test support | | `OSMatesTesting`, `OSMatesExpectations`, `OSMatesIntegrationSupport` |
@@ -428,10 +428,14 @@ and [OSMatesMobile](#osmatesmobile) has its client. The
   `noSuchOperation`. The generated code is in the repository. It depends on the generator's runtime and Apple's HTTP
   types.
 - `OSMatesRemoteProtocol` holds what both sides have to work out alike: confirmation signatures, the six digits of a
-  pairing, the QR code's link, which request takes an Idempotency-Key, the age of a late input, the agent behind another
-  Mac, how long a body may be, and a refusal as the server writes it and as a call fails with it. It depends on
-  `OSMatesRemoteAPI` and Apple's structured header fields. `osmatesd` doesn't link it, so Domain works the digits and
-  the link out too, and `PairingAgreementTests` holds the two against each other.
+  pairing, the QR code's link, which request takes an Idempotency-Key, the agent behind another Mac, how long a body may
+  be, and a refusal as the server writes it and as a call fails with it. It depends on `OSMatesRemoteAPI` and Apple's
+  structured header fields. `osmatesd` doesn't link it, so Domain works the digits and the link out too, and
+  `PairingAgreementTests` holds the two against each other.
+- `OSMatesScreenWire` holds the messages of the screen's socket, their limits, and `InputClock`, the age of a late
+  input. It depends on no other module, so a process that serves or shows a screen links none of the OpenAPI code, which
+  `SharedModuleImportsTests` checks. `Browser/screen-wire.js` is the same for a page, and `Vectors/screen.txt` what the
+  tests of both read ([ADR-0265](adr/0265-the-screens-messages-are-a-format-of-our-own.md)).
 - `OSMatesFakeMac` answers the generated client in one process by the document's rules, for tests and the iPhone and
   iPad app's demo. No program of the Mac links it, which `SharedModuleImportsTests` checks.
 
@@ -714,17 +718,34 @@ separate from the encoder that writes the video file ([ADR-0101](adr/0101-record
 `ViewStream` encodes the machine's canvas with `LowLatencyEncoder`, H.264 on the hardware encoder, and `ViewColor` names
 the one colour every step uses, sRGB with BT.709's primaries and matrix; `ViewLedger`, pure, counts each view's frames
 in flight across its encoder sessions, and `ViewRate`, pure, sets its bit rate and size from queueing on the worker's
-clock. `GuestScreenSource` and `EngineViewSource` serve Application's `ViewSource` port: one canvas a machine
-(`ViewCanvasBuffer`), filled from the guest's capture connection through the `CaptureChannel` port that
-`GuestScreenCapture` serves, or from the engine's framebuffer images. The worker's composition root gives each engine
-its maker, so neither engine nor this module imports the other's adapter. On the viewing Mac, `RendererFrames` serves
-Application's `FrameDecoding` port with a display layer's renderer as a render synchronizer's receiver, and
-`ViewReceiver` hands it the view's frames in order and acknowledges each once it was admitted; the app links this module
-for the remote window ([ADR-0174](adr/0174-remote-view-and-control.md)). `AVFoundationCamera` runs one of the Mac's
-cameras on an `AVCaptureSession` for an engine machine's camera, and `CameraFrameConverter` turns its frames into the
-guest's stream, YUY2 through `VTPixelTransferSession` or MJPEG through the JPEG encoder; the worker's composition root
-hands them to the engine as its camera host, and the app lists the cameras through `AVFoundationCameraList`,
-Application's `MacCameraList` port ([ADR-0198](adr/0198-usb-camera-on-the-engine.md)).
+clock. `GuestScreenSource` and `EngineViewSource` serve Application's `ViewSource` port and, for viewers that speak
+other messages, `CanvasSource`: one canvas a machine (`ViewCanvasBuffer`), shared by all of its viewers, filled from the
+guest's capture connection through the `CaptureChannel` port that `GuestScreenCapture` serves, or from the engine's
+framebuffer images. The worker's composition root gives each engine its maker, so neither engine nor this module imports
+the other's adapter. On the viewing Mac, `RendererFrames` serves Application's `FrameDecoding` port with a display
+layer's renderer as a render synchronizer's receiver, and `ViewReceiver` hands it the view's frames in order and
+acknowledges each once it was admitted; the app links this module for the remote window
+([ADR-0174](adr/0174-remote-view-and-control.md)). `AVFoundationCamera` runs one of the Mac's cameras on an
+`AVCaptureSession` for an engine machine's camera, and `CameraFrameConverter` turns its frames into the guest's stream,
+YUY2 through `VTPixelTransferSession` or MJPEG through the JPEG encoder; the worker's composition root hands them to the
+engine as its camera host, and the app lists the cameras through `AVFoundationCameraList`, Application's `MacCameraList`
+port ([ADR-0198](adr/0198-usb-camera-on-the-engine.md)).
+
+### `OSMatesScreen`
+
+Screen is a viewer's screen, sound and input in the worker, which speak the messages of
+[the screen's socket](remote-protocol.md#51-the-screen-v1screenosmatescom). It depends on Application, Domain, Video for
+the machine's canvas, and `OSMatesScreenWire`. Only the worker links it, and only a Debug worker opens one
+([ADR-0267](adr/0267-the-macs-end-of-a-machines-screen.md)).
+
+- `ScreenHost` serves Application's `ScreenHosting`. A `ScreenSession` reads each `ScreenLink` from `osmates-remoted`,
+  hands the machine one input at a time, and ends the view.
+- `ScreenInputs` holds what comes before the machine: an input's age, what waits, the size a press was aimed at, and
+  what is held down. `InputSteps` turns the rest into what the engine takes.
+- `PictureSender` turns canvases into frames. `Pacer` says when, `PictureChange` what is new in one, `Quantizer` how
+  coarse, and `ScreenEncoder` is the hardware behind them. All but the last are pure, and tests give the sender an
+  encoder of their own.
+- `SoundSender` makes Opus of the machine's `MachineSoundFeed`, and `LinkWriter` writes it all without waiting.
 
 ### `OSMatesGuestAgent`
 
@@ -856,7 +877,9 @@ connection passes these in order:
    its device's or a stranger's, and closes it when the device is removed.
 3. `RemoteConnectionHandler` gives it 10 seconds for its first request, or for an upload's head, and answers one that
    can't be read. Hummingbird reads the requests.
-4. `RemoteAPI` holds what every request passes: the rate, the route, `RemoteCallMiddleware`, then the generated code.
+4. `RemoteHTTPChannel` makes the first request a socket when it is a WebSocket handshake with a good ticket. Everything
+   else goes on to Hummingbird, a refused upgrade as a plain request whose answer is the connection's last.
+5. `RemoteAPI` holds what every request passes: the rate, the route, `RemoteCallMiddleware`, then the generated code.
    `RemoteOperations` has the handlers. A new operation is a method there, and a rule for all of them a middleware in
    `RemoteAPI`.
 
@@ -866,6 +889,11 @@ request, and asks `osmatesd` with `begin`. The answer is to run it, to give the 
 confirmation, or a refusal. A request that runs has an ID, by which it changes something about its device, and ends with
 `end`, which `osmatesd` writes to the trail and keeps for the key. `RemoteReports` sends what has no answer, such as a
 connection's start and end, one after the other.
+
+`RemoteSockets` gives the tickets of `openView`, each with the worker's socket behind it, and closes both. `osmatesd`
+opens a machine's screen once for the ID of an admitted `openView`, never for a device the helper only names.
+`ScreenSocket` carries a screen's messages between the WebSocket and the worker unread, with the time each came, the
+pings and the limits ([ADR-0267](adr/0267-the-macs-end-of-a-machines-screen.md)).
 
 ### `OSMatesSeamlessWire`
 
@@ -915,9 +943,10 @@ sides the same SPDX representation ([ADR-0087](adr/0087-open-source-notices-and-
 Testing provides port fakes and shared test utilities such as `ViewSettling`, `HostileGuest`, `GuestMarkupScan`,
 `AttachedVolume` and `HostTool`. It depends on API, Application, Domain, GPU and Scanout, for the GPU's fakes, on
 Process for `HostTool`, which runs a program of the Mac through `ChildProcess` with a limit, and on Storage for
-`PrivateMountPoint`, the folder `AttachedVolume` mounts its image on. Unit tests can exercise application decisions
-without launching a VM, while integration tests compose real adapters. Shared hostile-input helpers check that guest
-strings stay bounded and marked through the same results a client receives
+`PrivateMountPoint`, the folder `AttachedVolume` mounts its image on. For the screen it has `FakeScreenMachine`,
+`TestPicture`, whose pixels say which picture they are, and `ScreenDecoder`, a viewer's decoder. Unit tests can exercise
+application decisions without launching a VM, while integration tests compose real adapters. Shared hostile-input
+helpers check that guest strings stay bounded and marked through the same results a client receives
 ([ADR-0004](adr/0004-layered-architecture.md), [ADR-0038](adr/0038-xcode-test-plan.md),
 [ADR-0102](adr/0102-guest-content-is-marked-and-bounded.md)).
 

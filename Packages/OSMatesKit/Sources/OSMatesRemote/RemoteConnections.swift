@@ -22,6 +22,8 @@ final class RemoteConnections: Sendable {
         // What osmatesd knows a device's connection by.
         var report: UUID?
         var agent: String?
+        // Ends a socket in place of the close.
+        var removed: (@Sendable () -> Void)?
     }
 
     private struct State {
@@ -172,6 +174,15 @@ final class RemoteConnections: Sendable {
         state.withLock { $0.connections[ObjectIdentifier(channel)]?.caller }
     }
 
+    // Ends the connection of a device that is removed from here on. False when it was already, or the connection closed.
+    func whenRemoved(_ channel: any Channel, _ end: @escaping @Sendable () -> Void) -> Bool {
+        state.withLock { state in
+            guard state.connections[ObjectIdentifier(channel)]?.caller?.device != nil else { return false }
+            state.connections[ObjectIdentifier(channel)]?.removed = end
+            return true
+        }
+    }
+
     // A device that was removed loses its connections, and a key the Mac doesn't know its own once nothing admits it.
     // Each gets the answer it waits for first, such as that to its own removal.
     func update(_ change: (inout RemoteAdmission) -> Void) {
@@ -179,20 +190,24 @@ final class RemoteConnections: Sendable {
         let closing = state.withLock { state in
             change(&state.admission)
             let admission = state.admission
-            var closing: [any Channel] = []
+            var closing: [Connection] = []
             for (id, connection) in state.connections {
                 guard let caller = connection.caller else { continue }
                 let device = admission.devices[caller.key.fingerprint]
                 state.connections[id]?.caller?.device = device
                 follow(id, in: &state)
                 if device == nil, caller.device != nil || !admission.admits(caller.key.fingerprint, at: now) {
-                    closing.append(connection.channel)
+                    closing.append(connection)
                 }
             }
             return closing
         }
-        for channel in closing {
-            channel.triggerUserOutboundEvent(RemoteConnectionHandler.CloseAfterAnswer(), promise: nil)
+        for connection in closing {
+            if let removed = connection.removed {
+                removed()
+            } else {
+                connection.channel.triggerUserOutboundEvent(RemoteConnectionHandler.CloseAfterAnswer(), promise: nil)
+            }
         }
     }
 }

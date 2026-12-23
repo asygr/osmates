@@ -132,6 +132,15 @@ public protocol RunningMachine: Sendable {
     // reaches the machine only through `deadline.admit`, so none lands after its view ended or past its 10 seconds;
     // releases go unchecked. Throws `InputError.inputExpired` at the step the gate refused (ADR-0174 point 12).
     func performViewInput(_ actions: [InputAction], shown frame: FrameID?, deadline: InputDeadline) async throws
+    // A viewer's relative mouse, whose every report goes through `deadline.admit` too.
+    func performViewPointer(_ report: MouseReport, deadline: InputDeadline) async throws
+    // Whether the machine has that mouse, and the least of a notch its guest scrolls by.
+    var takesRelativePointer: Bool { get async }
+    var scrollStep: Double { get async }
+    // Whether the pictures of `viewSource` have the guest's pointer in them.
+    var viewsShowPointer: Bool { get async }
+    // What the machine plays; nil where the framework plays it itself, out of reach.
+    func soundFeed() async -> (any MachineSoundFeed)?
     // The machine's picture for views, made once a run; throws without a display (ADR-0174 point 3).
     func viewSource() async throws -> any ViewSource
     // The window's relative mouse and pinch, which only the engine's window makes.
@@ -225,6 +234,18 @@ extension RunningMachine {
 
     public func perform(_ actions: [InputAction]) async throws {
         try await perform(actions, shown: nil)
+    }
+
+    public func performViewPointer(_ report: MouseReport, deadline: InputDeadline) async throws {
+        throw ServiceError.controlFailed("This machine has no relative mouse.")
+    }
+
+    public var takesRelativePointer: Bool { get async { false } }
+    public var scrollStep: Double { get async { 1 } }
+    public var viewsShowPointer: Bool { get async { false } }
+
+    public func soundFeed() async -> (any MachineSoundFeed)? {
+        nil
     }
 
     // Only OSMates' own engine has a camera (ADR-0198).

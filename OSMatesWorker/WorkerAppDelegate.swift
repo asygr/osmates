@@ -12,6 +12,7 @@ import OSMatesInterface
 import OSMatesPlatform
 import OSMatesPresentation
 import OSMatesScanout
+import OSMatesScreen
 import OSMatesStorage
 import OSMatesVideo
 import OSMatesVirgl
@@ -138,6 +139,12 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         let makeEngineViews: HypervisorEngine.ViewSourceMaker = { frames, display in
             EngineViewSource(frames: frames, display: display)
         }
+        // The remote API is a Debug build's until it takes the place of the paired Macs' protocol (ADR-0263).
+        #if DEBUG
+            let screenHost: (any ScreenHosting)? = ScreenHost()
+        #else
+            let screenHost: (any ScreenHosting)? = nil
+        #endif
         // ANGLE's libraries, which the worker's bundle embeds, load only for a machine with the accelerated GPU, and
         // the render server starts only for it, on either engine.
         let frameworks =
@@ -316,7 +323,7 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
             screenReader: VisionTextRecognizer(), capacity: FileMachineStore.volume(holding:),
             suspensions: FileSuspensionStore(), hostBuild: SystemHostFacts.system.description,
             build: build, listening: LoopbackListeners(), socketPairs: SocketPairs.make,
-            viewChannels: SocketPairs.views,
+            viewChannels: SocketPairs.views, screenHost: screenHost, screenChannels: SocketPairs.screens,
             showWindow: { [weak self] in await self?.personAskedForTheWindow() },
             seamless: SeamlessWindows(
                 set: { [weak self] on, opening in

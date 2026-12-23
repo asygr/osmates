@@ -1340,6 +1340,20 @@ public final class FakeMachine: RunningMachine {
         return views
     }
 
+    // The engine's relative mouse, which a test takes away for a machine of the framework's.
+    public let hasRelativePointer = Mutex(true)
+    public let sound = FakeSoundFeed()
+
+    public var takesRelativePointer: Bool { get async { hasRelativePointer.withLock { $0 } } }
+
+    public func performViewPointer(_ report: MouseReport, deadline: InputDeadline) async throws {
+        await pass(\.inputHold)
+        let deliver = { self.state.withLock { $0.performedWindowPointers.append(.mouse(report)) } }
+        guard try deadline.admit(deliver) == .delivered else { throw InputError.inputExpired }
+    }
+
+    public func soundFeed() async -> (any MachineSoundFeed)? { sound }
+
     public var viewInput: [InputAction] { state.withLock { $0.viewInput } }
     public var viewFrames: [FrameID?] { state.withLock { $0.viewFrames } }
 

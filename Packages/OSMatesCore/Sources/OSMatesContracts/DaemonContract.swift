@@ -254,6 +254,9 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
     case asDevice(RemoteDeviceID, DaemonRequest)
     // A device's view of a running machine: the worker's end of its socket rides as the reply's attachment (ADR-0174).
     case openRemoteView(machine: String)
+    // A machine's screen for the remote API's request that osmatesd admitted as `run`: its device, once, with the worker's
+    // end as for a view (ADR-0266).
+    case openDeviceScreen(machine: String, run: UUID)
     // For the question a paired Mac's Undo Agent Session asks first.
     case sessionUndo(machine: String)
     // For the app's marks alone (ADR-0174).
@@ -399,7 +402,7 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
             .reportRemoteNetwork, .askPairing, .pairingAskEnded, .forgetPairedMac, .rememberRemoteMac, .remoteDialed,
             .deviceConnection, .deviceKeyDone, .asDevice, .reportTailnet, .registerPasskey, .passkeySignedIn,
             .addPushSubscription, .removePushSubscription, .reportCloud, .recordFunnel, .registerCloudClient,
-            .cloudClient, .requestCloudConsent, .cloudToken, .checkCloudToken, .deviceCall:
+            .cloudClient, .requestCloudConsent, .cloudToken, .checkCloudToken, .deviceCall, .openDeviceScreen:
             [.remote]
         case .remoteStatus, .changeRemoteSettings, .remoteTokens, .createRemoteToken, .revokeRemoteToken,
             .remoteConnections, .remoteDevices, .unpairDevice, .openPairingWindow, .pairingStatus, .typePairingCode,
@@ -653,7 +656,7 @@ public enum WorkerRequest: Codable, Equatable, Sendable {
     case forwards
     case openGuestStream(port: UInt16)
     // A device's view, under the id osmatesd gave it; the reply carries its socket (ADR-0174).
-    case openView(UUID, viewer: String)
+    case openView(UUID, viewer: String, kind: RemoteViewKind)
     // osmatesd's answer to a program's request, for the agent to hand on (ADR-0131).
     case answerGuest(GuestHostCallID, GuestHostAnswer)
     // A join with a lease carries the new network's serialisation as its attachment (ADR-0078, amended 2026-12-08).

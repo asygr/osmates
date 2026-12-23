@@ -56,12 +56,12 @@ enum RemoteAPIFuzz {
         let caller = RemoteCaller(key: key, device: first & 1 == 1 ? phone : nil, address: "192.168.1.30")
         var limits = RemoteAPIListener.Limits()
         limits.header = header
-        let http = RemoteAPIListener.http(api, limits: limits, caller: { _ in caller }, identify: { _ in true })
+        let http = RemoteHTTPChannel(
+            requests: RemoteAPIListener.requests(api, caller: { _ in caller }), limits: limits, sockets: nil,
+            identify: { _ in true }, caller: { _ in caller }, whenRemoved: { _, _ in true })
         let channel = NIOAsyncTestingChannel()
-        let value = try await channel.eventLoop.flatSubmit {
-            http.setup(channel: channel, logger: RemoteAPI.silent)
-        }.get()
-        async let served: Void = http.handle(value: value, logger: RemoteAPI.silent)
+        let kind = try await channel.eventLoop.submit { try http.setup(channel: channel) }.get()
+        async let served: Void = http.serve(kind)
         try await channel.connect(to: SocketAddress(ipAddress: "127.0.0.1", port: 1)).get()
         // Throws what the pipeline didn't take, which is the unread rest of a request that can't be read.
         _ = try? await channel.writeInbound(ByteBuffer(bytes: input.dropFirst()))
