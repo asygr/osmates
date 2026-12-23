@@ -279,11 +279,12 @@ ROAMING_SEEDS ?= 1-200
 test-roaming-model: test-build ## Run the roaming model’s random runs over many seeds.
 	OSMATES_ROAMING_SEEDS=$(ROAMING_SEEDS) $(SWIFT_TESTS) roaming-model
 
-## The document's rules, that the Swift code in the repository is what it gives, both packages' tests, and that
-## check-breaking.sh finds what breaks.
+## The document's rules, that the Swift code in the repository is what it gives, both packages' tests, the browser's
+## reader of the screen's messages, and that check-breaking.sh finds what breaks.
 test-remote-api: ## Run the remote API’s tests and check its generated code.
 	scripts/build/remote-api.sh check
 	$(SWIFT_TESTS) remote-api
+	scripts/test/test-screen-wire.sh
 	scripts/test/test-check-breaking.py
 
 ## The iPhone and iPad app's package on the Mac: its client talks TLS to a fake Mac on this Mac's loopback.

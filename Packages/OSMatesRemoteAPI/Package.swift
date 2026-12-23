@@ -10,6 +10,8 @@ let package = Package(
     products: [
         .library(name: "OSMatesRemoteAPI", targets: ["OSMatesRemoteAPI"]),
         .library(name: "OSMatesRemoteProtocol", targets: ["OSMatesRemoteProtocol"]),
+        // Without the OpenAPI runtime: the process that serves the screen links nothing else of this package.
+        .library(name: "OSMatesScreenWire", targets: ["OSMatesScreenWire"]),
         // For tests and the app's demo, never a program of the Mac.
         .library(name: "OSMatesFakeMac", targets: ["OSMatesFakeMac"]),
     ],
@@ -27,9 +29,11 @@ let package = Package(
                 "OSMatesRemoteAPI", runtime, httpTypes,
                 .product(name: "RawStructuredFieldValues", package: "swift-http-structured-headers"),
             ]),
+        .target(name: "OSMatesScreenWire"),
         .target(
             name: "OSMatesFakeMac", dependencies: ["OSMatesRemoteAPI", "OSMatesRemoteProtocol", runtime, httpTypes]),
         .testTarget(name: "OSMatesRemoteProtocolTests", dependencies: ["OSMatesRemoteProtocol"]),
+        .testTarget(name: "OSMatesScreenWireTests", dependencies: ["OSMatesScreenWire"]),
         .testTarget(name: "OSMatesFakeMacTests", dependencies: ["OSMatesFakeMac", "OSMatesRemoteProtocol"]),
     ]
 )
