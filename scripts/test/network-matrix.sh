@@ -59,8 +59,8 @@ fi
 say() { printf '%s\n' "$*" | tee -a "$report"; }
 
 # What the firewall was, as socketfilterfw printed it, so that the trap puts it back.
-global_was=$("$firewall" --getglobalstate | grep -q "enabled" && echo on || echo off)
-stealth_was=$("$firewall" --getstealthmode | grep -qi "is on" && echo on || echo off)
+global_was=$(grep -q "enabled" <<<"$("$firewall" --getglobalstate)" && echo on || echo off)
+stealth_was=$(grep -qi "is on" <<<"$("$firewall" --getstealthmode)" && echo on || echo off)
 
 echo "The matrix asks for your password once, for socketfilterfw, kill and killall."
 sudo -v

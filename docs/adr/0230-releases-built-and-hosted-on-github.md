@@ -199,3 +199,5 @@ date: 2026-12-05
   file a release publishes, and the SBOM for the disk image and its deltas, before `publish`.
 - Point 3 is amended by [ADR-0260](0260-one-machine-on-several-macs.md) on 2026-12-17: the secrets add
   `DAEMON_PROVISIONING_PROFILE`, osmatesd's Developer ID profile, installed and removed as the other two are.
+- Point 1 is amended by [ADR-0270](0270-standard-checks-in-place-of-home-made-ones.md) on 2026-12-23: the tag's
+  message is `OSMates <version>`.

@@ -30,7 +30,7 @@ entitlements=$(codesign -d --entitlements - --xml "${RUNNER}" 2>/dev/null) || { 
 	echo "OSMatesUITests/OSMatesUITests.entitlements turns it off; check that Xcode still applies it."; \
 	exit 1; fi
 "${APP}/Contents/MacOS/OSMates" --register-daemon
-launchctl kickstart -k gui/$(id -u)/com.osmates.OSMates.Daemon
+launchctl kickstart -k "gui/$(id -u)/com.osmates.OSMates.Daemon"
 set +e
 TEST_RUNNER_OSMATES_WINDOWS_ISO="${OSMATES_WINDOWS_ISO}" TEST_RUNNER_OSMATES_MACOS_IPSW="${OSMATES_MACOS_IPSW}" \
 	TEST_RUNNER_OSMATES_TEST_GUEST="$TEST_GUEST" \

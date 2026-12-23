@@ -5,10 +5,12 @@ set -euo pipefail
 #        dmg.sh make <app> <image.dmg>
 # Lays out the disk image a release signs and notarizes: the app and a link to Applications at the places
 # dmg/background.png shows them, with the app's icon for the volume's (ADR-0213). It neither signs nor verifies the
-# image; release.sh does. prepare installs dmgbuild at the versions dmg/requirements.txt pins, as wheels checked by
-# their SHA-256, into .build/dmgbuild, again only after the requirements change.
+# image; release.sh does. prepare installs dmgbuild at the versions dmg/requirements.txt pins
+# into .build/dmgbuild.
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# shellcheck source=scripts/build/python-venv.sh
+source "$ROOT/scripts/build/python-venv.sh"
 LAYOUT="$ROOT/scripts/release/dmg"
 REQUIREMENTS="$LAYOUT/requirements.txt"
 VENV="$ROOT/.build/dmgbuild"
@@ -19,30 +21,8 @@ die() {
     exit 1
 }
 
-python() {
-    local candidate
-    for candidate in python3 python3.16 python3.15 python3.14 python3.13 python3.12 python3.11; do
-        if command -v "$candidate" >/dev/null &&
-            "$candidate" -c 'import sys; sys.exit(sys.version_info[:2] < (3, 11))' 2>/dev/null; then
-            command -v "$candidate"
-            return
-        fi
-    done
-    die "dmgbuild needs CPython 3.11 or later on the PATH, such as Homebrew's: brew install python@3.14"
-}
-
 prepare() {
-    local interpreter problems
-    if ! cmp -s "$REQUIREMENTS" "$VENV/requirements.txt"; then
-        interpreter="$(python)"
-        rm -rf "$VENV"
-        "$interpreter" -m venv "$VENV"
-        "$VENV/bin/pip" install --quiet --disable-pip-version-check --require-hashes --only-binary=:all: --no-deps \
-            -r "$REQUIREMENTS"
-        problems="$("$VENV/bin/pip" check --disable-pip-version-check)" ||
-            die "$REQUIREMENTS misses what dmgbuild needs: $problems"
-        cp "$REQUIREMENTS" "$VENV/requirements.txt"
-    fi
+    pinned_venv "$VENV" "$REQUIREMENTS" || die "no dmgbuild from $REQUIREMENTS"
     "$VENV/bin/python" -I -m dmgbuild --version >/dev/null || die "dmgbuild does not start"
 }
 

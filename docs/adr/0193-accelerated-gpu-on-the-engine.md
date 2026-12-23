@@ -757,3 +757,5 @@ date: 2026-11-12
   - DXMT's Direct3D 12 also gets what games use and it lacked: bundles, resolves of regions, copies between formats of
     one texel size, an answer for every feature query, and buffers placed over each other.
   - DXMT's `tests/native` and the fork's neptune suites cover each case.
+- Point 11 is amended by [ADR-0270](0270-standard-checks-in-place-of-home-made-ones.md) on 2026-12-23: `release.sh`
+  alone checks for the switch and for `ownGraphicsDriver`, in the built app.

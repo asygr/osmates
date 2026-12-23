@@ -11,20 +11,12 @@ a fix `0.N.P`, and 1.0.0 is the first stable release. `CFBundleVersion` is the s
 a version is published once ([ADR-0083](../adr/0083-notarized-releases-and-sparkle-updates.md)). Set it in the
 release's pull request, with the update's notes in `docs/releases/<version>.md`: no title, and only the Keep a Changelog
 headings that apply, as `## Added`, `## Changed`, `## Deprecated`, `## Removed`, `## Fixed` and `## Security`, and links
-that are absolute URLs. The release refuses a version without its notes. Sparkle and the GitHub release show them, then
-Known issues, the sections of `guide/known-issues.md` in [osmates/docs](https://github.com/osmates/docs) with their
-links made absolute, among them the unsigned Windows agent's, which links
-`https://osmates.com/docs/windows-guest-agent`
-([ADR-0089](../adr/0089-windows-agent-versioning-and-signing.md) point 4), then links to its SBOM and to the source of
+that are absolute URLs. The release refuses a version without its notes. Sparkle and the GitHub release show them, then a
+link to [Known issues](https://osmates.com/docs/known-issues), then links to its SBOM and to the source of
 what it carries under the GPL, assets of the same release
 ([ADR-0087](../adr/0087-open-source-notices-and-sbom.md)), then the release before it on its channel, in its own
 release, and the guide's way back to it
 ([ADR-0094](../adr/0094-snapshots-before-machine-version-changes.md)).
-
-The tag's message names the commit of osmates/docs whose known issues the notes carry
-([ADR-0214](../adr/0214-user-guide-in-its-own-repository.md)). `make tag` takes the commit `main` of osmates/docs is on,
-or the one `OSMATES_DOCS_COMMIT` names. The release reads `guide/known-issues.md` at that commit through `gh`, or from
-a checkout of osmates/docs that `OSMATES_DOCS` names, and writes the commit to `docs.json`.
 
 ## Third-party updates
 
@@ -78,12 +70,11 @@ A release of the default channel is soaked before its tag, and a beta is not soa
    `make tag` checks what needs no build: the tag's form against `MARKETING_VERSION`, with only the beta form below
    1.0.0, the notes, the soak record, a version newer than every item of the appcast and on no GitHub release, and for
    the official app the pricing and the association of [Release checks](#release-checks). Then it makes a signed,
-   annotated tag with the message `OSMates <version>` and `Known issues: osmates/docs@<commit>`, pushes it, and prints
-   where to follow the run. The tag ruleset "release tags" lets only the repository's admins create, move or delete a
+   annotated tag with the message `OSMates <version>`, pushes it, and prints where to follow the run. The tag ruleset "release tags" lets only the repository's admins create, move or delete a
    `v*` tag.
 3. Follow the run with `gh run watch -R osmates/osmates`. A release takes about two hours.
 4. When the `site` job printed a `git push`, run it. Then update osmates.com's docs pin to the tag and deploy it the
-   same day. Until that deploy, a page new in the release returns 404; the release notes include known issues in full.
+   same day. Until that deploy, a page new in the release returns 404.
 
 ## The release job
 
@@ -94,7 +85,7 @@ A release of the default channel is soaked before its tag, and a beta is not soa
      age public key;
   2. checks out the tag with its whole history, then `release.sh check-tag`: the tag is annotated and verified by
      GitHub, is `v<version>` or `v<version>-beta.<n>` with `MARKETING_VERSION`'s version, only the beta form below
-     1.0.0, is on `main`, names a commit on `main` of osmates/docs, and has no published release;
+     1.0.0, is on `main`, and has no published release;
   3. installs its tools and Rust's pinned toolchain, and builds libtpms and the GPU renderer from source, with no cache;
   4. only then checks out `Packages/OSMatesEdition/Pro` at the commit the tag records, with a read-only deploy key of
      osmates/pro, installs the three provisioning profiles, makes a keychain file with the Developer ID identities, and
@@ -414,9 +405,8 @@ be read.
 
 ## Announcements
 
-`announce` posts to `#osmates-releases` on Discord as OSMates, through `DISCORD_RELEASES_WEBHOOK`: a line naming the
-version, then one embed with `docs/releases/<version>.md`, cut before a heading to fit Discord's 4,096 characters,
-"Full notes in the update window." and a link to the tag's GitHub release, with no mentions. The URL reaches `curl`
+`announce` posts to `#osmates-releases` on Discord as OSMates, through `DISCORD_RELEASES_WEBHOOK`: one line
+with the version and a link to its GitHub release, with no mentions. The URL reaches `curl`
 only through a config on a pipe. A post Discord refuses fails `announce` alone and leaves the release published; re-run
 the job.
 

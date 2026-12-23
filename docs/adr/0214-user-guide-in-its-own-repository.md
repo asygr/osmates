@@ -78,3 +78,9 @@ date: 2026-12-02
   doesn't need.
 - A copy of `known-issues.md` committed here for each release: two copies drift, and a release gains a step.
 - Checking guide links here against osmates/docs' navigation: a second pin to keep in step for one check.
+
+## Amendments
+
+- Points 3 and 5 are superseded by [ADR-0270](0270-standard-checks-in-place-of-home-made-ones.md) on 2026-12-23: the
+  notes link the known issues page, the tag names no commit of osmates/docs, and `ReferenceTests` checks no links. A
+  page is `src/content/docs/<page>.mdx` in osmates/docs.

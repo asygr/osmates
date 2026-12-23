@@ -213,3 +213,5 @@ without a bot: `content` up to 2,000 characters, an embed's description up to 4,
   release reads the published feed from the branch `appcast` and GitHub's releases, with no bucket, and the release
   job's `announce` job posts to `#osmates-releases` with a link to the tag's GitHub release. The amendment of
   2026-12-01 on these points no longer applies.
+- Point 13 is amended by [ADR-0270](0270-standard-checks-in-place-of-home-made-ones.md) on 2026-12-23: the post is one
+  line with the version and a link to the GitHub release, without the notes.

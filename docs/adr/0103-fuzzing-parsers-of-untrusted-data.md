@@ -388,3 +388,5 @@ Tools on this platform:
   pairings and signed confirmations too, and `app-links` a device's question's link.
 - Point 7 is amended by [ADR-0265](0265-the-screens-messages-are-a-format-of-our-own.md) on 2026-12-23:
   `OSMatesRemoteTests` has `screen-messages`, the screen's messages at both ends and what typed text becomes.
+- Point 2 is amended by [ADR-0270](0270-standard-checks-in-place-of-home-made-ones.md) on 2026-12-23:
+  `ThreatModelTests` checks the fuzz coverage alone, not the headings.

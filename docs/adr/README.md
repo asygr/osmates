@@ -277,3 +277,4 @@ and 0137 to 0140 were never used.
 | 0267 | [The worker speaks the screen's messages, and the remote helper carries them and tells when each came](0267-the-macs-end-of-a-machines-screen.md) | proposed |
 | 0268 | [One viewer module for iOS and macOS shows a machine's screen and sends input to it](0268-one-viewer-module-for-ios-and-macos.md) | proposed |
 | 0269 | [The Mac says what a device may do and how far it is, and the device sends each order under one key](0269-devices-orders-and-jobs.md) | proposed |
+| 0270 | [Checks hold what breaks a user or a release, with standard tools where one exists](0270-standard-checks-in-place-of-home-made-ones.md) | accepted |

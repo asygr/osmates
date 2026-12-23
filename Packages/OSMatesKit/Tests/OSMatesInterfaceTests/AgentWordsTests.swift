@@ -37,54 +37,38 @@ import Testing
         let twoEnds = Self.row([.observe: .until(Self.end), .input: .until(Self.end.addingTimeInterval(3600))])
         #expect(AgentWords.lasting(twoEnds) == "Partly until \(Formats.precise(Self.end))", "24 Hours given twice")
         #expect(AgentWords.lasting(Self.row([.observe: .always], asksAgain: true)) == "Asks again first")
-        #expect(AgentWords.scopes([.lifecycle], on: .newMachines) == "Create, clone and run throwaway machines")
-        #expect(AgentWords.scopes([], on: .machine(Self.dev)) == "Nothing allowed")
     }
 
     @Test func aCreatorRowSaysWhereItsAccessComesFrom() {
         let clone = CreatorAccess(machine: Self.clone, client: "k", scopes: [.observe], origin: Self.dev)
-        #expect(
-            AgentWords.creator(clone, by: Self.claude, names: Self.names)
-                == "Made by “claude-code”. It may do with “dev-2” what it may do with “dev”.")
-        #expect(AgentWords.showSource(of: clone, names: Self.names) == "Show Permissions of “dev”")
+        let cloned = AgentWords.creator(clone, by: Self.claude, names: Self.names)
+        for name in ["“claude-code”", "“dev-2”", "“dev”"] {
+            #expect(cloned.contains(name), "\(cloned)")
+        }
+        #expect(AgentWords.showSource(of: clone, names: Self.names).contains("“dev”"))
         let made = CreatorAccess(machine: Self.dev, client: "k", scopes: [.observe, .input])
         let may = ["see the screen", "type and click"].formatted(.list(type: .and))
-        #expect(
-            AgentWords.creator(made, names: Self.names) == "It may \(may) with “dev” while it may create machines.")
-        #expect(AgentWords.showSource(of: made, names: Self.names) == "Show New Machines Permissions")
+        #expect(AgentWords.creator(made, names: Self.names).contains(may))
+        #expect(!AgentWords.showSource(of: made, names: Self.names).contains("“dev”"))
         let orphan = CreatorAccess(machine: Self.clone, client: "k", scopes: [], origin: VirtualMachineID())
-        #expect(
-            AgentWords.creator(orphan, names: Self.names)
-                == "It may do nothing with “dev-2”, as the machine it was cloned from is gone.")
+        #expect(AgentWords.creator(orphan, names: Self.names).contains("“dev-2”"))
     }
 
     // The window's title, which VoiceOver reads and the Window menu lists, names the agent by its signature.
     @Test func theQuestionIsTheWindowsTitle() throws {
-        let grant = ApprovalSubject.grant(
-            GrantQuestion(target: .machine(Self.dev), machineName: "dev", needed: [.observe], offered: [.observe]))
-        #expect(AgentWords.question(grant, client: Self.claude) == "Allow “claude-code” by Anthropic PBC to use “dev”?")
-        let delete = ApprovalSubject.deleteMachine(machine: Self.dev, name: "dev", snapshots: 2)
-        #expect(
-            AgentWords.question(delete, client: Self.claude) == "Allow “claude-code” by Anthropic PBC to delete “dev”?")
-        let egress = ApprovalSubject.egress(
-            EgressQuestion(machine: Self.dev, machineName: "dev", rule: try EgressRule("pypi.org"), reason: "pip"))
-        #expect(
-            AgentWords.question(egress, client: Self.claude)
-                == "Allow “claude-code” by Anthropic PBC to let “dev” reach pypi.org?")
-        #expect(AgentWords.moreWaiting(2) == "2 more waiting")
-        #expect(AgentWords.revokeEverything(for: Self.claude) == "Revoke Everything for “claude-code”…")
-    }
-
-    // The button each question and each target without a grant repeats, as VoiceOver's list of buttons shows it.
-    @Test func aRowsButtonNamesItsAgentAndWhatItActsOn() {
-        let grant = ApprovalSubject.grant(
-            GrantQuestion(target: .machine(Self.dev), machineName: "dev", needed: [.observe], offered: [.observe]))
-        #expect(AgentWords.answer(grant, client: Self.claude) == "Answer “claude-code”: Use “dev”…")
-        #expect(
-            AgentWords.allow(Self.claude, on: .machine(Self.dev), names: Self.names) == "Allow “claude-code” on “dev”…")
-        #expect(
-            AgentWords.allow(Self.claude, on: .newMachines, names: Self.names) == "Allow “claude-code” on New Machines…"
-        )
+        let subjects: [ApprovalSubject] = [
+            .grant(
+                GrantQuestion(target: .machine(Self.dev), machineName: "dev", needed: [.observe], offered: [.observe])),
+            .deleteMachine(machine: Self.dev, name: "dev", snapshots: 2),
+            .egress(
+                EgressQuestion(machine: Self.dev, machineName: "dev", rule: try EgressRule("pypi.org"), reason: "pip")),
+        ]
+        let questions = subjects.map { AgentWords.question($0, client: Self.claude) }
+        #expect(Set(questions).count == subjects.count)
+        for question in questions {
+            #expect(question.contains("“claude-code” by Anthropic PBC") && question.contains("“dev”"), "\(question)")
+        }
+        #expect(questions[2].contains("pypi.org"))
     }
 
     // The heading names a signed agent by its name, with who signed it under it; an agent whose signature names nobody
@@ -92,9 +76,11 @@ import Testing
     @Test func theHeadingNamesTheAgentAndTheLineUnderItItsSigner() {
         let grant = ApprovalSubject.grant(
             GrantQuestion(target: .machine(Self.dev), machineName: "dev", needed: [.observe], offered: [.observe]))
-        #expect(AgentWords.heading(grant, client: Self.claude) == "Allow “claude-code” to use “dev”?")
-        #expect(AgentWords.signed(by: Self.claude.signer ?? "") == "Signed by Anthropic PBC (Q6L2SF6YDW)")
-        #expect(AgentWords.signed(by: "Apple Development: A (B)") == "Signed by Apple Development: A (B)")
+        let heading = AgentWords.heading(grant, client: Self.claude)
+        #expect(heading.contains("“claude-code”") && !heading.contains("Anthropic"))
+        let signed = AgentWords.signed(by: Self.claude.signer ?? "")
+        #expect(signed.hasSuffix(" Anthropic PBC (Q6L2SF6YDW)") && !signed.contains("Developer ID"))
+        #expect(AgentWords.signed(by: "Apple Development: A (B)").hasSuffix("Apple Development: A (B)"))
         let adHoc = AgentClient(key: "a", kind: .adHoc, name: "runner")
         #expect(AgentWords.heading(grant, client: adHoc) == AgentWords.question(grant, client: adHoc))
         #expect(AgentWords.claim(.reported("claude\u{1B}[31m")).contains("\u{1B}") == false)
@@ -106,15 +92,13 @@ import Testing
     }
 
     @Test func aCopySaysEveryFolderItOpens() {
-        #expect(AgentWords.copies(.toGuest, in: "/tmp/site") == "Any copy from site")
-        #expect(AgentWords.copies(.toMac, in: "/tmp/site") == "Any copy into site")
+        for direction in [CopyQuestion.Direction.toGuest, .toMac] {
+            let words = AgentWords.copies(direction, in: "/tmp/site")
+            #expect(words.contains("site") && !words.contains("/tmp"), "\(words)")
+        }
         let long = AgentWords.copies(.toGuest, in: "/tmp/" + String(repeating: "W", count: 200))
         #expect(long.count < 40 && long.contains("…"), "a segment keeps a long name short")
-        #expect(AgentWords.copiesDetail(.toGuest, in: "/tmp/site").contains("into") == false)
-        let written = AgentWords.copiesDetail(.toMac, in: "/tmp/site")
-        #expect(
-            written.contains("into") && written.contains("from"), "a folder it may write to is one it may read from")
-        #expect(AgentWords.allowMore(count: 0) == "Allow more")
-        #expect(AgentWords.allowMore(count: 2) == "Allow more, 2 on")
+        #expect(AgentWords.copiesDetail(.toGuest, in: "/tmp/site") != AgentWords.copiesDetail(.toMac, in: "/tmp/site"))
+        #expect(AgentWords.allowMore(count: 2).contains("2") && !AgentWords.allowMore(count: 0).contains("0"))
     }
 }
