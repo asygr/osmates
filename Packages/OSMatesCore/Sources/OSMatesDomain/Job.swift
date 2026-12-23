@@ -268,7 +268,8 @@ public struct JobProgress: Codable, Hashable, Sendable {
     }
 }
 
-public enum JobResult: Codable, Hashable, Sendable {
+// Indirect: unboxed, a Debug build's decoder overflows the 512 KB stack of the queue that takes the reply.
+public indirect enum JobResult: Codable, Hashable, Sendable {
     case machine(MachineDetails)
     case deleted(creation: Bool)
     case started(VirtualMachineStatus, guest: GuestInfo?, readiness: GuestReadiness?)
