@@ -101,6 +101,12 @@ public enum DeviceCall: Codable, Hashable, Sendable {
     // Whose screen it is, asked by osmatesd itself before it opens the machine's.
     case screen(machine: String, run: UUID)
     case mac
+
+    case questions(for: RemoteDeviceID)
+    case question(String, for: RemoteDeviceID)
+    // A compact JWE as it came, for the question of the request's path.
+    case answer(String, to: String, way: RemoteAnswerWay, run: UUID)
+    case notifications(RemoteDeviceID)
 }
 
 // What a device changes about itself. osmatesd takes it once, from the admitted request of its operation, for the device
@@ -110,6 +116,8 @@ public enum DeviceChange: Codable, Hashable, Sendable {
     case remove
     case addWatch(DeviceWatchRequest)
     case removeWatch(RemoteDeviceID)
+    // The CloudKit user the device reads questions as. Nil stops them.
+    case notify(wanted: Bool, account: String?)
 
     // As the document names it.
     public var operation: String {
@@ -118,6 +126,7 @@ public enum DeviceChange: Codable, Hashable, Sendable {
         case .remove: "removeDevice"
         case .addWatch: "addWatch"
         case .removeWatch: "removeWatch"
+        case .notify: "setNotifications"
         }
     }
 
@@ -149,7 +158,25 @@ public enum DeviceReply: Codable, Hashable, Sendable {
     case device(DeviceListing)
     case mac(MacDescription)
     case viewer(DeviceReference)
+    case questions([RemoteQuestionEntry])
+    case question(RemoteQuestionEntry)
+    case notifications(DeviceNotifications)
     case refused(DeviceRefusalReason)
+}
+
+// The iCloud account this Mac writes questions to.
+public enum CloudAccount: Codable, Hashable, Sendable {
+    // This build has no container, or the account isn't ready.
+    case unavailable
+    case signedOut
+    // SHA-256, in base64url, of the CloudKit user record's name.
+    case signedIn(String)
+}
+
+// Whether questions reach a device through iCloud, and why not.
+public enum DeviceNotifications: Codable, Hashable, Sendable {
+    case off, on
+    case noAccount, noSealingKey, macUnavailable, macSignedOut, otherAccount, dataDeleted
 }
 
 // A device with the Watches it added.

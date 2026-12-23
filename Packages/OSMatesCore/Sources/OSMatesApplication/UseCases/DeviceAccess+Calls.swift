@@ -10,6 +10,8 @@ extension DeviceAccess {
             return .refused(refusal)
         } catch let problem as DevicePairingDesk.Problem {
             return .refused(DeviceRefusalReason(problem))
+        } catch let refusal as QuestionLedger.Refusal {
+            return .refused(DeviceRefusalReason(refusal))
         }
     }
 
@@ -32,6 +34,11 @@ extension DeviceAccess {
         case .change(let change, let run): return try self.change(change, run: run)
         case .screen(let machine, let run): return .viewer(try viewer(of: machine, run: run))
         case .mac: return .mac(try await description())
+        case .questions(let device): return .questions(try await questions(for: device))
+        case .question(let id, let device): return .question(try await question(id, for: device))
+        case .answer(let token, let question, let way, let run):
+            return .question(try await answerQuestion(question, with: token, by: way, run: run))
+        case .notifications(let device): return .notifications(notifications(of: try listing(device).device))
         }
         return .done
     }
@@ -40,7 +47,7 @@ extension DeviceAccess {
     private func serving(_ report: DeviceListenerReport) throws {
         let keys: MacRemoteKeys
         do {
-            keys = try listener?.keys ?? keyStore.macRemoteKeys()
+            keys = try macKeys()
         } catch {
             throw ServiceError.storageFailed("The keys this Mac signs with cannot be read: \(error)")
         }
@@ -143,6 +150,14 @@ extension DeviceAccess {
         case .addWatch(let request): return .device(try addWatch(request, to: device))
         case .removeWatch(let watch):
             if try book().device(watch)?.owner == device { try remove(watch) }
+        case .notify(let wanted, let account):
+            guard account.map({ $0.utf8.count <= 64 }) ?? true else { throw DeviceRefusalReason.unreadable }
+            let wasOff = try listing(device).device.cloudAccount == nil
+            try changeBook { $0.change(device) { $0.cloudAccount = wanted ? account ?? "" : nil } }
+            // A device that had them off makes the zone anew before it asks. One that connects again only repeats itself.
+            if wanted, wasOff, cloudFailure == .dataDeleted { cloudFailure = nil }
+            changed()
+            return .notifications(notifications(of: try listing(device).device))
         }
         return .done
     }

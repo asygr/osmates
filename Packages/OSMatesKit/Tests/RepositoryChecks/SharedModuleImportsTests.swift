@@ -121,7 +121,9 @@ import Testing
         for manifest in ["OSMatesCore", "OSMatesKit", "OSMatesEdition"] {
             let text = try String(
                 contentsOf: Self.repository.appending(path: "Packages/\(manifest)/Package.swift"), encoding: .utf8)
-            #expect(!text.contains("OSMatesFakeMac") && !text.contains("OSMatesMobile"), "\(manifest)")
+            // Tests alone link the app's modules, to pair with this Mac's listener.
+            let shipped = text.components(separatedBy: ".testTarget(")[0]
+            #expect(!text.contains("OSMatesFakeMac") && !shipped.contains("name: \"OSMatesMobile"), "\(manifest)")
         }
     }
 

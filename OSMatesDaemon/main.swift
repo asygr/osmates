@@ -409,7 +409,16 @@ let deviceAccess = DeviceAccess(
         },
         interfaces: { HostInterfaces.ranges() }, services: { HostInterfaces.services() },
         machineNetworks: { networks.ranges() }),
-    presentQuestion: { await presenter.openApp() })
+    agents: access, presentQuestion: { await presenter.openApp() })
+access.whenQuestionsChange { deviceAccess.questionsChanged() }
+// Questions reach a device's iCloud only from an osmatesd whose signature has the container (ADR-0273).
+let cloudQuestionLogger = Logger(subsystem: "com.osmates.OSMates", category: "remote")
+if installed.own != .replaced, let cloud = CloudKitQuestions.entitled() {
+    let questions = CloudQuestions(
+        cloud: cloud, devices: deviceAccess, store: FileCloudQuestionStore(),
+        log: { cloudQuestionLogger.error("\($0, privacy: .public)") })
+    Task { await questions.run() }
+}
 // Remote: settings, tokens and the agent sessions osmates-remoted opens with them (ADR-0150).
 // A cloud client's approval opens the app, as an agent's question does (ADR-0194).
 let remote = RemoteSessions(

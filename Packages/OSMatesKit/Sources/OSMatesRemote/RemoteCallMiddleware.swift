@@ -197,6 +197,14 @@ extension ProblemError {
         case .deviceKeyTaken: self.init(409, .keyInUse, "Another device has one of these keys.")
         case .notAnIPhone: self.init(409, .notAnIPhone, "Only an iPhone adds an Apple Watch.")
         case .unreadable: self.init(400, .invalidRequest, "The request can't be read.")
+        case .noSuchQuestion: self.init(404, .noSuchQuestion, "The Mac no longer has this question.")
+        case .questionClosed(let closing):
+            self.init(409, .questionClosed, "The question was closed already.")
+            self.closing = try? .init(closing)
+        case .questionExpired: self.init(410, .questionExpired, "The question ran out.")
+        case .questionChanged: self.init(409, .questionChanged, "The answer is to other words than the Mac sent.")
+        case .notOffered: self.init(409, .notOffered, "The question doesn't offer this answer.")
+        case .badToken: self.init(400, .badToken, "The answer can't be read.")
         case .tooSoon(let seconds):
             self.init(
                 429, .tooManyRequests, "The person at the Mac said no.", fields: [(.retryAfter, String(seconds))])

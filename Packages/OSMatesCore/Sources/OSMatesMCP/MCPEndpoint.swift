@@ -4,7 +4,7 @@ import OSMatesDomain
 import os
 
 // One listener's MCP endpoint, without sockets (ADR-0150 points 4 to 9).
-public actor MCPEndpoint: CloudMCPEndpoint {
+public actor MCPEndpoint: CloudMCPEndpoint, DeviceMCPEndpoint {
     public struct Limits: Sendable {
         // A session without a request for this long ends, as an agent's lease does by default (ADR-0077 point 9).
         public var idle: Duration
@@ -93,13 +93,16 @@ public actor MCPEndpoint: CloudMCPEndpoint {
     struct Caller {
         let key: String
         let credential: RemoteCredential
-        let token: RemoteTokenDigest
+
+        var client: AgentClient? {
+            if case .device(_, let hello) = credential { hello.client } else { nil }
+        }
     }
 
     private func caller(of secret: RemoteTokenSecret) async throws -> Caller {
         let digest = secret.digest
         guard case .cloud = rules.credentials else {
-            return Caller(key: "token:" + digest.hex, credential: .token(digest), token: digest)
+            return Caller(key: "token:" + digest.hex, credential: .token(digest))
         }
         let access: CloudAccess
         if let known = checked[digest] {
@@ -120,7 +123,7 @@ public actor MCPEndpoint: CloudMCPEndpoint {
             }
             checked[digest] = access
         }
-        return Caller(key: "grant:" + access.grant.rawValue, credential: .cloud(digest), token: digest)
+        return Caller(key: "grant:" + access.grant.rawValue, credential: .cloud(digest))
     }
 
     // A revoked or ended grant's access tokens are forgotten with osmatesd's next state.
@@ -142,6 +145,23 @@ public actor MCPEndpoint: CloudMCPEndpoint {
         } catch {
             return .answer(answer(for: error))
         }
+        return await respond(to: head, body: body, peer: peer, caller: caller)
+    }
+
+    // The Mac and the key of its program together are the agent, and it starts read only: only a person here gives it
+    // more.
+    public func respond(
+        to head: HTTPHead, body: Data, peer: String, of client: AgentClient, on mac: RemoteDeviceID
+    ) async -> HTTPReply {
+        guard case .devices = rules.credentials else { return .answer(rules.unauthorized(refused: false)) }
+        if let refusal = StreamableHTTPExchange.screen(head, rules: rules) { return .answer(refusal) }
+        guard !draining else { return .answer(HTTPAnswer(status: 503)) }
+        let hello = DeviceMCPHello(client: client, profile: .readOnly)
+        let caller = Caller(key: "device:\(mac):\(client.key)", credential: .device(mac, hello))
+        return await respond(to: head, body: body, peer: peer, caller: caller)
+    }
+
+    private func respond(to head: HTTPHead, body: Data, peer: String, caller: Caller) async -> HTTPReply {
         switch head.method {
         case "POST":
             switch StreamableHTTPExchange.post(head, body: body) {
@@ -201,8 +221,8 @@ public actor MCPEndpoint: CloudMCPEndpoint {
                     return .answer(HTTPAnswer(status: 503))
                 }
                 let session = RemoteMCPSession(
-                    link: link, era: .legacy, key: caller.key, mcpSession: mcpSession, address: peer, prefix: prefix,
-                    makeServer: makeServer)
+                    link: link, era: .legacy, key: caller.key, mcpSession: mcpSession, address: peer,
+                    client: caller.client, prefix: prefix, makeServer: makeServer)
                 legacy[mcpSession] = session
                 activity()
                 let fields = [HTTPField(StreamableHTTPExchange.sessionField, mcpSession)]
@@ -236,8 +256,8 @@ public actor MCPEndpoint: CloudMCPEndpoint {
                     credential: caller.credential, era: .modern, address: peer, reportedName: reportedName))
             return try await self.adopt(
                 RemoteMCPSession(
-                    link: link, era: .modern, key: key, mcpSession: nil, address: peer, prefix: prefix,
-                    makeServer: makeServer))
+                    link: link, era: .modern, key: key, mcpSession: nil, address: peer, client: caller.client,
+                    prefix: prefix, makeServer: makeServer))
         }
         opening[key] = task
         defer { opening[key] = nil }
@@ -294,8 +314,8 @@ public actor MCPEndpoint: CloudMCPEndpoint {
             throw Draining()
         }
         let session = RemoteMCPSession(
-            link: link, era: .legacy, key: caller.key, mcpSession: id, address: peer, prefix: prefix,
-            makeServer: makeServer)
+            link: link, era: .legacy, key: caller.key, mcpSession: id, address: peer, client: caller.client,
+            prefix: prefix, makeServer: makeServer)
         if let data = kept.handoff, let handoff = try? MCPHandoff.decode(data) {
             await session.resume(handoff)
         }
@@ -325,7 +345,9 @@ public actor MCPEndpoint: CloudMCPEndpoint {
         try countCheck()
         switch caller.credential {
         case .cloud(let token): _ = try await opener.checkCloud(token)
-        default: try await opener.check(caller.token)
+        case .token(let token): try await opener.check(token)
+        // Its connection is open, so it is paired.
+        case .device: break
         }
         throw UnknownSession()
     }
@@ -390,10 +412,12 @@ public actor MCPEndpoint: CloudMCPEndpoint {
         detached = waiting
     }
 
-    // Local's sessions are tokens', the Funnel name's cloud clients'.
+    // Local's sessions are tokens', the Funnel name's cloud clients', and the remote API's its Macs', whose IDs are
+    // thumbprints.
     private nonisolated func takes(_ credential: RemoteCredentialID) -> Bool {
         switch (rules.credentials, credential) {
         case (.tokens, .token), (.cloud, .cloud): true
+        case (.devices, .device(let mac, _)): mac.isThumbprint
         default: false
         }
     }

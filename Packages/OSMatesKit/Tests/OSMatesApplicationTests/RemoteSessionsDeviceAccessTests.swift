@@ -56,6 +56,45 @@ import Testing
         #expect(third.api.devices.isEmpty && third.api.removed == [phone.fingerprint])
     }
 
+    // A program of a paired Mac is an agent here as any other, until that Mac is removed.
+    @Test func anotherMacsAgentGoesWithItsMac() async throws {
+        await remote.start()
+        let key = DeviceTLSKey(P256.Signing.PrivateKey().publicKey)
+        let mac = PairedDevice(
+            id: key.id, name: "Laptop", kind: .mac, fingerprint: key.fingerprint,
+            keys: PairedDeviceKeys(answer: JWK(P256.Signing.PrivateKey().publicKey)), pairedAt: .now)
+        _ = try await api.changeBook { $0.add(mac) }
+        func hello(_ device: RemoteDeviceID) -> RemoteAgentHello {
+            RemoteAgentHello(
+                credential: .device(
+                    device, DeviceMCPHello(client: RemoteDeviceSessionsTests.claude, profile: .readOnly)),
+                era: .legacy, address: "192.168.1.20:52160")
+        }
+        let (session, info, _) = try await remote.open(hello(mac.id))
+        #expect(session.client.name == "claude-code on Laptop" && session.profile == .readOnly)
+        #expect(session.remote?.device == mac.reference && session.transport == .device)
+        await #expect(throws: ServiceError.deviceNotAllowed("it isn't paired with this Mac")) {
+            try await remote.open(hello(phone.id))
+        }
+        let before = try await state()
+        #expect(before.open.contains(info.id))
+        _ = try await api.removePairedDevice(mac.id)
+        try await eventually { try await !state().open.contains(info.id) }
+    }
+
+    // A helper that starts again isn't the person turning it off.
+    @Test func onlyThePersonTurnsQuestionsInICloudOff() async throws {
+        #expect(await !api.isOn)
+        await remote.start()
+        #expect(await api.isOn)
+        await remote.helperEnded()
+        #expect(await api.isOn)
+        _ = try await remote.changeRemoteSettings(RemoteSettingsChange(network: false))
+        #expect(await !api.isOn)
+        _ = try await api.answer(.serving(report))
+        #expect(await !api.isOn, "a helper that heard late")
+    }
+
     enum End: CaseIterable { case networkOff, noListener, helperGone }
 
     @Test(arguments: End.allCases) func theWindowEndsWithTheListener(_ end: End) async throws {

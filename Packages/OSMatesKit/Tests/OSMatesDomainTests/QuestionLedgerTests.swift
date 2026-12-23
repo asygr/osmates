@@ -1,0 +1,256 @@
+import CryptoKit
+import Foundation
+import Testing
+
+@testable import OSMatesDomain
+
+// A device with its keys, as it answers a question it was sent.
+struct AnsweringDevice {
+    let answer = P256.Signing.PrivateKey()
+    let confirmation = P256.Signing.PrivateKey()
+    let sealing = P256.KeyAgreement.PrivateKey()
+    let tls = DeviceTLSKey(P256.Signing.PrivateKey().publicKey)
+
+    func paired(_ kind: PairedDevice.Kind = .iPhone, name: String = "Phone") -> PairedDevice {
+        PairedDevice(
+            id: tls.id, name: name, kind: kind, fingerprint: tls.fingerprint,
+            keys: PairedDeviceKeys(
+                answer: JWK(answer.publicKey), sealing: JWK(sealing.publicKey),
+                confirmation: JWK(confirmation.publicKey)), pairedAt: RemoteQuestionTests.asked)
+    }
+
+    func claims(_ entry: RemoteQuestionEntry, _ decision: RemoteDecision, to mac: MacRemoteKeys) -> AnswerClaims {
+        AnswerClaims(
+            iss: tls.id.rawValue, aud: mac.macID, jti: UUID().uuidString, iat: 1, question: entry.question.id,
+            digest: entry.digest, decision: decision)
+    }
+
+    func seal(_ claims: some Encodable, confirmed: Bool = false, to mac: MacRemoteKeys) throws -> String {
+        let token = try CompactJWS.sign(
+            QuestionToken.payload(claims), type: QuestionToken.answer, with: confirmed ? confirmation : answer)
+        return try CompactJWE.seal(token, to: mac.sealing.publicKey)
+    }
+
+    func answer(
+        _ entry: RemoteQuestionEntry, _ decision: RemoteDecision, confirmed: Bool = false, to mac: MacRemoteKeys
+    ) throws -> String {
+        try seal(claims(entry, decision, to: mac), confirmed: confirmed, to: mac)
+    }
+}
+
+@Suite struct QuestionLedgerTests {
+    let mac = MacRemoteKeys(
+        signing: P256.Signing.PrivateKey(), sealing: P256.KeyAgreement.PrivateKey(),
+        requests: SymmetricKey(size: .bits256))
+    let phone = AnsweringDevice()
+    let tablet = AnsweringDevice()
+    let start = RemoteQuestionTests.asked
+    var ledger = QuestionLedger()
+    var request = ApprovalRequest(
+        sequence: 1, client: RemoteQuestionTests.agent, session: .remote(RemoteSessionID()), transport: .device,
+        subject: RemoteQuestionTests.grant([.observe], offered: [.observe, .input]),
+        createdAt: RemoteQuestionTests.asked)
+
+    init() { ledger.follow([AskedQuestion(request)], at: 1, now: start) }
+
+    var devices: [PairedDevice] { [phone.paired(), tablet.paired(.iPad, name: "Tablet")] }
+
+    mutating func entry(for device: AnsweringDevice, _ id: String? = nil) throws -> RemoteQuestionEntry {
+        try #require(try ledger.entry(id ?? request.id.rawValue, for: device.tls.id, signedBy: mac.signing))
+    }
+
+    func judge(
+        _ token: String, _ way: RemoteAnswerWay = .answer, from caller: AnsweringDevice?, after: TimeInterval = 1
+    ) throws -> QuestionLedger.Verdict {
+        try ledger.judge(
+            token, by: way, from: caller?.tls.id, devices: devices, keys: mac, now: start.addingTimeInterval(after))
+    }
+
+    mutating func close(_ closing: ApprovalClosing, _ state: ApprovalState) {
+        request.state = state
+        request.closing = closing
+        ledger.follow([AskedQuestion(request)], at: 2, now: start.addingTimeInterval(1))
+    }
+
+    @Test mutating func aDeviceGetsItsOwnTokenOnce() throws {
+        let first = try entry(for: phone)
+        #expect(try entry(for: phone) == first && first.digest == QuestionToken.digest(of: first.token))
+        let other = try entry(for: tablet)
+        #expect(other.token != first.token && other.question == first.question)
+        let claims = try QuestionToken.claims(
+            QuestionClaims.self,
+            from: CompactJWS.verify(first.token, type: QuestionToken.question, by: mac.signing.publicKey))
+        #expect(claims.question == first.question && claims.aud == phone.tls.id.rawValue && claims.iss == mac.macID)
+        #expect(claims.exp - claims.iat == Int64(RemoteQuestion.lifetime))
+    }
+
+    @Test mutating func theQuickAllowAndANoNeedNoConfirmation() throws {
+        let entry = try entry(for: phone)
+        let quick = try #require(entry.question.quickAllow)
+        for decision in [quick, .deny] {
+            guard case .take(let answer) = try judge(phone.answer(entry, decision, to: mac), from: phone) else {
+                Issue.record("not taken")
+                return
+            }
+            #expect(answer.decision == decision && !answer.isConfirmed && answer.device.name == "Phone")
+        }
+    }
+
+    @Test mutating func anyOtherAllowNeedsTheConfirmationKey() throws {
+        let entry = try entry(for: phone)
+        let more = RemoteDecision(isAllowed: true, scopes: [.observe, .input], duration: .always)
+        let tapped = try phone.answer(entry, more, to: mac)
+        #expect(throws: QuestionLedger.Refusal.notOffered) { try judge(tapped, from: phone) }
+        #expect(throws: QuestionLedger.Refusal.notOffered) { try judge(tapped, .cloud, from: nil) }
+        #expect(throws: QuestionLedger.Refusal.badToken) { try judge(tapped, .confirmed, from: phone) }
+        let confirmed = try phone.answer(entry, more, confirmed: true, to: mac)
+        #expect(throws: QuestionLedger.Refusal.badToken) { try judge(confirmed, .answer, from: phone) }
+        for (way, caller) in [(RemoteAnswerWay.confirmed, phone as AnsweringDevice?), (.cloud, nil)] {
+            guard case .take(let answer) = try judge(confirmed, way, from: caller) else {
+                Issue.record("not taken")
+                return
+            }
+            #expect(answer.isConfirmed)
+        }
+        let usb = RemoteDecision(isAllowed: true, scopes: [.usb], duration: .session)
+        #expect(throws: QuestionLedger.Refusal.notOffered) {
+            try judge(phone.answer(entry, usb, confirmed: true, to: mac), .confirmed, from: phone)
+        }
+    }
+
+    @Test mutating func aTokenIsItsDevicesAndThisMacs() throws {
+        let entry = try entry(for: phone)
+        let good = phone.claims(entry, .deny, to: mac)
+        #expect(throws: QuestionLedger.Refusal.badToken) { try judge(phone.seal(good, to: mac), from: tablet) }
+        var (issuer, audience) = (good, good)
+        issuer.iss = tablet.tls.id.rawValue
+        audience.aud = "another"
+        for claims in [issuer, audience] {
+            #expect(throws: QuestionLedger.Refusal.badToken) { try judge(phone.seal(claims, to: mac), from: phone) }
+        }
+        let stranger = AnsweringDevice()
+        #expect(throws: QuestionLedger.Refusal.badToken) {
+            try judge(stranger.answer(entry, .deny, to: mac), .cloud, from: nil)
+        }
+        // Another Mac's answer, left in the same iCloud.
+        let other = MacRemoteKeys(
+            signing: P256.Signing.PrivateKey(), sealing: P256.KeyAgreement.PrivateKey(), requests: mac.requests)
+        #expect(throws: QuestionLedger.Refusal.badToken) {
+            try judge(phone.answer(entry, .deny, to: other), .cloud, from: nil)
+        }
+        #expect(throws: QuestionLedger.Refusal.badToken) { try judge("no token", from: phone) }
+    }
+
+    @Test mutating func anAnswerWithMoreInItIsRefused() throws {
+        let entry = try entry(for: phone)
+        let claims = try JSONSerialization.jsonObject(
+            with: QuestionToken.encode(phone.claims(entry, .deny, to: mac)))
+        var more = try #require(claims as? [String: Any])
+        more["onlyThis"] = true
+        let payload = try JSONSerialization.data(withJSONObject: more)
+        let token = try CompactJWS.sign(payload, type: QuestionToken.answer, with: phone.answer)
+        #expect(throws: QuestionLedger.Refusal.badToken) {
+            try judge(CompactJWE.seal(token, to: mac.sealing.publicKey), from: phone)
+        }
+    }
+
+    @Test mutating func anAnswerIsToTheWordsTheDeviceGot() throws {
+        let old = try entry(for: phone)
+        let answer = try phone.answer(old, .deny, to: mac)
+        request.subject = RemoteQuestionTests.grant([.observe, .network])
+        ledger.follow([AskedQuestion(request)], at: 2, now: start.addingTimeInterval(1))
+        let next = "\(request.id)-2"
+        #expect(
+            throws: QuestionLedger.Refusal.closed(try #require(ledger.closing(of: old.question.id, for: phone.tls.id)))
+        ) { try judge(answer, from: phone) }
+        #expect(try entry(for: phone).closing?.replacedBy == next)
+        let new = try entry(for: phone, next)
+        #expect(new.question.risk == .confirm && new.closing == nil)
+        // The new question's name over the old one's words.
+        var moved = phone.claims(old, .deny, to: mac)
+        moved.question = next
+        #expect(throws: QuestionLedger.Refusal.changed) { try judge(phone.seal(moved, to: mac), from: phone) }
+        let ids = try ledger.list(for: phone.tls.id, signedBy: mac.signing).map(\.question.id)
+        #expect(ids == [next, old.question.id])
+    }
+
+    @Test mutating func theFirstAnswerWinsAndCountsAgain() throws {
+        let mine = try phone.answer(entry(for: phone), .deny, to: mac)
+        let theirs = try tablet.answer(entry(for: tablet), .deny, to: mac)
+        guard case .take(let taken) = try judge(mine, from: phone) else { return }
+        close(
+            ApprovalClosing(
+                reason: .denied, at: start, by: phone.paired().reference, decision: .deny, digest: taken.digest),
+            .denied)
+        #expect(try judge(mine, from: phone) == .taken(request.id.rawValue))
+        #expect(try judge(mine, .cloud, from: nil) == .taken(request.id.rawValue))
+        let closing = RemoteClosing(reason: .denied, at: start, by: "Phone", isByCaller: false, decision: .deny)
+        #expect(throws: QuestionLedger.Refusal.closed(closing)) { try judge(theirs, from: tablet) }
+        // The same person's other word comes late too.
+        #expect(throws: QuestionLedger.Refusal.self) {
+            try judge(phone.answer(entry(for: phone), .deny, to: mac), from: phone)
+        }
+        #expect(try entry(for: phone).closing?.isByCaller == true)
+    }
+
+    @Test mutating func thisMacsClockEndsAQuestion() throws {
+        let entry = try entry(for: phone)
+        let answer = try phone.answer(entry, .deny, to: mac)
+        #expect(throws: QuestionLedger.Refusal.expired) {
+            try judge(answer, from: phone, after: RemoteQuestion.lifetime)
+        }
+        close(ApprovalClosing(reason: .expired, at: start), .expired)
+        #expect(throws: QuestionLedger.Refusal.expired) { try judge(answer, from: phone) }
+    }
+
+    @Test mutating func aRemovedDevicesTokensCountNoMore() throws {
+        let answer = try phone.answer(entry(for: phone), .deny, to: mac)
+        ledger.forget(phone.tls.id)
+        #expect(throws: QuestionLedger.Refusal.changed) { try judge(answer, from: phone) }
+    }
+
+    @Test mutating func aClosedQuestionIsKeptForAWhile() throws {
+        close(ApprovalClosing(reason: .withdrawn, at: start), .expired)
+        ledger.follow([], at: 3, now: start.addingTimeInterval(2 * RemoteQuestion.lifetime - 1))
+        #expect(ledger.entries.count == 1)
+        ledger.follow([], at: 1, now: start.addingTimeInterval(3 * RemoteQuestion.lifetime))
+        #expect(ledger.entries.count == 1, "older news changes nothing")
+        ledger.follow([], at: 4, now: start.addingTimeInterval(2 * RemoteQuestion.lifetime))
+        #expect(ledger.entries.isEmpty)
+    }
+
+    // MARK: - iCloud
+
+    @Test mutating func aCopyOpensForEachDeviceAndNoOther() throws {
+        let copies = try ledger.copies(for: devices, signedBy: mac.signing)
+        let copy = try #require(copies.first)
+        #expect(copies.count == 1 && copy.kind == .question && copy.name == request.id.rawValue)
+        let tokens = try copy.sealed().tokens
+        let entry = try entry(for: tablet)
+        let mine = try #require(
+            tokens.first { (try? CompactJWE.keyID(of: $0)) == JWK(tablet.sealing.publicKey).thumbprint })
+        #expect(try CompactJWE.open(mine, with: tablet.sealing) == entry.token, "the same token by both ways")
+        #expect(!tokens.joined().contains("claude"))
+        #expect(throws: JOSE.Problem.self) { try CompactJWE.open(mine, with: phone.sealing) }
+        #expect(try CloudEnvelope(data: copy.sealed().data()).tokens.count == 2)
+    }
+
+    @Test mutating func aClosingSaysWhoAndHow() throws {
+        close(ApprovalClosing(reason: .allowed, at: start, by: phone.paired().reference), .allowed)
+        let copy = try #require(try ledger.copies(for: devices, signedBy: mac.signing).first)
+        #expect(copy.kind == .closing && copy.name == "closing-\(request.id)")
+        #expect(try ledger.copies(for: devices, signedBy: mac.signing) == [copy], "signed once")
+        for (device, isCaller) in [(phone, true), (tablet, false)] {
+            let reader = try #require(copy.readers.first { $0.key == JWK(device.sealing.publicKey) })
+            let claims = try QuestionToken.claims(
+                ClosingClaims.self,
+                from: CompactJWS.verify(reader.token, type: QuestionToken.closing, by: mac.signing.publicKey))
+            #expect(claims.jti == request.id.rawValue && claims.aud == device.tls.id.rawValue)
+            #expect(claims.closing.by == "Phone" && claims.closing.isByCaller == isCaller)
+        }
+    }
+
+    @Test(arguments: ["", "{}", "[1]", #"["a""#]) func aRecordThatIsNoListIsRefused(_ text: String) {
+        #expect(throws: JOSE.Problem.self) { try CloudEnvelope(data: Data(text.utf8)) }
+    }
+}

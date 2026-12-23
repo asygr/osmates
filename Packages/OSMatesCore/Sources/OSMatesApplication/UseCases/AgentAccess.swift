@@ -36,8 +36,9 @@ public actor AgentAccess {
         var reads: [VirtualMachineID: [String]] = [:]
     }
 
-    private struct Ending {
-        var handler: @Sendable (AgentSession) async -> Void = { _ in }
+    private struct Handlers {
+        var ended: @Sendable (AgentSession) async -> Void = { _ in }
+        var questionsChanged: @Sendable () -> Void = {}
     }
 
     private let store: any PermissionStore
@@ -55,7 +56,7 @@ public actor AgentAccess {
     private var sessions: [AgentSessionID: AgentSession] = [:]
     private var work: [AgentSessionID: SessionWork] = [:]
     // In a struct: a Debug build re-wraps a closure that is a Mutex's whole value at each withLock.
-    private let ended = Mutex(Ending())
+    private let handlers = Mutex(Handlers())
     private var sessionGrants: [PermissionGrant] = []
     private var questions: [ApprovalID: ApprovalRequest] = [:]
     private var lastSequence: UInt64 = 0
@@ -93,7 +94,12 @@ public actor AgentAccess {
     // Called once for each session that ends, after its grants and questions went: osmatesd closes its input, its
     // recordings and its trail records there. Set before any session can open, so none ends unseen.
     public nonisolated func whenSessionEnds(_ handler: @escaping @Sendable (AgentSession) async -> Void) {
-        ended.withLock { $0.handler = handler }
+        handlers.withLock { $0.ended = handler }
+    }
+
+    // Called each time a question comes, changes or ends, for the devices that have it too.
+    public nonisolated func whenQuestionsChange(_ handler: @escaping @Sendable () -> Void) {
+        handlers.withLock { $0.questionsChanged = handler }
     }
 
     private func book() throws -> PermissionBook {
@@ -221,9 +227,9 @@ public actor AgentAccess {
         sessionGrants.removeAll { $0.session == id }
         oneTime = oneTime.filter { $0.session != id }
         for (question, asked) in questions where asked.session == id && asked.state == .pending {
-            answered(question, .expired)
+            close(question, .withdrawn)
         }
-        let ended = ended.withLock { $0.handler }
+        let ended = handlers.withLock { $0.ended }
         await ended(session)
     }
 
@@ -553,8 +559,7 @@ public actor AgentAccess {
                     if open.subject != .grant(current) {
                         questions[open.id]?.subject = .grant(current)
                         // The app's poll sends it again, so that the sheet shows what joined.
-                        lastSequence += 1
-                        questions[open.id]?.sequence = lastSequence
+                        moved(open.id)
                     }
                 }
                 return questions[open.id]?.ticket ?? open.ticket
@@ -565,11 +570,16 @@ public actor AgentAccess {
                 questions[open.id] = nil
             }
         }
-        lastSequence += 1
+        guard questions.values.count(where: { $0.state == .pending }) < RemoteQuestion.mostPending else {
+            throw ServiceError.invalidInput(
+                "\(RemoteQuestion.mostPending) questions wait for the person already. Ask again once some are answered."
+            )
+        }
         let question = ApprovalRequest(
             sequence: lastSequence, client: session.client, session: session.id, transport: session.transport,
             subject: subject, createdAt: at)
         questions[question.id] = question
+        moved(question.id)
         if !isAppWaiting {
             await presenter.openApp()
         }
@@ -592,7 +602,7 @@ public actor AgentAccess {
     private func expireQuestions() {
         let at = now()
         for (id, question) in questions where question.hasExpired(at: at) {
-            answered(id, .expired)
+            close(id, .expired)
         }
         questions = questions.filter {
             !$0.value.state.isFinal || at < $0.value.expiresAt.addingTimeInterval(ApprovalRequest.lifetime)
@@ -616,21 +626,84 @@ public actor AgentAccess {
         }
     }
 
-    // An answer moves a question past the poll's sequence so that every app sees it end.
-    private func answered(_ id: ApprovalID, _ state: ApprovalState) {
+    // Past the poll's sequence, so that every app sees it change or end.
+    private func moved(_ id: ApprovalID) {
         lastSequence += 1
-        questions[id]?.state = state
         questions[id]?.sequence = lastSequence
+        let changed = handlers.withLock { $0.questionsChanged }
+        changed()
     }
 
-    // Only the sheet answers. A refusal holds the client and target for 10 minutes without a new question.
-    public func answer(_ id: ApprovalID, with answer: ApprovalAnswer) throws {
+    private func close(
+        _ id: ApprovalID, _ reason: ApprovalClosing.Reason, by device: DeviceReference? = nil,
+        decision: RemoteDecision? = nil, digest: String? = nil
+    ) {
+        questions[id]?.state =
+            switch reason {
+            case .allowed: .allowed
+            case .denied: .denied
+            case .expired, .withdrawn: .expired
+            }
+        questions[id]?.closing = ApprovalClosing(
+            reason: reason, at: now(), by: device, decision: decision, digest: digest)
+        moved(id)
+    }
+
+    // The questions there are for the person's devices, by the sequence they stand at.
+    public func askedQuestions() async -> (sequence: UInt64, questions: [AskedQuestion]) {
+        while true {
+            expireQuestions()
+            let sequence = lastSequence
+            var asked: [AskedQuestion] = []
+            for question in questions.values.sorted(by: { $0.createdAt < $1.createdAt }) {
+                var restores: [RestoredAccess] = []
+                if case .useAgain(let machine, _) = question.subject, question.state == .pending {
+                    restores = await self.restores(to: question.client.key, in: question.session, on: machine)
+                }
+                asked.append(
+                    AskedQuestion(question, mac: sessions[question.session]?.remote?.device, restores: restores))
+            }
+            // Something changed while a machine was looked up.
+            if sequence == lastSequence { return (sequence, asked) }
+        }
+    }
+
+    // What the client's grants on the machine give once the person confirms them.
+    private func restores(
+        to client: String, in session: AgentSessionID, on machine: VirtualMachineID
+    ) async -> [RestoredAccess] {
+        let target = PermissionTarget.machine(machine)
+        let at = now()
+        var restored = ((try? grants(of: client, session: nil)) ?? [])
+            .filter { $0.target == target && !$0.isExpired(at: at) && !$0.scopes.isEmpty }
+            .map { RestoredAccess(scopes: $0.scopes, folders: $0.folders, duration: $0.duration) }
+        let facts = await self.facts(of: machine)
+        if let facts, let made = try? await implied(client: client, session: session, on: facts, depth: 0),
+            !made.scopes.isEmpty
+        {
+            restored.append(RestoredAccess(scopes: made.scopes, folders: made.folders))
+        } else if let facts, facts.sharesOriginAccess, let origin = facts.origin,
+            let lent = try? await held(client: client, session: session, on: .machine(origin), facts: nil, depth: 1),
+            !lent.scopes.isEmpty
+        {
+            restored.append(RestoredAccess(scopes: lent.scopes, folders: lent.folders))
+        }
+        return restored
+    }
+
+    // The first answer counts, whether this Mac's window, a browser or a device of the person's gives it. A refusal
+    // holds the client and target for 10 minutes without a new question.
+    public func answer(
+        _ id: ApprovalID, with answer: ApprovalAnswer, by device: DeviceReference? = nil, digest: String? = nil
+    ) throws {
         expireQuestions()
         guard let question = questions[id] else { throw ServiceError.invalidInput("There is no question \(id).") }
         guard question.state == .pending else {
-            throw ServiceError.invalidInput("Question \(id) is \(question.state.rawValue) already.")
+            let place = question.closing?.by.map { " on \(GuestText.quoted($0.name))" } ?? ""
+            throw ServiceError.invalidInput("Question \(id) is \(question.state.rawValue) already\(place).")
         }
         let at = now()
+        let decision = RemoteDecision(answer, to: question.subject)
         switch answer {
         case .deny:
             let target = question.subject.target
@@ -639,7 +712,7 @@ public actor AgentAccess {
             // The refusal holds them all, so none is left to allow.
             for (other, open) in questions
             where open.state == .pending && open.client.key == question.client.key && open.subject.target == target {
-                answered(other, .denied)
+                close(other, .denied, by: device, decision: decision, digest: other == id ? digest : nil)
             }
         case .allow(let duration, let scopes, let folder, let shown):
             // Scopes joined after the sheet showed it would count as refused without the person seeing them.
@@ -652,7 +725,7 @@ public actor AgentAccess {
             } catch let error as AgentAccessError {
                 throw ServiceError.invalidInput(error.description)
             }
-            answered(id, .allowed)
+            close(id, .allowed, by: device, decision: decision, digest: digest)
         }
     }
 
@@ -898,7 +971,7 @@ public actor AgentAccess {
                 // A join or an answer while it waited moves the sequence.
                 questions[question.id]?.sequence == question.sequence
             else { continue }
-            answered(question.id, .allowed)
+            close(question.id, .allowed)
         }
     }
 
@@ -973,7 +1046,7 @@ public actor AgentAccess {
     public func machineDeleted(_ id: VirtualMachineID) throws {
         sessionGrants.removeAll { $0.target == .machine(id) }
         for (key, question) in questions where question.subject.target == .machine(id) && question.state == .pending {
-            answered(key, .expired)
+            close(key, .withdrawn)
         }
         try change { $0.grants.removeAll { $0.target == .machine(id) } }
     }
@@ -981,6 +1054,12 @@ public actor AgentAccess {
     // End Session and Undo: the holder's grants for this session go, and every client asks the person again before it
     // uses the machine, the creator too (ADR-0077 point 9).
     public func sessionEnded(on machine: VirtualMachineID, holder: AgentSessionID?, creator: String?) throws {
+        // A question to use it again would give back more than it says.
+        defer {
+            for (id, question) in questions where question.state == .pending {
+                if case .useAgain(machine, _) = question.subject { moved(id) }
+            }
+        }
         sessionGrants.removeAll { $0.session == holder && $0.target == .machine(machine) }
         for index in sessionGrants.indices where sessionGrants[index].target == .machine(machine) {
             sessionGrants[index].needsConfirmation = true
@@ -1090,6 +1169,10 @@ public struct PersonAccess: AgentAccessService {
 
     public func answer(_ id: ApprovalID, with answer: ApprovalAnswer) async throws {
         try await access.answer(id, with: answer)
+    }
+
+    public func answer(_ id: ApprovalID, with answer: ApprovalAnswer, by device: DeviceReference) async throws {
+        try await access.answer(id, with: answer, by: device)
     }
 
     public func waitForApproval(_ id: ApprovalID, waiting wait: Duration) async throws -> ApprovalOutcome {

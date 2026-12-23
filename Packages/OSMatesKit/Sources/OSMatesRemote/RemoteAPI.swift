@@ -26,7 +26,8 @@ struct RemoteAPI: Sendable {
 
     init(
         service: any DeviceCallService, operations: some APIProtocol,
-        rules: [String: OperationRule] = OperationRule.all, rates: RemoteRequestRates = RemoteRequestRates()
+        rules: [String: OperationRule] = OperationRule.all, rates: RemoteRequestRates = RemoteRequestRates(),
+        agents: (any DeviceMCPEndpoint)? = nil
     ) throws {
         let router = Router()
         router.add(middleware: RemoteRequestMiddleware(rates: rates))
@@ -35,6 +36,7 @@ struct RemoteAPI: Sendable {
             UnreadableInputMiddleware(),
         ]
         try operations.registerHandlers(on: router, serverURL: Servers.Server1.url(), middlewares: middlewares)
+        if let agents { RemoteAgents(endpoint: agents, service: service).register(on: router) }
         responder = router.buildResponder()
     }
 

@@ -5,7 +5,8 @@ import Testing
 
 @testable import OSMatesRemote
 
-// When the connection of a device that was removed ends (docs/remote-protocol.md section 3).
+// When a connection ends: with its device's removal and with the time its body has (docs/remote-protocol.md sections 3,
+// 11).
 @Suite struct RemoteConnectionHandlerTests {
     private let channel = EmbeddedChannel()
 
@@ -63,5 +64,31 @@ import Testing
         #expect(try channel.readOutbound(as: HTTPServerResponsePart.self) != nil)
         channel.embeddedEventLoop.advanceTime(by: .seconds(1))
         #expect(!channel.isActive)
+    }
+
+    private func begin() throws {
+        try channel.writeInbound(HTTPServerRequestPart.head(.init(version: .http1_1, method: .POST, uri: "/mcp")))
+    }
+
+    private func isLong() throws {
+        try channel.triggerUserOutboundEvent(RemoteConnectionHandler.BodyIsLong(limit: .seconds(120))).wait()
+    }
+
+    @Test func aLongBodyHasItsOwnTimeAndNoMore() throws {
+        try begin()
+        channel.embeddedEventLoop.advanceTime(by: .seconds(5))
+        try isLong()
+        channel.embeddedEventLoop.advanceTime(by: .seconds(119))
+        #expect(channel.isActive)
+        channel.embeddedEventLoop.advanceTime(by: .seconds(1))
+        #expect(!channel.isActive)
+    }
+
+    @Test func aBodyThatIsThereAlreadyHasNoTimeLeftToRunOut() throws {
+        try begin()
+        try channel.writeInbound(HTTPServerRequestPart.end(nil))
+        try isLong()
+        channel.embeddedEventLoop.advanceTime(by: .seconds(200))
+        #expect(channel.isActive)
     }
 }

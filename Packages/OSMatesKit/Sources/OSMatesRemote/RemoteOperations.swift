@@ -116,6 +116,76 @@ struct RemoteOperations: UnimplementedOperations {
         return device.id
     }
 
+    func getNotifications(_ input: Operations.GetNotifications.Input) async throws -> Operations.GetNotifications.Output
+    {
+        .ok(.init(body: .json(try await notifications(.notifications(caller())))))
+    }
+
+    func setNotifications(_ input: Operations.SetNotifications.Input) async throws -> Operations.SetNotifications.Output
+    {
+        guard case .json(let body) = input.body else { throw Self.unreadable }
+        var check = FieldCheck()
+        if let account = body.cloudAccount, Data(base64URL: account)?.count != 32 {
+            check.fails("/cloudAccount", "A SHA-256 in base64url.")
+        }
+        try check.finish()
+        let change = try change(.notify(wanted: body.questions, account: body.cloudAccount))
+        return .ok(.init(body: .json(try await notifications(change))))
+    }
+
+    private func notifications(_ call: DeviceCall) async throws -> Components.Schemas.Notifications {
+        guard case .notifications(let state) = try await answer(call) else { throw Self.otherReply }
+        return .init(state)
+    }
+
+    // MARK: - Agents' questions
+
+    func listQuestions(_ input: Operations.ListQuestions.Input) async throws -> Operations.ListQuestions.Output {
+        let limit = input.query.limit ?? 100
+        guard (1...200).contains(limit) else { throw Self.unreadable }
+        guard case .questions(var entries) = try await answer(.questions(for: caller())) else { throw Self.otherReply }
+        // The cursor is the last page's last question. One that is gone meanwhile has no next page.
+        if let cursor = input.query.cursor {
+            guard let last = entries.firstIndex(where: { $0.question.id == cursor }) else { throw Self.unreadable }
+            entries.removeFirst(last + 1)
+        }
+        let page = entries.prefix(limit)
+        return .ok(
+            .init(
+                body: .json(
+                    .init(
+                        items: try page.map { try .init($0) },
+                        nextCursor: page.count < entries.count ? page.last?.question.id : nil))))
+    }
+
+    func getQuestion(_ input: Operations.GetQuestion.Input) async throws -> Operations.GetQuestion.Output {
+        .ok(.init(body: .json(try await question(.question(input.path.questionId, for: caller())))))
+    }
+
+    func answerQuestion(_ input: Operations.AnswerQuestion.Input) async throws -> Operations.AnswerQuestion.Output {
+        .ok(.init(body: .json(try await question(answer(input.body, to: input.path.questionId, by: .answer)))))
+    }
+
+    func confirmAnswer(_ input: Operations.ConfirmAnswer.Input) async throws -> Operations.ConfirmAnswer.Output {
+        .ok(.init(body: .json(try await question(answer(input.body, to: input.path.questionId, by: .confirmed)))))
+    }
+
+    // osmatesd opens and checks the token. What brought it says nothing of it.
+    private func answer(
+        _ body: Components.RequestBodies.Answer, to question: String, by way: RemoteAnswerWay
+    ) async throws -> DeviceCall {
+        guard case .applicationJose(let body) = body else { throw ProblemError(.badToken) }
+        guard let run = RemoteCaller.run else { throw ProblemError(.notAdmitted) }
+        let data = try await BodyLimit.collect(body, upTo: BodyLimit.json)
+        guard let token = String(data: data, encoding: .utf8) else { throw ProblemError(.badToken) }
+        return .answer(token, to: question, way: way, run: run)
+    }
+
+    private func question(_ call: DeviceCall) async throws -> Components.Schemas.QuestionEntry {
+        guard case .question(let entry) = try await answer(call) else { throw Self.otherReply }
+        return try .init(entry)
+    }
+
     // MARK: - A machine's screen
 
     func openView(_ input: Operations.OpenView.Input) async throws -> Operations.OpenView.Output {

@@ -15,11 +15,16 @@ final class RemoteConnectionHandler: ChannelDuplexHandler, RemovableChannelHandl
     // An operation's word that it takes this request's body as a stream, which no time to the request's end bounds.
     struct BodyIsStream: Sendable {}
 
+    // An operation's word that this request's body is long, and has this much time from now.
+    struct BodyIsLong: Sendable {
+        var limit: Duration
+    }
+
     // A device that was removed, or a key nothing admits anymore: the answer under way still goes out.
     struct CloseAfterAnswer: Sendable {}
 
     struct Limits: Sendable {
-        // From the connection's start, so TLS is in it, to the request's end or its BodyIsStream.
+        // From the connection's start, so TLS is in it, to the request's end or its BodyIsStream or BodyIsLong.
         var firstRequest = Duration.seconds(10)
         // What the client still sends after a last answer is dropped this long: closing at once can reset the
         // connection before it read the answer (RFC 9112 9.6).
@@ -35,6 +40,7 @@ final class RemoteConnectionHandler: ChannelDuplexHandler, RemovableChannelHandl
     private let upgrades: (any Channel, HTTPRequestHead) -> Bool
     private var deadline: Scheduled<Void>?
     private var isFirst = true
+    private var isReading = false
     private var unanswered = 0
     private var answeredAt: NIODeadline?
     private var hasRefusedUpgrade = false
@@ -74,13 +80,16 @@ final class RemoteConnectionHandler: ChannelDuplexHandler, RemovableChannelHandl
         switch unwrapInboundIn(data) {
         case .head(let head):
             unanswered += 1
+            isReading = true
             defer { isFirst = false }
             if head.headers.contains(name: "upgrade"), !(isFirst && upgrades(context.channel, head)) {
                 hasRefusedUpgrade = true
                 return context.fireChannelRead(wrapInboundOut(.head(Self.plain(head))))
             }
         case .body: break
-        case .end: if !isLeaving { deadline?.cancel() }
+        case .end:
+            isReading = false
+            if !isLeaving { deadline?.cancel() }
         }
         context.fireChannelRead(data)
     }
@@ -112,6 +121,10 @@ final class RemoteConnectionHandler: ChannelDuplexHandler, RemovableChannelHandl
         switch event {
         case is BodyIsStream:
             if !hasSaidGoodbye, !isLeaving { deadline?.cancel() }
+        case let body as BodyIsLong:
+            guard isReading, !hasSaidGoodbye, !isLeaving else { break }
+            deadline?.cancel()
+            deadline = close(context.channel, in: body.limit)
         case is CloseAfterAnswer:
             guard !hasSaidGoodbye, !isLeaving else { break }
             guard unanswered > 0 else {

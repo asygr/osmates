@@ -377,6 +377,36 @@ import X509
         await listener.close()
     }
 
+    // Answers with the length of what came.
+    struct Counting: DeviceMCPEndpoint {
+        func respond(
+            to head: HTTPHead, body: Data, peer: String, of client: AgentClient, on mac: RemoteDeviceID
+        ) async -> HTTPReply { .answer(HTTPAnswer(status: 200, body: Data("\(body.count)".utf8))) }
+        func keep(open: Set<RemoteSessionID>, detached: [RemoteDetachedSession], sequence: UInt64) async {}
+        func sweep() async {}
+        func drain() async -> [RemoteDetachedSession] { [] }
+        func closeAll() async {}
+    }
+
+    @Test func anAgentsMessageHasTheTimeASlowNetworkTakes() async throws {
+        var limits = RemoteAPIListener.Limits()
+        limits.connection.firstRequest = .seconds(1)
+        var state = state(paired: [phone])
+        state.api.devices = state.api.devices.map { .init(id: $0.id, fingerprint: $0.fingerprint, kind: .mac) }
+        let listener = try await RemoteAPIListener(
+            port: 0, identity: studio, state: state, service: FixedCalls(),
+            api: RemoteAPI(
+                service: FixedCalls(), operations: RemoteOperations(service: FixedCalls()), agents: Counting()),
+            limits: limits)
+        let client = RemoteAPIClient(listener.port, as: phone)
+        client.send(
+            "POST /mcp HTTP/1.1\r\nHost: studio\r\nOSMates-Agent: \(try RemoteAgentsTests.agent())\r\n"
+                + "Content-Type: application/json\r\nContent-Length: 20\r\n\r\n")
+        try await Self.trickle(20, to: client)
+        #expect(try await client.answer()?.status == 200)
+        await listener.close()
+    }
+
     @Test(arguments: ["application/json", "application/octet-stream"])
     func aSlowBodyThatIsNoUploadsClosesInTime(_ type: String) async throws {
         var limits = RemoteAPIListener.Limits()

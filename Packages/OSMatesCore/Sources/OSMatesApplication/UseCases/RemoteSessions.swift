@@ -192,6 +192,8 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
     }
 
     public func start() async {
+        api?.whenRemoved { [weak self] device in Task { await self?.endSessions(of: device) } }
+        if let network = try? currentSettings().network { await api?.turned(on: network) }
         if needsHelper {
             await launcher.wake()
         }
@@ -322,6 +324,7 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
             cloud = .starting
         }
         changed()
+        await api?.turned(on: new.network)
         if !new.network { await api?.stopped() }
         for (id, entry) in sessions {
             let wentOff =
@@ -555,7 +558,9 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
         guard try currentSettings().network else {
             throw ServiceError.remoteUnavailable("This Network is off on this Mac")
         }
-        guard let mac = try deviceBook().paired.first(where: { $0.id == id }) else {
+        // Each of the two listeners' own.
+        let mac = id.isThumbprint ? api?.pairedMac(id) : try deviceBook().paired.first { $0.id == id }
+        guard let mac else {
             throw ServiceError.deviceNotAllowed("it isn't paired with this Mac")
         }
         return mac

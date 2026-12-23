@@ -45,6 +45,7 @@ public enum FuzzCorpus {
             "desktop-setup-console", "pairing-message", "device-message", "template-seal-console",
             "softwareupdate-listing", "variable-store-layout", "view-message", "webauthn", "powershell-stderr",
             "machine-image", "oauth-forms", "usb-descriptors", "audit-export", "image-signature", "display-layout",
+            "remote-answer",
         ],
         "MCPFuzzTests": ["guest-data", "mcp-messages", "mcp-http"],
         "RemoteFuzzTests": ["tailnet-http", "cloud-http", "remote-api-http", "screen-messages"],

@@ -133,3 +133,39 @@ extension Components.Schemas.Mac {
             })
     }
 }
+
+// osmatesd signs its own types' JSON, so what stands beside a token is read from the same.
+extension Components.Schemas.QuestionEntry {
+    init(_ entry: RemoteQuestionEntry) throws { self = try Self.reading(entry) }
+}
+
+extension Components.Schemas.Closing {
+    init(_ closing: RemoteClosing) throws { self = try Self.reading(closing) }
+}
+
+extension Decodable {
+    fileprivate static func reading(_ value: some Encodable) throws -> Self {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode(Self.self, from: QuestionToken.encode(value))
+    }
+}
+
+extension Components.Schemas.Notifications {
+    init(_ state: DeviceNotifications) {
+        let title: String? =
+            switch state {
+            case .off, .on: nil
+            case .noAccount: "Sign in to iCloud on this device first."
+            case .noSealingKey: "Pair this device again, so that questions can be sealed for it."
+            case .macUnavailable: "This Mac can't reach iCloud."
+            case .macSignedOut: "Sign in to iCloud on the Mac first."
+            case .otherAccount: "The Mac is signed in to another Apple Account."
+            case .dataDeleted:
+                "OSMates’ data in iCloud was deleted. Turn notifications off and on again on this device."
+            }
+        self.init(
+            questions: state == .on,
+            problem: title.map { ProblemError(409, .notificationsUnavailable, $0).problem })
+    }
+}
