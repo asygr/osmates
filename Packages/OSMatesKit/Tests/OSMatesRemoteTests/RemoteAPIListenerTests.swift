@@ -172,7 +172,7 @@ import X509
     @Test func removingADeviceClosesItsConnectionAndTheNextIsToldWhy() async throws {
         let listener = try await listen(state(paired: [phone]))
         let client = RemoteAPIClient(listener.port, as: phone)
-        #expect(try await client.get("/v1/machines")?.problem == "noSuchOperation")
+        #expect(try await client.get("/v1/nothing")?.problem == "noSuchOperation")
         listener.update(state(removed: [phone]))
         try await client.end()
         #expect(try await RemoteAPIClient(listener.port, as: phone).get("/v1/mac")?.status == 401)

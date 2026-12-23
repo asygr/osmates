@@ -49,7 +49,7 @@ extension FakeAPI {
     public func listSnapshots(_ input: Operations.ListSnapshots.Input) async throws -> Operations.ListSnapshots.Output {
         let machine = try machine(input.path.machineId)
         let snapshots = state.withLock { $0.contents.snapshots[machine.summary.id] ?? [] }
-        let (page, next) = Self.page(snapshots, input.query.limit, input.query.cursor) { $0.id }
+        let (page, next) = try Self.page(snapshots, input.query.limit, input.query.cursor) { $0.id }
         return .ok(
             .init(
                 body: .json(
@@ -229,7 +229,7 @@ extension FakeAPI {
         let steps = state.withLock { $0.contents.activity[machine.summary.id] ?? [] }
             .filter { input.query.actor == nil || $0.actor.kind == input.query.actor }
             .filter { input.query.sessionId == nil || $0.sessionId == input.query.sessionId }
-        let (page, next) = Self.page(steps, input.query.limit, input.query.cursor) { $0.id }
+        let (page, next) = try Self.page(steps, input.query.limit, input.query.cursor) { $0.id }
         return .ok(.init(body: .json(.init(items: page, nextCursor: next))))
     }
 
@@ -280,6 +280,7 @@ extension FakeAPI {
         if patch.cpuCount != nil || patch.memoryBytes != nil || patch.displayCount != nil, !isOff {
             throw ProblemError(409, .settingNeedsMachineOff, "Shut down “\(machine.summary.name)” to change this.")
         }
+        if patch.startsAtLogin != nil || patch.sound != nil { try self.machine(id, for: .changeSettings) }
         if let name = patch.name, name != machine.summary.name { try checkName(name) }
         let (settings, tag) = try settings(of: id, ifMatch: input.headers.ifMatch) { settings in
             if let name = patch.name { settings.name.value = name }
@@ -310,7 +311,9 @@ extension FakeAPI {
         let id = input.path.machineId
         let machine = try machine(id, for: .growDisk)
         guard request.diskBytes > machine.summary.diskBytes ?? 0 else {
-            throw ProblemError(409, .diskNotGrowable, "A disk can’t be made smaller.")
+            throw ProblemError(
+                400, .invalidRequest, "A disk can’t be made smaller.",
+                errors: [.init(pointer: "/diskBytes", detail: "A disk only grows.")])
         }
         let job = begin(
             .init(

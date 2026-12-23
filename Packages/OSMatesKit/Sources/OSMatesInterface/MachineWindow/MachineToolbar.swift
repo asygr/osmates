@@ -1,4 +1,5 @@
 import AppKit
+import OSMatesApplication
 import OSMatesPresentation
 
 // The machine window's toolbar: the engine's actions for the window, then Send Keys and the worker's Clipboard and Sound

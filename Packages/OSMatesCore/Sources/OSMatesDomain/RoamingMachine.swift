@@ -156,6 +156,8 @@ public struct RoamingMachineState: Codable, Hashable, Sendable {
     // The build whose engine's marks missed a changed chunk of the machine: its checkpoints read every chunk until
     // another build runs (ADR-0260 point 18).
     public var marksMissed: String?
+    // The Mac at whose order the machine came here, by its device ID in the store, until it is parked here again.
+    public var sentBy: String?
 
     public init(
         roamingID: String, pointer: Pointer? = nil, highest: UInt64 = 0, manifestSequence: UInt64 = 0,
@@ -181,6 +183,9 @@ public struct RoamingMachineState: Codable, Hashable, Sendable {
         pointer?.arriving = kind.isMove
         if kind != .enable {
             enabling = false
+        }
+        if kind == .park {
+            sentBy = nil
         }
     }
 }

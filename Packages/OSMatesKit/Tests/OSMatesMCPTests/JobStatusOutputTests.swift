@@ -42,7 +42,9 @@ import Testing
                 status, guest: FakeGuestAgent.info,
                 readiness: GuestReadiness(network: .connected, clock: .synced(offset: .milliseconds(3))))
         case .suspended: .suspended(status)
+        case .stopped: .stopped(status)
         case .snapshot: .snapshot(snapshot)
+        case .snapshotDeleted: .snapshotDeleted(snapshot)
         case .reverted: .reverted(RevertResult(status: status, savedBefore: snapshot))
         case .process: .process(exited)
         case .run: .run(RunResult(clone: "dev-run-1", machine: VirtualMachineID(), exit: exited, copiedOut: [transfer]))

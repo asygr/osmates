@@ -16,8 +16,10 @@ extension FakeAPI {
             throw ProblemError(404, .noSuchOperation, "“\(machine.summary.name)” can’t do that.")
         }
         guard action.isAvailable else {
-            throw ProblemError(
+            var refusal = ProblemError(
                 409, action.problem?.code.known ?? .machineBusy, action.problem?.title ?? "That can’t be done now.")
+            (refusal.machineID, refusal.jobID) = (id, action.problem?.jobId)
+            throw refusal
         }
         return machine
     }
@@ -124,11 +126,14 @@ extension FakeAPI {
 
     public func resumeMachine(_ input: Operations.ResumeMachine.Input) async throws -> Operations.ResumeMachine.Output {
         let id = input.path.machineId
-        guard try machine(id).summary.state.known == .paused else {
-            throw ProblemError(409, .notPaused, "This machine isn’t paused.")
+        let now = try machine(id)
+        switch now.summary.state.known {
+        case .running: return .ok(.init(body: .json(now)))
+        case .paused:
+            change(id) { $0.summary.state = .init(.running) }
+            return .ok(.init(body: .json(try machine(id))))
+        default: throw ProblemError(409, .notPaused, "“\(now.summary.name)” isn’t paused.")
         }
-        change(id) { $0.summary.state = .init(.running) }
-        return .ok(.init(body: .json(try machine(id))))
     }
 
     public func deleteMachine(_ input: Operations.DeleteMachine.Input) async throws -> Operations.DeleteMachine.Output {
@@ -196,7 +201,8 @@ extension FakeAPI {
     // MARK: - Creating
 
     public func listSystems(_ input: Operations.ListSystems.Input) async throws -> Operations.ListSystems.Output {
-        let (page, next) = Self.page(state.withLock { $0.contents.catalog }, input.query.limit, input.query.cursor) {
+        let (page, next) = try Self.page(state.withLock { $0.contents.catalog }, input.query.limit, input.query.cursor)
+        {
             $0.id
         }
         return .ok(.init(body: .json(.init(items: page, nextCursor: next))))
@@ -221,7 +227,7 @@ extension FakeAPI {
     }
 
     public func listCreations(_ input: Operations.ListCreations.Input) async throws -> Operations.ListCreations.Output {
-        let (page, next) = Self.page(
+        let (page, next) = try Self.page(
             state.withLock { $0.contents.creations.filter { $0.state.known != .done } }, input.query.limit,
             input.query.cursor
         ) { $0.id }
@@ -320,7 +326,7 @@ extension FakeAPI {
     public func listJobs(_ input: Operations.ListJobs.Input) async throws -> Operations.ListJobs.Output {
         let jobs = state.withLock { $0.contents.jobs }
             .filter { input.query.machineId == nil || $0.machineId == input.query.machineId }
-        let (page, next) = Self.page(jobs, input.query.limit, input.query.cursor) { $0.id }
+        let (page, next) = try Self.page(jobs, input.query.limit, input.query.cursor) { $0.id }
         return .ok(.init(body: .json(.init(items: page, nextCursor: next))))
     }
 
@@ -332,7 +338,16 @@ extension FakeAPI {
     }
 
     public func getJob(_ input: Operations.GetJob.Input) async throws -> Operations.GetJob.Output {
-        .ok(.init(body: .json(try job(input.path.jobId))))
+        let wait = input.query.wait ?? 0
+        guard (0...30).contains(wait) else { throw ProblemError(400, .invalidRequest, "wait is 0 to 30 seconds.") }
+        let first = try job(input.path.jobId)
+        let deadline = ContinuousClock.now + .seconds(wait)
+        var current = first
+        while current == first, current.state.known == .running, .now < deadline {
+            try await Task.sleep(for: .milliseconds(5))
+            current = try job(first.id)
+        }
+        return .ok(.init(body: .json(current)))
     }
 
     public func cancelJob(_ input: Operations.CancelJob.Input) async throws -> Operations.CancelJob.Output {

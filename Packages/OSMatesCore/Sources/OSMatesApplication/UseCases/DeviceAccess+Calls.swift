@@ -32,6 +32,8 @@ extension DeviceAccess {
         case .change(let change, let run): return try self.change(change, run: run)
         case .screen(let machine, let run): return .viewer(try viewer(of: machine, run: run))
         case .mac: return .mac(try await description())
+        // `DeviceCalls` answers these.
+        case .machines, .order, .events: throw DeviceRefusalReason.notAdmitted
         }
         return .done
     }
@@ -127,11 +129,10 @@ extension DeviceAccess {
     // MARK: - Devices
 
     private func change(_ change: DeviceChange, run id: UUID) throws -> DeviceReply {
-        guard let run = running[id], run.operation == change.operation, !run.isSpent,
-            run.isConfirmed || !change.needsConfirmation
-        else { throw DeviceRefusalReason.notAdmitted }
-        running[id]?.isSpent = true
-        let device = run.device.id
+        guard running[id]?.isConfirmed == true || !change.needsConfirmation else {
+            throw DeviceRefusalReason.notAdmitted
+        }
+        let device = try take(change.operation, of: nil, run: id).device.id
         _ = try listing(device)
         switch change {
         case .rename(let name):
@@ -173,11 +174,38 @@ extension DeviceAccess {
     // MARK: - A machine's screen
 
     private func viewer(of machine: String, run id: UUID) throws -> DeviceReference {
-        guard let run = running[id], run.operation == "openView", run.machine == machine, !run.isSpent,
-            isPaired(run.device.id)
-        else { throw DeviceRefusalReason.notAdmitted }
+        let device = try take("openView", of: machine, run: id).device
+        guard isPaired(device.id) else { throw DeviceRefusalReason.notAdmitted }
+        return device
+    }
+
+    // What an admitted request is there for, which it does once.
+    private func take(_ operation: String, of machine: String?, run id: UUID) throws -> Running {
+        guard let run = running[id], run.operation == operation, run.machine == machine, !run.isSpent else {
+            throw DeviceRefusalReason.notAdmitted
+        }
         running[id]?.isSpent = true
-        return run.device
+        return run
+    }
+
+    // The device behind an order about machines, and its line in the trail.
+    func take(_ order: MachineOrder, run id: UUID) throws -> (device: PairedDevice, ticket: AuditTicket?) {
+        let run = try take(order.operation, of: order.machine, run: id)
+        guard let device = try book().device(run.device.id) else { throw DeviceRefusalReason.notPaired }
+        return (device, run.ticket)
+    }
+
+    func paired(_ id: RemoteDeviceID) throws -> PairedDevice {
+        _ = try served()
+        guard let device = try book().device(id) else { throw DeviceRefusalReason.notPaired }
+        return device
+    }
+
+    // `mac` is the one of a store both Macs use, by its device ID there; nil lets it send nothing again.
+    public func allowArrivals(from device: RemoteDeviceID, as mac: String?) throws {
+        guard try book().device(device)?.kind == .mac else { throw DeviceRefusalReason.notPaired }
+        try changeBook { $0.change(device) { $0.sendsAs = mac } }
+        changed()
     }
 
     // MARK: - The Mac

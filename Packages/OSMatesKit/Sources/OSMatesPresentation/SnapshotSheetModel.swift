@@ -1,4 +1,5 @@
 import Foundation
+import OSMatesApplication
 import Observation
 
 // The machine window's Take Snapshot sheet: a name and the memory over the machine's state as it is now, which the

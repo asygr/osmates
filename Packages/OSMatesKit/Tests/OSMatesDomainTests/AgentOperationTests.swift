@@ -195,6 +195,18 @@ import Testing
         }
     }
 
+    // Those that only a device's order starts, among them one that cuts a machine's power.
+    @Test(arguments: [
+        JobRequest.startFromDisk(machine: "dev"), .shutDown(machine: "dev"), .restart(machine: "dev"),
+        .forceStop(machine: "dev"), .deleteSnapshot(machine: "dev", snapshot: "clean"),
+        .undoSession(machine: "dev", snapshot: UUID()),
+        .sendMachine(MachineSend(machine: "dev", mac: "mac-2", macName: "MacBook")),
+    ]) func aDevicesJobsAreNotAnAgents(_ job: JobRequest) {
+        #expect(throws: AgentOperationError.self) {
+            try AgentOperation.classify(job, by: "me", media: nil, diffs: diffs) { _ in dev }
+        }
+    }
+
     // A growth reaches only the Mac's room, which the room check guards; it takes the lease, so that the session's
     // snapshot comes first and Undo gives the disk back with its size (ADR-0088).
     @Test func growingADiskIsLifecycleAndTakesTheLease() throws {

@@ -371,6 +371,11 @@ public struct AgentOperation: Hashable, Sendable {
         // A machine's stores are the person's (ADR-0260 point 22).
         case .roam:
             throw AgentOperationError.personOnly("Roaming a machine")
+        case .sendMachine:
+            throw AgentOperationError.personOnly("Moving a machine to another Mac")
+        // A device's orders alone; an agent has the requests of its own tools for these.
+        case .startFromDisk, .shutDown, .restart, .forceStop, .deleteSnapshot, .undoSession:
+            throw AgentOperationError.personOnly("This job")
         case .growDisk(let name, _):
             return [.growDisk(try machine(name))]
         case .workspacePush(let name, let request, _):

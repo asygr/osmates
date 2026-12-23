@@ -14,7 +14,13 @@ public actor JobQueue {
         var isRead = false
         // The call that started it, which its end in the audit trail refers to (ADR-0098).
         var ticket: AuditTicket?
+        // The one its request names, by its ID at the start: a clone's is its source.
+        var machine: VirtualMachineID?
+        var arrives = false
     }
+
+    // Asks a running machine's guest to turn off, and returns once it was asked.
+    public typealias ShutDownRequest = @Sendable (VirtualMachineID) async throws -> Void
 
     // Creations run only as jobs, through the supervisor's own call for them (ADR-0047).
     private let service: VirtualMachineSupervisor
@@ -33,15 +39,26 @@ public actor JobQueue {
     private let images: MachineImages?
     // Machines through the person's stores (ADR-0260).
     private let roaming: Roaming?
+    private let moves: MachineMoves?
+    private let askToShutDown: ShutDownRequest
+    private let shutDownTimeout: Duration
     private var entries: [JobID: Entry] = [:]
+    private var follower: (@Sendable (JobChange) -> Void)?
 
     public init(
         service: VirtualMachineSupervisor, output: any JobOutputStore, host: any HostFileSystem,
         retention: Duration = .seconds(60 * 60), startTimeout: Duration = .seconds(180),
         gate: UpdateGate = UpdateGate(),
         audit: (any AuditRecorder)? = nil, recording: (any SessionRecording)? = nil,
-        macOSUpdates: MacOSUpdates? = nil, images: MachineImages? = nil, roaming: Roaming? = nil
+        macOSUpdates: MacOSUpdates? = nil, images: MachineImages? = nil, roaming: Roaming? = nil,
+        moves: MachineMoves? = nil, shutDownTimeout: Duration = .seconds(180),
+        askToShutDown: @escaping ShutDownRequest = { _ in
+            throw ServiceError.controlFailed("This osmatesd can't ask a machine to shut down.")
+        }
     ) {
+        self.moves = moves
+        self.shutDownTimeout = shutDownTimeout
+        self.askToShutDown = askToShutDown
         self.macOSUpdates = macOSUpdates
         self.images = images
         self.roaming = roaming
@@ -57,10 +74,21 @@ public actor JobQueue {
 
     static let maximumWait = Duration.seconds(30)
 
+    // Hears each start, step and end of a job.
+    public func follow(_ follower: @escaping @Sendable (JobChange) -> Void) {
+        self.follower = follower
+    }
+
+    private func tellFollower(_ id: JobID) {
+        guard let follower, let entry = entries[id] else { return }
+        follower(Self.change(entry))
+    }
+
     private func setProgress(_ progress: JobProgress, of id: JobID) {
         guard entries[id]?.status.state == .running else { return }
         entries[id]?.status.progress = progress
         entries[id]?.status.updatedAt = .now
+        tellFollower(id)
     }
 
     // While the guest's agent does not answer, the progress says so and what the guest does (ADR-0071).
@@ -125,6 +153,7 @@ public actor JobQueue {
         entries[id]?.status.updatedAt = .now
         entries[id]?.task = nil
         entries[id]?.finishedAt = .now
+        tellFollower(id)
         guard let entry = entries[id], audit != nil || recording != nil else { return }
         let (audit, recording) = (audit, recording)
         Task {
@@ -149,6 +178,7 @@ public actor JobQueue {
         do {
             let result = try await perform(request, id: id, media: media, progress: progress)
             try Task.checkCancellation()
+            if case .roam(let roaming) = request { await findArrival(of: id, roaming) }
             finish(id, .succeeded, result: result)
         } catch is CancellationError {
             finish(id, .cancelled)
@@ -199,6 +229,28 @@ public actor JobQueue {
         case .suspend(let machine):
             await progress(JobProgress(message: "Saving \(host: machine)'s memory to suspend it"))
             return .suspended(try await service.suspendMachine(named: machine))
+        case .startFromDisk(let machine):
+            _ = try await service.stop(
+                try await listed(machine).id, force: false, workspace: .take, discardingMemory: true)
+            return try await start(
+                machine, readiness: .running, options: StartOptions(opensWindow: false), progress: progress)
+        case .shutDown(let machine):
+            return .stopped(try await shutDown(try await running(machine), progress: progress))
+        case .restart(let machine):
+            let running = try await running(machine)
+            await progress(JobProgress(message: "Asking \(host: running.name) to shut down"))
+            let started = try await service.restart(
+                named: running.id.description,
+                by: .device(within: shutDownTimeout) { [askToShutDown] in try await askToShutDown(running.id) })
+            // Somebody forced it off or gave it other work, which ends the restart.
+            guard let started else { throw CancellationError() }
+            await progress(JobProgress(message: "Starting \(host: running.name)"))
+            return try await followStart(started, readiness: .running, earlier: nil, progress: progress)
+        case .forceStop(let machine):
+            let running = try await running(machine)
+            await progress(JobProgress(message: "Turning \(host: running.name) off"))
+            try await service.stop(running.id, force: true)
+            return .stopped(try await waitUntilOff(running, within: startTimeout))
         case .snapshot(let machine, let name, let includingMemory, let force):
             await progress(JobProgress(message: "Snapshotting \(host: machine)"))
             return .snapshot(
@@ -207,6 +259,22 @@ public actor JobQueue {
         case .revert(let machine, let snapshot):
             await progress(JobProgress(message: "Reverting \(host: machine) to \(host: snapshot)"))
             return .reverted(try await service.revert(machine, to: snapshot))
+        case .deleteSnapshot(let machine, let snapshot, let force):
+            await progress(JobProgress(message: "Deleting snapshot \(host: snapshot) of \(host: machine)"))
+            let records = try await service.snapshotRecords(of: machine)
+            let record: SnapshotRecord
+            do {
+                record = try records.find(snapshot)
+            } catch SnapshotError.ambiguousName(let name, let ids) {
+                throw ServiceError.ambiguousSnapshot(name, ids)
+            } catch SnapshotError.noSuchSnapshot(let name) {
+                throw ServiceError.noSuchSnapshot(name)
+            }
+            try await service.deleteSnapshot(record.id.uuidString, of: machine, force: force)
+            return .snapshotDeleted(record)
+        case .undoSession(let machine, let snapshot):
+            await progress(JobProgress(message: "Undoing the agent's session on \(host: machine)"))
+            return .reverted(try await service.undoAgentSession(of: machine, expecting: snapshot))
         case .execute(let machine, let process, let input):
             return .process(try await execute(process, input: input, in: running(machine), job: id, output: write))
         case .run(var run):
@@ -264,13 +332,15 @@ public actor JobQueue {
             guard let images else { throw ServiceError.invalidInput("This osmatesd pulls no templates.") }
             return .pulled(try await images.pull(request, progress: progress))
         case .roam(let request):
-            guard let roaming else { throw Roaming.noMachines }
+            return .roamed(try await roam(request, job: id, progress: progress))
+        case .sendMachine(let send):
+            guard let moves else { throw ServiceError.invalidInput("This Mac is paired with no Mac to move to.") }
             return .roamed(
-                try await service.roam(job: id, request: request) {
-                    guard case .machine(let status) = try await roaming.roaming(request, progress: progress) else {
-                        throw ServiceError.invalidInput("A roaming job answers with its machine.")
+                try await service.roam(job: id, machine: send.machine) {
+                    try await moves.send(send, as: id, progress: progress) { [weak self] request in
+                        guard let self else { throw CancellationError() }
+                        return try await self.roaming(request, progress: progress)
                     }
-                    return status
                 })
         case .updateMacOS(let machine, let label, let install):
             guard let macOSUpdates else { throw ServiceError.invalidInput("This osmatesd does not update macOS.") }
@@ -278,6 +348,64 @@ public actor JobQueue {
                 try await macOSUpdates.update(
                     machine: machine, label: label, install: install,
                     progress: { await progress(JobProgress(message: $0)) }, output: write))
+        }
+    }
+
+    private func roam(
+        _ request: RoamingRequest, job id: JobID, progress: @escaping FileTransfers.Progress
+    ) async throws -> RoamingMachineStatus {
+        let enables = if case .enable = request { true } else { false }
+        return try await service.roam(job: id, machine: request.machine, enables: enables) {
+            try await self.roaming(request) { [weak self] step in
+                await self?.findArrival(of: id, request)
+                await progress(step)
+            }
+        }
+    }
+
+    private func roaming(
+        _ request: RoamingRequest, progress: @escaping FileTransfers.Progress
+    ) async throws -> RoamingMachineStatus {
+        guard let roaming else { throw Roaming.noMachines }
+        guard case .machine(let status) = try await roaming.roaming(request, progress: progress) else {
+            throw ServiceError.invalidInput("A roaming job answers with its machine.")
+        }
+        return status
+    }
+
+    // One that comes here for the first time joins the library while its job runs.
+    private func findArrival(of id: JobID, _ request: RoamingRequest) async {
+        guard let entry = entries[id], entry.arrives, entry.machine == nil else { return }
+        entries[id]?.machine = await subject(of: .roam(request))
+    }
+
+    // Only a guest that turns itself off ends this well: nothing here cuts its power, however long it takes.
+    private func shutDown(_ machine: VirtualMachineStatus, progress: @escaping FileTransfers.Progress) async throws
+        -> VirtualMachineStatus
+    {
+        await progress(JobProgress(message: "Asking \(host: machine.name) to shut down"))
+        try await askToShutDown(machine.id)
+        return try await waitUntilOff(machine, within: shutDownTimeout)
+    }
+
+    // Windows that installs its updates takes as long as they need.
+    private func waitUntilOff(_ machine: VirtualMachineStatus, within limit: Duration) async throws
+        -> VirtualMachineStatus
+    {
+        var deadline = service.now + limit
+        while true {
+            // One from a spec file, or a throwaway clone, is gone from the listing once it is off.
+            guard let status = try await service.virtualMachines().first(where: { $0.id == machine.id }) else {
+                var gone = machine
+                gone.state = .stopped
+                return gone
+            }
+            if status.state.isFinal { return status }
+            if status.shutdownWait?.work == .installingUpdates { deadline = service.now + limit }
+            guard service.now < deadline else {
+                throw ServiceError.stillOn(machine.name)
+            }
+            try await Task.sleep(for: .milliseconds(250))
         }
     }
 
@@ -452,6 +580,53 @@ public actor JobQueue {
         }
     }
 
+    // A move that osmatesd's end cut goes on as the same job, or its machine stays on no Mac.
+    public func resumeMoves() async {
+        for move in await moves?.unfinished() ?? [] where entries[move.job] == nil {
+            let request = JobRequest.sendMachine(move.send)
+            begin(
+                request, on: await subject(of: request), as: move.job, createdAt: move.createdAt, media: nil)
+        }
+    }
+
+    // With the machine it is about, for clients that name machines by ID alone.
+    public func tracked(_ id: JobID) -> JobChange? {
+        entries[id].map(Self.change)
+    }
+
+    public func trackedJobs() async -> [JobChange] {
+        await prune()
+        return entries.values.map(Self.change)
+    }
+
+    private static func change(_ entry: Entry) -> JobChange {
+        JobChange(entry.status, machine: entry.machine, arrives: entry.arrives)
+    }
+
+    enum Start {
+        case started(JobStatus)
+        case busy(JobChange)
+    }
+
+    // A device's, for which a machine has one job at a time. Nothing waits between the look at the others and the new
+    // entry, so that of two orders at once one starts.
+    func startAlone(_ request: JobRequest, on machine: VirtualMachineID) async throws -> Start {
+        try await gate.allowJob()
+        await prune()
+        let held = entries.values.first { entry in
+            entry.machine == machine && !entry.status.state.isFinal && ServedJob.Kind(entry.status.kind) != nil
+        }
+        if let held { return .busy(Self.change(held)) }
+        return .started(begin(request, on: machine, as: JobID(), createdAt: .now, media: nil))
+    }
+
+    // One that ended before its caller got an answer, which then is its failure.
+    func forget(_ id: JobID) async {
+        guard entries[id]?.status.state.isFinal == true else { return }
+        entries[id] = nil
+        await output.remove(id)
+    }
+
     // A machine that waits in line reports its wait as the progress, and its time to start counts from its launch;
     // a cancel takes it out of the line (ADR-0104, ADR-0164).
     private func start(
@@ -459,7 +634,16 @@ public actor JobQueue {
     ) async throws -> JobResult {
         await progress(JobProgress(message: "Starting \(host: name)"))
         let earlier = try? await service.events(after: nil, of: name, waiting: .zero).last?.sequence
-        var status = try await service.startMachine(named: name, options: options)
+        let started = try await service.startMachine(named: name, options: options)
+        return try await followStart(started, readiness: readiness, earlier: earlier, progress: progress)
+    }
+
+    private func followStart(
+        _ started: VirtualMachineStatus, readiness: MachineReadiness, earlier: UInt64?,
+        progress: @escaping FileTransfers.Progress
+    ) async throws -> JobResult {
+        let name = started.name
+        var status = started
         status = try await Self.waitWhileStarting(status, within: startTimeout, in: service) { status in
             await progress(JobProgress(message: status.startWait?.text ?? "Starting \(host: name)"))
         }
@@ -554,6 +738,13 @@ public actor JobQueue {
                 kind: status.state == .starting ? .temporary : .failed)
     }
 
+    private func listed(_ machine: String) async throws -> VirtualMachineStatus {
+        guard let found = MachineReference(machine).resolve(try await service.virtualMachines()) else {
+            throw ServiceError.noSuchMachine(machine)
+        }
+        return found
+    }
+
     private func running(_ machine: String) async throws -> VirtualMachineStatus {
         let found = MachineReference(machine).resolve(try await service.virtualMachines().filter { !$0.state.isFinal })
         guard let found else { throw ServiceError.noSuchMachine(machine) }
@@ -622,12 +813,35 @@ extension JobQueue: JobService {
             }
         }
         await prune()
-        let id = JobID()
-        let status = JobStatus(id: id, kind: request.kind, summary: request.summary, machine: request.machine)
+        return begin(request, on: await subject(of: request), as: JobID(), createdAt: .now, media: media)
+    }
+
+    @discardableResult
+    private func begin(
+        _ request: JobRequest, on machine: VirtualMachineID?, as id: JobID, createdAt: Date, media: HandedSource?
+    ) -> JobStatus {
+        let status = JobStatus(
+            id: id, kind: request.kind, summary: request.summary, machine: request.machine, createdAt: createdAt)
+        let ticket = AuditContext.ticket
         // Kept before the job's task starts, which a fast job can end first.
-        entries[id] = Entry(status: status, ticket: AuditContext.ticket)
+        entries[id] = Entry(status: status, ticket: ticket, machine: machine)
+        if case .roam(.moveHere) = request { entries[id]?.arrives = true }
         entries[id]?.task = Task { await execute(id, request, media: media) }
+        tellFollower(id)
         return status
+    }
+
+    private func subject(of request: JobRequest) async -> VirtualMachineID? {
+        let name: String?
+        switch request {
+        case .createMachine, .resumeCreation, .moveImageCache, .pullTemplate: return nil
+        case .cloneMachine(let clone): name = clone.source
+        default: name = request.machine
+        }
+        guard let name, !name.isEmpty else { return nil }
+        if let id = (try? await listed(name))?.id { return id }
+        return try? await service.library(includingSpace: false).machines
+            .first { $0.configuration?.roaming?.roamingID == name }?.id
     }
 
     public func job(_ id: JobID, waiting wait: Duration) async throws -> JobStatus {

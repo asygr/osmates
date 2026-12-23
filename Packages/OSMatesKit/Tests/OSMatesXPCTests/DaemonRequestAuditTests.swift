@@ -141,7 +141,7 @@ import Testing
             CloudTokenRequest(clientID: "c", secret: "oss_x", grant: .refresh(token: "osr_secret", scope: nil))),
         .checkCloudToken(RemoteTokenDigest(of: "osa_x")), .cloudGrants, .revokeCloudGrant(cloudGrant),
         .cloudConsents(after: nil, wait: .zero), .answerCloudConsent(CloudConsentID(), allow: true),
-        .deviceCall(.mac), .openDeviceScreen(machine: "dev", run: UUID()), .pairedDevices(after: nil, wait: .zero),
+        .deviceCall(.mac(nil)), .openDeviceScreen(machine: "dev", run: UUID()), .pairedDevices(after: nil, wait: .zero),
         .openDeviceWindow(.scan), .closeDeviceWindow,
         .answerDevicePairing(UUID(), allow: true), .removePairedDevice(RemoteDeviceID()),
         .account, .beginBrowserSignIn, .finishBrowserSignIn(flow: flow, callback: callback), .beginDeviceCode,

@@ -86,13 +86,11 @@ public final class FakeAPI: UnimplementedOperations {
         return machine
     }
 
-    // The cursor is the last one's ID.
     static func page<Item>(
         _ items: [Item], _ limit: Int?, _ cursor: String?, id: (Item) -> String
-    ) -> (items: [Item], next: String?) {
-        let start = cursor.map { cursor in (items.firstIndex { id($0) == cursor } ?? -1) + 1 } ?? 0
-        let page = items.dropFirst(start).prefix(limit ?? 100)
-        return (Array(page), page.last.map(id) == items.last.map(id) ? nil : page.last.map(id))
+    ) throws -> (items: [Item], next: String?) {
+        let page = try Page(items, limit: limit, cursor: cursor, id: id)
+        return (page.items, page.next)
     }
 
     static func noMachine() -> ProblemError {
@@ -128,7 +126,8 @@ public final class FakeAPI: UnimplementedOperations {
 
     public func listMachines(_ input: Operations.ListMachines.Input) async throws -> Operations.ListMachines.Output {
         let machines = state.withLock { $0.contents.machines.map(\.summary) }
-        let (page, next) = Self.page(machines, input.query.limit, input.query.cursor) { $0.id }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        let (page, next) = try Self.page(machines, input.query.limit, input.query.cursor) { $0.id }
         return .ok(.init(body: .json(.init(items: page, nextCursor: next))))
     }
 

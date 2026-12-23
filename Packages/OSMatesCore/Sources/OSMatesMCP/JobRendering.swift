@@ -141,6 +141,15 @@ extension VirtualMachineToolbox {
             return MCPToolResult(
                 content: [.text("Suspended \(status.name).\(saved) vm_start resumes it.")],
                 structuredContent: (try? JSONValue(encoding: status)) ?? [:])
+        // A device's jobs alone, which no agent's session sees.
+        case .stopped(let status):
+            return MCPToolResult(
+                content: [.text("\(status.name) is off.")], structuredContent: (try? JSONValue(encoding: status)) ?? [:]
+            )
+        case .snapshotDeleted(let snapshot):
+            return MCPToolResult(
+                content: [.text("Deleted snapshot \"\(snapshot.name)\" of \(machine).")],
+                structuredContent: (try? GuestData.json(snapshot, marking: GuestFields.snapshot)) ?? [:])
         case .snapshot(let snapshot):
             return MCPToolResult(
                 content: [

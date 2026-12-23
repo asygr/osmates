@@ -26,6 +26,7 @@ public final class RemoteAPIListener: DeviceListening, Sendable {
     public let port: Int
 
     private let sockets: RemoteSockets?
+    private let events: RemoteEvents?
 
     // `screen` reads the worker's socket behind a view.
     public convenience init(
@@ -33,16 +34,18 @@ public final class RemoteAPIListener: DeviceListening, Sendable {
         service: any DeviceCallService & DeviceScreenOpener, screen: @escaping @Sendable (FileHandle) -> any ViewChannel
     ) async throws {
         let sockets = RemoteSockets(screens: service, channel: screen)
+        let events = RemoteEvents(service: service)
         try await self.init(
             port: port, identity: identity, state: state, service: service,
-            api: RemoteAPI(service: service, operations: RemoteOperations(service: service, sockets: sockets)),
-            sockets: sockets)
+            api: RemoteAPI(
+                service: service, operations: RemoteOperations(service: service, events: events, sockets: sockets)),
+            sockets: sockets, events: events)
     }
 
     // `admits` decides before TLS.
     init(
         port: UInt16, identity: DeviceIdentity, state: RemoteHelperState, service: any DeviceCallService,
-        api: RemoteAPI, sockets: RemoteSockets? = nil,
+        api: RemoteAPI, sockets: RemoteSockets? = nil, events: RemoteEvents? = nil,
         admits: @escaping @Sendable (DevicePeer, DevicePeerFilter) -> Bool = { peer, filter in filter.admits(peer) },
         limits: Limits = Limits(), now: @escaping @Sendable () -> Date = { .now }
     ) async throws {
@@ -86,6 +89,7 @@ public final class RemoteAPIListener: DeviceListening, Sendable {
         self.connections = connections
         self.reports = reports
         self.sockets = sockets
+        self.events = events
         self.port = Int(listener.port?.rawValue ?? port)
         serving = .serving(DeviceListenerReport(key: key, port: self.port))
         reports.send(serving)
@@ -135,6 +139,7 @@ public final class RemoteAPIListener: DeviceListening, Sendable {
     // What osmatesd was still to hear of the connections reaches it first.
     public func close() async {
         try? await channel.close()
+        events?.close()
         await sockets?.close()
         connections.endAll()
         await reports.finish()

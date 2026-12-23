@@ -16,6 +16,8 @@ let package = Package(
         .library(name: "OSMatesScreenViewer", targets: ["OSMatesScreenViewer"]),
         // For tests and the app's demo, never a program of the Mac.
         .library(name: "OSMatesFakeMac", targets: ["OSMatesFakeMac"]),
+        // For tests: what the fake Mac and the real one both have to do.
+        .library(name: "OSMatesRemoteContract", targets: ["OSMatesRemoteContract"]),
     ],
     dependencies: [
         .package(url: "https://github.com/apple/swift-openapi-runtime", exact: "1.13.4"),
@@ -39,11 +41,14 @@ let package = Package(
                 "OSMatesRemoteAPI", "OSMatesRemoteProtocol", "OSMatesScreenViewer", "OSMatesScreenWire", runtime,
                 httpTypes,
             ]),
+        .target(name: "OSMatesRemoteContract", dependencies: ["OSMatesRemoteAPI", "OSMatesRemoteProtocol", runtime]),
         .testTarget(name: "OSMatesRemoteProtocolTests", dependencies: ["OSMatesRemoteProtocol"]),
         .testTarget(name: "OSMatesScreenWireTests", dependencies: ["OSMatesScreenWire"]),
         .testTarget(
             name: "OSMatesScreenViewerTests",
             dependencies: ["OSMatesFakeMac", "OSMatesScreenViewer", "OSMatesScreenWire"]),
-        .testTarget(name: "OSMatesFakeMacTests", dependencies: ["OSMatesFakeMac", "OSMatesRemoteProtocol"]),
+        .testTarget(
+            name: "OSMatesFakeMacTests",
+            dependencies: ["OSMatesFakeMac", "OSMatesRemoteContract", "OSMatesRemoteProtocol"]),
     ]
 )

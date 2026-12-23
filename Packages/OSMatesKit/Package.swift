@@ -218,7 +218,9 @@ let package = Package(
             ],
             resources: [.copy("Fixtures")]),
         // Apart from the image suites, whose waits its work would starve on CI's 3 cores (testing.md).
-        .testTarget(name: "OSMatesRoamingTests", dependencies: [core, "OSMatesImages", "OSMatesTesting"]),
+        .testTarget(
+            name: "OSMatesRoamingTests",
+            dependencies: [core, "OSMatesExpectations", "OSMatesImages", "OSMatesTesting"]),
         .testTarget(
             name: "OSMatesHypervisorTests",
             dependencies: [
@@ -294,6 +296,7 @@ let package = Package(
                 // The way of a screen from its machine's worker to a viewer is measured whole.
                 "OSMatesScreen", "OSMatesVideo", "OSMatesTesting",
                 .product(name: "OSMatesRemoteAPI", package: "OSMatesRemoteAPI"),
+                .product(name: "OSMatesRemoteContract", package: "OSMatesRemoteAPI"),
                 .product(name: "OSMatesRemoteProtocol", package: "OSMatesRemoteAPI"),
                 .product(name: "OSMatesMobileApplication", package: "OSMatesMobile"),
                 .product(name: "OSMatesMobileClient", package: "OSMatesMobile"),

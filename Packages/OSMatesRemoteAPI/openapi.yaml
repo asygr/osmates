@@ -509,6 +509,7 @@ paths:
     post:
       operationId: resumeMachine
       summary: Continues a machine paused by a person or by the Mac's sleep
+      description: One that already runs is answered as it is.
       tags: [power]
       x-risk: none
       x-callers: [device, browser]
@@ -2699,6 +2700,11 @@ components:
                 - returnControl
                 - ask
                 - answer
+                - create
+                - clone
+                - delete
+                - move
+                - signIn
             - type: string
         title: { type: string, description: "The Mac's words. Never an argument, a typed text or a control's name." }
         count: { type: integer, description: Clicks or characters. }

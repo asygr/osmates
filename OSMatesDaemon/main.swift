@@ -500,9 +500,21 @@ let roaming = Roaming(
     chunkCache: FileRoamingChunkCache(), settings: librarySettings, awake: ActivityIdleSleepPrevention(),
     libtpmsProfiles: ["default-v1"], comparesMarksEvery: DiskChanges.comparedEvery(editionBuild),
     log: { roamingLogger.notice("\($0, privacy: .public)") })
+// Moves to other Macs, which go on after a restart (ADR-0272).
+let moves = MachineMoves(
+    store: FileMachineMoveStore(), macs: NoOtherMacs(), place: { await roaming.lastKnown($0) },
+    storeID: { try await roaming.storeID(named: $0) })
 let jobs = JobQueue(
     service: supervisor, output: FileJobOutputStore(), host: hostFiles, gate: gate, audit: trail, recording: recorder,
-    macOSUpdates: macOSUpdates, images: machineImages, roaming: roaming)
+    macOSUpdates: macOSUpdates, images: machineImages, roaming: roaming, moves: moves)
+// Machines, their jobs and what changes on them, as the paired devices read and order them (docs/remote-protocol.md).
+let deviceEvents = DeviceEventLog()
+let deviceCalls = DeviceCalls(
+    access: deviceAccess,
+    machines: DeviceMachines(
+        service: supervisor, jobs: jobs, audit: reader, host: host, roaming: roaming, moves: moves,
+        arrived: { id, name, mac in await notices.arrived(id, name: name, from: mac) }),
+    events: deviceEvents)
 gate.nameHolders(running: supervisor, jobs: jobs)
 // The Mac's memory pressure and thermal state, which the notices and the schedule follow; a Debug osmatesd also takes a
 // suite's feigned ones (ADR-0170).
@@ -534,6 +546,10 @@ if installed.own != .replaced {
         await supervisor.record(with: recorder)
         await trail.open()
         await recorder.start()
+    }
+    Task {
+        await supervisor.notify(with: deviceEvents)
+        await jobs.follow { deviceEvents.note($0) }
     }
     Task {
         await supervisor.notify(with: notices)
@@ -587,6 +603,7 @@ let startup = Task {
     await library.dropTPMOfTemplates()
     await supervisor.resume()
     await jobs.resumeCreations()
+    await jobs.resumeMoves()
     await update.bringBack()
 }
 // GitHub Actions runner pools, each slot a throwaway run clone with a just-in-time runner; they fill again after the
@@ -715,7 +732,7 @@ do {
             helperConnected: { await remote.helperConnected() },
             helperEnded: { await remote.helperEnded() }, passkeys: remote, passkeyHelper: remote,
             views: supervisor, cloud: remote, cloudHelper: remote, pairedDevices: deviceAccess,
-            deviceCalls: deviceAccess),
+            deviceCalls: deviceCalls),
         credentials: supervisor,
         tpmKeys: supervisor,
         roaming: roaming,

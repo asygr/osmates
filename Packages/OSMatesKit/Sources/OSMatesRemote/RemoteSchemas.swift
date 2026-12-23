@@ -120,8 +120,7 @@ extension Components.Schemas.Mac {
         self.init(
             id: mac.id, name: mac.name, model: mac.host.model.isEmpty ? nil : mac.host.model,
             macOSVersion: mac.host.macOSVersion, appVersion: mac.host.appVersion,
-            // None of the operations behind one is here yet.
-            capabilities: [],
+            capabilities: mac.capabilities.map { .init(text: $0.rawValue) },
             addresses: mac.addresses.map {
                 .init(host: $0.host, port: $0.port, kind: .init(text: $0.kind.rawValue))
             },

@@ -34,6 +34,9 @@ extension FakeContents {
         let isOff = problem(.machineNotRunning, "“\(name)” isn’t running. Start it first.")
         let needsOff: Schemas.Problem? = isOn ? isRunning : state == .suspended ? isSuspended : nil
         let needsOn = isOn ? nil : isOff
+        let settingNeedsOff = needsOff.map {
+            problem(.settingNeedsMachineOff, isOn ? "Shut down “\(name)” to change this." : $0.title)
+        }
 
         func action(_ kind: ActionKind, risk: Schemas.Risk.Value1Payload = .ordinary, _ why: Schemas.Problem?)
             -> Schemas.Action
@@ -53,13 +56,20 @@ extension FakeContents {
         ]
         if state == .paused { actions.append(action(.resume, nil)) }
         if state == .suspended { actions.append(action(.startFromDisk, risk: .confirm, nil)) }
-        if summary.agent != nil { actions.append(action(.endSession, nil)) }
+        // While a job runs too: a person can always take the machine from an agent.
+        if let agent = summary.agent {
+            actions.append(
+                .init(
+                    kind: .init(agent.isPaused ? .returnControl : .takeControl), isAvailable: true,
+                    risk: .init(.ordinary)))
+            actions.append(.init(kind: .init(.endSession), isAvailable: true, risk: .init(.ordinary)))
+        }
         if undo[summary.id] != nil { actions.append(action(.undoSession, risk: .confirm, nil)) }
         return actions + changes + [
             action(.takeSnapshot, needsOn), action(.takeSnapshotWithoutMemory, nil),
             action(.revert, risk: .confirm, nil),
             action(.deleteSnapshot, risk: .confirm, nil), action(.changeSettings, nil),
-            action(.changeNetwork, risk: .confirm, needsOff), action(.growDisk, needsOff),
+            action(.changeNetwork, risk: .confirm, settingNeedsOff), action(.growDisk, settingNeedsOff),
             action(.delete, risk: .confirm, needsOff),
         ]
     }
@@ -80,6 +90,12 @@ extension FakeContents {
             editing.problem = problem
         }
         var settings = settings
+        // The rest goes on meanwhile, as a rename does.
+        if let busy = machine.summary.actions.first(where: { $0.kind.known == .changeSettings })?.problem {
+            let editing = Schemas.Editable(changes: .init(.anyTime), isEditable: false, problem: busy)
+            settings.startsAtLogin?.editing = editing
+            settings.sound?.editing = editing
+        }
         settings.cpuCount = settings.cpuCount.map { setting in
             var setting = setting
             now(&setting.editing)

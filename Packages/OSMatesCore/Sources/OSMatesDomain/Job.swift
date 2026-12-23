@@ -41,8 +41,17 @@ public enum JobRequest: Codable, Hashable, Sendable {
     case startMachine(name: String, readiness: MachineReadiness, options: StartOptions = StartOptions())
     // Saves the running machine's memory and devices to its bundle and turns it off (ADR-0064).
     case suspend(machine: String)
+    // Discards a suspended machine's memory and starts it from its disk.
+    case startFromDisk(machine: String)
+    // Asks the guest and waits until it is off. The machine stays on when the guest doesn't turn off.
+    case shutDown(machine: String)
+    case restart(machine: String)
+    case forceStop(machine: String)
     case snapshot(machine: String, name: String?, includingMemory: Bool, force: Bool = false)
     case revert(machine: String, snapshot: String)
+    case deleteSnapshot(machine: String, snapshot: String, force: Bool = false)
+    // Back to the snapshot from before an agent's session, while it is still the one the person saw.
+    case undoSession(machine: String, snapshot: UUID)
     // The whole output stays readable while the job is kept.
     case execute(machine: String, process: GuestProcessRequest, input: Data?)
     case run(RunRequest)
@@ -73,6 +82,8 @@ public enum JobRequest: Codable, Hashable, Sendable {
     // A roaming machine's enable, checkpoint, park, move here or disable; the other roaming requests take no job
     // (ADR-0260 point 22).
     case roam(RoamingRequest)
+    // Parks a roaming machine and has a Mac this one is paired with take it.
+    case sendMachine(MachineSend)
 
     public var kind: JobKind {
         switch self {
@@ -82,8 +93,14 @@ public enum JobRequest: Codable, Hashable, Sendable {
         case .deleteMachine: .deleteMachine
         case .startMachine: .startMachine
         case .suspend: .suspend
+        case .startFromDisk: .startFromDisk
+        case .shutDown: .shutDown
+        case .restart: .restart
+        case .forceStop: .forceStop
         case .snapshot: .snapshot
         case .revert: .revert
+        case .deleteSnapshot: .deleteSnapshot
+        case .undoSession: .undoSession
         case .execute: .execute
         case .run: .run
         case .transfer: .transfer
@@ -100,6 +117,7 @@ public enum JobRequest: Codable, Hashable, Sendable {
         case .pushTemplate: .pushTemplate
         case .pullTemplate: .pullTemplate
         case .roam: .roam
+        case .sendMachine: .sendMachine
         }
     }
 
@@ -117,9 +135,15 @@ public enum JobRequest: Codable, Hashable, Sendable {
         case .startMachine(let name, let readiness, let options):
             "Start \(name)\(options.leftOut) and wait until \(readiness.rawValue)"
         case .suspend(let machine): "Suspend \(machine)"
+        case .startFromDisk(let machine): "Start \(machine) from its disk"
+        case .shutDown(let machine): "Shut down \(machine)"
+        case .restart(let machine): "Restart \(machine)"
+        case .forceStop(let machine): "Force \(machine) to stop"
         case .snapshot(let machine, let name, let memory, _):
             "Snapshot \(machine)\(name.map { " as \($0)" } ?? "")\(memory ? " with memory" : "")"
         case .revert(let machine, let snapshot): "Revert \(machine) to \(snapshot)"
+        case .deleteSnapshot(let machine, let snapshot, _): "Delete snapshot \(snapshot) of \(machine)"
+        case .undoSession(let machine, _): "Undo the agent's session on \(machine)"
         case .execute(let machine, let process, _):
             "Run \(process.arguments.joined(separator: " ")) in \(machine)\(process.placement)"
         case .run(let request):
@@ -163,6 +187,7 @@ public enum JobRequest: Codable, Hashable, Sendable {
         case .roam(.disable(let machine, false)): "Take \(machine) out of its store"
         case .roam(.disable(let machine, true)): "Stop roaming \(machine) on this Mac"
         case .roam(let request): "Roaming \(request.machine ?? "")"
+        case .sendMachine(let send): "Move \(send.machine) to \(send.macName)"
         }
     }
 
@@ -172,7 +197,8 @@ public enum JobRequest: Codable, Hashable, Sendable {
         case .resumeCreation(let name), .deleteMachine(let name): name
         case .cloneMachine(let request): request.name
         case .startMachine(let name, _, _), .suspend(let name), .snapshot(let name, _, _, _), .revert(let name, _),
-            .execute(let name, _, _):
+            .execute(let name, _, _), .startFromDisk(let name), .shutDown(let name), .restart(let name),
+            .forceStop(let name), .deleteSnapshot(let name, _, _), .undoSession(let name, _):
             name
         case .run(let request): request.source ?? AgentTemplate.image
         case .transfer(let transfer): transfer.machine
@@ -188,6 +214,7 @@ public enum JobRequest: Codable, Hashable, Sendable {
         case .pushTemplate(let request): request.template
         case .pullTemplate(let request): request.name ?? request.reference.suggestedName ?? ""
         case .roam(let request): request.machine ?? ""
+        case .sendMachine(let send): send.machine
         }
     }
 
@@ -213,8 +240,14 @@ public enum JobKind: String, Codable, Hashable, Sendable, CaseIterable {
     case deleteMachine = "delete"
     case startMachine = "start"
     case suspend
+    case startFromDisk = "start-from-disk"
+    case shutDown = "shut-down"
+    case restart
+    case forceStop = "force-stop"
     case snapshot
     case revert
+    case deleteSnapshot = "delete-snapshot"
+    case undoSession = "undo-session"
     case execute = "exec"
     case run
     case transfer
@@ -231,6 +264,7 @@ public enum JobKind: String, Codable, Hashable, Sendable, CaseIterable {
     case pushTemplate = "template-push"
     case pullTemplate = "template-pull"
     case roam
+    case sendMachine = "send"
 }
 
 public enum MachineReadiness: String, Codable, Hashable, Sendable, CaseIterable {
@@ -275,7 +309,10 @@ public indirect enum JobResult: Codable, Hashable, Sendable {
     case started(VirtualMachineStatus, guest: GuestInfo?, readiness: GuestReadiness?)
     // The status carries the suspension.
     case suspended(VirtualMachineStatus)
+    // Shut down or forced to stop.
+    case stopped(VirtualMachineStatus)
     case snapshot(SnapshotRecord)
+    case snapshotDeleted(SnapshotRecord)
     case reverted(RevertResult)
     case process(GuestProcessState)
     case run(RunResult)
@@ -301,7 +338,9 @@ public indirect enum JobResult: Codable, Hashable, Sendable {
         case guest, readiness
     }
     enum SuspendedCodingKeys: String, CodingKey { case _0 = "status" }
+    enum StoppedCodingKeys: String, CodingKey { case _0 = "status" }
     enum SnapshotCodingKeys: String, CodingKey { case _0 = "record" }
+    enum SnapshotDeletedCodingKeys: String, CodingKey { case _0 = "record" }
     enum RevertedCodingKeys: String, CodingKey { case _0 = "result" }
     enum ProcessCodingKeys: String, CodingKey { case _0 = "state" }
     enum RunCodingKeys: String, CodingKey { case _0 = "result" }
@@ -319,6 +358,22 @@ public indirect enum JobResult: Codable, Hashable, Sendable {
     enum PushedCodingKeys: String, CodingKey { case _0 = "result" }
     enum PulledCodingKeys: String, CodingKey { case _0 = "result" }
     enum RoamedCodingKeys: String, CodingKey { case _0 = "status" }
+}
+
+// A move to another Mac: the machine here, and that Mac by its ID and name.
+public struct MachineSend: Codable, Hashable, Sendable {
+    public var machine: String
+    public var mac: String
+    public var macName: String
+    // Of the other Mac; nil takes its own default.
+    public var volume: String?
+
+    public init(machine: String, mac: String, macName: String, volume: String? = nil) {
+        self.machine = machine
+        self.mac = mac
+        self.macName = macName
+        self.volume = volume
+    }
 }
 
 // A revert, with the snapshot taken of the machine before it, or why there is none or why it holds the disks only
@@ -658,7 +713,7 @@ extension JobResult: EncodedCases {
     public enum EncodedCase: String, CaseIterable, Hashable, Sendable {
         case machine, deleted, started, suspended, snapshot, reverted, process, run, transfer, clipboard, compaction
         case diskGrowth, workspace, workspaceDiff, exported, moved, macOSUpdate, firmwareUpdate, imageCacheMoved
-        case pushed, pulled, roamed
+        case pushed, pulled, roamed, stopped, snapshotDeleted
     }
 
     public var encodedCase: EncodedCase {
@@ -685,6 +740,8 @@ extension JobResult: EncodedCases {
         case .pushed: .pushed
         case .pulled: .pulled
         case .roamed: .roamed
+        case .stopped: .stopped
+        case .snapshotDeleted: .snapshotDeleted
         }
     }
 }
