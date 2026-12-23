@@ -260,7 +260,7 @@ check() {
     if [[ -n "$other" ]]; then
         local kept="beta"
         [[ -n "$channel" ]] && kept=""
-        versions_in_channel "$feed" "$kept" | grep -qx "$other" ||
+        grep -qx "$other" <<<"$(versions_in_channel "$feed" "$kept")" ||
             die "the appcast lost $other, the newest item of the other channel"
     fi
     local url name length

@@ -122,6 +122,7 @@ case "$1 ${2:-}" in
     state_of "$3" >/dev/null
     echo stopped >"$folder/state-$3"
     if [[ -f "$folder/processes-$3" ]]; then
+        # shellcheck disable=SC2046
         kill $(cat "$folder/processes-$3") 2>/dev/null || true
         rm "$folder/processes-$3"
     fi

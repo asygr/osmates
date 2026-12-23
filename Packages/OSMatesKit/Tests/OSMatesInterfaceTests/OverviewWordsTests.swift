@@ -21,12 +21,12 @@ struct OverviewWordsTests {
         let desktop = try #require(
             ConfirmationWords.stopCreating(Self.creation(.installingDesktop(fraction: 0.3), image: "debian-13-desktop"))
         )
-        #expect(desktop.title == "Stop setting up “dev”?")
+        #expect(desktop.title.contains("“dev”") && !desktop.title.contains("macOS"))
         let windows = try #require(ConfirmationWords.stopCreating(Self.creation(.installingWindows, image: "windows")))
-        #expect(windows.title == "Stop installing Windows on “dev”?")
+        #expect(windows.title.contains("Windows"))
         let macOS = try #require(
             ConfirmationWords.stopCreating(Self.creation(.installingMacOS(fraction: 0.5), image: "macos")))
-        #expect(macOS.title == "Stop installing macOS on “dev”?" && macOS.action == "Stop Creating")
+        #expect(macOS.title.contains("macOS"))
         #expect(
             ConfirmationWords.stopCreating(Self.creation(.downloading(received: 1, total: 2), image: "debian-13"))
                 == nil)
@@ -34,29 +34,25 @@ struct OverviewWordsTests {
 
     // Without osmatesd's count, the alert names the snapshots without one.
     @Test func deletingSaysWhatGoes() {
-        #expect(
-            ConfirmationWords.delete(machine: "dev", isCreation: false, snapshots: nil, savesPassword: false).message
-                == "Its disk and its snapshots are deleted. You can’t undo this.")
-        #expect(
-            ConfirmationWords.delete(machine: "dev", isCreation: false, snapshots: 0, savesPassword: false).message
-                == "Its disk is deleted. You can’t undo this.")
-        #expect(
-            ConfirmationWords.delete(machine: "dev", isCreation: false, snapshots: 3, savesPassword: true).message
-                == "Its disk, its 3 snapshots and its saved password are deleted. You can’t undo this.")
-        let creation = ConfirmationWords.delete(machine: "dev", isCreation: true, snapshots: 0, savesPassword: true)
-        #expect(creation.title == "Delete “dev”?" && creation.message.hasPrefix("What it made so far"))
+        func message(_ snapshots: Int?, savesPassword: Bool = false, isCreation: Bool = false) -> String {
+            ConfirmationWords.delete(
+                machine: "dev", isCreation: isCreation, snapshots: snapshots, savesPassword: savesPassword
+            ).message
+        }
+        #expect(message(nil).contains("snapshots") && !message(0).contains("snapshot"))
+        #expect(message(3, savesPassword: true).contains("3 snapshots"))
+        #expect(message(0, savesPassword: true).contains("password") && !message(0).contains("password"))
+        #expect(message(0, isCreation: true) != message(0))
     }
 
     // A roaming machine here says what its store keeps, and offers what takes it out first (ADR-0260 point 23).
     @Test func deletingARoamingMachineHereOffersItsStepsFirst() {
         let words = ConfirmationWords.delete(machine: "dev", isCreation: false, snapshots: 0, savesPassword: false)
         let here = ConfirmationWords.delete(words, roamingThrough: "home", isEnabling: false)
-        #expect(here.steps == ["Park…", "Stop Roaming…"] && here.words.action == "Delete")
-        #expect(
-            here.words.message.hasPrefix("“home” still names this Mac as the one that has it")
-                && here.words.message.hasSuffix(words.message))
+        #expect(here.steps.count == 2 && here.words.action == words.action)
+        #expect(here.words.message.contains("“home”") && here.words.message.hasSuffix(words.message))
         let enabling = ConfirmationWords.delete(words, roamingThrough: "home", isEnabling: true)
-        #expect(enabling.steps == ["Stop Roaming…"] && enabling.words.message.contains("hasn’t ended"))
+        #expect(enabling.steps == [here.steps[1]] && enabling.words.message != here.words.message)
     }
 
     // Each ask reads the machine osmatesd last gave: stopped, nothing is turned off; started since, it is; unknown, the
@@ -78,42 +74,20 @@ struct OverviewWordsTests {
                 status: VirtualMachineStatus(id: configuration.id, name: "dev", state: state),
                 configuration: configuration)
         }
-        let powerCut = "turned off without shutting down"
 
-        let stopped = ConfirmationWords.undoAgentSession(of: "dev", to: snapshot, info: info(.stopped))
-        #expect(stopped.title == "Undo Codex’s session on “dev”?" && !stopped.message.contains(powerCut))
-        let running = ConfirmationWords.undoAgentSession(of: "dev", to: snapshot, info: info(.running))
-        #expect(running.message.contains("It’s \(powerCut)"))
-        let unknown = ConfirmationWords.undoAgentSession(of: "dev", to: snapshot, info: nil)
-        #expect(unknown.message.contains("If it’s running, it’s \(powerCut)"))
+        let words = [info(.stopped), info(.running), nil].map {
+            ConfirmationWords.undoAgentSession(of: "dev", to: snapshot, info: $0)
+        }
+        #expect(Set(words.map(\.message)).count == 3)
+        #expect(words.allSatisfy { $0.title.contains("Codex") && $0.title.contains("“dev”") })
     }
 
     @Test func compactingSaysWhatItNeeds() {
         let plan = LibraryModel.CompactionPlan(neededSpace: 53 << 30, keptByCopies: 50 << 30, littleRoomLeft: 12 << 30)
         let words = ConfirmationWords.compact(machine: "dev", plan: plan)
-        #expect(words.title == "Compact the disk of “dev”?" && words.action == "Compact")
         #expect(
             words.message.contains(Formats.fileSize(53 << 30)) && words.message.contains(Formats.fileSize(12 << 30)))
         #expect(words.message.contains(Formats.fileSize(50 << 30)))
-        #expect(ConfirmationWords.compact(machine: "dev", plan: nil).message.hasSuffix("It takes several minutes."))
-    }
-
-    @Test func everyWordSaysSomething() {
-        let entry = Self.creation(.preparing, image: "debian-13")
-        let words: [String] =
-            DiscNotNow.allCases.map(OverviewWords.disc)
-            + [
-                OverviewWords.kept(because: "it stopped"), OverviewWords.keptDetail,
-                OverviewWords.agentInstall(.linux, imported: false).explanation,
-                OverviewWords.agentInstall(.linux, imported: true).explanation,
-                OverviewWords.agentInstall(.windows, imported: true).explanation,
-                OverviewWords.agentInstall(.macOS, imported: false).explanation, OverviewWords.snapshots(1),
-                OverviewWords.snapshots(3), OverviewWords.disk(size: 8 << 30, allocated: 1 << 30),
-                ConfirmationWords.startFromDisk(machine: "dev").message,
-            ] + [OverviewWords.sshNote(entry)].compactMap(\.self)
-        for word in words {
-            #expect(!word.isEmpty, "\(word)")
-        }
     }
 
     // A disc's words for each reason the engine gives (ADR-0152).
@@ -122,26 +96,25 @@ struct OverviewWordsTests {
         #expect(OverviewWords.disc(LibraryEntry.DiscBlock.paused) == OverviewWords.disc(DiscNotNow.paused))
     }
 
-    @Test func aMachineFromASpecFileOrATemporaryOneSaysHowLongItStays() {
+    @Test func aMachineFromASpecFileOrATemporaryOneSaysHowLongItStays() throws {
         var temporary = MachineOverviewFactsWords.entry(ephemeral: true)
-        #expect(OverviewWords.origin(temporary) == "Deleted when it stops.")
+        let deleted = try #require(OverviewWords.origin(temporary))
         temporary.configuration = nil
         temporary.isInLibrary = false
-        #expect(OverviewWords.origin(temporary)?.hasPrefix("Runs from a spec file") == true)
+        #expect(OverviewWords.origin(temporary) != nil && OverviewWords.origin(temporary) != deleted)
         #expect(OverviewWords.origin(MachineOverviewFactsWords.entry(ephemeral: false)) == nil)
     }
 
-    @Test func anAgentSandboxSaysWhatItShares() {
+    @Test func anAgentSandboxSaysWhatItShares() throws {
         var sandbox = MachineOverviewFactsWords.entry(ephemeral: true)
-        #expect(OverviewWords.lifetime(sandbox) == "Temporary")
+        let temporary = OverviewWords.lifetime(sandbox)
+        let deleted = try #require(OverviewWords.origin(sandbox))
         sandbox.configuration?.preset = .agentSandbox
-        #expect(OverviewWords.lifetime(sandbox) == "Agent Sandbox")
-        #expect(
-            OverviewWords.origin(sandbox)
-                == "Deleted when it stops. It shares no folders, clipboard or dragged files with this Mac, and its "
-                + "network access is never open.")
+        let preset = OverviewWords.lifetime(sandbox)
+        #expect(preset != temporary)
+        #expect(OverviewWords.origin(sandbox)?.hasPrefix(deleted) == true && OverviewWords.origin(sandbox) != deleted)
         sandbox.isInLibrary = false
-        #expect(OverviewWords.lifetime(sandbox) == "Not in Library")
+        #expect(![temporary, preset].contains(OverviewWords.lifetime(sandbox)))
     }
 }
 

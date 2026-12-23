@@ -69,6 +69,7 @@ fi
 LIB="$SYSROOT/usr/lib/aarch64-linux-gnu"
 # No GCC start files or libgcc: glibc's own start files and the C library are all it links, and outline atomics,
 # which would call libgcc, are off.
+# shellcheck disable=SC2054
 FLAGS=(
     --target=aarch64-linux-gnu --sysroot="$SYSROOT" -fuse-ld=lld
     -isystem "$SYSROOT/usr/include/pipewire-0.3" -isystem "$SYSROOT/usr/include/spa-0.2"

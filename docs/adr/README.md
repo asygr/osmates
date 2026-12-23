@@ -272,3 +272,4 @@ and 0137 to 0140 were never used.
 | 0262 | [The remote API is one OpenAPI document, with its Swift code in the repository, for every device](0262-one-remote-api-from-an-openapi-document.md) | proposed |
 | 0263 | [The remote API's server is Hummingbird's HTTP on Network.framework, behind OSMates' own accept](0263-the-remote-apis-server.md) | proposed |
 | 0264 | [The iPhone and iPad app is a target of this project, over a package a Watch app can share](0264-iphone-and-ipad-app-in-this-repository.md) | proposed |
+| 0270 | [Checks hold what breaks a user or a release, with standard tools where one exists](0270-standard-checks-in-place-of-home-made-ones.md) | accepted |

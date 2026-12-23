@@ -31,7 +31,7 @@ The [SDKs and integrations](testing.md#sdks-and-integrations) need their own too
 later for `sdk/python`, Python 3.11 or later for `integrations/hermes`, Node 22.18 or later for `sdk/typescript`, and
 Ruby 2.6 or later for `integrations/vagrant`. `make test` runs the Python SDK's tests with the `python3` on your
 PATH, and skips the others when their tool is missing. `make lint` checks the schemas with Python 3.11 to 3.14 and
-skips the link check without lychee (`brew install lychee`).
+skips the link check without lychee and the shell check without ShellCheck (`brew install lychee shellcheck`).
 
 ## Signing
 
