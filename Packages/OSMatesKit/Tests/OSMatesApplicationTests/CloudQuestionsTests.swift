@@ -340,7 +340,7 @@ import Testing
         let (_, _, ticket) = try await world.ask()
         let asked = await log.events(after: "a1-0", waiting: .seconds(30))
         #expect(asked.items.map(\.event) == [ServedEvent(.questionChanged, question: ticket.id.rawValue)])
-        _ = try await world.access.answer(.questions(for: world.phone))
+        _ = try await world.access.answer(.questions(for: world.phone.id))
         try await world.agents.access.answer(ticket.id, with: .deny)
         let closed = await log.events(after: asked.next, waiting: .seconds(30))
         #expect(closed.items.map(\.event) == [ServedEvent(.questionChanged, question: ticket.id.rawValue)])
