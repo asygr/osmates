@@ -69,6 +69,9 @@ extension MachineDetails {
         self.init(
             summary: MachineSummary(machine.summary),
             displays: machine.displays.map { Display(width: $0.width, height: $0.height) },
+            keyCombinations: machine.keyCombinations.map { combination in
+                KeyCombination(title: combination.title, usages: combination.usages.map { UInt16(clamping: $0) })
+            },
             guestAgent: GuestAgent(guest.agentState), userName: guest.userName, guestVersion: guest.version,
             sharedFolders: hardware.sharedFolders.map { SharedFolder(name: $0.name, isReadOnly: $0.isReadOnly) },
             usbDevices: hardware.usbDevices.map(\.name), hasCamera: hardware.camera,

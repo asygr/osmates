@@ -60,6 +60,23 @@ import Testing
         #expect(navigation.machine == nil)
     }
 
+    @Test func anotherMachineHasNoPagesOfTheLastOne() {
+        navigation.machine = ubuntu
+        navigation[pagesOf: .machines] = [.screen(ubuntu)]
+        navigation.machine = ubuntu
+        #expect(navigation[pagesOf: .machines] == [.screen(ubuntu)])
+        navigation.machine = windows
+        #expect(navigation[pagesOf: .machines].isEmpty)
+    }
+
+    @Test func aFullScreenGoesWithItsMac() {
+        navigation.fullScreen = ubuntu
+        navigation.leaveMachine(ofMacsBut: ["studio"])
+        #expect(navigation.fullScreen == ubuntu)
+        navigation.leaveMachine(ofMacsBut: ["other"])
+        #expect(navigation.fullScreen == nil)
+    }
+
     @Test func nothingOfTheOldMacsIsLeft() {
         navigation.machine = ubuntu
         navigation[pagesOf: .settings] = [.mac("studio")]

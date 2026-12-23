@@ -11,6 +11,15 @@ extension FakeContents {
         contents.addresses = [.init(host: "demo.local", port: 7331, kind: .init(.localName))]
         contents.machines = [ubuntu, windows, macOS, server]
         contents.pictures = ["ubuntu": picture("ubuntu"), "windows": picture("windows")].compactMapValues { $0 }
+        contents.screens = [
+            "ubuntu": look(
+                "ubuntu-screen", typing: CGRect(x: 929, y: 882, width: 17, height: 36), ink: [1, 1, 1],
+                paper: [0.19, 0.04, 0.14]),
+            "windows": look(
+                "windows-screen", typing: CGRect(x: 1952, y: 96, width: 15, height: 40), placeholder: 190,
+                ink: [0.1, 0.1, 0.1],
+                paper: [1, 1, 1]),
+        ].compactMapValues { $0 }
         contents.usage = [
             "ubuntu": .init(diskBytes: 64 << 30, usedBytes: 21 << 30, snapshotBytes: 6 << 30),
             "windows": .init(diskBytes: 128 << 30, usedBytes: 47 << 30, snapshotBytes: 12 << 30),
@@ -25,12 +34,48 @@ extension FakeContents {
             .map { Picture(png: $0) }
     }
 
+    private static func look(
+        _ name: String, typing: CGRect, placeholder: CGFloat = 0, ink: SIMD3<Double>, paper: SIMD3<Double>
+    ) -> ScreenLook? {
+        Bundle.module.url(forResource: name, withExtension: "heic").flatMap { try? Data(contentsOf: $0) }
+            .map { ScreenLook(image: $0, typing: typing, placeholder: placeholder, ink: ink, paper: paper) }
+    }
+
+    // The words are the Mac's.
+    private static func combinations(_ system: Schemas.System.Value1Payload?) -> [Schemas.KeyCombination] {
+        let (control, shift, alt, command) = (0xE0, 0xE1, 0xE2, 0xE3)
+        return switch system {
+        case .windows:
+            [
+                .init(title: "Ctrl+Alt+Delete", usages: [control, alt, 0x4C]),
+                .init(title: "Ctrl+Shift+Esc (Task Manager)", usages: [control, shift, 0x29]),
+                .init(title: "Windows Key", usages: [command]),
+                .init(title: "Alt+Tab", usages: [alt, 0x2B]),
+                .init(title: "Windows+L (Lock)", usages: [command, 0x0F]),
+                .init(title: "Print Screen", usages: [0x46]),
+            ]
+        case .macOS:
+            [
+                .init(title: "Command-Tab (App Switcher)", usages: [command, 0x2B]),
+                .init(title: "Command-Space (Spotlight)", usages: [command, 0x2C]),
+                .init(title: "Lock Screen", usages: [control, command, 0x14]),
+            ]
+        default:
+            [
+                .init(title: "Ctrl+Alt+Delete", usages: [control, alt, 0x4C]),
+                .init(title: "Windows Key", usages: [command]), .init(title: "Alt+Tab", usages: [alt, 0x2B]),
+                .init(title: "Print Screen", usages: [0x46]),
+            ]
+        }
+    }
+
     private static func machine(
         _ summary: Schemas.MachineSummary, guest: Schemas.Guest, hardware: Schemas.Hardware, snapshotCount: Int
     ) -> Schemas.Machine {
         .init(
             summary: summary, displays: [.init(id: 1, width: 2560, height: 1600, isPrimary: true)],
-            keyCombinations: [], guest: guest, hardware: hardware, snapshotCount: snapshotCount)
+            keyCombinations: combinations(summary.system?.known), guest: guest, hardware: hardware,
+            snapshotCount: snapshotCount)
     }
 
     private static var ubuntu: Schemas.Machine {

@@ -1,5 +1,6 @@
 import Foundation
 import OSMatesMobileDomain
+import OSMatesScreenViewer
 
 // Finds a Mac at its addresses and gives the first link its own key answers on.
 public protocol MacConnecting: Sendable {
@@ -28,6 +29,14 @@ public protocol MacLink: Sendable {
     func usage(of machineID: String) async throws(MacFailure) -> MachineUsage
     // Nil when the picture is still the one with `tag`.
     func picture(of machineID: String, unlessTagged tag: String?) async throws(MacFailure) -> MachinePicture?
+    // One view of the machine's screen. It ends with this link.
+    func openScreen(of machineID: String) async throws(MacFailure) -> any ScreenChannel
+    // The agent stops until `returnControl`.
+    func takeControl(of machineID: String) async throws(MacFailure)
+    func returnControl(of machineID: String) async throws(MacFailure)
+    // The text in the machine's clipboard.
+    func clipboard(of machineID: String) async throws(MacFailure) -> String
+    func setClipboard(of machineID: String, to text: String) async throws(MacFailure)
     // The Mac forgets this device.
     func removeThisDevice() async throws(MacFailure)
     func close()

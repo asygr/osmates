@@ -56,19 +56,35 @@ private struct MachinePictureSection: View {
     let library: LibraryModel
     // On an iPad a picture as wide as the page would push everything else off it.
     @ScaledMetric private var height = 320
+    @Environment(\.horizontalSizeClass) private var width
+    @Environment(Navigation.self) private var navigation
 
     var body: some View {
-        if summary.state.isOn, let picture = library.pictures.png(of: reference).flatMap(UIImage.init(data:)) {
+        if summary.state.isOn {
             Section {
-                Image(uiImage: picture)
-                    .resizable()
-                    .scaledToFit()
-                    .clipShape(.rect(corners: .concentric(minimum: 12), isUniform: true))
-                    .frame(maxWidth: .infinity, maxHeight: height)
+                // The whole picture: a rounded corner would cut off the machine's clock and dock.
+                if let picture = library.pictures.png(of: reference).flatMap(UIImage.init(data:)) {
+                    Button(action: open) {
+                        Image(uiImage: picture)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(maxWidth: .infinity, maxHeight: height)
+                    }
+                    .buttonStyle(.plain)
                     .accessibilityLabel("Screen of “\(summary.name)”")
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
+                    .accessibilityHint("Opens the screen")
+                }
+                Button("Open Screen", systemImage: "display", action: open)
             }
+        }
+    }
+
+    // A phone's window is all for the picture. A wide one keeps the list beside it.
+    private func open() {
+        if width == .compact {
+            navigation.fullScreen = reference
+        } else {
+            navigation[pagesOf: .machines].append(.screen(reference))
         }
     }
 }

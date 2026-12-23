@@ -1,8 +1,9 @@
 import Foundation
 
-public struct MachineReference: Hashable, Sendable, Codable {
+public struct MachineReference: Hashable, Sendable, Codable, Identifiable {
     public var macID: String
     public var machineID: String
+    public var id: MachineReference { self }
 
     public init(macID: String, machineID: String) {
         self.macID = macID
@@ -14,6 +15,9 @@ public enum MachineState: Hashable, Sendable {
     case starting, waitingToStart, running, paused, stopping, off, failed, suspended, offline
     // A state of a newer Mac, in its own word.
     case other(String)
+
+    // The Mac opens a view of it. One that is stopping has a last picture alone.
+    public var hasScreen: Bool { self == .running || self == .paused }
 
     // It has a screen to show a picture of.
     public var isOn: Bool {
@@ -92,6 +96,18 @@ public struct MachineDetails: Hashable, Sendable {
         }
     }
 
+    // Keys the Mac offers to send, in its words. Pressed in this order.
+    public struct KeyCombination: Hashable, Sendable {
+        public var title: String
+        // On the HID Keyboard/Keypad page.
+        public var usages: [UInt16]
+
+        public init(title: String, usages: [UInt16]) {
+            self.title = title
+            self.usages = usages
+        }
+    }
+
     public struct SharedFolder: Hashable, Sendable {
         public var name: String
         public var isReadOnly: Bool
@@ -109,6 +125,7 @@ public struct MachineDetails: Hashable, Sendable {
 
     public var summary: MachineSummary
     public var displays: [Display]
+    public var keyCombinations: [KeyCombination]
     public var guestAgent: GuestAgent
     // The account signed in, and what the guest says it runs.
     public var userName: String?
@@ -123,13 +140,15 @@ public struct MachineDetails: Hashable, Sendable {
     public var snapshotCount: Int?
 
     public init(
-        summary: MachineSummary, displays: [Display] = [], guestAgent: GuestAgent = .missing, userName: String? = nil,
-        guestVersion: String? = nil, sharedFolders: [SharedFolder] = [], usbDevices: [String] = [],
+        summary: MachineSummary, displays: [Display] = [], keyCombinations: [KeyCombination] = [],
+        guestAgent: GuestAgent = .missing, userName: String? = nil, guestVersion: String? = nil,
+        sharedFolders: [SharedFolder] = [], usbDevices: [String] = [],
         hasCamera: Bool? = nil, hasMicrophone: Bool? = nil, hasSecureBoot: Bool? = nil, hasTPM: Bool? = nil,
         hasNestedVirtualization: Bool? = nil, snapshotCount: Int? = nil
     ) {
         self.summary = summary
         self.displays = displays
+        self.keyCombinations = keyCombinations
         self.guestAgent = guestAgent
         self.userName = userName
         self.guestVersion = guestVersion

@@ -3,6 +3,8 @@ import OSMatesMobileApplication
 import OSMatesMobileDomain
 import OSMatesRemoteAPI
 import OSMatesRemoteProtocol
+import OSMatesScreenViewer
+import OSMatesScreenWire
 import OpenAPIRuntime
 
 // The generated client in the app's words. The demo uses it too, over the fake Mac's transport.
@@ -11,18 +13,30 @@ public struct RemoteMacLink: MacLink {
     // A Mac that never ends its list doesn't keep the app reading.
     static let mostPages = 50
     static let longestPicture = 8 << 20
+    static let longestClipboard = 16 << 20
+
+    // Opens the socket at a ticket's path.
+    public typealias SocketOpening = @Sendable (_ path: String) async throws -> any ScreenChannel
 
     private let client: Client
     private let session: PinnedSession?
+    private let openSocket: SocketOpening
 
-    public init(client: Client) {
+    public init(client: Client, openSocket: @escaping SocketOpening) {
         self.client = client
+        self.openSocket = openSocket
         session = nil
     }
 
-    init(client: Client, session: PinnedSession) {
+    init(client: Client, session: PinnedSession, address: MacAddress) {
         self.client = client
         self.session = session
+        openSocket = { path in
+            guard path.hasPrefix("/"), let url = URL(string: "wss://\(address.text)\(path)"),
+                url.host() == URL(string: "wss://\(address.text)")?.host()
+            else { throw MacFailure.unreachable }
+            return try await session.use { WebSocketChannel(session: $0, url: url) }
+        }
     }
 
     private func call<Output>(_ body: () async throws -> Output) async throws(MacFailure) -> Output {
@@ -72,6 +86,36 @@ public struct RemoteMacLink: MacLink {
             return MachinePicture(
                 png: try await Data(collecting: picture.body.png, upTo: Self.longestPicture),
                 tag: picture.headers.eTag)
+        }
+    }
+
+    public func openScreen(of machineID: String) async throws(MacFailure) -> any ScreenChannel {
+        let ticket = try await call { try await client.openView(path: .init(machineId: machineID)).created.body.json }
+        // A Mac that speaks another version of it is newer than this app: this is the first.
+        guard ticket._protocol == ScreenWire.subprotocol else { throw .appTooOld }
+        return try await call { try await openSocket(ticket.path) }
+    }
+
+    public func takeControl(of machineID: String) async throws(MacFailure) {
+        try await call { _ = try await client.takeControl(path: .init(machineId: machineID)).ok }
+    }
+
+    public func returnControl(of machineID: String) async throws(MacFailure) {
+        try await call { _ = try await client.returnControl(path: .init(machineId: machineID)).ok }
+    }
+
+    public func clipboard(of machineID: String) async throws(MacFailure) -> String {
+        try await call {
+            let body = try await client.getClipboard(path: .init(machineId: machineID)).ok.body.plainText
+            return try await String(collecting: body, upTo: Self.longestClipboard)
+        }
+    }
+
+    public func setClipboard(of machineID: String, to text: String) async throws(MacFailure) {
+        try await call {
+            _ = try await client.setClipboard(
+                path: .init(machineId: machineID), body: .plainText(HTTPBody(text))
+            ).noContent
         }
     }
 

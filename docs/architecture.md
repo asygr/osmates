@@ -436,8 +436,11 @@ and [OSMatesMobile](#osmatesmobile) has its client. The
   input. It depends on no other module, so a process that serves or shows a screen links none of the OpenAPI code, which
   `SharedModuleImportsTests` checks. `Browser/screen-wire.js` is the same for a page, and `Vectors/screen.txt` what the
   tests of both read ([ADR-0265](adr/0265-the-screens-messages-are-a-format-of-our-own.md)).
-- `OSMatesFakeMac` answers the generated client in one process by the document's rules, for tests and the iPhone and
-  iPad app's demo. No program of the Mac links it, which `SharedModuleImportsTests` checks.
+- `OSMatesScreenViewer` shows a machine's screen on iOS and macOS and sends input to it: `ScreenViewer` with the state a
+  view shows, `ScreenLayer` with the picture, `SoundPlayer`, and `WebSocketChannel`. It depends on `OSMatesScreenWire`
+  ([ADR-0268](adr/0268-one-viewer-module-for-ios-and-macos.md)).
+- `OSMatesFakeMac` answers the generated client in one process by the document's rules and streams its machines' screens,
+  for tests and the iPhone and iPad app's demo. No program of the Mac links it, which `SharedModuleImportsTests` checks.
 
 `Packages/OSMatesRemoteAPI/Tools` is a package of its own with the generator, the rules the document follows and their
 build plugin. Nothing that ships depends on it.
@@ -456,12 +459,18 @@ Apple Watch app and extensions can link it too. macOS is there for `swift test` 
 - `OSMatesMobileClient` is the generated client over `URLSession`, with the Mac's key pinned and this device's shown,
   the search over a Mac's addresses, the pairing, and the signature for what the Mac wants confirmed.
 - `OSMatesMobileDemo` answers the same client with the fake Mac and its example machines.
-- `OSMatesMobilePresentation` holds the models and `Navigation`, where a window is. It depends on Application and Domain.
+- `OSMatesMobilePresentation` holds the models and `Navigation`, where a window is. `ScreenModel` puts control, keys and
+  the clipboard on top of `ScreenViewer`, and `PictureLayout` says where the picture stands and which pixel is under a
+  finger. It depends on Application, Domain, the viewer and the wire.
 
 The `OSMatesMobile` target has the views, their words and `Composition`, the one place that names the adapters.
 `PlacesView` shows the cases of `AppTab` as a tab bar in a compact width, and in a regular one as rows above the machines
 of a single sidebar. Both show the same pages and read the same `Navigation`, so a window that changes width keeps its
 machine, page and search.
+
+`Screen/` has a machine's screen. `ScreenCanvas` is UIKit, since it needs a scroll view's zoom, each finger and a real
+keyboard's keys. `ScreenPage` puts it over the whole window, in the column beside the list or in a window of its own.
+
 `SharedModuleImportsTests` checks the inner layers and that no module imports SwiftUI or UIKit.
 
 ### `OSMatesContracts`

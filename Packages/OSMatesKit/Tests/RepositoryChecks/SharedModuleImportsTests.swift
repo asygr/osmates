@@ -215,8 +215,11 @@ import Testing
     @Test func theMobileModulesKeepTheirLayers() throws {
         let allowed: [String: Set<String>] = [
             "OSMatesMobileDomain": [],
-            "OSMatesMobileApplication": ["OSMatesMobileDomain"],
-            "OSMatesMobilePresentation": ["OSMatesMobileApplication", "OSMatesMobileDomain"],
+            // The viewer has the channel a link opens and the state a model shows (ADR-0268).
+            "OSMatesMobileApplication": ["OSMatesMobileDomain", "OSMatesScreenViewer"],
+            "OSMatesMobilePresentation": [
+                "OSMatesMobileApplication", "OSMatesMobileDomain", "OSMatesScreenViewer", "OSMatesScreenWire",
+            ],
         ]
         let sources = Self.repository.appending(path: "Packages/OSMatesMobile/Sources", directoryHint: .isDirectory)
         var scanned = 0

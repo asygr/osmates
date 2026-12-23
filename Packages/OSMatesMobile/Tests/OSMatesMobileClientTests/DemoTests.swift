@@ -3,6 +3,7 @@ import OSMatesMobileApplication
 import OSMatesMobileClient
 import OSMatesMobileDemo
 import OSMatesMobileDomain
+import OSMatesScreenWire
 import Testing
 
 @Suite(.timeLimit(.minutes(1))) struct DemoTests {
@@ -30,6 +31,17 @@ import Testing
             let picture = try #require(try await link.picture(of: machine.id, unlessTagged: nil), "\(machine.name)")
             #expect(picture.png.starts(with: [0x89, 0x50, 0x4E, 0x47]))
         }
+    }
+
+    @Test func aScreenOfTheDemoStreams() async throws {
+        let link = try await demo.connect(to: demo.paired).link
+        defer { link.close() }
+        let channel = try await link.openScreen(of: "ubuntu")
+        guard case .displays? = try HostMessage.decode(try await channel.receive()) else {
+            Issue.record("no displays")
+            return
+        }
+        await #expect(throws: MacFailure.self) { _ = try await link.openScreen(of: "server") }
     }
 
     @Test func aMachineWithoutAPictureIsARefusal() async throws {

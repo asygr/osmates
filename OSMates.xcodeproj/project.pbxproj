@@ -67,6 +67,8 @@
 		1B0000000000000000000304 /* OSMatesMobileDevice in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000304 /* OSMatesMobileDevice */; };
 		1B0000000000000000000305 /* OSMatesMobileDomain in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000305 /* OSMatesMobileDomain */; };
 		1B0000000000000000000306 /* OSMatesMobilePresentation in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000306 /* OSMatesMobilePresentation */; };
+		1B0000000000000000000307 /* OSMatesScreenViewer in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000307 /* OSMatesScreenViewer */; };
+		1B0000000000000000000308 /* OSMatesScreenWire in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000308 /* OSMatesScreenWire */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -484,6 +486,8 @@
 				1B0000000000000000000304 /* OSMatesMobileDevice in Frameworks */,
 				1B0000000000000000000305 /* OSMatesMobileDomain in Frameworks */,
 				1B0000000000000000000306 /* OSMatesMobilePresentation in Frameworks */,
+				1B0000000000000000000307 /* OSMatesScreenViewer in Frameworks */,
+				1B0000000000000000000308 /* OSMatesScreenWire in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -856,6 +860,8 @@
 				1A0000000000000000000304 /* OSMatesMobileDevice */,
 				1A0000000000000000000305 /* OSMatesMobileDomain */,
 				1A0000000000000000000306 /* OSMatesMobilePresentation */,
+				1A0000000000000000000307 /* OSMatesScreenViewer */,
+				1A0000000000000000000308 /* OSMatesScreenWire */,
 			);
 			productName = OSMates;
 			productReference = 160000000000000000000031 /* OSMates.app */;
@@ -2157,6 +2163,14 @@
 		1A0000000000000000000306 /* OSMatesMobilePresentation */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = OSMatesMobilePresentation;
+		};
+		1A0000000000000000000307 /* OSMatesScreenViewer */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OSMatesScreenViewer;
+		};
+		1A0000000000000000000308 /* OSMatesScreenWire */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OSMatesScreenWire;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

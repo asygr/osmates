@@ -15,6 +15,10 @@ struct RootView: View {
             .sheet(item: $navigation.adding) { model in
                 AddMacView(model: model)
             }
+            .fullScreenCover(item: $navigation.fullScreen) { machine in
+                NavigationStack { ScreenPage(reference: machine, place: .cover) }
+                    .environment(navigation)
+            }
             .onChange(of: app.isDemo) { navigation.leaveMacs() }
             .onChange(of: app.library.macIDs) { navigation.leaveMachine(ofMacsBut: app.library.macIDs) }
             .onChange(of: navigation.tab) { savedTab = navigation.tab }

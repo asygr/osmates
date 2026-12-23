@@ -5,6 +5,8 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(AppModel.self) private var app
     @Environment(Navigation.self) private var navigation
+    @AppStorage(ScreenSettings.touch) private var touch = TouchMode.standard
+    @AppStorage(ScreenSettings.sound) private var hasSound = false
 
     var body: some View {
         Form {
@@ -20,6 +22,16 @@ struct SettingsView: View {
                     }
                 }
                 Button("Add a Mac…") { navigation.adding = app.addMac() }
+            }
+            Section {
+                Picker("Touch", selection: $touch) {
+                    ForEach(TouchMode.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                Toggle("Play Sound", isOn: $hasSound)
+            } header: {
+                Text("Machine Screens")
+            } footer: {
+                Text(touch.explanation)
             }
             Section {
                 if app.isDemo {

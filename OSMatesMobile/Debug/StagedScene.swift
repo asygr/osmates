@@ -5,7 +5,10 @@
     import OSMatesMobileDemo
     import OSMatesMobileDomain
     import OSMatesMobilePresentation
+    import OSMatesScreenViewer
+    import OSMatesScreenWire
     import Synchronization
+    import UIKit
 
     // A state that is hard to reach, for looking at it and for the UI tests: `-scene offline` as a launch argument.
     enum StagedScene: String, CaseIterable {
@@ -14,6 +17,10 @@
         case keysGone, refusedByMac
         case connecting, search, searchWithoutMatch, machineKinds
         case machine, machineOff, machineStale, machineConnecting, machineSecure, machineGone, machineUnreachable
+        case screen, screenControl, screenTyping, screenHidden, screenFull, screenWindows, screenConnecting
+        case screenReconnecting, screenStalled, screenStalledTyping, screenInput, screenControlEnded, screenInputLost,
+            screenLocked, screenAsleep
+        case screenMacAway, screenOff, screenTooMany, screenGone
         case addMac, address, scanner, scannerOtherCode, cameraOff, cameraMissing, asking, digitsFromCode,
             digitsFromAddress
         case pairingRefused, pairingExpired, pairingUnreachable, pairingStopped, pairingLocalNetworkOff, added
@@ -53,8 +60,8 @@
         private var connection: Connection {
             switch self {
             case .loading: .waiting
-            case .stale, .machineStale: .dropped(.unreachable)
-            case .connecting, .machineConnecting: .dropped(nil)
+            case .stale, .machineStale, .screenMacAway: .dropped(.unreachable)
+            case .connecting, .machineConnecting, .screenConnecting, .screenReconnecting: .dropped(nil)
             case .unreachable, .vpnNeeded, .macSettingsOffline, .machineUnreachable, .macRemovedHere:
                 .failed(.unreachable)
             case .noNetwork: .failed(.noNetwork)
@@ -80,12 +87,15 @@
             }
         }
 
+        @MainActor private static var mac: DemoMac?
+
         @MainActor func model(device: DeviceDescription, agent: UserAgent) -> AppModel {
             var macs: [PairedMac] = []
             var connectors: [String: StagedConnector] = [:]
             let names = self == .severalMacs ? ["Mac Studio", "MacBook Pro"] : ["Mac Studio"]
             for name in hasMacs ? names : [] {
                 guard let mac = try? DemoMac(name: name, agent: agent) else { continue }
+                Self.mac = mac
                 var paired = mac.paired
                 paired.lastAddress = MacAddress(
                     host: self == .vpnNeeded ? "studio.tail1234.ts.net" : "mac-studio.local",
@@ -98,7 +108,8 @@
                 }
                 macs.append(paired)
                 connectors[paired.id] = StagedConnector(
-                    mac: mac, connection: name == names[0] ? connection : .failed(.unreachable))
+                    mac: mac, connection: name == names[0] ? connection : .failed(.unreachable),
+                    lasts: .seconds(isScreen && self != .screenConnecting ? 4 : 1))
             }
             let store: any MacStore =
                 switch self {
@@ -124,11 +135,13 @@
         private final class StagedConnector: MacConnecting {
             private let mac: DemoMac
             private let connection: Connection
+            private let lasts: Duration
             private let count = Mutex(0)
 
-            init(mac: DemoMac, connection: Connection) {
+            init(mac: DemoMac, connection: Connection, lasts: Duration) {
                 self.mac = mac
                 self.connection = connection
+                self.lasts = lasts
             }
 
             func connect(to paired: PairedMac) async throws(MacFailure) -> MacConnection {
@@ -145,8 +158,8 @@
                         guard let failure else { return try await never() }
                         throw failure
                     }
-                    Task { [mac] in
-                        try? await Task.sleep(for: .seconds(1))
+                    Task { [mac, lasts] in
+                        try? await Task.sleep(for: lasts)
                         mac.mac.api.events.cut()
                     }
                 }
@@ -254,6 +267,7 @@
             case .machine, .machineOff, .machineStale, .machineConnecting, .machineSecure, .machineGone,
                 .machineUnreachable, .macSettings, .macSettingsOffline, .macRemoval, .macRemovedHere, .macNotRemoved:
                 Task { await openMac(navigation, app) }
+            case _ where isScreen: Task { await openMac(navigation, app) }
             case .addMac: navigation.adding = app.addMac()
             case .scanner, .scannerOtherCode, .cameraOff, .cameraMissing:
                 let model = app.addMac()
@@ -282,6 +296,78 @@
             }
         }
 
+        // MARK: - A machine's screen
+
+        private var isScreen: Bool { rawValue.hasPrefix("screen") }
+
+        @MainActor private func openScreen(of macID: String, _ navigation: Navigation) async {
+            let machine = MachineReference(macID: macID, machineID: self == .screenWindows ? "windows" : "ubuntu")
+            navigation.machine = machine
+            // Its connection is lost by then.
+            if self == .screenConnecting { try? await Task.sleep(for: .seconds(2)) }
+            if UIDevice.current.userInterfaceIdiom == .pad, self != .screenFull {
+                navigation[pagesOf: .machines] = [.screen(machine)]
+            } else {
+                navigation.fullScreen = machine
+            }
+        }
+
+        @MainActor func stage(_ controls: ScreenControls) async {
+            guard isScreen, let api = Self.mac?.mac.api else { return }
+            let (model, id) = (controls.model, controls.model.reference.machineID)
+            func wait(_ isTrue: () -> Bool) async {
+                while !isTrue(), (try? await Task.sleep(for: .milliseconds(50))) != nil {}
+            }
+            if self == .screenConnecting { return }
+            await wait { model.viewer.hasPicture }
+            let screen = api.screens.screen(of: id)
+            let controlled: [StagedScene] = [
+                .screenControl, .screenTyping, .screenHidden, .screenControlEnded, .screenInputLost, .screenInput,
+                .screenStalledTyping,
+            ]
+            if controlled.contains(self) {
+                await model.takeControl()
+                await wait { model.isInControl }
+            }
+            switch self {
+            case .screenTyping:
+                controls.isTyping = true
+                model.toggle(KeyUsage.control)
+                model.viewer.type(ScreenInput.typing("git status"))
+            case .screenHidden: controls.areShown = false
+            case .screenWindows:
+                await wait { model.isInControl }
+                model.viewer.movePointer(to: CGPoint(x: 900, y: 700))
+            case .screenReconnecting, .screenMacAway:
+                await wait { model.wake.isConnected == false }
+                screen?.end(nil)
+            case .screenStalled: screen?.set(stuck: true)
+            case .screenStalledTyping:
+                controls.isTyping = true
+                try? await Task.sleep(for: .seconds(2))
+                screen?.set(stuck: true)
+            case .screenControlEnded:
+                try? await Task.sleep(for: .seconds(2))
+                api.change(id) { $0.summary.agent?.isPaused = false }
+            case .screenInputLost:
+                screen?.set(answersInput: false)
+                model.viewer.press([KeyUsage.return])
+                screen?.end(nil)
+            case .screenLocked: screen?.set(noPicture: NoPicture.locked.rawValue)
+            case .screenAsleep: screen?.set(noPicture: NoPicture.displayAsleep.rawValue)
+            case .screenOff: api.change(id) { $0.summary.state = .init(.off) }
+            case .screenTooMany: screen?.end(.tooManyViewers)
+            case .screenGone: api.removeMachine(id)
+            default: break
+            }
+        }
+
+        // What the fake Mac got from this screen, for the UI tests.
+        @MainActor static var receivedInput: String? {
+            guard current == .screenInput, let mac else { return nil }
+            return mac.mac.api.screens.screen(of: "ubuntu").map { InputLog($0.inputs).text } ?? ""
+        }
+
         @MainActor private func openMac(_ navigation: Navigation, _ app: AppModel) async {
             func isReady() -> Bool {
                 guard let mac = app.library.macs.first else { return false }
@@ -295,6 +381,7 @@
             case .macSettings, .macSettingsOffline, .macRemoval, .macRemovedHere, .macNotRemoved:
                 navigation.tab = .settings
                 navigation[pagesOf: .settings] = [.mac(mac.id)]
+            case _ where isScreen: await openScreen(of: mac.id, navigation)
             case .machineGone: navigation.machine = MachineReference(macID: mac.id, machineID: "deleted")
             case .machineSecure: navigation.machine = MachineReference(macID: mac.id, machineID: "windows")
             case .machineOff: navigation.machine = MachineReference(macID: mac.id, machineID: "server")

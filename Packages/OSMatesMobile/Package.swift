@@ -5,6 +5,8 @@ let runtime = Target.Dependency.product(name: "OpenAPIRuntime", package: "swift-
 let httpTypes = Target.Dependency.product(name: "HTTPTypes", package: "swift-http-types")
 let api = Target.Dependency.product(name: "OSMatesRemoteAPI", package: "OSMatesRemoteAPI")
 let remoteProtocol = Target.Dependency.product(name: "OSMatesRemoteProtocol", package: "OSMatesRemoteAPI")
+let screenViewer = Target.Dependency.product(name: "OSMatesScreenViewer", package: "OSMatesRemoteAPI")
+let screenWire = Target.Dependency.product(name: "OSMatesScreenWire", package: "OSMatesRemoteAPI")
 let fakeMac = Target.Dependency.product(name: "OSMatesFakeMac", package: "OSMatesRemoteAPI")
 
 let package = Package(
@@ -29,7 +31,7 @@ let package = Package(
     ],
     targets: [
         .target(name: "OSMatesMobileDomain"),
-        .target(name: "OSMatesMobileApplication", dependencies: ["OSMatesMobileDomain"]),
+        .target(name: "OSMatesMobileApplication", dependencies: ["OSMatesMobileDomain", screenViewer]),
         .target(
             name: "OSMatesMobileDevice",
             dependencies: [
@@ -41,20 +43,24 @@ let package = Package(
             name: "OSMatesMobileClient",
             dependencies: [
                 "OSMatesMobileApplication", "OSMatesMobileDevice", "OSMatesMobileDomain", api, remoteProtocol, runtime,
-                httpTypes, .product(name: "OpenAPIURLSession", package: "swift-openapi-urlsession"),
+                httpTypes, screenViewer, screenWire,
+                .product(name: "OpenAPIURLSession", package: "swift-openapi-urlsession"),
             ]),
         .target(
             name: "OSMatesMobileDemo",
             dependencies: [
                 "OSMatesMobileApplication", "OSMatesMobileClient", "OSMatesMobileDomain", api, fakeMac, remoteProtocol,
-                runtime,
+                runtime, screenViewer,
             ],
             resources: [.process("Resources")]),
         .target(
-            name: "OSMatesMobilePresentation", dependencies: ["OSMatesMobileApplication", "OSMatesMobileDomain"],
+            name: "OSMatesMobilePresentation",
+            dependencies: ["OSMatesMobileApplication", "OSMatesMobileDomain", screenViewer, screenWire],
             swiftSettings: [.defaultIsolation(MainActor.self)]),
         // For this package's tests alone.
-        .target(name: "OSMatesMobileTesting", dependencies: ["OSMatesMobileApplication", "OSMatesMobileDomain"]),
+        .target(
+            name: "OSMatesMobileTesting",
+            dependencies: ["OSMatesMobileApplication", "OSMatesMobileDomain", fakeMac, screenViewer, screenWire]),
         .testTarget(
             name: "OSMatesMobileApplicationTests",
             dependencies: ["OSMatesMobileApplication", "OSMatesMobileDomain", "OSMatesMobileTesting"]),
@@ -62,13 +68,13 @@ let package = Package(
             name: "OSMatesMobileClientTests",
             dependencies: [
                 "OSMatesMobileClient", "OSMatesMobileDemo", "OSMatesMobileDevice", "OSMatesMobileTesting", api, fakeMac,
-                remoteProtocol, runtime, httpTypes,
+                remoteProtocol, runtime, httpTypes, screenViewer, screenWire,
             ]),
         .testTarget(
             name: "OSMatesMobilePresentationTests",
             dependencies: [
                 "OSMatesMobileApplication", "OSMatesMobileClient", "OSMatesMobileDemo", "OSMatesMobileDomain",
-                "OSMatesMobilePresentation", "OSMatesMobileTesting",
+                "OSMatesMobilePresentation", "OSMatesMobileTesting", fakeMac, screenViewer, screenWire,
             ],
             swiftSettings: [.defaultIsolation(MainActor.self)]),
     ]

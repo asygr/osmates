@@ -16,7 +16,7 @@ public struct DemoMac: Sendable {
     public init(name: String, agent: UserAgent) throws {
         self.name = name
         self.agent = agent
-        mac = try FakeMac(caller: Caller(id: "demo", kind: .device), contents: .demo(name: name))
+        mac = try FakeMac(caller: Caller(id: Self.caller, kind: .device), contents: .demo(name: name))
     }
 
     public var paired: PairedMac {
@@ -25,13 +25,18 @@ public struct DemoMac: Sendable {
             addresses: [Self.address])
     }
 
+    private static let caller = "demo"
     static let address = MacAddress(host: "demo.local", kind: .localName)
 }
 
 extension DemoMac: MacConnecting {
     public func connect(to mac: PairedMac) async throws(MacFailure) -> MacConnection {
         guard let url = URL(string: "https://\(Self.address.text)") else { throw .unreachable }
-        let link = RemoteMacLink(client: Client(serverURL: url, transport: self.mac.transport, agent: agent))
+        let link = RemoteMacLink(client: Client(serverURL: url, transport: self.mac.transport, agent: agent)) {
+            [screens = self.mac.api.screens] path in
+            guard let screen = screens.open(path, by: Self.caller) else { throw MacFailure.unreachable }
+            return screen.channel
+        }
         return MacConnection(link: link, address: Self.address, details: try await link.details())
     }
 }

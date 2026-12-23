@@ -1,3 +1,4 @@
+import OSMatesMobileDomain
 import OSMatesMobilePresentation
 import SwiftUI
 
@@ -15,6 +16,11 @@ struct OSMatesMobileApp: App {
         }
         .commands { AppCommands() }
         .onChange(of: scenePhase, initial: true) { _, phase in phaseChanged(phase) }
+        WindowGroup("Machine", for: MachineReference.self) { $machine in
+            if let machine, case .ready(let model) = composition {
+                NavigationStack { ScreenPage(reference: machine, place: .window) }.environment(model)
+            }
+        }
     }
 
     private func phaseChanged(_ phase: ScenePhase) {

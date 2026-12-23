@@ -12,6 +12,8 @@ let package = Package(
         .library(name: "OSMatesRemoteProtocol", targets: ["OSMatesRemoteProtocol"]),
         // Without the OpenAPI runtime: the process that serves the screen links nothing else of this package.
         .library(name: "OSMatesScreenWire", targets: ["OSMatesScreenWire"]),
+        // For iOS, iPadOS and macOS. On watchOS it has no picture and no sound.
+        .library(name: "OSMatesScreenViewer", targets: ["OSMatesScreenViewer"]),
         // For tests and the app's demo, never a program of the Mac.
         .library(name: "OSMatesFakeMac", targets: ["OSMatesFakeMac"]),
     ],
@@ -30,10 +32,18 @@ let package = Package(
                 .product(name: "RawStructuredFieldValues", package: "swift-http-structured-headers"),
             ]),
         .target(name: "OSMatesScreenWire"),
+        .target(name: "OSMatesScreenViewer", dependencies: ["OSMatesScreenWire"]),
         .target(
-            name: "OSMatesFakeMac", dependencies: ["OSMatesRemoteAPI", "OSMatesRemoteProtocol", runtime, httpTypes]),
+            name: "OSMatesFakeMac",
+            dependencies: [
+                "OSMatesRemoteAPI", "OSMatesRemoteProtocol", "OSMatesScreenViewer", "OSMatesScreenWire", runtime,
+                httpTypes,
+            ]),
         .testTarget(name: "OSMatesRemoteProtocolTests", dependencies: ["OSMatesRemoteProtocol"]),
         .testTarget(name: "OSMatesScreenWireTests", dependencies: ["OSMatesScreenWire"]),
+        .testTarget(
+            name: "OSMatesScreenViewerTests",
+            dependencies: ["OSMatesFakeMac", "OSMatesScreenViewer", "OSMatesScreenWire"]),
         .testTarget(name: "OSMatesFakeMacTests", dependencies: ["OSMatesFakeMac", "OSMatesRemoteProtocol"]),
     ]
 )

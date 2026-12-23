@@ -1,6 +1,9 @@
 import Foundation
+import OSMatesFakeMac
 import OSMatesMobileApplication
 import OSMatesMobileDomain
+import OSMatesScreenViewer
+import OSMatesScreenWire
 import Synchronization
 
 extension PairedMac {
@@ -74,6 +77,10 @@ public final class FakeLink: MacLink {
         var isRemoved = false
         var isClosed = false
         var picture: MachinePicture?
+        var screens: [FakeScreen] = []
+        var clipboard = ""
+        var controlFailure: MacFailure?
+        var controlHold: AsyncStream<Void>?
     }
 
     private let state: Mutex<State>
@@ -141,6 +148,59 @@ public final class FakeLink: MacLink {
         return picture.tag == tag ? nil : picture
     }
 
+    // The views that were opened, the newest last.
+    public var screens: [FakeScreen] { state.withLock { $0.screens } }
+    public var clipboard: String { state.withLock { $0.clipboard } }
+    public func refuseControl(_ failure: MacFailure?) { state.withLock { $0.controlFailure = failure } }
+    // The Mac answers the next change of control once `end` is over.
+    public func holdControl(until end: AsyncStream<Void>) { state.withLock { $0.controlHold = end } }
+
+    public func openScreen(of machineID: String) async throws(MacFailure) -> any ScreenChannel {
+        try check()
+        let screen = state.withLock { state in
+            let agent = state.machines.first { $0.id == machineID }?.agent
+            let screen = FakeScreen(
+                displays: [ScreenDisplay(id: 0, isPrimary: true, width: 1280, height: 800)],
+                takesInput: agent?.isPaused != false)
+            state.screens.append(screen)
+            return screen
+        }
+        return screen.channel
+    }
+
+    public func takeControl(of machineID: String) async throws(MacFailure) { try await pauseAgent(of: machineID, true) }
+    public func returnControl(of machineID: String) async throws(MacFailure) {
+        try await pauseAgent(of: machineID, false)
+    }
+
+    private func pauseAgent(of machineID: String, _ isPaused: Bool) async throws(MacFailure) {
+        let hold = state.withLock { state in
+            defer { state.controlHold = nil }
+            return state.controlHold
+        }
+        if let hold { for await _ in hold {} }
+        try check()
+        if let failure = state.withLock({ $0.controlFailure }) { throw failure }
+        let screens = state.withLock { state in
+            for index in state.machines.indices where state.machines[index].id == machineID {
+                state.machines[index].agent?.isPaused = isPaused
+            }
+            return state.screens
+        }
+        for screen in screens { screen.set(takesInput: isPaused) }
+        send(.machine(machineID))
+    }
+
+    public func clipboard(of machineID: String) async throws(MacFailure) -> String {
+        try check()
+        return clipboard
+    }
+
+    public func setClipboard(of machineID: String, to text: String) async throws(MacFailure) {
+        try check()
+        state.withLock { $0.clipboard = text }
+    }
+
     public func removeThisDevice() async throws(MacFailure) {
         try check()
         state.withLock { $0.isRemoved = true }
@@ -148,6 +208,7 @@ public final class FakeLink: MacLink {
 
     public func close() {
         state.withLock { $0.isClosed = true }
+        for screen in screens { screen.end(nil) }
         event.finish()
     }
 }

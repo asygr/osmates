@@ -3,6 +3,10 @@ import Foundation
 // A refusal in the Mac's words.
 public struct MacProblem: Hashable, Sendable {
     public static let noSuchMachine = "noSuchMachine"
+    public static let machineNotRunning = "machineNotRunning"
+    public static let noDisplay = "noDisplay"
+    public static let tooManyViews = "tooManyViews"
+    public static let serviceUnavailable = "serviceUnavailable"
 
     public var code: String
     public var title: String

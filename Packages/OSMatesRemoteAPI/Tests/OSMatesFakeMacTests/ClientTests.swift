@@ -452,6 +452,7 @@ private struct NotTheAnswer: Error {}
         let count = Counter()
         let mac = try FakeMac(caller: phone, rules: rules)
         let client = mac.client([ProblemMiddleware(), confirming(mac.id, counting: count)])
+        mac.api.change("m1") { $0.summary.agent = .init(name: "Claude Code", isPaused: false) }
         #expect(try await client.takeControl(path: .init(machineId: "m1")).ok.body.json.isPaused)
         let settings = try await client.updateSettings(
             path: .init(machineId: "m1"), headers: .init(ifMatch: "\"Debian\""),

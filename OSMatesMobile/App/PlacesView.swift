@@ -87,6 +87,7 @@ struct PageStack<Root: View>: View {
                 .navigationDestination(for: Route.self) { route in
                     switch route {
                     case .mac(let id): MacSettingsView(id: id)
+                    case .screen(let machine): ScreenPage(reference: machine, place: .column).id(machine)
                     case .about: AboutView()
                     case .licenses: LicensesView()
                     case .license(let name): LicenseView(name: name)

@@ -7,6 +7,7 @@ public enum AppTab: String, Hashable, CaseIterable, Sendable { case machines, se
 // Every page over a place's first one. SwiftUI traps when a column's path changes its type, so there is one type.
 public enum Route: Hashable, Sendable {
     case mac(String)
+    case screen(MachineReference)
     case about
     case licenses
     case license(String)
@@ -21,11 +22,14 @@ public final class Navigation {
     }
 
     public var tab = AppTab.machines
-    public var machine: MachineReference?
+    // The pages over a machine's own are that machine's.
+    public var machine: MachineReference? { didSet { if machine != oldValue { pages[.machines] = nil } } }
     private var pages: [AppTab: [Route]] = [:]
     public var search = ""
     public var isSearching = false
     public var adding: AddMacModel?
+    // The machine whose screen covers the window.
+    public var fullScreen: MachineReference?
 
     public init() {}
 
@@ -59,12 +63,15 @@ public final class Navigation {
     public func leaveMacs() {
         machine = nil
         pages = [:]
+        fullScreen = nil
         search = ""
     }
 
     // The page of a machine goes with its Mac.
     public func leaveMachine(ofMacsBut macIDs: Set<String>?) {
-        if let macIDs, let machine, !macIDs.contains(machine.macID) { self.machine = nil }
+        guard let macIDs else { return }
+        if let machine, !macIDs.contains(machine.macID) { self.machine = nil }
+        if let fullScreen, !macIDs.contains(fullScreen.macID) { self.fullScreen = nil }
     }
 
     // The Mac's ID and the machine's, both without a space.

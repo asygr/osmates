@@ -8,6 +8,7 @@ import OSMatesMobileDevice
 import OSMatesMobileDomain
 import OSMatesRemoteAPI
 import OSMatesRemoteProtocol
+import OSMatesScreenViewer
 import OpenAPIRuntime
 import Synchronization
 
@@ -161,6 +162,12 @@ private struct TLSRequests {
                 }
             }
             let length = fields[.contentLength].flatMap { Int($0) } ?? 0
+            if fields[.upgrade]?.lowercased() == "websocket" {
+                guard length == 0, let screen = mac.api.screens.open(String(first[1]), by: key.thumbprint) else {
+                    return
+                }
+                return try await TLSSocket(connection: connection, screen: screen).serve(fields, buffer)
+            }
             while buffer.count < length { buffer += try await receive() }
             let body = Data(buffer.prefix(length))
             buffer = Data(buffer.dropFirst(length))
@@ -208,9 +215,89 @@ private struct TLSRequests {
         return key
     }
 
-    private func receive() async throws -> Data {
+    private func receive() async throws -> Data { try await connection.receive() }
+    private func send(_ data: Data) async throws { try await connection.send(data) }
+}
+
+// RFC 6455 as far as URLSession needs it here.
+private struct TLSSocket {
+    let connection: NWConnection
+    let screen: FakeScreen
+
+    func serve(_ fields: HTTPFields, _ rest: Data) async throws {
+        guard let name = HTTPField.Name("Sec-WebSocket-Key"), let key = fields[name],
+            let version = HTTPField.Name("Sec-WebSocket-Protocol"), let offered = fields[version]
+        else { return }
+        let accept = Data(Insecure.SHA1.hash(data: Data("\(key)258EAFA5-E914-47DA-95CA-C5AB0DC85B11".utf8)))
+        try await connection.send(
+            Data(
+                """
+                HTTP/1.1 101 Switching Protocols\r
+                Upgrade: websocket\r
+                Connection: Upgrade\r
+                Sec-WebSocket-Accept: \(accept.base64EncodedString())\r
+                Sec-WebSocket-Protocol: \(offered)\r
+                \r
+
+                """.utf8))
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            group.addTask { try await write() }
+            group.addTask { try await read(rest) }
+            defer {
+                group.cancelAll()
+                screen.end(nil)
+                connection.cancel()
+            }
+            try await group.next()
+        }
+    }
+
+    private func write() async throws {
+        do {
+            for try await message in screen.outgoing { try await connection.send(Self.frame(0x2, message)) }
+        } catch let end as ChannelEnd {
+            guard let code = end.code?.rawValue else { return }
+            try await connection.send(Self.frame(0x8, Data([UInt8(code >> 8), UInt8(code & 0xFF)])))
+        }
+    }
+
+    private static func frame(_ type: UInt8, _ data: Data) -> Data {
+        var head = Data([0x80 | type])
+        switch data.count {
+        case ..<126: head.append(UInt8(data.count))
+        case ..<65_536: head += [126, UInt8(data.count >> 8), UInt8(data.count & 0xFF)]
+        default: head += [127] + (0..<8).map { UInt8(truncatingIfNeeded: data.count >> (56 - 8 * $0)) }
+        }
+        return head + data
+    }
+
+    private func read(_ rest: Data) async throws {
+        var buffer = [UInt8](rest)
+        func take(_ count: Int) async throws -> [UInt8] {
+            while buffer.count < count { buffer += try await connection.receive() }
+            defer { buffer.removeFirst(count) }
+            return Array(buffer.prefix(count))
+        }
+        while !Task.isCancelled {
+            let head = try await take(2)
+            var length = Int(head[1] & 0x7F)
+            if length > 125 { length = try await take(length == 126 ? 2 : 8).reduce(0) { $0 << 8 | Int($1) } }
+            let mask = try await take(4)
+            let data = Data(try await take(length).enumerated().map { $1 ^ mask[$0 % 4] })
+            switch head[0] & 0xF {
+            case 0x2: screen.take(data)
+            case 0x9: try await connection.send(Self.frame(0xA, data))
+            case 0x8: return
+            default: break
+            }
+        }
+    }
+}
+
+extension NWConnection {
+    fileprivate func receive() async throws -> Data {
         try await withCheckedThrowingContinuation { continuation in
-            connection.receive(minimumIncompleteLength: 1, maximumLength: 1 << 16) { data, _, _, error in
+            receive(minimumIncompleteLength: 1, maximumLength: 1 << 16) { data, _, _, error in
                 if let data, !data.isEmpty {
                     continuation.resume(returning: data)
                 } else {
@@ -220,9 +307,9 @@ private struct TLSRequests {
         }
     }
 
-    private func send(_ data: Data) async throws {
+    fileprivate func send(_ data: Data) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-            connection.send(
+            send(
                 content: data,
                 completion: .contentProcessed { error in
                     if let error { continuation.resume(throwing: error) } else { continuation.resume() }

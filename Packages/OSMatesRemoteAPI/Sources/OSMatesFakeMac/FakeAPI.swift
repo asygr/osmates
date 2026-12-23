@@ -9,7 +9,7 @@ import Synchronization
 public final class FakeAPI: UnimplementedOperations {
     typealias Schemas = Components.Schemas
 
-    private struct State {
+    struct State {
         var contents: FakeContents
         var runs = 0
         var name = "Debian"
@@ -22,15 +22,17 @@ public final class FakeAPI: UnimplementedOperations {
 
     public let events = EventLog(run: "r1")
     public let desk: PairingDesk
+    public let screens: FakeScreens
     private let passkeys: Confirmations
     private let now: @Sendable () -> Date
-    private let state: Mutex<State>
+    let state: Mutex<State>
 
     init(contents: FakeContents, passkeys: Confirmations, now: @escaping @Sendable () -> Date) {
         self.passkeys = passkeys
         self.now = now
         state = Mutex(State(contents: contents))
         desk = PairingDesk(name: contents.name, now: now)
+        screens = FakeScreens(looks: contents.screens, now: now)
     }
 
     public var startCount: Int { state.withLock { $0.runs } }
@@ -38,14 +40,15 @@ public final class FakeAPI: UnimplementedOperations {
 
     // Changes a machine and says so, as something on the Mac would.
     public func change(_ machineID: String, _ body: (inout Components.Schemas.Machine) -> Void) {
-        let isThere = state.withLock { state in
+        let changed = state.withLock { state -> Schemas.Machine? in
             guard let index = state.contents.machines.firstIndex(where: { $0.summary.id == machineID }) else {
-                return false
+                return nil
             }
             body(&state.contents.machines[index])
-            return true
+            return state.contents.machines[index]
         }
-        guard isThere else { return }
+        guard let changed else { return }
+        screens.follow(changed)
         events.publish(.init(.machineChanged), .init(machineId: machineID, changed: [.init(.summary)]))
     }
 
@@ -63,7 +66,7 @@ public final class FakeAPI: UnimplementedOperations {
 
     public func removeAllMachines() { state.withLock { $0.contents.machines = [] } }
 
-    private func machine(_ id: String) throws -> Schemas.Machine {
+    func machine(_ id: String) throws -> Schemas.Machine {
         guard let machine = state.withLock({ $0.contents.machines.first { $0.summary.id == id } }) else {
             throw Self.noMachine()
         }
@@ -177,10 +180,6 @@ public final class FakeAPI: UnimplementedOperations {
     }
 
     // MARK: - Acting
-
-    public func takeControl(_ input: Operations.TakeControl.Input) async throws -> Operations.TakeControl.Output {
-        .ok(.init(body: .json(.init(name: "Claude Code", isPaused: true))))
-    }
 
     public func releaseSnapshot(_ input: Operations.ReleaseSnapshot.Input) async throws
         -> Operations.ReleaseSnapshot.Output

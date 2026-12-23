@@ -7,6 +7,9 @@
     "%@ is using it" : {
       "comment" : "An agent and a machine"
     },
+    "%@ is using the machine again" : {
+
+    },
     "About OSMates" : {
 
     },
@@ -26,6 +29,15 @@
 
     },
     "Agent" : {
+
+    },
+    "Allow OSMates Agent to record the screen in the machine’s settings." : {
+
+    },
+    "Allow screen sharing in the machine’s window on your Mac." : {
+
+    },
+    "Alt" : {
 
     },
     "Another computer answered at its address. Show a new code on your Mac and scan that." : {
@@ -61,6 +73,9 @@
     "Can’t Scan on This %@" : {
 
     },
+    "Can’t Show the Screen" : {
+
+    },
     "Can’t be reached" : {
 
     },
@@ -71,6 +86,21 @@
 
     },
     "Check that your Mac is awake, that OSMates has Remote turned on, and that both are on the same network or VPN." : {
+
+    },
+    "Click" : {
+
+    },
+    "Close" : {
+
+    },
+    "Close Window" : {
+
+    },
+    "Close this machine’s screen on another device, then try again." : {
+
+    },
+    "Command" : {
 
     },
     "Compare all six digits." : {
@@ -100,6 +130,15 @@
     "Connecting…" : {
 
     },
+    "Control" : {
+
+    },
+    "Copied from the machine" : {
+
+    },
+    "Copy from Machine" : {
+
+    },
     "Demo Mac" : {
 
     },
@@ -109,16 +148,28 @@
     "Different numbers can mean that another device answered. Scan the code on your Mac instead." : {
 
     },
+    "Direct Touch" : {
+
+    },
     "Disk" : {
 
     },
     "Display" : {
 
     },
+    "Display %lld" : {
+
+    },
     "Does Your Mac Show the Same Number?" : {
 
     },
     "Done" : {
+
+    },
+    "Down Arrow" : {
+
+    },
+    "End" : {
 
     },
     "Enter Address Instead" : {
@@ -130,10 +181,16 @@
     "Enter the address that your Mac shows instead." : {
 
     },
+    "Escape" : {
+
+    },
     "Failed" : {
 
     },
     "Find Machines" : {
+
+    },
+    "Forward Delete" : {
 
     },
     "Free up some space on this %@, then try again." : {
@@ -145,7 +202,13 @@
     "From Your Mac" : {
 
     },
+    "Full Screen" : {
+
+    },
     "Get OSMates for Mac" : {
+
+    },
+    "Goes with the next key" : {
 
     },
     "Hardware" : {
@@ -154,7 +217,19 @@
     "Help and Contact" : {
 
     },
+    "Hide Controls" : {
+
+    },
+    "Hide Keyboard" : {
+
+    },
+    "Home" : {
+
+    },
     "If it does, click Allow on your Mac." : {
+
+    },
+    "It comes back by itself." : {
 
     },
     "It couldn’t be reached, so it still lists this %@. To remove it there too, open OSMates > Settings > Remote on the Mac." : {
@@ -163,7 +238,13 @@
     "It isn’t on this Mac anymore." : {
 
     },
+    "Its screen shows here once it runs." : {
+
+    },
     "Its version doesn’t work with this app." : {
+
+    },
+    "Keyboard" : {
 
     },
     "Kind" : {
@@ -173,6 +254,9 @@
 
     },
     "Leave Demo" : {
+
+    },
+    "Left Arrow" : {
 
     },
     "Licenses" : {
@@ -188,6 +272,9 @@
 
     },
     "Machine Not Found" : {
+
+    },
+    "Machine Screens" : {
 
     },
     "Machines" : {
@@ -208,6 +295,12 @@
     "Microphone" : {
 
     },
+    "More" : {
+
+    },
+    "Move the pointer or press a key to wake it." : {
+
+    },
     "Needs an Update" : {
       "comment" : "OSMates Agent in a machine"
     },
@@ -217,13 +310,22 @@
     "Nested Virtualization" : {
 
     },
+    "No Display" : {
+
+    },
     "No Machines" : {
 
     },
     "No Network" : {
 
     },
+    "No Picture Right Now" : {
+
+    },
     "No network" : {
+
+    },
+    "Nobody Is Signed In" : {
 
     },
     "Not Installed" : {
@@ -233,6 +335,9 @@
 
     },
     "OSMates Agent" : {
+
+    },
+    "OSMates Agent Needs an Update" : {
 
     },
     "OSMates Can’t Open Its Folder" : {
@@ -259,6 +364,9 @@
     "On Your Mac" : {
 
     },
+    "On the machine’s clipboard. Paste it there." : {
+
+    },
     "On your Mac, open OSMates > Settings > Remote, click Add iPhone or iPad, then choose to compare a number. The address is shown there." : {
 
     },
@@ -268,10 +376,31 @@
     "On your Mac, open OSMates > Settings > Remote, then click Add iPhone or iPad." : {
 
     },
+    "Open Screen" : {
+
+    },
     "Open Settings" : {
 
     },
+    "Open in New Window" : {
+
+    },
+    "Open the machine’s window on your Mac instead." : {
+
+    },
+    "Opens the screen" : {
+
+    },
     "Operating System" : {
+
+    },
+    "Option" : {
+
+    },
+    "Page Down" : {
+
+    },
+    "Page Up" : {
 
     },
     "Pairing Stopped" : {
@@ -283,16 +412,28 @@
     "Place" : {
 
     },
+    "Play Sound" : {
+
+    },
     "Point it at the code on your Mac." : {
 
     },
     "Point the camera at the code on your Mac." : {
 
     },
+    "Press Escape" : {
+
+    },
+    "Press Return" : {
+
+    },
     "Privacy Policy" : {
 
     },
     "Read Only" : {
+
+    },
+    "Reconnecting…" : {
 
     },
     "Remove" : {
@@ -310,6 +451,15 @@
     "Restart this %@, then try again." : {
 
     },
+    "Return Control" : {
+
+    },
+    "Right Arrow" : {
+
+    },
+    "Right Click" : {
+
+    },
     "Running" : {
 
     },
@@ -325,6 +475,9 @@
     "Scan the code that OSMates shows on your Mac in Settings > Remote." : {
 
     },
+    "Screen Sharing Isn’t Allowed" : {
+
+    },
     "Screen of “%@”" : {
 
     },
@@ -337,10 +490,25 @@
     "Select a Machine" : {
 
     },
+    "Send Keys" : {
+
+    },
     "Settings" : {
 
     },
+    "Shift" : {
+
+    },
+    "Show Controls" : {
+
+    },
+    "Show Keyboard" : {
+
+    },
     "Shutting Down" : {
+
+    },
+    "Sign in to it on your Mac to see its screen here." : {
 
     },
     "Signed In" : {
@@ -361,6 +529,9 @@
     "Status" : {
 
     },
+    "Super" : {
+
+    },
     "Suspended" : {
 
     },
@@ -368,6 +539,12 @@
 
     },
     "TPM" : {
+
+    },
+    "Tab" : {
+
+    },
+    "Take Control" : {
 
     },
     "Template" : {
@@ -379,6 +556,21 @@
     "The Code Expired" : {
 
     },
+    "The Display Is Asleep" : {
+
+    },
+    "The Machine Is Asking" : {
+
+    },
+    "The Machine Is Locked" : {
+
+    },
+    "The Machine Isn’t Running" : {
+
+    },
+    "The Screen Closed" : {
+
+    },
     "The demo shows a Mac with example machines. It needs no Mac of yours." : {
 
     },
@@ -386,6 +578,9 @@
 
     },
     "The list of your Macs on this %@ can’t be read." : {
+
+    },
+    "The screen shows once OSMates Agent runs in the machine." : {
 
     },
     "This %@ can’t see its machines anymore. To use it again, add it again." : {
@@ -412,10 +607,25 @@
     "This Mac ends every connection. It may have removed this %@." : {
 
     },
+    "This Screen Can’t Be Shown" : {
+
+    },
     "This app needs an update" : {
 
     },
     "This isn’t an OSMates code. Scan the one on your Mac." : {
+
+    },
+    "This machine has no screen." : {
+
+    },
+    "Too Many Viewers" : {
+
+    },
+    "Touch" : {
+
+    },
+    "Trackpad" : {
 
     },
     "Try Again" : {
@@ -433,6 +643,9 @@
     "Turn on your VPN to reach this Mac." : {
 
     },
+    "Up Arrow" : {
+
+    },
     "Update OSMates on This %@" : {
 
     },
@@ -448,13 +661,31 @@
     "Update OSMates on this Mac to use it here." : {
 
     },
+    "Update it in the machine’s window on your Mac." : {
+
+    },
+    "Use Direct Touch" : {
+
+    },
+    "Use as Trackpad" : {
+
+    },
     "Version" : {
+
+    },
+    "Waiting for Your Mac…" : {
 
     },
     "Waiting to Start" : {
 
     },
+    "Windows Key" : {
+
+    },
     "You can see its machines on this %@ now." : {
+
+    },
+    "You click where you tap. Tap with two fingers or touch and hold to right-click." : {
 
     },
     "Your Mac Didn’t Allow This Device" : {
@@ -466,10 +697,28 @@
     "Your Mac Isn’t Waiting for a Device" : {
 
     },
+    "Your Mac and this %@ didn’t understand each other." : {
+
+    },
+    "Your Mac didn’t answer" : {
+
+    },
     "Your Mac has a newer version than this app knows." : {
 
     },
     "Your Macs know keys that are gone. Remove your Macs in Settings, then add them again." : {
+
+    },
+    "Your finger moves the pointer. Tap to click, tap with two fingers to right-click." : {
+
+    },
+    "Your last input may not have reached the machine" : {
+
+    },
+    "You’re in control" : {
+
+    },
+    "You’re not in control anymore" : {
 
     },
     "macOS" : {

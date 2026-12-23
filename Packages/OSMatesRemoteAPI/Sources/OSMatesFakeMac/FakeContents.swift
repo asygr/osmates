@@ -26,6 +26,8 @@ public struct FakeContents: Sendable {
     // By machine.
     public var pictures = ["m1": Picture(png: Data([0x89, 0x50, 0x4E, 0x47]))]
     public var usage: [String: Schemas.Usage] = [:]
+    // What a machine's screen shows. One without a look sends no frames.
+    public var screens: [String: ScreenLook] = [:]
 
     public init() {}
 

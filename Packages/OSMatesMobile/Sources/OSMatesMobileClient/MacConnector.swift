@@ -17,7 +17,7 @@ public struct MacConnector: MacConnecting {
         do { identity = try await keys.tls() } catch { throw .keys(error) }
         let race = MacRace(identity: identity, agent: agent, confirmation: await confirmation(for: mac))
         let winner = try await race.first(of: mac.addresses, pin: mac.pin)
-        let link = RemoteMacLink(client: winner.client, session: winner.session)
+        let link = RemoteMacLink(client: winner.client, session: winner.session, address: winner.address)
         do {
             // Anyone gets a hello. This answer says that the Mac still knows this device.
             return MacConnection(link: link, address: winner.address, details: try await link.details())

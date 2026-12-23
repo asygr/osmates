@@ -13,10 +13,38 @@ final class DemoTests: XCTestCase {
         XCTAssertTrue(machine.waitForExistence(timeout: 20))
         machine.tap()
         XCTAssertTrue(app.staticTexts["Operating System, Ubuntu 26.04 LTS"].firstMatch.waitForExistence(timeout: 20))
+        try useTheScreen(of: app)
         // An iPhone shows one column at a time.
         if !app.buttons["Leave Demo"].firstMatch.isHittable { app.buttons["BackButton"].firstMatch.tap() }
         app.buttons["Leave Demo"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Try the Demo"].firstMatch.waitForExistence(timeout: 20))
+    }
+
+    // Watches the agent, takes control, opens the keyboard and gives control back.
+    @MainActor private func useTheScreen(of app: XCUIApplication) throws {
+        app.buttons["Open Screen"].firstMatch.tap()
+        let screen = app.descendants(matching: .any)["Screen of “ubuntu-dev”"].firstMatch
+        XCTAssertTrue(screen.waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["Keyboard"].exists)
+        let take = app.buttons["Take Control"].firstMatch
+        XCTAssertTrue(take.waitForExistence(timeout: 20))
+        take.tap()
+        let keyboard = app.buttons["Keyboard"].firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 20))
+        XCTAssertEqual(screen.value as? String, "You’re in control")
+        keyboard.tap()
+        XCTAssertTrue(app.buttons["Escape"].firstMatch.waitForExistence(timeout: 20))
+        app.buttons["Hide Keyboard"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Escape"].firstMatch.waitForNonExistence(timeout: 20))
+        app.buttons["Return Control"].firstMatch.tap()
+        XCTAssertTrue(take.waitForExistence(timeout: 20))
+        XCTAssertFalse(keyboard.exists)
+        if app.buttons["Close"].firstMatch.exists {
+            app.buttons["Close"].firstMatch.tap()
+        } else {
+            app.buttons["BackButton"].firstMatch.tap()
+        }
+        XCTAssertTrue(app.buttons["Open Screen"].firstMatch.waitForExistence(timeout: 20))
     }
 
     @MainActor func testEveryPageOfTheAppPassesTheAccessibilityAudit() throws {
@@ -24,6 +52,8 @@ final class DemoTests: XCTestCase {
         continueAfterFailure = true
         let scenes = [
             "empty", "demo", "connecting", "stale", "machine", "machineSecure", "machineUnreachable", "machineGone",
+            "screen", "screenControl", "screenTyping", "screenStalledTyping", "screenHidden", "screenLocked",
+            "screenOff",
             "addMac",
             "address", "digitsFromAddress", "pairingOtherComputer", "settings", "macSettings", "license",
         ]
