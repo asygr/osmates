@@ -647,8 +647,8 @@ Actions tab. Its jobs read the repository and nothing else, and use no secrets
 ([ADR-0229](../adr/0229-public-repository-under-mit.md)). CI on a pull request from outside the team waits for a
 maintainer to approve each run.
 
-SDKs, Schemas, Docs links, Sign-off and Changes start at once. Lint, Frameworks, Agent and scripts, Remote API, iPhone
-and iPad app and Agent on Linux start after Changes, the four jobs that link the frameworks after Frameworks, and macOS 26 after Unit tests and
+SDKs, Schemas, Docs links, Sign-off and Changes start at once. Lint, Frameworks, Agent and scripts, Remote API and Agent
+on Linux start after Changes, the five jobs that need the frameworks after Frameworks, and macOS 26 after Unit tests and
 App, so a run takes about as long as its longest chain. A pull request whose files are all in `sdk/` and `integrations/`
 skips every job after Changes, and SDKs, Schemas, Docs links and Sign-off check it on Ubuntu. The macOS jobs run on the
 `xcode-27` runner, and macOS 26 on `macos-26`:
@@ -656,14 +656,14 @@ skips every job after Changes, and SDKs, Schemas, Docs links and Sign-off check 
 | Job | What it checks |
 | --- | --- |
 | Changes | Whether a pull request changes a file outside `sdk/` and `integrations/`, from the diff of its merge commit against the base, where a moved file counts at both paths; a push or a run by hand counts as one that does. |
-| Frameworks | That GitHub's cache holds libtpms, the GPU renderer and DXMT for their scripts and manifests; one it lacks is built and saved as soon as it is built, the renderer after ANGLE. Unit tests, Timing, Integration build and App start after it. |
+| Frameworks | That GitHub's cache holds libtpms, the GPU renderer and DXMT for their scripts and manifests; one it lacks is built and saved as soon as it is built, the renderer after ANGLE. Unit tests, Timing, Integration build, App and iPhone and iPad app start after it. |
 | Lint | `make lint`. |
 | Unit tests | `make api-baseline`, then on one build `make test-swift` with `APIBaselineTests`, `make test-repository` with `ReferenceTests`, `make test-fuzz-corpus` and `make test-roaming-model`, each step also after another failed. Before them it packs the bundles macOS 26 runs, with this Xcode's Swift Testing. |
 | Timing | `make test-timing` on a build of its own, with the bounds a Mac has, then its figures in the log. Not a required check. |
 | macOS 26 | The host-side suites `scripts/test/previous-macos.sh` lists, from the Unit tests build, on macOS 26.7.2: disk images through `diskutil` and `hdiutil`, ISO, UDF and WIM files, the import readers, seed images and the private mount folder. Then App's Debug build opens to its library window ([ADR-0247](../adr/0247-host-tests-on-macos-26-in-ci.md)). |
 | Agent and scripts | `make test-agent` and `make test-scripts`, without the package's build. |
 | Remote API | `make test-remote-api`, an unsigned `make build-remote-api` for iOS and watchOS, and `make check-remote-api` against the last release that has the document. |
-| iPhone and iPad app | `make test-mobile-app`, `make build-mobile-app`, that its String Catalog is committed, and `make uitest-mobile-app`. |
+| iPhone and iPad app | `make test-mobile-app`, `make build-mobile-app`, that its String Catalog is committed, and `make uitest-mobile-app`. Xcode resolves every package of the project first, so the job needs the Mac's frameworks too. |
 | SDKs | `make test-sdk` on Ubuntu, with Python 3.12, Node 22.18 and the image's Ruby; a suite that skips for a missing tool fails the job. |
 | Agent on Linux | The agent's `cargo test --locked` on arm64 Ubuntu, where its Linux-only tests run too. |
 | Integration build | `swift build --build-tests` of `Packages/OSMatesIntegration`; the suites themselves run locally, as they need a signed build and real VMs. |
@@ -675,7 +675,7 @@ skips every job after Changes, and SDKs, Schemas, Docs links and Sign-off check 
 
 Every job and step has a time limit: 60 minutes for the Unit tests, Timing and Integration build jobs, 30 or less for
 macOS 26 and each test step, 120 for App and 240 for Frameworks, which builds ANGLE when the renderer's cache is gone.
-The jobs that link the frameworks restore them with `.github/actions/frameworks` and touch them, so make keeps them. A
+The jobs that need the frameworks restore them with `.github/actions/frameworks` and touch them, so make keeps them. A
 failed Unit tests job uploads `.build/test-results` as the `test-results` artifact, a failed Timing job as
 `timing-test-results`, a failed macOS 26 job as `previous-macos-test-results`, a failed Agent and scripts job as
 `agent-test-results`, and a failed Remote API job as `remote-api-test-results`, and a failed iPhone and iPad app job as

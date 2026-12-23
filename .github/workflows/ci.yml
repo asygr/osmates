@@ -477,11 +477,10 @@ jobs:
           if-no-files-found: ignore
 
   # The iPhone and iPad app: its package's tests on the Mac, both builds of the app unsigned, then its UI tests in the
-  # simulator (ADR-0264).
+  # simulator (ADR-0264). Xcode resolves the whole project's packages, OSMatesKit's frameworks too, for either app.
   mobile-app:
     name: iPhone and iPad app
-    needs: changes
-    if: needs.changes.outputs.full == 'true'
+    needs: frameworks
     runs-on: xcode-27
     timeout-minutes: 90
     steps:
@@ -489,6 +488,14 @@ jobs:
         timeout-minutes: 10
         with:
           persist-credentials: false
+
+      - name: Restore the frameworks
+        timeout-minutes: 15
+        uses: ./.github/actions/frameworks
+        with:
+          libtpms: ${{ needs.frameworks.outputs.libtpms }}
+          virgl: ${{ needs.frameworks.outputs.virgl }}
+          dxmt: ${{ needs.frameworks.outputs.dxmt }}
 
       - name: Tests
         timeout-minutes: 20
