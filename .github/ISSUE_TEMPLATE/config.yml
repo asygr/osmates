@@ -5,7 +5,7 @@ contact_links:
     about: Ask how to do something in Q&A. Search there first.
   - name: Security report
     url: https://github.com/osmates/osmates/security/policy
-    about: Report it privately from the Security tab, or email security@osmates.com. Don't open an issue for it.
+    about: Report it privately from the Security tab, or email security@tablepro.app. Don't open an issue for it.
   - name: User guide
     url: https://osmates.com/docs
     about: The app, the osmates command and MCP.

@@ -55,7 +55,7 @@ date: 2026-12-05
    Questions go to the repository's Discussions, whose one category is Q&A, where an answer can be marked and found
    again. The issue chooser, the README and Help > Ask a Question… link it (`HelpLinks.questions`). The guide's Why
    OSMates page answers how OSMates differs with facts a reader can check, and names no other product; the README and
-   Help > Why OSMates link it (`HelpLinks.whyOSMates`). A vulnerability goes to security@osmates.com or to GitHub's
+   Help > Why OSMates link it (`HelpLinks.whyOSMates`). A vulnerability goes to security@tablepro.app or to GitHub's
    private vulnerability reporting, as `SECURITY.md` says, never to an issue or a discussion.
 
 ## Consequences

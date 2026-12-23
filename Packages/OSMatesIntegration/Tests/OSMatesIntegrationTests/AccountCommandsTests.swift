@@ -37,7 +37,6 @@ extension IntegrationTests {
                 thisMac: AccountMac(
                     id: mac, name: "Integration Mac", licensedSince: .now, offlineUntil: fileRunsOut, isThisMac: true),
                 macsInUse: 1, macLimit: 3, machineID: Self.machineID, lastConfirmed: .now)
-            try FileManager.default.createDirectory(at: environment.workDirectory, withIntermediateDirectories: true)
             let file = environment.workDirectory.appending(path: "account-\(UUID().uuidString).json")
             let activation = environment.workDirectory.appending(path: "activation-\(UUID().uuidString).jwt")
             try JSONEncoder().encode(signedIn).write(to: file)

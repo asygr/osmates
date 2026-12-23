@@ -45,7 +45,6 @@ extension IntegrationTests {
             #expect(egress.policy.mode == .allowlist && egress.run == .filtered, "\(egress)")
 
             // The Include in a configuration of the test's own, so that ~/.ssh is left alone.
-            try FileManager.default.createDirectory(at: environment.workDirectory, withIntermediateDirectories: true)
             let configuration = environment.workDirectory.appending(path: "ssh-include-\(UUID().uuidString)")
             let editor = SSHConfigEditor(
                 home: FileManager.default.homeDirectoryForCurrentUser,
