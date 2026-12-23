@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# release.sh reads the variables its tests set.
+# shellcheck disable=SC2034
 set -euo pipefail
 
 # Nothing is built, signed, uploaded or tagged: scripts/test/fakes/gh and scripts/test/fakes/curl stand in for GitHub
@@ -9,7 +11,7 @@ ROOT="$(cd "$SCRIPTS/../.." && pwd)"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 export PATH="$SCRIPTS/fakes:$PATH"
-unset OSMATES_DOWNLOADS OSMATES_DOCS OSMATES_DOCS_COMMIT OSMATES_BUILD_LOG DSYM_RECIPIENT FAKE_GH FAKE_CURL_FILES
+unset OSMATES_DOWNLOADS OSMATES_BUILD_LOG DSYM_RECIPIENT FAKE_GH FAKE_CURL_FILES
 RELEASES=https://github.com/osmates/osmates/releases/download
 DOWNLOADS=$RELEASES/v0.3.0-beta.1/
 FEED=https://downloads.osmates.com/appcast.xml
@@ -1235,7 +1237,6 @@ preflighted() {
     check_association() { :; }
     check_pricing() { :; }
     check_tree() { :; }
-    known_issues() { :; }
     appcast() { :; }
     sdk_version() { echo 27.1; }
     DISK_IMAGE=true preflight
@@ -1407,7 +1408,6 @@ notes_in() {
 }
 mkdir -p "$WORK/root/docs/releases" "$WORK/out/feed" "$WORK/out/beside"
 printf '## Added\n\n- Beta updates.\n' >"$WORK/root/docs/releases/0.3.0.md"
-printf '# Known issues\n\n## Windows\n\nSee [the agent](windows-guest-agent.md).\n' >"$WORK/out/known-issues.md"
 touch "$WORK/out/beside/winfsp-2.2-source.tar.gz"
 cat >"$WORK/out/feed/appcast.xml" <<'EOF'
 <?xml version="1.0" standalone="yes"?>
@@ -1420,81 +1420,14 @@ EOF
 echo '[{"tag_name": "v0.2.0-beta.1", "assets": [{"name": "OSMates-0.2.0.dmg"}]}]' >"$WORK/out/feed/releases.json"
 takes "$DOWNLOADS" beta notes_in
 for link in "(${DOWNLOADS}OSMates-0.3.0.spdx.json)" "(${DOWNLOADS}winfsp-2.2-source.tar.gz)" \
-    "($RELEASES/v0.2.0-beta.1/OSMates-0.2.0.dmg)"; do
+    "($RELEASES/v0.2.0-beta.1/OSMates-0.2.0.dmg)" "(https://osmates.com/docs/known-issues)"; do
     grep -qF "$link" "$WORK/out/feed/OSMates-0.3.0.md" || fail "the notes do not link $link"
 done
 if grep -q downloads.osmates.com "$WORK/out/feed/OSMates-0.3.0.md"; then
     fail "the notes link downloads.osmates.com, not the releases on GitHub"
 fi
-grep -qF '### Windows' "$WORK/out/feed/OSMates-0.3.0.md" || fail "the notes leave out the known issue"
 echo '[]' >"$WORK/out/feed/releases.json"
 refuses "no single published GitHub release has OSMates-0.2.0.dmg" "$DOWNLOADS" beta notes_in
-
-# The known issues of osmates/docs at one commit, from a checkout or through gh, and docs.json naming it (ADR-0214).
-docs_in() {
-    OUT="$WORK/docs-out"
-    rm -rf "$OUT"
-    mkdir -p "$OUT"
-    known_issues
-}
-
-# reads <commit> <text>: the step takes the known issues at that commit, which docs.json names.
-reads() {
-    takes "" "" docs_in
-    [[ "$(jq -r .commit "$WORK/docs-out/docs.json" 2>/dev/null)" == "$1" ]] ||
-        fail "docs.json names $(cat "$WORK/docs-out/docs.json" 2>/dev/null), not $1"
-    [[ "$(cat "$WORK/docs-out/known-issues.md" 2>/dev/null)" == "$2" ]] ||
-        fail "the known issues of $1 are not $2: $(cat "$WORK/docs-out/known-issues.md" 2>/dev/null)"
-}
-
-DOCS="$WORK/docs"
-docs_git() {
-    GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$DOCS" -c user.name=Docs -c user.email=docs@example.com \
-        "$@"
-}
-mkdir -p "$DOCS/guide"
-docs_git init -q -b main
-echo '# OSMates docs' >"$DOCS/README.md"
-docs_git add -A
-docs_git commit -qm "No known issues yet"
-bare="$(docs_git rev-parse HEAD)"
-echo '# Known issues' >"$DOCS/guide/known-issues.md"
-docs_git add -A
-docs_git commit -qm "Known issues"
-first="$(docs_git rev-parse HEAD)"
-echo '# Known issues, again' >"$DOCS/guide/known-issues.md"
-docs_git commit -qam "Known issues, again"
-second="$(docs_git rev-parse HEAD)"
-docs_git checkout -q -b draft
-echo '# Known issues, draft' >"$DOCS/guide/known-issues.md"
-docs_git commit -qam "Draft"
-draft="$(docs_git rev-parse HEAD)"
-docs_git checkout -q main
-echo 'Not committed.' >>"$DOCS/guide/known-issues.md"
-
-export OSMATES_DOCS="$DOCS"
-reads "$second" '# Known issues, again'
-export OSMATES_DOCS_COMMIT="$first"
-reads "$first" '# Known issues'
-OSMATES_DOCS_COMMIT="$bare"
-refuses "osmates/docs has no guide/known-issues.md at $bare" "" "" docs_in
-OSMATES_DOCS_COMMIT="$draft"
-refuses "$draft isn't on the main branch of osmates/docs" "" "" docs_in
-OSMATES_DOCS_COMMIT=nope
-refuses "OSMATES_DOCS has no commit nope of osmates/docs" "" "" docs_in
-unset OSMATES_DOCS_COMMIT
-OSMATES_DOCS="$WORK/nowhere"
-refuses "OSMATES_DOCS has no commit HEAD of osmates/docs" "" "" docs_in
-unset OSMATES_DOCS
-
-export FAKE_GH_DOCS="$WORK/gh-docs" FAKE_GH_COMMIT=0123456789abcdef0123456789abcdef01234567
-mkdir -p "$FAKE_GH_DOCS/guide"
-echo '# Known issues on GitHub' >"$FAKE_GH_DOCS/guide/known-issues.md"
-reads "$FAKE_GH_COMMIT" '# Known issues on GitHub'
-echo 'Known issues without a title' >"$FAKE_GH_DOCS/guide/known-issues.md"
-refuses "guide/known-issues.md at $FAKE_GH_COMMIT doesn't start with its title" "" "" docs_in
-rm "$FAKE_GH_DOCS/guide/known-issues.md"
-refuses "osmates/docs has no guide/known-issues.md at $FAKE_GH_COMMIT" "" "" docs_in
 
 # A dry run lists what a release would refuse and goes on; a release stops at it.
 gated() {
@@ -1509,7 +1442,7 @@ takes "" "" gated dry
 refuses "the soak is missing" "" "" gated
 
 # The tag the release job builds: make tag on the release Mac checks what needs no build, then pushes a signed,
-# annotated tag of main's commit naming the known issues; check-tag in the job takes only such a tag. Git reads no
+# annotated tag of main's commit; check-tag in the job takes only such a tag. Git reads no
 # configuration of the person's, and signs with a throwaway SSH key.
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 ORIGIN="$WORK/origin.git"
@@ -1548,10 +1481,8 @@ cat >"$FEEDS/appcast.xml" <<'EOF'
 EOF
 git -C "$FEEDS" add appcast.xml
 git -C "$FEEDS" commit -q -m "the published feed"
-export FAKE_GH="$WORK/gh" OSMATES_APPCAST_REMOTE="$FEEDS" FAKE_GH_DOCS="$WORK/known-issues"
-export FAKE_GH_COMMIT=89abcdef0123456789abcdef0123456789abcdef FAKE_GH_DOCS_MAIN=89abcdef0123456789abcdef0123456789abcdef
-mkdir -p "$FAKE_GH" "$FAKE_GH_DOCS/guide"
-echo '# Known issues' >"$FAKE_GH_DOCS/guide/known-issues.md"
+export FAKE_GH="$WORK/gh" OSMATES_APPCAST_REMOTE="$FEEDS"
+mkdir -p "$FAKE_GH"
 echo '[]' >"$FAKE_GH/releases.json"
 : >"$FAKE_GH/verified-tags"
 
@@ -1605,7 +1536,7 @@ output="$(step "" "" tagging v0.3.0-beta.1 2>&1)" || fail "make tag refused a be
 [[ "$output" != *soak* ]] || fail "make tag of a beta without a soak record says: $output"
 message="$(git -C "$ORIGIN" tag -l --format='%(contents)' v0.3.0-beta.1)"
 [[ "$(git -C "$ORIGIN" cat-file -t v0.3.0-beta.1)" == tag ]] || fail "make tag pushed no annotated tag"
-[[ "$message" == "OSMates 0.3.0"$'\n\n'"Known issues: osmates/docs@$FAKE_GH_COMMIT"$'\n'"-----BEGIN SSH SIGNATURE-----"* ]] ||
+[[ "$message" == "OSMates 0.3.0"$'\n'"-----BEGIN SSH SIGNATURE-----"* ]] ||
     fail "make tag's tag says $message"
 [[ "$(git -C "$ORIGIN" rev-parse 'v0.3.0-beta.1^{commit}')" == "$(git -C "$TAGGED" rev-parse HEAD)" ]] ||
     fail "make tag did not tag main's commit"
@@ -1624,7 +1555,6 @@ checked() {
 refuses "GitHub does not verify v0.3.0-beta.1's signature" "" "" checked v0.3.0-beta.1
 git -C "$ORIGIN" rev-parse v0.3.0-beta.1 >>"$FAKE_GH/verified-tags"
 takes "" "" checked v0.3.0-beta.1
-FAKE_GH_DOCS_MAIN="" refuses "$FAKE_GH_COMMIT isn't on the main branch of osmates/docs" "" "" checked v0.3.0-beta.1
 echo '[{"id": 1, "tag_name": "v0.3.0-beta.1", "draft": false, "assets": []}]' >"$FAKE_GH/releases.json"
 refuses "a published release has v0.3.0-beta.1: OSMates 0.3.0 is released" "" "" checked v0.3.0-beta.1
 echo '[{"id": 1, "tag_name": "v0.3.0-beta.1", "draft": true, "assets": []}]' >"$FAKE_GH/releases.json"
@@ -1636,17 +1566,18 @@ git -C "$JOB" fetch -q origin
 refuses "v0.3.0-beta.2 is a lightweight tag" "" "" checked v0.3.0-beta.2
 git -C "$TAGGED" switch -q -c elsewhere
 git -C "$TAGGED" commit -q --allow-empty -m "off main"
-git -C "$TAGGED" tag -s -m "OSMates 0.3.0" -m "Known issues: osmates/docs@$FAKE_GH_COMMIT" v0.3.0-beta.3
+git -C "$TAGGED" tag -s -m "OSMates 0.3.0" v0.3.0-beta.3
 git -C "$TAGGED" push -q origin elsewhere v0.3.0-beta.3
 git -C "$ORIGIN" rev-parse v0.3.0-beta.3 >>"$FAKE_GH/verified-tags"
 git -C "$JOB" fetch -q origin
 refuses "v0.3.0-beta.3's commit is not on main" "" "" checked v0.3.0-beta.3
 git -C "$TAGGED" switch -q main
-git -C "$TAGGED" tag -s -m "OSMates 0.3.0" v0.3.0-beta.4
+# Tags up to 0.8.0 name a commit of the known issues.
+git -C "$TAGGED" tag -s -m "OSMates 0.3.0" -m "Known issues: osmates/docs@$code_commit" v0.3.0-beta.4
 git -C "$TAGGED" push -q origin v0.3.0-beta.4
 git -C "$ORIGIN" rev-parse v0.3.0-beta.4 >>"$FAKE_GH/verified-tags"
 git -C "$JOB" fetch -q origin
-refuses "v0.3.0-beta.4's message names no known issues" "" "" checked v0.3.0-beta.4
+takes "" "" checked v0.3.0-beta.4
 unset GIT_CONFIG_GLOBAL GIT_CONFIG_NOSYSTEM
 
 # publish.sh against scripts/test/fakes/gh and the files the published release serves through scripts/test/fakes/curl.
@@ -1768,5 +1699,5 @@ if [[ $failures -gt 0 ]]; then
 fi
 echo "release.sh's tags, feed and downloads, its edition, date and soak records, the programs' slices and shared" \
     "framework, the worker's, osmatesd's and the official app's profiles, the launcher template's team and" \
-    "entitlements, osmatesd's launcher, the render server's sandbox, the notes' links and known issues, make tag," \
+    "entitlements, osmatesd's launcher, the render server's sandbox, the notes' links, make tag," \
     "check-tag, the dSYMs, publish.sh and the disk image's background: all cases passed."

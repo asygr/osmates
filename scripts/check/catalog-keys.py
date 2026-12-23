@@ -1,4 +1,4 @@
-# Usage: python3 -I scripts/check/check-interface/catalog-keys.py <extracted.xcstrings> <catalog.xcstrings>
+# Usage: python3 -I scripts/check/catalog-keys.py <extracted.xcstrings> <catalog.xcstrings>
 # Prints each key of the extracted catalog that the String Catalog lacks and exits 1 if there is one. An interpolation
 # whose type the lightweight extraction cannot tell is %arg, which stands for any format specifier the build writes:
 # "%arg CPUs" is in a catalog that has "%lld CPUs", plural or not.

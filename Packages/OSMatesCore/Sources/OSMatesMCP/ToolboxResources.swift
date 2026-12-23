@@ -300,7 +300,7 @@ extension VirtualMachineToolbox {
         ## Shared folders
         - `vm_info` lists a Windows machine's shares and the drive the guest sees them under, such as `Z:\\work`. \
         Their files are the Mac's: what you change there changes on the Mac, and a snapshot does not cover it.
-        - Shares are the person's setting; no tool adds or removes one, and a clone keeps its source's.
+        - Shares are the person's setting; no tool adds or removes one, and a clone you make has none.
 
         ## Events
         - `vm_events` lists what happened: machines being created, created and deleted, creations interrupted, \
