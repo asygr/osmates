@@ -21,8 +21,7 @@ import Testing
                 continue
             }
             for part in command.components(separatedBy: " && ") {
-                let words = try #require(ReferenceTests.words(part))
-                #expect(ReferenceTests.problem(with: words, in: root) == nil, "\(part)")
+                #expect(ReferenceTests.unknown(in: part, root: root).isEmpty, "\(part)")
             }
         }
         #expect(unchecked == [.openPage, .openLoginItems, .openDateAndTime, .checkForUpdates])

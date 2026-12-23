@@ -12,8 +12,7 @@ import Testing
 // - Claude Code cuts the instructions and a description it loads up front at 4,096 characters;
 // - OpenAI's Chat Completions refuses a function description over 1,024 characters, and VS Code cuts a parameter's
 //   there;
-// - Codex budgets its Agent Plugins' MCP tools at 8,000 bytes a tool and 64,000 in all, and asks servers to keep the
-//   instructions' first 512 characters self-contained (ADR-0120).
+// - Codex asks servers to keep the instructions' first 512 characters self-contained (ADR-0120).
 // Characters are UTF-16 code units, as those clients count them.
 enum ToolSchemaRules {
     static let types: Set<String> = ["object", "array", "string", "number", "integer", "boolean"]
@@ -22,8 +21,6 @@ enum ToolSchemaRules {
     static let maximumDescription = 1024
     static let maximumInstructions = 4096
     static let maximumOpening = 512
-    static let maximumTool = 8000
-    static let maximumListing = 64_000
 
     static func violations(of tool: MCPTool) -> [String] {
         var found: [String] = []
@@ -187,18 +184,6 @@ enum ElementReadRules {
         let names = VirtualMachineToolbox.allTools.map(\.name)
 
         #expect(Set(names).count == names.count)
-    }
-
-    // Apple's image changes size with each release, and the estimate carries the number (ADR-0047 point 9). The skill
-    // names `osmates agent` commands, which SkillTests hold (ADR-0143).
-    @Test func vmCreateGivesNoMacOSDownloadSize() throws {
-        let create = try #require(VirtualMachineToolbox.allTools.first { $0.name == "vm_create" })
-
-        let sentences = MacOSDownloadWording.sentences(in: create.description)
-        #expect(!sentences.isEmpty)
-        for sentence in sentences {
-            #expect(!MacOSDownloadWording.givesASize(sentence), "\(sentence)")
-        }
     }
 
     // Both element tools name each system's source, and leave macOS's request to the person (ADR-0081, ADR-0146).

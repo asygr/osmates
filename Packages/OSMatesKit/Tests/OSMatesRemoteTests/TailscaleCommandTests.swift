@@ -50,6 +50,25 @@ import Testing
         await #expect(throws: TailnetProblem.notConnected) { try await command.status() }
     }
 
+    // The Mac app's binary takes a start without a terminal for the app's own, says so and exits with 0.
+    @Test func theAppsBinaryIsAskedToBeTheCommandLine() async throws {
+        let (command, _) = try tailscale(
+            """
+            [ "$TAILSCALE_BE_CLI" = 1 ] || { echo 'The Tailscale GUI failed to start'; exit 0; }
+            echo '{"BackendState":"Running","Self":{"DNSName":"studio.tail1234.ts.net.","TailscaleIPs":["100.64.0.1"]}}'
+            """)
+        #expect(try await command.status().name == Self.site)
+    }
+
+    @Test func anAnswerThatIsNoStatusIsNotAMissingTailnet() async throws {
+        let (command, _) = try tailscale("echo 'The Tailscale GUI failed to start'")
+        await #expect(
+            throws: TailnetProblem.commandFailed("tailscale status --json printed something else than its status")
+        ) {
+            try await command.status()
+        }
+    }
+
     @Test func anyOtherFailureOfStatusKeepsItsWords() async throws {
         let (command, path) = try tailscale("echo 'panic: runtime error' >&2\nexit 2")
         await #expect(

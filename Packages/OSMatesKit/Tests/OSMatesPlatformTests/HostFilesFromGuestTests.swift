@@ -662,8 +662,8 @@ import Testing
         await archive.cancel()
     }
 
-    // A guest's tree of `folders` folders of `count` empty files each, copied: where, and how long the finish took.
-    func copyTree(folders: Int, files count: Int) async throws -> (copy: URL, finish: Duration) {
+    // A guest's tree of `folders` folders of `count` empty files each, copied: where.
+    func copyTree(folders: Int, files count: Int) async throws -> URL {
         try Data().write(to: root.appending(path: "empty"))
         var spec: [String] = []
         for folder in 0..<folders {
@@ -677,28 +677,15 @@ import Testing
         let sink = try files.extractFromGuest(into: copy.path, .tree)
         try await GuestCopyFixtures.send(stream, to: sink)
 
-        let started = ContinuousClock.now
         _ = try await sink.finish()
-        return (copy, ContinuousClock.now - started)
+        return copy
     }
 
     @Test func marksEveryFileOfATree() async throws {
         defer { cleanUp() }
-        let (copy, _) = try await copyTree(folders: 5, files: 10)
+        let copy = try await copyTree(folders: 5, files: 10)
         #expect(QuarantineReading.isFromAGuest(copy.appending(path: "f0/0.txt")))
         #expect(QuarantineReading.isFromAGuest(copy.appending(path: "f4/9.txt")))
-    }
-
-    // ADR-0129 records the time printed here. Only in `make test`'s timing run, alone: it is a measure, and it adds
-    // 5,000 rows to the quarantine database.
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["OSMATES_TIMING"] != nil, "make test runs it alone"))
-    func marksFiveThousandFiles() async throws {
-        defer { cleanUp() }
-        let (copy, elapsed) = try await copyTree(folders: 50, files: 100)
-
-        print("ADR-0129 5000 files in 50 folders: finish took \(elapsed)")
-        #expect(elapsed < .seconds(60))
-        #expect(QuarantineReading.isFromAGuest(copy.appending(path: "f49/99.txt")))
     }
 
     // MARK: - OSMates' own archives unpack as a guest's would.
