@@ -77,7 +77,9 @@ public struct TailscaleCommand: TailnetSource {
                 case certDomains = "CertDomains"
             }
         }
-        guard let status = try? JSONDecoder().decode(Status.self, from: data) else { throw .notConnected }
+        guard let status = try? JSONDecoder().decode(Status.self, from: data) else {
+            throw .commandFailed("tailscale status --json printed something else than its status")
+        }
         guard status.backendState == "Running", let peer = status.own,
             let name = peer.dnsName.flatMap(TailnetName.init)
         else { throw .notConnected }
@@ -119,7 +121,9 @@ public struct TailscaleCommand: TailnetSource {
     // Bounded in time and size; no shell, and no environment of the helper's beyond the person's home. A run that
     // printed past `outputLimit` fails, and what it printed is dropped.
     static func run(_ executable: URL, _ arguments: [String]) async throws -> Output {
-        let environment = ProcessInfo.processInfo.environment.filter { ["HOME", "USER", "TMPDIR"].contains($0.key) }
+        var environment = ProcessInfo.processInfo.environment.filter { ["HOME", "USER", "TMPDIR"].contains($0.key) }
+        // Without a terminal around it, the Mac app's binary starts as the app; Tailscale documents this for scripts.
+        environment["TAILSCALE_BE_CLI"] = "1"
         let ran = try await ChildProcess.run(
             executable, arguments, environment: environment, keeping: outputLimit + 1, within: timeout)
         let command = ToolFailure.command(executable, arguments)

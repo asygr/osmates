@@ -83,7 +83,7 @@ import X509
         for refused in [
             #"{"BackendState":"Stopped","Self":{"DNSName":"studio.tail1234.ts.net.","TailscaleIPs":["100.1.2.3"]}}"#,
             #"{"BackendState":"Running","Self":{"DNSName":"studio.local.","TailscaleIPs":["100.1.2.3"]}}"#,
-            #"{"BackendState":"Running","Self":{"DNSName":"studio.tail1234.ts.net.","TailscaleIPs":[]}}"#, "nonsense",
+            #"{"BackendState":"Running","Self":{"DNSName":"studio.tail1234.ts.net.","TailscaleIPs":[]}}"#,
         ] {
             #expect(throws: TailnetProblem.notConnected) { try TailscaleCommand.parseStatus(Data(refused.utf8)) }
         }
