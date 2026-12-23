@@ -166,6 +166,7 @@ public enum WindowsGuestTool: String, CaseIterable, Sendable {
     case sc = "sc.exe"
     case reg = "reg.exe"
     case tar = "tar.exe"
+    case ipconfig = "ipconfig.exe"
     case powerShell = "WindowsPowerShell\\v1.0\\powershell.exe"
 
     public static let windowsFolder = "C:\\Windows"

@@ -23,7 +23,8 @@ import Testing
         var timing = VirtualMachineRunner.Timing(
             guestAgentWait: .seconds(10), heartbeatInterval: heartbeatInterval, heartbeatTimeout: heartbeatTimeout,
             addressWithin: addressWithin, addressPoll: .milliseconds(10), addressRecheck: .milliseconds(20),
-            readinessRecheck: readinessRecheck, startNetworkWindow: startNetworkWindow, clock: clock
+            readinessRecheck: readinessRecheck, linkBackAfter: .milliseconds(50),
+            startNetworkWindow: startNetworkWindow, clock: clock
         )
         if let probeTimeout { timing.probeTimeout = probeTimeout }
         if let macTime {
@@ -378,6 +379,25 @@ import Testing
         try await eventually { networks(coordinator) == [.connected] }
         machine.finish(with: .stopped)
         await run.value
+    }
+
+    // Windows would renew the address it held, which the filter of the new run refuses.
+    @Test func aRestoredWindowsAsksForItsAddressFromTheStart() async throws {
+        let ipconfig = WindowsGuestTool.ipconfig.path
+        for (system, asked) in [
+            (GuestOperatingSystem.windows, ["start \(ipconfig) /release", "start \(ipconfig) /renew"]), (.linux, []),
+        ] {
+            var spec = spec
+            spec.guestSystem = system
+            spec.savedState = .snapshot(URL(filePath: "/tmp/snapshot", directoryHint: .isDirectory))
+            spec.savedNetworkPath = .direct
+            let (_, _, run, coordinator) = try await running(spec)
+            let machine = try #require(engine.machines.last)
+            try await eventually { networks(coordinator) == [.connected] }
+            #expect(machine.guest.journal.filter { $0.contains("ipconfig") } == asked)
+            machine.finish(with: .stopped)
+            await run.value
+        }
     }
 
     @Test func aRestoredGuestStillIsolatedAfterTheAddressWindowIsRecorded() async throws {
