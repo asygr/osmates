@@ -44,7 +44,7 @@ extension VirtualMachineRunner {
             signature: build?.signature ?? AppBuild.unsignedSignature, engineRevision: build?.engine, state: state,
             engine: spec?.boot.engine == .hypervisor,
             memory: spec?.memorySize ?? 0, refusal: await suspendRefusal()?.description, asksToShutDown: true,
-            shutDownRequest: shownShutDownRequest)
+            shutDownRequest: shownShutDownRequest, shutDownObstacle: shownShutDownObstacle)
     }
 
     // The quit runs once the answer went: a suspend takes as long as the machine's memory.

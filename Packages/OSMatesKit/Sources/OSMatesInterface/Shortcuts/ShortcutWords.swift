@@ -33,6 +33,10 @@ public enum ShortcutWords {
         case .shuttingDown: String(localized: "“\(name)” is shutting down.", bundle: .module)
         case .shutDown: String(localized: "“\(name)” is shut down.", bundle: .module)
         case .stillShuttingDown(let wait): stillShuttingDown(name, wait)
+        case .didNotShutDown where done.machine.shutDownObstacle == .screenLocked:
+            String(
+                localized: "“\(name)” is still on, because Windows was locked. Unlock it, then shut it down again.",
+                bundle: .module)
         case .didNotShutDown:
             String(
                 localized: "“\(name)” did not shut down and is still on. It may be asking about unsaved work.",

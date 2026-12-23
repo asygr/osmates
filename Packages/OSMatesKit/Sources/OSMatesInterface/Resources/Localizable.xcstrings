@@ -9272,6 +9272,9 @@
     "Windows takes a new scale the next time someone signs in." : {
 
     },
+    "Windows was locked. Unlock it, then choose Shut Down again." : {
+      "comment" : "A machine whose system was asked to shut down and runs on"
+    },
     "Windows+D (Desktop)" : {
 
     },
@@ -10727,6 +10730,9 @@
 
     },
     "“%@” is shutting down." : {
+
+    },
+    "“%@” is still on, because Windows was locked. Unlock it, then shut it down again." : {
 
     },
     "“%@” is still shutting down." : {

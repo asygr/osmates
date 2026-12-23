@@ -432,6 +432,12 @@
       ],
       "type": "string"
     },
+    "ShutDownObstacle": {
+      "enum": [
+        "screenLocked"
+      ],
+      "type": "string"
+    },
     "ShutDownRequest": {
       "enum": [
         "asked",
@@ -780,6 +786,9 @@
             "network"
           ],
           "type": "object"
+        },
+        "shutDownObstacle": {
+          "$ref": "#/$defs/ShutDownObstacle"
         },
         "shutDownRequest": {
           "$ref": "#/$defs/ShutDownRequest"

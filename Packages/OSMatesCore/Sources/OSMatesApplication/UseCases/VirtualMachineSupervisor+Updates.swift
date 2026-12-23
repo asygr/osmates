@@ -65,7 +65,8 @@ extension VirtualMachineSupervisor {
         return VirtualMachineStatus(
             id: machine.id, name: machine.name, state: held.worker.state, workerProcessIdentifier: held.worker.pid,
             detail: Self.foreignDetail(held.worker), display: machine.display,
-            shutDownRequest: held.worker.shutDownRequest, workerBuild: held.worker.build)
+            shutDownRequest: held.worker.shutDownRequest, shutDownObstacle: held.worker.shutDownObstacle,
+            workerBuild: held.worker.build)
     }
 
     func foreignRefusal(_ id: VirtualMachineID) -> ServiceError? {
@@ -86,14 +87,15 @@ extension VirtualMachineSupervisor {
 
     // What became of a person's Shut Down, here or in a worker of another build; nil once the machine is off.
     public func shutDownStatus(of id: VirtualMachineID) -> (
-        name: String, state: VirtualMachineState, request: ShutDownRequest?, pauseReason: PauseReason?
+        name: String, state: VirtualMachineState, request: ShutDownRequest?, obstacle: ShutDownObstacle?,
+        pauseReason: PauseReason?
     )? {
         reapExitedWorkers()
         if let status = records[id]?.status, !status.state.isFinal {
-            return (status.name, status.state, status.shutDownRequest, status.pauseReason)
+            return (status.name, status.state, status.shutDownRequest, status.shutDownObstacle, status.pauseReason)
         }
         guard let worker = foreign[id]?.worker, !worker.state.isFinal else { return nil }
-        return (worker.name, worker.state, worker.shutDownRequest, nil)
+        return (worker.name, worker.state, worker.shutDownRequest, worker.shutDownObstacle, nil)
     }
 
     // An osmatesd of the installed build lists only machines in workers of another build (ADR-0093 point 6).

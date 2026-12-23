@@ -102,6 +102,7 @@ public struct LibraryEntry: Identifiable, Hashable, Sendable {
     // What a shutdown waits for while Windows works on it (ADR-0060), and a person's Shut Down of a machine that runs on.
     public var shutdownWait: ShutdownWait? = nil
     public var shutDownRequest: ShutDownRequest? = nil
+    public var shutDownObstacle: ShutDownObstacle? = nil
     // Why a failed machine's start failed, or a suspended one's memory did not load (ADR-0104), and the worker's check
     // of a running guest's network (ADR-0078).
     public var failure: Explanation? = nil
@@ -336,7 +337,7 @@ public struct LibraryEntry: Identifiable, Hashable, Sendable {
             volumeID: machine.volumeID,
             bundle: machine.bundle.map { URL(filePath: $0, directoryHint: .isDirectory) }, ssh: machine.ssh,
             shutdownWait: status.shutdownWait, shutDownRequest: status.shutDownRequest,
-            failure: status.lastFailure,
+            shutDownObstacle: status.shutDownObstacle, failure: status.lastFailure,
             control: status.control, workerCanSuspend: status.canSuspend)
     }
 

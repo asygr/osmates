@@ -193,6 +193,9 @@ enum BootstrapMessages {
         if let request = worker.shutDownRequest {
             dictionary[Key.shutDownRequest] = request.rawValue
         }
+        if let obstacle = worker.shutDownObstacle {
+            dictionary[Key.shutDownObstacle] = obstacle.rawValue
+        }
         return dictionary
     }
 
@@ -210,7 +213,8 @@ enum BootstrapMessages {
             state: VirtualMachineState(rawValue: state) ?? .running, engine: message[Key.engine] ?? false,
             memory: message[Key.memory] ?? 0, refusal: message[Key.refusal],
             asksToShutDown: message[Key.asksToShutDown] ?? false,
-            shutDownRequest: (message[Key.shutDownRequest] as String?).flatMap(ShutDownRequest.init))
+            shutDownRequest: (message[Key.shutDownRequest] as String?).flatMap(ShutDownRequest.init),
+            shutDownObstacle: (message[Key.shutDownObstacle] as String?).flatMap(ShutDownObstacle.init))
     }
 
     static func end(_ way: QuitWay, build: String) -> XPCDictionary {

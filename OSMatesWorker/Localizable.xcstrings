@@ -356,6 +356,9 @@
     "Window" : {
 
     },
+    "Windows was locked when it was asked to shut down. Unlock it, then choose Shut Down from the Machine menu again. Quitting finishes once it is off. Cancel stops the wait.\n\nForce Stop: %@" : {
+
+    },
     "Zoom" : {
 
     },

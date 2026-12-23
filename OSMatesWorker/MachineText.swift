@@ -32,8 +32,14 @@ enum MachineText {
             ? String(localized: "“\(machine)” did not shut down") : String(localized: "“\(machine)” is still on")
     }
 
-    static func stillOnText(_ warning: StopPolicy.ForceStopWarning) -> String {
-        String(
+    static func stillOnText(_ warning: StopPolicy.ForceStopWarning, because obstacle: ShutDownObstacle?) -> String {
+        if obstacle == .screenLocked {
+            return String(
+                localized:
+                    "Windows was locked when it was asked to shut down. Unlock it, then choose Shut Down from the Machine menu again. Quitting finishes once it is off. Cancel stops the wait.\n\nForce Stop: \(ConfirmationWords.forceStopMessage(warning))"
+            )
+        }
+        return String(
             localized:
                 "It was asked to shut down, and may be asking about unsaved work. Quitting finishes once it is off. Cancel stops the wait, and it may still shut down.\n\nForce Stop: \(ConfirmationWords.forceStopMessage(warning))"
         )

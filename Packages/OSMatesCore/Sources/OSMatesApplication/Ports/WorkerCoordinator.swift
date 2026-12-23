@@ -56,6 +56,7 @@ public struct WorkerReport: Codable, Hashable, Sendable {
     public var pauseReason: PauseReason?
     public var shutdownWait: ShutdownWait?
     public var shutDownRequest: ShutDownRequest?
+    public var shutDownObstacle: ShutDownObstacle?
     // Why a failed start failed, which osmatesd words with what only it knows (ADR-0104).
     public var startFailure: StartFailure?
     public var worker: Int32
@@ -71,7 +72,7 @@ public struct WorkerReport: Codable, Hashable, Sendable {
     public init(
         _ state: VirtualMachineState, detail: String? = nil, pauseReason: PauseReason? = nil,
         shutdownWait: ShutdownWait? = nil, shutDownRequest: ShutDownRequest? = nil,
-        startFailure: StartFailure? = nil, worker: Int32,
+        shutDownObstacle: ShutDownObstacle? = nil, startFailure: StartFailure? = nil, worker: Int32,
         endsWorker: Bool = false, restoreFailure: String? = nil, suspension: Suspension? = nil,
         frameworkSound: FrameworkSound? = nil
     ) {
@@ -80,6 +81,7 @@ public struct WorkerReport: Codable, Hashable, Sendable {
         self.pauseReason = pauseReason
         self.shutdownWait = shutdownWait
         self.shutDownRequest = shutDownRequest
+        self.shutDownObstacle = shutDownObstacle
         self.startFailure = startFailure
         self.worker = worker
         self.endsWorker = endsWorker

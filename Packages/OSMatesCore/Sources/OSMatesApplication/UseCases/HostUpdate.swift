@@ -322,7 +322,8 @@ public actor HostUpdate: UpdateHost {
             }
             let isOn = status.state == .running || status.state == .paused
             if status.request == .unanswered || (wasAsked && isOn && status.request == nil) {
-                throw ServiceError.controlFailed(VirtualMachineRunner.shutDownUnanswered)
+                throw ServiceError.controlFailed(
+                    VirtualMachineRunner.shutDownUnanswered(because: status.obstacle))
             }
             wasAsked = wasAsked || status.request == .asked
             try await Task.sleep(for: timing.poll)

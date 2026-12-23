@@ -1063,7 +1063,7 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         let report = report ?? model.report
         let alert = QuitQuestionAlert(
             waitingFor: model.name, StopPolicy.forceStopWarning(report),
-            didNotShutDown: QuitPolicy.asksAboutTheWait(report))
+            didNotShutDown: QuitPolicy.asksAboutTheWait(report), because: report.shutDownObstacle)
         question = alert
         logger.notice("The quit waits: the machine is still on")
         alert.begin(on: window) { [weak self] answer, _ in self?.answeredTheWait(answer) }

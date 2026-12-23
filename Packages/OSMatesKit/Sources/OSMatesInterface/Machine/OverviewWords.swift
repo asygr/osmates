@@ -8,9 +8,19 @@ public enum OverviewWords {
         String(localized: "“\(name)” did not shut down", bundle: .module)
     }
 
-    static var didNotShutDownDetail: String {
+    static func didNotShutDownDetail(_ obstacle: ShutDownObstacle?) -> String {
+        switch obstacle {
+        case .screenLocked: screenWasLocked
+        case nil:
+            String(
+                localized: "It is still on. It may be asking about unsaved work in its window.", bundle: .module,
+                comment: "A machine whose system was asked to shut down and runs on")
+        }
+    }
+
+    static var screenWasLocked: String {
         String(
-            localized: "It is still on. It may be asking about unsaved work in its window.", bundle: .module,
+            localized: "Windows was locked. Unlock it, then choose Shut Down again.", bundle: .module,
             comment: "A machine whose system was asked to shut down and runs on")
     }
 

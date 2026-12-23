@@ -98,7 +98,7 @@
         "bootstrap": "foreignWorker", "build": "cccc3333", "machine": "A1B2C3D4-0000-4000-8000-000000000002",
         "name": "windows", "pid": 900, "version": "0.1.0", "engineRevision": "e1", "state": "running",
         "engine": true, "memory": 8589934592, "refusal": "it is still starting", "asksToShutDown": true,
-        "shutDownRequest": "unanswered"
+        "shutDownRequest": "unanswered", "shutDownObstacle": "screenLocked"
       }
     },
     "remoteHandoff": {

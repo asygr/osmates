@@ -680,6 +680,9 @@ public actor VirtualMachineSupervisor {
         if record.status.state != .running, record.status.state != .paused {
             record.status.shutDownRequest = nil
         }
+        if record.status.shutDownRequest != .unanswered {
+            record.status.shutDownObstacle = nil
+        }
         if record.status.state == .stopping {
             record.stopRequested = true
         } else if record.status.shutDownRequest != .asked {
@@ -1233,6 +1236,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         if try await endForeign(id, .shutDown) {
             // Until the worker's next announcement.
             foreign[id]?.worker.shutDownRequest = .asked
+            foreign[id]?.worker.shutDownObstacle = nil
             return nil
         }
         if await endStartWait(of: id, because: .cancelled) {

@@ -70,7 +70,9 @@ import Testing
             .sshEndpoint(machine: "dev", user: "other", renewHostKey: true),
             .requestShutDown(id), .stop(id, force: true, workspace: .discard, discardingMemory: false),
             .stop(id, force: false, workspace: .take, discardingMemory: true),
-            .report(WorkerReport(.running, shutDownRequest: .unanswered, worker: 42), machine: id),
+            .report(
+                WorkerReport(.running, shutDownRequest: .unanswered, shutDownObstacle: .screenLocked, worker: 42),
+                machine: id),
             .report(
                 WorkerReport(.stopping, detail: "updates", shutdownWait: shutdownWait, worker: 42, endsWorker: true),
                 machine: id),

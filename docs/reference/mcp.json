@@ -3126,6 +3126,12 @@
             ],
             "type": "string"
           },
+          "ShutDownObstacle": {
+            "enum": [
+              "screenLocked"
+            ],
+            "type": "string"
+          },
           "ShutDownRequest": {
             "enum": [
               "asked",
@@ -3798,6 +3804,9 @@
               },
               "pauseReason": {
                 "$ref": "#/$defs/PauseReason"
+              },
+              "shutDownObstacle": {
+                "$ref": "#/$defs/ShutDownObstacle"
               },
               "shutDownRequest": {
                 "$ref": "#/$defs/ShutDownRequest"
@@ -4707,6 +4716,9 @@
                 ],
                 "type": "object"
               },
+              "shutDownObstacle": {
+                "$ref": "#/$defs/ShutDownObstacle"
+              },
               "shutDownRequest": {
                 "$ref": "#/$defs/ShutDownRequest"
               },
@@ -4775,6 +4787,9 @@
               },
               "pauseReason": {
                 "$ref": "#/$defs/PauseReason"
+              },
+              "shutDownObstacle": {
+                "$ref": "#/$defs/ShutDownObstacle"
               },
               "shutDownRequest": {
                 "$ref": "#/$defs/ShutDownRequest"
@@ -20327,6 +20342,12 @@
             ],
             "type": "string"
           },
+          "ShutDownObstacle": {
+            "enum": [
+              "screenLocked"
+            ],
+            "type": "string"
+          },
           "ShutDownRequest": {
             "enum": [
               "asked",
@@ -20965,6 +20986,9 @@
               },
               "pauseReason": {
                 "$ref": "#/$defs/PauseReason"
+              },
+              "shutDownObstacle": {
+                "$ref": "#/$defs/ShutDownObstacle"
               },
               "shutDownRequest": {
                 "$ref": "#/$defs/ShutDownRequest"
@@ -24250,6 +24274,12 @@
             ],
             "type": "object"
           },
+          "ShutDownObstacle": {
+            "enum": [
+              "screenLocked"
+            ],
+            "type": "string"
+          },
           "ShutDownRequest": {
             "enum": [
               "asked",
@@ -24468,6 +24498,9 @@
               },
               "pauseReason": {
                 "$ref": "#/$defs/PauseReason"
+              },
+              "shutDownObstacle": {
+                "$ref": "#/$defs/ShutDownObstacle"
               },
               "shutDownRequest": {
                 "$ref": "#/$defs/ShutDownRequest"
@@ -27838,6 +27871,12 @@
             ],
             "type": "string"
           },
+          "ShutDownObstacle": {
+            "enum": [
+              "screenLocked"
+            ],
+            "type": "string"
+          },
           "ShutDownRequest": {
             "enum": [
               "asked",
@@ -28270,6 +28309,9 @@
               },
               "pauseReason": {
                 "$ref": "#/$defs/PauseReason"
+              },
+              "shutDownObstacle": {
+                "$ref": "#/$defs/ShutDownObstacle"
               },
               "shutDownRequest": {
                 "$ref": "#/$defs/ShutDownRequest"
@@ -31717,6 +31759,12 @@
             ],
             "type": "string"
           },
+          "ShutDownObstacle": {
+            "enum": [
+              "screenLocked"
+            ],
+            "type": "string"
+          },
           "ShutDownRequest": {
             "enum": [
               "asked",
@@ -32063,6 +32111,9 @@
                   "network"
                 ],
                 "type": "object"
+              },
+              "shutDownObstacle": {
+                "$ref": "#/$defs/ShutDownObstacle"
               },
               "shutDownRequest": {
                 "$ref": "#/$defs/ShutDownRequest"
@@ -32458,6 +32509,12 @@
             ],
             "type": "string"
           },
+          "ShutDownObstacle": {
+            "enum": [
+              "screenLocked"
+            ],
+            "type": "string"
+          },
           "ShutDownRequest": {
             "enum": [
               "asked",
@@ -32627,6 +32684,9 @@
               },
               "pauseReason": {
                 "$ref": "#/$defs/PauseReason"
+              },
+              "shutDownObstacle": {
+                "$ref": "#/$defs/ShutDownObstacle"
               },
               "shutDownRequest": {
                 "$ref": "#/$defs/ShutDownRequest"

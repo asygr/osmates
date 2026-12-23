@@ -219,7 +219,7 @@ struct MachineNotices: View {
         if entry.condition.isShutDownUnanswered {
             Notice(
                 warning: Self.warning, title: OverviewWords.didNotShutDown(entry.name),
-                text: OverviewWords.didNotShutDownDetail, identifier: "overview.didNotShutDown"
+                text: OverviewWords.didNotShutDownDetail(entry.shutDownObstacle), identifier: "overview.didNotShutDown"
             ) {
                 ForEach([MachineAction.showWindow, .forceStop].filter(facts.actions.allows), id: \.self) { action in
                     MachineActionButton(

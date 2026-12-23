@@ -75,6 +75,7 @@ public enum UpdateBootstrap {
         public static let state = "state"
         public static let asksToShutDown = "asksToShutDown"
         public static let shutDownRequest = "shutDownRequest"
+        public static let shutDownObstacle = "shutDownObstacle"
         public static let refusal = "refusal"
         public static let build = "build"
         public static let step = "step"

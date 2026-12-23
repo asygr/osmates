@@ -316,8 +316,14 @@ private struct DidNotShutDownRow: View {
         let words = ConfirmationWords.forceStop(
             machine: model.name, warning: StopPolicy.forceStopWarning(model.info?.status.shutdownWait))
         HStack(alignment: .firstTextBaseline) {
-            Text(verbatim: OverviewWords.didNotShutDown(model.name))
-                .accessibilityIdentifier("settings.didNotShutDown")
+            VStack(alignment: .leading) {
+                Text(verbatim: OverviewWords.didNotShutDown(model.name))
+                    .accessibilityIdentifier("settings.didNotShutDown")
+                if model.info?.status.shutDownObstacle == .screenLocked {
+                    Text(verbatim: OverviewWords.screenWasLocked)
+                        .foregroundStyle(.secondary)
+                }
+            }
             Spacer()
             if model.condition?.hasDisplay == true {
                 Button(MachineAction.showWindow.title) { Task { await model.showWindow() } }

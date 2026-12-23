@@ -1,5 +1,6 @@
 import AppKit
 import OSMatesApplication
+import OSMatesDomain
 import OSMatesInterface
 import OSMatesPresentation
 
@@ -46,9 +47,12 @@ final class QuitQuestionAlert {
     }
 
     // The guest was asked to shut down and the machine is still on. Return waits on, which loses nothing.
-    init(waitingFor machine: String, _ warning: StopPolicy.ForceStopWarning, didNotShutDown: Bool) {
+    init(
+        waitingFor machine: String, _ warning: StopPolicy.ForceStopWarning, didNotShutDown: Bool,
+        because obstacle: ShutDownObstacle?
+    ) {
         alert.messageText = MachineText.stillOnTitle(machine: machine, didNotShutDown: didNotShutDown)
-        alert.informativeText = MachineText.stillOnText(warning)
+        alert.informativeText = MachineText.stillOnText(warning, because: obstacle)
         alert.addButton(withTitle: String(localized: "Keep Waiting"))
         answers = [.keepWaiting, .end(.forceStop), .cancel]
         addDestructive(MachineAction.forceStop.title)

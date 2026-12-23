@@ -134,7 +134,7 @@ import XPC
         machine: VirtualMachineID(UUID(uuidString: "A1B2C3D4-0000-4000-8000-000000000002") ?? UUID()),
         name: "windows", pid: 900, version: "0.1.0", signature: "cccc3333", engineRevision: "e1", state: .running,
         engine: true, memory: 8 << 30, refusal: "it is still starting", asksToShutDown: true,
-        shutDownRequest: .unanswered)
+        shutDownRequest: .unanswered, shutDownObstacle: .screenLocked)
 
     func expect(
         _ message: XPCDictionary, is name: String, _ part: String, sourceLocation: SourceLocation = #_sourceLocation

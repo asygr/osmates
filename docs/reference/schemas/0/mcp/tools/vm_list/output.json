@@ -1522,6 +1522,12 @@
       ],
       "type": "object"
     },
+    "ShutDownObstacle": {
+      "enum": [
+        "screenLocked"
+      ],
+      "type": "string"
+    },
     "ShutDownRequest": {
       "enum": [
         "asked",
@@ -1740,6 +1746,9 @@
         },
         "pauseReason": {
           "$ref": "#/$defs/PauseReason"
+        },
+        "shutDownObstacle": {
+          "$ref": "#/$defs/ShutDownObstacle"
         },
         "shutDownRequest": {
           "$ref": "#/$defs/ShutDownRequest"

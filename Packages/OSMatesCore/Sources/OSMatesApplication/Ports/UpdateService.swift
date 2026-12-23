@@ -47,11 +47,13 @@ public struct ForeignWorker: Codable, Hashable, Sendable {
     // knows neither (ADR-0271).
     public var asksToShutDown: Bool
     public var shutDownRequest: ShutDownRequest?
+    public var shutDownObstacle: ShutDownObstacle?
 
     public init(
         machine: VirtualMachineID, name: String, pid: Int32, version: String, signature: String,
         engineRevision: String?, state: VirtualMachineState, engine: Bool, memory: UInt64, refusal: String?,
-        asksToShutDown: Bool = false, shutDownRequest: ShutDownRequest? = nil
+        asksToShutDown: Bool = false, shutDownRequest: ShutDownRequest? = nil,
+        shutDownObstacle: ShutDownObstacle? = nil
     ) {
         self.machine = machine
         self.name = name
@@ -65,6 +67,7 @@ public struct ForeignWorker: Codable, Hashable, Sendable {
         self.refusal = refusal
         self.asksToShutDown = asksToShutDown
         self.shutDownRequest = shutDownRequest
+        self.shutDownObstacle = shutDownObstacle
     }
 
     // "0.1.0 (cccc3333)"
