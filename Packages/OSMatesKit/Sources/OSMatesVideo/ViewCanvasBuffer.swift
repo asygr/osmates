@@ -80,20 +80,8 @@ public final class ViewCanvasBuffer: ViewCanvas, @unchecked Sendable {
             CVPixelBufferCreate(nil, size.width, size.height, type, attributes as CFDictionary, &made)
                 == kCVReturnSuccess, let made
         else { return nil }
-        // BT.709 for the guest's 4:2:0, sRGB for its BGRA, as the transfer to the encoder reads them.
-        CVBufferSetAttachment(
-            made, kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_709_2, .shouldPropagate)
-        switch format {
-        case .yuv420v:
-            CVBufferSetAttachment(
-                made, kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_ITU_R_709_2, .shouldPropagate)
-            CVBufferSetAttachment(
-                made, kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_709_2, .shouldPropagate)
-        case .bgra:
-            CVBufferSetAttachment(
-                made, kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_sRGB, .shouldPropagate)
-            CVBufferSetAttachment(made, kCVImageBufferCGColorSpaceKey, sRGB, .shouldPropagate)
-        }
+        ViewColor.tag(made)
+        if format == .bgra { CVBufferSetAttachment(made, kCVImageBufferCGColorSpaceKey, sRGB, .shouldPropagate) }
         return made
     }
 

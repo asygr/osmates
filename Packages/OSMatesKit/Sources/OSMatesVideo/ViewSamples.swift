@@ -49,15 +49,14 @@ enum ViewSamples {
     }
 
     private static func description(of format: ViewStreamFormat) -> CMVideoFormatDescription? {
-        let extensions =
-            [
-                kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms: ["avcC": format.parameterSets]
-            ] as CFDictionary
+        var extensions = ViewColor.formatExtensions
+        extensions[kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms] = ["avcC": format.parameterSets]
         var description: CMVideoFormatDescription?
         guard
             CMVideoFormatDescriptionCreate(
                 allocator: kCFAllocatorDefault, codecType: kCMVideoCodecType_H264, width: Int32(format.size.width),
-                height: Int32(format.size.height), extensions: extensions, formatDescriptionOut: &description)
+                height: Int32(format.size.height), extensions: extensions as CFDictionary,
+                formatDescriptionOut: &description)
                 == noErr,
             let description
         else { return nil }

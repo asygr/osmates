@@ -88,6 +88,10 @@ import Testing
         let format = ViewStreamFormat(
             size: ViewPixels(width: 1280, height: 800), parameterSets: Data([1, 0x64, 0, 0x1F, 0xFF]))
         #expect(decoded(.stream(format), "[m.width, m.height, OSM.codec(m.avcC)]") == #"[1280,800,"avc1.64001f"]"#)
+        #expect(
+            decoded(.stream(format), "Object.assign(OSM.decoder(m.avcC), { description: m.avcC.length })")
+                == #"{"codec":"avc1.64001f","description":5,"colorSpace":{"primaries":"bt709","#
+                + #""transfer":"iec61966-2-1","matrix":"bt709","fullRange":false},"optimizeForLatency":true}"#)
         #expect(decoded(.mark(milliseconds: 1250), "m.milliseconds") == "1250")
         #expect(decoded(.inputDone(through: 12), "m.through") == "12")
         #expect(
