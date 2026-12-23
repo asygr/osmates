@@ -45,6 +45,7 @@ public final class DeviceDialer: Sendable {
         case .plain(let host):
             seen.withLock { $0 = host }
         }
+        let handshake = HandshakeFailure()
         let connecting = bootstrap.channelInitializer { channel in
             let upgrader = NIOWebSocketClientUpgrader(
                 maxFrameSize: DeviceProtocol.maximumLine, automaticErrorHandling: true
@@ -52,13 +53,16 @@ public final class DeviceDialer: Sendable {
                 do {
                     // The host's opening is the view's one text frame.
                     let framing: DeviceFraming = dial.route.route == .view ? .binary(textFirst: 1) : .text
-                    upgraded.succeed(try DeviceSocket.install(on: channel, masks: true, framing: framing))
+                    upgraded.succeed(
+                        try DeviceSocket.install(
+                            on: channel, masks: true, backlog: DeviceProtocol.maximumLine, framing: framing))
                 } catch {
                     upgraded.fail(error)
                 }
                 return channel.eventLoop.makeSucceededVoidFuture()
             }
             return channel.eventLoop.makeCompletedFuture {
+                try channel.pipeline.syncOperations.addHandler(handshake)
                 // The view's opening can come in the read that brings the 101.
                 try channel.pipeline.syncOperations.addHTTPClientHandlers(
                     leftOverBytesStrategy: .forwardBytes,
@@ -69,7 +73,10 @@ public final class DeviceDialer: Sendable {
         do {
             channel = try await connecting.connect(endpoint: Self.endpoint(address)).get()
         } catch {
-            throw Self.failure(error, pinned: dial.pin != nil)
+            if let pin = dial.pin, let key = seen.withLock({ $0 }), DeviceFingerprint(spki: key) != pin {
+                throw DeviceDialFailure.keyChanged
+            }
+            throw Self.failure(handshake.error ?? error)
         }
         channel.closeFuture.whenComplete { _ in
             upgraded.fail(DeviceDialFailure.unreachable("the connection closed before its WebSocket opened"))
@@ -99,7 +106,7 @@ public final class DeviceDialer: Sendable {
         case .host(let host, let port):
             .hostPort(host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: port) ?? .any)
         case .service(let name):
-            .service(name: name, type: DeviceProtocol.serviceType, domain: "local.", interface: nil)
+            .service(name: name, type: NetworkListener.serviceType, domain: "local.", interface: nil)
         }
     }
 
@@ -110,15 +117,30 @@ public final class DeviceDialer: Sendable {
         }
     }
 
-    static func failure(_ error: any Error, pinned: Bool) -> DeviceDialFailure {
-        if let error = error as? NWError {
-            switch error {
-            case .tls where pinned: return .keyChanged
-            case .posix(let code): return .unreachable(String(cString: strerror(code.rawValue)))
-            default: return .unreachable(error.debugDescription)
-            }
+    static func failure(_ error: any Error) -> DeviceDialFailure {
+        switch error as? NWError {
+        case .posix(let code)?: .unreachable(String(cString: strerror(code.rawValue)))
+        case let error?: .unreachable(error.debugDescription)
+        case nil: .unreachable(String(describing: error))
         }
-        return .unreachable(String(describing: error))
+    }
+}
+
+// Network.framework waits for a better path after a failed handshake, which no path changes: the dial ends at once.
+private final class HandshakeFailure: ChannelInboundHandler, Sendable {
+    typealias InboundIn = Never
+
+    private let failed = Mutex<NWError?>(nil)
+
+    var error: NWError? { failed.withLock { $0 } }
+
+    func userInboundEventTriggered(context: ChannelHandlerContext, event: Any) {
+        if let waiting = event as? NIOTSNetworkEvents.WaitingForConnectivity, case .tls = waiting.transientError {
+            failed.withLock { $0 = waiting.transientError }
+            context.close(promise: nil)
+        } else {
+            context.fireUserInboundEventTriggered(event)
+        }
     }
 }
 

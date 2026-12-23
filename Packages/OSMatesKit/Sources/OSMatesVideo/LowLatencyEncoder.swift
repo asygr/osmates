@@ -129,11 +129,8 @@ public final class LowLatencyEncoder: @unchecked Sendable {
             kVTCompressionPropertyKey_AverageBitRate: Int(bitRate),
             kVTCompressionPropertyKey_ExpectedFrameRate: framesPerSecond,
             kVTCompressionPropertyKey_MaxKeyFrameInterval: Int32.max,
-            kVTCompressionPropertyKey_ColorPrimaries: kCVImageBufferColorPrimaries_ITU_R_709_2,
-            kVTCompressionPropertyKey_TransferFunction: kCVImageBufferTransferFunction_ITU_R_709_2,
-            kVTCompressionPropertyKey_YCbCrMatrix: kCVImageBufferYCbCrMatrix_ITU_R_709_2,
         ]
-        for (key, value) in properties {
+        for (key, value) in properties.merging(ViewColor.encoderProperties, uniquingKeysWith: { $1 }) {
             VTSessionSetProperty(made, key: key, value: value as CFTypeRef)
         }
         VTCompressionSessionPrepareToEncodeFrames(made)
@@ -170,6 +167,8 @@ public final class LowLatencyEncoder: @unchecked Sendable {
         guard made == kCVReturnSuccess, let buffer else {
             throw made == kCVReturnWouldExceedAllocationThreshold ? .poolFull : .refused(made)
         }
+        // The transfer converts to what the buffer says it holds.
+        ViewColor.tag(buffer)
         let copied = VTPixelTransferSessionTransferImage(transfer, from: canvas, to: buffer)
         guard copied == noErr else { throw .refused(copied) }
         let timescale: CMTimeScale = 1000

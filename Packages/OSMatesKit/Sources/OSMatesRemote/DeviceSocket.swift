@@ -4,40 +4,6 @@ import NIOWebSocket
 import OSMatesDomain
 import Synchronization
 
-// The text frames of a device connection, either end: what the routes read and write, without NIO (ADR-0151).
-public protocol DeviceChannel: Sendable {
-    // Ends when the connection closes.
-    var frames: AsyncStream<Data> { get }
-    func send(_ frame: Data) async
-    // Nil closes it as done (1000); a refusal closes it with why. The other end's close is waited for `waiting`.
-    func close(_ refusal: DeviceRefusal?, waiting: Duration) async
-    // Closes it now as going away (1001): the other end keeps what the connection carried, as for a cut.
-    func leave() async
-    // Once `frames` ended: the other end closed it as done, rather than the connection being cut or refused.
-    var endedNormally: Bool { get }
-    // A view's message, as one binary frame, which goes without waiting for the frames before it (ADR-0174).
-    func send(binary frame: Data) async
-    // Returns once what waits to be written is under the connection's high water mark.
-    func waitUntilWritable() async
-    // A text frame, after which the close an unpairing makes sends `last` first, as a view's opening and its
-    // `ended(notAllowed)` (ADR-0174).
-    func send(_ frame: Data, thenOnUnpairing last: Data) async
-}
-
-extension DeviceChannel {
-    public func close(_ refusal: DeviceRefusal?) async {
-        await close(refusal, waiting: .seconds(5))
-    }
-}
-
-// RFC 6455 close codes, and 4000 for a refusal of the device protocol's.
-enum DeviceClose {
-    static let normal: UInt16 = 1000
-    static let goingAway: UInt16 = 1001
-    static let protocolError: UInt16 = 1002
-    static let refused: UInt16 = 4000
-}
-
 // Bytes of frames the reader has not taken: past the limit the connection reads no more until it catches up.
 final class Backlog: Sendable {
     private let limit: Int
@@ -122,7 +88,7 @@ final class DeviceSocket: DeviceChannel, Sendable {
         })
     }
 
-    var endedNormally: Bool { state.withLock { $0.closeCode == DeviceClose.normal } }
+    var endedNormally: Bool { state.withLock { $0.closeCode == DeviceClose.normal.code } }
 
     func send(_ frame: Data) async {
         guard !state.withLock({ $0.sentClose }) else { return }
@@ -199,11 +165,8 @@ final class DeviceSocket: DeviceChannel, Sendable {
         }
     }
 
-    func close(_ refusal: DeviceRefusal?, waiting: Duration) async {
-        guard
-            let answering = await sendClose(
-                refusal == nil ? DeviceClose.normal : DeviceClose.refused, reason: refusal?.message)
-        else { return }
+    func close(_ close: DeviceClose, waiting: Duration) async {
+        guard let answering = await sendClose(close) else { return }
         // Answers the other end's close; otherwise its close answers this one after its last answers.
         let channel = channel
         guard !answering else {
@@ -215,20 +178,20 @@ final class DeviceSocket: DeviceChannel, Sendable {
 
     // Goes at once, even after a close sent as done.
     func leave() async {
-        _ = await sendClose(DeviceClose.goingAway, reason: nil)
+        _ = await sendClose(.goingAway)
         try? await channel.close()
     }
 
     // Nil when a close went before; else whether the other end's came first.
-    private func sendClose(_ code: UInt16, reason: String?) async -> Bool? {
+    private func sendClose(_ close: DeviceClose) async -> Bool? {
         let (first, answering) = state.withLock { state in
             defer { state.sentClose = true }
             return (!state.sentClose, state.closeCode != nil)
         }
         guard first else { return nil }
         var buffer = channel.allocator.buffer(capacity: 125)
-        buffer.write(webSocketErrorCode: WebSocketErrorCode(codeNumber: Int(code)))
-        if let reason {
+        buffer.write(webSocketErrorCode: WebSocketErrorCode(codeNumber: Int(close.code)))
+        if let reason = close.reason {
             buffer.writeString(String(reason.utf8.prefix(120)) ?? "")
         }
         let frame = WebSocketFrame(fin: true, opcode: .connectionClose, maskKey: masks ? .random() : nil, data: buffer)
@@ -267,7 +230,7 @@ final class DeviceSocket: DeviceChannel, Sendable {
             var data = frame.unmaskedData
             let code = data.readInteger(as: UInt16.self)
             let answered = state.withLock { state in
-                state.closeCode = code ?? DeviceClose.normal
+                state.closeCode = code ?? DeviceClose.normal.code
                 return state.sentClose
             }
             continuation.finish()
@@ -334,49 +297,10 @@ final class DeviceSocketHandler: ChannelInboundHandler {
     }
 }
 
-// RFC 6455 5.1 to 5.3, before fragments are joined and drop these bits; a breach closes with 1002.
-final class WebSocketFrameCheck: ChannelInboundHandler, RemovableChannelHandler {
-    typealias InboundIn = WebSocketFrame
-    typealias InboundOut = WebSocketFrame
-    typealias OutboundOut = WebSocketFrame
-
-    // The server reads a client's frames, which are masked.
-    private let readsMasked: Bool
-    private var failed = false
-
-    init(readsMasked: Bool) {
-        self.readsMasked = readsMasked
-    }
-
-    static let opcodes: [WebSocketOpcode] = [.continuation, .text, .binary, .connectionClose, .ping, .pong]
-
-    static func allows(_ frame: WebSocketFrame, masked: Bool) -> Bool {
-        (frame.maskKey != nil) == masked && !frame.rsv1 && !frame.rsv2 && !frame.rsv3
-            && opcodes.contains(frame.opcode)
-    }
-
-    func channelRead(context: ChannelHandlerContext, data: NIOAny) {
-        guard !failed else { return }
-        let frame = unwrapInboundIn(data)
-        guard Self.allows(frame, masked: readsMasked) else {
-            failed = true
-            var buffer = context.channel.allocator.buffer(capacity: 2)
-            buffer.write(webSocketErrorCode: WebSocketErrorCode(codeNumber: Int(DeviceClose.protocolError)))
-            let close = WebSocketFrame(
-                fin: true, opcode: .connectionClose, maskKey: readsMasked ? nil : .random(), data: buffer)
-            let channel = context.channel
-            context.writeAndFlush(wrapOutboundOut(close)).whenComplete { _ in channel.close(promise: nil) }
-            return
-        }
-        context.fireChannelRead(data)
-    }
-}
-
 extension DeviceSocket {
     // A message is at most `limit` bytes however it was fragmented, and reading waits past as many unread.
     static func install(
-        on channel: any Channel, masks: Bool, backlog limit: Int = DeviceProtocol.maximumLine,
-        framing: DeviceFraming = .text
+        on channel: any Channel, masks: Bool, backlog limit: Int, framing: DeviceFraming = .text
     ) throws -> DeviceSocket {
         let socket = DeviceSocket(channel: channel, masks: masks, limit: limit, framing: framing)
         if case .binary = framing {

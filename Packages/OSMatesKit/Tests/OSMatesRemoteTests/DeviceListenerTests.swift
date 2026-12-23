@@ -45,7 +45,7 @@ import Testing
             port: 0, security: .plain(peer: { _ in clientSPKI }), host: side, advertises: false,
             state: RemoteHelperState(
                 sequence: 1, settings: RemoteSettings(network: true), paired: paired, pairingUntil: pairingUntil),
-            admits: { _ in true })
+            admits: { _, _ in true })
     }
 
     func dial(_ listener: DeviceListener, _ route: RemoteDialRoute) async throws -> (StreamReader, DeviceConnection) {
@@ -92,9 +92,30 @@ import Testing
         }
         #expect(name == "Studio")
 
-        await eventsConnection.channel.close(nil)
-        await mcpConnection.channel.close(nil)
-        await pairConnection.channel.close(nil)
+        await eventsConnection.channel.close(.normal)
+        await mcpConnection.channel.close(.normal)
+        await pairConnection.channel.close(.normal)
+        await listener.close()
+    }
+
+    // The opening says the whole refusal; the close has its first 120 bytes of words.
+    @Test func aRefusalClosesWith4000AndItsWords() async throws {
+        let listener = try await listen(paired: [])
+        for (path, words) in [
+            ("/v1/events", "this Mac isn't paired with it"), ("/v1/pair", "no pairing window is open on this Mac"),
+        ] {
+            let socket = try await WebSocketProbe(port: listener.port)
+            try await socket.send(
+                Data(
+                    ("GET \(path) HTTP/1.1\r\nHost: studio\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n"
+                        + "\(DeviceProtocol.versionField): \(DeviceProtocol.version)\r\n"
+                        + "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n").utf8))
+            #expect(try await socket.head().hasPrefix("HTTP/1.1 101"))
+            #expect(try await socket.frame().opcode == 1)
+            let close = try await socket.frame()
+            #expect(close.opcode == 8 && Array(close.payload.prefix(2)) == [0x0F, 0xA0])
+            #expect(String(decoding: close.payload.dropFirst(2), as: UTF8.self).hasPrefix(words))
+        }
         await listener.close()
     }
 
@@ -118,7 +139,7 @@ import Testing
         await resumed.channel.send(DeviceFrames.encode(DeviceMCPControl.open(again)))
         let reopened = try DeviceFrames.mcpControl(try #require(await back.next()))
         #expect(reopened == .opened(session: session, host: "Studio") && opener.opened.count == 1)
-        await resumed.channel.close(nil)
+        await resumed.channel.close(.normal)
         try await eventually(timeout: .seconds(10)) { opener.ended == [session] }
         await listener.close()
     }

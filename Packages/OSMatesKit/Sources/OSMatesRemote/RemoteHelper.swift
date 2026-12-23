@@ -8,8 +8,6 @@ public protocol DeviceListening: RemoteListener {
     func update(_ state: RemoteHelperState) async
 }
 
-extension DeviceListener: DeviceListening {}
-
 // Exits when nothing is on and no dial runs, osmatesd is silent 10 seconds or of another build (ADR-0150 point 3,
 // ADR-0151 point 5).
 public actor RemoteHelper {
@@ -265,7 +263,7 @@ public actor RemoteHelper {
                         return
                     }
                     networkListener = opened
-                    Self.logger.notice("osmates-remoted listens on port \(DeviceProtocol.port, privacy: .public)")
+                    Self.logger.notice("osmates-remoted listens on port \(NetworkListener.port, privacy: .public)")
                     await report(.listening, to: network)
                     browse(network)
                 } catch let failure as DeviceKeyFailure {
