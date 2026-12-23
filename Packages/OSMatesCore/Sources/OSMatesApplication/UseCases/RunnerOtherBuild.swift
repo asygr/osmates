@@ -43,21 +43,33 @@ extension VirtualMachineRunner {
             machine: id, name: spec?.name ?? id.description, pid: worker, version: build?.version ?? "unknown",
             signature: build?.signature ?? AppBuild.unsignedSignature, engineRevision: build?.engine, state: state,
             engine: spec?.boot.engine == .hypervisor,
-            memory: spec?.memorySize ?? 0, refusal: await suspendRefusal()?.description)
+            memory: spec?.memorySize ?? 0, refusal: await suspendRefusal()?.description, asksToShutDown: true,
+            shutDownRequest: shownShutDownRequest)
     }
 
     // The quit runs once the answer went: a suspend takes as long as the machine's memory.
     func endForOtherBuild(_ way: QuitWay) async throws {
         let name = assignment?.spec.name ?? id.description
-        if way != .shutDown, let refusal = await suspendRefusal() {
+        if way == .suspend, let refusal = await suspendRefusal() {
             throw ServiceError.cannotSuspend(name, reason: refusal.description)
         }
+        if way == .shutDown, let pauseReason, !pauseReason.letsTheGuestShutDown {
+            throw ServiceError.machinePaused(name, pauseReason.description, reason: pauseReason)
+        }
         log("osmatesd of OSMates \(servesOtherBuild ?? "another build") ends the machine: \(way).")
+        // An announcement before the press would give the last request's answer, or none.
+        if way == .shutDown {
+            isAboutToAsk = true
+            forgetUnansweredNotice()
+        }
         Task {
             do {
                 try await self.quit(way)
             } catch {
                 self.log("The end osmatesd asked for failed: \(error)")
+                if way == .shutDown {
+                    await self.noteUnanswered()
+                }
             }
         }
     }

@@ -1593,8 +1593,9 @@ These input surfaces have no fuzz target. The list includes features not yet imp
   share escape by a valid request; unit tests and reviews keep those.
 - A shortcut run from an agent's shell is recorded as `app (shortcuts)` and names no client, where the same command
   would name its client ([ADR-0180](adr/0180-app-intents-for-library-machines.md)).
-- Shut Down from a shortcut, Siri or an automation turns a guest still running 30 seconds later off, unless Windows is
-  at work, as the library's does, so unsaved guest work can be lost; only Force Stop asks first.
+- Shut Down from a shortcut, Siri or an automation asks the guest without a question first, as the library's does. A
+  guest with nothing unsaved shuts down, and none is turned off for it
+  ([ADR-0271](adr/0271-a-persons-shut-down-only-asks.md)).
 - On Virtualization.framework, a limited machine judges a USB device by the configuration macOS reports, the one it
   has now. The framework passes a guest's SET_CONFIGURATION to the device and shows OSMates no other configuration, so
   a device whose network adapter's interface is only in another configuration passes, and a guest that chooses that

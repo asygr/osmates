@@ -206,6 +206,13 @@
       ],
       "type": "string"
     },
+    "ShutDownRequest": {
+      "enum": [
+        "asked",
+        "unanswered"
+      ],
+      "type": "string"
+    },
     "ShutdownWait": {
       "properties": {
         "percent": {
@@ -346,6 +353,9 @@
     },
     "pauseReason": {
       "$ref": "#/$defs/PauseReason"
+    },
+    "shutDownRequest": {
+      "$ref": "#/$defs/ShutDownRequest"
     },
     "shutdownWait": {
       "$ref": "#/$defs/ShutdownWait"

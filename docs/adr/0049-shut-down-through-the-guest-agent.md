@@ -90,9 +90,9 @@ stopping machine as running.
 
 ## Consequences
 
-- `vm stop`, `vm_stop`, the worker's Quit, the stop of a clone whose controlling process exited and `snapshot revert` of a running
-  machine shut a Windows machine with its agent down whatever its display shows: on the desktop, locked or at the
-  login screen.
+- `vm stop`, `vm_stop`, a logout or restart of the Mac and the stop of a clone whose controlling process exited shut a
+  Windows machine with its agent down whatever its display shows: on the desktop, locked or at the login screen. A Shut
+  Down a person chooses only asks the guest ([ADR-0271](0271-a-persons-shut-down-only-asks.md)).
 - A Windows without an answering agent (during Setup, while its agent is being updated after an app update, or with
   the service stopped) shuts down at the press while its display is on. With its display off it is turned off after
   30 seconds, and `vm events` says how the worker asked and that it turned the machine off.
@@ -144,3 +144,5 @@ stopping machine as running.
 - Point 2 is amended by [ADR-0156](0156-omarchy-installs-from-its-signed-iso.md): the Linux agent takes `power/off`
   where systemd runs and runs `systemctl poweroff --no-block` once its answer is out, since Omarchy ignores
   `requestStop`; a Linux guest without systemd keeps the power button.
+- The first consequence is amended by [ADR-0271](0271-a-persons-shut-down-only-asks.md): no Shut Down a person chooses
+  takes this shutdown, a Quit's included; it stays for `vm stop`, agents, runner pools, owners' ends and macOS's quit.

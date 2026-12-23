@@ -170,7 +170,9 @@ size, as the test guest's does.
     first. The machine stays paused through it on both engines.
 15. **Stops.** The window's Shut Down asks the guest, resuming the person's pause first, and never forces: on the engine
     it presses the power button and sends no `power/off`. The machine stays `running` and usable with the detail "The
-    guest was asked to shut down." until it stops, or for 2 minutes. Force Stop asks first, where Escape cancels and
+    guest was asked to shut down." until it stops, or for 2 minutes, and then says for 2 minutes more that the guest did
+    not shut down. Every other Shut Down a person chooses takes this path
+    ([ADR-0271](0271-a-persons-shut-down-only-asks.md)). Force Stop asks first, where Escape cancels and
     Return does not confirm, then stops at once. `vm stop`, `vm_stop` and a controlling process's exit end the worker with
     [ADR-0049](0049-shut-down-through-the-guest-agent.md)'s shutdown; a person's Quit asks first
     ([ADR-0091](0091-quitting-a-machine-asks-first.md)). That shutdown lifts a person's pause first, without a `running`
@@ -231,15 +233,16 @@ size, as the test guest's does.
 - A stopped machine's window stays until it is closed or started again, and costs a small idle process, not the
   machine's memory: a Windows machine's worker went from 8.8 GB to 92 MB once Windows shut down. Agent-driven stops
   close windows as before, and so does a stop before osmatesd described the machine.
-- The library's Shut Down stops a machine at once only while the host's volume keeps it paused.
-- A Shut Down that the guest declines leaves the machine running and usable.
+- A Shut Down that the guest declines leaves the machine running and usable, wherever the person chose it. A machine
+  the host's full volume keeps paused offers Force Stop alone.
 - An idle engine window that shows the GPU costs two ramfb samples a second and no drawing: its main thread went
   from 3.8% of the time busy to 0.07% at a Windows machine's login screen.
 - The UI tests need Automation Mode, the signed app, and no other machine running; they run on a Mac, not in CI.
 - The window's Shut Down stays a request the guest may decline, a press of the power button on the engine. A Windows
   whose power plan has turned its display off takes that press as a request to turn the display on and keeps running
   ([ADR-0049](0049-shut-down-through-the-guest-agent.md)), with the window's Shutting Down until the 2 minutes end; a
-  second Shut Down finds the display on. `vm stop`, Quit and a controlling process's exit shut it down through the agent.
+  second Shut Down finds the display on. `vm stop`, a logout of the Mac and a controlling process's exit shut it down
+  through the agent.
 
 ## Alternatives
 
@@ -432,3 +435,5 @@ size, as the test guest's does.
 - Points 13, 16 and 18 are amended by [ADR-0256](0256-toolbar-and-content-are-one-surface.md) (2026-12-17): the state page
   runs up under the toolbar with the machine's last screen behind it, and the library's picture of a paused machine is
   the guest's screen. While the page shows, the window asks for no display size.
+- Point 15 is amended by [ADR-0271](0271-a-persons-shut-down-only-asks.md): the library, Settings, Snapshots, Shortcuts,
+  a person's Quit, an update and a paired device ask the guest as the window's Shut Down does.

@@ -432,6 +432,13 @@
       ],
       "type": "string"
     },
+    "ShutDownRequest": {
+      "enum": [
+        "asked",
+        "unanswered"
+      ],
+      "type": "string"
+    },
     "ShutdownWait": {
       "properties": {
         "percent": {
@@ -773,6 +780,9 @@
             "network"
           ],
           "type": "object"
+        },
+        "shutDownRequest": {
+          "$ref": "#/$defs/ShutDownRequest"
         },
         "shutdownWait": {
           "$ref": "#/$defs/ShutdownWait"

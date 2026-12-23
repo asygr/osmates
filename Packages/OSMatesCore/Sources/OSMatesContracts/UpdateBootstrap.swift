@@ -73,6 +73,8 @@ public enum UpdateBootstrap {
         public static let memory = "memory"
         public static let holds = "holds"
         public static let state = "state"
+        public static let asksToShutDown = "asksToShutDown"
+        public static let shutDownRequest = "shutDownRequest"
         public static let refusal = "refusal"
         public static let build = "build"
         public static let step = "step"
@@ -103,6 +105,9 @@ public enum UpdateBootstrap {
 
     public enum EndWay: String, CaseIterable, Sendable {
         case suspend
+        // With a time limit, as `vm stop`.
         case shutDown
+        // To a worker that announced `asksToShutDown` alone.
+        case askToShutDown
     }
 }

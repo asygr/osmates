@@ -38,7 +38,7 @@ extension VirtualMachineSupervisor {
 
     func endOwnedForeign(_ id: VirtualMachineID) {
         ownerGone.remove(id)
-        Task { _ = try? await endForeign(id, .shutDown) }
+        Task { _ = try? await endForeign(id, .stop) }
     }
 
     private static func foreignDetail(_ worker: ForeignWorker) -> String {
@@ -64,7 +64,8 @@ extension VirtualMachineSupervisor {
         }
         return VirtualMachineStatus(
             id: machine.id, name: machine.name, state: held.worker.state, workerProcessIdentifier: held.worker.pid,
-            detail: Self.foreignDetail(held.worker), display: machine.display, workerBuild: held.worker.build)
+            detail: Self.foreignDetail(held.worker), display: machine.display,
+            shutDownRequest: held.worker.shutDownRequest, workerBuild: held.worker.build)
     }
 
     func foreignRefusal(_ id: VirtualMachineID) -> ServiceError? {
@@ -74,12 +75,25 @@ extension VirtualMachineSupervisor {
         return .machineInUse(held.worker.name, holder: Self.lock(of: held.worker))
     }
 
-    // `vm suspend`, `vm stop` and a drain end such a machine through its worker, which asks nothing (ADR-0091 point 4).
+    // `vm suspend`, `vm stop`, a person's Shut Down and a drain end such a machine through its worker, which shows no
+    // question (ADR-0091 point 4).
     func endForeign(_ id: VirtualMachineID, _ way: QuitWay) async throws -> Bool {
         guard records[id].map({ $0.status.state.isFinal }) ?? true, let held = foreign[id], !held.worker.state.isFinal
         else { return false }
         try await answered(by: id, call: "the end", within: timing.quickAnswer) { try await held.control.end(way) }
         return true
+    }
+
+    // What became of a person's Shut Down, here or in a worker of another build; nil once the machine is off.
+    public func shutDownStatus(of id: VirtualMachineID) -> (
+        name: String, state: VirtualMachineState, request: ShutDownRequest?, pauseReason: PauseReason?
+    )? {
+        reapExitedWorkers()
+        if let status = records[id]?.status, !status.state.isFinal {
+            return (status.name, status.state, status.shutDownRequest, status.pauseReason)
+        }
+        guard let worker = foreign[id]?.worker, !worker.state.isFinal else { return nil }
+        return (worker.name, worker.state, worker.shutDownRequest, nil)
     }
 
     // An osmatesd of the installed build lists only machines in workers of another build (ADR-0093 point 6).

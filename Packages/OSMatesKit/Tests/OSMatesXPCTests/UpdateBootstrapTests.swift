@@ -133,7 +133,8 @@ import XPC
     static let worker = ForeignWorker(
         machine: VirtualMachineID(UUID(uuidString: "A1B2C3D4-0000-4000-8000-000000000002") ?? UUID()),
         name: "windows", pid: 900, version: "0.1.0", signature: "cccc3333", engineRevision: "e1", state: .running,
-        engine: true, memory: 8 << 30, refusal: "it is still starting")
+        engine: true, memory: 8 << 30, refusal: "it is still starting", asksToShutDown: true,
+        shutDownRequest: .unanswered)
 
     func expect(
         _ message: XPCDictionary, is name: String, _ part: String, sourceLocation: SourceLocation = #_sourceLocation
@@ -158,7 +159,8 @@ import XPC
         restarting.phase = .restarting
         expect(BootstrapMessages.identity(restarting, build: "aaaa1111", as: .otherBuild), is: "otherBuild", "reply")
         expect(BootstrapMessages.foreignWorker(Self.worker), is: "foreignWorker", "request")
-        expect(BootstrapMessages.end(.shutDown, build: "aaaa1111"), is: "end", "request")
+        expect(BootstrapMessages.end(.stop, build: "aaaa1111"), is: "end", "request")
+        expect(BootstrapMessages.end(.shutDown, build: "aaaa1111"), is: "end", "asking")
         expect(BootstrapMessages.message(.ending, build: "cccc3333"), is: "end", "ending")
         expect(
             BootstrapMessages.refused("windows cannot be suspended: it is still starting.", build: "cccc3333"),
@@ -173,7 +175,8 @@ import XPC
         #expect(BootstrapMessages.drainRequest(from: drain)?.application == "/Applications/OSMates.app")
         let worker = try #require(Self.message("foreignWorker", "request"))
         #expect(BootstrapMessages.foreignWorker(from: worker) == Self.worker)
-        #expect(BootstrapMessages.way(from: try #require(Self.message("end", "request"))) == .shutDown)
+        #expect(BootstrapMessages.way(from: try #require(Self.message("end", "request"))) == .stop)
+        #expect(BootstrapMessages.way(from: try #require(Self.message("end", "asking"))) == .shutDown)
         expect(BootstrapMessages.remoteHandoff(Self.handed, build: "aaaa1111"), is: "remoteHandoff", "request")
         let handed = try #require(Self.message("remoteHandoff", "request"))
         #expect(BootstrapMessages.remoteHandoff(from: handed) == Self.handed)

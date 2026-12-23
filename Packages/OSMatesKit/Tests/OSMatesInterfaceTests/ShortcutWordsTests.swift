@@ -58,6 +58,9 @@ import Testing
         #expect(
             ShortcutWords.outcome(.init(machine, .stillShuttingDown(updates))).hasPrefix(
                 "“dev” is still shutting down. Windows is installing updates, 40"))
+        #expect(
+            ShortcutWords.outcome(.init(machine, .didNotShutDown))
+                == "“dev” did not shut down and is still on. It may be asking about unsaved work.")
         let hardware = MachineHardware(cpuCount: 2, memorySize: 2 << 30, diskSize: 8 << 30, display: nil)
         let record = SnapshotRecord(name: "clean", includesMemory: true, hardware: hardware)
         #expect(ShortcutWords.outcome(.init(machine, .snapshot(record))) == "Took “clean” of “dev”, with its memory.")

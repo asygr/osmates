@@ -17,7 +17,8 @@ public protocol UpdateHost: Sendable {
     func identity() async -> ServiceIdentity
     func plan() async -> UpdatePlan
     // `caller` is the build the drain's sender carries.
-    func drain(_ choices: [String: UpdateChoice], application: String, caller: String) async throws -> UpdatePlan
+    func drain(_ choices: [String: UpdateChoice], application: String, unattended: Bool, caller: String) async throws
+        -> UpdatePlan
     func bringBackStatus() async -> [BringBack]
     // A message of another build came in, which osmatesd answers with this identity before it reads the body.
     func noteOtherBuild(_ build: String) async -> ServiceIdentity
@@ -42,10 +43,15 @@ public struct ForeignWorker: Codable, Hashable, Sendable {
     public var memory: UInt64
     // Why it cannot suspend now; nil when it can.
     public var refusal: String?
+    // It takes a Shut Down that only asks the guest, and what the guest made of the last one; a build before 0.9.0
+    // knows neither (ADR-0271).
+    public var asksToShutDown: Bool
+    public var shutDownRequest: ShutDownRequest?
 
     public init(
         machine: VirtualMachineID, name: String, pid: Int32, version: String, signature: String,
-        engineRevision: String?, state: VirtualMachineState, engine: Bool, memory: UInt64, refusal: String?
+        engineRevision: String?, state: VirtualMachineState, engine: Bool, memory: UInt64, refusal: String?,
+        asksToShutDown: Bool = false, shutDownRequest: ShutDownRequest? = nil
     ) {
         self.machine = machine
         self.name = name
@@ -57,6 +63,8 @@ public struct ForeignWorker: Codable, Hashable, Sendable {
         self.engine = engine
         self.memory = memory
         self.refusal = refusal
+        self.asksToShutDown = asksToShutDown
+        self.shutDownRequest = shutDownRequest
     }
 
     // "0.1.0 (cccc3333)"

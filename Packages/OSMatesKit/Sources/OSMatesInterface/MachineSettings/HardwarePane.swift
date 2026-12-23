@@ -52,6 +52,9 @@ struct HardwarePane: View {
                                 .accessibilityIdentifier("settings.shutDown")
                             }
                         }
+                        if model.condition?.isShutDownUnanswered == true {
+                            DidNotShutDownRow(model: model)
+                        }
                         SettingProblem(model.error(of: .shutDown))
                     }
                     if let limits = model.limits {
@@ -300,6 +303,34 @@ private struct FirmwareSection: View {
         case .start: Task { await firmware.startMachine() }
         case .shutDown: Task { await model.shutDown() }
         default: break
+        }
+    }
+}
+
+// Where the person chose Shut Down, once the guest declined it (ADR-0271).
+private struct DidNotShutDownRow: View {
+    let model: MachineSettingsModel
+    @State private var asksForceStop = false
+
+    var body: some View {
+        let words = ConfirmationWords.forceStop(
+            machine: model.name, warning: StopPolicy.forceStopWarning(model.info?.status.shutdownWait))
+        HStack(alignment: .firstTextBaseline) {
+            Text(verbatim: OverviewWords.didNotShutDown(model.name))
+                .accessibilityIdentifier("settings.didNotShutDown")
+            Spacer()
+            if model.condition?.hasDisplay == true {
+                Button(MachineAction.showWindow.title) { Task { await model.showWindow() } }
+                    .accessibilityIdentifier("settings.showWindow")
+            }
+            Button(MachineAction.forceStop.title) { asksForceStop = true }
+                .accessibilityIdentifier("settings.forceStop")
+        }
+        .alert(Text(verbatim: words.title), isPresented: $asksForceStop) {
+            Button(words.action, role: .destructive) { Task { await model.forceStop() } }
+            Button(String(localized: "Cancel", bundle: .module), role: .cancel) {}
+        } message: {
+            Text(verbatim: words.message)
         }
     }
 }

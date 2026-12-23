@@ -10,15 +10,17 @@ public final class FakeWorkerCoordinator: WorkerCoordinator, ForeignWorkerLink {
         public var detail: String?
         public var pauseReason: PauseReason?
         public var shutdownWait: ShutdownWait?
+        public var shutDownRequest: ShutDownRequest?
 
         public init(
             state: VirtualMachineState, detail: String? = nil, pauseReason: PauseReason? = nil,
-            shutdownWait: ShutdownWait? = nil
+            shutdownWait: ShutdownWait? = nil, shutDownRequest: ShutDownRequest? = nil
         ) {
             self.state = state
             self.detail = detail
             self.pauseReason = pauseReason
             self.shutdownWait = shutdownWait
+            self.shutDownRequest = shutDownRequest
         }
     }
 
@@ -217,7 +219,7 @@ public final class FakeWorkerCoordinator: WorkerCoordinator, ForeignWorkerLink {
     public func report(_ report: WorkerReport, for id: VirtualMachineID) async throws {
         let recorded = Report(
             state: report.state, detail: report.detail, pauseReason: report.pauseReason,
-            shutdownWait: report.shutdownWait)
+            shutdownWait: report.shutdownWait, shutDownRequest: report.shutDownRequest)
         let delay = state.withLock { state in
             state.reports.append(recorded)
             state.workerReports.append(report)

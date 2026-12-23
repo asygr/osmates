@@ -190,7 +190,7 @@ import Testing
         engine.memorySaving = .unsupported(Self.unsupported)
         let (runner, machine, run, coordinator) = try await running(before: { $0.isReachable = false })
 
-        try await runner.quit(.suspendElseShutDown)
+        try await runner.quit(.suspendElseStop)
         await run.value
 
         #expect(machine.suspends.isEmpty && machine.stopRequests == 1)
@@ -242,7 +242,7 @@ import Testing
     @Test func quitSuspendsAMachineThatCan() async throws {
         let (runner, machine, run, coordinator) = try await running()
 
-        try await runner.quit(.suspendElseShutDown)
+        try await runner.quit(.suspendElseStop)
         await run.value
 
         #expect(machine.suspends.count == 1 && machine.stopRequests == 0)
@@ -262,7 +262,7 @@ import Testing
         await runner.personTookControl()
         try await eventually { coordinator.events.contains(.personTookControl) }
 
-        try await runner.quit(.suspendElseShutDown)
+        try await runner.quit(.suspendElseStop)
         await run.value
 
         #expect(machine.suspends.count == (keptClone ? 0 : 1) && machine.stopRequests == (keptClone ? 1 : 0))
@@ -274,7 +274,7 @@ import Testing
         spec.suspension = nil
         let (runner, machine, run, coordinator) = try await running(spec, before: { $0.isReachable = false })
 
-        try await runner.quit(.suspendElseShutDown)
+        try await runner.quit(.suspendElseStop)
         await run.value
 
         #expect(machine.suspends.isEmpty && machine.stopRequests == 1)
@@ -285,7 +285,7 @@ import Testing
         let (runner, machine, run, coordinator) = try await running(before: { $0.isReachable = false })
         machine.suspendFailure = TestFailure()
 
-        try await runner.quit(.suspendElseShutDown)
+        try await runner.quit(.suspendElseStop)
         await run.value
 
         #expect(machine.suspends.count == 1 && machine.stopRequests == 1)
@@ -298,7 +298,7 @@ import Testing
         machine.emit(.paused(full))
         try await eventually { coordinator.reportedStates.last == .paused }
 
-        try await runner.quit(.suspendElseShutDown)
+        try await runner.quit(.suspendElseStop)
         await run.value
 
         #expect(machine.suspends.isEmpty && machine.stops == 1)
@@ -552,7 +552,7 @@ import Testing
         let (runner, machine, run, coordinator) = try await running(before: { $0.usbControllersAnswer = Self.undriven })
         try await eventually { await runner.usbControllers == Self.undriven }
 
-        try await runner.quit(.suspendElseShutDown)
+        try await runner.quit(.suspendElseStop)
         await run.value
 
         #expect(machine.suspends.isEmpty && suspensions.suspensions.isEmpty)
@@ -718,6 +718,56 @@ import Testing
         #expect(suspensions.staged.isEmpty && suspensions.suspensions.isEmpty)
         #expect(coordinator.reportedStates.last == .stopped)
         #expect(await runner.stopEndsWorker)
+    }
+
+    // ADR-0271: the quit asks once and waits past the guest's answer; nothing turns the machine off.
+    @Test func aChosenShutDownWaitsForAGuestThatDeclines() async throws {
+        let (runner, machine, run, coordinator) = try await running()
+        machine.ignoreStopRequests()
+
+        let quit = Task { try await runner.quit(.shutDown) }
+        try await eventually { machine.stopRequests == 1 }
+        try await eventually { coordinator.reports.last?.shutDownRequest == .asked }
+        await runner.endShutDownRequest()
+        try await Task.sleep(for: .milliseconds(250))
+
+        #expect(coordinator.reports.last?.shutDownRequest == .unanswered)
+        #expect(await machine.isRunning && machine.stops == 0 && machine.stopRequests == 1)
+        #expect(machine.guest.powerOffs == 0)
+        #expect(await runner.stopEndsWorker, "the guest's own shutdown finishes the quit")
+
+        machine.finish(with: .stopped)
+        try await quit.value
+        await run.value
+        #expect(coordinator.reportedStates.last == .stopped)
+    }
+
+    @Test func aCancelledShutDownKeepsTheMachineAndItsWorker() async throws {
+        let (runner, machine, run, coordinator) = try await running()
+        machine.ignoreStopRequests()
+
+        let quit = Task { try await runner.quit(.shutDown) }
+        try await eventually { coordinator.reports.last?.shutDownRequest == .asked }
+        quit.cancel()
+
+        await #expect(throws: CancellationError.self) { try await quit.value }
+        #expect(await machine.isRunning && machine.stops == 0)
+        #expect(await !runner.stopEndsWorker, "its window stays after a later shutdown")
+        machine.finish(with: .stopped)
+        await run.value
+    }
+
+    @Test func aForceStopEndsAShutDownThatWaits() async throws {
+        let (runner, machine, run, coordinator) = try await running()
+        machine.ignoreStopRequests()
+        let quit = Task { try await runner.quit(.shutDown) }
+        try await eventually { machine.stopRequests == 1 }
+
+        try await runner.quit(.forceStop)
+
+        try await quit.value
+        await run.value
+        #expect(machine.stops == 1 && coordinator.reportedStates.last == .stopped)
     }
 
     // The quit dialog formats each refusal separately from the log and `vm suspend`.

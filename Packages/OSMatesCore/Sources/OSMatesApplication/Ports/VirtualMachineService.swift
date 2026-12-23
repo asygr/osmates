@@ -11,6 +11,9 @@ public protocol VirtualMachineService: Sendable {
     // throws its saved memory away and leaves it stopped (ADR-0064).
     func stop(_ id: VirtualMachineID, force: Bool, workspace: WorkspaceAtStop, discardingMemory: Bool) async throws
         -> String?
+    // The person's Shut Down: the guest is asked, may decline, and is never turned off for it (ADR-0271). An ephemeral
+    // machine's workspace gives its diff first, and the answer names where it goes, as for a stop.
+    func requestShutDown(_ id: VirtualMachineID) async throws -> String?
     // Saves a running machine's memory and devices to its bundle and turns it off; returns it suspended (ADR-0064).
     func suspendMachine(named name: String) async throws -> VirtualMachineStatus
     // The person's pause of a running machine, and its end; neither is an agent's tool (ADR-0048).

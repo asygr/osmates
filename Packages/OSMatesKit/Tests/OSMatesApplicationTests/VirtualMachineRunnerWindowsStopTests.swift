@@ -575,7 +575,9 @@ extension VirtualMachineRunnerTests {
         machine.holdInput()
         let press = Task { try await runner.requestShutDown() }
         try await eventually {
-            coordinator.reports.last == .init(state: .running, detail: VirtualMachineRunner.shutDownUnanswered)
+            coordinator.reports.last
+                == .init(
+                    state: .running, detail: VirtualMachineRunner.shutDownUnanswered, shutDownRequest: .unanswered)
         }
 
         machine.releaseInput()

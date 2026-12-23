@@ -33,6 +33,10 @@ public enum ShortcutWords {
         case .shuttingDown: String(localized: "“\(name)” is shutting down.", bundle: .module)
         case .shutDown: String(localized: "“\(name)” is shut down.", bundle: .module)
         case .stillShuttingDown(let wait): stillShuttingDown(name, wait)
+        case .didNotShutDown:
+            String(
+                localized: "“\(name)” did not shut down and is still on. It may be asking about unsaved work.",
+                bundle: .module)
         case .forcedOff: String(localized: "“\(name)” was turned off.", bundle: .module)
         case .startCancelled: String(localized: "“\(name)” no longer waits to start.", bundle: .module)
         case .notRunning: String(localized: "“\(name)” isn’t running.", bundle: .module)

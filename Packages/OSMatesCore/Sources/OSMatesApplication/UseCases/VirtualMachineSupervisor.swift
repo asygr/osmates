@@ -99,6 +99,13 @@ public actor VirtualMachineSupervisor {
         var published: JobProgress?
     }
 
+    // A stop's diff under way. One a person's Shut Down began asks the guest after it, unless a stop with a time limit
+    // joined it meanwhile (ADR-0271).
+    struct DiffAtStop {
+        let path: String
+        var asksGuest: Bool
+    }
+
     // A library machine in a worker of another build, as its announcements say (ADR-0093 point 14).
     struct ForeignMachine {
         var worker: ForeignWorker
@@ -388,8 +395,10 @@ public actor VirtualMachineSupervisor {
     // (ADR-0074, ADR-0143).
     private var leftDown: [InputCaller: Set<VirtualMachineID>] = [:]
     // Ephemeral machines whose stop takes their workspace's diff first, and why one that stopped is kept (ADR-0082).
-    var takingDiffs: [VirtualMachineID: String] = [:]
+    var takingDiffs: [VirtualMachineID: DiffAtStop] = [:]
     private var keepReasons: [VirtualMachineID: String] = [:]
+    // A person's Shut Down took the diff and waits for the guest, which may decline (ADR-0271).
+    private var askedAfterDiff: Set<VirtualMachineID> = []
     // A push or a diff under way, one at a time per machine, as they share its bundle's workspace folder.
     private var workspaceWork: [VirtualMachineID: String] = [:]
     // Runs' throwaway clones whose run ended while the person had them, kept until they give control back, close the
@@ -668,9 +677,12 @@ public actor VirtualMachineSupervisor {
         if record.status.state != .paused {
             record.status.pauseReason = nil
         }
+        if record.status.state != .running, record.status.state != .paused {
+            record.status.shutDownRequest = nil
+        }
         if record.status.state == .stopping {
             record.stopRequested = true
-        } else {
+        } else if record.status.shutDownRequest != .asked {
             record.status.shutdownWait = nil
         }
         if record.status.state != .starting {
@@ -913,7 +925,8 @@ public actor VirtualMachineSupervisor {
             machine.isEphemeral
         else { return }
         if let workspace = machine.workspace {
-            guard !deleting.contains(id), takingDiffs[id] == nil, workspaceWork[id] == nil
+            guard !deleting.contains(id), takingDiffs[id] == nil, !askedAfterDiff.contains(id),
+                workspaceWork[id] == nil
             else { return }
             let reason = keepReasons.removeValue(forKey: id) ?? "it stopped without OSMates stopping it"
             guard workspace.outstanding == nil else { return }
@@ -1154,7 +1167,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         async throws -> String?
     {
         cancelGuestRestart(id)
-        if try await endForeign(id, .shutDown) {
+        if try await endForeign(id, .stop) {
             return nil
         }
         // A suspended macOS machine may wait in line; a stop that discards its memory still does once the wait ends.
@@ -1178,6 +1191,8 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             return nil
         }
         if let machine, machine.isEphemeral, machine.workspace != nil {
+            // A diff a person's Shut Down began then ends in this stop, with its time limit.
+            takingDiffs[machine.id]?.asksGuest = false
             switch (workspace, force) {
             case (.taken, _), (.discard, _):
                 try? await forgetWorkspace(of: machine)
@@ -1206,6 +1221,43 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         }
         if isEphemeral { forceUnlessStoppedLater(id) }
         return nil
+    }
+
+    // A person's Shut Down from the library, Settings, Snapshots, Shortcuts, an update or a paired device: the worker
+    // asks the guest as the machine's window does (ADR-0271). A machine that shuts down already is joined.
+    public func requestShutDown(_ id: VirtualMachineID) async throws -> String? {
+        cancelGuestRestart(id)
+        if let held = foreign[id], let refusal = foreignRefusal(id), !held.worker.asksToShutDown {
+            throw refusal
+        }
+        if try await endForeign(id, .shutDown) {
+            // Until the worker's next announcement.
+            foreign[id]?.worker.shutDownRequest = .asked
+            return nil
+        }
+        if await endStartWait(of: id, because: .cancelled) {
+            return nil
+        }
+        let control: any MachineControl
+        do {
+            control = try await startedMachine(id, allowingPaused: true)
+        } catch ServiceError.machineStopping {
+            return takingDiffs[id]?.path
+        }
+        if let machine = await library.machine(id: id), machine.isEphemeral, machine.workspace != nil,
+            let path = try await stopTakingDiff(of: machine, asksGuest: true)
+        {
+            return path
+        }
+        try await askToShutDown(id, control)
+        return nil
+    }
+
+    // The worker answers once it pressed the power button, after a pause's end and a wake of the display.
+    private func askToShutDown(_ id: VirtualMachineID, _ control: any MachineControl) async throws {
+        try await answered(by: id, call: "the shutdown", within: timing.quickAnswer * 3) {
+            try await control.requestShutDown()
+        }
     }
 
     private func forceUnlessStoppedLater(_ id: VirtualMachineID) {
@@ -1259,27 +1311,29 @@ extension VirtualMachineSupervisor: VirtualMachineService {
 
     // Nil when the stop goes on without a diff: no tools for it, or a hold of the host's, which keeps the machine
     // (ADR-0082). A stop joins a diff under way.
-    private func stopTakingDiff(of machine: MachineConfiguration) async throws -> String? {
+    private func stopTakingDiff(of machine: MachineConfiguration, asksGuest: Bool = false) async throws -> String? {
         reapExitedWorkers()
         guard let record = records[machine.id], !record.status.state.isFinal else {
             throw ServiceError.unknownMachine(machine.id)
         }
         guard record.status.workerProcessIdentifier != nil else { throw ServiceError.workerNotReady(machine.name) }
         guard let sync = workspaceSync else { return nil }
-        if let path = takingDiffs[machine.id] { return path }
+        if let diff = takingDiffs[machine.id] { return diff.path }
         let pause = record.status.state == .paused ? record.status.pauseReason : nil
         if let pause, pause != .person {
             keepReasons[machine.id] = "it was paused because \(pause.cause)"
             return nil
         }
         let path = sync.defaultOutput(for: machine)
-        takingDiffs[machine.id] = path
+        takingDiffs[machine.id] = DiffAtStop(path: path, asksGuest: asksGuest)
         await keepFinalThumbnail(of: machine.id)
         update(machine.id) { status in
             status.state = .stopping
             status.detail = Self.takingTheDiff
         }
-        Task { await self.finishStop(of: machine, diffTo: path, with: sync, resuming: pause == .person) }
+        Task {
+            await self.finishStop(of: machine, diffTo: path, with: sync, resuming: pause == .person)
+        }
         return path
     }
 
@@ -1289,6 +1343,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
     private func finishStop(
         of machine: MachineConfiguration, diffTo path: String, with sync: WorkspaceSync, resuming: Bool
     ) async {
+        var isTaken = false
         let (wait, whole, clock) = (timing.workspaceAgentWait, timing.workspaceDiffAtStop, timing.clock)
         do {
             let result = try await withDeadline(whole, on: clock) { () -> WorkspaceDiffResult? in
@@ -1309,20 +1364,65 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             }
             if let result {
                 noteDiff(result, of: machine, atStop: true)
-                try await forgetWorkspace(of: machine)
+                isTaken = true
+                if takingDiffs[machine.id]?.asksGuest == false {
+                    try await forgetWorkspace(of: machine)
+                }
             }
         } catch is DeadlineExceeded {
             keepReasons[machine.id] = "its workspace's diff took longer than \(whole.spoken)"
         } catch {
             keepReasons[machine.id] = "its workspace's diff could not be taken: \(error)"
         }
-        takingDiffs[machine.id] = nil
+        let diff = takingDiffs.removeValue(forKey: machine.id)
+        if diff?.asksGuest == true {
+            return await finishAsking(machine, forgetsWorkspace: isTaken)
+        }
         guard records[machine.id]?.status.state.isFinal == false else {
             return await removeIfEphemeral(machine.id)
         }
         update(machine.id) { $0.detail = nil }
         try? await requestStop(machine.id)
         _ = try? await forceUnlessStopped(machine.id)
+    }
+
+    // The workspace is let go only once the machine is off: a guest that declines goes on changing it, and its next stop
+    // takes the diff again.
+    private func finishAsking(_ machine: MachineConfiguration, forgetsWorkspace: Bool) async {
+        let id = machine.id
+        askedAfterDiff.insert(id)
+        if records[id]?.status.state.isFinal == false, let control = records[id]?.control {
+            // A pause that came during the diff stays shown until the worker lifts it.
+            if records[id]?.status.state == .stopping {
+                update(id) { status in
+                    status.state = .running
+                    status.detail = nil
+                    status.shutDownRequest = .asked
+                }
+            }
+            records[id]?.stopRequested = false
+            do {
+                try await askToShutDown(id, control)
+            } catch {
+                update(id) { status in
+                    status.shutDownRequest = .unanswered
+                    if status.state == .running {
+                        status.detail = (error as? ServiceError)?.description ?? String(describing: error)
+                    }
+                }
+            }
+            while let status = records[id]?.status, !status.state.isFinal, status.shutDownRequest == .asked {
+                try? await timing.clock.sleep(for: .milliseconds(250))
+                reapExitedWorkers()
+            }
+        }
+        if forgetsWorkspace, records[id]?.status.state.isFinal ?? true {
+            try? await forgetWorkspace(of: machine)
+        }
+        askedAfterDiff.remove(id)
+        if records[id]?.status.state.isFinal ?? true {
+            await removeIfEphemeral(id)
+        }
     }
 
     // The person's pause ends before the diff, as it does before any stop (ADR-0048 point 15).

@@ -143,7 +143,7 @@ final class EngineQuitUITests: EngineWindowUITestCase {
         expectConsole("\nquit-after")
     }
 
-    // The firmware ignores the power button, so the stop turns it off after the guest's 30 seconds.
+    // The firmware ignores the power button, so the quit waits until the person forces the stop (ADR-0271).
     func testDoNotAskAgainStoresTheChoice() {
         capture()
         releaseWithTheChord()
@@ -152,8 +152,17 @@ final class EngineQuitUITests: EngineWindowUITestCase {
 
         sheet.checkBoxes["quit.doNotAskAgain"].click()
         sheet.buttons["Shut Down"].click()
+        XCTAssertTrue(
+            UITestSupport.waitUntil(timeout: 10) { self.status?.detail == "The guest was asked to shut down." })
+        XCTAssertNil(QuitChoiceDefaults.read(), "not before the machine is off")
+        Thread.sleep(forTimeInterval: 40)
+        XCTAssertEqual(status?.state, .running, "past `vm stop`'s time limit")
+        quitFromTheKeyboard()
+        XCTAssertTrue(sheet.staticTexts["“\(machineName)” is still on"].waitForExistence(timeout: 5))
+        sheet.buttons["Force Stop"].click()
 
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 60) { self.status?.state == .stopped })
+        XCTAssertTrue(UITestSupport.waitUntil(timeout: 30) { self.workerEnded })
         XCTAssertEqual(QuitChoiceDefaults.read(), "shutDown")
     }
 
@@ -338,16 +347,26 @@ final class TestGuestQuitUITests: TestGuestWindowUITestCase {
         XCTAssertEqual(status?.state, .running)
     }
 
-    func testShutDownFromTheQuestionStopsIt() {
+    // The test guest ignores the power button.
+    func testCancelEndsTheWaitAndKeepsTheMachine() {
         capture()
         releaseWithTheChord()
         quitFromTheKeyboard()
         XCTAssertTrue(sheet.waitForExistence(timeout: 5))
 
         sheet.buttons["Shut Down"].click()
+        XCTAssertTrue(
+            UITestSupport.waitUntil(timeout: 10) { self.status?.detail == "The guest was asked to shut down." })
+        quitFromTheKeyboard()
+        XCTAssertTrue(sheet.staticTexts["“\(machineName)” is still on"].waitForExistence(timeout: 5))
+        XCTAssertTrue(sheet.buttons["Keep Waiting"].exists && sheet.buttons["Force Stop"].exists)
+        worker.typeKey(.escape, modifierFlags: [])
 
-        XCTAssertTrue(UITestSupport.waitUntil(timeout: 60) { self.status?.state == .stopped })
-        XCTAssertTrue(UITestSupport.waitUntil(timeout: 30) { self.workerEnded })
+        XCTAssertTrue(UITestSupport.waitUntil(timeout: 5) { !self.sheet.exists })
+        XCTAssertEqual(status?.state, .running)
+        quitFromTheKeyboard()
+        XCTAssertTrue(sheet.staticTexts["Shut down “\(machineName)”?"].waitForExistence(timeout: 5), "a new quit")
+        worker.typeKey(.escape, modifierFlags: [])
     }
 }
 

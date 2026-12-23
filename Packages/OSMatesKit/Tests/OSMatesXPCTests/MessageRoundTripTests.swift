@@ -68,8 +68,9 @@ import Testing
             .log(.egress, machine: "dev", limit: 10), .pause(id), .resume(id),
             .showWindow(machine: id), .events(after: 4, machine: "uefi-ids", wait: .seconds(30)),
             .sshEndpoint(machine: "dev", user: "other", renewHostKey: true),
-            .stop(id, force: true, workspace: .discard, discardingMemory: false),
+            .requestShutDown(id), .stop(id, force: true, workspace: .discard, discardingMemory: false),
             .stop(id, force: false, workspace: .take, discardingMemory: true),
+            .report(WorkerReport(.running, shutDownRequest: .unanswered, worker: 42), machine: id),
             .report(
                 WorkerReport(.stopping, detail: "updates", shutdownWait: shutdownWait, worker: 42, endsWorker: true),
                 machine: id),
@@ -295,7 +296,8 @@ import Testing
             .stopVideo(session: session), .apply(.unshare(name: "work")), .applyEgress(try policy(), over: 3),
             .setSeamless(on: true, opening: "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App"), .seamlessState,
             .seamlessEndpoint(app: nil, opened: false), .apply(.appLaunchers(true)),
-            .settleEgress, .pause, .resume, .activity, .memory, .powerOff, .suspend, .stop, .showWindow,
+            .settleEgress, .pause, .resume, .activity, .memory, .powerOff, .suspend, .requestShutDown, .stop,
+            .showWindow,
             .perform(
                 [.keyDown(.shift), .buttonDown(.left, at: DisplayPoint(x: 3, y: 4))], by: client, origin: .agent,
                 frame: FrameID(epoch: DisplayEpoch(rawValue: 0x5e0c_9b21), number: 1287)),

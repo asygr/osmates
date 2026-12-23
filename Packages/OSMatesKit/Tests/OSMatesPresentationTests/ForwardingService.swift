@@ -229,6 +229,9 @@ final class ForwardingService: VirtualMachineService {
         try await current(force ? "forceStop" : "stop").stop(
             id, force: force, workspace: workspace, discardingMemory: discardingMemory)
     }
+    func requestShutDown(_ id: VirtualMachineID) async throws -> String? {
+        try await current("requestShutDown").requestShutDown(id)
+    }
     func suspendMachine(named name: String) async throws -> VirtualMachineStatus {
         try await current("suspendMachine").suspendMachine(named: name)
     }

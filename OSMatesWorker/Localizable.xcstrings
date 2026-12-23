@@ -152,6 +152,12 @@
     "Insert" : {
 
     },
+    "It was asked to shut down, and may be asking about unsaved work. Quitting finishes once it is off. Cancel stops the wait, and it may still shut down.\n\nForce Stop: %@" : {
+
+    },
+    "Keep Waiting" : {
+
+    },
     "Keyboard Shortcuts" : {
 
     },
@@ -219,22 +225,22 @@
         }
       }
     },
-    "Quitting turns the machine off, and it cannot be suspended now: %@. Shut Down can close its apps without saving. %@" : {
+    "Quitting turns the machine off, and it cannot be suspended now: %@. Shut Down asks its system, which may ask about unsaved work first. %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Quitting turns the machine off, and it cannot be suspended now: %1$@. Shut Down can close its apps without saving. %2$@"
+            "value" : "Quitting turns the machine off, and it cannot be suspended now: %1$@. Shut Down asks its system, which may ask about unsaved work first. %2$@"
           }
         }
       }
     },
-    "Quitting turns the machine off. Suspend saves its memory, up to %@, on this Mac, and Start resumes it where it was. Shut Down can close its apps without saving. %@" : {
+    "Quitting turns the machine off. Suspend saves its memory, up to %@, on this Mac, and Start resumes it where it was. Shut Down asks its system, which may ask about unsaved work first. %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Quitting turns the machine off. Suspend saves its memory, up to %1$@, on this Mac, and Start resumes it where it was. Shut Down can close its apps without saving. %2$@"
+            "value" : "Quitting turns the machine off. Suspend saves its memory, up to %1$@, on this Mac, and Start resumes it where it was. Shut Down asks its system, which may ask about unsaved work first. %2$@"
           }
         }
       }
@@ -398,7 +404,13 @@
     "“%@” could not be suspended" : {
 
     },
+    "“%@” did not shut down" : {
+
+    },
     "“%@” has no snapshot of an agent’s session to return to." : {
+
+    },
+    "“%@” is still on" : {
 
     },
     "“%@” was not attached" : {

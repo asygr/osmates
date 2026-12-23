@@ -189,6 +189,10 @@ enum BootstrapMessages {
         if let refusal = worker.refusal {
             dictionary[Key.refusal] = refusal
         }
+        dictionary[Key.asksToShutDown] = worker.asksToShutDown
+        if let request = worker.shutDownRequest {
+            dictionary[Key.shutDownRequest] = request.rawValue
+        }
         return dictionary
     }
 
@@ -204,19 +208,31 @@ enum BootstrapMessages {
             machine: machine, name: name, pid: Int32(truncatingIfNeeded: pid), version: version,
             signature: signature, engineRevision: message[Key.engineRevision],
             state: VirtualMachineState(rawValue: state) ?? .running, engine: message[Key.engine] ?? false,
-            memory: message[Key.memory] ?? 0, refusal: message[Key.refusal])
+            memory: message[Key.memory] ?? 0, refusal: message[Key.refusal],
+            asksToShutDown: message[Key.asksToShutDown] ?? false,
+            shutDownRequest: (message[Key.shutDownRequest] as String?).flatMap(ShutDownRequest.init))
     }
 
     static func end(_ way: QuitWay, build: String) -> XPCDictionary {
         var dictionary = message(.end, build: build)
-        dictionary[Key.way] = (way == .shutDown ? UpdateBootstrap.EndWay.shutDown : .suspend).rawValue
+        let sent: UpdateBootstrap.EndWay =
+            switch way {
+            case .shutDown: .askToShutDown
+            case .stop, .forceStop: .shutDown
+            case .suspend, .suspendElseStop: .suspend
+            }
+        dictionary[Key.way] = sent.rawValue
         return dictionary
     }
 
     // A way another build added reads as a suspend, which keeps the most.
     static func way(from message: XPCDictionary) -> QuitWay {
         let way: String? = message[Key.way]
-        return way == UpdateBootstrap.EndWay.shutDown.rawValue ? .shutDown : .suspend
+        return switch way.flatMap(UpdateBootstrap.EndWay.init) {
+        case .shutDown: .stop
+        case .askToShutDown: .shutDown
+        case .suspend, nil: .suspend
+        }
     }
 
     // MARK: - osmates-remoted's drain (ADR-0150 point 9)
