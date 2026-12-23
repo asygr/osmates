@@ -8,8 +8,7 @@ set -euo pipefail
 #        release.sh dsyms <tag>                encrypts the dSYMs to DSYM_RECIPIENT
 # A tag v<version> is a release of the default channel, v<version>-beta.<n> a beta (ADR-0230). A dry run builds the
 # tree without the private package or a signature, signs the appcast with a throwaway key, and lists every check a
-# release would refuse. OSMATES_DOCS is a checkout of osmates/docs to read the known issues from instead of GitHub, and
-# OSMATES_DOCS_COMMIT their commit for make tag and a dry run. OSMATES_BUILD_LOG keeps xcodebuild's output in a file.
+# release would refuse. OSMATES_BUILD_LOG keeps xcodebuild's output in a file.
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # Beside this script, also when a test sources it with another ROOT.
@@ -101,11 +100,8 @@ CORE_MODULES=(OSMatesDomain OSMatesApplication OSMatesProcess OSMatesPlatform OS
     OSMatesMCP OSMatesClients OSMatesStorage OSMatesVision OSMatesSSH OSMatesVmnet)
 # Sparkle's framework, which only the app loads beside the shared one.
 SPARKLE_INSTALL_NAME=@rpath/Sparkle.framework/Versions/B/Sparkle
-# Where osmates.com publishes the guide, and the page on the unsigned Windows agent that every release's notes link
-# from its known issue (ADR-0089, ADR-0092).
+# Where osmates.com publishes the guide.
 GUIDES=https://osmates.com/docs
-WINDOWS_AGENT_GUIDE=$GUIDES/windows-guest-agent
-DOCS_REPOSITORY=osmates/docs
 # What the archive and the notes read, which a release takes from the commit alone; other files at the root are left
 # alone. The code inputs are what a soak's record vouches for; the soak never runs the release scripts (ADR-0118).
 CODE_INPUTS=(OSMates OSMatesWorker OSMatesDaemon OSMatesDaemonLauncher OSMatesCLI OSMatesRemoteHelper OSMatesAppLauncher
@@ -337,7 +333,7 @@ check_credentials() {
 
 preflight() {
     gate check_addresses
-    # The notes say the Windows agent is the build's own, unsigned.
+    # The guide says the Windows agent is the build's own, unsigned.
     [[ -z "${OSMATES_WINDOWS_AGENT:-}" ]] ||
         die "a release ships the Windows agent it builds; unset OSMATES_WINDOWS_AGENT"
     gate check_version
@@ -350,40 +346,11 @@ preflight() {
     gate check_tree
     unsoaked_beta || gate soak_passed
     [[ -n "$DRY_RUN" ]] || check_credentials
-    known_issues
     gate appcast fetch "$OUT/feed" "$VERSION" "$TAG"
     [[ -z "$REFUSED" ]] || touch "$OUT/no-feed"
     # dmgbuild, the SBOM's tool, the source archives and the validator, before the archive.
     "$DISK_IMAGE" prepare
     "$ROOT/scripts/build/sbom.sh" prepare
-}
-
-# guide/known-issues.md of osmates/docs at one commit, which docs.json records beside the notes.
-known_issues() {
-    local commit main file=guide/known-issues.md ref="${OSMATES_DOCS_COMMIT:-}"
-    if [[ -n "${OSMATES_DOCS:-}" ]]; then
-        commit="$(git -C "$OSMATES_DOCS" rev-parse --verify --quiet "${ref:-HEAD}^{commit}" 2>/dev/null)" ||
-            die "OSMATES_DOCS has no commit ${ref:-HEAD} of $DOCS_REPOSITORY: $OSMATES_DOCS"
-        # A branch or an unpushed commit would put known issues nobody can see in the notes.
-        main="$(git -C "$OSMATES_DOCS" rev-parse --verify --quiet origin/main ||
-            git -C "$OSMATES_DOCS" rev-parse --verify --quiet main)" ||
-            die "OSMATES_DOCS has no main branch: $OSMATES_DOCS"
-        git -C "$OSMATES_DOCS" merge-base --is-ancestor "$commit" "$main" ||
-            die "$commit isn't on the main branch of $DOCS_REPOSITORY; fetch, or pick a commit on main"
-        git -C "$OSMATES_DOCS" show "$commit:$file" >"$OUT/known-issues.md" 2>/dev/null ||
-            die "$DOCS_REPOSITORY has no $file at $commit"
-    else
-        commit="$(gh api "repos/$DOCS_REPOSITORY/commits/${ref:-main}" --jq .sha)" ||
-            die "gh cannot read $DOCS_REPOSITORY at ${ref:-main}; set OSMATES_DOCS to a checkout of it"
-        gh api -H "Accept: application/vnd.github.raw+json" \
-            "repos/$DOCS_REPOSITORY/contents/$file?ref=$commit" >"$OUT/known-issues.md" ||
-            die "$DOCS_REPOSITORY has no $file at $commit"
-    fi
-    [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || die "$DOCS_REPOSITORY gave no commit: $commit"
-    [[ "$(head -n 1 "$OUT/known-issues.md")" == "# "* ]] ||
-        die "$file at $commit doesn't start with its title, which the notes leave out"
-    jq -n --arg repository "$DOCS_REPOSITORY" --arg commit "$commit" '{repository: $repository, commit: $commit}' \
-        >"$OUT/docs.json"
 }
 
 # The official app carries the account client and follows the editions on any version and channel. Only a beta before
@@ -1079,14 +1046,14 @@ check_remote_reach() {
     done
 }
 
-# Debug builds alone have the Secure Boot switch for Windows clones (ADR-0193 point 11) and the apps-only view's check
+# Debug builds alone have the Secure Boot switch for Windows clones, its 3D driver field (ADR-0193 point 11) and the apps-only view's check
 # channel (ADR-0249 point 16).
 check_debug_switches() {
     local app="$1" file name
     for file in "$app/Contents/MacOS/OSMates" "$app/Contents/$DAEMON_PROGRAM" "$app/Contents/Helpers/osmates" \
         "$app/Contents/Helpers/osmates-remoted" "$app/Contents/Helpers/OSMatesWorker.app/Contents/MacOS/OSMatesWorker" \
         "$app/Contents/$LAUNCHER_PROGRAM" "$app/$CORE"; do
-        for name in DeveloperSecureBoot AppsOnlyCheck; do
+        for name in DeveloperSecureBoot ownGraphicsDriver AppsOnlyCheck; do
             if grep -q "$name" "$file"; then
                 die "$file carries $name, a switch which only a Debug build has (ADR-0193, ADR-0249)"
             fi
@@ -1231,20 +1198,15 @@ write_cask() {
     [[ -n "$CHANNEL" ]] || "$CASK" write "$DMG" "$OUT" >/dev/null
 }
 
-# The release's text, its known issues one heading down with their links to guide pages made absolute, then the SBOM
-# and the source archives, then the release before on the channel, from the fetched appcast, in its own GitHub release,
-# and the way back to it (ADR-0094).
+# The release's text and a link to the guide's known issues, then the SBOM and the source archives, then the release
+# before on the channel, from the fetched appcast, in its own GitHub release, and the way back to it (ADR-0094).
 notes() {
     local notes="$OUT/feed/OSMates-$VERSION.md" archive earlier earlier_url=""
     earlier="$(appcast earlier "$OUT/feed" ${CHANNEL:+"$CHANNEL"})"
     [[ -z "$earlier" ]] || earlier_url="$(appcast url "$OUT/feed" "$earlier")"
     {
         cat "$ROOT/docs/releases/$VERSION.md"
-        printf '\n## Known issues\n\n'
-        sed -E -e '1d' -e 's/^## /### /' \
-            -e "s@\]\(index\.md(#[^)]*)?\)@](${GUIDES}\1)@g" \
-            -e "s@\]\(([a-z0-9-]+)\.md(#[^)]*)?\)@](${GUIDES}/\1\2)@g" \
-            "$OUT/known-issues.md" | sed -e '/./,$!d'
+        printf '\n[Known issues](%s/known-issues)\n' "$GUIDES"
         printf '\n## Open-source software\n\n'
         printf -- '- [Software bill of materials](%sOSMates-%s.spdx.json), SPDX 2.3\n' "$DOWNLOADS" "$VERSION"
         for archive in "$OUT/beside"/*-source.tar.gz; do
@@ -1258,30 +1220,16 @@ notes() {
             printf -- '- [Go back to an earlier version](%s/snapshots#go-back-to-an-earlier-version)\n' "$GUIDES"
         fi
     } >"$notes"
-    grep -qF "]($WINDOWS_AGENT_GUIDE)" "$notes" || die "the notes do not link $WINDOWS_AGENT_GUIDE"
     # Every link has a scheme, as a trial feed's file:// links do.
     local relative
     relative="$(grep -oE '\]\([^)]*\)' "$notes" | grep -vE '^\]\([a-z][a-z0-9+.-]*:' || true)"
     [[ -z "$relative" ]] || die "the notes keep a relative link: $(head -1 <<<"$relative")"
 }
 
-# The commit of osmates/docs whose known issues the tag's message names.
-tag_docs_commit() {
-    git -C "$ROOT" tag -l --format='%(contents)' "$1" |
-        sed -n "s|^Known issues: $DOCS_REPOSITORY@\([0-9a-f]\{40\}\)$|\1|p" | head -1
-}
-
-docs_on_main() {
-    local status
-    status="$(gh api "repos/$DOCS_REPOSITORY/compare/$1...main" --jq .status)" ||
-        die "gh cannot compare $DOCS_REPOSITORY's $1 with its main branch"
-    [[ "$status" == ahead || "$status" == identical ]] || die "$1 isn't on the main branch of $DOCS_REPOSITORY"
-}
-
-# The pushed tag a release is built from: annotated, signed as GitHub verifies, of main's commit, naming known issues on
-# main of osmates/docs, and of no published release (ADR-0230).
+# The pushed tag a release is built from: annotated, signed as GitHub verifies, of main's commit, and of no published
+# release (ADR-0230).
 check_tag() {
-    local object commit docs verified
+    local object commit verified
     parse_tag "$TAG"
     check_tag_channel "$TAG"
     # actions/checkout leaves an annotated tag lightweight.
@@ -1298,19 +1246,16 @@ check_tag() {
     check_version
     git -C "$ROOT" fetch --quiet origin refs/heads/main || die "cannot fetch main from origin"
     git -C "$ROOT" merge-base --is-ancestor "$commit" FETCH_HEAD || die "$TAG's commit is not on main"
-    docs="$(tag_docs_commit "$TAG")"
-    [[ -n "$docs" ]] || die "$TAG's message names no known issues, a line Known issues: $DOCS_REPOSITORY@<commit>"
-    docs_on_main "$docs"
     ! release_published "$TAG" ||
         die "a published release has $TAG: OSMates $VERSION is released, and the next release needs a new" \
             "MARKETING_VERSION"
-    echo "$TAG is $commit, with the known issues of $DOCS_REPOSITORY@$docs."
+    echo "$TAG is $commit."
 }
 
 # make tag on the release Mac: what needs no build, then a signed, annotated tag of main's commit, pushed, which starts
 # the release job. The job builds the official app.
 make_tag() {
-    local commit docs
+    local commit
     parse_tag "$TAG"
     check_tag_channel "$TAG"
     EDITION=official
@@ -1328,11 +1273,8 @@ make_tag() {
     unsoaked_beta || soak_passed
     OUT="$(mktemp -d)"
     appcast fetch "$OUT/feed" "$VERSION" "$TAG"
-    known_issues
-    docs="$(jq -r .commit "$OUT/docs.json")"
     rm -rf "$OUT"
-    docs_on_main "$docs"
-    git -C "$ROOT" tag -s -m "OSMates $VERSION" -m "Known issues: $DOCS_REPOSITORY@$docs" "$TAG" "$commit"
+    git -C "$ROOT" tag -s -m "OSMates $VERSION" "$TAG" "$commit"
     git -C "$ROOT" push origin "refs/tags/$TAG"
     echo "Pushed $TAG, which the release job builds: follow it with gh run watch -R $REPOSITORY," \
         "https://github.com/$REPOSITORY/actions/workflows/release.yml"
@@ -1373,9 +1315,8 @@ stage() {
     [[ ! -f "$OUT/feed/OSMates-$VERSION.md" ]] || cp "$OUT/feed/OSMates-$VERSION.md" "$STAGE/notes.md"
     [[ ! -f "$OUT/feed/appcast.blob" ]] || blob="$(cat "$OUT/feed/appcast.blob")"
     jq -n --arg tag "$TAG" --arg version "$VERSION" --arg channel "$CHANNEL" --arg blob "$blob" \
-        --arg docs "$(jq -r .commit "$OUT/docs.json")" \
         '{tag: $tag, version: $version, channel: $channel, prerelease: ($channel != ""), latest: ($channel == ""),
-          docs: $docs, appcastBlob: $blob}' >"$STAGE/release.json"
+          appcastBlob: $blob}' >"$STAGE/release.json"
 }
 
 # A dry run's refusals go from build to feed in a file; the dry run fails at its end when there is any.
@@ -1416,9 +1357,6 @@ build_release() {
         check_tag_channel "$TAG"
         [[ "$(git -C "$ROOT" rev-parse --quiet --verify "$TAG^{commit}")" == "$(git -C "$ROOT" rev-parse HEAD)" ]] ||
             die "the checkout is not $TAG's commit: a release builds its tag"
-        OSMATES_DOCS_COMMIT="$(tag_docs_commit "$TAG")"
-        [[ -n "$OSMATES_DOCS_COMMIT" ]] ||
-            die "$TAG's message names no known issues, a line Known issues: $DOCS_REPOSITORY@<commit>"
     fi
     preflight
     archive
@@ -1435,8 +1373,7 @@ build_release() {
         gate notes
     fi
     stage
-    echo "OSMates $VERSION is staged in $STAGE, with the known issues of" \
-        "$DOCS_REPOSITORY@$(jq -r .commit "$OUT/docs.json")."
+    echo "OSMates $VERSION is staged in $STAGE."
     [[ -z "$DRY_RUN" ]] || keep_refusals
 }
 
