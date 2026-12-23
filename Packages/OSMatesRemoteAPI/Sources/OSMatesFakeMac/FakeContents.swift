@@ -51,9 +51,21 @@ public struct FakeContents: Sendable {
     public var capabilities: [Schemas.Capability.Value1Payload] = []
     // How long a tenth of a job's step takes. Nil: a job is done at once, and a machine keeps the actions it was given.
     public var pace: Duration?
+    // Asked when the Mac starts, whatever their times say.
+    public var questions = [question]
+    // Why no device gets notifications of questions.
+    public var notificationsProblem: ProblemError?
     var snapshotCount = 0
 
     public init() {}
+
+    private static let question = Schemas.Question(
+        id: "q1", kind: .init(.useMachine), title: "Allow “Claude Code” to use “Debian”?",
+        summary: [.init(text: "Use “Debian”")], agent: .init(name: "Claude Code", identity: .init(.signed)),
+        machineId: "m1", machineName: "Debian",
+        durations: [.init(duration: .init(.session), title: "For This Session")],
+        risk: .init(.confirm), askedAt: Date(timeIntervalSince1970: 0), expiresAt: Date(timeIntervalSince1970: 0),
+        useMachine: .init(needed: [.init(scope: .init(.observe), title: "See the screen")], offered: []))
 
     private static func machine(_ id: String, _ name: String, _ state: Schemas.MachineState.Value1Payload = .running)
         -> Schemas.Machine

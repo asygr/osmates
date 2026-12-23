@@ -1,0 +1,30 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Answered on another device." : {
+
+    },
+    "Answered on this device." : {
+
+    },
+    "Answered on your Mac." : {
+
+    },
+    "Nobody answered in time." : {
+
+    },
+    "The agent asked again." : {
+
+    },
+    "The agent doesn’t need it anymore." : {
+
+    },
+    "This question is for another device." : {
+
+    },
+    "This question is over." : {
+
+    }
+  },
+  "version" : "1.0"
+}

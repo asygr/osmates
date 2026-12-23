@@ -68,7 +68,7 @@ public final class PairingDesk: Sendable {
 
     public let tlsKey = P256.Signing.PrivateKey()
     let signingKey = P256.Signing.PrivateKey()
-    private let sealingKey = P256.KeyAgreement.PrivateKey()
+    let sealingKey = P256.KeyAgreement.PrivateKey()
     private let name: String
     private let now: @Sendable () -> Date
     private let state = Mutex(State())
@@ -153,6 +153,21 @@ public final class PairingDesk: Sendable {
     // Whose answer a token's `kid` is.
     func signer(_ keyID: String) -> String? {
         state.withLock { state in state.devices.first { $0.value.keys.thumbprints.contains(keyID) }?.key }
+    }
+
+    // Paired without a window, for the demo and for tests that begin after the pairing.
+    public func pair(
+        _ id: String, name: String, kind: Components.Schemas.DeviceKind, keys: Components.Schemas.DeviceKeys
+    ) {
+        let now = now()
+        change { $0.devices[id] = Device(name: name, kind: kind, pairedAt: now, keys: keys) }
+    }
+
+    // What a device keeps of the Mac.
+    public var identity: Components.Schemas.PairedMac {
+        .init(
+            id: signingKey.publicKey.thumbprint, name: name, signingKey: .init(signingKey.publicKey),
+            sealingKey: .init(sealingKey.publicKey))
     }
 
     var waiterCount: Int { state.withLock { $0.waiters.count } }
@@ -291,9 +306,7 @@ public final class PairingDesk: Sendable {
             id: request.id, state: .init(request.isOver(at: now) ? .expired : request.state), expiresAt: request.end,
             macNonce: request.asked.method == .again ? nil : request.macNonce.base64URL)
         if request.state == .allowed, let answeredAt = request.answeredAt {
-            pairing.mac = .init(
-                id: signingKey.publicKey.thumbprint, name: name, signingKey: .init(signingKey.publicKey),
-                sealingKey: .init(sealingKey.publicKey))
+            pairing.mac = identity
             pairing.device = .init(
                 id: request.caller, name: request.asked.device.name, kind: request.asked.device.kind,
                 pairedAt: answeredAt,

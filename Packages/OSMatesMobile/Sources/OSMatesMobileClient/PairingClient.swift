@@ -76,6 +76,7 @@ struct RemotePairing: PairingConversation {
     private let pin: KeyPin
     private let addresses: [MacAddress]
     private let winner: MacRace.Winner
+    private let deviceID: String
 
     // `winner.session` keeps the Mac's key from here on, so every step is with the same Mac.
     static func begin(
@@ -116,7 +117,7 @@ struct RemotePairing: PairingConversation {
         if case .again = target {
             return RemotePairing(
                 digits: "", id: pairing.id, expiresAt: pairing.expiresAt, wait: wait, pin: KeyPin(macKey),
-                addresses: addresses, winner: winner)
+                addresses: addresses, winner: winner, deviceID: keys.tls.publicKey.thumbprint)
         }
         guard let nonce = pairing.macNonce.flatMap({ Data(base64URL: $0) }),
             nonce.count == 32
@@ -126,7 +127,7 @@ struct RemotePairing: PairingConversation {
                 macKeyDER: macKey.derRepresentation, deviceKeyDER: keys.tls.publicKey.derRepresentation,
                 deviceSecret: secret, macNonce: nonce),
             id: pairing.id, expiresAt: pairing.expiresAt, wait: wait, pin: KeyPin(macKey), addresses: addresses,
-            winner: winner)
+            winner: winner, deviceID: keys.tls.publicKey.thumbprint)
     }
 
     func allowed() async throws(PairingFailure) -> PairedMac {
@@ -146,7 +147,9 @@ struct RemotePairing: PairingConversation {
             }
             switch pairing.state.known {
             case .allowed:
-                guard let mac = pairing.mac.flatMap({ PairedMac($0, pin: pin, addresses: addresses) }) else {
+                guard
+                    let mac = pairing.mac.flatMap({ PairedMac($0, deviceID: deviceID, pin: pin, addresses: addresses) })
+                else {
                     throw .mac(.unreachable)
                 }
                 return mac

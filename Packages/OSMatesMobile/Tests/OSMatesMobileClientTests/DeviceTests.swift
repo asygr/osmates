@@ -37,4 +37,17 @@ import Testing
         #expect(key.x963Representation == set.tls.publicKey.x963Representation)
         #expect(set.confirmation == nil)
     }
+
+    @Test func keptAnswersComeBack() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = QuestionFile(folder: folder)
+        let kept = KeptQuestions(
+            answers: [
+                SentAnswer(
+                    id: "a1", question: QuestionReference(macID: "studio", questionID: "q1"), answer: .deny,
+                    isConfirmed: false, sealed: "s", expiresAt: Date(timeIntervalSince1970: 1_800_000_000))
+            ], wantsNotifications: true)
+        try await file.save(kept)
+        #expect(try await QuestionFile(folder: folder).load() == kept)
+    }
 }

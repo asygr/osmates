@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Usage: check-catalogs.sh [<sources> <catalog>]
 # Fails when code uses a key its String Catalog lacks, for the app's, the worker's, the launcher's, the iPhone and iPad
-# app's and OSMatesInterface's catalogs, or for the one given.
+# app's, its notification extension's and OSMatesInterface's catalogs, or for the one given.
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 INTERFACE=Packages/OSMatesKit/Sources/OSMatesInterface
@@ -12,6 +12,7 @@ CATALOGS=(
     OSMatesWorker OSMatesWorker/Localizable.xcstrings
     OSMatesAppLauncher OSMatesAppLauncher/Localizable.xcstrings
     OSMatesMobile OSMatesMobile/Localizable.xcstrings
+    OSMatesMobileNotifications OSMatesMobileNotifications/Localizable.xcstrings
     "$INTERFACE" "$INTERFACE/Resources/Localizable.xcstrings"
 )
 

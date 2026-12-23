@@ -14,6 +14,7 @@ public final class LibraryModel {
 
     public private(set) var contents = MacLibrary.Contents.loading
     public let pictures: PictureModel
+    public let questions: QuestionsModel
     let library: MacLibrary
     // Orders on their way, by what they are about: a second tap sends nothing.
     private var sending: Set<Subject> = []
@@ -21,14 +22,16 @@ public final class LibraryModel {
     private var seenJobs: Set<String> = []
     private var follower: Task<Void, Never>?
 
-    public init(library: MacLibrary) {
-        self.library = library
+    public init(desk: QuestionDesk) {
+        library = desk.library
         pictures = PictureModel(library: library)
+        questions = QuestionsModel(desk: desk)
     }
 
     // Once for the model's life: the library has one reader.
     public func start() {
         guard follower == nil else { return }
+        questions.start()
         follower = Task { [library, weak self] in
             await library.start()
             for await contents in library.updates { self?.show(contents) }
@@ -37,11 +40,14 @@ public final class LibraryModel {
 
     private func show(_ contents: MacLibrary.Contents) {
         self.contents = contents
-        if case .macs(let macs) = contents { pictures.keep(of: macs) }
+        guard case .macs(let macs) = contents else { return }
+        pictures.keep(of: macs)
+        questions.show(macs)
     }
 
     public func stop() async {
         follower?.cancel()
+        await questions.stop()
         await library.stop()
     }
 
@@ -130,5 +136,8 @@ public final class LibraryModel {
     public func remove(_ macID: String) async throws -> MacLibrary.Removal { try await library.remove(macID) }
 
     public func enterBackground() async { await library.enterBackground() }
-    public func enterForeground() async { await library.enterForeground() }
+    public func enterForeground() async {
+        await library.enterForeground()
+        await questions.refresh()
+    }
 }

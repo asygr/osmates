@@ -127,4 +127,22 @@ import Testing
             #expect(Components.Schemas.PublicKey(read) == changed, "\(text)")
         }
     }
+
+    // What anybody with the person's iCloud account can write.
+    @Test func questionTokens() throws {
+        let (mac, sealing) = (P256.Signing.PrivateKey(), P256.KeyAgreement.PrivateKey())
+        let token = try SignedToken.sign(Data(#"{"jti":"q1"}"#.utf8), type: TokenType.question, with: mac)
+        let envelope = SealedEnvelope(tokens: [try SealedToken.seal(token, to: sealing.publicKey)])
+        let reader = QuestionReader(macs: [.init(signingKey: mac.publicKey, deviceID: "phone")])
+        changes([token], count: 1000) { text in
+            let claims = try? SignedToken.verify(text, type: TokenType.question, by: mac.publicKey)
+            #expect(claims == nil || text.split(separator: ".").prefix(2) == token.split(separator: ".").prefix(2))
+            _ = try? reader.question(token: text)
+        }
+        try changes([String(decoding: envelope.data(), as: UTF8.self)], count: 1000) { text in
+            guard let read = try? SealedEnvelope(data: Data(text.utf8)) else { return }
+            _ = try? reader.question(in: read, named: "q1", with: sealing)
+            _ = try? reader.closing(in: read, named: QuestionRecordName.closing(of: "q1"), with: sealing)
+        }
+    }
 }

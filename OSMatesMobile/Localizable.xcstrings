@@ -30,6 +30,9 @@
     "A disk can’t be made smaller again." : {
 
     },
+    "A question was answered or is over" : {
+
+    },
     "A snapshot keeps the machine as it is now, so that you can go back to it." : {
 
     },
@@ -63,10 +66,31 @@
     "Address" : {
 
     },
+    "Administrator" : {
+
+    },
     "Agent" : {
 
     },
     "Agents" : {
+
+    },
+    "Allow" : {
+
+    },
+    "Allow asks for Face ID." : {
+
+    },
+    "Allow asks for Optic ID." : {
+
+    },
+    "Allow asks for Touch ID." : {
+
+    },
+    "Allow asks for your passcode." : {
+
+    },
+    "Allow For" : {
 
     },
     "Allow OSMates Agent to record the screen in the machine’s settings." : {
@@ -78,7 +102,32 @@
     "Allow This %@ on Your Mac" : {
 
     },
+    "Allowed For" : {
+
+    },
+    "Allowed on another device at %@" : {
+
+    },
+    "Allowed on this %@ at %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Allowed on this %1$@ at %2$@"
+          }
+        }
+      }
+    },
+    "Allowed on your Mac at %@" : {
+
+    },
     "Alt" : {
+
+    },
+    "An agent asks for your permission" : {
+
+    },
+    "An agent is waiting for your answer" : {
 
     },
     "Another computer answered at its address. Show a new code on your Mac and scan that." : {
@@ -88,6 +137,9 @@
 
     },
     "Another device is asking, or this one asked too often. Try again in a minute." : {
+
+    },
+    "Asked At" : {
 
     },
     "Asked for in the Machine" : {
@@ -106,6 +158,9 @@
 
     },
     "Before New Drivers" : {
+
+    },
+    "Calls Itself" : {
 
     },
     "Camera" : {
@@ -181,6 +236,9 @@
 
     },
     "Close Window" : {
+
+    },
+    "Closed on your Mac at %@" : {
 
     },
     "Command" : {
@@ -312,6 +370,9 @@
     "Done" : {
 
     },
+    "Don’t Allow" : {
+
+    },
     "Down Arrow" : {
 
     },
@@ -319,6 +380,9 @@
 
     },
     "Downloading" : {
+
+    },
+    "Earlier" : {
 
     },
     "End" : {
@@ -348,6 +412,9 @@
     "Failed" : {
 
     },
+    "File" : {
+
+    },
     "Files copied to the Mac stay there." : {
 
     },
@@ -355,6 +422,9 @@
 
     },
     "Finishing" : {
+
+    },
+    "Folders of the Mac" : {
 
     },
     "Force Stop" : {
@@ -382,6 +452,12 @@
 
     },
     "From" : {
+
+    },
+    "From the Mac" : {
+
+    },
+    "From the Machine" : {
 
     },
     "From Your Mac" : {
@@ -420,10 +496,28 @@
     "Hide Keyboard" : {
 
     },
+    "Hide This Question" : {
+
+    },
     "Home" : {
 
     },
+    "iCloud can’t be reached now. Try again later." : {
+
+    },
+    "iCloud didn’t turn notifications off, so some may still arrive. OSMates tries again." : {
+
+    },
+    "iCloud didn’t turn notifications on. Turn them on again." : {
+
+    },
+    "iCloud is restricted on this %@, so your Mac can’t send it notifications." : {
+
+    },
     "If it does, click Allow on your Mac." : {
+
+    },
+    "In the Machine" : {
 
     },
     "Include Memory" : {
@@ -454,6 +548,9 @@
 
     },
     "It isn’t on this Mac anymore." : {
+
+    },
+    "It isn’t on your Mac anymore." : {
 
     },
     "It was deleted." : {
@@ -647,6 +744,9 @@
     "New Machine…" : {
 
     },
+    "New questions from this Mac may be missing here." : {
+
+    },
     "New Size" : {
 
     },
@@ -671,7 +771,13 @@
     "No Picture Right Now" : {
 
     },
+    "No Questions" : {
+
+    },
     "No Snapshots" : {
+
+    },
+    "Nobody answered in time" : {
 
     },
     "Nobody answered on “%@”." : {
@@ -680,13 +786,41 @@
     "Nobody Is Signed In" : {
 
     },
+    "Not allowed on another device at %@" : {
+
+    },
+    "Not allowed on this %@ at %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Not allowed on this %1$@ at %2$@"
+          }
+        }
+      }
+    },
+    "Not allowed on your Mac at %@" : {
+
+    },
     "Not Installed" : {
       "comment" : "OSMates Agent in a machine"
+    },
+    "Not on your Mac anymore" : {
+
+    },
+    "Not signed, so the name isn’t proven" : {
+
     },
     "Nothing is saved first." : {
 
     },
     "Nothing is saved first. %@" : {
+
+    },
+    "Notifications" : {
+
+    },
+    "Notifications from OSMates are turned off in Settings." : {
 
     },
     "Now" : {
@@ -702,6 +836,9 @@
 
     },
     "On" : {
+
+    },
+    "On the Mac" : {
 
     },
     "On the machine’s clipboard. Paste it there." : {
@@ -803,6 +940,9 @@
     "Point the camera at the code on your Mac." : {
 
     },
+    "Port" : {
+
+    },
     "Power" : {
 
     },
@@ -816,6 +956,18 @@
 
     },
     "Privacy Policy" : {
+
+    },
+    "Question" : {
+
+    },
+    "Question Not Found" : {
+
+    },
+    "Questions" : {
+
+    },
+    "Read and Write" : {
 
     },
     "Read Only" : {
@@ -864,6 +1016,9 @@
 
     },
     "Repeat Password" : {
+
+    },
+    "Replaced by a newer question" : {
 
     },
     "Required" : {
@@ -915,6 +1070,15 @@
     "Running" : {
 
     },
+    "Runs in a virtual machine" : {
+
+    },
+    "Runs On" : {
+
+    },
+    "Runs on another computer" : {
+
+    },
     "Same Number" : {
 
     },
@@ -957,6 +1121,12 @@
     "Sending" : {
 
     },
+    "Sending your answer…" : {
+
+    },
+    "Sent, waiting for your Mac" : {
+
+    },
     "Set a Passcode" : {
 
     },
@@ -984,7 +1154,19 @@
     "Shutting Down…" : {
 
     },
+    "Sign in to iCloud on this %@ with the Apple Account of your Mac. Your Mac sends questions through your iCloud." : {
+
+    },
     "Sign in to it on your Mac to see its screen here." : {
+
+    },
+    "Signed by %@" : {
+
+    },
+    "Signed by Apple" : {
+
+    },
+    "Signed by its developer" : {
 
     },
     "Signed In" : {
@@ -1116,6 +1298,27 @@
     "That Wasn’t Stopped" : {
 
     },
+    "The agent asked again. Answer the newer question." : {
+
+    },
+    "The agent can also copy other files of “%@” without asking." : {
+
+    },
+    "The agent doesn’t need it anymore" : {
+
+    },
+    "The agent got no permission. It can ask again." : {
+
+    },
+    "The agent may have asked again in other words." : {
+
+    },
+    "The agent works without these." : {
+
+    },
+    "The Agent’s Reason" : {
+
+    },
     "The Agent’s Session Wasn’t Ended" : {
 
     },
@@ -1185,6 +1388,9 @@
     "The Snapshot Wasn’t Taken" : {
 
     },
+    "The time to answer is up" : {
+
+    },
     "This %@ Can Confirm" : {
 
     },
@@ -1194,10 +1400,22 @@
     "This %@ isn’t connected to a network." : {
 
     },
+    "This %@ tells you when an agent on your Mac asks for your permission." : {
+
+    },
     "This %@’s Keys Can’t Be Used" : {
 
     },
+    "This app can’t show everything this question gives. To allow it, answer on your Mac or update OSMates on this %@." : {
+
+    },
     "This app needs an update" : {
+
+    },
+    "This build of OSMates has no notifications. Questions still come up here while the app is open." : {
+
+    },
+    "This can’t be undone." : {
 
     },
     "This frees at least %@. You can’t undo this." : {
@@ -1215,16 +1433,43 @@
     "This Mac Can’t Be Saved" : {
 
     },
+    "This Mac doesn’t send notifications now." : {
+
+    },
     "This Mac ends every connection. It may have removed this %@." : {
 
     },
     "This Mac Is Removed" : {
 
     },
+    "This Mac sends notifications once OSMates has connected to it." : {
+
+    },
     "This machine has no screen." : {
 
     },
+    "This One Copy" : {
+
+    },
+    "This question isn’t on “%@” anymore." : {
+
+    },
     "This Screen Can’t Be Shown" : {
+
+    },
+    "Time Left" : {
+
+    },
+    "Time left: %@" : {
+
+    },
+    "To see how the question ended, look at “%@”." : {
+
+    },
+    "To the Mac" : {
+
+    },
+    "To the Machine" : {
 
     },
     "Too Many Viewers" : {
@@ -1249,6 +1494,9 @@
 
     },
     "Turn on Local Network for OSMates in Settings to reach this Mac." : {
+
+    },
+    "Turn On Notifications" : {
 
     },
     "Turn on your VPN to reach this Mac." : {
@@ -1321,10 +1569,16 @@
     "Waiting for an Answer" : {
       "comment" : "What an agent asked for"
     },
+    "Waiting for You" : {
+
+    },
     "Waiting for Your Mac…" : {
 
     },
     "Waiting to Start" : {
+
+    },
+    "What It Can Do" : {
 
     },
     "What it wrote since %@ is lost." : {
@@ -1333,10 +1587,22 @@
     "What was downloaded and installed so far is deleted. You can’t undo this." : {
 
     },
+    "When an Agent Asks" : {
+
+    },
+    "When an agent on your Mac needs your permission, it asks here." : {
+
+    },
+    "Who Asks" : {
+
+    },
     "Windows Key" : {
 
     },
     "Without an Agent" : {
+
+    },
+    "You Can Also Allow" : {
 
     },
     "You can see its machines on this %@ now." : {
@@ -1351,6 +1617,9 @@
     "You sign in to the machine with it." : {
 
     },
+    "Your answer wasn’t sent. Answer in OSMates." : {
+
+    },
     "Your finger moves the pointer. Tap to click, tap with two fingers to right-click." : {
 
     },
@@ -1363,6 +1632,9 @@
     "Your Mac asks who is there before this. Turn on a passcode in Settings on this %@, then try again." : {
 
     },
+    "Your Mac can’t tell which program this is" : {
+
+    },
     "Your Mac Didn’t Allow It" : {
 
     },
@@ -1370,6 +1642,9 @@
 
     },
     "Your Mac didn’t answer" : {
+
+    },
+    "Your Mac didn’t say whether your answer came in time" : {
 
     },
     "Your Mac doesn’t have enough free space." : {
@@ -1384,6 +1659,16 @@
     "Your Mac Isn’t Waiting for a Device" : {
 
     },
+    "Your Mac sends each question through your iCloud. Only this %@ can read it. Your Mac and this %@ need the same Apple Account." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your Mac sends each question through your iCloud. Only this %1$@ can read it. Your Mac and this %2$@ need the same Apple Account."
+          }
+        }
+      }
+    },
     "Your Macs know keys that are gone. Remove your Macs in Settings, then add them again." : {
 
     },
@@ -1391,6 +1676,12 @@
 
     },
     "You’re not in control anymore" : {
+
+    },
+    "“%@” asks for your permission" : {
+
+    },
+    "“%@” can’t be reached now. It gets your answer from iCloud." : {
 
     },
     "“%@” can’t be reached." : {
@@ -1409,6 +1700,18 @@
 
     },
     "“%@” didn’t answer." : {
+
+    },
+    "“%@” didn’t get your answer. Answer again." : {
+
+    },
+    "“%@” didn’t get your answer. Check the connection, then answer again." : {
+
+    },
+    "“%@” didn’t take your answer. Answer in OSMates." : {
+
+    },
+    "“%@” hasn’t said yet how the question ended." : {
 
     },
     "“%@” Is Added" : {

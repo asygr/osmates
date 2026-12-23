@@ -25,7 +25,8 @@ DXMT_INPUTS   := $(foreach id,dxmt directx-native llvm,ThirdParty/$(id)/componen
 REMOTE_API    := Packages/OSMatesRemoteAPI
 MOBILE        := Packages/OSMatesMobile
 SWIFT_SOURCES := OSMates OSMatesWorker OSMatesDaemon OSMatesCLI OSMatesRemoteHelper OSMatesSBOMTool OSMatesUITests \
-	OSMatesAppLauncher OSMatesMobile OSMatesMobileUITests $(MOBILE)/Package.swift $(MOBILE)/Sources $(MOBILE)/Tests \
+	OSMatesAppLauncher OSMatesMobile OSMatesMobileNotifications OSMatesMobileUITests \
+	$(MOBILE)/Package.swift $(MOBILE)/Sources $(MOBILE)/Tests \
 	Packages/OSMatesCore/Package.swift Packages/OSMatesCore/Sources $(PACKAGE)/Package.swift $(PACKAGE)/Sources \
 	$(PACKAGE)/Tests $(INTEGRATION)/Package.swift $(INTEGRATION)/Tests Packages/OSMatesEdition/Package.swift \
 	Packages/OSMatesEdition/Sources $(REMOTE_API)/Package.swift $(REMOTE_API)/Sources $(REMOTE_API)/Tests \

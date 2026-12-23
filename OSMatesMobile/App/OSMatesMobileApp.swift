@@ -4,8 +4,10 @@ import SwiftUI
 
 @main
 struct OSMatesMobileApp: App {
-    @State private var composition = Composition.make()
+    @UIApplicationDelegateAdaptor private var delegate: AppDelegate
     @Environment(\.scenePhase) private var scenePhase
+
+    private var composition: Composition { delegate.composition }
 
     var body: some Scene {
         WindowGroup {

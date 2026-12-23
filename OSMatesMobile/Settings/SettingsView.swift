@@ -23,6 +23,9 @@ struct SettingsView: View {
                 }
                 Button("Add a Mac…") { navigation.adding = app.addMac() }
             }
+            if !app.isDemo {
+                Section { NavigationLink("Notifications", value: Route.notifications) }
+            }
             Section {
                 Picker("Touch", selection: $touch) {
                     ForEach(TouchMode.allCases, id: \.self) { Text($0.title).tag($0) }

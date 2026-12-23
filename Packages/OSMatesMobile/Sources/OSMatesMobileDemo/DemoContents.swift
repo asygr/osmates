@@ -35,6 +35,7 @@ extension FakeContents {
                 diskBytes: summary.diskBytes ?? 64 << 30)
         }
         contents.addDemoHistory(until: .now)
+        contents.questions = demoQuestions
         contents.catalog = demoCatalog
         return contents
     }

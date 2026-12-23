@@ -1,6 +1,7 @@
 import Foundation
 import OSMatesMobileApplication
 import OSMatesMobileDomain
+import OSMatesMobileQuestions
 import OSMatesRemoteAPI
 import OSMatesRemoteProtocol
 import OSMatesScreenViewer
@@ -19,17 +20,20 @@ public struct RemoteMacLink: MacLink {
     public typealias SocketOpening = @Sendable (_ path: String) async throws -> any ScreenChannel
 
     let client: Client
+    let reader: QuestionReader
     private let session: PinnedSession?
     private let openSocket: SocketOpening
 
-    public init(client: Client, openSocket: @escaping SocketOpening) {
+    public init(client: Client, mac: PairedMac, openSocket: @escaping SocketOpening) {
         self.client = client
+        reader = QuestionReader([mac])
         self.openSocket = openSocket
         session = nil
     }
 
-    init(client: Client, session: PinnedSession, address: MacAddress) {
+    init(client: Client, mac: PairedMac, session: PinnedSession, address: MacAddress) {
         self.client = client
+        reader = QuestionReader([mac])
         self.session = session
         openSocket = { path in
             guard path.hasPrefix("/"), let url = URL(string: "wss://\(address.text)\(path)"),
@@ -156,7 +160,8 @@ extension MacEvent {
             case .machineCreated, .machineDeleted, .machineChanged: .machine(event.data?.machineId)
             case .jobChanged: .job(event.data?.jobId)
             case .creationChanged: .creation
-            case .heartbeat, .questionChanged, nil: .nothing
+            case .questionChanged: .question
+            case .heartbeat, nil: .nothing
             }
         self.init(id: event.id, change: change)
     }

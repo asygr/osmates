@@ -17,6 +17,7 @@ let package = Package(
         .library(name: "OSMatesMobileDomain", targets: ["OSMatesMobileDomain"]),
         .library(name: "OSMatesMobileApplication", targets: ["OSMatesMobileApplication"]),
         .library(name: "OSMatesMobileDevice", targets: ["OSMatesMobileDevice"]),
+        .library(name: "OSMatesMobileQuestions", targets: ["OSMatesMobileQuestions"]),
         .library(name: "OSMatesMobileClient", targets: ["OSMatesMobileClient"]),
         .library(name: "OSMatesMobileDemo", targets: ["OSMatesMobileDemo"]),
         .library(name: "OSMatesMobilePresentation", targets: ["OSMatesMobilePresentation"]),
@@ -35,22 +36,28 @@ let package = Package(
         .target(
             name: "OSMatesMobileDevice",
             dependencies: [
-                "OSMatesMobileApplication", "OSMatesMobileDomain",
+                "OSMatesMobileApplication", "OSMatesMobileDomain", remoteProtocol,
                 .product(name: "X509", package: "swift-certificates"),
                 .product(name: "SwiftASN1", package: "swift-asn1"),
+            ]),
+        // Also all the notification extension links, with what is under it.
+        .target(
+            name: "OSMatesMobileQuestions",
+            dependencies: [
+                "OSMatesMobileApplication", "OSMatesMobileDevice", "OSMatesMobileDomain", api, remoteProtocol,
             ]),
         .target(
             name: "OSMatesMobileClient",
             dependencies: [
-                "OSMatesMobileApplication", "OSMatesMobileDevice", "OSMatesMobileDomain", api, remoteProtocol, runtime,
-                httpTypes, screenViewer, screenWire,
+                "OSMatesMobileApplication", "OSMatesMobileDevice", "OSMatesMobileDomain", "OSMatesMobileQuestions", api,
+                remoteProtocol, runtime, httpTypes, screenViewer, screenWire,
                 .product(name: "OpenAPIURLSession", package: "swift-openapi-urlsession"),
             ]),
         .target(
             name: "OSMatesMobileDemo",
             dependencies: [
-                "OSMatesMobileApplication", "OSMatesMobileClient", "OSMatesMobileDevice", "OSMatesMobileDomain", api,
-                fakeMac, remoteProtocol, runtime, screenViewer,
+                "OSMatesMobileApplication", "OSMatesMobileClient", "OSMatesMobileDevice", "OSMatesMobileDomain",
+                "OSMatesMobileQuestions", api, fakeMac, remoteProtocol, runtime, screenViewer,
             ],
             resources: [.process("Resources")]),
         .target(
@@ -60,15 +67,18 @@ let package = Package(
         // For this package's tests alone.
         .target(
             name: "OSMatesMobileTesting",
-            dependencies: ["OSMatesMobileApplication", "OSMatesMobileDomain", fakeMac, screenViewer, screenWire]),
+            dependencies: [
+                "OSMatesMobileApplication", "OSMatesMobileDomain", "OSMatesMobileQuestions", fakeMac, remoteProtocol,
+                screenViewer, screenWire,
+            ]),
         .testTarget(
             name: "OSMatesMobileApplicationTests",
             dependencies: ["OSMatesMobileApplication", "OSMatesMobileDomain", "OSMatesMobileTesting"]),
         .testTarget(
             name: "OSMatesMobileClientTests",
             dependencies: [
-                "OSMatesMobileClient", "OSMatesMobileDemo", "OSMatesMobileDevice", "OSMatesMobileTesting", api, fakeMac,
-                remoteProtocol, runtime, httpTypes, screenViewer, screenWire,
+                "OSMatesMobileClient", "OSMatesMobileDemo", "OSMatesMobileDevice", "OSMatesMobileQuestions",
+                "OSMatesMobileTesting", api, fakeMac, remoteProtocol, runtime, httpTypes, screenViewer, screenWire,
             ]),
         .testTarget(
             name: "OSMatesMobilePresentationTests",

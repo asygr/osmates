@@ -9,16 +9,18 @@ public struct Caller: Sendable {
     // Of the certificate, for pairing.
     public var tlsKey: P256.Signing.PublicKey?
     public var confirmationKey: P256.Signing.PublicKey?
+    public var answerKey: P256.Signing.PublicKey?
 
     @TaskLocal static var current: Caller?
 
     public init(
         id: String, kind: OperationRule.Caller, tlsKey: P256.Signing.PublicKey? = nil,
-        confirmationKey: P256.Signing.PublicKey? = nil
+        confirmationKey: P256.Signing.PublicKey? = nil, answerKey: P256.Signing.PublicKey? = nil
     ) {
         self.id = id
         self.kind = kind
         self.tlsKey = tlsKey
         self.confirmationKey = confirmationKey
+        self.answerKey = answerKey
     }
 }

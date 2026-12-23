@@ -61,6 +61,10 @@ final class DemoTests: XCTestCase {
             "license",
             "creating", "creationStopped", "newMachine", "cloneMachine", "machineBusy", "machineFailed", "snapshots",
             "takeSnapshot", "snapshot", "activity", "machineSettings", "machineSettingsOff", "growDisk",
+            "questions", "questionsEmpty", "questionsOffer", "questionsEarlier", "questionsUnreachable",
+            "questionUseMachine", "questionCopyFile", "questionForwardPort", "questionLaterKind", "questionNotSent",
+            "questionSent", "questionAllowedElsewhere", "questionNotFound", "screenQuestion", "notificationsOn",
+            "notificationsDenied", "notificationsNotInBuild", "notificationsNotTurnedOn", "notificationsMacNotTold",
         ]
         let halfHighSheets = [
             "cloneMachine": "Clone Machine", "takeSnapshot": "Take Snapshot", "growDisk": "Make Disk Larger",

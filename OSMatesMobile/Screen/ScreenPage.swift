@@ -63,7 +63,15 @@ private struct ScreenBody: View {
         }
         .background { place.background.ignoresSafeArea() }
         .overlay { ScreenCoverView(model: model, macName: macName, place: place) }
-        .overlay(alignment: .top) { ScreenNoticeView(model: model) }
+        .overlay(alignment: .top) {
+            GlassEffectContainer {
+                VStack {
+                    ArrivedQuestionView()
+                    ScreenNoticeView(model: model)
+                }
+                .padding()
+            }
+        }
         #if DEBUG
             .overlay(alignment: .top) { ReceivedInputView() }
         #endif
@@ -228,7 +236,6 @@ private struct ScreenNoticeView: View {
                 }
                 .padding()
                 .glassEffect()
-                .padding()
                 .transition(.opacity)
                 .allowsHitTesting(false)
             }

@@ -428,9 +428,10 @@ and [OSMatesMobile](#osmatesmobile) has its client. The
   server that conforms to `UnimplementedOperations` declares only the operations it has, and the others answer
   `noSuchOperation`. The generated code is in the repository. It depends on the generator's runtime and Apple's HTTP
   types.
-- `OSMatesRemoteProtocol` holds what both sides have to work out alike: confirmation signatures, the six digits of a
-  pairing, the QR code's link, which request takes an Idempotency-Key, the agent behind another Mac, how long a body may
-  be, and a refusal as the server writes it and as a call fails with it. It depends on `OSMatesRemoteAPI` and Apple's
+- `OSMatesRemoteProtocol` holds what both sides have to work out alike: confirmation signatures, the signed and sealed
+  tokens of questions, answers and closings with their iCloud records, the six digits of a pairing, the QR code's link,
+  which request takes an Idempotency-Key, the agent behind another Mac, how long a body may be, and a refusal as the
+  server writes it and as a call fails with it. It depends on `OSMatesRemoteAPI` and Apple's
   structured header fields. `osmatesd` doesn't link it, so Domain works the digits and the link out too, and
   `PairingAgreementTests` holds the two against each other.
 - `OSMatesScreenWire` holds the messages of the screen's socket, their limits, and `InputClock`, the age of a late
@@ -452,11 +453,17 @@ The sixth local package has what the iPhone and iPad app is made of below its vi
 Apple Watch app and extensions can link it too. macOS is there for `swift test` alone. It depends on
 `Packages/OSMatesRemoteAPI` and on nothing of the Mac ([ADR-0264](adr/0264-iphone-and-ipad-app-in-this-repository.md)).
 
-- `OSMatesMobileDomain` holds a paired Mac, its addresses, machines and why it can't be used. It depends on nothing.
+- `OSMatesMobileDomain` holds a paired Mac, its addresses, machines, an agent's question and why a Mac can't be used. It
+  depends on nothing.
 - `OSMatesMobileApplication` holds the ports, `MacLibrary` with the Macs of the device, `MacKeeper`, which keeps one of
-  them connected while the app is in front, and `MacPairing`. It depends on Domain.
+  them connected while the app is in front, `MacPairing`, and `QuestionDesk`, which takes an answer to its Mac or to
+  iCloud and keeps it until the Mac says how the question ended. It depends on Domain.
 - `OSMatesMobileDevice` keeps the device's keys in the Secure Enclave, makes the TLS certificate with swift-certificates
-  and writes the list of Macs. `MemoryKeys` takes the place of the keys in tests.
+  and writes the list of Macs. `BuildFeatures` says whether the build has iCloud. `MemoryKeys` takes the place of the
+  keys in tests.
+- `OSMatesMobileQuestions` checks and opens the Mac's question tokens, signs answers, carries both through CloudKit
+  behind the port `QuestionRecords`, and fills notifications. The notification extension links it
+  ([ADR-0274](adr/0274-questions-and-notifications-on-the-phone.md)).
 - `OSMatesMobileClient` is the generated client over `URLSession`, with the Mac's key pinned and this device's shown,
   the search over a Mac's addresses, the pairing, and the signature for what the Mac wants confirmed.
 - `OSMatesMobileDemo` answers the same client with the fake Mac and its example machines.
@@ -465,6 +472,7 @@ Apple Watch app and extensions can link it too. macOS is there for `swift test` 
   finger. It depends on Application, Domain, the viewer and the wire.
 
 The `OSMatesMobile` target has the views, their words and `Composition`, the one place that names the adapters.
+`OSMatesMobileNotifications` is its notification service extension, which opens the sealed question a push names.
 `PlacesView` shows the cases of `AppTab` as a tab bar in a compact width, and in a regular one as rows above the machines
 of a single sidebar. Both show the same pages and read the same `Navigation`, so a window that changes width keeps its
 machine, page and search.

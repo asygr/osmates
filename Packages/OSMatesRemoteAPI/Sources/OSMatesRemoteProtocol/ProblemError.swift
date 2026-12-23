@@ -12,6 +12,8 @@ public struct ProblemError: Error {
     public var title: String
     public var fields: [(HTTPField.Name, String)]
     public var confirmation: Components.Schemas.Problem.ConfirmationPayload?
+    // With `questionClosed`.
+    public var closing: Components.Schemas.Closing?
     // What in the body is wrong, all of it at once.
     public var errors: [Components.Schemas.FieldError]
 
@@ -42,7 +44,7 @@ public struct ProblemError: Error {
     public var problem: Components.Schemas.Problem {
         .init(
             _type: "tag:osmates.com,2026:problem/\(code.rawValue)", title: title, status: status, code: .init(code),
-            errors: errors.isEmpty ? nil : errors, confirmation: confirmation)
+            errors: errors.isEmpty ? nil : errors, closing: closing, confirmation: confirmation)
     }
 
     public func response() throws -> (HTTPResponse, HTTPBody?) {
@@ -50,6 +52,6 @@ public struct ProblemError: Error {
         response.headerFields[.contentType] = "application/problem+json"
         if status == 401 { response.headerFields[.wwwAuthenticate] = "OSMates error=\"\(code.rawValue)\"" }
         for (name, value) in fields { response.headerFields[name] = value }
-        return (response, HTTPBody(try JSONEncoder().encode(problem)))
+        return (response, HTTPBody(try TokenJSON.encode(problem)))
     }
 }

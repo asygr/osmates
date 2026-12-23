@@ -15,14 +15,16 @@ import Testing
 
     func app() -> AppModel {
         AppModel(
-            library: MacLibrary(store: store, connector: connector, paths: FakePaths(), clock: ManualClock()),
+            desk: QuestionDesk(
+                MacLibrary(store: store, connector: connector, paths: FakePaths(), clock: ManualClock())),
             service: service, device: DeviceDescription(name: "iPhone", kind: .iPhone, model: ""),
             hasPasscode: { true },
             makeDemo: {
                 let demo = try DemoMac(
                     name: "Demo Mac", agent: UserAgent(appVersion: "1", model: "iPhone18,1", system: "iOS 27.1"),
                     confirm: { _ in })
-                return MacLibrary(store: DemoStore([demo.paired]), connector: demo, paths: NoPaths())
+                return QuestionDesk(
+                    MacLibrary(store: DemoStore([demo.paired]), connector: demo, paths: NoPaths()))
             })
     }
 
@@ -36,6 +38,14 @@ import Testing
         app.leaveDemo()
 
         #expect(!app.isDemo && app.library.phase == .empty)
+        await app.own.stop()
+    }
+
+    @Test func aNotificationLeavesTheDemoAndLeadsToTheQuestions() async {
+        let app = app()
+        app.startDemo()
+        await app.open(notification: nil)
+        #expect(!app.isDemo && app.opened == .list)
         await app.own.stop()
     }
 
@@ -201,8 +211,9 @@ import Testing
 
     func library() -> LibraryModel {
         let library = LibraryModel(
-            library: MacLibrary(
-                store: MemoryStore([.sample()]), connector: connector, paths: FakePaths(), clock: ManualClock()))
+            desk: QuestionDesk(
+                MacLibrary(
+                    store: MemoryStore([.sample()]), connector: connector, paths: FakePaths(), clock: ManualClock())))
         library.start()
         return library
     }
