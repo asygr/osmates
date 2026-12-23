@@ -130,4 +130,4 @@ A later version that only gives you more also covers the releases before it.
 
 ## Contact
 
-Write to legal@osmates.com about this agreement.
+Write to legal@tablepro.app about this agreement.
