@@ -573,14 +573,15 @@ check_built_tree() {
 # What notarization asks of every executable: Developer ID, a secure timestamp, the hardened runtime and no
 # get-task-allow.
 check_code() {
-    local signature
+    local signature entitlements
     signature="$(codesign -dvv "$1" 2>&1)"
     grep -q "^Authority=Developer ID Application: .* ($TEAM)$" <<<"$signature" ||
         die "$1 is not signed with the team's Developer ID Application identity"
     grep -q "^Timestamp=" <<<"$signature" || die "$1's signature has no secure timestamp"
     grep -Eq "^CodeDirectory .*flags=0x[0-9a-f]+\([^)]*runtime" <<<"$signature" ||
         die "$1 is not signed with the hardened runtime"
-    if codesign -d --entitlements - --xml "$1" 2>/dev/null | grep -q get-task-allow; then
+    entitlements="$(codesign -d --entitlements - --xml "$1" 2>/dev/null)" || die "$1's entitlements can't be read"
+    if grep -q get-task-allow <<<"$entitlements"; then
         die "$1 has the get-task-allow entitlement"
     fi
 }
@@ -1108,7 +1109,7 @@ verify_app() {
     if [[ -z "$DRY_RUN" ]]; then
         codesign --verify --deep --strict --verbose=2 "$app"
         while IFS= read -r -d '' file; do
-            if file -b "$file" | grep -q '^Mach-O'; then
+            if [[ "$(file -b "$file")" == Mach-O* ]]; then
                 check_code "$file"
             fi
         done < <(find "$app/Contents" -type f -perm +111 -print0)
