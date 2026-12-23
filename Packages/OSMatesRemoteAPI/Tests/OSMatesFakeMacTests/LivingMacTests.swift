@@ -82,7 +82,7 @@ import Testing
         ).accepted.body.json
         #expect(creation.state.known == .running)
         #expect(try await ended(#require(creation.jobId)).state.known == .succeeded)
-        #expect(try await client.listMachines().ok.body.json.items.last?.name == "build")
+        #expect(try await client.listMachines().ok.body.json.items.contains { $0.name == "build" })
         #expect(try await client.listCreations().ok.body.json.items.isEmpty)
         #expect(
             await code {

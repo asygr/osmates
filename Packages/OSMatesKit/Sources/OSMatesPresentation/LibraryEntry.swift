@@ -1,4 +1,5 @@
 import Foundation
+import OSMatesApplication
 import OSMatesDomain
 
 // What the library shows of a machine or a creation, with what can be done to it (ADR-0047).

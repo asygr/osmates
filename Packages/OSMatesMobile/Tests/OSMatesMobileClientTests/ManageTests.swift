@@ -175,8 +175,8 @@ import Testing
         _ = try await library.carryOut(
             .create(NewMachine(systemID: "debian", name: "build")), on: mac.id, key: OrderKey())
         while let contents = await updates.next(), contents.first?.creations.first?.name != "build" {}
-        while let contents = await updates.next(),
-            contents.first?.machines?.last?.name != "build" || contents.first?.creations.isEmpty != true
+        while let mac = await updates.next()?.first,
+            !mac.creations.isEmpty || mac.machines?.contains(where: { $0.name == "build" }) != true
         {}
         await library.stop()
     }

@@ -1,4 +1,5 @@
 import Foundation
+import OSMatesApplication
 import OSMatesPresentation
 
 // Each action's one title, with an ellipsis where it asks before it acts, and its help tag (ADR-0047 point 2).

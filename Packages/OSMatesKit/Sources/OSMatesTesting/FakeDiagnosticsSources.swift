@@ -187,8 +187,9 @@ public final class FakeAuditService: AuditService {
     public func auditRecords(_ query: AuditQuery) async throws -> AuditPage {
         state.withLock { state in
             state.queries.append(query)
+            // A read of the newest first is of entries that a test gave in that order.
             let start =
-                query.after.flatMap { cursor in
+                (query.newestFirst ? query.before : query.after).flatMap { cursor in
                     state.entries.firstIndex { $0.file == cursor.file && $0.line == cursor.line }.map { $0 + 1 }
                 } ?? 0
             let page = Array(state.entries[min(start, state.entries.count)...].prefix(pageSize))

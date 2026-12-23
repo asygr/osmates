@@ -92,7 +92,7 @@ import Testing
         #expect(try await access.listenerState() == DeviceListenerState())
         #expect(try await access.pairedDevicesStatus(after: nil, waiting: .zero).isServed == false)
         await #expect(throws: ServiceError.self) { _ = try await access.openDeviceWindow(.scan) }
-        #expect(try await access.answer(.mac) == .refused(.turnedOff))
+        #expect(try await access.answer(.mac(nil)) == .refused(.turnedOff))
         try await serve()
         #expect(try await access.listenerState().macID == keys.keys.macID)
         await access.stopped()

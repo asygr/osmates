@@ -10,6 +10,11 @@ public struct ProblemError: Error {
     public var status: Int
     public var code: Code
     public var title: String
+    // What to do about it.
+    public var detail: String?
+    public var kind: Components.Schemas.Problem.KindPayload?
+    public var machineID: String?
+    public var jobID: String?
     public var fields: [(HTTPField.Name, String)]
     public var confirmation: Components.Schemas.Problem.ConfirmationPayload?
     // With `questionClosed`.
@@ -43,8 +48,10 @@ public struct ProblemError: Error {
 
     public var problem: Components.Schemas.Problem {
         .init(
-            _type: "tag:osmates.com,2026:problem/\(code.rawValue)", title: title, status: status, code: .init(code),
-            errors: errors.isEmpty ? nil : errors, closing: closing, confirmation: confirmation)
+            _type: "tag:osmates.com,2026:problem/\(code.rawValue)", title: title, status: status, detail: detail,
+            code: .init(code),
+            kind: kind, errors: errors.isEmpty ? nil : errors, machineId: machineID, jobId: jobID,
+            closing: closing, confirmation: confirmation)
     }
 
     public func response() throws -> (HTTPResponse, HTTPBody?) {

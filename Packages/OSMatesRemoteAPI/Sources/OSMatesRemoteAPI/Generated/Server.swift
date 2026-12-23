@@ -3737,6 +3737,8 @@ fileprivate extension UniversalServer where APIHandler: APIProtocol {
     }
     /// Continues a machine paused by a person or by the Mac's sleep
     ///
+    /// One that already runs is answered as it is.
+    ///
     /// - Remark: HTTP `POST /v1/machines/{machineId}/resume`.
     /// - Remark: Generated from `#/paths//v1/machines/{machineId}/resume/post(resumeMachine)`.
     func resumeMachine(

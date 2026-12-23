@@ -280,6 +280,11 @@ Of the [remote API](remote-protocol.md) the helper carries requests and `osmates
 ([ADR-0266](adr/0266-osmatesd-decides-for-the-remote-api.md)). `DeviceAccess` in Application holds the devices, the
 keys this Mac signs with, the pairing window and its question, the confirmations' nonces and the kept answers, and
 writes the audit trail. The helper has the TLS key and sends a `DeviceCall` for each thing it asks or tells.
+`DeviceCalls` answers them: `DeviceAccess` those about devices, `DeviceMachines` the reads and orders about machines,
+and `DeviceEventLog` what changed. `DeviceMachines` calls the same `VirtualMachineSupervisor` and `JobQueue` as the
+app does, takes what a machine allows from `MachineActions`, and gives each refusal its code from the document. An order
+runs only under the admitted request of the same operation and machine. `MachineMoves` keeps the moves to other Macs in
+`moves.json` ([ADR-0272](adr/0272-a-move-is-written-down-and-comes-back.md)).
 
 An agent's questions reach a person's devices through `DeviceAccess` too
 ([ADR-0273](adr/0273-questions-on-a-persons-devices.md)). `AgentAccess` asks and takes the first answer.
@@ -450,6 +455,8 @@ and [OSMatesMobile](#osmatesmobile) has its client. The
   ([ADR-0268](adr/0268-one-viewer-module-for-ios-and-macos.md)).
 - `OSMatesFakeMac` answers the generated client in one process by the document's rules and streams its machines' screens,
   for tests and the iPhone and iPad app's demo. No program of the Mac links it, which `SharedModuleImportsTests` checks.
+- `OSMatesRemoteContract` has `MachineContract`, what a Mac does with the operations about machines. `OSMatesFakeMacTests`
+  runs it against the fake Mac and `OSMatesRemoteTests` against `osmatesd`'s own use cases. Only tests link it.
 
 `Packages/OSMatesRemoteAPI/Tools` is a package of its own with the generator, the rules the document follows and their
 build plugin. Nothing that ships depends on it.
@@ -908,6 +915,7 @@ connection passes these in order:
    `RemoteOperations` has the handlers. A new operation is a method there, and a rule for all of them a middleware in
    `RemoteAPI`. `/mcp` is a route of its own, `RemoteAgents`, which reads `OSMates-Agent` and hands a paired Mac's
    request to an `MCPEndpoint` of OSMatesMCP.
+6. `RemoteEvents` keeps each device's two event streams and reads `osmatesd`'s log for them.
 
 `RemoteCallMiddleware` takes the caller, the risk, the need for an Idempotency-Key and the place in the audit trail from
 the operation's `OperationRule` alone. It reads the body within its limit, checks a confirmation's parts against the

@@ -204,8 +204,10 @@ extension VirtualMachineSupervisor {
         await changeGuestNotice(of: id) { $0.revert?.booted == false ? $0.booted(because: reason) : $0 }
     }
 
+    // Every request that takes the machine calls this, the one with which a restart asks its own guest too.
     func cancelGuestRestart(_ id: VirtualMachineID) {
-        guard guestRestarts.removeValue(forKey: id) != nil else { return }
+        guard let restart = guestRestarts[id], restart != Self.askingRestart else { return }
+        guestRestarts[id] = nil
         if records[id]?.spec.system == .macOS {
             releasePlace(of: id)
         }
@@ -251,21 +253,34 @@ extension VirtualMachineSupervisor {
     }
 
     // Who asked for a restart: the person, a program in the guest, which hears the notice and gets its answer before
-    // the stop, or the machine's watchdog, which hears that its checks passed and whose stop has a bound (ADR-0158).
+    // the stop, the machine's watchdog, which hears that its checks passed and whose stop has a bound (ADR-0158), or a
+    // device, whose restart only asks the guest and leaves one that isn't off within the bound on.
     public enum Restarter: Sendable {
         case person
         case guest(answering: @Sendable () async -> Void)
         case watchdog(accepted: @Sendable () async -> Void)
+        case device(within: Duration, ask: @Sendable () async throws -> Void)
     }
+
+    // The restart that asks its guest to turn off in this task.
+    @TaskLocal private static var askingRestart: UUID?
 
     // The person's restart, which applies an allowlist to a run that took its network off for it (ADR-0086 decision
     // 16). A library machine only: one from a spec file starts again from its file.
     public func restart(named name: String) async throws -> VirtualMachineStatus {
+        guard let status = try await restart(named: name, by: .person) else {
+            throw ServiceError.invalidInput("\(name)'s restart gave way to another request.")
+        }
+        return status
+    }
+
+    // Nil when another request took the machine meanwhile.
+    func restart(named name: String, by restarter: Restarter) async throws -> VirtualMachineStatus? {
         let (configuration, record) = try await lookUp(name)
         guard let configuration else {
-            if record != nil {
+            if let record {
                 throw ServiceError.invalidInput(
-                    "\(name) runs from a spec file, which OSMates does not restart: stop it and start it again from its "
+                    "\(record.status.name) runs from a spec file, which OSMates does not restart: stop it and start it again from its "
                         + "file.")
             }
             throw ServiceError.noSuchMachine(name)
@@ -275,10 +290,7 @@ extension VirtualMachineSupervisor {
         guard isActive(configuration.id), let state = records[configuration.id]?.status.state,
             state == .running || state == .paused
         else { throw ServiceError.machineNotRunning(configuration.name) }
-        guard let status = try await restart(configuration, by: .person) else {
-            throw ServiceError.invalidInput("\(configuration.name)'s restart gave way to another request.")
-        }
-        return status
+        return try await restart(configuration, by: restarter)
     }
 
     // `accepted` runs once the checks and the launch gate let the restart go, before its stop. Nil when another
@@ -372,19 +384,21 @@ extension VirtualMachineSupervisor {
             isWatchdog = false
         }
         guard guestRestarts[machine.id] == token else { return nil }
+        switch restarter {
         // A guest whose agent stopped answering may not shut down, so the watchdog's stop has a bound.
-        if isWatchdog {
-            _ = try await watchdogStop(machine.id, while: token)
-        } else {
+        case .watchdog: _ = try await watchdogStop(machine.id, while: token)
+        case .person, .guest:
             try await requestStop(machine.id)
-            while guestRestarts[machine.id] == token {
-                reapExitedWorkers()
-                if let record = records[machine.id], record.status.state.isFinal,
-                    record.status.workerProcessIdentifier.map({ !launcher.isRunning($0) }) ?? true
-                {
-                    break
-                }
+            while guestRestarts[machine.id] == token, !hasEnded(machine.id) {
                 try? await Task.sleep(for: .milliseconds(200))
+            }
+        case .device(let limit, let ask):
+            try await Self.$askingRestart.withValue(token) { try await ask() }
+            var deadline = now + limit
+            while guestRestarts[machine.id] == token, !hasEnded(machine.id) {
+                if records[machine.id]?.status.shutdownWait?.work == .installingUpdates { deadline = now + limit }
+                guard now < deadline else { throw ServiceError.stillOn(machine.name) }
+                try await Task.sleep(for: .milliseconds(200))
             }
         }
         guard guestRestarts[machine.id] == token else { return nil }
@@ -403,6 +417,13 @@ extension VirtualMachineSupervisor {
         return try await coldStart(current, options: run)
     }
 
+    // Its worker has exited too, which a start waits for.
+    private func hasEnded(_ id: VirtualMachineID) -> Bool {
+        reapExitedWorkers()
+        guard let status = records[id]?.status, status.state.isFinal else { return false }
+        return status.workerProcessIdentifier.map { !launcher.isRunning($0) } ?? true
+    }
+
     public func recordGuestEvent(_ event: VirtualMachineEvent.Kind, for id: VirtualMachineID, name: String) {
         append(event, for: id, name: name)
     }
@@ -415,5 +436,12 @@ extension VirtualMachineSupervisor {
             throw ServiceError.invalidInput(GuestHostWords.notALibraryMachine)
         }
         return configuration
+    }
+}
+
+extension ServiceError {
+    // Asked to turn off, and nothing cut its power.
+    static func stillOn(_ machine: String) -> ServiceError {
+        .controlFailed("\(machine) didn't turn off. It is still on.")
     }
 }

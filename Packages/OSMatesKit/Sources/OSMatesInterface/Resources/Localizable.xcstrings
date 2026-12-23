@@ -1691,6 +1691,12 @@
     "Built into the guest agent for macOS" : {
 
     },
+    "Change its network" : {
+
+    },
+    "Change its settings" : {
+
+    },
     "CLI" : {
 
     },
@@ -2517,6 +2523,9 @@
     "Delete" : {
 
     },
+    "Delete an unfinished machine" : {
+
+    },
     "Delete Anyway" : {
 
     },
@@ -2838,6 +2847,9 @@
     "End the agent’s process" : {
 
     },
+    "End the agent’s session" : {
+
+    },
     "End the agent’s session on this machine" : {
 
     },
@@ -3064,6 +3076,9 @@
 
     },
     "Force Stop…" : {
+
+    },
+    "Force to stop" : {
 
     },
     "Force “%@” to stop?" : {
@@ -4006,6 +4021,9 @@
     "Join “%@” with its recovery key…" : {
 
     },
+    "Keep a snapshot" : {
+
+    },
     "KVM" : {
 
     },
@@ -4149,6 +4167,9 @@
       }
     },
     "Length" : {
+
+    },
+    "Let a kept snapshot go" : {
 
     },
     "Let a Mac that chooses Connect to a Mac… pair with this one" : {
@@ -4591,6 +4612,9 @@
           }
         }
       }
+    },
+    "Move to another Mac" : {
+
     },
     "Move to another volume" : {
 
@@ -7227,6 +7251,9 @@
     "Start From Disk…" : {
 
     },
+    "Start from the disk" : {
+
+    },
     "Start Without Network" : {
 
     },
@@ -7460,6 +7487,15 @@
 
     },
     "System Volume" : {
+
+    },
+    "Take a machine from another Mac" : {
+
+    },
+    "Take back a parked machine" : {
+
+    },
+    "Take control from the agent" : {
 
     },
     "TCP %@" : {

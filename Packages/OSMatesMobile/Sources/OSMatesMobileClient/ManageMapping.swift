@@ -302,6 +302,11 @@ extension ActivityStep.Action {
             case .returnControl: .returnControl
             case .ask: .ask
             case .answer: .answer
+            case .create: .create
+            case .clone: .clone
+            case .delete: .delete
+            case .move: .move
+            case .signIn: .signIn
             case nil: .other(action.text)
             }
     }

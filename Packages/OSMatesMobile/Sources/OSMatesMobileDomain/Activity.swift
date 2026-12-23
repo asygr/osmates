@@ -6,6 +6,7 @@ public struct ActivityStep: Hashable, Sendable, Identifiable {
     public enum Action: Hashable, Sendable {
         case look, click, type, useControl, run, readFile, writeFile, copyFile, useClipboard, takeSnapshot, revert
         case power, changeSettings, changeNetwork, startSession, endSession, takeControl, returnControl, ask, answer
+        case create, clone, delete, move, signIn
         case other(String)
     }
 

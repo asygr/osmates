@@ -42,11 +42,11 @@ import Testing
                 api: world.access)
             await remote.helperConnected()
             let first = try await remote.helperHello(RemoteHelperHello(fingerprint: nil))
+            let calls = world.calls
             let listener = try await RemoteAPIListener(
                 port: 0, identity: try DeviceTLSTests.identity(), state: first,
-                service: world.access,
-                api: RemoteAPI(
-                    service: world.access, operations: RemoteOperations(service: world.access), rules: rules))
+                service: calls,
+                api: RemoteAPI(service: calls, operations: RemoteOperations(service: calls), rules: rules))
             try await remote.reportNetwork(.listening)
             self.world = world
             self.remote = remote
@@ -150,10 +150,7 @@ import Testing
             let device = try await devices().first
             return device?.appVersion == "0.9.0" && device?.systemVersion == "iOS 27.1" && device?.lastUsedAt != nil
         }
-        // The machines are another part of the contract.
-        await #expect { try await connection.link.machines() } throws: { error in
-            if case .refused(let problem) = error as? MacFailure { problem.code == "noSuchOperation" } else { false }
-        }
+        #expect(try await connection.link.machines().isEmpty)
 
         _ = try await mac.world.access.removePairedDevice(device.id)
         try await eventually(timeout: .seconds(10)) {

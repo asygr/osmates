@@ -16,7 +16,7 @@ import Testing
         let machines = try await connection.link.machines()
 
         #expect(connection.details.name == "Demo Mac")
-        #expect(machines.map(\.system) == [.linux, .windows, .macOS, .linux, .linux])
+        #expect(machines.map(\.system) == [.linux, .macOS, .linux, .linux, .windows])
         for machine in machines {
             #expect(try await connection.link.machine(machine.id).summary == machine)
             let usage = try await connection.link.usage(of: machine.id)

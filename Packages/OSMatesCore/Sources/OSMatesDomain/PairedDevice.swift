@@ -26,6 +26,9 @@ public struct PairedDevice: Codable, Hashable, Sendable, Identifiable {
     public var owner: RemoteDeviceID?
     // Asked for questions through iCloud: the SHA-256 of the CloudKit user it reads them as, empty without one.
     public var cloudAccount: String?
+    // Another Mac that may send machines here: the device ID it has in the stores both use, which a person at this Mac
+    // named. Nil, as at first, refuses each.
+    public var sendsAs: String?
 
     public init(
         id: RemoteDeviceID, name: String, kind: Kind, model: String? = nil, fingerprint: DeviceFingerprint,

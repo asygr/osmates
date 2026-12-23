@@ -100,13 +100,19 @@ public enum DeviceCall: Codable, Hashable, Sendable {
     case change(DeviceChange, run: UUID)
     // Whose screen it is, asked by osmatesd itself before it opens the machine's.
     case screen(machine: String, run: UUID)
-    case mac
+    case mac(RemoteDeviceID?)
 
     case questions(for: RemoteDeviceID)
     case question(String, for: RemoteDeviceID)
     // A compact JWE as it came, for the question of the request's path.
     case answer(String, to: String, way: RemoteAnswerWay, run: UUID)
     case notifications(RemoteDeviceID)
+
+    case machines(MachineRead, by: RemoteDeviceID)
+    // By the ID its request's admission gave, once.
+    case order(MachineOrder, run: UUID)
+    // What happened after the event of this ID, waiting for something new. Nil starts now.
+    case events(after: String?, by: RemoteDeviceID, wait: Duration)
 }
 
 // What a device changes about itself. osmatesd takes it once, from the admitted request of its operation, for the device
@@ -161,6 +167,9 @@ public enum DeviceReply: Codable, Hashable, Sendable {
     case questions([RemoteQuestionEntry])
     case question(RemoteQuestionEntry)
     case notifications(DeviceNotifications)
+    case machines(MachineAnswer)
+    case events(ServedEvents)
+    case problem(ServedProblem)
     case refused(DeviceRefusalReason)
 }
 
@@ -212,13 +221,22 @@ public struct MacDescription: Codable, Hashable, Sendable {
     public var name: String
     public var host: MacOutline
     public var addresses: [ReachableAddress]
+    public var capabilities: [MacCapability]
 
-    public init(id: String, name: String, host: MacOutline, addresses: [ReachableAddress]) {
+    public init(
+        id: String, name: String, host: MacOutline, addresses: [ReachableAddress], capabilities: [MacCapability] = []
+    ) {
         self.id = id
         self.name = name
         self.host = host
         self.addresses = addresses
+        self.capabilities = capabilities
     }
+}
+
+// What this Mac does for a device now, by the document's names.
+public enum MacCapability: String, Codable, Hashable, Sendable, CaseIterable {
+    case createMachines, cloneMachines, snapshots, settings, moves, receiveMachines
 }
 
 public struct MacOutline: Codable, Hashable, Sendable {

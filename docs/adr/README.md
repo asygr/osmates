@@ -278,5 +278,6 @@ and 0137 to 0140 were never used.
 | 0268 | [One viewer module for iOS and macOS shows a machine's screen and sends input to it](0268-one-viewer-module-for-ios-and-macos.md) | proposed |
 | 0269 | [The Mac says what a device may do and how far it is, and the device sends each order under one key](0269-devices-orders-and-jobs.md) | proposed |
 | 0270 | [Checks hold what breaks a user or a release, with standard tools where one exists](0270-standard-checks-in-place-of-home-made-ones.md) | accepted |
+| 0272 | [A move to another Mac is written down step by step, and a machine that doesn't arrive comes back](0272-a-move-is-written-down-and-comes-back.md) | proposed |
 | 0273 | [`osmatesd` signs an agent's questions, judges a device's answers, and owns the iCloud container](0273-questions-on-a-persons-devices.md) | proposed |
 | 0274 | [The phone answers a question by one signed token, over the Mac's connection or iCloud](0274-questions-and-notifications-on-the-phone.md) | proposed |

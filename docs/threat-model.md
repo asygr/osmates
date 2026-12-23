@@ -790,6 +790,11 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   restart. The trail's line comes before the work, and without it nothing runs. The devices, the kept answers and their
   keyed hashes are in files only the person's account reads, and the Mac's signing, sealing and hashing keys are
   `osmatesd`'s own keychain item, the first two in the Secure Enclave where the build has its access group.
+- The remote API's machines: `osmatesd` runs an order once, for the operation and machine of a request it admitted, and
+  answers reads and events only while the device is paired. A device names a machine by its ID, never by a path or a
+  name, and reads no path of the Mac. Another Mac can have this one take a machine only once a person has let it, only
+  from a store both use, and only when the store's signed pointer says that the asking Mac parked it last. For a machine
+  that is already here or on its way, only the Mac at whose order it came may ask again.
 - The remote API's helper: it says to `osmatesd` which device a connection proved to be, what the document says of the
   operation, and that a signature covers the request it names, since it alone sees TLS and the body. Somebody who runs
   code in it can act as any paired device, and can leave out the confirmation of everything but a new Watch. Each new

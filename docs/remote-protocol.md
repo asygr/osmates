@@ -6,11 +6,17 @@ How an iPhone, an iPad, an Apple Watch, another Mac or a signed-in browser talks
 No released OSMates speaks it yet. Remote access works today as
 [Architecture](architecture.md#osmates-remoted-remotes-helper) describes. The package `Packages/OSMatesRemoteAPI` has
 the document, the code both sides share, the screen's messages and a fake Mac for tests. The Mac's server is in
-`OSMatesRemote`, for Debug builds. It has `/hello`, pairing, the devices and their notifications, `/v1/mac`, questions
-and their answers, `/mcp`, and a machine's screen, which is `openView`, `openSocket` and the WebSocket of section 5.1.
-An operation it lacks answers 404 `noSuchOperation`. No build has the entitlement for iCloud yet
-([ADR-0273](adr/0273-questions-on-a-persons-devices.md)). The iPhone and iPad app
-([ADR-0264](adr/0264-iphone-and-ipad-app-in-this-repository.md)) pairs with it over TLS in `MobileAppPairingTests`.
+`OSMatesRemote`, for Debug builds. An operation it lacks answers 404 `noSuchOperation`. It has these so far:
+
+- `/hello`, pairing, the devices and their notifications, and `/v1/mac`.
+- Machines: what they are, their pictures, use of the disk, activity, snapshots, settings, jobs and creations, every
+  order that changes one, and `/v1/events`.
+- Questions and their answers, and `/mcp` for a paired Mac. No build has the entitlement for iCloud yet
+  ([ADR-0273](adr/0273-questions-on-a-persons-devices.md)).
+- A machine's screen: `openView`, `openSocket` and the WebSocket of section 5.1.
+
+The iPhone and iPad app ([ADR-0264](adr/0264-iphone-and-ipad-app-in-this-repository.md)) pairs with it over TLS in
+`MobileAppPairingTests`. `MachineContract` holds the fake Mac and this one to the same answers about machines.
 
 [`openapi.yaml`](../Packages/OSMatesRemoteAPI/openapi.yaml) is the only source for operations, fields, codes and who may
 call what. This page has what it can't say. Where the two disagree, the document wins.
@@ -562,10 +568,17 @@ work starts.
 
 - Work that can outlast the connection answers 202 with a job. `jobChanged` says when to read it. A job that is no
   longer known didn't fail: read the machine.
-- A move is the exception. It is written to disk before each step and goes on after a restart of `osmatesd`, under the
-  same job ID, because in the middle of it the machine is on no Mac. One that can't end leaves the machine `parked`,
-  with `takeBack` among its actions. That holds too for a machine somebody parked at the Mac.
-- A list has `items` and maybe `nextCursor`. A cursor may expire, with 400 `invalidRequest`: start again.
+- An order that the Mac refuses at once gets the refusal and no job. The Mac waits up to 400 ms for one.
+- `shutDownMachine` and `restartMachine` ask the guest and never cut its power. A guest that stays on, as when it asks
+  about unsaved work, fails the job after three minutes and goes on running. Windows gets longer while it installs
+  updates. Only `forceStopMachine` cuts the power.
+- A move is written to disk before each step and goes on after a restart of `osmatesd`, under the same job ID, because
+  in the middle of it the machine is on no Mac. When the other Mac refuses, or doesn't answer for 10 minutes, the
+  machine comes back and the job fails with why. If that fails too the machine is `parked`, with `takeBack` among its
+  actions. That holds as well for a machine somebody parked at the Mac
+  ([ADR-0272](adr/0272-a-move-is-written-down-and-comes-back.md)).
+- A list has `items` and maybe `nextCursor`. The cursor is lost once the item it names is gone, with 400
+  `invalidRequest`: start again.
 - `If-Match` on settings. Where a person confirmed a number or a name, the request carries what they saw:
   `snapshotCount`, `snapshotId`, `savesFirst`, `fingerprints`. If it changed, 409 `changedSinceShown` and nothing
   happens.

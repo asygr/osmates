@@ -52,7 +52,7 @@ private struct NotTheAnswer: Error {}
             names += page.items.map(\.name)
             cursor = page.nextCursor
         } while cursor != nil
-        #expect(names == ["Debian", "Windows 11", "Ubuntu CI"])
+        #expect(names == ["Debian", "Ubuntu CI", "Windows 11"])
     }
 
     @Test func aMachineSaysWhyAnActionCannotRun() async throws {

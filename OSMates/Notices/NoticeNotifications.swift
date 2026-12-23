@@ -1,4 +1,5 @@
 import AppKit
+import OSMatesApplication
 import OSMatesDomain
 import OSMatesInterface
 import OSMatesPresentation

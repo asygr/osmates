@@ -155,7 +155,7 @@ let phone = DeviceDescription(name: "iPhone", kind: .iPhone, model: "iPhone18,1"
         #expect(connection.address == server.address)
         #expect(connection.details.name == "Mac Studio" && connection.details.appVersion == "0.9.0")
         let machines = try await connection.link.machines()
-        #expect(machines.map(\.name) == ["Debian", "Windows 11", "Ubuntu CI"])
+        #expect(machines.map(\.name) == ["Debian", "Ubuntu CI", "Windows 11"])
         #expect(try await connection.link.machine("m1").displays == [.init(width: 1920, height: 1200)])
         let picture = try #require(try await connection.link.picture(of: "m1", unlessTagged: nil))
         #expect(picture.png.count == 4)

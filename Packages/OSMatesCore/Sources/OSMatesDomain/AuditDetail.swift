@@ -438,11 +438,14 @@ public enum AuditDetail {
         case .deleteMachine(let name): ["name": AuditValue(name)]
         case .startMachine(_, let readiness, let options):
             start(options).merging(["readiness": AuditValue(readiness.rawValue)]) { _, new in new }
-        case .suspend: [:]
+        case .suspend, .startFromDisk, .shutDown, .restart, .forceStop: [:]
         case .snapshot(_, let name, let memory, let force):
             (name.map { ["name": AuditValue($0), "memory": AuditValue(memory)] } ?? ["memory": AuditValue(memory)])
                 .merging(force ? ["force": AuditValue(true)] : [:]) { _, new in new }
         case .revert(_, let snapshot): ["snapshot": AuditValue(snapshot)]
+        case .deleteSnapshot(_, let snapshot, let force):
+            ["snapshot": AuditValue(snapshot)].merging(force ? ["force": AuditValue(true)] : [:]) { _, new in new }
+        case .undoSession(_, let snapshot): ["snapshot": AuditValue(snapshot.uuidString)]
         case .execute(_, let process, let input): exec(process, input: input)
         case .run(let request): run(request)
         case .transfer(let request): transfer(request)
@@ -469,6 +472,7 @@ public enum AuditDetail {
             image(request.reference, credential: request.credential)
                 .merging(request.name.map { ["name": AuditValue($0)] } ?? [:]) { _, new in new }
         case .roam(let request): roaming(request)
+        case .sendMachine(let send): ["mac": AuditValue(send.mac), "macName": AuditValue(send.macName)]
         }
     }
 
@@ -478,7 +482,8 @@ public enum AuditDetail {
         case .execute, .run, .createMachine, .resumeCreation, .clipboard, .pushTemplate, .pullTemplate: false
         case .cloneMachine, .deleteMachine, .startMachine, .suspend, .snapshot, .revert, .transfer, .compactDisk,
             .growDisk, .workspacePush, .workspaceDiff, .exportDisk, .moveMachine, .updateMacOS, .updateFirmware,
-            .moveImageCache, .roam:
+            .moveImageCache, .roam, .sendMachine, .startFromDisk, .shutDown, .restart, .forceStop, .deleteSnapshot,
+            .undoSession:
             true
         }
     }
@@ -512,8 +517,8 @@ public enum AuditDetail {
             ["machineID": AuditValue(machine.id.description), "machineName": AuditValue(machine.name)]
         case .deleted(let creation): ["creation": AuditValue(creation)]
         case .started(let status, _, _): ["machineID": AuditValue(status.id.description)]
-        case .suspended(let status): ["machineID": AuditValue(status.id.description)]
-        case .snapshot(let snapshot): ["snapshot": AuditValue(snapshot.id.uuidString)]
+        case .suspended(let status), .stopped(let status): ["machineID": AuditValue(status.id.description)]
+        case .snapshot(let snapshot), .snapshotDeleted(let snapshot): ["snapshot": AuditValue(snapshot.id.uuidString)]
         case .reverted(let revert):
             revert.savedBefore.map { ["savedBefore": AuditValue($0.id.uuidString)] } ?? [:]
         case .process(let state): process(state)

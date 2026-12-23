@@ -36,6 +36,19 @@ struct DeviceWorld: Sendable {
             presentQuestion: { [questions] in questions.withLock { $0 += 1 } })
     }
 
+    // With a library of no machines.
+    var calls: DeviceCalls {
+        let supervisor = VirtualMachineSupervisor(
+            networks: FakeNetworkProvider(), launcher: FakeWorkerLauncher(), library: .fake(),
+            hostNetwork: FakeHostNetwork(), processes: FakeProcessMonitor(), processIdentifier: 1, version: "1")
+        let jobs = JobQueue(service: supervisor, output: FakeJobOutputStore(), host: FakeHostFileSystem())
+        return DeviceCalls(
+            access: access,
+            machines: DeviceMachines(
+                service: supervisor, jobs: jobs, audit: FakeAuditService(entries: []), host: .fake),
+            events: DeviceEventLog())
+    }
+
     static func device(
         _ key: P256.Signing.PublicKey = P256.Signing.PrivateKey().publicKey, name: String = "Phone",
         kind: PairedDevice.Kind = .iPhone, confirmation: P256.Signing.PublicKey? = nil

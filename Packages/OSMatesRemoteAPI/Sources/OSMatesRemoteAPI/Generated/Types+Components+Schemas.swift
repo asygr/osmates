@@ -3934,6 +3934,11 @@ extension Components {
                     case returnControl = "returnControl"
                     case ask = "ask"
                     case answer = "answer"
+                    case create = "create"
+                    case clone = "clone"
+                    case delete = "delete"
+                    case move = "move"
+                    case signIn = "signIn"
                 }
                 /// - Remark: Generated from `#/components/schemas/ActivityStep/action/value1`.
                 public var value1: Components.Schemas.ActivityStep.ActionPayload.Value1Payload?

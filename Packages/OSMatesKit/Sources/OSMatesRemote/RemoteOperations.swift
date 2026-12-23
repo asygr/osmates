@@ -8,14 +8,23 @@ import OSMatesScreenWire
 // The operations this Mac has. Another one answers `noSuchOperation`.
 struct RemoteOperations: UnimplementedOperations {
     let service: any DeviceCallService
-    var sockets: RemoteSockets?
+    let events: RemoteEvents
+    let sockets: RemoteSockets?
+
+    init(service: any DeviceCallService, events: RemoteEvents? = nil, sockets: RemoteSockets? = nil) {
+        self.service = service
+        self.events = events ?? RemoteEvents(service: service)
+        self.sockets = sockets
+    }
 
     func getHello(_ input: Operations.GetHello.Input) async throws -> Operations.GetHello.Output {
         .ok(.init(body: .json(.init(apiVersions: [1], isPaired: RemoteCaller.current?.device != nil))))
     }
 
     func getMac(_ input: Operations.GetMac.Input) async throws -> Operations.GetMac.Output {
-        guard case .mac(let mac) = try await answer(.mac) else { throw Self.otherReply }
+        guard case .mac(let mac) = try await answer(.mac(RemoteCaller.current?.device?.id)) else {
+            throw Self.otherReply
+        }
         return .ok(.init(body: .json(.init(mac))))
     }
 
@@ -111,7 +120,7 @@ struct RemoteOperations: UnimplementedOperations {
         return .change(change, run: run)
     }
 
-    private func caller() throws -> RemoteDeviceID {
+    func caller() throws -> RemoteDeviceID {
         guard let device = RemoteCaller.current?.device else { throw ProblemError(.notPaired) }
         return device.id
     }
@@ -229,10 +238,10 @@ struct RemoteOperations: UnimplementedOperations {
 
     // MARK: -
 
-    private static let unreadable = ProblemError(.unreadable)
-    private static let otherReply = ProblemError(500, .internalError, "Something went wrong on this Mac.")
+    static let unreadable = ProblemError(.unreadable)
+    static let otherReply = ProblemError(500, .internalError, "Something went wrong on this Mac.")
 
-    private func answer(_ call: DeviceCall) async throws -> DeviceReply {
+    func answer(_ call: DeviceCall) async throws -> DeviceReply {
         let reply = try await service.answer(call)
         if case .refused(let reason) = reply { throw ProblemError(reason) }
         return reply
