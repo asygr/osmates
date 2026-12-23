@@ -6,7 +6,7 @@ Use these rules to place code, keep the interface consistent and change the API 
 
 | Change | Place |
 |---|---|
-| A new module | `Packages/OSMatesCore` when `osmatesd`, `osmates` or `osmates-remoted` and another program link it and no ADR keeps it to fewer programs, `Packages/OSMatesKit` otherwise; its tests in `Packages/OSMatesKit/Tests` either way, and the shared modules an OSMatesKit module or a program imports in `SharedModuleImportsTests` ([ADR-0220](../adr/0220-shared-framework-and-arm64e-helpers.md)) |
+| A new module | `Packages/OSMatesCore` when `osmatesd`, `osmates` or `osmates-remoted` and another program link it and no ADR keeps it to fewer programs, `Packages/OSMatesKit` otherwise; its tests in `Packages/OSMatesKit/Tests` either way ([ADR-0220](../adr/0220-shared-framework-and-arm64e-helpers.md)) |
 | A value, identifier or validation rule | `OSMatesDomain` |
 | A key of `config.json` | `OSMatesDomain`; from the first release on, an optional key whose absence means what the machine did before it, or a new `MachineConfiguration` version with its migration and a line under Changed in the release's text ([ADR-0094](../adr/0094-snapshots-before-machine-version-changes.md)) |
 | A key or origin of a snapshot's `manifest.json` | `OSMatesDomain`; from the first release on, only optional keys and new `SnapshotOrigin` cases, whose snapshots an earlier build leaves out of its listing and keeps on disk ([ADR-0094](../adr/0094-snapshots-before-machine-version-changes.md)) |
@@ -23,7 +23,7 @@ Use these rules to place code, keep the interface consistent and change the API 
 | Code that runs in a guest | `osmates-agent/` (Rust); its protocol changes with `OSMatesGuestAgent` and ADR-0032, except the bootstrap of ADR-0040 and `osmates-agent/tests/fixtures/bootstrap.json`, which stay as they are from the first release on |
 | An MCP tool | `OSMatesMCP`, the corresponding CLI command and the plugin skill; see [MCP tools](#mcp-tools). |
 | Code or data from another project that the app links, carries or downloads | a folder in `ThirdParty` with its license and notices unchanged, a README and `component.json` ([`ThirdParty/README.md`](../../ThirdParty/README.md)); code linked into anything OSMates ships must pass the license policy, which every build checks ([ADR-0087](../adr/0087-open-source-notices-and-sbom.md)) |
-| An error a person or an agent can act on | its words in `ServiceError.explanation` or the Domain cause, its steps as `RecoveryAction`, and how each surface runs them in `CommandLineRecovery`, `MCPRecovery` and the app's `RecoveryText`; no OSMates command, flag or tool in the words, which `ServiceWordsScanTests` checks ([ADR-0104](../adr/0104-shared-errors-and-recovery-actions.md)) |
+| An error a person or an agent can act on | its words in `ServiceError.explanation` or the Domain cause, its steps as `RecoveryAction`, and how each surface runs them in `CommandLineRecovery`, `MCPRecovery` and the app's `RecoveryText`; no OSMates command, flag or tool in the words ([ADR-0104](../adr/0104-shared-errors-and-recovery-actions.md)) |
 | What a Mac's edition allows | a gate that reads `Entitlement.features` from `EditionSource`, which osmatesd decides, and an `EditionFeature` case for a Pro or Team feature; the feature's code stays here under the MIT License, and the official app's private package holds only the account ([ADR-0164](../adr/0164-free-pro-and-team-editions.md), [ADR-0238](../adr/0238-free-for-every-use.md)) |
 | Speaking ACP with the person's own coding agent | `OSMatesACP`, over the `LocalAgents` port; the agent's process in Platform's `ChildLocalAgents`, its fake in `FakeACPAgent` ([ADR-0200](../adr/0200-the-persons-own-agent-over-acp.md)) |
 | Drafting a machine with Apple's on-device model | `OSMatesLanguageModel`, over the `MachineDrafter` port; the tools' answers in `MachineDraftFacts`, the check in Domain's `MachineDraft.fitted`, its fake in `FakeMachineDrafter` ([ADR-0201](../adr/0201-setup-assistant-on-apples-on-device-model.md)) |
@@ -48,9 +48,8 @@ The [module map](../architecture.md#module-map) lists the layers and their modul
 
 An MCP tool needs these definitions and checks:
 
-- Define it in `OSMatesMCP/ToolDefinitions.swift`. `ToolSchemaTests` checks it, and `MCPStaticSurfaceTests` enforces
-  the `tools/list` budget: 8,000 bytes per tool and 64,000 per listing, with descriptions limited to 1,024 UTF-16
-  code units and instructions to 4,096. It prints each profile's total as a notice in CI
+- Define it in `OSMatesMCP/ToolDefinitions.swift`. `ToolSchemaTests` checks it against what clients refuse or cut:
+  descriptions over 1,024 UTF-16 code units, and instructions over 4,096
   ([ADR-0120](../adr/0120-mcp-tool-list-size-budget.md)).
 - List its operation in `ToolOperations.swift`, which profiles use to select tools. A tool has one operation,
   except `vm_run`, which has two. Classify its requests with an `AgentOperation` in osmatesd
@@ -59,8 +58,8 @@ An MCP tool needs these definitions and checks:
   arguments in `OSMatesMCP/AgentCommandLine.swift`. Add a row to `AgentCommandLineTests`;
   `AgentCommandReferenceTests` checks it against the reference.
 - Update the skill in `plugins/osmates` if tool usage changes, and its copy in `OSMatesMCP/ToolboxSkills.swift`, which
-  `osmates mcp` serves. `SkillTests` holds the two equal and the skill within 4,096 bytes, its front matter one
-  `key: <JSON value>` a line ([ADR-0143](../adr/0143-agent-commands-share-mcp-sessions.md),
+  `osmates mcp` serves. `SkillTests` holds the two equal and the commands and tools it names real. Its front matter
+  is one `key: <JSON value>` a line ([ADR-0143](../adr/0143-agent-commands-share-mcp-sessions.md),
   [ADR-0241](../adr/0241-mcp-serves-the-agent-skill.md)).
 - For `screen_elements`, keep each read mode within the limits `ElementReadBudgetTests` checks against the recorded
   trees in `OSMatesMCPTests/Fixtures/Elements`
@@ -68,104 +67,45 @@ An MCP tool needs these definitions and checks:
 
 ## Interface conventions
 
-The app and the worker use the design language of the newest macOS they run on, through Apple's public APIs: Liquid
-Glass on macOS 26 and 27. Native means current. Default controls stacked in a grey form are unfinished, and a screen
-that would look at home on macOS 12 fails review. Building from system parts is about how a view is made, not how much
-design it gets: compose system controls with care, never re-create one. `make lint` holds what a search can find (see
-[Checks](#checks)), and review holds the rest against Apple's own apps on the same macOS
-([ADR-0231](../adr/0231-current-macos-design-language.md)).
+The app and the worker follow Apple's [Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines)
+with system controls and public APIs, in the design language of the newest macOS they run on
+([ADR-0231](../adr/0231-current-macos-design-language.md)). These rules say what the guidelines leave open.
 
-### Glass and layers
+### Views
 
-- Liquid Glass is the controls and navigation layer: toolbars, sidebars, floating bars and the buttons in them. Content
-  (text, lists, choices, progress, forms) sits on the window's own background.
-- Glass comes from the system: the bars and sheets that carry it, `.buttonStyle(.glass)` and `.glassProminent`, and
-  `glassEffect` on a custom control inside a `GlassEffectContainer` with the controls beside it, so they blend and
-  morph together.
-- No glass on content, no glass or material cards, no glass on glass, and no imitation glass made of a blur and an
-  overlay.
-- A floating bar goes in a `safeAreaBar`, with no divider and no background of its own. The scroll edge effect, left
-  automatic, separates it from content, and at rest no content sits under it.
-- Status that isn't a control isn't glass: it is plain text and a system `ProgressView`.
+- Liquid Glass is for toolbars, sidebars, floating bars and their buttons. Content has no glass or material card, and a
+  custom control's `glassEffect` sits in one `GlassEffectContainer` with the controls beside it.
 - A toolbar and the content below it are one surface: no background or separator of the toolbar's own at rest, a page
   that runs up under it, and section headers that don't stick. A running machine's display stays below the toolbar
   ([ADR-0256](../adr/0256-toolbar-and-content-are-one-surface.md)).
-
-### Layout
-
-- One title per view, leading: `.largeTitle.bold()` or `.title`, then a short lead line in `.title3` with
-  `.secondary`, then `.body`. Only the macOS text styles.
-- A window or a sheet takes its content's size: `.windowResizability(.contentSize)` with `.windowResizeAnchor(.top)`,
-  `.presentationSizing(.fitted)` with a minimum and an ideal size, and `.defaultSize` for a window people resize.
-  `SheetPage` takes the system's sizing, since `.fitted` sizes a sheet only as it opens. Never `.frame(width:)` with a
-  number on a sheet or a window, nor `.presentationSizing(.form)`, a fixed 470 x 400 on macOS 27.
-- Where the content titles itself, `.toolbar(removing: .title)` hides the drawn title and keeps it for the Window menu
-  and VoiceOver. A toolbar with no items hides its background.
-- Content gets room: the system's spacing and margins (`scenePadding`). A dense stack of rows is a settings pane, not a
-  first-run screen or a dialog.
-- The app icon shows once, where the app introduces itself. Elsewhere a hierarchical SF Symbol heads a view.
-
-### Controls
-
-- Setup, onboarding and empty states use `.controlSize(.extraLarge)`, 36 points on macOS 27. Everyday windows use the
-  size Apple's apps use for the same job.
-- One prominent action per view, on the trailing side: `.buttonStyle(.glassProminent)`, the default action when it is
-  safe ([Keyboard and accessibility](#keyboard-and-accessibility)). The others are `.glass` at the same size. Style
-  marks the primary, not size, and capsule shapes stay automatic.
-- A choice between a few options is a stack of large toggle buttons, not radio rows: `Toggle` with
-  `.toggleStyle(.button)`, a `Label` with a symbol, a title and a detail line, `.buttonSizing(.flexible)` and
-  `.buttonBorderShape(.roundedRectangle)`. The detail stays in the label's color, since `.secondary` on the selected
-  fill is blue on blue.
-- The control fits the choice: a segmented picker for a mode, a menu for many options, a switch for on and off, a list
-  with selection for items.
+- A sheet or window takes its content's size, never a fixed width. `SheetPage` takes the system's sizing, since `.fitted`
+  sizes a sheet only as it opens. `.presentationSizing(.form)` is a fixed 470 x 400 on macOS 27.
 - Push buttons in a row go in `ButtonRow` (`OSMatesInterface/Layout`), which stacks them when their titles do not fit.
-
-### Appearance
-
-| Do | Don't |
-|---|---|
-| Corners from their container: `ConcentricRectangle`, `.rect(corners: .concentric(minimum:))`, `.containerShape(_:)` | A fixed corner radius, a drawn border or capsule |
-| Secondary text with `.foregroundStyle(.secondary)`; a grouped form's values with `.foregroundStyle(.primary)`, as `ReadableRow` draws them | Red text for errors, `.foregroundStyle(.red)`, `Color.red`, `NSColor.systemRed` |
-| An error or a warning as a `Label` with `xmark.octagon.fill` or `exclamationmark.triangle.fill` in `.multicolor`, the text in the normal color, or `ExplanationView` | Color as the only signal |
-| Two facts as title and subtitle, three as title, subtitle and a trailing value, or `LabeledContent` rows | Facts joined with a middle dot or a dash |
-| State as a word with its SF Symbol from `OSMatesInterface` (`MachineStatusLabel`) | Capsule badges, colored dots, a filled circle for running |
-| Exact text (commands, keys, JSON) as selectable `.monospaced()` text in a form row, or a `GroupBox` for a block | Code on a rounded fill |
-| Empty, failed and unavailable states as `ContentUnavailableView`, each with its next action | A blank table, or "None" after a failed read |
-| Content images at fit size or the system icon size | Placeholders and spinners drawn in shapes |
-| System fonts through the text styles, section headers from `Section` | `.font(.system(size:))`, bold or all-caps headers made by hand |
-| SF Symbols 7, hierarchical or monochrome; a symbol effect such as `.drawOn` for a state that changed | Tinted symbols, symbol effects as decoration |
-| The accent on the primary action and the selection, as the system draws them, and on the one custom overlay, the agent's pointer | Purple, `.tint` for decoration, shadows, gradients, a forced dark appearance |
-| Motion from the system: glass morphing with `glassEffectID`, symbol effects, system transitions; a crossfade or none under Reduce Motion (`accessibilityReduceMotion`, `.symbolEffectsRemoved()`) | Motion for its own sake |
-| The system's drop highlight | A drawn drop border |
-
-### On macOS 26
-
-Every API above is in macOS 26 but a few of macOS 27's: AppKit's `cornerConfiguration` with `.containerConcentric`,
-`textInputBorderShape`, `.textFieldStyle(.bordered)` and `.pickerStyle(.tabs)`. Each sits in one helper in
-`OSMatesInterface`, gated as [The previous macOS](#rules-every-change-follows) says, with 26.4's closest system style
-as its fallback and the same layout. macOS 26 gets the same screen, never a second design.
+- In a choice shown as large toggle buttons, the detail line keeps the label's color: `.secondary` on the selected fill
+  is blue on blue.
+- A grouped form's values go through `ReadableRow`, since the form's own secondary color is below 4.5:1 on macOS 27.
+- An error or a warning is a `Label` with its multicolor symbol, or `ExplanationView`; a machine's state is its word with
+  its symbol, from `MachineStatusLabel`. Nothing is told by color alone.
+- An empty, failed or unavailable state is a `ContentUnavailableView` with its next action, never "None" after a failed
+  read.
+- What only macOS 27 has (`cornerConfiguration` with `.containerConcentric`, `textInputBorderShape`,
+  `.textFieldStyle(.bordered)`, `.pickerStyle(.tabs)`) sits in one helper in `OSMatesInterface`, gated as
+  [The previous macOS](#rules-every-change-follows) says, with 26.4's closest system style as its fallback and the same
+  layout.
 
 ### Words
 
-- Title Case for window titles, menu items, buttons, toolbar labels, section headers and tabs ("Take Snapshot…", "Show
-  Agent Activity"); sentence case for descriptions, footers, help tags, alerts that ask and notifications ("Delete
-  “Ubuntu”?", "Ubuntu is ready").
-- An ellipsis only when the command asks for more before it acts.
 - Machine and file names in curly double quotes in sentences and titles: “Build Server”.
 - Words name a machine by its name; commands, file names and ssh by its host name; clients address it by its
   identifier ([ADR-0235](../adr/0235-machine-names-and-host-names.md)).
 - One word per idea: Start a machine that is off, Resume a suspended or paused one, Open shows its window, Shut Down asks
   the guest, Force Stop cuts power, Restart. Off and Failed are states; the `osmates` command and MCP say `stopped`.
   "Machine", never "VM" or "guest" in the app's own words, but where guest names the system inside.
-- Name what happens, not the mechanism; no SHA-256, JSON-RPC or relay ratios in primary text.
-- A button says its action; never OK for a choice. Cancel cancels.
-- No em dash and no middle dot in any string.
 - Every string the app or the worker shows is in a String Catalog: the app's, the worker's or `OSMatesInterface`'s.
   Text osmatesd words, explanations and notices, shows as osmatesd gives it.
 
 ### Keyboard and accessibility
 
-- Every command is in a menu, with the standard shortcut where one exists.
 - `.keyboardShortcut(.defaultAction)` only on a safe affirmative button (Continue, Create, Connect, Save Diagnostics,
   Finish Update, Revert when the state is saved first); never on Allow, Delete, Force Stop, Revoke, Disconnect or Undo
   Agent Session.
@@ -176,50 +116,18 @@ as its fallback and the same layout. macOS 26 gets the same screen, never a seco
 - A sheet puts the focus on its list or its first field, also on a field that shows after a step. A long `Form` asks for
   it once from the `Form`, not from a row's `onAppear`, which runs again as the row scrolls back in.
 - A row that combines its children gives a label and a value; an icon-only button has a label; decoration is hidden.
-- A group of choice toggles is one labeled container (`.accessibilityElement(children: .contain)`), and each toggle
-  reads as selected or not.
 - A spinner says what it waits for, with its own label or combined with the text beside it.
 - A button every row repeats names its row's item for VoiceOver: "Revoke “ci”…".
-- Nothing is told by color alone.
-
-### How a screen is made
-
-1. **Specimen first.** For a new or redone screen, put 2 to 4 variants of the candidate system controls side by side
-   in a preview or a small test window, capture them in light and dark, and pick by looking.
-2. **Build the chosen variant** and check it in the real running window, where the window server draws the title
-   bar, toolbar, glass and sheet presentation ([Interface checks](testing.md#interface-checks)).
-3. **Check every appearance:** light, dark, the inactive window (`appearsActive`), Reduce Transparency, Increase
-   Contrast (`colorSchemeContrast`) and, on macOS 27, Show Borders (`accessibilityShowBorders`). System controls adapt
-   by themselves; a custom piece reads these values.
-4. **Compare before review.** Put a screenshot beside the closest screen of an Apple app on the same macOS, such as
-   System Settings, Xcode, Games, Passwords, Journal, Preview or Setup Assistant, and fix what looks older, denser or
-   flatter.
-5. **Attach it to the pull request:** the variants and why one won, the comparison, and before and after screenshots
-   in light and dark ([pull request requirements](../../CONTRIBUTING.md#commits-and-pull-requests)).
-
-Review asks whether the screen would look at home in Apple's own apps on macOS 26 or 27. If not, it isn't done.
 
 ### Checks
 
+- Check a changed view in the real running window ([Interface checks](testing.md#interface-checks)), in light and dark,
+  under Reduce Transparency and Increase Contrast. Its pull request carries before and after screenshots.
 - `make build` runs `scripts/build/sync-strings.sh`, which brings each String Catalog in step with the strings the build
   extracted, as only an Xcode IDE build does by itself. Commit what it writes; a rebase takes main's catalog and builds
-  again rather than merging one by hand.
-- `make lint` runs `scripts/check/check-interface.sh` over `OSMates/`, `OSMatesWorker/` and `OSMatesInterface`. It
-  rejects red text (including implicit `.red` and `.systemRed`), color literals, drawn rounded rectangles and
-  capsules, a fixed corner radius in any form (`cornerRadius`, a `.fixed` or numeric corner, a button's
-  `.roundedRectangle(radius:)`), shadows, gradients, blurs, fixed font sizes and widths, em dashes and middle dots in
-  strings, and status words outside `OSMatesInterface`. It also rejects keys missing from a String Catalog. An
-  interpolation whose type extraction cannot infer matches any format specifier.
-  `scripts/test/test-check-interface.sh` checks these rules.
-- The check takes the system's concentric shapes and the glass APIs. A search can't tell content from controls, so
-  review holds where glass goes.
-- A measured exception needs one line per occurrence in `scripts/check/check-interface/allowed.txt`. Today they are
-  Find Machines' status words, which App Intents' metadata takes only as literals. An entry whose file or matching
-  occurrence is gone also fails. The agent's pointer is the one custom drawing without a system replacement; it shapes
-  its name's material with a mask image. Run `scripts/check/check-interface.sh --list` to list every matching
-  occurrence.
-- No test renders a view into images. A view's words, navigation and layout have behavior tests over fixtures, and the
-  rest is checked on the real running window ([Interface checks](testing.md#interface-checks)).
+  again rather than merging one by hand. `make lint` fails on a key a catalog lacks.
+- No test renders a view into images, and none holds a fixed sentence: tests cover the branches, plurals, formats and
+  escaping of a view's words.
 
 ## API changes
 
@@ -426,7 +334,7 @@ packages are folders of the project ([ADR-0006](../adr/0006-project-structure-an
 [ADR-0038](../adr/0038-xcode-test-plan.md)). A target that links the shared modules links the product `OSMatesCore`.
 The app's Embed Frameworks phase embeds `OSMatesCore.framework` for the programs in its bundle, and the UI tests' one a
 copy for their runner; no other target embeds it. A new program in the bundle gets `@executable_path` rpaths that reach
-`Contents/Frameworks`, a row in `PROGRAMS` in `scripts/release/release.sh`, whose `check_shared_framework` checks them,
-and its shared modules in `SharedModuleImportsTests` ([ADR-0220](../adr/0220-shared-framework-and-arm64e-helpers.md)).
+`Contents/Frameworks`, a row in `PROGRAMS` in `scripts/release/release.sh`, whose `check_shared_framework` checks them
+([ADR-0220](../adr/0220-shared-framework-and-arm64e-helpers.md)).
 
 See also: [Development docs](index.md), [Architecture](../architecture.md), [Writing docs](docs.md), [Testing](testing.md).

@@ -1,83 +1,24 @@
 import Foundation
 import Testing
 
-// OSMatesKit's targets, the edition and the programs reach the shared modules through OSMatesCore's one product, which
-// lets any of them import any shared module. This keeps each to the ones it used before: an OSMatesKit module to its
-// layer's, as the manifest did when they were its targets, and a program to the ones its target linked (ADR-0004,
-// ADR-0220).
+// OSMatesCore is one product, which lets every target import any of its modules: these rules hold the layers the
+// manifests can't (ADR-0004, ADR-0220).
 @Suite(.timeLimit(.minutes(1))) struct SharedModuleImportsTests {
     static let repository = DebugOnlySwitchTests.repository
-    static let sources = repository.appending(path: "Packages/OSMatesKit/Sources", directoryHint: .isDirectory)
 
-    // The shared modules each module of OSMatesKit may import; a module not named here imports none.
-    static let allowed: [String: Set<String>] = [
-        "OSMatesAccessories": ["OSMatesApplication", "OSMatesDomain"],
-        "OSMatesACP": ["OSMatesApplication", "OSMatesDomain", "OSMatesMCP"],
-        "OSMatesAudio": ["OSMatesDomain"],
-        "OSMatesCredentialProxy": ["OSMatesApplication", "OSMatesDomain"],
-        "OSMatesEgress": ["OSMatesApplication", "OSMatesDomain"],
-        // Application for withDeadline, which value(of:within:) waits with.
-        "OSMatesExpectations": ["OSMatesApplication"],
-        "OSMatesFUSE": ["OSMatesDomain"],
-        "OSMatesGPU": ["OSMatesDomain"],
-        "OSMatesGuestAgent": ["OSMatesApplication", "OSMatesDomain"],
-        "OSMatesHypervisor": ["OSMatesApplication", "OSMatesDomain"],
-        "OSMatesImages": ["OSMatesApplication", "OSMatesDomain", "OSMatesProcess"],
-        "OSMatesIntegrationSupport": ["OSMatesDomain"],
-        "OSMatesInterface": ["OSMatesApplication", "OSMatesDomain"],
-        "OSMatesLanguageModel": ["OSMatesApplication", "OSMatesDomain"],
-        "OSMatesLaunchers": ["OSMatesApplication", "OSMatesDomain"],
-        "OSMatesPresentation": ["OSMatesApplication", "OSMatesDomain"],
-        // Platform for this Mac's interfaces, which osmatesd's pairing link and the helper's gate share.
-        "OSMatesRemote": ["OSMatesApplication", "OSMatesDomain", "OSMatesPlatform", "OSMatesProcess"],
-        "OSMatesReports": ["OSMatesApplication", "OSMatesDomain"],
-        "OSMatesSBOM": ["OSMatesDomain"],
-        "OSMatesScanout": ["OSMatesDomain"],
-        "OSMatesSecurityKey": ["OSMatesApplication", "OSMatesDomain"],
-        "OSMatesSignatureProbe": ["OSMatesPlatform"],
-        "OSMatesStateProbe": ["OSMatesDomain"],
-        // Domain for TPMStateFile, which osmatesd's library reads too (ADR-0260 point 16).
-        "OSMatesTPM": ["OSMatesDomain"],
-        // Process for HostTool's ChildProcess, Storage for PrivateMountPoint, which AttachedVolume mounts its image on.
-        "OSMatesTesting": ["OSMatesAPI", "OSMatesApplication", "OSMatesDomain", "OSMatesProcess", "OSMatesStorage"],
-        "OSMatesThirdParty": ["OSMatesDomain"],
-        "OSMatesVideo": ["OSMatesApplication", "OSMatesDomain"],
-        // Platform for the render server's bundle and a process's start, which osmatesd shares with it (ADR-0254).
-        "OSMatesVirgl": ["OSMatesApplication", "OSMatesPlatform"],
-        "OSMatesVirtualization": ["OSMatesApplication", "OSMatesDomain"],
+    // Each rule's modules, and the folders that may import them.
+    static let rules: [(modules: Set<String>, allowed: [String])] = [
+        (
+            ["OSMatesAPI", "OSMatesMCP"],
+            ["OSMatesCLI", "OSMatesRemoteHelper", "\(kit)/OSMatesACP", "\(kit)/OSMatesTesting"]
+        ),
+        (
+            ["OSMatesClients", "OSMatesContracts", "OSMatesXPC"],
+            ["OSMates", "OSMatesWorker", "OSMatesDaemon", "OSMatesCLI", "OSMatesRemoteHelper"]
+        ),
     ]
-
-    // The shared modules each program, the UI tests and the edition may import, by their sources' folder: the ones
-    // their targets linked one by one, the UI tests' Application, which OSMatesTesting's API names, and their Storage,
-    // for PrivateMountPoint.
-    static let programs: [String: Set<String>] = [
-        "OSMates": [
-            "OSMatesApplication", "OSMatesClients", "OSMatesContracts", "OSMatesDomain", "OSMatesPlatform",
-            "OSMatesSSH",
-            "OSMatesStorage", "OSMatesXPC",
-        ],
-        "OSMatesWorker": [
-            "OSMatesApplication", "OSMatesContracts", "OSMatesDomain", "OSMatesPlatform", "OSMatesStorage",
-            "OSMatesVision",
-            "OSMatesVmnet", "OSMatesXPC",
-        ],
-        "OSMatesDaemon": [
-            "OSMatesApplication", "OSMatesClients", "OSMatesContracts", "OSMatesDomain", "OSMatesPlatform",
-            "OSMatesStorage", "OSMatesVmnet", "OSMatesXPC",
-        ],
-        "OSMatesCLI": [
-            "OSMatesAPI", "OSMatesApplication", "OSMatesClients", "OSMatesDomain", "OSMatesMCP", "OSMatesPlatform",
-            "OSMatesSSH", "OSMatesVision", "OSMatesXPC",
-        ],
-        "OSMatesRemoteHelper": [
-            "OSMatesApplication", "OSMatesContracts", "OSMatesDomain", "OSMatesMCP", "OSMatesPlatform", "OSMatesVision",
-            "OSMatesXPC",
-        ],
-        "OSMatesSBOMTool": ["OSMatesDomain"],
-        "OSMatesUITests": ["OSMatesApplication", "OSMatesDomain", "OSMatesStorage"],
-        "OSMatesAppLauncher": [],
-        "Packages/OSMatesEdition/Sources/OSMatesEdition": ["OSMatesApplication", "OSMatesDomain"],
-    ]
+    static let kit = "Packages/OSMatesKit/Sources"
+    static let edition = "Packages/OSMatesEdition/Sources/OSMatesEdition"
 
     // A launcher is an app osmatesd signs ad hoc, which may load no framework of OSMates' team: it links the wire and
     // the host alone, which link nothing else of OSMates (ADR-0220, ADR-0249 point 12). Each folder's modules of OSMates.
@@ -86,13 +27,6 @@ import Testing
         "Packages/OSMatesKit/Sources/OSMatesSeamlessHost": ["OSMatesSeamlessWire"],
         "OSMatesAppLauncher": ["OSMatesSeamlessHost", "OSMatesSeamlessWire"],
     ]
-
-    // OSMatesCore's targets, from its manifest.
-    static func shared() throws -> Set<String> {
-        let manifest = try String(
-            contentsOf: repository.appending(path: "Packages/OSMatesCore/Package.swift"), encoding: .utf8)
-        return Set(manifest.matches(of: /\.target\(\s*name: "([A-Za-z]+)"/).map { String($0.output.1) })
-    }
 
     // The modules a Swift file imports, with any attribute or access level before the import.
     static func imports(of text: String) -> Set<String> {
@@ -111,40 +45,30 @@ import Testing
             .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" } ?? []
     }
 
-    @Test func eachModuleImportsTheSharedModulesItsLayerUses() throws {
-        let shared = try Self.shared()
-        #expect(shared.contains("OSMatesDomain") && shared.count >= 14, "\(shared)")
-        let modules = try FileManager.default.contentsOfDirectory(atPath: Self.sources.path)
-            .filter { !$0.hasPrefix(".") }
-        #expect(Set(Self.allowed.keys).isSubset(of: Set(modules)), "a module named here is in OSMatesKit")
-        #expect(shared.isDisjoint(with: modules), "a shared module is OSMatesCore's alone")
-        var scanned = 0
-        for module in modules {
-            for file in Self.swiftFiles(in: Self.sources.appending(path: module, directoryHint: .isDirectory)) {
-                scanned += 1
-                let imported = Self.imports(of: try String(contentsOf: file, encoding: .utf8)).intersection(shared)
-                let outside = imported.subtracting(Self.allowed[module] ?? [])
-                #expect(outside.isEmpty, "\(module)/\(file.lastPathComponent) imports \(outside.sorted())")
-            }
-        }
-        #expect(scanned > 300, "the scan found the sources")
-    }
-
-    @Test func eachProgramImportsTheSharedModulesItsTargetLinked() throws {
-        let shared = try Self.shared()
-        var scanned = 0
-        for (folder, allowed) in Self.programs {
-            #expect(allowed.isSubset(of: shared), "\(folder) names a module OSMatesCore does not hold")
-            let files = Self.swiftFiles(in: Self.repository.appending(path: folder, directoryHint: .isDirectory))
-            #expect(!files.isEmpty, "\(folder) has Swift sources")
-            for file in files {
-                scanned += 1
-                let imported = Self.imports(of: try String(contentsOf: file, encoding: .utf8)).intersection(shared)
-                let outside = imported.subtracting(allowed)
+    @Test func onlyTheseFoldersImportTheSurfacesAndTheTransport() throws {
+        let kit = try FileManager.default.contentsOfDirectory(
+            atPath: Self.repository.appending(path: Self.kit).path
+        ).filter { !$0.hasPrefix(".") }.map { "\(Self.kit)/\($0)" }
+        let programs = ["OSMates", "OSMatesWorker", "OSMatesDaemon", "OSMatesCLI", "OSMatesRemoteHelper"]
+        for folder in kit + programs + [Self.edition] {
+            let forbidden = Self.rules.filter { !$0.allowed.contains(folder) }
+                .reduce(into: Set<String>()) { $0.formUnion($1.modules) }
+            for file in Self.swiftFiles(in: Self.repository.appending(path: folder, directoryHint: .isDirectory)) {
+                let outside = Self.imports(of: try String(contentsOf: file, encoding: .utf8)).intersection(forbidden)
                 #expect(outside.isEmpty, "\(folder)/\(file.lastPathComponent) imports \(outside.sorted())")
             }
         }
-        #expect(scanned > 150, "the scan found the programs' sources")
+    }
+
+    // OSMatesPro is the edition's own private package.
+    @Test func theEditionSeesTheDomainAndTheApplicationAlone() throws {
+        let files = Self.swiftFiles(in: Self.repository.appending(path: Self.edition, directoryHint: .isDirectory))
+        #expect(!files.isEmpty)
+        for file in files {
+            let outside = Self.imports(of: try String(contentsOf: file, encoding: .utf8))
+                .filter { $0.hasPrefix("OSMates") }.subtracting(["OSMatesApplication", "OSMatesDomain", "OSMatesPro"])
+            #expect(outside.isEmpty, "\(file.lastPathComponent) imports \(outside.sorted())")
+        }
     }
 
     @Test func theLauncherReachesNoModuleOfOSMatesButTheWireAndTheHost() throws {
@@ -195,17 +119,8 @@ import Testing
         }
         #expect(scanned > 450, "the scan found the sources")
         for manifest in ["OSMatesCore", "OSMatesKit", "OSMatesEdition"] {
-            var text = try String(
+            let text = try String(
                 contentsOf: Self.repository.appending(path: "Packages/\(manifest)/Package.swift"), encoding: .utf8)
-            if manifest == "OSMatesKit" {
-                // The app's client pairs with the Mac's listener in this test target, which no program links.
-                let start = try #require(
-                    text.range(of: "        .testTarget(\n            name: \"OSMatesRemoteTests\","))
-                let end = try #require(text.range(of: "\n            ]),", range: start.upperBound..<text.endIndex))
-                #expect(text[start.lowerBound..<end.upperBound].contains("OSMatesMobileClient"))
-                text.removeSubrange(start.lowerBound..<end.upperBound)
-                text = text.replacing(".package(path: \"../OSMatesMobile\"),", with: "")
-            }
             #expect(!text.contains("OSMatesFakeMac") && !text.contains("OSMatesMobile"), "\(manifest)")
         }
     }

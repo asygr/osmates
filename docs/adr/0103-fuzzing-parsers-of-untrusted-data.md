@@ -386,3 +386,5 @@ Tools on this platform:
   key sends the remote API after TLS, through the listener's own pipeline.
 - Point 7 is amended by [ADR-0266](0266-osmatesd-decides-for-the-remote-api.md) on 2026-12-23: `remote-api-http` reads
   pairings and signed confirmations too, and `app-links` a device's question's link.
+- Point 2 is amended by [ADR-0270](0270-standard-checks-in-place-of-home-made-ones.md) on 2026-12-23:
+  `ThreatModelTests` checks the fuzz coverage alone, not the headings.

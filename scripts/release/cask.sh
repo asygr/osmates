@@ -111,8 +111,8 @@ check() {
     cp "$FIXTURE" "$WORK/feed/appcast.xml"
     python3 -I -u -m http.server --bind 127.0.0.1 --directory "$WORK/feed" 0 >"$WORK/server.log" 2>&1 &
     SERVER=$!
-    local port="" attempt
-    for attempt in $(seq 50); do
+    local port=""
+    for _ in $(seq 50); do
         port="$(sed -n 's/.* port \([0-9]*\) .*/\1/p' "$WORK/server.log" | head -1)"
         [[ -z "$port" ]] || break
         sleep 0.1

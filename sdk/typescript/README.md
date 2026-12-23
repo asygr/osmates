@@ -20,8 +20,8 @@ OSMates names the session after the first program above `osmates` that isn't par
 
 ```sh
 npm install @osmates/sdk
-npm install @osmates/sdk @anthropic-ai/sdk@1.8.0
-npm install @osmates/sdk openai@7.55.0
+npm install @osmates/sdk @anthropic-ai/sdk@1.22.0
+npm install @osmates/sdk openai@7.76.0
 ```
 
 The SDK finds `osmates` on your PATH, in `~/.local/bin` or in `/Applications/OSMates.app`. Pass `new OSMates({ executable: '/path/to/osmates' })` to use another copy.
@@ -85,7 +85,7 @@ OSMates' error messages can quote the guest. The drivers give the model fixed ph
 
 ### Anthropic
 
-Built against `@anthropic-ai/sdk@1.8.0`: `BetaAbstractComputerToolset20260801` in `@anthropic-ai/sdk/helpers/beta/toolsets` (`src/helpers/beta/toolsets/computer.ts` in that release). `OSMatesComputer` serves every member of `computer_toolset_20260801`. Its `confirm` is OSMates' approval. A `confirm` you pass runs first, and anything but `true` declines the call without reaching OSMates.
+Built against `@anthropic-ai/sdk@1.22.0`: `BetaAbstractComputerToolset20260801` in `@anthropic-ai/sdk/helpers/beta/toolsets` (`src/helpers/beta/toolsets/computer.ts` in that release). `OSMatesComputer` serves every member of `computer_toolset_20260801`. Its `confirm` is OSMates' approval. A `confirm` you pass runs first, and anything but `true` declines the call without reaching OSMates.
 
 ```ts
 import Anthropic from '@anthropic-ai/sdk';
@@ -109,7 +109,7 @@ Closing the toolset gives the lease back.
 
 ### OpenAI
 
-Built against `openai@7.55.0`: `ComputerToolset` and `ComputerDriver` in `openai` (`src/helpers/computer.ts` in that release). `OSMatesComputerDriver` is its `ComputerDriver`, and `beforeAction` is OSMates' approval. A refusal throws `ActionRefused` with the reason, which ends the run.
+Built against `openai@7.76.0`: `ComputerToolset` and `ComputerDriver` in `openai` (`src/helpers/computer.ts` in that release). `OSMatesComputerDriver` is its `ComputerDriver`, and `beforeAction` is OSMates' approval. A refusal throws `ActionRefused` with the reason, which ends the run.
 
 ```ts
 import OpenAI from 'openai';

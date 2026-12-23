@@ -353,4 +353,5 @@ date: 2026-12-09
 
 ## Amendments
 
-None yet.
+- Amended by [ADR-0270](0270-standard-checks-in-place-of-home-made-ones.md) on 2026-12-23: `release.sh` alone checks
+  for the apps-only check channel, in the built app.
