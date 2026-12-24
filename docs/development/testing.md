@@ -100,11 +100,12 @@ without a Metal device.
 `make test-mobile-app` runs the client against the fake Mac behind a real TLS listener on this Mac's loopback, with keys
 that reach no keychain.
 
-`make uitest-mobile-app` makes an iPhone, an iPhone Duo, an iPad and an Apple Watch simulator, one after the other, and deletes each. It
-needs an iOS runtime for each, and passes over the iPhone Duo without iOS 27.1, which has no other device. On each it
-walks through the demo, manages its machines, answers its agents' questions, touches and types on a machine's screen and
-checks what the demo's Mac got, and runs Xcode's accessibility audit on the main pages. On the iPad it also uses a
-pointer and makes the window narrow and wide again.
+`make uitest-mobile-app` makes an iPhone, an iPhone Duo, an iPad and an Apple Watch simulator, one after the other, and
+deletes each; `scripts/test/uitest-mobile.sh "iPhone Duo"` runs on that one alone. It needs an iOS runtime for each, and
+passes over the iPhone Duo without iOS 27.1, which has no other device. On each it walks through the demo, manages its
+machines, answers its agents' questions, touches and types on a machine's screen and checks what the demo's Mac got, and
+runs Xcode's accessibility audit on the main pages. On the iPad it also uses a pointer and makes the window narrow and
+wide again.
 
 The audit leaves out contrast and text sizes, where it also fails the system's own colors, toolbars and empty states, so
 look at those yourself: start a Debug build with `-scene <name>`, one of the cases of
@@ -670,7 +671,8 @@ skips every job after Changes, and SDKs, Schemas, Docs links and Sign-off check 
 | macOS 26 | The host-side suites `scripts/test/previous-macos.sh` lists, from the Unit tests build, on macOS 26.7.2: disk images through `diskutil` and `hdiutil`, ISO, UDF and WIM files, the import readers, seed images and the private mount folder. Then App's Debug build opens to its library window ([ADR-0247](../adr/0247-host-tests-on-macos-26-in-ci.md)). |
 | Agent and scripts | `make test-agent` and `make test-scripts`, without the package's build. |
 | Remote API | `make test-remote-api`, an unsigned `make build-remote-api` for iOS and watchOS, and `make check-remote-api` against the last release that has the document. |
-| iPhone and iPad app | `make test-mobile-app`, `make build-mobile-app`, that the String Catalogs are committed, and `make uitest-mobile-app`. Xcode resolves every package of the project first, so the job needs the Mac's frameworks too. |
+| iPhone and iPad app | `make test-mobile-app`, `make build-mobile-app`, and that the String Catalogs are committed. It uploads the UI tests' build. Xcode resolves every package of the project first, so the job needs the Mac's frameworks too. |
+| UI tests on iPhone, iPhone Duo, iPad and Apple Watch | `scripts/test/uitest-mobile.sh` for one device each, on the build of iPhone and iPad app. |
 | SDKs | `make test-sdk` on Ubuntu, with Python 3.12, Node 22.18 and the image's Ruby; a suite that skips for a missing tool fails the job. |
 | Agent on Linux | The agent's `cargo test --locked` on arm64 Ubuntu, where its Linux-only tests run too. |
 | Integration build | `swift build --build-tests` of `Packages/OSMatesIntegration`; the suites themselves run locally, as they need a signed build and real VMs. |

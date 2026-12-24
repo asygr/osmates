@@ -100,7 +100,7 @@ final class GuestTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 20))
         row.tap()
         XCTAssertTrue(app.buttons["Hide Keyboard"].firstMatch.waitForExistence(timeout: 20))
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["BackButton"].firstMatch.tap()
         let open = app.buttons.matching(NSPredicate(format: "label == 'Terminal, Open'")).firstMatch
         XCTAssertTrue(open.waitForExistence(timeout: 20))
         open.tap()
