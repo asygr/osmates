@@ -207,7 +207,7 @@ private struct QuitSection: View {
             Text("Machines", bundle: .module)
         } footer: {
             Text(
-                "Quitting OSMates from its library stops no machine. Quitting a machine, with ⌘Q in its window or from its Dock icon, does what you choose here. Logging out or restarting the Mac never asks: it suspends machines that can be suspended, unless you choose Shut Down.",
+                "Quitting OSMates from its library stops no machine. Quitting a machine, with ⌘Q in its window or from its Dock icon, does what you choose here. Logging out or restarting the Mac never asks: it suspends machines that can be suspended, unless you choose Shut Down, and turns off one that doesn’t shut down in 30 seconds.",
                 bundle: .module
             )
             .foregroundStyle(.primary)

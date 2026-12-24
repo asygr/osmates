@@ -31,6 +31,10 @@
             try await service.stop(id, force: force, workspace: workspace, discardingMemory: discardingMemory)
         }
 
+        func requestShutDown(_ id: VirtualMachineID) async throws -> String? {
+            try await service.requestShutDown(id)
+        }
+
         func suspendMachine(named name: String) async throws -> VirtualMachineStatus {
             try await service.suspendMachine(named: name)
         }

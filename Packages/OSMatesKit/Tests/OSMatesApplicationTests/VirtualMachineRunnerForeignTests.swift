@@ -108,19 +108,83 @@ import Testing
         #expect(coordinator.announcements.last?.state == .suspended)
     }
 
-    @Test func endShutDownShutsDown() async throws {
+    // `vm stop` of a machine in a worker of another build keeps its time limit.
+    @Test func endStopShutsDown() async throws {
         let (runner, machine, run, coordinator) = try await running()
         coordinator.refuseRejoins(with: .otherBuild(Self.daemon))
         let rejoin = Task { await runner.rejoin() }
         try await eventually { coordinator.servesForeign }
 
-        try await coordinator.end(.shutDown)
+        try await coordinator.end(.stop)
         machine.finish(with: .stopped)
         await run.value
         await rejoin.value
 
         #expect(machine.suspends.isEmpty)
         #expect(await runner.stopEndsWorker)
+    }
+
+    // A person's Shut Down only asks, and the announcement says what became of it (ADR-0271).
+    @Test func endShutDownAsksTheGuest() async throws {
+        let (runner, machine, run, coordinator) = try await running()
+        machine.ignoreStopRequests()
+        coordinator.refuseRejoins(with: .otherBuild(Self.daemon))
+        let rejoin = Task { await runner.rejoin() }
+        try await eventually { coordinator.servesForeign }
+        #expect(await runner.announcement().asksToShutDown)
+
+        try await coordinator.end(.shutDown)
+        #expect(await runner.announcement().shutDownRequest == .asked, "also before the press")
+        try await eventually { coordinator.reports.last?.shutDownRequest == .asked }
+        await runner.endShutDownRequest()
+
+        #expect(await runner.announcement().shutDownRequest == .unanswered)
+        #expect(await machine.isRunning && machine.stops == 0 && machine.stopRequests == 1)
+        machine.finish(with: .stopped)
+        await run.value
+        await rejoin.value
+    }
+
+    // The next request's announcements never carry the last one's answer, and a press that fails is an answer.
+    @Test func aNewRequestForgetsTheLastAnswer() async throws {
+        let (runner, machine, run, coordinator) = try await running()
+        machine.ignoreStopRequests()
+        coordinator.refuseRejoins(with: .otherBuild(Self.daemon))
+        let rejoin = Task { await runner.rejoin() }
+        try await eventually { coordinator.servesForeign }
+        try await coordinator.end(.shutDown)
+        try await eventually { coordinator.reports.last?.shutDownRequest == .asked }
+        await runner.endShutDownRequest()
+        #expect(await runner.announcement().shutDownRequest == .unanswered)
+
+        machine.failStopRequests()
+        try await runner.endForOtherBuild(.shutDown)
+        let answers = await runner.announcement().shutDownRequest
+        try await eventually { await runner.announcement().shutDownRequest == .unanswered }
+
+        #expect(answers == .asked)
+        #expect(await machine.isRunning && machine.stops == 0)
+        machine.finish(with: .stopped)
+        await run.value
+        await rejoin.value
+    }
+
+    // Its announcement has no pause reason, so a full volume's hold shows as a guest that cannot shut down.
+    @Test func aFullVolumeAfterTheRequestIsAnnouncedAsDeclined() async throws {
+        let (runner, machine, run, coordinator) = try await running()
+        machine.ignoreStopRequests()
+        coordinator.refuseRejoins(with: .otherBuild(Self.daemon))
+        let rejoin = Task { await runner.rejoin() }
+        try await eventually { coordinator.servesForeign }
+        try await coordinator.end(.shutDown)
+        try await eventually { coordinator.reports.last?.shutDownRequest == .asked }
+
+        machine.emit(.paused(.volumeFull(path: "/Volumes/Full/disk.img")))
+
+        try await eventually { await runner.announcement().shutDownRequest == .unanswered }
+        machine.finish(with: .stopped)
+        await run.value
+        await rejoin.value
     }
 
     @Test func aRefusedSuspendAnswersRefusedAndRunsOn() async throws {

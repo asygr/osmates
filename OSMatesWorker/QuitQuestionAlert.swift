@@ -1,14 +1,21 @@
 import AppKit
 import OSMatesApplication
+import OSMatesDomain
 import OSMatesInterface
 import OSMatesPresentation
 
-// The question a worker's Quit asks, or the note that a chosen suspend failed: a sheet on the machine's window, or an
-// app-modal alert for a machine without one (ADR-0091).
+// The question a worker's Quit asks, also while it waits for a guest, or the note that it failed: a sheet on the
+// machine's window, or an app-modal alert for a machine without one (ADR-0091).
 final class QuitQuestionAlert {
+    enum Answer {
+        case end(QuitWay)
+        case keepWaiting
+        case cancel
+    }
+
     private let alert = NSAlert()
-    private let ways: [QuitWay?]
-    private var completion: ((QuitWay?, _ remembers: Bool) -> Void)?
+    private let answers: [Answer]
+    private var completion: ((Answer, _ remembers: Bool) -> Void)?
     private weak var window: NSWindow?
 
     // Cancel is never the default. A machine that cannot suspend offers no default button and no checkbox, so that no
@@ -20,28 +27,62 @@ final class QuitQuestionAlert {
         case .suspendOrShutDown:
             alert.alertStyle = .informational
             alert.addButton(withTitle: MachineAction.suspend.title)
-            ways = [.suspend, .shutDown, nil]
+            answers = [.end(.suspend), .end(.shutDown), .cancel]
             alert.showsSuppressionButton = true
             // AppKit's title follows the Mac's language and its identifier is its own.
             alert.suppressionButton?.setAccessibilityIdentifier("quit.doNotAskAgain")
-        case .shutDown(_, let cutsPower):
+        case .shutDown:
+            alert.alertStyle = .informational
+            answers = [.end(.shutDown), .cancel]
+        case .forceStop:
             // Only the critical style looks different from the others: a caution badge, for a loss the person did not
             // ask for.
-            alert.alertStyle = cutsPower ? .critical : .informational
-            ways = [.shutDown, nil]
+            alert.alertStyle = .critical
+            answers = [.end(.forceStop), .cancel]
         }
-        let shutDown = alert.addButton(withTitle: MachineAction.shutDown.title)
-        shutDown.hasDestructiveAction = true
-        shutDown.keyEquivalent = ""
-        alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"
+        if case .forceStop = question {
+            addForceStop(machine)
+        } else {
+            addDestructive(MachineAction.shutDown.title)
+        }
+        addCancel()
         letsMacOSQuit()
     }
 
-    // A suspend the person chose that failed, with OK alone.
+    // The guest was asked to shut down and the machine is still on. Return waits on, which loses nothing.
+    init(
+        waitingFor machine: String, _ warning: StopPolicy.ForceStopWarning, didNotShutDown: Bool,
+        because obstacle: ShutDownObstacle?
+    ) {
+        alert.messageText = MachineText.stillOnTitle(machine: machine, didNotShutDown: didNotShutDown)
+        alert.informativeText = MachineText.stillOnText(warning, because: obstacle)
+        alert.addButton(withTitle: String(localized: "Keep Waiting"))
+        answers = [.keepWaiting, .end(.forceStop), .cancel]
+        addForceStop(machine)
+        addCancel()
+        letsMacOSQuit()
+    }
+
+    // Not the menu item's title, whose "…" says that a question follows.
+    private func addForceStop(_ machine: String) {
+        addDestructive(ConfirmationWords.forceStop(machine: machine, warning: .powerCut).action)
+    }
+
+    private func addDestructive(_ title: String) {
+        let button = alert.addButton(withTitle: title)
+        button.hasDestructiveAction = true
+        button.keyEquivalent = ""
+    }
+
+    private func addCancel() {
+        alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"
+    }
+
+    // A quit the person chose that failed, with OK alone.
     init(failure title: String, _ text: String) {
         alert.messageText = title
         alert.informativeText = text
-        ways = [nil]
+        answers = [.cancel]
         letsMacOSQuit()
     }
 
@@ -50,7 +91,7 @@ final class QuitQuestionAlert {
         alert.window.preventsApplicationTerminationWhenModal = false
     }
 
-    func begin(on window: NSWindow?, completion: @escaping (QuitWay?, _ remembers: Bool) -> Void) {
+    func begin(on window: NSWindow?, completion: @escaping (Answer, _ remembers: Bool) -> Void) {
         self.completion = completion
         guard let window else {
             // A modal loop begun in a main-queue block holds the main actor, and the machine's reports with it.
@@ -86,7 +127,7 @@ final class QuitQuestionAlert {
         guard let completion else { return }
         self.completion = nil
         let index = response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
-        let way = ways.indices.contains(index) ? ways[index] : nil
-        completion(way, alert.suppressionButton?.state == .on)
+        let answer = answers.indices.contains(index) ? answers[index] : .cancel
+        completion(answer, alert.suppressionButton?.state == .on)
     }
 }

@@ -437,8 +437,8 @@ extension VirtualMachineRunnerTests {
         #expect(machine.stopRequests == 1 && machine.guest.powerOffs == 1)
         #expect(
             coordinator.reports.suffix(3) == [
-                .init(state: .running, detail: VirtualMachineRunner.shutDownRequested), Self.asking,
-                .init(state: .stopped),
+                .init(state: .running, detail: VirtualMachineRunner.shutDownRequested, shutDownRequest: .asked),
+                Self.asking, .init(state: .stopped),
             ])
     }
 

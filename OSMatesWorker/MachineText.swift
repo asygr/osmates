@@ -23,7 +23,26 @@ enum MachineText {
         switch question {
         case .suspendOrShutDown: String(localized: "Suspend or shut down “\(machine)”?")
         case .shutDown: String(localized: "Shut down “\(machine)”?")
+        case .forceStop: ConfirmationWords.forceStop(machine: machine, warning: .powerCut).title
         }
+    }
+
+    static func stillOnTitle(machine: String, didNotShutDown: Bool) -> String {
+        didNotShutDown
+            ? String(localized: "“\(machine)” did not shut down") : String(localized: "“\(machine)” is still on")
+    }
+
+    static func stillOnText(_ warning: StopPolicy.ForceStopWarning, because obstacle: ShutDownObstacle?) -> String {
+        if obstacle == .screenLocked {
+            return String(
+                localized:
+                    "Windows was locked when it was asked to shut down. Unlock it, then choose Shut Down from the Machine menu again. Quitting finishes once it is off. Cancel stops the wait.\n\nForce Stop: \(ConfirmationWords.forceStopMessage(warning))"
+            )
+        }
+        return String(
+            localized:
+                "It was asked to shut down, and may be asking about unsaved work. Quitting finishes once it is off. Cancel stops the wait, and it may still shut down.\n\nForce Stop: \(ConfirmationWords.forceStopMessage(warning))"
+        )
     }
 
     static func quitText(_ question: QuitQuestion, memory: UInt64, traits: MachineTraits, hasWindow: Bool) -> String {
@@ -36,14 +55,14 @@ enum MachineText {
             let size = memory.formatted(.byteCount(style: .memory))
             return String(
                 localized:
-                    "Quitting turns the machine off. Suspend saves its memory, up to \(size), on this Mac, and Start resumes it where it was. Shut Down can close its apps without saving. \(keep)"
+                    "Quitting turns the machine off. Suspend saves its memory, up to \(size), on this Mac, and Start resumes it where it was. Shut Down asks its system, which may ask about unsaved work first. \(keep)"
             )
-        case .shutDown(let refusal, cutsPower: false):
+        case .shutDown(let refusal):
             return String(
                 localized:
-                    "Quitting turns the machine off, and it cannot be suspended now: \(suspendRefusal(refusal, traits: traits)). Shut Down can close its apps without saving. \(keep)"
+                    "Quitting turns the machine off, and it cannot be suspended now: \(suspendRefusal(refusal, traits: traits)). Shut Down asks its system, which may ask about unsaved work first. \(keep)"
             )
-        case .shutDown(let refusal, cutsPower: true):
+        case .forceStop(let refusal):
             return String(
                 localized:
                     "Quitting turns the machine off, and it cannot be suspended now: \(suspendRefusal(refusal, traits: traits)). It stops at once, as a computer that loses power does. Unsaved work in it is lost. \(keep)"
@@ -73,8 +92,10 @@ enum MachineText {
         }
     }
 
-    static func suspendFailed(machine: String) -> String {
-        String(localized: "“\(machine)” could not be suspended")
+    static func quitFailed(_ way: QuitWay, machine: String) -> String {
+        way == .suspend
+            ? String(localized: "“\(machine)” could not be suspended")
+            : String(localized: "\(machine) could not shut down")
     }
 
     // I/O > Disc's Insert Disc… or Change Disc…, and Eject “name”, or Eject with no disc in (ADR-0152).

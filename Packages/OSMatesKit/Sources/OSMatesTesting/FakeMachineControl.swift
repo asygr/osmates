@@ -1452,6 +1452,8 @@ public final class FakeMachineControl: MachineControl {
     private struct Stops {
         var count = 0
         var onStop: @Sendable () throws -> Void = {}
+        var shutDownRequests = 0
+        var onRequestShutDown: @Sendable () async throws -> Void = {}
         var suspends = 0
         var onSuspend: @Sendable () throws -> Suspension = {
             Suspension(
@@ -1471,6 +1473,25 @@ public final class FakeMachineControl: MachineControl {
     public var onStop: @Sendable () throws -> Void {
         get { stops.withLock { $0.onStop } }
         set { stops.withLock { $0.onStop = newValue } }
+    }
+
+    // The person's Shut Downs, and what the worker does with one, as reporting the guest asked or off.
+    public var shutDownRequestCount: Int {
+        stops.withLock { $0.shutDownRequests }
+    }
+
+    public var onRequestShutDown: @Sendable () async throws -> Void {
+        get { stops.withLock { $0.onRequestShutDown } }
+        set { stops.withLock { $0.onRequestShutDown = newValue } }
+    }
+
+    public func requestShutDown() async throws {
+        guestOrder.withLock { $0.append("requestShutDown") }
+        let action = stops.withLock { state in
+            state.shutDownRequests += 1
+            return state.onRequestShutDown
+        }
+        try await action()
     }
 
     public func stop() async throws {

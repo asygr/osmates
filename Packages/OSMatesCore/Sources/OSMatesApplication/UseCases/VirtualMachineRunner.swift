@@ -437,10 +437,14 @@ public actor VirtualMachineRunner {
     // From a Shut Down press until its last notice ends: a stop of the guest meanwhile was asked for (ADR-0072).
     private var isShutDownAsked = false
     private var shutDownPresses = 0
+    // osmatesd of another build was told that the guest is asked, and the press is still to come (ADR-0271).
+    var isAboutToAsk = false
     // SIGTERM's stop comes first and its `stopping` report after, so that the stop never waits for osmatesd.
     private var isTerminating = false
     // The window's notice that the guest did not shut down, while it shows (ADR-0060).
     var unansweredNotice: Task<Void, Never>?
+    // Why, where the guest told; it counts only while the notice shows.
+    private var shutDownObstacle: ShutDownObstacle?
     // What a stop waits for while Windows works on its shutdown, or the update work the window's Shut Down saw, with
     // the detail last reported for it (ADR-0060).
     var shutdownWait: ShutdownWait?
@@ -955,7 +959,7 @@ public actor VirtualMachineRunner {
         guard !isShuttingDown else { return }
         await forEachResizing { await $0.guestResumed() }
         clockFellBehind()
-        await report(.running, detail: shutDownRequest == nil ? nil : Self.shutDownRequested)
+        await report(.running, detail: shutDownDetail)
         startClockStep()
         resumeReadinessCheck()
         await takeUpHeldDisplay()
@@ -1018,7 +1022,9 @@ public actor VirtualMachineRunner {
                 }
                 if state == .stopping, shutdownWait != nil {
                     await report(.stopping, detail: waitDetail)
-                } else if state != sent, state != .paused {
+                } else if state != .paused,
+                    state != sent || shownShutDownRequest != nil
+                {
                     // osmatesd answers each message on its own, so a report sent meanwhile can come before the rejoin.
                     await report(state, detail: currentReport.detail)
                 }
@@ -1442,16 +1448,17 @@ public actor VirtualMachineRunner {
         self.state = state
         keepMacAwake()
         let pauseReason = state == .paused ? pauseReason : nil
-        let wait = state == .stopping ? shutdownWait : nil
-        let isShutDownRequested = state == .running && shutDownRequest != nil
-        let shownWait = wait ?? (isShutDownRequested ? shutdownWait : nil)
+        let request = shownShutDownRequest
+        let obstacle = shownShutDownObstacle
+        let wait = state == .stopping || request == .asked ? shutdownWait : nil
         publish { report in
             report.state = state
             report.detail = detail
             report.pauseReason = pauseReason
-            report.isShutDownRequested = isShutDownRequested
-            report.shutdownWait = shownWait
-            report.isShutDownUnanswered = state == .running && unansweredNotice != nil
+            report.isShutDownRequested = request == .asked
+            report.shutdownWait = wait
+            report.isShutDownUnanswered = request == .unanswered
+            report.shutDownObstacle = obstacle
         }
         // osmatesd hears of the stop with the videos' files whole, and without a read of the machine that ended.
         if state.isFinal {
@@ -1463,8 +1470,10 @@ public actor VirtualMachineRunner {
         do {
             try await coordinator.report(
                 WorkerReport(
-                    state, detail: detail, pauseReason: pauseReason, shutdownWait: wait, startFailure: startFailure,
-                    worker: worker, endsWorker: endsWorker, restoreFailure: restoreFailure, suspension: suspension,
+                    state, detail: detail, pauseReason: pauseReason, shutdownWait: wait, shutDownRequest: request,
+                    shutDownObstacle: obstacle, startFailure: startFailure, worker: worker, endsWorker: endsWorker,
+                    restoreFailure: restoreFailure,
+                    suspension: suspension,
                     frameworkSound: builtSound),
                 for: id)
         } catch {
@@ -1516,14 +1525,54 @@ public actor VirtualMachineRunner {
         }
     }
 
+    // A guest the host holds for its volume or its TPM cannot finish what it was asked, so it counts as one that did not;
+    // a hold that ends during the request lets it go on (ADR-0271).
+    var shownShutDownRequest: ShutDownRequest? {
+        guard state == .running || state == .paused else { return nil }
+        if isAboutToAsk { return .asked }
+        if shutDownRequest != nil {
+            return pauseReason?.refusesWaitsForTheGuest == true ? .unanswered : .asked
+        }
+        return unansweredNotice == nil ? nil : .unanswered
+    }
+
+    var shownShutDownObstacle: ShutDownObstacle? {
+        shownShutDownRequest == .unanswered && unansweredNotice != nil ? shutDownObstacle : nil
+    }
+
+    var shutDownDetail: String? {
+        if shutDownRequest != nil { return Self.shutDownRequested }
+        return unansweredNotice == nil ? nil : Self.shutDownUnanswered(because: shutDownObstacle)
+    }
+
+    // The state as it is, for a change in the person's Shut Down alone.
+    private func reportShutDownRequest() async {
+        if let pauseReason {
+            await report(.paused, detail: pauseReason.description)
+        } else {
+            await report(.running, detail: shutDownDetail)
+        }
+    }
+
     static let shutDownRequested = "The guest was asked to shut down."
     static let shutDownUnanswered =
         "The guest did not shut down when it was asked; Force Stop turns the machine off at once."
+    static let shutDownWhileLocked =
+        "Windows did not shut down when it was asked, because its screen was locked. Unlock it, then choose Shut Down "
+        + "again; Force Stop turns the machine off at once."
 
-    // The window's Shut Down: the guest is asked, and may decline, as for unsaved work; the machine runs on, and says
-    // so for a while, and then that the guest did not shut down. A person's pause and a hold for the Mac's sleep end
-    // first, since only a full wake shows the window (ADR-0109), and a hold for room is lifted while the notice shows
-    // (ADR-0073); a hold of a guest that cannot answer refuses it, and Force Stop is left.
+    static func shutDownUnanswered(because obstacle: ShutDownObstacle?) -> String {
+        switch obstacle {
+        case .screenLocked: shutDownWhileLocked
+        case nil: shutDownUnanswered
+        }
+    }
+
+    // A person's Shut Down, from the window, the library, a shortcut or a quit: the guest is asked, and may decline, as
+    // for unsaved work; the machine runs on, and says so for a while, and then that the guest did not shut down. A
+    // person's pause and a hold for the Mac's sleep end first, since only a full wake shows the window (ADR-0109), and a
+    // hold for room is lifted while the notice shows (ADR-0073); a hold of a guest that cannot answer refuses it, and
+    // Force Stop is left.
     public func requestShutDown() async throws {
         guard let machine, await machine.isRunning, !isShuttingDown else {
             throw ServiceError.workerNotReady(machineName)
@@ -1531,6 +1580,25 @@ public actor VirtualMachineRunner {
         if let pauseReason, !pauseReason.letsTheGuestShutDown {
             throw ServiceError.machinePaused(machineName, pauseReason.description, reason: pauseReason)
         }
+        // The last request's answer is not this one's.
+        let wasUnanswered = forgetUnansweredNotice()
+        do {
+            try await ask(machine)
+        } catch {
+            if wasUnanswered, !isShuttingDown {
+                await reportShutDownRequest()
+            }
+            throw error
+        }
+        guard await machine.isRunning, !isShuttingDown else { return }
+        shutDownRequest?.cancel()
+        forgetUnansweredNotice()
+        shutDownRequest = Task { [weak self] in await self?.followShutDownRequest() }
+        isAboutToAsk = false
+        await reportShutDownRequest()
+    }
+
+    private func ask(_ machine: any RunningMachine) async throws {
         if pauseReason == .person || pauseReason == .hostAsleep {
             try await resume()
         } else if let pauseReason, case .volumeLow = pauseReason {
@@ -1553,37 +1621,45 @@ public actor VirtualMachineRunner {
             }
             throw error
         }
-        guard await machine.isRunning, !isShuttingDown else { return }
-        shutDownRequest?.cancel()
-        unansweredNotice?.cancel()
-        unansweredNotice = nil
-        shutDownRequest = Task { [weak self] in await self?.followShutDownRequest() }
-        if pauseReason == nil {
-            await report(.running, detail: Self.shutDownRequested)
-        }
     }
 
-    func endShutDownRequest() async {
+    @discardableResult
+    func forgetUnansweredNotice() -> Bool {
+        defer { unansweredNotice = nil }
+        unansweredNotice?.cancel()
+        return unansweredNotice != nil
+    }
+
+    func endShutDownRequest(because obstacle: ShutDownObstacle? = nil) async {
         shutDownRequest = nil
         if shutDownPresses == 0 {
             isShutDownAsked = false
         }
         shutdownWait = nil
-        guard state == .running, let machine, await machine.isRunning, !isShuttingDown else { return }
+        await noteUnanswered(because: obstacle)
+    }
+
+    // Also of a paused machine, whose guest did not shut down either.
+    func noteUnanswered(because obstacle: ShutDownObstacle? = nil) async {
+        guard state == .running || state == .paused, let machine, await machine.isRunning, !isShuttingDown else {
+            return
+        }
+        forgetUnansweredNotice()
+        shutDownObstacle = obstacle
         let shown = timing.shutDownRequestShown
         unansweredNotice = Task { [weak self, clock = timing.clock] in
             try? await clock.sleep(for: shown)
             guard !Task.isCancelled else { return }
             await self?.endUnansweredNotice()
         }
-        log(Self.shutDownUnanswered)
-        await report(.running, detail: Self.shutDownUnanswered)
+        log(Self.shutDownUnanswered(because: obstacle))
+        await reportShutDownRequest()
     }
 
     private func endUnansweredNotice() async {
         unansweredNotice = nil
-        guard state == .running, shutDownRequest == nil else { return }
-        await report(.running)
+        guard state == .running || state == .paused, shutDownRequest == nil else { return }
+        await reportShutDownRequest()
     }
 
     // The window's Force Stop and osmatesd's power-off, as from a power cut. Virtualization's machine refuses a stop

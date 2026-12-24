@@ -117,6 +117,75 @@ import Testing
         try await eventually(timeout: .seconds(20)) { await isGone(machine) }
     }
 
+    // A person's Shut Down takes the diff, then asks; the sandbox goes once its guest shut down (ADR-0271).
+    @Test func aPersonsShutDownTakesTheDiffThenAsks() async throws {
+        let machine = try await sandbox()
+        try await supervisor.answersShutDown(machine.id, by: control, launcher: launcher, declines: false)
+
+        let path = try #require(try await supervisor.requestShutDown(machine.id))
+
+        try await eventually(timeout: .seconds(20)) { await isGone(machine) }
+        #expect(host[file: path] != nil && diffs() == 1)
+        #expect(control.shutDownRequestCount == 1 && control.stopCount == 0)
+    }
+
+    // One that declines keeps its workspace, so its next stop takes the diff again.
+    @Test func aSandboxThatDeclinesKeepsItsWorkspaceForTheNextStop() async throws {
+        let machine = try await sandbox()
+        try await supervisor.answersShutDown(machine.id, by: control, launcher: launcher, declines: true)
+
+        _ = try await supervisor.requestShutDown(machine.id)
+        try await eventually(timeout: .seconds(20)) {
+            try await supervisor.info(of: "sbx").status.shutDownRequest == .unanswered
+        }
+        #expect(try await supervisor.info(of: "sbx").status.state == .running)
+        #expect(try await library.machine(named: "sbx").workspace != nil)
+        #expect(control.stopCount == 0 && control.powerOffCount == 0)
+
+        try await supervisor.stopsWhenAsked(machine.id, by: control, launcher: launcher)
+        try await eventually(timeout: .seconds(20)) {
+            try await supervisor.stop(machine.id, force: false, workspace: .take) != nil
+        }
+        try await eventually(timeout: .seconds(20)) { await isGone(machine) }
+        #expect(diffs() == 2)
+    }
+
+    // `vm stop` keeps its limit when it comes while a person's Shut Down takes the diff (ADR-0271).
+    @Test func aStopThatJoinsAPersonsShutDownKeepsItsLimit() async throws {
+        let supervisor = makeSupervisor(stopTimeout: .milliseconds(300))
+        let machine = try await sandbox(on: supervisor)
+        let before = control.guest.spawns
+        control.guest.endless = [Self.agent]
+        let path = try #require(try await supervisor.requestShutDown(machine.id))
+        try await eventually(timeout: .seconds(20)) { control.guest.spawns > before }
+
+        #expect(try await supervisor.stop(machine.id, force: false, workspace: .take) == path, "one diff")
+
+        try await eventually(timeout: .seconds(20)) { control.powerOffCount == 1 }
+        #expect(control.stopCount == 1 && control.shutDownRequestCount == 0)
+        try await supervisor.report(.stopped, detail: nil, for: machine.id)
+    }
+
+    @Test func aHoldDuringAPersonsShutDownsDiffStaysShown() async throws {
+        let machine = try await sandbox()
+        let full = PauseReason.volumeFull(path: "/m/disk.img")
+        let refusal = ServiceError.machinePaused("sbx", full.description, reason: full)
+        control.onRequestShutDown = { throw refusal }
+        let before = control.guest.spawns
+        control.guest.endless = [Self.agent]
+        _ = try #require(try await supervisor.requestShutDown(machine.id))
+        try await eventually(timeout: .seconds(20)) { control.guest.spawns > before }
+        try await supervisor.report(.paused, detail: full.description, pauseReason: full, for: machine.id)
+
+        try await eventually(timeout: .seconds(20)) {
+            try await supervisor.info(of: "sbx").status.shutDownRequest == .unanswered
+        }
+
+        let status = try await supervisor.info(of: "sbx").status
+        #expect(status.state == .paused && status.pauseReason == full && status.detail == full.description)
+        #expect(control.stopCount == 0 && control.powerOffCount == 0)
+    }
+
     // The end of the process that owns a sandbox, as an MCP session's, stops it as `vm stop` does.
     @Test func anOwnersEndTakesTheDiff() async throws {
         _ = try await supervisor.createMachine(

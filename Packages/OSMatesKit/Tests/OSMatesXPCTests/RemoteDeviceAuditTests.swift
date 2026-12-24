@@ -254,6 +254,30 @@ import Testing
         }
     }
 
+    // The person at the device chose Shut Down: the guest is asked, and nothing turns the machine off (ADR-0271).
+    @Test func aDevicesStopAsksTheGuest() async throws {
+        let machine = try await supervisor.createMachine(
+            MachineRequest(name: "dev", image: "debian-13", cpuCount: 2, memorySize: 2 << 30, diskSize: 8 << 30))
+        _ = try await supervisor.startMachine(named: "dev")
+        let control = FakeMachineControl()
+        _ = try await supervisor.checkIn(machine.id, worker: 7, control: control)
+        try await supervisor.report(.running, detail: nil, for: machine.id)
+        let stop = DaemonRequest.stop(machine.id, force: false, workspace: .take, discardingMemory: false)
+
+        for (asked, device) in [Self.laptop.id, Self.phone.id].enumerated() {
+            let reply = await send(
+                .asDevice(device, stop), from: Peer(role: .remote, sessions: supervisor), router: router())
+            guard case .stopped(workspaceDiff: nil) = reply else {
+                Issue.record("\(device): \(reply)")
+                return
+            }
+            #expect(control.shutDownRequestCount == asked + 1)
+        }
+
+        #expect(control.stopCount == 0 && control.powerOffCount == 0)
+        #expect(try await supervisor.info(of: "dev").status.state == .running)
+    }
+
     // ADR-0151 point 1, ADR-0174.
     @Test func aDevicesSessionAndPowerAreRecordedByTheDevice() async throws {
         let router = router()

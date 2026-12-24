@@ -68,8 +68,9 @@ date: 2026-12-06
 - The guest first shows Startup Options, as a Mac whose power button is held at startup: Options, then Continue,
   opens macOS Recovery with Restore from Time Machine, Reinstall macOS, Web Browser, Disk Utility and its Utilities
   menu. The person does it in the window; agents through the screen and input tools, which need no guest agent.
-- macOS Recovery didn't take the power button, so Shut Down and `vm stop` turn the machine off after their 30
-  seconds, as a power cut. Its own Shut Down, in Startup Options or the Apple menu, is the guest's.
+- macOS Recovery didn't take the power button, so Shut Down leaves the machine on, with Force Stop beside it
+  ([ADR-0271](0271-a-persons-shut-down-only-asks.md)), and `vm stop` turns it off after its 30 seconds, as a power
+  cut. Its own Shut Down, in Startup Options or the Apple menu, is the guest's.
 - A restart inside Recovery is the guest's own: Virtualization.framework restarts it in place, unseen by OSMates, and
   the subtitle says macOS Recovery until the agent of the macOS it restarted into answers.
 - A run that resumes memory saved in macOS Recovery is a resume, not a start there: its subtitle and `vm info` don't
@@ -91,3 +92,8 @@ date: 2026-12-06
 - **A Start in Recovery item of its own beside Start.** Every macOS machine's menus would gain a second start for a
   rare need; the Option alternate keeps the menus as they are and follows ADR-0114.
 - **A longer wait for the agent.** It never answers in Recovery, so any wait ends in a false failure.
+
+## Amendments
+
+- The consequence on the power button is amended by [ADR-0271](0271-a-persons-shut-down-only-asks.md) on 2026-12-24:
+  Shut Down leaves such a machine on, and `vm stop` alone turns it off.

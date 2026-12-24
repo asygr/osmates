@@ -222,8 +222,11 @@ writable share, and `--no-events` turns it off for one; macOS guests' mount and 
     | build | `Makefile`, `GNUmakefile`, `*.mk`, `package.json`, `.npmrc`, `.yarnrc`, `.yarnrc.yml`, `.yarn/releases/**`, `.yarn/plugins/**`, `.pnpmfile.cjs`, `bunfig.toml`, `deno.json`, `deno.jsonc`, `Cargo.toml`, `build.rs`, `.cargo/config`, `.cargo/config.toml`, `rust-toolchain`, `rust-toolchain.toml`, `setup.py`, `setup.cfg`, `pyproject.toml`, `conftest.py`, `*.gradle`, `*.gradle.kts`, `gradle/wrapper/**`, `gradlew`, `mvnw`, `.mvn/**`, `pom.xml`, `Package.swift`, `Podfile`, `Gemfile`, `Rakefile`, `Vagrantfile`, `*.xcodeproj/project.pbxproj`, `*.xcodeproj/xcshareddata/xcschemes/*.xcscheme`, `*.xcworkspace/xcshareddata/xcschemes/*.xcscheme`, `CMakeLists.txt`, `*.cmake`, `meson.build`, `BUILD`, `BUILD.bazel`, `WORKSPACE`, `.bazelrc`, `justfile`, `Taskfile.yml`, `Taskfile.yaml`, `compose.yaml`, `compose.yml`, `docker-compose.yml`, `docker-compose.yaml` |
 
 11. **Nothing is lost.** A stop of an ephemeral machine with a workspace takes the diff first, whoever asks for it:
-    `vm stop`, `vm_stop`, the machine window's Shut Down, which goes to osmatesd's stop for such a machine, or the end
-    of the process that created it or MCP session. The stop answers at once and names where the diff goes; the machine is
+    `vm stop`, `vm_stop`, a person's Shut Down, or the end of the process that created it or MCP session. A person's
+    Shut Down, the machine window's too, goes to osmatesd, which asks the guest after the diff and turns nothing off; the
+    machine keeps its workspace until it is off, so the stop after a guest that declined takes the diff again
+    ([ADR-0271](0271-a-persons-shut-down-only-asks.md)). A stop with a time limit that comes during that diff joins it
+    and keeps its limit. The stop answers at once and names where the diff goes; the machine is
     stopping meanwhile, and ADR-0060's bound starts once the diff ends. The person's pause ends first, as it does for
     any stop ([ADR-0048](0048-the-machine-window.md) point 15), and the machine stays stopping while its worker reports
     it running. A pause from the host stays: the stop names no diff, and the machine is kept with the pause as the
@@ -434,3 +437,5 @@ writable share, and `--no-events` turns it off for one; macOS guests' mount and 
 - Point 2 is amended on 2026-12-11: Linux mounts the device at `/run/osmates/share-device` and shows each share at
   `/mnt/osmates/<name>` as a bind mount in a tmpfs, on either engine. GLib refused the framework's root of the device
   with ERANGE, so GNOME Files could not open `/mnt/osmates`.
+- Point 11 is amended by [ADR-0271](0271-a-persons-shut-down-only-asks.md) on 2026-12-24: a person's Shut Down asks
+  the guest once the diff is taken, and the workspace goes only with the machine off.

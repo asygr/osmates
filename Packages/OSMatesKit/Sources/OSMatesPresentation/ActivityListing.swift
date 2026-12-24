@@ -69,6 +69,8 @@ public struct ActivityListing: Sendable {
     let filter: ActivityFilter
     let sort: ActivitySort
     let epoch: Int
+    // The library's machines, which name the rows whose records have only an identifier.
+    let names: [VirtualMachineID: String]
     let pages: Int
     let freshCount: Int
     let replaced: Int
@@ -78,8 +80,8 @@ public struct ActivityListing: Sendable {
 
     public static let empty = ActivityListing(
         rows: [], today: .distantPast, generation: 0, change: .rows, after: 0, clients: [], machines: [:],
-        filter: ActivityFilter(), sort: .newestFirst, epoch: 0, pages: 0, freshCount: 0, replaced: 0, rowsRead: 0,
-        positions: [:])
+        filter: ActivityFilter(), sort: .newestFirst, epoch: 0, names: [:], pages: 0, freshCount: 0, replaced: 0,
+        rowsRead: 0, positions: [:])
 
     public func index(of id: ActivityRow.ID) -> Int? {
         positions[id]
@@ -126,7 +128,8 @@ public struct ActivityListing: Sendable {
     // Nil once a later listing was asked for, which this one's work would only delay.
     @concurrent
     static func make(
-        from loaded: ActivityRows, epoch: Int, filter: ActivityFilter, sort: ActivitySort, today: Date,
+        from loaded: ActivityRows, epoch: Int, names: [VirtualMachineID: String], filter: ActivityFilter,
+        sort: ActivitySort, today: Date,
         after shown: ActivityListing, generation: Int
     ) async -> ActivityListing? {
         let matcher = filter.matcher()
@@ -140,10 +143,11 @@ public struct ActivityListing: Sendable {
                 return false
             }
             read += 1
+            seen.take(row)
+            let row = row.naming { names[$0] ?? seen.machines[$0]?.names.first }
             if matcher.matches(row) {
                 matching.append(row)
             }
-            seen.take(row)
             return true
         }
         guard !isCancelled else { return nil }
@@ -155,7 +159,7 @@ public struct ActivityListing: Sendable {
         return ActivityListing(
             rows: matching, today: today, generation: generation,
             change: change(from: shown, to: matching, at: positions, today: today), after: shown.generation,
-            clients: seen.clients, machines: seen.machines, filter: filter, sort: sort, epoch: epoch,
+            clients: seen.clients, machines: seen.machines, filter: filter, sort: sort, epoch: epoch, names: names,
             pages: loaded.history.count, freshCount: loaded.freshCount, replaced: loaded.replaced, rowsRead: read,
             positions: positions)
     }
@@ -173,10 +177,11 @@ public struct ActivityListing: Sendable {
             for row in page {
                 if read % 4096 == 0, Task.isCancelled { return nil }
                 read += 1
+                seen.take(row)
+                let row = row.naming { shown.names[$0] ?? seen.machines[$0]?.names.first }
                 if matcher.matches(row) {
                     added.append(row)
                 }
-                seen.take(row)
             }
         }
         var rows = shown.rows
@@ -198,7 +203,7 @@ public struct ActivityListing: Sendable {
         return ActivityListing(
             rows: rows, today: shown.today, generation: generation,
             change: change, after: shown.generation, clients: seen.clients,
-            machines: seen.machines, filter: shown.filter, sort: shown.sort, epoch: shown.epoch,
+            machines: seen.machines, filter: shown.filter, sort: shown.sort, epoch: shown.epoch, names: shown.names,
             pages: shown.pages + pages.count, freshCount: shown.freshCount, replaced: shown.replaced, rowsRead: read,
             positions: positions)
     }

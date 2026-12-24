@@ -206,11 +206,14 @@ extension VirtualMachineRunnerTests {
 
         try await runner.requestShutDown()
 
-        #expect(coordinator.reports.last == .init(state: .running, detail: VirtualMachineRunner.shutDownRequested))
+        #expect(
+            coordinator.reports.last
+                == .init(state: .running, detail: VirtualMachineRunner.shutDownRequested, shutDownRequest: .asked))
         #expect(!coordinator.reportedStates.contains(.stopping))
         #expect(await runner.reports().first { _ in true }?.isShutDownRequested == true)
         try await eventually {
-            coordinator.reports.last == .init(state: .running, detail: VirtualMachineRunner.shutDownUnanswered)
+            coordinator.reports.last
+                == .init(state: .running, detail: VirtualMachineRunner.shutDownUnanswered, shutDownRequest: .unanswered)
         }
         #expect(await runner.reports().first { _ in true }?.isShutDownUnanswered == true)
         try await eventually { coordinator.reports.last == .init(state: .running) }

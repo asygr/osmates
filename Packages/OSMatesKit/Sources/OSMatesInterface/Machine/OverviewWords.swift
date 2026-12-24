@@ -4,6 +4,26 @@ import OSMatesPresentation
 
 // The words of a machine's Overview, its Info inspector and a creation's detail that depend on the machine.
 public enum OverviewWords {
+    static func didNotShutDown(_ name: String) -> String {
+        String(localized: "“\(name)” did not shut down", bundle: .module)
+    }
+
+    static func didNotShutDownDetail(_ obstacle: ShutDownObstacle?) -> String {
+        switch obstacle {
+        case .screenLocked: screenWasLocked
+        case nil:
+            String(
+                localized: "It is still on. It may be asking about unsaved work in its window.", bundle: .module,
+                comment: "A machine whose system was asked to shut down and runs on")
+        }
+    }
+
+    static var screenWasLocked: String {
+        String(
+            localized: "Windows was locked. Unlock it, then choose Shut Down again.", bundle: .module,
+            comment: "A machine whose system was asked to shut down and runs on")
+    }
+
     // Why one of the Overview's actions is off, in its help tag; nil leaves the action's own help.
     public static func reason(_ refusal: MachineActionRefusal, of entry: LibraryEntry) -> String? {
         switch refusal {

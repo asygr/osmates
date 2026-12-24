@@ -16,7 +16,8 @@ extension DaemonRequest {
 
     private var kind: Kind {
         switch self {
-        case .start, .stop, .suspendMachine, .pause, .resume, .changeSetting, .remountShares, .isolate, .attachUSB,
+        case .start, .stop, .requestShutDown, .suspendMachine, .pause, .resume, .changeSetting, .remountShares,
+            .isolate, .attachUSB,
             .detachUSB, .perform,
             .resizeDisplay, .setSeamless, .signIn, .setPassword, .sshEndpoint, .openGuestStream, .changeForwards,
             .cloneMachine, .makeTemplate, .removeTemplate, .startMachine, .restartMachine, .deleteMachine,
@@ -109,7 +110,8 @@ extension DaemonRequest {
     private var auditMachine: AuditMachine? {
         switch self {
         case .start(let spec): AuditMachine(id: spec.id, name: spec.name)
-        case .stop(let id, _, _, _), .pause(let id), .resume(let id), .screenshot(let id, _), .displayState(let id, _),
+        case .stop(let id, _, _, _), .requestShutDown(let id), .pause(let id), .resume(let id), .screenshot(let id, _),
+            .displayState(let id, _),
             .waitForDisplay(let id, _, _, _), .perform(_, let id, _), .showWindow(let id), .guest(_, let id),
             .waitForGuestAgent(let id, _), .thumbnail(let id), .checkIn(let id, _), .report(_, let id),
             .reportProgress(_, let id), .reportStep(_, _, let id), .reportSetUp(_, _, let id), .record(_, let id),
@@ -309,7 +311,8 @@ extension DaemonRequest {
         case .authorizeTPM(_, let authorization, _): ["authorization": AuditValue(authorization.rawValue)]
         case .createRecoveryKey(let recipient): ["recipient": AuditValue(recipient.kid)]
         case .roaming(let request): AuditDetail.roaming(request)
-        case .suspendMachine, .pause, .resume, .listVirtualMachines, .info, .remountShares, .usbDevices, .screenshot,
+        case .requestShutDown, .suspendMachine, .pause, .resume, .listVirtualMachines, .info, .remountShares,
+            .usbDevices, .screenshot,
             .displayState, .waitForDisplay, .showWindow, .waitForGuestAgent, .setPassword, .listTemplates,
             .latestRestoreImage, .library, .thumbnail, .inspectInstallationFile, .inspectDiskImage, .surveyImport,
             .writePreparationDisc, .offeredChecksum,

@@ -642,6 +642,7 @@ import Testing
             { _ = try await gate.undoAgentSession(of: machine.name, expecting: UUID()) },
             { _ = try await gate.editSnapshot("x", of: machine.name, SnapshotEdit(isKept: true)) },
             { try await gate.pause(machine.id) },
+            { _ = try await gate.requestShutDown(machine.id) },
             { _ = try await gate.startJob(.compactDisk(machine: machine.name), media: nil) },
             {
                 _ = try await gate.grant(
