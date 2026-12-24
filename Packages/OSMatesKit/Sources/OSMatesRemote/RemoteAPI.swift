@@ -83,8 +83,9 @@ struct RemoteRequestMiddleware: RouterMiddleware {
             if problem.status >= 500 {
                 Self.logger.error("A request failed: \(String(describing: error), privacy: .private)")
             }
-            // Rather than read a body to its end that was too large to begin with.
-            let (head, body) = try RemoteAnswer.encoded(problem, isLast: problem.status == 413)
+            // Rather than read a body to its end that was too large to begin with, or that stopped.
+            let (head, body) = try RemoteAnswer.encoded(
+                problem, isLast: problem.code == .tooLarge || problem.code == .uploadStopped)
             return Response(status: head.status, headers: head.headerFields, body: ResponseBody(byteBuffer: body))
         }
     }

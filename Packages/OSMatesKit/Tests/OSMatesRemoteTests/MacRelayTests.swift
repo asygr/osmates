@@ -70,9 +70,8 @@ import Testing
     }
 
     // Agents have a way of their own, which names their program, and the connection's fields are osmates-remoted's.
-    @Test(arguments: ["/mcp", "/v1", "/v1/../mcp", "https://other/v1/mac", ""]) func onlyTheDocumentsPathsGo(
-        _ path: String
-    ) {
+    @Test(arguments: ["/mcp", "/v1", "/v1/../mcp", "/v1/..", "/v1/%2e%2E/mcp", "https://other/v1/mac", ""])
+    func onlyTheDocumentsPathsGo(_ path: String) {
         #expect(
             RelayRequest(HTTPRequest(method: .get, scheme: nil, authority: nil, path: path), body: nil).request == nil)
     }
@@ -100,6 +99,11 @@ import Testing
         for bytes in [Data(), Data([0x51]), Data([0x52, 0, 0, 0, 1, 9]), Data([0x60, 0, 0, 0, 0])] {
             #expect(ScreenRelayMessage(bytes) == nil)
         }
+    }
+
+    @Test func aStatusThatIsNoneIsNoAnswer() {
+        #expect(HTTPResponse(status: 204, fields: [])?.status == .noContent)
+        for status in [-1, 0, 1000, .max] { #expect(HTTPResponse(status: status, fields: []) == nil) }
     }
 
     // A question is shown here only when every part of it can be.

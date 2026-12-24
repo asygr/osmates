@@ -2,10 +2,11 @@ import Foundation
 import OSMatesTesting
 import Testing
 
-// ADR-0103, ADR-0174, ADR-0194, ADR-0263, ADR-0265.
+// ADR-0103, ADR-0174, ADR-0194, ADR-0263, ADR-0265, ADR-0279.
 enum RemoteFuzzTargets {
     static let all: [FuzzTarget] = [
         TailnetHTTPFuzz.target, CloudHTTPFuzz.target, RemoteAPIFuzz.target, ScreenMessagesFuzz.target,
+        RelayMessagesFuzz.target,
     ]
     static let names = all.map(\.name)
 
@@ -64,9 +65,10 @@ enum RemoteFuzzTargets {
             let seed = try #require(TailnetHTTPFuzz.seeds.first { $0.label == label })
             return try #require(try await TailnetHTTPFuzz.run(seed.bytes))
         }
+        // Reading is not recorded, so it begins no request.
+        for label in ["machines", "questions"] { #expect(try await run(label).calls.count == 1, "\(label)") }
         for (label, operation) in [
-            ("machines", "listMachines"), ("questions", "listQuestions"), ("answer", "answerQuestion"),
-            ("force-stop", "forceStopMachine"), ("view", "openView"),
+            ("answer", "answerQuestion"), ("force-stop", "forceStopMachine"), ("view", "openView"),
         ] { #expect(try await run(label).requests.map(\.operation) == [operation], "\(label)") }
         for label in ["machines-forged-cookie", "cross-site", "rebound-host", "pairing", "registration", "sign-in"] {
             #expect(try await run(label).requests.isEmpty, "\(label)")
@@ -108,6 +110,10 @@ enum RemoteFuzzTargets {
         for seed in RemoteAPIFuzz.seeds {
             #expect(try await RemoteAPIFuzz.run(seed.bytes) == statuses[seed.label], "\(seed.label)")
         }
+    }
+
+    @Test func relaySeedsAreTaken() {
+        for seed in RelayMessagesFuzz.seeds { #expect(RelayMessagesFuzz.reads(seed.bytes), "\(seed.label)") }
     }
 
     @Test func screenSeedsAreTheVectors() throws {

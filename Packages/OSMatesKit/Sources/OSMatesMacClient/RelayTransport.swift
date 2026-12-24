@@ -59,17 +59,14 @@ final class RelayTransport: ClientTransport {
     private func take(_ reply: RelayReply) {
         switch reply {
         case .head(let id, let status, let fields):
+            guard let response = HTTPResponse(status: status, fields: fields) else { return finish(id, .unreachable) }
             let (head, bytes) = state.withLock { state in
                 let exchange = state.exchanges[id]
                 state.exchanges[id]?.head = nil
                 return (exchange?.head, exchange?.bytes)
             }
             guard let head, let bytes else { return }
-            head.resume(
-                returning: (
-                    HTTPResponse(status: .init(code: status), headerFields: HTTPFields(fields)),
-                    HTTPBody(bytes, length: .unknown)
-                ))
+            head.resume(returning: (response, HTTPBody(bytes, length: .unknown)))
         case .part(let id, let data):
             _ = state.withLock { $0.exchanges[id]?.body }?.yield(ArraySlice(data))
         case .end(let id): finish(id, nil)

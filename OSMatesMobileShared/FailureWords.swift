@@ -95,6 +95,8 @@ extension MacProblem {
         case .guestRefused: String(localized: "The account signed in to the machine isn’t allowed to do this.")
         case .noSuchFile: String(localized: "It was moved, renamed or deleted in the machine.")
         case .outsideHome: String(localized: "Only what is in the account’s home folder opens here.")
+        case .uploadStopped:
+            String(localized: "The file stopped on its way, so the machine didn’t get it. Send it again.")
         // Snapshots and settings
         case .noSuchSnapshot: String(localized: "This snapshot isn’t on your Mac anymore.")
         case .snapshotNameInUse: String(localized: "Another snapshot has this name. Choose another name.")

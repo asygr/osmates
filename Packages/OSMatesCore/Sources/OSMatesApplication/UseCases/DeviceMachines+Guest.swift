@@ -29,18 +29,14 @@ extension DeviceMachines {
         guard case .homeFiles(let answer) = reply else {
             throw ServedProblem(.internalError, "“\(machine.name)” gave an answer that doesn’t fit.")
         }
-        if case .refused(let refusal) = answer { throw Self.problem(refusal, to: request, in: machine) }
+        if case .refused(let refusal) = answer { throw Self.problem(refusal, in: machine) }
         return answer
     }
 
-    private static func problem(
-        _ refusal: HomeFileRefusal, to request: HomeFileRequest, in machine: FoundMachine
-    ) -> ServedProblem {
+    private static func problem(_ refusal: HomeFileRefusal, in machine: FoundMachine) -> ServedProblem {
         let (code, title): (ServedProblem.Code, String) =
             switch refusal {
             case .notSignedIn: (.guestNotSignedIn, "Nobody is signed in to “\(machine.name)”.")
-            // The document has no word for it at an upload.
-            case .noSuchFile where request.isWrite: (.guestRefused, "This folder isn’t there any more.")
             case .noSuchFile: (.noSuchFile, "This isn’t there any more.")
             case .outsideHome: (.outsideHome, "This leads out of the person’s own folder.")
             case .noSpace: (.insufficientSpace, "“\(machine.name)” has too little space left.")
@@ -64,11 +60,7 @@ extension DeviceMachines {
         guard case .page(let page) = try await ask(.list(home, limit: limit, after: mark), of: machine) else {
             throw ServedProblem(.internalError, "“\(machine.name)” gave an answer that doesn’t fit.")
         }
-        guard page.hasMore, !page.items.isEmpty else { return .files(page.items, next: nil) }
-        // A page ends earlier where its last name is too long for a cursor.
-        let cursors = page.items.map { HomeFilePage.Mark($0).cursor }
-        let last = cursors.lastIndex { $0.utf8.count <= 512 } ?? cursors.count - 1
-        return .files(Array(page.items[...last]), next: cursors[last])
+        return .files(page.items, next: page.hasMore ? page.items.last.map { HomeFilePage.Mark($0).cursor } : nil)
     }
 
     // MARK: - Clipboard

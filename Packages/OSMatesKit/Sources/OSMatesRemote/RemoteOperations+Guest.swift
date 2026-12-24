@@ -233,7 +233,7 @@ extension HTTPBody {
                 group.addTask { try await reader.next() }
                 group.addTask {
                     try await Task.sleep(for: pause)
-                    throw ProblemError(409, .invalidRequest, "The file stopped coming.")
+                    throw ProblemError(409, .uploadStopped, "The file stopped coming.")
                 }
                 defer { group.cancelAll() }
                 return try await group.next() ?? nil
