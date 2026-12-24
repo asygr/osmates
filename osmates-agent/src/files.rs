@@ -288,7 +288,7 @@ fn again(
     }
 }
 
-fn read_at_again(file: &File, buffer: &mut [u8], offset: u64) -> std::io::Result<usize> {
+pub fn read_at_again(file: &File, buffer: &mut [u8], offset: u64) -> std::io::Result<usize> {
     again(|| read_at(file, buffer, offset), failed_page_in)
 }
 
@@ -313,12 +313,12 @@ impl Read for Reading {
 }
 
 #[cfg(unix)]
-fn write_all_at(file: &File, data: &[u8], offset: u64) -> std::io::Result<()> {
+pub fn write_all_at(file: &File, data: &[u8], offset: u64) -> std::io::Result<()> {
     file.write_all_at(data, offset)
 }
 
 #[cfg(windows)]
-fn write_all_at(file: &File, mut data: &[u8], mut offset: u64) -> std::io::Result<()> {
+pub fn write_all_at(file: &File, mut data: &[u8], mut offset: u64) -> std::io::Result<()> {
     while !data.is_empty() {
         match file.seek_write(data, offset) {
             Ok(0) => return Err(std::io::ErrorKind::WriteZero.into()),

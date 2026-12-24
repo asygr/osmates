@@ -1,0 +1,17 @@
+{
+  "name": "SwiftNIO SSH",
+  "supplier": "Organization: Apple Inc.",
+  "version": {"packageResolved": "swift-nio-ssh"},
+  "homepage": "https://github.com/apple/swift-nio-ssh",
+  "source": {
+    "url": "https://github.com/apple/swift-nio-ssh"
+  },
+  "files": {
+    "LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+  },
+  "purl": "pkg:swift/github.com/apple/swift-nio-ssh",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2020 Apple Inc. and the SwiftNIO project authors",
+  "notices": ["LICENSE.txt"],
+  "usage": ["linkedIntoMobileApp"]
+}

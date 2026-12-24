@@ -664,6 +664,7 @@ public final class FakeMachineControl: MachineControl {
         case .writeFile(let chunk): try await guest.write(chunk)
         case .fileStatus(let path): return .fileStatus(try await guest.status(ofFile: path))
         case .fileDigest(let path): return .fileDigest(try await guest.digest(ofFile: path))
+        case .homeFiles(let request): return .homeFiles(try await guest.homeFiles(request))
         case .info: return .info(try await guest.info())
         case .sessionState: return .session(try await guest.sessionState())
         case .loginFocus(let wait): return .loginFocus(try await guest.loginFocus(waiting: wait))

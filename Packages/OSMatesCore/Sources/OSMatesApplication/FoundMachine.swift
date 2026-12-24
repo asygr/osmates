@@ -77,6 +77,9 @@ struct FoundMachine: Sendable {
         case .clone: condition.origin == .library || condition.origin == .template
         case .revert, .deleteSnapshot: condition.origin == .library
         case .open: condition.origin != .template
+        // FreeBSD has no guest agent.
+        case .openTerminal, .acceptHostKeys, .sendFiles, .getFiles, .readClipboard, .writeClipboard:
+            condition.origin != .template && listed.configuration?.operatingSystem.hasGuestAgent == true
         default:
             switch refusal(of: kind) {
             case .origin, .notRoaming, .noDisplay: false
@@ -88,6 +91,10 @@ struct FoundMachine: Sendable {
     private var isBetweenMacs: Bool {
         condition.roaming == .parked || condition.roaming == .arriving
     }
+
+    private static let needsGuest: Set<ServedAction.Kind> = [
+        .openTerminal, .acceptHostKeys, .sendFiles, .getFiles, .readClipboard, .writeClipboard,
+    ]
 
     // This Mac's own rule for it.
     private func refusal(of kind: ServedAction.Kind) -> MachineActionRefusal? {
@@ -120,16 +127,49 @@ struct FoundMachine: Sendable {
         case .delete: actions.refusal(of: .delete)
         case .move: actions.refusal(of: .park)
         case .takeBack: actions.refusal(of: .moveHere)
+        case .openTerminal, .acceptHostKeys, .sendFiles, .getFiles, .readClipboard, .writeClipboard:
+            away ?? (condition.phase == .running ? nil : .phase(condition.phase))
         }
     }
 
     func problem(of kind: ServedAction.Kind) -> ServedProblem? {
         // The way out when a machine hangs on its way down, and what a person watches or ends meanwhile.
         let goesOnWhileBusy: Set<ServedAction.Kind> = [
-            .open, .forceStop, .takeControl, .returnControl, .endSession, .rename,
+            .open, .forceStop, .takeControl, .returnControl, .endSession, .rename, .openTerminal, .acceptHostKeys,
+            .sendFiles, .getFiles, .readClipboard, .writeClipboard,
         ]
         if !goesOnWhileBusy.contains(kind), let job = running.first { return busy(job.title, job.id) }
-        return refusal(of: kind).map { say($0, for: kind) }
+        return refusal(of: kind).map { say($0, for: kind) } ?? guestProblem(of: kind)
+    }
+
+    // What goes through the guest agent needs the agent, and only one read on its own says whether it is there.
+    private func guestProblem(of kind: ServedAction.Kind) -> ServedProblem? {
+        let shares = listed.configuration?.clipboard ?? .off
+        switch kind {
+        case .openTerminal, .acceptHostKeys, .sendFiles, .getFiles: break
+        case .readClipboard where !shares.carriesToMac, .writeClipboard where !shares.carriesToGuest:
+            return ServedProblem(
+                .clipboardOff, "“\(name)” doesn’t share its clipboard this way. Its settings at the Mac say so.",
+                machine: id)
+        case .writeClipboard where condition.agent?.isPaused == false:
+            return ServedProblem(
+                .controlNeeded, "\(condition.agent?.name ?? "An agent") uses “\(name)” now. Take control first.",
+                machine: id)
+        case .readClipboard, .writeClipboard: break
+        default: return nil
+        }
+        guard info != nil else { return nil }
+        return switch guest.agent {
+        case .running: nil
+        case .starting:
+            ServedProblem(
+                .guestUnavailable, "“\(name)” is still starting up.", kind: .temporary, machine: id)
+        case .outdated:
+            ServedProblem(
+                .guestUnavailable, "“\(name)” has an older guest agent that couldn’t be updated.", machine: id)
+        case .missing:
+            ServedProblem(.guestUnavailable, "“\(name)” has no OSMates guest agent.", machine: id)
+        }
     }
 
     func busy(with job: JobChange) -> ServedProblem {
@@ -179,6 +219,8 @@ struct FoundMachine: Sendable {
         case .suspended where kind == .growDisk:
             return problem(
                 .settingNeedsMachineOff, "“\(name)” is suspended. Start it, then shut it down, to change this.")
+        case .paused where Self.needsGuest.contains(kind):
+            return problem(.machinePaused, "“\(name)” is paused. Resume it first.")
         case .running, .paused:
             return problem(
                 .machineRunning,

@@ -485,11 +485,17 @@ answered with Frame done and "shown".
 
 - The binary messages are the bytes of one SSH connection (RFC 4253) to port 22 of the machine, cut anywhere. The Mac
   reads none of it. The port is fixed, so this is no tunnel to anything else.
-- `openTerminal` puts the device's SSH key in the account's `authorized_keys` through the guest agent, with the device's
-  ID as the comment, each time. A revert can remove it.
-- The SSH key is an Enclave key of its own, `ecdsa-sha2-nistp256`.
+- `openTerminal` signs in to the machine's account, or to the one at the screen when the machine has none. It puts the
+  device's SSH key in that account's `authorized_keys` through the guest agent, with the device's ID as the comment,
+  each time, since a revert can remove it. Without an account the answer is `sshOff`.
+- The SSH key is an Enclave key of its own, `ecdsa-sha2-nistp256`. When the device is removed, its lines go from the
+  machines that run at once, and from the others when they next run.
 - The client takes only the host keys `openTerminal` names. When they changed, the operation answers `hostKeyChanged`
-  with the new fingerprints, and `acceptHostKeys` pins them after a confirmation.
+  with the new fingerprints, and `acceptHostKeys` pins them after a confirmation. While the machine is still being set up
+  its keys can change, so the answer is `guestUnavailable`.
+- The end of the machine's SSH connection is 1000, whether its server or the machine stopped. 4000 says that the stream
+  to the machine broke.
+- Four terminals of one device can be open, also of one machine. Waiting tickets count.
 - The Watch has no terminal and no screen: watchOS gives an ordinary app no WebSocket.
 
 ## 6. Events
@@ -585,11 +591,15 @@ work starts.
 
 ### Files
 
-- One POST whose body is the file. Resuming is the IETF draft for resumable uploads, which URLSession does by itself. It
-  stays out of `openapi.yaml`, because it is below the operation and its version changes under us.
-- Where the draft can't be used, an upload that broke starts again with the same key.
-- Paths start in a folder of the signed-in account. The guest resolves links and refuses what leaves the home folder.
-- `Range` and `If-Range` for downloads and recordings.
+- One POST whose body is the file. An upload that broke starts again with the same key. The Mac doesn't offer the IETF
+  draft for resumable uploads.
+- Paths start in a folder of the account at the screen, and in a system without a desktop in one of the machine's
+  account. Nobody at a desktop's screen is `guestNotSignedIn`. The guest resolves links, refuses what leaves the home
+  folder, and lists a link that leads out as `link`.
+- Hidden files and names that aren't Unicode aren't listed. Folders come first. A page can be shorter than its limit.
+- A name that is taken gets a number before its extension, and the answer has the name the file got.
+- A folder or file that isn't there is `noSuchFile`, but `guestRefused` for an upload's folder.
+- `Range` and `If-Range` for downloads and recordings. A download's ETag changes with the file's size and time.
 
 ### The Mac checks everything
 

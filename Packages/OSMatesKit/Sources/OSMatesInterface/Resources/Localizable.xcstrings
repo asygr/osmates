@@ -9782,6 +9782,16 @@
         }
       }
     },
+    "Accept its new SSH keys" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chấp nhận khóa SSH mới của máy ảo"
+          }
+        }
+      }
+    },
     "Accept the keys its guest reports now as its new host key." : {
       "localizations" : {
         "vi" : {
@@ -10198,26 +10208,6 @@
         }
       }
     },
-    "Add the store first." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thêm kho lưu trữ trước."
-          }
-        }
-      }
-    },
-    "Add this Mac with the recovery key that covers %@, or give it a new TPM: BitLocker then asks for its own recovery key, and Windows Hello and passkeys are set up again." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thêm máy Mac này bằng khóa khôi phục dành cho “%@”, hoặc dùng TPM mới cho máy ảo: khi đó BitLocker sẽ hỏi khóa khôi phục của BitLocker, còn Windows Hello và mã khóa phải thiết lập lại."
-          }
-        }
-      }
-    },
     "Add iPhone or iPad" : {
       "localizations" : {
         "vi" : {
@@ -10234,6 +10224,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Thêm iPhone hoặc iPad…"
+          }
+        }
+      }
+    },
+    "Add the store first." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thêm kho lưu trữ trước."
+          }
+        }
+      }
+    },
+    "Add this Mac with the recovery key that covers %@, or give it a new TPM: BitLocker then asks for its own recovery key, and Windows Hello and passkeys are set up again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thêm máy Mac này bằng khóa khôi phục dành cho “%@”, hoặc dùng TPM mới cho máy ảo: khi đó BitLocker sẽ hỏi khóa khôi phục của BitLocker, còn Windows Hello và mã khóa phải thiết lập lại."
           }
         }
       }
@@ -11937,6 +11947,16 @@
         }
       }
     },
+    "Ask to pair" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yêu cầu ghép đôi"
+          }
+        }
+      }
+    },
     "Ask whoever publishes it to sign it with your organization's key." : {
       "localizations" : {
         "vi" : {
@@ -11953,16 +11973,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hỏi quản trị viên của tổ chức, người đặt mục này trong một hồ sơ cấu hình."
-          }
-        }
-      }
-    },
-    "Ask to pair" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yêu cầu ghép đôi"
           }
         }
       }
@@ -12794,26 +12804,6 @@
         }
       }
     },
-    "Change its network" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thay đổi mạng của máy ảo"
-          }
-        }
-      }
-    },
-    "Change its settings" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thay đổi cài đặt của máy ảo"
-          }
-        }
-      }
-    },
     "CLI" : {
       "comment" : "A word that finds a setting in the search, never shown",
       "localizations" : {
@@ -13240,6 +13230,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Thay đổi mục này và thêm các đích khác trong cài đặt của máy ảo."
+          }
+        }
+      }
+    },
+    "Change its network" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thay đổi mạng của máy ảo"
+          }
+        }
+      }
+    },
+    "Change its settings" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thay đổi cài đặt của máy ảo"
           }
         }
       }
@@ -14950,22 +14960,22 @@
         }
       }
     },
-    "Compare the store's Macs on each of them and remove any you don't know, then join the store again on this Mac with its recovery key." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "So sánh các máy Mac của kho lưu trữ trên từng máy và xóa những máy bạn không biết, sau đó dùng khóa khôi phục của kho để tham gia lại trên máy Mac này."
-          }
-        }
-      }
-    },
     "Compare a Number Instead" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "So sánh số thay thế"
+          }
+        }
+      }
+    },
+    "Compare the store's Macs on each of them and remove any you don't know, then join the store again on this Mac with its recovery key." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So sánh các máy Mac của kho lưu trữ trên từng máy và xóa những máy bạn không biết, sau đó dùng khóa khôi phục của kho để tham gia lại trên máy Mac này."
           }
         }
       }
@@ -16184,16 +16194,6 @@
         }
       }
     },
-    "Delete an unfinished machine" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Xóa máy ảo chưa hoàn tất"
-          }
-        }
-      }
-    },
     "Delete Anyway" : {
       "localizations" : {
         "vi" : {
@@ -16230,6 +16230,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Xóa một snapshot"
+          }
+        }
+      }
+    },
+    "Delete an unfinished machine" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xóa máy ảo chưa hoàn tất"
           }
         }
       }
@@ -16647,6 +16657,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Đĩa"
+          }
+        }
+      }
+    },
+    "Discard an unfinished file" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bỏ file chưa gửi xong"
           }
         }
       }
@@ -18441,7 +18461,7 @@
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Buộc dừng"
+            "value" : "Bắt buộc dừng"
           }
         }
       }
@@ -18914,12 +18934,12 @@
         }
       }
     },
-    "Getting the newest EDK2 for %@" : {
+    "Get a file" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Đang lấy EDK2 mới nhất cho “%@”"
+            "value" : "Lấy file"
           }
         }
       }
@@ -18930,6 +18950,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Đang chuẩn bị…"
+          }
+        }
+      }
+    },
+    "Getting the newest EDK2 for %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang lấy EDK2 mới nhất cho “%@”"
           }
         }
       }
@@ -20807,26 +20837,6 @@
         }
       }
     },
-    "It comes back by itself; if it doesn't, open the machine's window on its own Mac." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Màn hình sẽ tự trở lại; nếu không, hãy mở cửa sổ của máy ảo trên máy Mac chứa máy ảo."
-          }
-        }
-      }
-    },
-    "It continues by itself once its TPM can save its state; try again then." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Máy ảo sẽ tự tiếp tục khi TPM lưu được trạng thái; hãy thử lại lúc đó."
-          }
-        }
-      }
-    },
     "It can’t use this Mac from now on, and neither can its Apple Watch. Add it again to use it." : {
       "localizations" : {
         "vi" : {
@@ -20843,6 +20853,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Từ giờ, thiết bị này không thể sử dụng máy Mac này. Hãy thêm lại để sử dụng."
+          }
+        }
+      }
+    },
+    "It comes back by itself; if it doesn't, open the machine's window on its own Mac." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Màn hình sẽ tự trở lại; nếu không, hãy mở cửa sổ của máy ảo trên máy Mac chứa máy ảo."
+          }
+        }
+      }
+    },
+    "It continues by itself once its TPM can save its state; try again then." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo sẽ tự tiếp tục khi TPM lưu được trạng thái; hãy thử lại lúc đó."
           }
         }
       }
@@ -22957,16 +22987,6 @@
         }
       }
     },
-    "Keep a snapshot" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Giữ snapshot"
-          }
-        }
-      }
-    },
     "KVM" : {
       "comment" : "A word that finds a setting in the search, never shown",
       "localizations" : {
@@ -23046,6 +23066,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Không cho máy Mac này ngủ khi máy ảo chạy"
+          }
+        }
+      }
+    },
+    "Keep a snapshot" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giữ snapshot"
           }
         }
       }
@@ -23467,22 +23497,22 @@
         }
       }
     },
-    "Let a kept snapshot go" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thôi giữ snapshot"
-          }
-        }
-      }
-    },
     "Let a Mac that chooses Connect to a Mac… pair with this one" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cho phép máy Mac chọn Kết nối với máy Mac… ghép đôi với máy này"
+          }
+        }
+      }
+    },
+    "Let a kept snapshot go" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thôi giữ snapshot"
           }
         }
       }
@@ -23832,6 +23862,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Liệt kê sự kiện"
+          }
+        }
+      }
+    },
+    "List files" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liệt kê file"
           }
         }
       }
@@ -26332,22 +26372,22 @@
         }
       }
     },
-    "No disk of it starts Windows, macOS or Linux for Arm." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Không ổ đĩa nào của máy ảo khởi động được Windows, macOS hay Linux cho Arm."
-          }
-        }
-      }
-    },
     "No device was added." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chưa thêm thiết bị nào."
+          }
+        }
+      }
+    },
+    "No disk of it starts Windows, macOS or Linux for Arm." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không ổ đĩa nào của máy ảo khởi động được Windows, macOS hay Linux cho Arm."
           }
         }
       }
@@ -28910,6 +28950,16 @@
         }
       }
     },
+    "Once allowed, it sees this Mac’s machines, uses them and answers agents’ questions, until you remove it in Settings > Remote." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khi được phép, thiết bị xem và sử dụng các máy ảo của máy Mac này, đồng thời trả lời câu hỏi của agent, cho đến khi bạn xóa thiết bị trong Cài đặt > Từ xa."
+          }
+        }
+      }
+    },
     "Once it restarts, revert to \"%@\" (%@) to go back." : {
       "localizations" : {
         "en" : {
@@ -28922,16 +28972,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Khi máy ảo khởi động lại xong, hãy khôi phục về “%1$@” (%2$@) để quay lại."
-          }
-        }
-      }
-    },
-    "Once allowed, it sees this Mac’s machines, uses them and answers agents’ questions, until you remove it in Settings > Remote." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Khi được phép, thiết bị xem và sử dụng các máy ảo của máy Mac này, đồng thời trả lời câu hỏi của agent, cho đến khi bạn xóa thiết bị trong Cài đặt > Từ xa."
           }
         }
       }
@@ -29394,6 +29434,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mở kết nối trong máy ảo"
+          }
+        }
+      }
+    },
+    "Open a terminal" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở terminal"
           }
         }
       }
@@ -29866,22 +29916,22 @@
         }
       }
     },
-    "Pair the two Macs again from Settings > Remote on the Mac that has the machines." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ghép đôi lại hai máy Mac trong Cài đặt > Từ xa trên máy Mac có các máy ảo."
-          }
-        }
-      }
-    },
     "Pair an Apple Watch" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ghép đôi Apple Watch"
+          }
+        }
+      }
+    },
+    "Pair the two Macs again from Settings > Remote on the Mac that has the machines." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ghép đôi lại hai máy Mac trong Cài đặt > Từ xa trên máy Mac có các máy ảo."
           }
         }
       }
@@ -32240,6 +32290,16 @@
         }
       }
     },
+    "Remove an Apple Watch" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xóa Apple Watch"
+          }
+        }
+      }
+    },
     "Remove it after that day." : {
       "localizations" : {
         "vi" : {
@@ -32256,16 +32316,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Xóa một trong các máy đó khỏi tài khoản rồi thử lại."
-          }
-        }
-      }
-    },
-    "Remove an Apple Watch" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Xóa Apple Watch"
           }
         }
       }
@@ -34559,6 +34609,16 @@
         }
       }
     },
+    "Send a file" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gửi file"
+          }
+        }
+      }
+    },
     "Send a last checkpoint and leave the machine for any of the store’s Macs" : {
       "localizations" : {
         "vi" : {
@@ -36491,16 +36551,6 @@
         }
       }
     },
-    "Start from the disk" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Khởi động từ ổ đĩa"
-          }
-        }
-      }
-    },
     "Start Without Network" : {
       "localizations" : {
         "vi" : {
@@ -36538,6 +36588,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Khởi động khi đăng nhập"
+          }
+        }
+      }
+    },
+    "Start from the disk" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khởi động từ ổ đĩa"
           }
         }
       }
@@ -37557,36 +37617,6 @@
         }
       }
     },
-    "Take a machine from another Mac" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nhận máy ảo từ máy Mac khác"
-          }
-        }
-      }
-    },
-    "Take back a parked machine" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lấy lại máy ảo đã cất vào kho"
-          }
-        }
-      }
-    },
-    "Take control from the agent" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Giành quyền điều khiển từ agent"
-          }
-        }
-      }
-    },
     "TCP %@" : {
       "localizations" : {
         "vi" : {
@@ -37789,6 +37819,16 @@
         }
       }
     },
+    "Take a machine from another Mac" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhận máy ảo từ máy Mac khác"
+          }
+        }
+      }
+    },
     "Take a new screenshot and read the coordinates from it." : {
       "localizations" : {
         "vi" : {
@@ -37829,12 +37869,32 @@
         }
       }
     },
+    "Take back a parked machine" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lấy lại máy ảo đã cất vào kho"
+          }
+        }
+      }
+    },
     "Take back what the agent may do on the machine" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Thu hồi những gì agent được làm trên máy ảo"
+          }
+        }
+      }
+    },
+    "Take control from the agent" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giành quyền điều khiển từ agent"
           }
         }
       }
@@ -39795,6 +39855,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Phần mềm hỗ trợ trong máy ảo không tạo được khóa máy chủ SSH trong “%1$@”: %2$@"
+          }
+        }
+      }
+    },
+    "The guest agent could not take a device's key out of authorized_keys in %@: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The guest agent could not take a device's key out of authorized_keys in %1$@: %2$@"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phần mềm hỗ trợ trong máy ảo không gỡ được khóa của thiết bị khỏi authorized_keys trong “%1$@”: %2$@"
           }
         }
       }
@@ -57265,6 +57341,9 @@
         }
       }
     },
+    "“%@” is on this Mac now" : {
+
+    },
     "“%@” is on “%@” already." : {
       "localizations" : {
         "en" : {
@@ -57655,6 +57734,9 @@
           }
         }
       }
+    },
+    "“%@” moved it here." : {
+
     },
     "“%@” moved to another Mac" : {
       "localizations" : {

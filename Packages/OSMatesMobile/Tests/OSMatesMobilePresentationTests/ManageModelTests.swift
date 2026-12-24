@@ -24,9 +24,9 @@ import Testing
         let library = MacLibrary(
             store: MemoryStore([.sample()]), connector: connector, paths: FakePaths(), clock: clock)
         let app = AppModel(
-            desk: QuestionDesk(library), service: FakePairing(),
+            desk: QuestionDesk(library), shells: FakeShells(), service: FakePairing(),
             device: DeviceDescription(name: "iPhone", kind: .iPhone, model: ""), hasPasscode: { hasPasscode },
-            makeDemo: { QuestionDesk(library) })
+            makeDemo: { (QuestionDesk(library), FakeShells()) })
         connector.answer(link)
         app.start()
         link.send(.caughtUp)

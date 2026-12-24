@@ -48,6 +48,8 @@ import Security
             }
         }
 
+        public func terminalKey() async throws(KeyFailure) -> TerminalKey { try TerminalKeyItem.key() }
+
         public func sealingKey() async throws(KeyFailure) -> any SealingKey { try sealing.key() }
 
         private static func publicKey(of key: SecKey) throws(KeyFailure) -> P256.Signing.PublicKey {

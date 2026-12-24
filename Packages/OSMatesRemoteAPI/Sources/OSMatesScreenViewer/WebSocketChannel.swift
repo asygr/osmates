@@ -6,10 +6,10 @@ public final class WebSocketChannel: ScreenChannel {
     private let task: URLSessionWebSocketTask
 
     // The session holds the keys of both ends, and ends the socket when it is invalidated.
-    public init(session: URLSession, url: URL) {
+    public init(session: URLSession, url: URL, subprotocol: String = ScreenWire.subprotocol) {
         var request = URLRequest(url: url)
         request.networkServiceType = .responsiveData
-        request.setValue(ScreenWire.subprotocol, forHTTPHeaderField: "Sec-WebSocket-Protocol")
+        request.setValue(subprotocol, forHTTPHeaderField: "Sec-WebSocket-Protocol")
         task = session.webSocketTask(with: request)
         // The default is 1 MiB, which a large key frame passes.
         task.maximumMessageSize = ScreenWire.largestToViewer

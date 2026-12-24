@@ -34,7 +34,7 @@ follow [Troubleshooting](troubleshooting.md).
 | `make remote-api` | Write the remote API's Swift code from `Packages/OSMatesRemoteAPI/openapi.yaml`. |
 | `make build-remote-api` | Build the remote API's package for iOS and watchOS, unsigned. Requires both platforms in Xcode. |
 | `make check-remote-api` | Compare the remote API's document with the last release's, and fail on a change that breaks its apps. |
-| `make build-mobile-app` | Build the iPhone and iPad app unsigned, Debug for the simulator with its UI tests and Release for a device, sync its String Catalog, and build its modules for watchOS. Requires the iOS and watchOS platforms in Xcode. |
+| `make build-mobile-app` | Build the iPhone and iPad app unsigned, Debug for the simulator with its UI tests and Release for a device, sync its String Catalog, and build its modules for watchOS. Requires the iOS and watchOS platforms in Xcode and its Metal Toolchain (`xcodebuild -downloadComponent MetalToolchain`), for a shader of SwiftTerm's. |
 | `make cask-check` | Run Homebrew style, audit and livecheck on the cask. Requires Homebrew. |
 | `make tag TAG=v0.3.0-beta.1` | Check a release's tag and push it, which starts the release job. |
 | `make release TAG=v0.3.0-beta.1` | Build, sign and notarize that tag's release and appcast on this Mac in `.build/release/publish`, publishing nothing. |

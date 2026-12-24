@@ -121,7 +121,8 @@ let network = RemoteHelper.Network(
                         listener,
                         try await RemoteAPIListener(
                             port: port, identity: identity, state: state, service: daemon,
-                            agents: deviceEndpoint, screen: { SocketPairs.screen($0) }))
+                            agents: deviceEndpoint, screen: { SocketPairs.screen($0) },
+                            terminal: { try SocketPairs.stream($0) }))
                 } catch {
                     let reason = String(describing: error)
                     logger.error("The remote API can't listen on port \(port): \(reason, privacy: .public)")

@@ -194,6 +194,7 @@ public enum GuestRequestError: Error, Equatable, Sendable {
     case invalidWait(Duration)
     case invalidStage(offset: UInt64, total: UInt64)
     case invalidOffset(UInt64)
+    case invalidPath(String)
 }
 
 extension GuestRequestError: CustomStringConvertible {
@@ -221,6 +222,8 @@ extension GuestRequestError: CustomStringConvertible {
             "\"\(process)\" is not a guest process."
         case .invalidWait(let wait):
             "A wait must be between zero and \(GuestProcessLimits.maximumWait), not \(wait)."
+        case .invalidPath(let path):
+            "\(GuestText.quoted(path)) is not a path or a name the guest agent takes."
         case .invalidOffset(let offset):
             "Input at \(offset) runs past the largest offset a program's input has."
         case .invalidStage(let offset, let total):

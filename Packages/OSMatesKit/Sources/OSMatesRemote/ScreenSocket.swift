@@ -9,7 +9,7 @@ import Synchronization
 
 // A screen's WebSocket and the worker's socket behind it. The worker reads and makes every message; here are the times
 // they came at, the pings, the limits on what the worker hasn't read, and the end (docs/remote-protocol.md section 5).
-final class ScreenSocket: Sendable {
+final class ScreenSocket: RemoteSocket {
     struct Timing: Sendable {
         var ping = ScreenWire.pingInterval
         var pingWithPictures = ScreenWire.pingIntervalWithPictures

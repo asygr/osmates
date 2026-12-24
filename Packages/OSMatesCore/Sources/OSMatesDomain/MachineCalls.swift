@@ -19,6 +19,7 @@ public enum MachineRead: Codable, Hashable, Sendable {
     case snapshotPicture(machine: String, String)
     case settings(machine: String)
     case moveTargets(machine: String)
+    case files(DeviceFileCall.Place, limit: Int, cursor: String?)
 }
 
 // What a device has done with a machine, once for the request that osmatesd admitted.
@@ -79,6 +80,10 @@ public enum MachineOrder: Codable, Hashable, Sendable {
     case move(String, to: String, volume: String?)
     case takeBack(String)
     case receive(machine: String, store: String, volume: String?)
+    // Once the person saw these fingerprints.
+    case acceptHostKeys(String, fingerprints: [String])
+    case readClipboard(String)
+    case writeClipboard(String, text: String)
 
     // As the document names it, which the request has to have been admitted for.
     public var operation: String {
@@ -112,6 +117,9 @@ public enum MachineOrder: Codable, Hashable, Sendable {
         case .move: "moveMachine"
         case .takeBack: "takeMachineBack"
         case .receive: "receiveMachine"
+        case .acceptHostKeys: "acceptHostKeys"
+        case .readClipboard: "getClipboard"
+        case .writeClipboard: "setClipboard"
         }
     }
 
@@ -125,7 +133,8 @@ public enum MachineOrder: Codable, Hashable, Sendable {
             .takeSnapshot(let machine, _, _, _), .renameSnapshot(let machine, _, _), .keepSnapshot(let machine, _),
             .releaseSnapshot(let machine, _), .deleteSnapshot(let machine, _, _), .revert(let machine, _, _),
             .changeSettings(let machine, _, _), .changeNetwork(let machine, _, _, _), .growDisk(let machine, _),
-            .move(let machine, _, _):
+            .move(let machine, _, _), .acceptHostKeys(let machine, _), .readClipboard(let machine),
+            .writeClipboard(let machine, _):
             machine
         case .create, .deleteCreation, .resumeCreation, .cancelJob, .receive: nil
         }
@@ -153,6 +162,9 @@ public enum MachineAnswer: Codable, Hashable, Sendable {
     case settings(ServedSettings)
     case agent(ServedSummary.Agent)
     case moveTargets([ServedMoveTarget])
+    // By name with folders first, and where the next page goes on.
+    case files([HomeFile], next: String?)
+    case text(String)
 }
 
 // What changed, named and not told: a client reads it again.

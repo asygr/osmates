@@ -6,6 +6,7 @@ import OSMatesMobileDevice
 import OSMatesMobileDomain
 import OSMatesMobilePresentation
 import OSMatesMobileQuestions
+import OSMatesMobileTerminal
 import UIKit
 
 // The one place that knows every adapter.
@@ -31,8 +32,8 @@ enum Composition {
             notices: notices)
         return .ready(
             AppModel(
-                desk: desk, service: PairingClient(keys: keys, agent: agent), device: device,
-                hasPasscode: { DeviceOwner.hasPasscode }, makeDemo: { try demo(agent: agent) }))
+                desk: desk, shells: SSHShells(keys: keys), service: PairingClient(keys: keys, agent: agent),
+                device: device, hasPasscode: { DeviceOwner.hasPasscode }, makeDemo: { try demo(agent: agent) }))
     }
 
     // iCloud's notifications name them by their keys in the String Catalog.
@@ -59,11 +60,12 @@ enum Composition {
         try await DeviceOwner.confirm(reason)
     }
 
-    static func demo(agent: UserAgent) throws -> QuestionDesk {
+    static func demo(agent: UserAgent) throws -> (QuestionDesk, any ShellOpening) {
         let mac = try DemoMac(name: String(localized: "Demo Mac"), agent: agent, confirm: confirmForDemo)
-        return QuestionDesk(
+        let desk = QuestionDesk(
             library: MacLibrary(store: DemoStore([mac.paired]), connector: mac, paths: NoPaths()), signer: mac.signer,
             cloud: NoCloud(), store: DemoQuestionStore(), notices: NoNotices())
+        return (desk, mac.shells)
     }
 
     private static var agent: UserAgent {

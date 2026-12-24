@@ -110,6 +110,7 @@ private struct MachineLinks: View {
     let summary: MachineSummary
     let details: MachineDetails?
     @Environment(AppModel.self) private var app
+    @Environment(TerminalShelf.self) private var shelf
 
     var body: some View {
         let mac = app.library.mac(reference.macID)
@@ -120,6 +121,19 @@ private struct MachineLinks: View {
                         if let count = details?.snapshotCount { Text(count, format: .number) }
                     }
                 }
+            }
+            if mac?.can(.terminal) == true, summary.action(.openTerminal) != nil {
+                // Without a value a LabeledContent has no label for VoiceOver.
+                if shelf.session(of: reference)?.model.phase == .open {
+                    NavigationLink(value: Route.terminal(reference)) {
+                        LabeledContent("Terminal") { Text("Open", comment: "A terminal") }
+                    }
+                } else {
+                    NavigationLink("Terminal", value: Route.terminal(reference))
+                }
+            }
+            if mac?.can(.files) == true, summary.action(.getFiles) != nil {
+                NavigationLink("Files", value: Route.files(reference, MachinePlace(.home)))
             }
             NavigationLink("Activity", value: Route.activity(reference))
             if mac?.can(.settings) == true, summary.action(.changeSettings) != nil {

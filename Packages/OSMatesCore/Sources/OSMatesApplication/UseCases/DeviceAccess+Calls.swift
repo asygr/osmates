@@ -40,7 +40,7 @@ extension DeviceAccess {
             return .question(try await answerQuestion(question, with: token, by: way, run: run))
         case .notifications(let device): return .notifications(notifications(of: try listing(device).device))
         // `DeviceCalls` answers these.
-        case .machines, .order, .events: throw DeviceRefusalReason.notAdmitted
+        case .machines, .order, .events, .files, .terminalClosed: throw DeviceRefusalReason.notAdmitted
         }
         return .done
     }
@@ -195,7 +195,7 @@ extension DeviceAccess {
     }
 
     // What an admitted request is there for, which it does once.
-    private func take(_ operation: String, of machine: String?, run id: UUID) throws -> Running {
+    func take(_ operation: String, of machine: String?, run id: UUID) throws -> Running {
         guard let run = running[id], run.operation == operation, run.machine == machine, !run.isSpent else {
             throw DeviceRefusalReason.notAdmitted
         }
@@ -208,6 +208,24 @@ extension DeviceAccess {
         let run = try take(order.operation, of: order.machine, run: id)
         guard let device = try book().device(run.device.id) else { throw DeviceRefusalReason.notPaired }
         return (device, run.ticket)
+    }
+
+    // MARK: - Keys in machines
+
+    func keep(_ key: DeviceTerminalKey) throws {
+        guard try !book().terminalKeys.contains(key) else { return }
+        try changeBook { _ = $0.terminalKeys.insert(key) }
+    }
+
+    func forget(_ key: DeviceTerminalKey) throws {
+        guard try book().terminalKeys.contains(key) else { return }
+        try changeBook { _ = $0.terminalKeys.remove(key) }
+    }
+
+    // Those of devices that aren't paired any more.
+    func leftoverKeys() -> [DeviceTerminalKey] {
+        guard let book = try? book() else { return [] }
+        return book.terminalKeys.filter { book.device($0.device) == nil }
     }
 
     func paired(_ id: RemoteDeviceID) throws -> PairedDevice {

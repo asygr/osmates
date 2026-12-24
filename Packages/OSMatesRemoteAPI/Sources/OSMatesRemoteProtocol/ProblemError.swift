@@ -19,6 +19,8 @@ public struct ProblemError: Error {
     public var confirmation: Components.Schemas.Problem.ConfirmationPayload?
     // With `questionClosed`.
     public var closing: Components.Schemas.Closing?
+    // With `hostKeyChanged`, the machine's new ones.
+    public var fingerprints: [String] = []
     // What in the body is wrong, all of it at once.
     public var errors: [Components.Schemas.FieldError]
 
@@ -51,7 +53,7 @@ public struct ProblemError: Error {
             _type: "tag:osmates.com,2026:problem/\(code.rawValue)", title: title, status: status, detail: detail,
             code: .init(code),
             kind: kind, errors: errors.isEmpty ? nil : errors, machineId: machineID, jobId: jobID,
-            closing: closing, confirmation: confirmation)
+            closing: closing, fingerprints: fingerprints.isEmpty ? nil : fingerprints, confirmation: confirmation)
     }
 
     public func response() throws -> (HTTPResponse, HTTPBody?) {

@@ -760,6 +760,7 @@ import Testing
             .cloudToken(CloudTokenRequest(clientID: "c", grant: .refresh(token: "osr_x", scope: nil))),
             .checkCloudToken(RemoteTokenDigest(of: "osa_x")), .deviceCall(.mac(nil)),
             .openDeviceScreen(machine: "dev", run: UUID()),
+            .openDeviceTerminal(machine: "dev", key: "ecdsa-sha2-nistp256 AAAA", run: UUID()),
         ]
         for request in helpers {
             #expect(request.allowedCallers == [.remote], "\(request)")

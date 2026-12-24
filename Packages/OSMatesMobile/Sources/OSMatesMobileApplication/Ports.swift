@@ -37,6 +37,24 @@ public protocol MacLink: Sendable {
     // The text in the machine's clipboard.
     func clipboard(of machineID: String) async throws(MacFailure) -> String
     func setClipboard(of machineID: String, to text: String) async throws(MacFailure)
+    // A page of a folder. The cursor is the page before's.
+    func files(
+        in place: MachinePlace, of machineID: String, after cursor: String?
+    ) async throws(MacFailure) -> MachineFilePage
+    // Writes `file` into the folder. The machine may give it another name.
+    func upload(
+        _ file: URL, named name: String, to place: MachinePlace, of machineID: String, key: OrderKey,
+        progress: @escaping @Sendable (TransferProgress) -> Void
+    ) async throws(TransferFailure) -> MachineFile
+    // Writes a file of the machine to `file`, after what is there already when that is the version `tag` names.
+    func download(
+        _ place: MachinePlace, of machineID: String, to file: URL, continuing tag: String?,
+        progress: @escaping @Sendable (TransferProgress) -> Void
+    ) async throws(TransferFailure)
+    // The way to the machine's SSH server for the holder of this key. It ends with this link.
+    func openTerminal(of machineID: String, for publicKey: String) async throws(MacFailure) -> TerminalRoute
+    // Takes these as the machine's host keys from here on.
+    func acceptHostKeys(_ fingerprints: [String], of machineID: String, key: OrderKey) async throws(MacFailure)
     // Work under way, and what ended in the last hour, newest first.
     func jobs() async throws(MacFailure) -> [MacJob]
     func job(_ id: String) async throws(MacFailure) -> MacJob
@@ -191,4 +209,36 @@ public struct NetworkPath: Hashable, Sendable {
 
 public protocol NetworkPaths: Sendable {
     func changes() -> AsyncStream<NetworkPath>
+}
+
+public struct TerminalRoute: Sendable {
+    // The bytes of one SSH connection.
+    public var socket: any ScreenChannel
+    public var userName: String
+    public var hostName: String?
+    // The only keys the machine may show, as in known_hosts without the name.
+    public var hostKeys: [String]
+
+    public init(socket: any ScreenChannel, userName: String, hostName: String? = nil, hostKeys: [String]) {
+        self.socket = socket
+        self.userName = userName
+        self.hostName = hostName
+        self.hostKeys = hostKeys
+    }
+}
+
+// Opens shells with this device's SSH key.
+public protocol ShellOpening: Sendable {
+    // As in authorized_keys.
+    func publicKey() async throws(KeyFailure) -> String
+    func open(_ route: TerminalRoute, size: TerminalSize) async throws(ShellFailure) -> any Shell
+}
+
+public protocol Shell: Sendable {
+    // What it printed next, for one reader. Nothing more is asked of the machine while nobody reads.
+    func read() async throws(ShellEnd) -> Data
+    // In the order of the calls. Nothing waits for the network here.
+    func write(_ data: Data)
+    func resize(_ size: TerminalSize)
+    func close()
 }

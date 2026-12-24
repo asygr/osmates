@@ -174,7 +174,8 @@ struct ScreenTimingTests {
             let (studio, phone) = (try DeviceTLSTests.identity(), try DeviceTLSTests.identity())
             let mac = ScreenWorld([phone])
             listener = try await RemoteAPIListener(
-                port: 0, identity: studio, state: ScreenWorld.state([phone]), service: mac, screen: SocketPairs.screen)
+                port: 0, identity: studio, state: ScreenWorld.state([phone]), service: mac, screen: SocketPairs.screen,
+                terminal: { try SocketPairs.stream($0) })
             try await mac.isServing()
             let client = RemoteAPIClient(listener.port, as: phone)
             client.send("POST /v1/machines/build-01/views HTTP/1.1\r\nHost: studio\r\nContent-Length: 0\r\n\r\n")

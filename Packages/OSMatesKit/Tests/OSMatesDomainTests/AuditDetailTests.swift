@@ -51,6 +51,13 @@ import Testing
             AuditDetail.guest(.setClipboard(ClipboardSet(stage: 1, text: ClipboardRange(offset: 0, length: 7)))),
             AuditDetail.guest(
                 .writeInput(process: "ab12", data: Data("in-77".utf8), offset: 0, closing: true, wait: .zero)),
+            AuditDetail.guest(
+                .homeFiles(
+                    .write(
+                        HomePlace(user: "me", folder: .documents, path: "s3-c"), upload: "0a", offset: 0,
+                        data: Data("chunk-31".utf8), begins: true, size: nil))),
+            AuditDetail.guest(
+                .homeFiles(.finish(HomePlace(user: "me", folder: .documents), upload: "0a", name: "s3-c"))),
             AuditDetail.jobEnd(failed),
         ]
         let text = try lines(details)

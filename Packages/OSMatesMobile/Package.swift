@@ -19,6 +19,7 @@ let package = Package(
         .library(name: "OSMatesMobileDevice", targets: ["OSMatesMobileDevice"]),
         .library(name: "OSMatesMobileQuestions", targets: ["OSMatesMobileQuestions"]),
         .library(name: "OSMatesMobileClient", targets: ["OSMatesMobileClient"]),
+        .library(name: "OSMatesMobileTerminal", targets: ["OSMatesMobileTerminal"]),
         .library(name: "OSMatesMobileDemo", targets: ["OSMatesMobileDemo"]),
         .library(name: "OSMatesMobilePresentation", targets: ["OSMatesMobilePresentation"]),
     ],
@@ -28,6 +29,8 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-openapi-urlsession", exact: "1.4.0"),
         .package(url: "https://github.com/apple/swift-http-types", exact: "1.9.0"),
         .package(url: "https://github.com/apple/swift-certificates.git", exact: "1.23.0"),
+        .package(url: "https://github.com/apple/swift-nio.git", exact: "2.106.1"),
+        .package(url: "https://github.com/apple/swift-nio-ssh.git", exact: "0.15.5"),
         .package(url: "https://github.com/apple/swift-asn1.git", exact: "1.8.0"),
     ],
     targets: [
@@ -53,11 +56,20 @@ let package = Package(
                 remoteProtocol, runtime, httpTypes, screenViewer, screenWire,
                 .product(name: "OpenAPIURLSession", package: "swift-openapi-urlsession"),
             ]),
+        // SSH in the app, apart so that nothing else links it.
+        .target(
+            name: "OSMatesMobileTerminal",
+            dependencies: [
+                "OSMatesMobileApplication", "OSMatesMobileDevice", "OSMatesMobileDomain", screenViewer, screenWire,
+                .product(name: "NIOCore", package: "swift-nio"), .product(name: "NIOPosix", package: "swift-nio"),
+                .product(name: "NIOSSH", package: "swift-nio-ssh"),
+            ]),
         .target(
             name: "OSMatesMobileDemo",
             dependencies: [
                 "OSMatesMobileApplication", "OSMatesMobileClient", "OSMatesMobileDevice", "OSMatesMobileDomain",
-                "OSMatesMobileQuestions", api, fakeMac, remoteProtocol, runtime, screenViewer,
+                "OSMatesMobileQuestions", "OSMatesMobileTerminal", .product(name: "NIOCore", package: "swift-nio"),
+                .product(name: "NIOSSH", package: "swift-nio-ssh"), api, fakeMac, remoteProtocol, runtime, screenViewer,
             ],
             resources: [.process("Resources")]),
         .target(
@@ -78,7 +90,8 @@ let package = Package(
             name: "OSMatesMobileClientTests",
             dependencies: [
                 "OSMatesMobileClient", "OSMatesMobileDemo", "OSMatesMobileDevice", "OSMatesMobileQuestions",
-                "OSMatesMobileTesting", api, fakeMac, remoteProtocol, runtime, httpTypes, screenViewer, screenWire,
+                "OSMatesMobileTerminal", "OSMatesMobileTesting", api, fakeMac, remoteProtocol, runtime, httpTypes,
+                screenViewer, screenWire,
             ]),
         .testTarget(
             name: "OSMatesMobilePresentationTests",

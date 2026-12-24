@@ -11,6 +11,7 @@ public struct MemoryKeys: DeviceKeys {
     public var confirms: @Sendable () throws -> Void = {}
     public let answer = P256.Signing.PrivateKey()
     public let sealing = P256.KeyAgreement.PrivateKey()
+    public let terminal = P256.Signing.PrivateKey()
     public private(set) var confirmation: P256.Signing.PrivateKey?
 
     public init(hasPasscode: Bool = true) throws {
@@ -39,6 +40,8 @@ public struct MemoryKeys: DeviceKeys {
     public func answerKey() async throws(KeyFailure) -> SigningKey {
         SigningKey(publicKey: answer.publicKey) { [answer] in try answer.signature(for: $0).rawRepresentation }
     }
+
+    public func terminalKey() async throws(KeyFailure) -> TerminalKey { .memory(terminal) }
 
     public func sealingKey() async throws(KeyFailure) -> any SealingKey { sealing }
 

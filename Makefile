@@ -195,7 +195,7 @@ build-remote-api: ## Build the remote API’s package for iOS and watchOS, unsig
 ## The iPhone and iPad app unsigned, for the simulator and for a device, its String Catalog in step with the build, and
 ## the modules an Apple Watch app will share with it.
 MOBILE_BUILD := xcodebuild -project $(PROJECT) -derivedDataPath $(CURDIR)/.build/mobile $(XCODEBUILD_PACKAGES) -quiet \
-	CODE_SIGNING_ALLOWED=NO
+	-skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO
 build-mobile-app: ## Build the iPhone and iPad app, unsigned.
 	$(MOBILE_BUILD) -scheme OSMatesMobile -destination "generic/platform=iOS Simulator" build-for-testing
 	scripts/build/sync-strings.sh .build/mobile Debug-iphonesimulator

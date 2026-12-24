@@ -195,6 +195,16 @@ public final class DescriptorStream: HostStream {
 }
 
 public enum SocketPairs {
+    // The other end of a pair another process made.
+    public static func stream(_ remote: FileHandle) throws -> any HostStream {
+        let descriptor = fcntl(remote.fileDescriptor, F_DUPFD_CLOEXEC, 0)
+        guard descriptor >= 0 else { throw POSIXError.current }
+        try? remote.close()
+        Sockets.configure(descriptor)
+        Sockets.setNonBlocking(descriptor)
+        return DescriptorStream(descriptor: descriptor, peer: .local)
+    }
+
     public static func make() throws -> (local: any HostStream, remote: FileHandle) {
         var descriptors: [Int32] = [-1, -1]
         guard socketpair(AF_UNIX, SOCK_STREAM, 0, &descriptors) == 0 else { throw POSIXError.current }

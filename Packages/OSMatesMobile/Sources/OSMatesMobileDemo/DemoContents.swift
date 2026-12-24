@@ -27,7 +27,7 @@ extension FakeContents {
             "server": .init(diskBytes: 32 << 30, usedBytes: 4 << 30),
             "base": .init(diskBytes: 32 << 30, usedBytes: 3 << 30),
         ]
-        contents.capabilities = [.createMachines, .cloneMachines, .snapshots, .settings]
+        contents.capabilities = [.createMachines, .cloneMachines, .snapshots, .settings, .files, .terminal]
         for machine in contents.machines {
             let summary = machine.summary
             contents.settings[summary.id] = usualSettings(
@@ -35,6 +35,7 @@ extension FakeContents {
                 diskBytes: summary.diskBytes ?? 64 << 30)
         }
         contents.addDemoHistory(until: .now)
+        contents.addDemoFiles(until: .now)
         contents.questions = demoQuestions
         contents.catalog = demoCatalog
         return contents

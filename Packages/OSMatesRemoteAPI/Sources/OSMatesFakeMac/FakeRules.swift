@@ -64,6 +64,14 @@ extension FakeContents {
                     risk: .init(.ordinary)))
             actions.append(.init(kind: .init(.endSession), isAvailable: true, risk: .init(.ordinary)))
         }
+        // While a job runs too, as on a Mac.
+        let noGuest = state == .running ? guestProblems[summary.id]?.problem : isOff
+        actions += [ActionKind.openTerminal, .acceptHostKeys, .sendFiles, .getFiles, .readClipboard, .writeClipboard]
+            .map {
+                .init(
+                    kind: .init($0), isAvailable: noGuest == nil,
+                    risk: .init($0 == .acceptHostKeys ? .confirm : .ordinary), problem: noGuest)
+            }
         if undo[summary.id] != nil { actions.append(action(.undoSession, risk: .confirm, nil)) }
         return actions + changes + [
             action(.takeSnapshot, needsOn), action(.takeSnapshotWithoutMemory, nil),

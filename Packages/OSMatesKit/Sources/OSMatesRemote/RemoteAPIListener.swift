@@ -28,13 +28,18 @@ public final class RemoteAPIListener: DeviceListening, Sendable {
     private let sockets: RemoteSockets?
     private let events: RemoteEvents?
 
-    // `screen` reads the worker's socket behind a view.
+    // `screen` reads the worker's socket behind a view, and `terminal` the stream to a machine's SSH port.
     public convenience init(
         port: UInt16, identity: DeviceIdentity, state: RemoteHelperState,
-        service: any DeviceCallService & DeviceScreenOpener, agents: (any DeviceMCPEndpoint)? = nil,
-        screen: @escaping @Sendable (FileHandle) -> any ViewChannel
+        service: any DeviceCallService & DeviceScreenOpener & DeviceTerminalOpener,
+        agents: (any DeviceMCPEndpoint)? = nil, screen: @escaping @Sendable (FileHandle) -> any ViewChannel,
+        terminal: @escaping @Sendable (FileHandle) throws -> any HostStream
     ) async throws {
-        let sockets = RemoteSockets(screens: service, channel: screen)
+        let sockets = RemoteSockets(
+            screens: service,
+            terminals: .init(opener: service, stream: terminal) { id in
+                _ = try? await service.answer(.terminalClosed(id))
+            }, channel: screen)
         let events = RemoteEvents(service: service)
         try await self.init(
             port: port, identity: identity, state: state, service: service,

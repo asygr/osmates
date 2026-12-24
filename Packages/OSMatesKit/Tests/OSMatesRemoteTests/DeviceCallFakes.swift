@@ -2,6 +2,7 @@ import Crypto
 import Foundation
 import OSMatesDomain
 import OSMatesExpectations
+import OSMatesPlatform
 import OSMatesTesting
 import Testing
 
@@ -62,10 +63,14 @@ struct DeviceWorld: Sendable {
     }
 }
 
-// A Mac whose osmatesd knows `identities`, with screens that open for a request it admitted and for no other.
-struct ScreenWorld: DeviceCallService, DeviceScreenOpener {
+// A Mac whose osmatesd knows `identities`, with screens and terminals that open for a request it admitted and for no
+// other.
+struct ScreenWorld: DeviceCallService, DeviceScreenOpener, DeviceTerminalOpener {
     let devices: DeviceWorld
     let views = FakeRemoteViewOpener()
+    // The machines' ends of terminals, and which of them are over.
+    let shells = Shared<[any HostStream]>([])
+    let ended = Shared<[UUID]>([])
     // Runs once a screen has opened, before the listener has it.
     var opened: @Sendable () -> Void = {}
 
@@ -78,7 +83,20 @@ struct ScreenWorld: DeviceCallService, DeviceScreenOpener {
             })
     }
 
-    func answer(_ call: DeviceCall) async throws -> DeviceReply { try await devices.access.answer(call) }
+    func answer(_ call: DeviceCall) async throws -> DeviceReply {
+        if case .terminalClosed(let id) = call {
+            ended.withLock { $0.append(id) }
+            return .done
+        }
+        return try await devices.access.answer(call)
+    }
+
+    func openTerminal(in machine: String, key: String, run: UUID) async throws -> (DeviceReply, FileHandle?) {
+        _ = try await devices.access.take("openTerminal", of: machine, run: run)
+        let (sshd, helper) = try SocketPairs.make()
+        shells.withLock { $0.append(sshd) }
+        return (.terminal(DeviceTerminal(id: UUID(), userName: "me", hostName: machine, hostKeys: [])), helper)
+    }
 
     func openScreen(of machine: String, run: UUID) async throws -> FileHandle {
         defer { opened() }

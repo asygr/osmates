@@ -19,6 +19,23 @@ public struct MacProblem: Hashable, Sendable {
     public static let questionClosed = "questionClosed"
     public static let questionExpired = "questionExpired"
     public static let questionChanged = "questionChanged"
+    public static let machineBusy = "machineBusy"
+    public static let machinePaused = "machinePaused"
+    public static let machineSuspended = "machineSuspended"
+    public static let machineOffline = "machineOffline"
+    public static let insufficientSpace = "insufficientSpace"
+    public static let guestUnavailable = "guestUnavailable"
+    public static let guestNotSignedIn = "guestNotSignedIn"
+    public static let guestRefused = "guestRefused"
+    public static let noSuchFile = "noSuchFile"
+    public static let outsideHome = "outsideHome"
+    public static let tooLarge = "tooLarge"
+    public static let sshOff = "sshOff"
+    public static let hostKeyChanged = "hostKeyChanged"
+    public static let tooManyTerminals = "tooManyTerminals"
+    public static let callerNotAllowed = "callerNotAllowed"
+    public static let managedOff = "managedOff"
+    public static let turnedOff = "turnedOff"
 
     // What in the request is wrong, by a JSON pointer.
     public struct Field: Hashable, Sendable {
@@ -39,12 +56,17 @@ public struct MacProblem: Hashable, Sendable {
     public var title: String
     public var detail: String?
     public var fields: [Field]
+    // With `hostKeyChanged`, the machine's new ones.
+    public var fingerprints: [String]
 
-    public init(code: String, title: String, detail: String? = nil, fields: [Field] = []) {
+    public init(
+        code: String, title: String, detail: String? = nil, fields: [Field] = [], fingerprints: [String] = []
+    ) {
         self.code = code
         self.title = title
         self.detail = detail
         self.fields = fields
+        self.fingerprints = fingerprints
     }
 }
 

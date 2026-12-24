@@ -55,6 +55,8 @@ extension VirtualMachineRunner {
             return .accessibilityTree(try await readElements(request, with: agent))
         case .elementAction(let action):
             return .elementAction(try await act(action, with: agent))
+        case .homeFiles(let request):
+            return .homeFiles(try await agent.homeFiles(request))
         case .startProcess, .writeInput, .readOutput, .waitForProcess, .releaseProcess:
             throw ServiceError.invalidGuestRequest("\(request) can be sent again.")
         }

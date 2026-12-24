@@ -9,16 +9,16 @@ public final class AppModel {
     public private(set) var demo: LibraryModel?
     // What a notification the person tapped is about, until a window shows it.
     public var opened: OpenedNotification?
-    private let makeDemo: () throws -> QuestionDesk
+    private let makeDemo: () throws -> (QuestionDesk, any ShellOpening)
     private let service: any PairingService
     private let device: DeviceDescription
     let hasPasscode: () -> Bool
 
     public init(
-        desk: QuestionDesk, service: any PairingService, device: DeviceDescription,
-        hasPasscode: @escaping () -> Bool, makeDemo: @escaping () throws -> QuestionDesk
+        desk: QuestionDesk, shells: any ShellOpening, service: any PairingService, device: DeviceDescription,
+        hasPasscode: @escaping () -> Bool, makeDemo: @escaping () throws -> (QuestionDesk, any ShellOpening)
     ) {
-        own = LibraryModel(desk: desk)
+        own = LibraryModel(desk: desk, shells: shells)
         self.service = service
         self.device = device
         self.hasPasscode = hasPasscode
@@ -48,8 +48,8 @@ public final class AppModel {
     }
 
     public func startDemo() {
-        guard demo == nil, let desk = try? makeDemo() else { return }
-        let model = LibraryModel(desk: desk)
+        guard demo == nil, let (desk, shells) = try? makeDemo() else { return }
+        let model = LibraryModel(desk: desk, shells: shells)
         model.start()
         demo = model
     }
@@ -83,6 +83,13 @@ public final class AppModel {
         return AllowAgainModel(mac: mac) { [service, device, library = library.library] in
             MacPairing(service: service, library: library, device: device)
         }
+    }
+
+    // Once nothing would be lost by leaving the Macs, or the caller is cancelled.
+    public func finishWork() async {
+        while own.isWorking || demo?.isWorking == true,
+            (try? await Task.sleep(for: .milliseconds(250))) != nil
+        {}
     }
 
     public func enterBackground() async {

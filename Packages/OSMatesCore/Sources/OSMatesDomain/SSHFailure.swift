@@ -15,6 +15,7 @@ public indirect enum SSHFailure: Codable, Hashable, Sendable, Worded {
     public enum Step: Codable, Hashable, Sendable {
         case addKey(user: String)
         case addAdministratorsKey
+        case removeKey
         case labelFolder(String)
         case makeHostKeys
     }
@@ -91,6 +92,8 @@ public indirect enum SSHFailure: Codable, Hashable, Sendable, Worded {
                 """
                 The guest agent could not add OSMates' key to administrators_authorized_keys in \(machine): \(ended)
                 """)
+        case .removeKey:
+            words.text("The guest agent could not take a device's key out of authorized_keys in \(machine): \(ended)")
         case .labelFolder(let folder):
             words.text("The guest agent could not label \(folder) for SELinux in \(machine): \(ended)")
         case .makeHostKeys:

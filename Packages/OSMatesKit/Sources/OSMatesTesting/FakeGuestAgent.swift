@@ -93,6 +93,7 @@ public final class FakeGuestAgent: GuestAgent, GuestAgentUpdater {
         var processes: [String: Process] = [:]
         var released: [String] = []
         var files: [String: Data] = [:]
+        var home = FakeHome()
         var owners: [String: String] = [:]
         var clockSettings: [ClockSetting] = []
         var refusedClockSettings = 0
@@ -1064,6 +1065,17 @@ public final class FakeGuestAgent: GuestAgent, GuestAgentUpdater {
         guard let contents = self[file: path] else { throw ServiceError.guestRequestFailed("cannot open \(path)") }
         let hash = SHA256.hash(data: contents).map { String(format: "%02x", $0) }.joined()
         return GuestFileDigest(size: UInt64(contents.count), sha256: hash)
+    }
+
+    public func homeFiles(_ request: HomeFileRequest) async throws -> HomeFileReply {
+        try await answer("home")
+        return state.withLock { $0.home.answer(request) }
+    }
+
+    // The files of the person at the guest's screen.
+    public var home: FakeHome {
+        get { state.withLock { $0.home } }
+        set { state.withLock { $0.home = newValue } }
     }
 
     // What the guest calls itself.

@@ -283,7 +283,10 @@ writes the audit trail. The helper has the TLS key and sends a `DeviceCall` for 
 `DeviceCalls` answers them: `DeviceAccess` those about devices, `DeviceMachines` the reads and orders about machines,
 and `DeviceEventLog` what changed. `DeviceMachines` calls the same `VirtualMachineSupervisor` and `JobQueue` as the
 app does, takes what a machine allows from `MachineActions`, and gives each refusal its code from the document. An order
-runs only under the admitted request of the same operation and machine. `MachineMoves` keeps the moves to other Macs in
+runs only under the admitted request of the same operation and machine. `DeviceFiles` lists, sends and gets the files of
+a machine's account through the guest agent, and `DeviceTerminals` opens the stream to a machine's SSH server, which the
+helper's `TerminalSocket` carries without reading it
+([ADR-0276](adr/0276-terminal-and-files-of-a-machine-on-the-phone.md)). `MachineMoves` keeps the moves to other Macs in
 `moves.json` ([ADR-0272](adr/0272-a-move-is-written-down-and-comes-back.md)).
 
 An agent's questions reach a person's devices through `DeviceAccess` too
@@ -480,10 +483,14 @@ Apple Watch app and extensions can link it too. macOS is there for `swift test` 
   ([ADR-0274](adr/0274-questions-and-notifications-on-the-phone.md)).
 - `OSMatesMobileClient` is the generated client over `URLSession`, with the Mac's key pinned and this device's shown,
   the search over a Mac's addresses, the pairing, and the signature for what the Mac wants confirmed.
-- `OSMatesMobileDemo` answers the same client with the fake Mac and its example machines.
+- `OSMatesMobileTerminal` is the SSH client under a terminal's socket, over swift-nio-ssh, with the device's own key. It
+  takes only the host keys the Mac named ([ADR-0276](adr/0276-terminal-and-files-of-a-machine-on-the-phone.md)).
+- `OSMatesMobileDemo` answers the same client with the fake Mac and its example machines, and has an SSH server for their
+  terminals.
 - `OSMatesMobilePresentation` holds the models and `Navigation`, where a window is. `ScreenModel` puts control, keys and
   the clipboard on top of `ScreenViewer`, and `PictureLayout` says where the picture stands and which pixel is under a
-  finger. It depends on Application, Domain, the viewer and the wire.
+  finger. `FileTransfers` has the files under way, whichever page is open, and `TerminalModel` one shell. It depends on
+  Application, Domain, the viewer and the wire.
 
 The `OSMatesMobile` target has the views, their words and `Composition`, the one place that names the adapters.
 `OSMatesMobileNotifications` is its notification service extension, which opens the sealed question a push names.
@@ -493,6 +500,9 @@ machine, page and search.
 
 `Screen/` has a machine's screen. `ScreenCanvas` is UIKit, since it needs a scroll view's zoom, each finger and a real
 keyboard's keys. `ScreenPage` puts it over the whole window, in the column beside the list or in a window of its own.
+`Terminal/` shows a shell with SwiftTerm. `TerminalShelf` keeps the shells of a window until the person closes them, so a
+change of page or width ends none. `Files/` has a machine's folders and the transfers. `ProblemWords` words what can go
+wrong on both by the Mac's code.
 
 `SharedModuleImportsTests` checks the inner layers and that no module imports SwiftUI or UIKit.
 
@@ -1160,6 +1170,10 @@ in a Wayland session, which asks the desktop's ScreenCast portal and reads its P
 A Linux machine with 3D acceleration has no framework keyboard or pointer: the Linux service makes a keyboard and an
 absolute tablet with uinput, and the worker drives them over an input connection of its own
 ([ADR-0175](adr/0175-accelerated-linux-input-through-the-agent.md)).
+
+A paired device's files go through the same service, which runs as root or LocalSystem. It opens each folder of a path in
+turn as the account, from the account's home folder, and never follows a link out of it
+([ADR-0276](adr/0276-terminal-and-files-of-a-machine-on-the-phone.md)).
 
 The agent puts the credential authority in the guest's trust: the local machine's Root store in Windows, the
 distribution's anchors in Linux, and in macOS a file that an administrator approves only when the person asks, since a

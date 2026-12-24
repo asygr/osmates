@@ -65,7 +65,13 @@ extension ServedProblem {
         case .sessionSnapshotChanged: .changedSinceShown
         case .settingNeedsStoppedMachine: .settingNeedsMachineOff
         case .diskNotGrowable, .diskLayoutNotGrowable, .diskGrowthNeedsClones: .diskNotGrowable
-        case .guestAgentUnavailable, .guestAgentNeverAnswered, .guestAgentSilent: .guestUnavailable
+        case .guestAgentUnavailable, .guestAgentNeverAnswered, .guestAgentSilent, .guestFeatureUnavailable:
+            .guestUnavailable
+        case .guestNotSignedIn: .guestNotSignedIn
+        case .sshUnavailable: .sshOff
+        case .sshHostKeyChanged: .hostKeyChanged
+        case .clipboardWithheld, .clipboardLeftOut: .clipboardEmpty
+        case .clipboardNotOnThisGuest: .clipboardOff
         case .displayUnavailable: .noDisplay
         case .editionRequired: .editionRequired
         case .managedByOrganization: .managedOff

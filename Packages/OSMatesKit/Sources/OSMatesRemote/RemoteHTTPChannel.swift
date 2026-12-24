@@ -17,14 +17,16 @@ struct RemoteHTTPChannel: Sendable {
         case socket
     }
 
-    // The worker's socket of the ticket the first request came with, until the WebSocket has it.
+    // What is behind the ticket the first request came with, until the WebSocket has it.
     private final class Taken: Sendable {
-        private let worker = Mutex<(any ViewChannel)?>(nil)
+        private let behind = Mutex<SocketBehind?>(nil)
 
         deinit { take()?.close() }
 
-        func put(_ worker: any ViewChannel) { self.worker.withLock { $0 = worker } }
-        func take() -> (any ViewChannel)? { worker.withLock { $0.take() } }
+        var subprotocol: String? { behind.withLock { $0?.subprotocol } }
+
+        func put(_ behind: SocketBehind) { self.behind.withLock { $0 = behind } }
+        func take() -> SocketBehind? { behind.withLock { $0.take() } }
     }
 
     let requests: HTTP1Channel
@@ -61,10 +63,10 @@ struct RemoteHTTPChannel: Sendable {
         let kind = try pipeline.configureUpgradableHTTPServerPipeline(configuration: configuration)
         try pipeline.addHandler(
             RemoteConnectionHandler(limits: limits.connection, identify: identify) { [self] channel, head in
-                guard Self.isHandshake(head), let device = caller(channel)?.device?.id,
-                    let worker = sockets?.take(head.uri, by: device)
+                guard let subprotocols = Self.handshake(head), let device = caller(channel)?.device?.id,
+                    let behind = sockets?.take(head.uri, by: device, offering: subprotocols)
                 else { return false }
-                ticket.put(worker)
+                ticket.put(behind)
                 return true
             },
             position: .before(pipeline.handler(type: NIOTypedHTTPServerUpgradeHandler<Kind>.self)))
@@ -77,15 +79,17 @@ struct RemoteHTTPChannel: Sendable {
         await requests.handle(value: value, logger: RemoteAPI.silent)
     }
 
-    // RFC 6455 4.2.1, and this API's subprotocol. Any other goes on to `openSocket`, which says what is wrong.
-    private static func isHandshake(_ head: HTTPRequestHead) -> Bool {
+    // The subprotocols of an RFC 6455 4.2.1 handshake. Any other request goes on to `openSocket`, which says what is
+    // wrong.
+    private static func handshake(_ head: HTTPRequestHead) -> [String]? {
         func values(_ name: String) -> [String] { head.headers[canonicalForm: name].map(String.init) }
-        return head.method == .GET && head.version == .http1_1
+        let isOne =
+            head.method == .GET && head.version == .http1_1
             && values("connection").contains { $0.lowercased() == "upgrade" }
             && values("upgrade").map { $0.lowercased() } == ["websocket"]
             && head.headers["sec-websocket-version"] == ["13"] && head.headers["sec-websocket-key"].count == 1
-            && values("sec-websocket-protocol").contains(ScreenWire.subprotocol)
             && !head.headers.contains(name: "transfer-encoding") && (values("content-length").allSatisfy { $0 == "0" })
+        return isOne ? values("sec-websocket-protocol") : nil
     }
 
     private func upgrader(_ ticket: Taken) -> NIOTypedWebSocketServerUpgrader<Kind> {
@@ -93,15 +97,20 @@ struct RemoteHTTPChannel: Sendable {
         return NIOTypedWebSocketServerUpgrader(
             maxFrameSize: ScreenWire.largestToHost, enableAutomaticErrorHandling: false,
             shouldUpgrade: { channel, _ in
-                channel.eventLoop.makeSucceededFuture(["Sec-WebSocket-Protocol": ScreenWire.subprotocol])
+                channel.eventLoop.makeSucceededFuture(
+                    ticket.subprotocol.map { ["Sec-WebSocket-Protocol": $0] })
             },
             upgradePipelineHandler: { channel, _ in
                 channel.eventLoop.makeCompletedFuture {
-                    guard let worker = ticket.take() else { throw ChannelError.eof }
-                    let socket = ScreenSocket(
-                        channel: channel, worker: worker, timing: sockets?.timing ?? ScreenSocket.Timing())
+                    guard let behind = ticket.take() else { throw ChannelError.eof }
+                    let timing = sockets?.timing ?? ScreenSocket.Timing()
+                    let socket: any RemoteSocket =
+                        switch behind {
+                        case .screen(let worker): ScreenSocket(channel: channel, worker: worker, timing: timing)
+                        case .terminal(let stream): TerminalSocket(channel: channel, behind: stream, timing: timing)
+                        }
                     guard whenRemoved(channel, { socket.end(.deviceRemoved) }) else {
-                        worker.close()
+                        behind.close()
                         throw ChannelError.alreadyClosed
                     }
                     sockets?.follow(socket)

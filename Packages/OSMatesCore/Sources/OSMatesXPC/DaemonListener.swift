@@ -81,6 +81,7 @@ public final class DaemonListener: Sendable {
         // The remote API's devices: the person's list, and the helper's calls.
         public var pairedDevices: (any PairedDeviceService)?
         public var deviceCalls: (any DeviceCallService)?
+        public var deviceTerminals: (any DeviceTerminalOpener)?
 
         public init(
             service: any RemoteService, helper: any RemoteHelperService, devices: any RemoteDeviceService,
@@ -91,7 +92,8 @@ public final class DaemonListener: Sendable {
             helperEnded: @escaping @Sendable () async -> Void, passkeys: (any RemotePasskeyService)? = nil,
             passkeyHelper: (any RemotePasskeyHelperService)? = nil, views: (any RemoteViewHosting)? = nil,
             cloud: (any CloudClientService)? = nil, cloudHelper: (any CloudClientHelperService)? = nil,
-            pairedDevices: (any PairedDeviceService)? = nil, deviceCalls: (any DeviceCallService)? = nil
+            pairedDevices: (any PairedDeviceService)? = nil, deviceCalls: (any DeviceCallService)? = nil,
+            deviceTerminals: (any DeviceTerminalOpener)? = nil
         ) {
             self.service = service
             self.helper = helper
@@ -110,6 +112,7 @@ public final class DaemonListener: Sendable {
             self.cloudHelper = cloudHelper
             self.pairedDevices = pairedDevices
             self.deviceCalls = deviceCalls
+            self.deviceTerminals = deviceTerminals
         }
     }
 
@@ -1099,6 +1102,10 @@ struct Router: Sendable {
                 }
                 let (opened, socket) = try await viewHosting().openRemoteView(of: machine, for: device, as: .screen)
                 return (.remoteView(opened), try MessageEnvelope.attachment(for: socket))
+            case .openDeviceTerminal(let machine, let key, let run):
+                guard let opener = try remoted().deviceTerminals else { throw Self.noDevices }
+                let (reply, stream) = try await opener.openTerminal(in: machine, key: key, run: run)
+                return (.deviceReply(reply), try stream.map { try MessageEnvelope.attachment(for: $0) })
             case .pairedDevices(let sequence, let wait):
                 return (
                     .pairedDevices(

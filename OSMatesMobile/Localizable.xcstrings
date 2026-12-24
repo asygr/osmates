@@ -42,6 +42,12 @@
     "About OSMates" : {
 
     },
+    "Accept New Keys" : {
+
+    },
+    "Accept the new SSH keys of “%@”" : {
+      "comment" : "Confirmed with Touch ID"
+    },
     "Access" : {
 
     },
@@ -172,7 +178,13 @@
     "Cancel" : {
 
     },
+    "Can’t be opened here" : {
+      "comment" : "Neither a file nor a folder"
+    },
     "Can’t be reached" : {
+
+    },
+    "Can’t Reach the Mac" : {
 
     },
     "Can’t reach this Mac. Check that it’s awake and on the same network." : {
@@ -214,6 +226,9 @@
     "Checking" : {
 
     },
+    "Choose Files…" : {
+
+    },
     "Click" : {
 
     },
@@ -230,6 +245,12 @@
 
     },
     "Close" : {
+
+    },
+    "Close another terminal on this %@, then try again." : {
+
+    },
+    "Close Terminal" : {
 
     },
     "Close this machine’s screen on another device, then try again." : {
@@ -252,6 +273,16 @@
     },
     "Connect" : {
 
+    },
+    "Connect the drive that “%@” is on to “%@”." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Connect the drive that “%1$@” is on to “%2$@”."
+          }
+        }
+      }
     },
     "Connect this %@ to a network, then try again." : {
 
@@ -334,6 +365,9 @@
     "Demo Mac" : {
 
     },
+    "Desktop" : {
+
+    },
     "Different Number" : {
 
     },
@@ -341,6 +375,9 @@
 
     },
     "Direct Touch" : {
+
+    },
+    "Disconnected" : {
 
     },
     "Disk" : {
@@ -364,6 +401,9 @@
     "Do again what you wanted to do." : {
 
     },
+    "Documents" : {
+
+    },
     "Does Your Mac Show the Same Number?" : {
 
     },
@@ -382,7 +422,26 @@
     "Downloading" : {
 
     },
+    "Downloading %@ of %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Downloading %1$@ of %2$@"
+          }
+        }
+      }
+    },
+    "Downloads" : {
+
+    },
+    "Downloads it to share or save" : {
+
+    },
     "Earlier" : {
+
+    },
+    "Empty Folder" : {
 
     },
     "End" : {
@@ -415,6 +474,9 @@
     "File" : {
 
     },
+    "Files" : {
+
+    },
     "Files copied to the Mac stay there." : {
 
     },
@@ -445,6 +507,9 @@
     "Free on the Mac" : {
 
     },
+    "Free up some space in “%@”, then try again." : {
+
+    },
     "Free up some space on this %@, then try again." : {
 
     },
@@ -473,6 +538,12 @@
 
     },
     "Give the copy a new TPM?" : {
+
+    },
+    "Go To" : {
+
+    },
+    "Go to Home" : {
 
     },
     "Goes with the next key" : {
@@ -547,6 +618,9 @@
     "It Didn’t Stop" : {
 
     },
+    "It ended with status %lld." : {
+
+    },
     "It isn’t on this Mac anymore." : {
 
     },
@@ -554,6 +628,9 @@
 
     },
     "It was deleted." : {
+
+    },
+    "It was moved, renamed or deleted in the machine." : {
 
     },
     "It was refused on “%@”. You can ask again in 10 minutes." : {
@@ -627,6 +704,12 @@
     "Its version doesn’t work with this app." : {
 
     },
+    "It’s closed on “%@”." : {
+
+    },
+    "It’s turned off in the settings of “%@”." : {
+
+    },
     "It’s turned off without shutting down." : {
 
     },
@@ -656,6 +739,9 @@
     },
     "Licenses" : {
 
+    },
+    "Link" : {
+      "comment" : "A symbolic link in a machine’s folder"
     },
     "Local Network Is Off" : {
 
@@ -747,6 +833,9 @@
     "New questions from this Mac may be missing here." : {
 
     },
+    "New Shell" : {
+
+    },
     "New Size" : {
 
     },
@@ -774,6 +863,9 @@
     "No Questions" : {
 
     },
+    "No Shell Opened" : {
+
+    },
     "No Snapshots" : {
 
     },
@@ -799,6 +891,9 @@
         }
       }
     },
+    "Not Allowed on This Mac" : {
+
+    },
     "Not allowed on your Mac at %@" : {
 
     },
@@ -809,6 +904,12 @@
 
     },
     "Not signed, so the name isn’t proven" : {
+
+    },
+    "Not the Expected Machine" : {
+
+    },
+    "Not There Anymore" : {
 
     },
     "Nothing is saved first." : {
@@ -844,6 +945,9 @@
     "On the machine’s clipboard. Paste it there." : {
 
     },
+    "On this %@ until you remove it" : {
+
+    },
     "On Your Mac" : {
 
     },
@@ -856,7 +960,16 @@
     "On your Mac, open OSMates > Settings > Remote, then click Add iPhone or iPad." : {
 
     },
+    "Only what is in the account’s home folder opens here." : {
+
+    },
+    "Open" : {
+      "comment" : "A terminal"
+    },
     "Open in New Window" : {
+
+    },
+    "Open Link" : {
 
     },
     "Open Screen" : {
@@ -866,6 +979,9 @@
 
     },
     "Open the machine’s window on your Mac instead." : {
+
+    },
+    "Open This Link?" : {
 
     },
     "Opens the screen" : {
@@ -886,6 +1002,9 @@
     "OSMates Agent" : {
 
     },
+    "OSMates Agent Isn’t Running" : {
+
+    },
     "OSMates Agent Needs an Update" : {
 
     },
@@ -893,6 +1012,9 @@
 
     },
     "OSMates can’t use its keys on this %@ now." : {
+
+    },
+    "OSMates couldn’t get it from the app it’s in." : {
 
     },
     "OSMates doesn’t delete a kept snapshot by itself." : {
@@ -908,6 +1030,9 @@
 
     },
     "OSMates saves the machine as it is first." : {
+
+    },
+    "Outside the Home Folder" : {
 
     },
     "Page Down" : {
@@ -926,6 +1051,9 @@
 
     },
     "People" : {
+
+    },
+    "Photo Library…" : {
 
     },
     "Place" : {
@@ -1036,6 +1164,9 @@
     "Resume" : {
 
     },
+    "Resume “%@”, then try again." : {
+
+    },
     "Return Control" : {
 
     },
@@ -1115,11 +1246,24 @@
     "Select a Machine" : {
 
     },
+    "Send Files" : {
+
+    },
     "Send Keys" : {
 
     },
     "Sending" : {
 
+    },
+    "Sending %@ of %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sending %1$@ of %2$@"
+          }
+        }
+      }
     },
     "Sending your answer…" : {
 
@@ -1133,7 +1277,16 @@
     "Settings" : {
 
     },
+    "Share" : {
+
+    },
+    "Shell Ended" : {
+
+    },
     "Shift" : {
+
+    },
+    "Shift-Tab" : {
 
     },
     "Show" : {
@@ -1158,6 +1311,9 @@
 
     },
     "Sign in to it on your Mac to see its screen here." : {
+
+    },
+    "Sign in to “%@” to use its files." : {
 
     },
     "Signed by %@" : {
@@ -1193,6 +1349,9 @@
     "Space Needed" : {
 
     },
+    "SSH Is Off" : {
+
+    },
     "Start" : {
       "comment" : "A machine"
     },
@@ -1209,6 +1368,9 @@
       "comment" : "Confirmed with Touch ID"
     },
     "Start “%@” from its disk?" : {
+
+    },
+    "Start “%@”, then try again." : {
 
     },
     "Starting" : {
@@ -1295,7 +1457,16 @@
     "Temporary" : {
       "comment" : "A machine that goes away when it stops"
     },
+    "Terminal" : {
+
+    },
+    "That Didn’t Work" : {
+
+    },
     "That Wasn’t Stopped" : {
+
+    },
+    "The account signed in to “%@” isn’t allowed to do this." : {
 
     },
     "The agent asked again. Answer the newer question." : {
@@ -1325,6 +1496,9 @@
     "The Code Expired" : {
 
     },
+    "The connection was lost, and what ran in this shell may have ended with it." : {
+
+    },
     "The copy is a machine of its own, with everything on the disk now." : {
 
     },
@@ -1340,19 +1514,49 @@
     "The Display Is Asleep" : {
 
     },
+    "The File Can’t Be Read" : {
+
+    },
+    "The file can’t be read on this %@." : {
+
+    },
+    "The File Is Too Large" : {
+
+    },
     "The keys this %@ uses with your Macs are gone. Remove your Macs, then add them again." : {
 
     },
     "The list of your Macs on this %@ can’t be read." : {
 
     },
+    "The Machine Didn’t Let You In" : {
+
+    },
+    "The Machine Has New SSH Keys" : {
+
+    },
     "The Machine Is Asking" : {
+
+    },
+    "The Machine Is Busy" : {
+
+    },
+    "The Machine Is Full" : {
 
     },
     "The Machine Is Locked" : {
 
     },
+    "The Machine Is Off" : {
+
+    },
+    "The Machine Is Paused" : {
+
+    },
     "The Machine Isn’t Running" : {
+
+    },
+    "The Machine Said No" : {
 
     },
     "The machine stands still until it is done." : {
@@ -1362,6 +1566,12 @@
 
     },
     "The Machine Wasn’t Renamed" : {
+
+    },
+    "The Machine’s Disk Isn’t There" : {
+
+    },
+    "The New Keys Weren’t Accepted" : {
 
     },
     "The passwords don’t match." : {
@@ -1388,6 +1598,22 @@
     "The Snapshot Wasn’t Taken" : {
 
     },
+    "The SSH server of “%@” didn’t answer as expected." : {
+
+    },
+    "The SSH server of “%@” doesn’t accept this %@’s key." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The SSH server of “%1$@” doesn’t accept this %2$@’s key."
+          }
+        }
+      }
+    },
+    "The terminal uses SSH. Turn it on in the settings of “%@” on your Mac." : {
+
+    },
     "The time to answer is up" : {
 
     },
@@ -1395,6 +1621,9 @@
 
     },
     "This %@ can’t see its machines anymore. To use it again, add it again." : {
+
+    },
+    "This %@ is full." : {
 
     },
     "This %@ isn’t connected to a network." : {
@@ -1472,6 +1701,9 @@
     "To the Machine" : {
 
     },
+    "Too Many Terminals" : {
+
+    },
     "Too Many Viewers" : {
 
     },
@@ -1482,6 +1714,9 @@
 
     },
     "Trackpad" : {
+
+    },
+    "Transfers" : {
 
     },
     "Try Again" : {
@@ -1561,7 +1796,7 @@
 
     },
     "Waiting" : {
-
+      "comment" : "A file that is sent after another one"
     },
     "Waiting for %@" : {
 
@@ -1576,6 +1811,9 @@
 
     },
     "Waiting to Start" : {
+
+    },
+    "What answered isn’t the “%@” your Mac knows, so nothing was sent to it." : {
 
     },
     "What It Can Do" : {
@@ -1693,6 +1931,9 @@
     "“%@” can’t be used now." : {
 
     },
+    "“%@” can’t do this now. Try again later." : {
+
+    },
     "“%@” Can’t Go On" : {
 
     },
@@ -1711,10 +1952,19 @@
     "“%@” didn’t take your answer. Answer in OSMates." : {
 
     },
+    "“%@” doesn’t take files of this size." : {
+
+    },
     "“%@” hasn’t said yet how the question ended." : {
 
     },
     "“%@” Is Added" : {
+
+    },
+    "“%@” is working on it. Try again when it’s done." : {
+
+    },
+    "“%@” may still be starting. If it stays like this, install OSMates Agent in it." : {
 
     },
     "“%@” removed this %@." : {
@@ -1726,6 +1976,9 @@
           }
         }
       }
+    },
+    "“%@” shows other keys than before. That is expected after its system was installed again. Otherwise something else may answer in its place." : {
+
     },
     "“%@” Stopped" : {
 

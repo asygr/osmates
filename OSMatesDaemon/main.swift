@@ -562,6 +562,11 @@ if installed.own != .replaced {
         await supervisor.notify(with: deviceEvents)
         await jobs.follow { deviceEvents.note($0) }
     }
+    // The SSH keys of removed devices, in the machines that run and in each that runs again.
+    Task {
+        await supervisor.notify(with: deviceCalls.terminals)
+        await deviceCalls.terminals.removeLeftovers()
+    }
     Task {
         await supervisor.notify(with: notices)
         await notices.run()
@@ -743,7 +748,7 @@ do {
             helperConnected: { await remote.helperConnected() },
             helperEnded: { await remote.helperEnded() }, passkeys: remote, passkeyHelper: remote,
             views: supervisor, cloud: remote, cloudHelper: remote, pairedDevices: deviceAccess,
-            deviceCalls: deviceCalls),
+            deviceCalls: deviceCalls, deviceTerminals: deviceCalls),
         credentials: supervisor,
         tpmKeys: supervisor,
         roaming: roaming,

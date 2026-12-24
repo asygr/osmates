@@ -205,14 +205,14 @@ struct RemoteOperations: UnimplementedOperations {
         let device = try caller()
         let ticket: RemoteSockets.Ticket
         do {
-            ticket = try await sockets.ticket(for: input.path.machineId, as: device, run: run)
+            ticket = try await sockets.screen(of: input.path.machineId, for: device, run: run)
         } catch let error as ServiceError {
             throw Self.problem(of: error) ?? error
         }
         return .created(
             .init(
                 body: .json(
-                    .init(path: ticket.path, _protocol: ScreenWire.subprotocol, expiresAt: ticket.expiresAt))))
+                    .init(path: ticket.path, _protocol: ticket.subprotocol, expiresAt: ticket.expiresAt))))
     }
 
     // Reached only without an upgrade the connection took: a ticket stays good for one.
