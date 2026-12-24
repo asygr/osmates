@@ -925,7 +925,9 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
 - Process: the app, `osmates remote pair --to` and `osmates mcp --mac`.
 - A crash costs that window or command.
 - Controls: the socket comes only from `osmatesd`, which takes it only from the helper's own session and only as a
-  socket; the app links neither SwiftNIO nor swift-certificates; a line past its limit ends the reading.
+  socket; the app links neither SwiftNIO nor swift-certificates; a line past its limit ends the reading. `osmatesd`
+  tells the helper which Macs this one still knows. The helper ends the sockets of any other at once, with the calls
+  under way, and every socket when the device key is renewed.
 - Left: the helper is trusted as `osmatesd` trusts it.
 
 ### Local programs to `osmates-remoted` over HTTP

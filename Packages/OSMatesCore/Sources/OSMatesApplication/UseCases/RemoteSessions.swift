@@ -237,8 +237,8 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
         changes += 1
     }
 
-    // Both only grow, so one number tells the helper of a change in either.
-    private var sequence: UInt64 { changes + (api?.revision ?? 0) }
+    // Each only grows, so one number tells the helper of a change in any.
+    private var sequence: UInt64 { changes + (api?.revision ?? 0) + (knownMacs?.revision ?? 0) }
 
     // MARK: - The person's
 
@@ -424,6 +424,10 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
     private func state() async throws -> RemoteHelperState {
         // Before what it counts, so that a change in between is told again.
         let sequence = sequence
+        // Before the Macs, so that a dial to one just added is never told without it.
+        let dials = dials.values.map(\.dial)
+        // A list that can't be read has let no dial through.
+        let macs = (try? await knownMacs?.macs()) ?? []
         let listener = try await api?.listenerState()
         let settings = try currentSettings()
         return RemoteHelperState(
@@ -436,7 +440,7 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
                         profile: $0.info.profile, client: $0.client)
                 },
             machineNetworks: settings.network || settings.tailnet ? machineNetworks() : [],
-            dials: dials.values.map(\.dial),
+            dials: dials, knownMacs: Set(macs.map(\.id)),
             keyRequest: keyRequest, thisMac: try deviceBook().thisMac,
             passkeys: settings.tailnet ? try deviceBook().passkeys.map(TailnetPasskey.init) : [],
             cloud: CloudHelperState(

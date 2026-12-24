@@ -30,7 +30,8 @@ public struct MacDialing: Sendable {
         self.screen = screen
     }
 
-    // `answering` runs before the answer goes to osmatesd, whose state then drops the dial.
+    // `answering` runs before the answer goes to osmatesd, whose state then drops the dial. A cancel closes the app's
+    // socket, which ends what goes over it.
     public func dial(_ dial: RemoteDial, answering: @escaping @Sendable () async -> Void = {}) async {
         if case .arrival(let mac, let ask) = dial.to {
             let outcome: RemoteDialOutcome
@@ -53,16 +54,34 @@ public struct MacDialing: Sendable {
         switch dial.to {
         case .pair(let text, let keys, let model):
             let app = lines(local, MacRelay.longestCall)
-            guard let address = await Self.address(text) else { return await relay.refuse(app) }
-            await relay.pair(
-                at: address, as: DeviceDescription(name: name, kind: .mac, model: model), showing: keys, over: app)
+            await withTaskCancellationHandler {
+                guard let address = await Self.address(text) else { return await relay.refuse(app) }
+                await relay.pair(
+                    at: address, as: DeviceDescription(name: name, kind: .mac, model: model), showing: keys, over: app)
+            } onCancel: {
+                app.close()
+            }
         case .requests(let mac):
-            await relay.serve(OSMatesMobileDomain.PairedMac(mac), over: lines(local, MacRelay.longestCall))
+            let app = lines(local, MacRelay.longestCall)
+            await withTaskCancellationHandler {
+                await relay.serve(OSMatesMobileDomain.PairedMac(mac), over: app)
+            } onCancel: {
+                app.close()
+            }
         case .screen(let mac, let path):
-            await relay.serveScreen(OSMatesMobileDomain.PairedMac(mac), at: path, over: screen(local))
+            let app = screen(local)
+            await withTaskCancellationHandler {
+                await relay.serveScreen(OSMatesMobileDomain.PairedMac(mac), at: path, over: app)
+            } onCancel: {
+                app.close()
+            }
         case .agent(let mac, let hello):
-            await relay.serveAgent(
-                hello, on: OSMatesMobileDomain.PairedMac(mac), over: lines(local, AgentLines.longest))
+            let program = lines(local, AgentLines.longest)
+            await withTaskCancellationHandler {
+                await relay.serveAgent(hello, on: OSMatesMobileDomain.PairedMac(mac), over: program)
+            } onCancel: {
+                program.close()
+            }
         case .arrival: break
         }
     }

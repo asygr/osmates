@@ -183,7 +183,9 @@ public actor MacLibrary {
     public func read<Value: Sendable>(
         _ id: String, _ body: @Sendable (any MacLink) async throws(MacFailure) -> Value
     ) async throws(MacFailure) -> Value {
-        guard let keeper = keepers[id] else { throw .unreachable }
+        guard let keeper = keepers[id] else {
+            throw await known().contains { $0.id == id } ? MacFailure.unreachable : MacFailure.removed
+        }
         return try await keeper.read(body)
     }
 

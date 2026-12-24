@@ -152,4 +152,23 @@ import Testing
         }
         #expect(silence?.explanation.kind == .temporary)
     }
+
+    // osmates-remoted ends its connections to a Mac its state no longer has.
+    @Test func theHelperHearsWhichMacsAreKnown() async throws {
+        let macs = macs()
+        let remote = RemoteSessions(
+            store: FakeRemoteStore(settings: RemoteSettings()), access: AgentWorld().access,
+            launcher: FakeRemoteHelperLauncher(), timing: RemoteSessions.Timing(poll: .milliseconds(5)),
+            knownMacs: macs)
+        let first = try await remote.helperState(after: nil, waiting: .zero)
+        #expect(first.knownMacs.isEmpty)
+        let studio = Self.mac()
+        async let added = remote.helperState(after: first.sequence, waiting: .seconds(30))
+        try await macs.addKnownMac(studio)
+        let second = try await added
+        #expect(second.knownMacs == [studio.id] && !second.needsHelper)
+        async let forgotten = remote.helperState(after: second.sequence, waiting: .seconds(30))
+        _ = try await macs.forgetKnownMac("Studio")
+        #expect(try await forgotten.knownMacs.isEmpty)
+    }
 }

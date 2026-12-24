@@ -26,6 +26,9 @@ date: 2026-12-24
 2. **The helper connects, the app decides.** `osmatesd` keeps the list of known Macs and hands each caller one end of a
    socket. The helper holds the other end, sends the app's requests over TLS with the Mac's key, and gives the answers
    back unread. It sends only paths below `/v1/`, never the fields of a connection, and never `OSMates-Agent`.
+   Forgetting a Mac ends every connection to it at once: the app's, its screens and the programs' of
+   `osmates mcp --mac`. A new device key ends all of them, and a pairing under way. The other Mac isn't told, and may
+   still list this one.
 3. **The app signs.** Two P-256 keys in the Secure Enclave, made for the first pairing: one for answers, and one for
    confirmations that asks for Touch ID or the password each time. `osmatesd` keeps their wrapped form, which works in
    this Mac's enclave alone. A Mac without a Secure Enclave can't pair as a client.

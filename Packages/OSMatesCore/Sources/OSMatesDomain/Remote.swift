@@ -401,6 +401,8 @@ public struct RemoteHelperState: Codable, Hashable, Sendable {
     // osmatesd's own networks' subnets and prefixes.
     public var machineNetworks: [IPRange]
     public var dials: [RemoteDial]
+    // The Macs this one still knows, each of `dials`' among them: the helper ends its connections to any other.
+    public var knownMacs: Set<RemoteDeviceID>
     // The person's latest ask of the device key, until the helper answers it.
     public var keyRequest: DeviceKeyRequest?
     // The device key the paired devices know, which the helper uses and never makes again in its place.
@@ -415,7 +417,7 @@ public struct RemoteHelperState: Codable, Hashable, Sendable {
     public init(
         sequence: UInt64, settings: RemoteSettings, open: Set<RemoteSessionID> = [],
         detached: [RemoteDetachedSession] = [], machineNetworks: [IPRange] = [], dials: [RemoteDial] = [],
-        keyRequest: DeviceKeyRequest? = nil, thisMac: DeviceFingerprint? = nil,
+        knownMacs: Set<RemoteDeviceID> = [], keyRequest: DeviceKeyRequest? = nil, thisMac: DeviceFingerprint? = nil,
         passkeys: [TailnetPasskey] = [], cloud: CloudHelperState = CloudHelperState(),
         api: DeviceListenerState = DeviceListenerState()
     ) {
@@ -425,6 +427,7 @@ public struct RemoteHelperState: Codable, Hashable, Sendable {
         self.detached = detached
         self.machineNetworks = machineNetworks
         self.dials = dials
+        self.knownMacs = knownMacs
         self.keyRequest = keyRequest
         self.thisMac = thisMac
         self.passkeys = passkeys

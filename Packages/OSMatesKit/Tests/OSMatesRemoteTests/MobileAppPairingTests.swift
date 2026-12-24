@@ -31,7 +31,7 @@ import Testing
 
         init(
             rules: [String: OperationRule] = OperationRule.all, world: DeviceWorld = DeviceWorld(),
-            calls given: DeviceCalls? = nil, agents: MCPEndpoint? = nil
+            calls given: DeviceCalls? = nil, agents: (any DeviceMCPEndpoint)? = nil
         ) async throws {
             let library = MachineLibrary.fake()
             let remote = RemoteSessions(

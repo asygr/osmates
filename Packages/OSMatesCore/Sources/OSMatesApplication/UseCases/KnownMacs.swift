@@ -34,7 +34,7 @@ public actor KnownMacs {
     private let timing: Timing
     private let dialer = Mutex<Dialer?>(nil)
     private var loaded: KnownMacBook?
-    private var sequence: UInt64 = 1
+    private let revisions = Mutex<UInt64>(1)
 
     public init(store: any KnownMacStore, maker: any MacDeviceKeyMaker, model: String, timing: Timing = Timing()) {
         self.store = store
@@ -58,6 +58,9 @@ public actor KnownMacs {
         }
     }
 
+    // Read before the Macs it stands for, so that a change in between is only told twice.
+    nonisolated var revision: UInt64 { revisions.withLock { $0 } }
+
     func macs() throws -> [KnownMac] { try book().macs }
 
     private func change(_ body: (inout KnownMacBook) -> Void) throws {
@@ -71,7 +74,7 @@ public actor KnownMacs {
             throw ServiceError.storageFailed("The Macs this one connects to cannot be saved: \(error)")
         }
         loaded = changed
-        sequence += 1
+        revisions.withLock { $0 += 1 }
     }
 
     private func find(_ name: String) throws -> KnownMac {
@@ -160,10 +163,10 @@ public actor KnownMacs {
 extension KnownMacs: KnownMacService {
     public func knownMacs(after known: UInt64?, waiting wait: Duration) async throws -> KnownMacList {
         let deadline = ContinuousClock.now + wait
-        while let known, sequence == known, ContinuousClock.now < deadline {
+        while let known, revision == known, ContinuousClock.now < deadline {
             try await Task.sleep(for: timing.poll)
         }
-        return KnownMacList(sequence: sequence, macs: try book().macs)
+        return KnownMacList(sequence: revision, macs: try book().macs)
     }
 
     public func addKnownMac(_ mac: KnownMac) async throws {

@@ -72,13 +72,18 @@ import Testing
         await mac.close()
     }
 
-    // The app's own end closes its socket, which takes the question away on the other Mac.
-    @Test func leavingTakesTheQuestionAway() async throws {
+    // Either closes the app's socket, which takes the question away on the other Mac.
+    @Test(arguments: [false, true]) func leavingOrANewKeyTakesTheQuestionAway(_ isNewKey: Bool) async throws {
         let (mac, client) = (try await Mac(), try await ClientMac())
         _ = try await mac.open(.compare)
         let asked = try await client.pairing.ask(mac.address.text)
         #expect(try await mac.question() != nil)
-        await asked.cancel()
+        if isNewKey {
+            _ = try await client.remote.renewDeviceKey()
+            await #expect(throws: PairingFailure.self) { _ = try await asked.allowed() }
+        } else {
+            await asked.cancel()
+        }
         try await eventually(timeout: .seconds(10)) { try await mac.question() == nil }
         await client.close()
         await mac.close()
@@ -129,6 +134,10 @@ import Testing
         _ = try await client.forgetKnownMac(paired.id.rawValue)
         await library.reload()
         try await eventually(timeout: .seconds(10)) { seen.withLock { $0.isEmpty } }
+        // An open screen doesn't try again for ever.
+        await #expect(throws: MacFailure.removed) {
+            _ = try await library.read(paired.id.rawValue) { link throws(MacFailure) in try await link.machines() }
+        }
         reading.cancel()
         await library.stop()
         await client.close()
@@ -184,7 +193,7 @@ import Testing
         try await eventually(timeout: .seconds(10)) { answers.withLock { $0.count } == 2 }
         #expect(answers.withLock { $0[1].contains(#""tools""#) })
         program.finish()
-        try await running.value
+        #expect(try await running.value)
 
         let hello = try #require(opener.opened.first?.hello)
         guard case .device(_, let asked) = hello.credential else {
@@ -192,6 +201,53 @@ import Testing
             return
         }
         #expect(asked.client.key == ClientMac.program.key && asked.profile == .readOnly)
+        await client.close()
+        await mac.close()
+    }
+
+    // An `/mcp` that says nothing until the caller leaves or the test ends.
+    final class SilentAgents: DeviceMCPEndpoint {
+        let waiting = Shared(0)
+        let isOver = Shared(false)
+
+        func respond(
+            to head: HTTPHead, body: Data, peer: String, of client: AgentClient, on mac: RemoteDeviceID
+        ) async -> HTTPReply {
+            waiting.withLock { $0 += 1 }
+            while !Task.isCancelled, !isOver.withLock({ $0 }) { try? await Task.sleep(for: .milliseconds(5)) }
+            return .answer(HTTPAnswer(status: 503))
+        }
+        func keep(open: Set<RemoteSessionID>, detached: [RemoteDetachedSession], sequence: UInt64) async {}
+        func sweep() async {}
+        func drain() async -> [RemoteDetachedSession] { [] }
+        func closeAll() async {}
+    }
+
+    // The other Mac may still have this one's old key paired, so nothing goes on over it.
+    @Test(arguments: [false, true]) func aForgottenMacOrANewKeyEndsWhatRuns(_ isNewKey: Bool) async throws {
+        let agents = SilentAgents()
+        let (mac, client) = (try await Mac(agents: agents), try await ClientMac())
+        let paired = try await Self.pair(client, with: mac)
+        let connection = try await client.connector.connect(to: OSMatesMobileDomain.PairedMac(paired))
+        #expect(try await connection.link.machines().isEmpty)
+        let lines = AgentLines(
+            LineSocket(try await client.connect(.agent(mac: "Studio")), limit: AgentLines.longest))
+        let (input, program) = AsyncStream.makeStream(of: Data.self)
+        let running = Task { try await lines.run(input: input) { _ in } }
+        program.yield(Data(#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#.utf8))
+        program.yield(Data(RemoteAgentsTests.initialize.utf8))
+        try await eventually(timeout: .seconds(10)) { agents.waiting.withLock { $0 } == 2 }
+
+        let started = ContinuousClock.now
+        if isNewKey {
+            #expect(try await client.remote.renewDeviceKey().dropped.map(\.name) == ["Studio"])
+        } else {
+            _ = try await client.forgetKnownMac("Studio")
+        }
+        #expect(try await !running.value, "the program didn't end it")
+        await #expect(throws: (any Error).self) { _ = try await connection.link.machines() }
+        #expect(ContinuousClock.now - started < .seconds(10))
+        agents.isOver.withLock { $0 = true }
         await client.close()
         await mac.close()
     }

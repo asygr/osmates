@@ -18,13 +18,15 @@ enum RemoteMCP {
         }
         let socket = try await makeService().connect(.agent(mac: mac))
         let lines = AgentLines(LineSocket(socket, limit: AgentLines.longest))
+        let isDone: Bool
         do throws(MacFailure) {
-            try await lines.run(input: StandardInputLines().lines) { line in
+            isDone = try await lines.run(input: StandardInputLines().lines) { line in
                 FileHandle.standardOutput.write(line + Data("\n".utf8))
             }
         } catch {
             throw ServiceError.remoteUnavailable(error.reason(mac))
         }
+        guard isDone else { throw ServiceError.remoteUnavailable("the connection to \(mac) ended") }
     }
 }
 

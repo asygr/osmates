@@ -9,10 +9,15 @@ import Testing
 
 // This Network and the dials to other Macs in the helper (ADR-0263, ADR-0150 point 3).
 @Suite(.timeLimit(.minutes(1))) struct RemoteHelperNetworkTests {
-    let studio = KnownMac(
-        id: .passkey(), deviceID: .passkey(), name: "Studio", fingerprint: DeviceFingerprint(spki: Data("studio".utf8)),
-        signingKey: Data(), sealingKey: Data(), addresses: [KnownMacAddress(host: "192.168.1.20", port: 7331)],
-        pairedAt: .now)
+    let studio = Self.mac("Studio")
+
+    static func mac(_ name: String) -> KnownMac {
+        KnownMac(
+            id: .passkey(), deviceID: .passkey(), name: name, fingerprint: DeviceFingerprint(spki: Data(name.utf8)),
+            signingKey: Data(), sealingKey: Data(), addresses: [KnownMacAddress(host: "192.168.1.20", port: 7331)],
+            pairedAt: .now)
+    }
+
     let devices = FakeRemoteDeviceHelper()
     let timing = RemoteHelper.Timing(
         silence: .milliseconds(300), wait: .milliseconds(30), sweep: .seconds(60), bind: .milliseconds(100),
@@ -34,13 +39,12 @@ import Testing
     }
 
     // Unless `answer`, hosts say nothing and their dials wait until cancelled. Answered, a dial's connection runs until
-    // `end`, and one made after it ends at once.
+    // `end` or a cancel, and one made after it ends at once.
     final class Dials: Sendable {
         let answer: Bool
         let started = Mutex<[RemoteDialID]>([])
         let cancelled = Mutex<[RemoteDialID]>([])
-        // Nil once `end` ran.
-        let release = Mutex<[CheckedContinuation<Void, Never>]?>([])
+        let isOver = Mutex(false)
 
         init(answer: Bool = true) {
             self.answer = answer
@@ -56,27 +60,14 @@ import Testing
                 return
             }
             await answering()
-            await withCheckedContinuation { continuation in
-                // Kept before it shows as started, so an `end` that follows resumes it.
-                let runs = release.withLock { waiters in
-                    waiters?.append(continuation)
-                    return waiters != nil
-                }
-                started.withLock { $0.append(dial.id) }
-                if !runs {
-                    continuation.resume()
-                }
+            started.withLock { $0.append(dial.id) }
+            while !Task.isCancelled, !isOver.withLock({ $0 }) {
+                try? await Task.sleep(for: .milliseconds(5))
             }
+            if Task.isCancelled { cancelled.withLock { $0.append(dial.id) } }
         }
 
-        func end() {
-            for waiter in release.withLock({ waiters in
-                defer { waiters = nil }
-                return waiters ?? []
-            }) {
-                waiter.resume()
-            }
-        }
+        func end() { isOver.withLock { $0 = true } }
     }
 
     // The keychain as the helper meets it: a key that needs the person until `allow` runs.
@@ -192,7 +183,7 @@ import Testing
     @Test func helperExitsWhenNothingIsOnOrOsmatesdIsSilent() async throws {
         let service = FakeRemoteHelperService(settings: RemoteSettings())
         let dial = RemoteDial(to: .requests(studio))
-        service.change { $0.dials = [dial] }
+        service.change { ($0.dials, $0.knownMacs) = ([dial], [studio.id]) }
         let dials = Dials()
         let helper = helper(service, listening: Listening(), dials: dials)
         async let running = helper.run()
@@ -214,7 +205,7 @@ import Testing
     @Test func aDialOsmatesdStoppedWaitingForIsCancelledAndTheHelperExits() async throws {
         let service = FakeRemoteHelperService(settings: RemoteSettings())
         let dial = RemoteDial(to: .requests(studio))
-        service.change { $0.dials = [dial] }
+        service.change { ($0.dials, $0.knownMacs) = ([dial], [studio.id]) }
         let dials = Dials(answer: false)
         let helper = helper(service, listening: Listening(), dials: dials)
         async let running = helper.run()
@@ -227,6 +218,57 @@ import Testing
         #expect(await running == .nothingOn)
         #expect(dials.cancelled.withLock { $0 } == [dial.id])
         #expect(ContinuousClock.now - started < .seconds(5))
+    }
+
+    @Test func aForgottenMacsConnectionsEndAndTheOthersGoOn() async throws {
+        let service = FakeRemoteHelperService()
+        let dials = Dials()
+        let helper = helper(service, listening: Listening(), dials: dials)
+        async let running = helper.run()
+        let kept = Self.mac("Laptop")
+        let (toStudio, toLaptop) = (RemoteDial(to: .requests(studio)), RemoteDial(to: .requests(kept)))
+        service.change { ($0.dials, $0.knownMacs) = ([toStudio, toLaptop], [studio.id, kept.id]) }
+        try await eventually(timeout: .seconds(10)) { dials.started.withLock { $0.count } == 2 }
+        service.change { $0.dials = [] }
+
+        // One just paired is known with its first dial.
+        let added = Self.mac("Mini")
+        let toMini = RemoteDial(to: .requests(added))
+        service.change { ($0.dials, $0.knownMacs) = ([toMini], [kept.id, added.id]) }
+        try await eventually(timeout: .seconds(10)) {
+            dials.started.withLock { $0.last } == toMini.id && !dials.cancelled.withLock { $0.isEmpty }
+        }
+        service.change { $0.dials = [] }
+        // It holds a dial to a Mac osmatesd forgot meanwhile.
+        service.change { $0.dials = [RemoteDial(to: .requests(studio))] }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(dials.started.withLock { $0.count } == 3)
+        #expect(dials.cancelled.withLock { $0 } == [toStudio.id])
+        dials.end()
+        service.change { ($0.dials, $0.settings) = ([], RemoteSettings()) }
+        #expect(await running == .nothingOn)
+    }
+
+    @Test func aNewKeyEndsEveryConnectionAndPairing() async throws {
+        let service = FakeRemoteHelperService()
+        let (dials, keychain) = (Dials(), Keychain())
+        let helper = helper(service, listening: Listening(), dials: dials, keychain: keychain)
+        async let running = helper.run()
+        let keys = MacDevicePublicKeys(answer: Data(), confirmation: nil)
+        let asked = [
+            RemoteDial(to: .requests(studio)), RemoteDial(to: .pair(address: "mini.local", keys, model: "Mac16,10")),
+        ]
+        service.change { ($0.dials, $0.knownMacs) = (asked, [studio.id]) }
+        try await eventually(timeout: .seconds(10)) { dials.started.withLock { $0.count } == 2 }
+        service.change { ($0.dials, $0.keyRequest) = ([], DeviceKeyRequest(number: 1, action: .renew)) }
+        try await eventually(timeout: .seconds(10)) { keychain.dialog.withLock { $0.count } == 1 }
+        #expect(dials.cancelled.withLock { $0.isEmpty }, "the person may still say no")
+        keychain.answer()
+        try await eventually(timeout: .seconds(10)) {
+            Set(dials.cancelled.withLock { $0 }) == Set(asked.map(\.id)) && devices.keysDone.count == 1
+        }
+        service.change { ($0.keyRequest, $0.settings) = (nil, RemoteSettings()) }
+        #expect(await running == .nothingOn)
     }
 
     @Test func aKeyThatNeedsThePersonWaitsForAllowWithoutHoldingTheHelper() async throws {
@@ -247,7 +289,7 @@ import Testing
         service.change { $0.keyRequest = request }
         try await eventually(timeout: .seconds(10)) { keychain.dialog.withLock { $0.count } == 1 }
         let dial = RemoteDial(to: .requests(studio))
-        service.change { $0.dials = [dial] }
+        service.change { ($0.dials, $0.knownMacs) = ([dial], [studio.id]) }
         try await eventually(timeout: .seconds(10)) { dials.started.withLock { $0 } == [dial.id] }
         // osmatesd drops a dial once it has its socket; the helper may dial it again from a state it took before.
         service.change { $0.dials = [] }
