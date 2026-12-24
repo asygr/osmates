@@ -235,8 +235,6 @@ extension IntegrationTests {
             try checkTheSession(of: name, in: environment)
             try await checkTheOutputs(of: name, scale: nil, in: environment)
             try checkThePassword(of: name, in: environment)
-            #expect(
-                try guest(name, "dpkg-query -W -f='${Status}' light-locker", in: environment) == "install ok installed")
             try await checkSound(of: name, in: environment)
             try await checkTheAgentAtTheScreen(of: name, in: environment)
             try await checkTheAccessibilityBus(of: name, in: environment)
@@ -261,7 +259,6 @@ extension IntegrationTests {
                 "\(Self.activeSession) -p Type -p Class -p Name",
                 in: environment)
             #expect(session.contains("Type=x11") && session.contains("Class=user"), "\(session)")
-            #expect(try guest(name, "getent shadow \(Self.account) | cut -d: -f2", in: environment) == "*")
             let unit = try guest(name, "journalctl -b -u osmates-desktop-setup.service --no-pager", in: environment)
             #expect(unit.contains("skipped, unmet condition check"), "\(unit)")
             #expect(
@@ -272,12 +269,9 @@ extension IntegrationTests {
             let lockers = try guest(
                 name,
                 "dpkg-query -W -f='${Package} ${Status}\\n' light-locker xfce4-screensaver xscreensaver "
-                    + "mate-screensaver 2>/dev/null | grep -c 'install ok installed' || true", in: environment)
-            #expect(lockers == "0")
-            #expect(
-                try guest(
-                    name, "pgrep -c -f '[l]ight-locker|[x]fce4-screensaver|[x]screensaver' || true", in: environment)
-                    == "0")
+                    + "mate-screensaver 2>/dev/null | sed -n 's/ install ok installed//p'", in: environment)
+            #expect(lockers == "light-locker", "\(lockers)")
+            #expect(try guest(name, "pgrep -c -x light-locker || true", in: environment) == "1")
             let xset = try desktop(name, "xset q", in: environment)
             #expect(xset.contains("timeout:  0") && xset.contains("DPMS is Disabled"), "\(xset)")
             #expect(try guest(name, "systemctl is-enabled suspend.target || true", in: environment) == "masked")
@@ -481,9 +475,9 @@ extension IntegrationTests {
 
         func checkLockAndLogOut(of name: String, in environment: IntegrationEnvironment) async throws {
             try environment.run(environment.cli, "vm", "key", name, "ctrl+alt+l")
-            try await checkStillUnlocked(name, after: "ctrl+alt+l", in: environment)
+            try await checkLockedAndUnlock(name, after: "ctrl+alt+l", in: environment)
             try await lockFromTheUserMenu(of: name, in: environment)
-            try await checkStillUnlocked(name, after: "the user menu's Lock Screen", in: environment)
+            try await checkLockedAndUnlock(name, after: "the user menu's Lock Screen", in: environment)
 
             _ = try environment.detach(name, ["xfce4-session-logout", "--logout"], options: ["--desktop"])
             #expect(
@@ -495,7 +489,7 @@ extension IntegrationTests {
             // The login screen stays until a restart (ADR-0146).
             let greeter = environment.failure(["vm", "elements", name])
             #expect(
-                greeter?.contains("Restart the machine: its desktop signs in by itself") == true,
+                greeter?.contains("Sign in at the machine's window, or restart it") == true,
                 "\(greeter ?? "it read")")
             let pending = try Self.decoder.decode(
                 DisplayResizeResult.self,
@@ -509,15 +503,25 @@ extension IntegrationTests {
             try environment.run(environment.cli, "vm", "resize", name, "1280x800")
         }
 
-        func checkStillUnlocked(_ name: String, after lock: String, in environment: IntegrationEnvironment)
+        // light-locker locks through LightDM's greeter, which asks for the name too, and goes back to the session it left.
+        func checkLockedAndUnlock(_ name: String, after lock: String, in environment: IntegrationEnvironment)
             async throws
         {
-            try await Task.sleep(for: .seconds(30))
-            let locked = try guest(
-                name, "\(Self.activeSession) -p LockedHint",
-                in: environment)
-            #expect(locked == "LockedHint=no", "\(lock): \(locked)")
-            #expect(try environment.screenText(of: name).contains("Applications"), "\(lock)")
+            let sessions = "loginctl list-sessions --no-legend | awk '$3 == \"\(Self.account)\" { print $1 }' | sort"
+            let before = try guest(name, sessions, in: environment)
+            #expect(
+                try await environment.eventually(timeout: .seconds(30)) {
+                    try environment.run(environment.cli, "vm", "info", name).contains("the login screen shows")
+                }, "\(lock) locks")
+            try await Task.sleep(for: .seconds(5))
+            try environment.run(environment.cli, "vm", "type", name, "\(Self.account)\\n", "--method", "keys")
+            try await Task.sleep(for: .seconds(2))
+            try environment.run(environment.cli, "vm", "type", name, "\(Self.password)\\n", "--method", "keys")
+            #expect(
+                try await environment.eventually(timeout: .seconds(30)) {
+                    try environment.info(of: name).agent?.session?.user == Self.account
+                }, "\(lock): the password unlocks")
+            #expect(try guest(name, sessions, in: environment) == before, "\(lock): the same session")
         }
 
         // The panel's user menu, opened by the account's name as an agent finds it.
