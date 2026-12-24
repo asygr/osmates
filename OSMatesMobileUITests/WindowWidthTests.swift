@@ -13,6 +13,8 @@ final class WindowWidthTests: XCTestCase {
         let machinesTab = app.buttons["Machines"].firstMatch
         let settingsTab = app.buttons["Settings"].firstMatch
         let search = app.searchFields.firstMatch
+        XCTAssertTrue(app.staticTexts["Windows 11"].firstMatch.waitForExistence(timeout: 20))
+        if !search.isHittable { app.swipeDown() }
         XCTAssertTrue(search.waitForExistence(timeout: 20))
         XCTAssertNotEqual(settingsTab.exists, isPad)
         search.tap()
