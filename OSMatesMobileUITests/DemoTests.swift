@@ -67,12 +67,14 @@ final class DemoTests: XCTestCase {
             "notificationsDenied", "notificationsNotInBuild", "notificationsNotTurnedOn", "notificationsMacNotTold",
             "recordings", "recordingsEmpty", "recordingsOff", "recording", "recordingPictures", "recordingLost",
             "watchNoApp", "watchNotOpened", "watchReady", "watchMacAway",
+            "files", "filesEmpty", "filesNoAgent", "filesSending", "filesTransferFailed", "filesArrived",
+            "terminal", "terminalConnecting", "terminalFailed", "terminalNewKeys", "terminalLost", "about",
         ]
         let halfHighSheets = [
             "cloneMachine": "Clone Machine", "takeSnapshot": "Take Snapshot", "growDisk": "Make Disk Larger",
         ]
-        // A row ends half under the bottom bar, and the audit takes its blurred text for one without an element.
-        let blurred: Set = ["questionLaterKind", "questionAllowedElsewhere"]
+        // A row ends half under the tab bar, and the audit takes its blurred text for one without an element.
+        let blurred: Set = ["questionsEarlier"]
         // The audit looks for text in the picture, and also finds the page behind a sheet, which VoiceOver can't reach.
         // A sheet covers that page on an iPhone, never on an iPad.
         let isPad = UIDevice.current.userInterfaceIdiom == .pad

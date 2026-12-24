@@ -22,7 +22,7 @@ final class QuestionTests: XCTestCase {
         row.tap()
         let allow = app.buttons["Allow"].firstMatch
         XCTAssertTrue(allow.waitForExistence(timeout: 20))
-        app.buttons["Allow For"].firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Allow For'")).firstMatch.tap()
         app.buttons["This Session"].firstMatch.tap()
         allow.tap()
         XCTAssertTrue(text("Allowed on this", in: app).waitForExistence(timeout: 20))

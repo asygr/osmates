@@ -481,8 +481,8 @@ Mac ([ADR-0264](adr/0264-iphone-and-ipad-app-in-this-repository.md)).
   them. It depends on Domain.
 - `OSMatesMobileDevice` has the port for the device's keys and writes the list of Macs and the `Glance` the widgets show.
   `BuildFeatures` says whether the build has iCloud and an app group.
-- `OSMatesMobileKeys` keeps the keys in the Secure Enclave and makes the TLS certificate with swift-certificates, which
-  no other module here needs. `MemoryKeys` takes the place of the keys in tests.
+- `OSMatesMobileKeys` keeps the keys in the Secure Enclave and makes the TLS certificate with swift-asn1, which no
+  other module here needs. `MemoryKeys` takes the place of the keys in tests.
 - `OSMatesMobileQuestions` checks and opens the Mac's question tokens, signs answers, carries both through CloudKit
   behind the port `QuestionRecords`, and fills notifications. The notification extension links it
   ([ADR-0274](adr/0274-questions-and-notifications-on-the-phone.md)).

@@ -16,5 +16,5 @@
   "licenseComments": "X509's time calculations are derived from musl, under MIT; the rest is Apache-2.0.",
   "copyright": "Copyright 2022 The SwiftCertificates Project; time calculations derived from musl, Copyright © 2005-2020 Rich Felker, et al.",
   "notices": ["LICENSE.txt", "NOTICE.txt", "LICENSE-musl.txt"],
-  "usage": ["linkedIntoOSMates", "linkedIntoMobileApp"]
+  "usage": ["linkedIntoOSMates"]
 }

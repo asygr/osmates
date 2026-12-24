@@ -71,6 +71,23 @@ The app, the worker, `osmatesd`, `osmates` and `osmates-remoted` run the modules
 - Run `osmates` from the bundle or through a link to it, as `~/.local/bin/osmates` and the Homebrew cask do: dyld
   resolves `@executable_path` from the link's target. A copy outside the bundle doesn't find the framework.
 
+## iPhone, iPad and Apple Watch on a device
+
+In Xcode, build these apps for a simulator. A build for a device goes through `xcodebuild` with
+`Configs/MobileDevice.xcconfig`:
+
+```sh
+xcodebuild -project OSMates.xcodeproj -scheme OSMatesMobile -destination generic/platform=iOS \
+    -derivedDataPath .build/mobile -skipPackagePluginValidation -allowProvisioningUpdates \
+    -xcconfig Configs/MobileDevice.xcconfig build
+xcrun devicectl device install app --device <name> .build/mobile/Build/Products/Debug-iphoneos/OSMates.app
+```
+
+The workspace setting `iOSPackagesShouldBuildARM64e`, which the Mac's helpers need
+([ADR-0181](../adr/0181-enhanced-security-for-mac-programs.md)), makes Xcode 27.1 build packages for watchOS as `arm64` and
+`arm64e`. The Apple Watch app is `arm64` and `arm64_32`, which Watches that stay on watchOS 26 run, so without the file
+the build stops at "Unable to resolve module dependency". No setting of the project reaches a package's targets.
+
 ## Editions
 
 OSMates comes as Free, Pro and Team, and `osmatesd` decides each Mac's edition

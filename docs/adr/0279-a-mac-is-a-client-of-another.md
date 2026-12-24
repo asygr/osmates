@@ -20,8 +20,8 @@ date: 2026-12-24
 ## Decision
 
 1. **One client.** The app, `osmates` and `osmates-remoted` link `OSMatesMobile`'s Domain, Application, Questions and
-   Client. `OSMatesMacClient` in OSMatesKit has what only a Mac needs. What needs swift-certificates moved to
-   `OSMatesMobileKeys`, which only the helper and the iPhone app link.
+   Client. `OSMatesMacClient` in OSMatesKit has what only a Mac needs. The keys and the certificate, which
+   swift-asn1 writes, moved to `OSMatesMobileKeys`, which only the helper and the iPhone app link.
 2. **The helper connects, the app decides.** `osmatesd` keeps the list of known Macs and hands each caller one end of a
    socket. The helper holds the other end, sends the app's requests over TLS with the Mac's key, and gives the answers
    back unread. It sends only paths below `/v1/`, never the fields of a connection, and never `OSMates-Agent`.

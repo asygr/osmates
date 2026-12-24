@@ -167,6 +167,7 @@ private struct AskerRows: View {
                 }
             }
             .multilineTextAlignment(.trailing)
+            .accessibilityElement(children: .combine)
         }
         if let name = question.asker.reportedName {
             LabeledContent("Calls Itself") { Text(verbatim: name) }

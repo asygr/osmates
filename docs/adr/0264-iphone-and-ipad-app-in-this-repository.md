@@ -58,8 +58,8 @@ date: 2026-12-23
 - One change of the contract, the Mac and the app is one pull request, and CI builds all of it.
 - The Mac's Dependabot updates don't reach the package's manifest. `ComponentManifestTests` fails until its versions
   are the project's.
-- The app links swift-certificates for one self-signed certificate, and with it Swift Crypto's BoringSSL. The App
-  Store's questions about encryption have to count that.
+- The app writes its self-signed certificate with swift-asn1, so that it links no cryptography but the system's
+  ([ADR-0281](0281-app-store-release-of-the-mobile-app.md)).
 - A device whose keys are gone has to remove its Macs and add them again. A backup restored on another device has no
   Macs.
 - The simulator has no camera and no Local Network question, so a real iPhone has to check the scanner and that state.

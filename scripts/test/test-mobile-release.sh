@@ -30,7 +30,7 @@ step() {
         BUILD=7
         xcodebuild() { printf '%s\n' "$@" >>"$WORK/xcodebuild"; }
         xcrun() { printf '%s\n' "$@" >>"$WORK/xcrun"; }
-        architectures_of() { echo arm64; }
+        architectures_of() { if [[ "$1" == */Watch/* ]]; then echo "${WATCH_SLICES:-arm64_32 arm64}"; else echo arm64; fi; }
         entitlements_of() { cat "$WORK/signed/$(basename "$1").json" 2>/dev/null; }
         "$@"
     )
@@ -55,16 +55,20 @@ refuses() {
 bundle() {
     mkdir -p "$1"
     cp "$ROOT/OSMatesMobile/PrivacyInfo.xcprivacy" "$1/"
-    jq -n --arg id "$2" --arg program "$3" --arg container "${4:-}" '{CFBundleIdentifier: $id,
-        CFBundleExecutable: $program, CFBundleShortVersionString: "1.2.3", CFBundleVersion: "7"}
+    touch "$1/$3"
+    jq -n --arg group "$GROUP" --arg id "$2" --arg program "$3" --arg container "${4:-}" '{CFBundleIdentifier: $id,
+        CFBundleExecutable: $program, CFBundleShortVersionString: "1.2.3", CFBundleVersion: "7",
+        OSMatesAppGroup: $group}
         + if $container == "" then {} else {OSMatesCloudContainer: $container} end' |
         plutil -convert xml1 -o "$1/Info.plist" -
 }
 APP="$WORK/OSMates.app"
 CONTAINER=iCloud.com.osmates.OSMates
+GROUP=group.com.osmates.OSMates
 bundle "$APP" com.osmates.OSMates.Mobile OSMates "$CONTAINER"
 plutil -insert ITSAppUsesNonExemptEncryption -bool NO "$APP/Info.plist"
 bundle "$APP/PlugIns/Notifications.appex" com.osmates.OSMates.Mobile.Notifications Notifications "$CONTAINER"
+bundle "$APP/PlugIns/Widgets.appex" com.osmates.OSMates.Mobile.Widgets Widgets
 bundle "$APP/Watch/Watch.app" com.osmates.OSMates.Mobile.Watch Watch
 bundle "$APP/Watch/Watch.app/PlugIns/Complications.appex" com.osmates.OSMates.Mobile.Watch.Complications Complications
 
@@ -83,27 +87,37 @@ broken() {
 broken "OSMATES_MOBILE_ICLOUD did not reach the build" Info.plist -replace OSMatesCloudContainer -string ""
 broken "no ITSAppUsesNonExemptEncryption" Info.plist -remove ITSAppUsesNonExemptEncryption
 broken "CFBundleVersion is '1.2.3', not '7'" PlugIns/Notifications.appex/Info.plist -replace CFBundleVersion -string 1.2.3
+broken "OSMatesAppGroup is ''" PlugIns/Widgets.appex/Info.plist -replace OSMatesAppGroup -string ""
 broken "CFBundleShortVersionString is '1.2.2'" Watch/Watch.app/Info.plist -replace CFBundleShortVersionString \
     -string 1.2.2
 rm "$APP/Watch/Watch.app/PlugIns/Complications.appex/PrivacyInfo.xcprivacy"
 refuses "Complications.appex has no PrivacyInfo.xcprivacy" check_mobile_bundles "$APP"
 cp "$ROOT/OSMatesMobile/PrivacyInfo.xcprivacy" "$APP/Watch/Watch.app/PlugIns/Complications.appex/"
 
+WATCH_SLICES=arm64 refuses "Watch.app holds arm64, not arm64 arm64_32" check_mobile_bundles "$APP"
+
+echo _CCryptoBoringSSL_AES_encrypt >"$APP/OSMates"
+refuses "OSMates.app links BoringSSL" check_mobile_bundles "$APP"
+: >"$APP/OSMates"
+
 # signed <program> <bundle ID> [<more entitlements>]
 signed() {
     local more="${3:-}"
     [[ -n "$more" ]] || more='{}'
     mkdir -p "$WORK/signed"
-    jq -n --arg id "D7HJ5TFYCU.$2" --argjson more "$more" '{"application-identifier": $id} + $more' \
+    jq -n --arg id "D7HJ5TFYCU.$2" --arg group "$GROUP" --argjson more "$more" '{"application-identifier": $id,
+        "com.apple.security.application-groups": [$group]} + $more' \
         >"$WORK/signed/$1.json"
 }
 cloud="$(jq -cn --arg container "$CONTAINER" '{"com.apple.developer.icloud-container-environment": "Production",
     "com.apple.developer.icloud-container-identifiers": [$container],
     "com.apple.developer.icloud-services": ["CloudKit"]}')"
-whole="$(jq -c '. + {"aps-environment": "production", "get-task-allow": false}' <<<"$cloud")"
+whole="$(jq -c '. + {"aps-environment": "production", "get-task-allow": false,
+    "com.apple.developer.usernotifications.time-sensitive": true}' <<<"$cloud")"
 refuses "OSMates.app is not signed with entitlements" check_mobile_signatures "$APP"
 signed OSMates com.osmates.OSMates.Mobile "$whole"
 signed Notifications com.osmates.OSMates.Mobile.Notifications "$cloud"
+signed Widgets com.osmates.OSMates.Mobile.Widgets
 signed Watch com.osmates.OSMates.Mobile.Watch
 signed Complications com.osmates.OSMates.Mobile.Watch.Complications
 takes check_mobile_signatures "$APP"
@@ -118,21 +132,52 @@ signed Notifications com.osmates.OSMates.Mobile.Notifications
 refuses "Notifications.appex is signed with the wrong com.apple.developer.icloud" check_mobile_signatures "$APP"
 signed Notifications com.osmates.OSMates.Mobile "$cloud"
 refuses "Notifications.appex is signed with the wrong application-identifier" check_mobile_signatures "$APP"
+signed Notifications com.osmates.OSMates.Mobile.Notifications "$cloud"
+signed Complications com.osmates.OSMates.Mobile.Watch.Complications '{"com.apple.security.application-groups": []}'
+refuses "Complications.appex is signed with the wrong com.apple.security.application-groups" \
+    check_mobile_signatures "$APP"
 
 # The export names a profile for each program in the archive, and nothing else changes in the options.
 takes mobile_export_options "$WORK/ExportOptions.plist" "$APP"
 [[ "$(plutil -extract provisioningProfiles json -o - "$WORK/ExportOptions.plist" | jq -cS .)" == "$(jq -cnS \
     '["com.osmates.OSMates.Mobile", "com.osmates.OSMates.Mobile.Notifications", "com.osmates.OSMates.Mobile.Watch",
-    "com.osmates.OSMates.Mobile.Watch.Complications"] | map({(.): "OSMates App Store \(.)"}) | add')" ]] ||
+    "com.osmates.OSMates.Mobile.Watch.Complications", "com.osmates.OSMates.Mobile.Widgets"] | map({(.): "OSMates App Store \(.)"}) | add')" ]] ||
     fail "the export's profiles are $(plutil -p "$WORK/ExportOptions.plist")"
 plutil -remove provisioningProfiles "$WORK/ExportOptions.plist"
 [[ "$(plutil -convert json -o - "$WORK/ExportOptions.plist" | jq -cS .)" == \
     "$(plutil -convert json -o - "$ROOT/Configs/MobileExportOptions.plist" | jq -cS .)" ]] ||
     fail "the export's options are not Configs/MobileExportOptions.plist's"
 
+# Every program of the app takes its profile and its entitlements from the archive's settings alone, and the workflow
+# installs a profile for each.
+programs="$(plutil -convert json -o - "$ROOT/OSMates.xcodeproj/project.pbxproj" | jq -r '.objects[] | .buildSettings?
+    | select(.PRODUCT_BUNDLE_IDENTIFIER? // "" | test("^com\\.osmates\\.OSMates\\.Mobile(\\.|$)"))
+    | [.PRODUCT_BUNDLE_IDENTIFIER, .PROVISIONING_PROFILE_SPECIFIER, .CODE_SIGN_ENTITLEMENTS, .OSMATES_ENTITLEMENTS_YES]
+    | map(. // "-") | join(" ")' | sort | uniq -c)"
+while read -r configurations id profile entitlements file; do
+    [[ "$configurations $profile" == '2 $(OSMATES_MOBILE_PROFILE)' ]] ||
+        fail "$id doesn't take its profile from OSMATES_MOBILE_PROFILE in both configurations"
+    [[ "$entitlements" == '$(OSMATES_ENTITLEMENTS_$(OSMATES_MOBILE_ICLOUD))' ]] ||
+        fail "$id is signed with $entitlements, which a build without a profile can't have"
+    [[ "$(plutil -extract 'com\.apple\.security\.application-groups' json -o - "$ROOT/$file")" == \
+        '["$(OSMATES_APP_GROUP)"]' ]] || fail "$file doesn't have the app group"
+done <<<"$programs"
+secret() {
+    local name="${1#com.osmates.OSMates.Mobile}"
+    [[ -n "$name" ]] || name=.App
+    tr '[:lower:].' '[:upper:]_' <<<"MOBILE_PROFILE$name"
+}
+wanted="$(awk '{ print $2 }' <<<"$programs" | while read -r id; do secret "$id"; done | sort)"
+for step in "Check the environment's secrets" "Install the provisioning profiles"; do
+    names="$(awk -v step="- name: $step" 'index($0, step) { inside = 1; next } /- (name|uses):/ { inside = 0 } inside' \
+        "$ROOT/.github/workflows/mobile-release.yml" | sed -n 's/^ *\(MOBILE_PROFILE_[A-Z_]*\): .*/\1/p' | sort)"
+    [[ "$names" == "$wanted" ]] || fail "\"$step\" has the profiles $(tr '\n' ' ' <<<"$names")"
+done
+
 # The archive turns iCloud on, and only a signed one names certificates and profiles. No other build has the container.
 takes mobile_archive
 for argument in OSMATES_MOBILE_ICLOUD=YES CURRENT_PROJECT_VERSION=7 -onlyUsePackageVersionsFromResolvedFile \
+    "$ROOT/Configs/MobileDevice.xcconfig" \
     'CODE_SIGN_IDENTITY=Apple Distribution' 'OSMATES_MOBILE_PROFILE=OSMates App Store $(PRODUCT_BUNDLE_IDENTIFIER)'; do
     grep -qxF -- "$argument" "$WORK/xcodebuild" || fail "the archive's xcodebuild has no $argument"
 done

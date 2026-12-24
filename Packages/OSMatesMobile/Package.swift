@@ -29,7 +29,6 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-openapi-runtime", exact: "1.13.4"),
         .package(url: "https://github.com/apple/swift-openapi-urlsession", exact: "1.4.0"),
         .package(url: "https://github.com/apple/swift-http-types", exact: "1.9.0"),
-        .package(url: "https://github.com/apple/swift-certificates.git", exact: "1.23.0"),
         .package(url: "https://github.com/apple/swift-nio.git", exact: "2.106.1"),
         .package(url: "https://github.com/apple/swift-nio-ssh.git", exact: "0.15.5"),
         .package(url: "https://github.com/apple/swift-asn1.git", exact: "1.8.0"),
@@ -40,12 +39,11 @@ let package = Package(
         .target(
             name: "OSMatesMobileDevice",
             dependencies: ["OSMatesMobileApplication", "OSMatesMobileDomain", remoteProtocol]),
-        // Makes keys and their certificates. Apart, so that the Mac's app links no swift-certificates (ADR-0151).
+        // Makes keys and their certificates. Apart, so that the Mac's app links no swift-asn1 (ADR-0151).
         .target(
             name: "OSMatesMobileKeys",
             dependencies: [
                 "OSMatesMobileApplication", "OSMatesMobileDevice", "OSMatesMobileDomain", remoteProtocol,
-                .product(name: "X509", package: "swift-certificates"),
                 .product(name: "SwiftASN1", package: "swift-asn1"),
             ]),
         // Also all the notification extension links, with what is under it.
