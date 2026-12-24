@@ -150,7 +150,7 @@ import Testing
         try await add(supervisor)
         _ = try await supervisor.grantCredential(CredentialGrantRequest(credential: "gh", machine: "dev"))
         try await supervisor.report(.stopped, detail: nil, for: dev.id)
-        try await eventually(timeout: .seconds(3)) { proxy.stops == [dev.id] }
+        try await eventually { proxy.stops == [dev.id] }
     }
 
     @Test func aTimedGrantThatEndedIsRecordedWithAnEvent() async throws {
@@ -158,7 +158,7 @@ import Testing
         try await running(supervisor)
         try await add(supervisor)
         _ = try await supervisor.grantCredential(CredentialGrantRequest(credential: "gh", machine: "dev"))
-        try await eventually(timeout: .seconds(3)) {
+        try await eventually {
             try await library.machine(named: "dev").grants.first?.ended != nil
         }
         #expect(try await library.machine(named: "dev").grants.first?.ended?.reason == .expired)
@@ -177,7 +177,7 @@ import Testing
             CredentialExchange(
                 machine: dev.id, host: Self.api.host, method: "GET", path: "/user", status: 403,
                 outcome: .refused(.grantEnded)))
-        try await eventually(timeout: .seconds(3)) { !control.notedEgress.withLock { $0.isEmpty } }
+        try await eventually { !control.notedEgress.withLock { $0.isEmpty } }
         let record = try #require(control.notedEgress.withLock { $0.first?.first })
         #expect(record.type == .credential)
         #expect(record.decision == .refused)

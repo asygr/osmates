@@ -248,7 +248,7 @@ struct SegmentSizeTests {
         let syn = Self.syn()
         rig.send(syn)
         rig.clock.advance(seconds: Double(EgressFilter.routeWait) / 1e9)
-        try await eventually(timeout: .seconds(2)) { !rig.link.frames.isEmpty }
+        try await eventually { !rig.link.frames.isEmpty }
         #expect(rig.link.frames == [syn])
         Self.answer(rig, .mtu(1492))
         #expect(rig.link.frames == [syn], "the late answer finds nothing waiting")

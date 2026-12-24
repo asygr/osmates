@@ -100,7 +100,7 @@ extension VirtualMachineRunnerTests {
         _ coordinator: FakeWorkerCoordinator, sourceLocation: SourceLocation = #_sourceLocation,
         _ condition: @escaping (FakeWorkerCoordinator.Report) -> Bool
     ) async throws {
-        try await eventually(timeout: .seconds(5), sourceLocation: sourceLocation) {
+        try await eventually(sourceLocation: sourceLocation) {
             coordinator.reports.contains(where: condition)
         }
     }

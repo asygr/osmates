@@ -243,7 +243,7 @@ import Testing
         let account = AccountModel(source: FakeEditionSource(.pro(updateWindows: Self.year)), updater: updater)
 
         updater.checkForUpdates()
-        try await eventually(timeout: .seconds(5)) { sparkle.events.contains(.checked) }
+        try await eventually { sparkle.events.contains(.checked) }
         #expect(sparkle.events == [.started, .checked])
         #expect(updater.coverage == .within(Self.year))
         withExtendedLifetime(account) {}
@@ -259,7 +259,7 @@ import Testing
 
         updater.checkForUpdates()
         #expect(!sparkle.events.contains(.checked) && source.reads == 0, "Sparkle checks after the read")
-        try await eventually(timeout: .seconds(5)) { sparkle.events.contains(.checked) }
+        try await eventually { sparkle.events.contains(.checked) }
         #expect(source.reads == 1 && updater.coverage == .within(Self.year))
         #expect(updater.mayCheck(inBackground: false))
         let offer = updater.offer(
@@ -278,14 +278,14 @@ import Testing
         let account = AccountModel(source: source, updater: updater)
 
         updater.checkForUpdates()
-        try await eventually(timeout: .seconds(5)) { sparkle.events.contains(.checked) }
+        try await eventually { sparkle.events.contains(.checked) }
         #expect(source.reads == 1 && updater.coverage == .unread)
         #expect(!updater.mayCheck(inBackground: false), "Sparkle shows the person why")
         #expect(source.reads == 1, "the check read just before")
 
         source.set(.free(.account, lapse: .unconfirmed(since: Self.end)))
         updater.checkForUpdates()
-        try await eventually(timeout: .seconds(5)) { sparkle.events.count { $0 == .checked } == 2 }
+        try await eventually { sparkle.events.count { $0 == .checked } == 2 }
         #expect(source.reads == 2 && !updater.mayCheck(inBackground: false), "nor can a lapse that hides its year")
         withExtendedLifetime(account) {}
     }

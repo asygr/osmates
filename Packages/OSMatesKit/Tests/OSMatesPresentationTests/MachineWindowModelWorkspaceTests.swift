@@ -56,7 +56,7 @@ import Testing
     @Test func aSandboxWithAWorkspaceShutsDownThroughOsmatesd() async throws {
         let (model, machine, _, run) = try await window(sandbox: true)
         try await model.shutDown()
-        try await eventually(timeout: .seconds(3)) { control.shutDownRequestCount == 1 }
+        try await eventually { control.shutDownRequestCount == 1 }
         #expect(control.stopCount == 0, "osmatesd asks the guest, its diff taken first")
         #expect(machine.stopRequests == 0, "the window pressed no power button of its own")
         machine.finish(with: .stopped)
@@ -71,7 +71,7 @@ import Testing
         machine.finish(with: .stopped)
         await run.value
         try await supervisor.report(.stopped, detail: nil, for: id)
-        try await eventually(timeout: .seconds(3)) { await store.configurations[id]?.workspace?.outstanding != nil }
+        try await eventually { await store.configurations[id]?.workspace?.outstanding != nil }
         #expect(await store.configurations[id]?.workspace?.outstanding == .workspace(.turnedOff))
     }
 

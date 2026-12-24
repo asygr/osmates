@@ -89,7 +89,7 @@ import Testing
         let source = HostPowerSource()
         let calls = Calls()
         source.onChange { calls.count.withLock { $0 += 1 } }
-        try await eventually(timeout: .seconds(2), every: .milliseconds(10)) { calls.count.withLock({ $0 }) != 0 }
+        try await eventually(every: .milliseconds(10)) { calls.count.withLock({ $0 }) != 0 }
         #expect(calls.count.withLock { $0 } >= 1)
 
         source.onChange {

@@ -159,7 +159,7 @@ struct EgressFilterTests {
         held.withUnsafeBytes { pointer.copyMemory(from: $0) }
         defer { pointer.deallocate() }
         rig.port.write([UnsafeRawBufferPointer(pointer)])
-        try await eventually(timeout: .seconds(2)) { !rig.link.frames.isEmpty }
+        try await eventually { !rig.link.frames.isEmpty }
         #expect(rig.resolver.queries == ["api.example.com 1"])
         #expect(rig.link.frames.count == 1)
     }
@@ -317,7 +317,7 @@ struct EgressFilterTests {
         let called = Locked(false)
         rig.port.onReadable { called.set(true) }
         rig.send(Self.tcpFrame(to: Self.remote4, port: 443))
-        try await eventually(timeout: .seconds(2)) { called.value }
+        try await eventually { called.value }
         #expect(called.value)
     }
 
@@ -472,7 +472,7 @@ struct EgressFilterTests {
         rig.send(Self.tcpFrame(to: Self.remote4, port: 443))
         let hello = TestFrames.clientHello(serverName: "evil.example.com")
         rig.send(Self.tcpFrame(to: Self.remote4, port: 443, flags: [.ack, .psh], sequence: 1001, payload: hello))
-        try await eventually(timeout: .seconds(2)) { !rig.link.frames.isEmpty }
+        try await eventually { !rig.link.frames.isEmpty }
         #expect(rig.send(Self.tcpFrame(to: TestFrames.address("127.0.0.1"), port: 443, sequence: 5000)).isEmpty)
     }
 

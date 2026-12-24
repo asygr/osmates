@@ -339,7 +339,7 @@ import Testing
 
         // The window of a machine started here comes forward once it runs, shown for the person (ADR-0074).
         let request = LibraryModel.WindowRequest(machine: desk.id, worker: 7)
-        try await eventually(timeout: .seconds(3)) { activation.broughtForward == [request] }
+        try await eventually { activation.broughtForward == [request] }
         #expect(control.windowShows == 1)
 
         await model.performPrimaryAction(on: try #require(item(model, "desk")))
@@ -389,7 +389,7 @@ import Testing
         service.holdWindowShows()
 
         let show = Task { await model.showWindow(of: try #require(item(model, "desk"))) }
-        try await eventually(timeout: .seconds(3)) { service.heldWindowShows == 1 }
+        try await eventually { service.heldWindowShows == 1 }
         #expect(activation.broughtForward.isEmpty)
         service.releaseWindowShows()
         try await show.value
@@ -432,7 +432,7 @@ import Testing
         _ = try await supervisor.checkIn(desk.id, worker: 7, control: control)
         try await supervisor.report(.running, detail: nil, for: desk.id)
 
-        try await eventually(timeout: .seconds(3)) {
+        try await eventually {
             activation.broughtForward == [LibraryModel.WindowRequest(machine: desk.id, worker: 7)]
         }
         #expect(service.calls("showWindow") == 1 && control.windowShows == 0)
@@ -876,7 +876,7 @@ import Testing
         try await observing { item(model, "desk")?.state == .paused(Self.fullVolume) }
         let calls = service.calls("thumbnail")
         model.isActive = true
-        try await eventually(timeout: .seconds(3)) { service.calls("thumbnail") == calls + 1 }
+        try await eventually { service.calls("thumbnail") == calls + 1 }
         try await Task.sleep(for: .milliseconds(150))
 
         #expect(service.calls("thumbnail") == calls + 1, "one since it paused")
@@ -1019,7 +1019,7 @@ import Testing
         try await observing { item(model, "win")?.installationPause == Self.fullVolume }
         let calls = service.calls("thumbnail")
         model.isActive = true
-        try await eventually(timeout: .seconds(3)) { service.calls("thumbnail") == calls + 1 }
+        try await eventually { service.calls("thumbnail") == calls + 1 }
         try await Task.sleep(for: .milliseconds(150))
 
         #expect(service.calls("thumbnail") == calls + 1, "one since it paused")
@@ -1059,7 +1059,7 @@ import Testing
         #expect(await model.waitUntilLoaded(within: .seconds(5)))
         #expect(item(model, "dev") != nil)
         _ = await model.perform(.start(machine: "dev", withoutNetwork: false, queue: false))
-        try await eventually(timeout: .seconds(3)) { launcher.launched.count == 1 }
+        try await eventually { launcher.launched.count == 1 }
     }
 }
 

@@ -223,7 +223,7 @@ final class Reports: Sendable {
         let device = device(handler)
         let channel = try await open(device)
         device.receive(Reports.initialization(channel, 0x10, [0x0B]))
-        try await eventually(timeout: .seconds(4), every: .milliseconds(2)) { handler.isWaiting }
+        try await eventually(every: .milliseconds(2)) { handler.isWaiting }
         let status = Reports.message(try await reports.wait(for: 1))
         #expect(status.command == 0x3B && status.payload == [2])
         try await waitForSleepers(1)
@@ -244,7 +244,7 @@ final class Reports: Sendable {
         let device = device(handler)
         let channel = try await open(device)
         device.receive(Reports.initialization(channel, 0x10, [0x0B]))
-        try await eventually(timeout: .seconds(4), every: .milliseconds(2)) { handler.isWaiting }
+        try await eventually(every: .milliseconds(2)) { handler.isWaiting }
         _ = try await reports.wait(for: 1)
         device.receive(Reports.initialization(channel, 0x11, []))
         let reply = try await reports.wait(for: 2).filter { $0[4] == 0x90 }
@@ -257,11 +257,11 @@ final class Reports: Sendable {
         let device = device(handler)
         let channel = try await open(device)
         device.receive(Reports.initialization(channel, 0x10, [0x0B]))
-        try await eventually(timeout: .seconds(4), every: .milliseconds(2)) { handler.isWaiting }
+        try await eventually(every: .milliseconds(2)) { handler.isWaiting }
         _ = try await reports.wait(for: 1)
         device.receive(Reports.initialization(channel, 0x06, Self.nonce))
         #expect(Reports.message(try await reports.wait(for: 1)).command == 0x06)
-        try await eventually(timeout: .seconds(4), every: .milliseconds(2)) { !device.isRunning }
+        try await eventually(every: .milliseconds(2)) { !device.isRunning }
         device.receive(Reports.initialization(channel, 0x01, [5]))
         let reply = Reports.message(try await reports.wait(for: 1))
         #expect(reply.command == 0x01 && reply.payload == [5])
@@ -283,6 +283,6 @@ final class Reports: Sendable {
 
     func waitForSleepers(_ count: Int) async throws {
         let clock = clock
-        try await eventually(timeout: .seconds(4), every: .milliseconds(2)) { clock.sleepers >= count }
+        try await eventually(every: .milliseconds(2)) { clock.sleepers >= count }
     }
 }

@@ -584,7 +584,7 @@ extension DisplayStreamTests {
     func started(_ stream: DisplayStream) async throws -> ScriptedFrames.Stream {
         scripted.start = .draws(1)
         _ = await stream.state()
-        try await eventually(timeout: .seconds(5)) { !scripted.streams.isEmpty }
+        try await eventually { !scripted.streams.isEmpty }
         return try #require(scripted.streams.last)
     }
 
@@ -690,7 +690,7 @@ extension DisplayStreamTests {
         stream.reconfigurationEnded(width: 3, height: 2)
         stream.reconfigurationEnded(width: 4, height: 2)
         source.completeUpdates(inPlace: false)
-        try await eventually(timeout: .seconds(5)) { source.stops == 1 }
+        try await eventually { source.stops == 1 }
 
         scripted.start = .drawsAfter(.milliseconds(100), 2)
         _ = await stream.state()
@@ -699,7 +699,7 @@ extension DisplayStreamTests {
         #expect(stream.frames.latest == nil, "a sample of the stopped stream")
         clock.advance(by: .milliseconds(100))
 
-        try await eventually(timeout: .seconds(5)) {
+        try await eventually {
             settle(stream.frames)
             ScriptedFrames.draw(4, into: stream.frames, from: .stream, width: 4)
             return stream.frames.latest?.image.width == 4
@@ -800,7 +800,7 @@ extension DisplayStreamTests {
         stream.reconfigurationEnded(width: 3, height: 2)
         clock.advance(by: .milliseconds(200))
 
-        try await eventually(timeout: .seconds(5)) { scripted.streams.first?.updates == 1 }
+        try await eventually { scripted.streams.first?.updates == 1 }
         #expect(stream.frames.latest == nil, "its first sample was of the size before")
     }
 
@@ -811,9 +811,9 @@ extension DisplayStreamTests {
 
         source.completeUpdates(inPlace: false)
 
-        try await eventually(timeout: .seconds(5)) { source.stops == 1 }
+        try await eventually { source.stops == 1 }
         _ = await stream.state()
-        try await eventually(timeout: .seconds(5)) { scripted.streams.count == 2 }
+        try await eventually { scripted.streams.count == 2 }
     }
 
     @Test func aReconfigurationRefusesFramesUntilItEnds() async throws {

@@ -59,7 +59,7 @@ extension LibraryModelTests {
         let suspension = Suspension(
             savedAt: .now, hostBuild: nil, bytes: 2 << 30, flushed: true, networkPath: .direct, discController: true)
         let suspend = Task { await model.suspend(try #require(item(model, "desk"))) }
-        try await eventually(timeout: .seconds(3)) { control.suspendCount == 1 }
+        try await eventually { control.suspendCount == 1 }
         await store.suspend(desk.id, suspension)
         try await supervisor.report(WorkerReport(.suspended, worker: 7, suspension: suspension), for: desk.id)
         launcher.exit(7)
@@ -171,7 +171,7 @@ extension LibraryModelTests {
         try await observing { item(model, "win")?.microphone == .live }
         #expect(menu(model).running.first?.usesMicrophone == true)
         try await supervisor.record(.microphone(.heldForAgent), for: win.id)
-        try await eventually(timeout: .seconds(3)) { item(model, "win")?.microphone == .heldForAgent }
+        try await eventually { item(model, "win")?.microphone == .heldForAgent }
         #expect(menu(model).running.first?.usesMicrophone == false)
 
         try await supervisor.report(.stopped, detail: nil, for: win.id)
@@ -249,7 +249,7 @@ extension LibraryModelTests {
         service.holdWindowShows()
 
         let show = Task { await model.showWindow(of: try #require(item(model, "desk"))) }
-        try await eventually(timeout: .seconds(3)) { service.heldWindowShows == 1 }
+        try await eventually { service.heldWindowShows == 1 }
         activation.isActive = false
         service.releaseWindowShows()
         try await show.value
@@ -379,14 +379,14 @@ extension LibraryModelTests {
         _ = try await lease(on: desk)
         let model = makeModel()
         let running = try await run(model)
-        try await eventually(timeout: .seconds(3)) {
+        try await eventually {
             menu(model).running.first?.actions.contains(.endAgentSession) == true
         }
 
         #expect(await MenuBarContent.perform(.endAgentSession, on: try #require(item(model, "desk")), in: model) == nil)
 
         #expect(try await supervisor.info(of: "desk").control == nil)
-        try await eventually(timeout: .seconds(3)) {
+        try await eventually {
             menu(model).running.first?.actions.contains(.endAgentSession) == false
         }
         running.cancel()

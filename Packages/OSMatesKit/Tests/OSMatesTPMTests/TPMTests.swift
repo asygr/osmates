@@ -171,7 +171,7 @@ import Testing
         #expect(chmod(directory.path, 0o555) == 0)
 
         let response = Task { await Self.execute(Self.shutdown, on: tpm) }
-        try await eventually(timeout: .seconds(5)) { reports.withLock { !$0.isEmpty } }
+        try await eventually { reports.withLock { !$0.isEmpty } }
         try await Task.sleep(for: .milliseconds(200))
         let failure = try #require(reports.withLock { $0.first } ?? nil)
         #expect(failure.path == permanent.path)
@@ -196,7 +196,7 @@ import Testing
         #expect(chmod(directory.path, 0o555) == 0)
 
         let response = Task { await Self.execute(Self.shutdown, on: tpm) }
-        try await eventually(timeout: .seconds(5)) { reports.withLock { $0 } == 1 }
+        try await eventually { reports.withLock { $0 } == 1 }
         tpm.stop()
         #expect(await response.value != Self.succeeded)
         #expect(try Data(contentsOf: permanent) == saved, "the last state saved stays")

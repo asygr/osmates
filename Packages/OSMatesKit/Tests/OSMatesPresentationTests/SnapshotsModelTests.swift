@@ -343,7 +343,7 @@ import Testing
         await store.holdStaging()
 
         let taking = Task { await model.takeSnapshot(named: "first", includingMemory: false) }
-        try await eventually(timeout: .seconds(3)) { await store.heldStagingCount == 1 }
+        try await eventually { await store.heldStagingCount == 1 }
         #expect(model.pending != nil && !model.canTakeSnapshot && !model.canRevert)
         await store.releaseStaging()
         await taking.value
@@ -456,7 +456,7 @@ import Testing
         await store.holdScreens()
 
         let copying = Task { await model.quickLookCopy(of: snapshot.id) }
-        try await eventually(timeout: .seconds(3)) { await store.heldScreenCount == 1 }
+        try await eventually { await store.heldScreenCount == 1 }
         model.closeQuickLook()
         await store.releaseScreens()
 
@@ -474,7 +474,7 @@ import Testing
         files.holdWrites()
 
         let copying = Task { await model.quickLookCopy(of: snapshot.id) }
-        try await eventually(timeout: .seconds(3)) { files.heldWrites == 1 }
+        try await eventually { files.heldWrites == 1 }
         model.closeQuickLook()
         files.releaseWrites()
 
@@ -492,10 +492,10 @@ import Testing
         let model = try await model(machine)
         files.holdWrites()
         let first = Task { await model.quickLookCopy(of: snapshot.id) }
-        try await eventually(timeout: .seconds(3)) { files.heldWrites == 1 }
+        try await eventually { files.heldWrites == 1 }
 
         let second = Task { await model.quickLookCopy(of: snapshot.id) }
-        try await eventually(timeout: .seconds(3)) { files.heldWrites == 2 }
+        try await eventually { files.heldWrites == 2 }
         files.releaseWrites()
 
         #expect(await first.value == nil)

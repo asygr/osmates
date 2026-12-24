@@ -123,7 +123,7 @@ import Testing
         model.draft = "  Install nginx  "
         #expect(model.canSend)
         let turn = Task { await model.send() }
-        try await eventually(timeout: .seconds(5)) { connection.isInTurn }
+        try await eventually { connection.isInTurn }
         #expect(model.isWorking && !model.canSend)
         #expect(connection.prompts.first?.prompt.text == "Install nginx")
         #expect(connection.prompts.first?.prompt.links == [Self.ubuntu.link])
@@ -152,7 +152,7 @@ import Testing
         #expect(!model.isWorking)
         model.draft = "Then start it"
         let second = Task { await model.send() }
-        try await eventually(timeout: .seconds(5)) { connection.prompts.count == 2 }
+        try await eventually { connection.prompts.count == 2 }
         #expect(connection.prompts[1].prompt.links.isEmpty)
         connection.endTurn(.maxTokens)
         await second.value
@@ -175,7 +175,7 @@ import Testing
         connection.emit(.permission(first))
         connection.emit(.permission(second))
         connection.emit(.permission(stray))
-        try await eventually(timeout: .seconds(5)) { model.permissions.count == 2 && connection.answers.count == 1 }
+        try await eventually { model.permissions.count == 2 && connection.answers.count == 1 }
         #expect(connection.answers.first.map { [$0.0] } == [3])
         #expect(model.permission == first)
         await model.answer(first, with: options[0])
@@ -226,7 +226,7 @@ import Testing
         let session = LocalAgentSessionID("sess-1")
         model.draft = "Delete the logs"
         let turn = Task { await model.send() }
-        try await eventually(timeout: .seconds(5)) { connection.isInTurn }
+        try await eventually { connection.isInTurn }
         connection.emit(.update(session, .toolCall(LocalAgentToolCall(id: "c1", title: "rm", status: .inProgress))))
         connection.emit(
             .permission(
@@ -253,7 +253,7 @@ import Testing
         let (model, connection) = try await started(agents)
         model.draft = "Go"
         let turn = Task { await model.send() }
-        try await eventually(timeout: .seconds(5)) { connection.isInTurn }
+        try await eventually { connection.isInTurn }
         let exit = LocalAgentExit(status: 1, errors: "panic\n")
         connection.exit(exit)
         await turn.value

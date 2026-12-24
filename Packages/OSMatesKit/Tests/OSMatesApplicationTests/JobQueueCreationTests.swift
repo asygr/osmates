@@ -45,7 +45,7 @@ import Testing
         await images.holdRequests()
         let job = try await jobs.startJob(.createMachine(linux))
 
-        try await eventually(timeout: .seconds(3)) {
+        try await eventually {
             try await progress(of: job)?.step == .downloading(received: 0, total: 100)
         }
         #expect(try await progress(of: job)?.fraction == 0)
@@ -68,7 +68,7 @@ import Testing
     @Test func cancellingACreateJobCancelsTheDownload() async throws {
         await images.holdRequests()
         let job = try await jobs.startJob(.createMachine(linux))
-        try await eventually(timeout: .seconds(3)) { try await !supervisor.creations().isEmpty }
+        try await eventually { try await !supervisor.creations().isEmpty }
 
         try await jobs.cancelJob(job.id)
 
@@ -98,7 +98,7 @@ import Testing
         let id = try await launchedWorker()
         _ = try await supervisor.checkIn(id, worker: 9, control: control)
 
-        try await eventually(timeout: .seconds(3)) { try await progress(of: job)?.step == .installingWindows }
+        try await eventually { try await progress(of: job)?.step == .installingWindows }
         #expect(try await progress(of: job)?.fraction == nil)
         try await jobs.cancelJob(job.id)
         _ = try await jobs.job(job.id, waiting: .seconds(10))
@@ -111,16 +111,16 @@ import Testing
         let id = try await launchedWorker()
         _ = try await supervisor.checkIn(id, worker: 9, control: control)
         try await supervisor.report(.running, detail: nil, for: id)
-        try await eventually(timeout: .seconds(3)) { try await progress(of: job)?.step == .installingWindows }
+        try await eventually { try await progress(of: job)?.step == .installingWindows }
 
         try await supervisor.report(.paused, detail: FailureReason(fullVolume), for: id)
 
-        try await eventually(timeout: .seconds(3)) {
+        try await eventually {
             try await progress(of: job)?.message.description == "Installing Windows, paused: \(fullVolume)"
         }
         #expect(try await progress(of: job)?.step == .installingWindows)
         try await supervisor.report(.running, detail: nil, for: id)
-        try await eventually(timeout: .seconds(3)) { try await progress(of: job)?.message == "Installing Windows" }
+        try await eventually { try await progress(of: job)?.message == "Installing Windows" }
         try await jobs.cancelJob(job.id)
         _ = try await jobs.job(job.id, waiting: .seconds(10))
     }
@@ -165,7 +165,7 @@ import Testing
         await images.holdRequests()
 
         let job = try await jobs.startJob(.createMachine(linux))
-        try await eventually(timeout: .seconds(3)) { try await progress(of: job)?.step == Self.burst[0] }
+        try await eventually { try await progress(of: job)?.step == Self.burst[0] }
 
         #expect(try await jobs.job(job.id, waiting: .zero).creationSteps == [.preparing, Self.burst[0]])
         await images.release()

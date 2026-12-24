@@ -84,7 +84,7 @@ import Testing
         #expect(kept() == 0, "nothing before the interval")
         #expect(timer.sleepers == 1)
         timer.advance(by: .milliseconds(1))
-        try await eventually(timeout: .seconds(2)) { clock.saves == 1 }
+        try await eventually { clock.saves == 1 }
         #expect(kept() == 20)
         #expect(!clock.waitsToSave && timer.sleepers == 0, "one save for every load of the interval")
         #expect(clock.saves == 1)
@@ -174,7 +174,7 @@ import Testing
         expectReads(clock, offset: 25200)
         try await saveWaits()
         timer.advance(by: Self.interval)
-        try await eventually(timeout: .seconds(2)) { clock.saves == 1 }
+        try await eventually { clock.saves == 1 }
         #expect(kept() == 25200)
         clock.load(25200)
         clock.flush()

@@ -39,18 +39,18 @@ import Testing
             try await CommandLineJobFollower.follow(job, in: jobs) { line in lines.withLock { $0.append(line) } }
         }
         let waiting = "Waiting for the guest agent of dev"
-        try await eventually(timeout: .seconds(5)) { lines.value.contains(waiting) }
+        try await eventually { lines.value.contains(waiting) }
 
         await supervisor.recordGuestEvent(
             .windowsDriversInstalling(set: "virtio-win 0.1.302", snapshot: "Before Windows drivers"), for: machine.id,
             name: "dev")
         let installing = "Installing Windows drivers virtio-win 0.1.302 after snapshot \"Before Windows drivers\""
-        try await eventually(timeout: .seconds(5)) { lines.value.contains(installing) }
+        try await eventually { lines.value.contains(installing) }
 
         let notInstalled = VirtualMachineEvent.Kind.windowsDriversNotInstalled(reason: "the test", retries: false)
         await supervisor.recordGuestEvent(notInstalled, for: machine.id, name: "dev")
         let ended = notInstalled.text.description
-        try await eventually(timeout: .seconds(5)) { lines.value.last == ended }
+        try await eventually { lines.value.last == ended }
 
         try await jobs.cancelJob(job.id)
         let cancelled = ContinuousClock.now

@@ -114,7 +114,7 @@ import Testing
         service.set(plan: UpdatePlan(phase: .outdated, room: 100 << 30, items: [Self.machine]))
         let finishing = Task { await model.finish() }
 
-        try await eventually(timeout: .seconds(5), every: .milliseconds(10)) { model.rows.first?.step == .suspending }
+        try await eventually(every: .milliseconds(10)) { model.rows.first?.step == .suspending }
         #expect(model.rows.first?.step == .suspending && model.isFinishing)
         var failing = Self.machine
         failing.step = .failed

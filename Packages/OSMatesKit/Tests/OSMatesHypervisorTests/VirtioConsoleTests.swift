@@ -198,7 +198,7 @@ import Testing
         let (merge, log, _) = try merged()
         append("archlinux login: ", to: merge, from: .virtio)
         #expect(text(log) == "")
-        try await eventually(timeout: .seconds(5), every: .milliseconds(20)) { !text(log).isEmpty }
+        try await eventually(every: .milliseconds(20)) { !text(log).isEmpty }
         #expect(text(log) == "archlinux login: ")
         merge.close()
     }

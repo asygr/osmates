@@ -30,13 +30,13 @@ extension LibraryModelTests {
 
         try await createListed(startingRequest("desk"), in: model)
 
-        try await eventually(timeout: .seconds(3)) { launcher.launched.count == 1 }
+        try await eventually { launcher.launched.count == 1 }
         let desk = try #require(item(model, "desk"))
         #expect(launcher.launched == [desk.id])
         _ = try await supervisor.checkIn(desk.id, worker: 7, control: control)
         try await supervisor.report(.running, detail: nil, for: desk.id)
         let request = LibraryModel.WindowRequest(machine: desk.id, worker: 7)
-        try await eventually(timeout: .seconds(3)) { activation.broughtForward == [request] }
+        try await eventually { activation.broughtForward == [request] }
         #expect(model.selection == desk.id)
         try await model.reloadListing()
         try await Task.sleep(for: .milliseconds(100))
@@ -51,7 +51,7 @@ extension LibraryModelTests {
 
         try await createListed(startingRequest("desk", opensWindow: false), in: model)
 
-        try await eventually(timeout: .seconds(3)) { launcher.launched.count == 1 }
+        try await eventually { launcher.launched.count == 1 }
         let desk = try #require(item(model, "desk"))
         _ = try await supervisor.checkIn(desk.id, worker: 7, control: control)
         try await supervisor.report(.running, detail: nil, for: desk.id)
@@ -75,11 +75,11 @@ extension LibraryModelTests {
         await model.welcomeEnded()
         await images.release()
 
-        try await eventually(timeout: .seconds(3)) { launcher.launched.count == 1 }
+        try await eventually { launcher.launched.count == 1 }
         let desk = try #require(item(model, "desk"))
         _ = try await supervisor.checkIn(desk.id, worker: 7, control: control)
         try await supervisor.report(.running, detail: nil, for: desk.id)
-        try await eventually(timeout: .seconds(3)) {
+        try await eventually {
             activation.broughtForward == [LibraryModel.WindowRequest(machine: desk.id, worker: 7)]
         }
         running.cancel()
@@ -92,7 +92,7 @@ extension LibraryModelTests {
         launcher.nextWorker = 8
 
         await model.creationStarted(try await jobs.startJob(.createMachine(startingRequest("dev"))))
-        try await eventually(timeout: .seconds(3)) { launcher.launched.count == 1 }
+        try await eventually { launcher.launched.count == 1 }
         try await observing { item(model, "dev") != nil }
         let dev = try #require(item(model, "dev"))
         _ = try await supervisor.checkIn(dev.id, worker: 8, control: control)
@@ -128,7 +128,7 @@ extension LibraryModelTests {
 
         await images.holdRequests()
         _ = try await jobs.startJob(.createMachine(request("dev")))
-        try await eventually(timeout: .seconds(3)) {
+        try await eventually {
             try await model.reloadListing()
             return !model.isEmpty
         }

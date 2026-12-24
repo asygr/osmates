@@ -62,13 +62,13 @@ extension LibraryModelTests {
 
         await reads.fail(with: TestFailure())
         service.interrupt(with: TestFailure())
-        try await eventually(timeout: .seconds(3)) { await reads.failed >= 2 }
+        try await eventually { await reads.failed >= 2 }
         await #expect(throws: TestFailure.self) { try await model.reloadListing() }
         let refusal = ServiceError.insufficientSpace(
             needed: 51 << 30, available: 40 << 30, volume: "Macintosh HD", purpose: .compaction)
         await store.setCompactionFailure(refusal)
         await store.releaseCompactions()
-        try await eventually(timeout: .seconds(3)) { try await jobs.job(job, waiting: .zero).state == .failed }
+        try await eventually { try await jobs.job(job, waiting: .zero).state == .failed }
 
         #expect(item(model, "dev")?.compaction == LibraryEntry.Compaction(job: job, fraction: 0.5))
         #expect(item(model, "dev")?.canStart == false)
@@ -114,7 +114,7 @@ extension LibraryModelTests {
         launcher.exit(7)
 
         let detail = FailureReason.ended(.workerExited)
-        try await eventually(timeout: .seconds(3)) {
+        try await eventually {
             try await model.reloadListing()
             return item(model, "dev")?.state == .failed(detail)
         }

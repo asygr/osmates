@@ -84,7 +84,7 @@ import Testing
         #expect(launches(of: mac3) == 1, "no launch while it waits")
 
         try await supervisor.report(.stopped, detail: nil, for: mac1.id)
-        try await eventually(timeout: .seconds(3)) { launches(of: mac3) == 2 }
+        try await eventually { launches(of: mac3) == 2 }
         _ = try await supervisor.checkIn(mac3.id, worker: 42, control: control)
         try await supervisor.report(.running, detail: nil, for: mac3.id)
 
@@ -128,7 +128,7 @@ import Testing
             mac3.id, Suspension(savedAt: .now, hostBuild: nil, bytes: 1 << 30, flushed: true, networkPath: .direct))
 
         let start = Task { try await model.perform(.startFromDisk(machine: "mac3"), forThePerson: true) }
-        try await eventually(timeout: .seconds(3)) { launches(of: mac3) == 2 }
+        try await eventually { launches(of: mac3) == 2 }
         #expect(await store.suspensions[mac3.id] == nil)
         _ = try await supervisor.checkIn(mac3.id, worker: 42, control: control)
         try await supervisor.report(.running, detail: nil, for: mac3.id)

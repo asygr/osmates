@@ -99,7 +99,7 @@ extension MachineCreatorModelTests {
         try await observing { model.canCreate }
 
         let creating = Task { await model.create() }
-        try await eventually(timeout: .seconds(3)) { await starts.waiting == 1 }
+        try await eventually { await starts.waiting == 1 }
         model.back()
         try choose("macos", in: model)
         await model.chooseFile(try FakeHandedFiles.make(Data("ISO".utf8), named: "late.iso"))

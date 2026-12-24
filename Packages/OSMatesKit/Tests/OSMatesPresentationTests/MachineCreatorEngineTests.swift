@@ -83,7 +83,7 @@ extension MachineCreatorModelTests {
         let job = try #require(await model.create())
 
         #expect(job.kind == .createMachine && job.machine == "engine")
-        try await eventually(timeout: .seconds(3)) {
+        try await eventually {
             await store.configurations.values.contains { $0.name == "engine" }
         }
         let machine = try #require(await store.configurations.values.first { $0.name == "engine" })

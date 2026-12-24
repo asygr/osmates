@@ -63,7 +63,7 @@ extension MachineCreatorModelTests {
 
         _ = try #require(await model.create())
 
-        try await eventually(timeout: .seconds(3)) { await store.configurations.values.first?.disc != nil }
+        try await eventually { await store.configurations.values.first?.disc != nil }
         let machine = try #require(await store.configurations.values.first)
         let copy = store.bundle(for: machine.id).copiedDisc(named: Self.externalISO.lastPathComponent)
         #expect(machine.disc == copy)

@@ -115,7 +115,7 @@ import Testing
         #expect(try await remote.remoteConnections().map(\.attached) == [false])
         #expect(await clock.untilSleepers(1))
         clock.advance(by: RemoteSessions.Timing().detached)
-        try await eventually(timeout: .seconds(2)) { try await remote.remoteConnections().isEmpty }
+        try await eventually { try await remote.remoteConnections().isEmpty }
         #expect(await access.session(.remote(info.id)) == nil)
     }
 
