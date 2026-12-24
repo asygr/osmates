@@ -18,6 +18,10 @@ updates:
     groups:
       swift:
         patterns: ["*"]
+    # Previews of 2.0, whose API differs.
+    ignore:
+      - dependency-name: github.com/migueldeicaza/SwiftTerm
+        versions: [">=1.99, <2"]
     commit-message:
       prefix: build
   - package-ecosystem: cargo
