@@ -35,8 +35,9 @@ extension HypervisorError: CustomStringConvertible {
             "The OSMates engine does not support \(what) yet."
         case .guestAgentUnreachable(let reason):
             "The guest agent cannot be reached: \(reason.clause)."
+        // Its callers say what failed, a snapshot or a suspend.
         case .snapshotFailed(let reason):
-            "The snapshot failed: \(reason)"
+            reason
         case .overLimit(let what):
             "The machine asks for \(what)."
         case .savedStateUnusable(let reason):
