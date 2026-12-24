@@ -34,8 +34,10 @@ extension VirtualMachineRunner {
         let answer: RosettaGuest
         do {
             answer = .registered(byGuest: try await agent.registerRosetta(again: again))
-        } catch ServiceError.guestRequestFailed(let reason), ServiceError.guestFeatureUnavailable(let reason) {
+        } catch ServiceError.guestRequestFailed(let reason) {
             answer = .failed(reason: reason)
+        } catch ServiceError.guestFeatureUnavailable(let reason) {
+            answer = .failed(reason: reason.description)
         } catch {
             return log("The guest agent did not answer rosetta/register: \(error)")
         }

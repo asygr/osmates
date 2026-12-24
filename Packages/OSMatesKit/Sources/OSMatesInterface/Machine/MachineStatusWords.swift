@@ -26,7 +26,9 @@ extension MachineStatus.Phase {
         case .running: return String(localized: "Running", bundle: .module)
         case .paused: return String(localized: "Paused", bundle: .module)
         case .stopping: return String(localized: "Shutting Down", bundle: .module)
-        case .stopped: return String(localized: "Off", bundle: .module)
+        case .stopped:
+            return String(
+                localized: "machine.off", defaultValue: "Off", bundle: .module, comment: "A machine is shut down")
         case .failed: return String(localized: "Failed", bundle: .module)
         case .suspended: return String(localized: "Suspended", bundle: .module)
         case .offline: return String(localized: "Offline", bundle: .module)
@@ -54,7 +56,6 @@ extension MachineStatus.Phase {
         case .enabling: String(localized: "First Checkpoint Not Done", bundle: .module)
         case .arriving: String(localized: "Moving Here", bundle: .module)
         case .missing: String(localized: "No Pointer in Its Store", bundle: .module)
-        // Its own key: the network activity's Unknown may translate otherwise.
         case .unknown:
             String(
                 localized: "roaming.place.unknown", defaultValue: "Unknown", bundle: .module,

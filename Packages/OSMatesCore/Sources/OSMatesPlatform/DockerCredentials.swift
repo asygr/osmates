@@ -160,7 +160,7 @@ public enum DockerCredentialError: Error, Hashable, Sendable, CustomStringConver
         case .helperMissing(let program): "Docker's configuration names \(program), which isn't on the PATH."
         case .helperFailed(let program, let said): "\(program) failed: \(said)"
         case .helperTimedOut(let program, let limit):
-            "\(program) did not answer within \(limit.formatted(.units(allowed: [.minutes, .seconds], width: .wide))). "
+            "\(program) did not answer within \(limit.formatted(.units(allowed: [.minutes, .seconds], width: .wide).locale(Wording.english.locale))). "
                 + "If macOS asked to use your keychain, run the command again and allow it."
         }
     }

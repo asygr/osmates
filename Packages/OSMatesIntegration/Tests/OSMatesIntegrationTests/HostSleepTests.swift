@@ -215,7 +215,7 @@ extension IntegrationTests {
                 try await environment.eventually(timeout: .seconds(120)) {
                     try environment.info(of: name).status.state == .stopped
                 }, "stopped through its guest")
-            let detail = try environment.info(of: name).status.detail ?? ""
+            let detail = try environment.info(of: name).status.detail?.description ?? ""
             #expect(!detail.contains("power cut"), "\(detail)")
         }
 

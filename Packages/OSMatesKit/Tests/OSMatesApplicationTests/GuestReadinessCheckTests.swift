@@ -47,7 +47,7 @@ import Testing
     @Test func aMacWithoutARouteIsolatesItsGuests() {
         #expect(
             verdict(internet: nil, servers: [], targets: [])
-                == .isolated(reason: "the Mac is not connected to a network"))
+                == .isolated(reason: .guestNetwork(.macOffline)))
     }
 
     @Test func silentTargetsIsolateTheGuestAndNameTheInterface() {
@@ -59,7 +59,7 @@ import Testing
             Issue.record("not isolated")
             return
         }
-        #expect(tunnel.contains("utun4, a tunnel such as a VPN"))
+        #expect(tunnel.description.contains("utun4, a tunnel such as a VPN"))
         guard
             case .isolated(let wire) = verdict(
                 internet: en1, servers: targets, targets: targets, probes: probes(targets, .unreachable))
@@ -67,7 +67,7 @@ import Testing
             Issue.record("not isolated")
             return
         }
-        #expect(wire.contains("en1") && !wire.contains("tunnel"))
+        #expect(wire.description.contains("en1") && !wire.description.contains("tunnel"))
     }
 
     // One target that answers is enough.
@@ -101,18 +101,21 @@ import Testing
             Issue.record("not noDNS")
             return
         }
-        #expect(reason.contains("192.168.64.1 did not answer") && reason.contains("10.0.0.2 failed (response code 2)"))
+        #expect(
+            reason.description.contains("192.168.64.1 did not answer")
+                && reason.description.contains("10.0.0.2 failed (response code 2)"))
         #expect(
             verdict(internet: en1, servers: targets, targets: targets, probes: probes(targets, .connected), lookups: [])
-                == .noDNS(reason: "the guest has no name server"))
+                == .noDNS(reason: .guestNetwork(.noNameServer)))
     }
 
     @Test func noTargetBehindATunnelIsUnchecked() {
         #expect(verdict(internet: utun4, servers: [], targets: []) == .tunnelUnchecked(interface: "utun4"))
         let behind = verdict(internet: en1, servers: [ip("10.0.0.53")], targets: [], route: { _ in self.utun4 })
-        #expect(behind == .unchecked(reason: "the Mac's name servers are behind utun4, a tunnel such as a VPN"))
+        #expect(behind == .unchecked(reason: .guestNetwork(.macNameServersBehind(utun4))))
         #expect(!behind.warns)
-        #expect(verdict(internet: en1, servers: [], targets: []) == .unchecked(reason: "the Mac has no name server"))
+        #expect(
+            verdict(internet: en1, servers: [], targets: []) == .unchecked(reason: .guestNetwork(.macHasNoNameServer)))
     }
 
     @Test func readsTheClockAgainstTheRoundTrip() {

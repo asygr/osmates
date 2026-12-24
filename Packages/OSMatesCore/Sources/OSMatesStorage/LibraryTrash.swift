@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import OSMatesDomain
 import Synchronization
 import os
 
@@ -182,7 +183,7 @@ public final class LibraryTrash: Sendable {
 
     private static func logDelete(of path: String, size: UInt64, took: Duration, note: String = "") {
         logger.notice(
-            "Deleting \(path, privacy: .public) (\(size.formatted(.byteCount(style: .file)), privacy: .public)) took \(took / .seconds(1), format: .fixed(precision: 1), privacy: .public) s\(note, privacy: .public)"
+            "Deleting \(path, privacy: .public) (\(size.formatted(.byteCount(style: .file).locale(Wording.english.locale)), privacy: .public)) took \(took / .seconds(1), format: .fixed(precision: 1), privacy: .public) s\(note, privacy: .public)"
         )
     }
 

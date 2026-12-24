@@ -31,7 +31,7 @@ public struct SystemGit: HostGit {
             if case .exited(let status) = failure.end, status == 2 || noFolder {
                 return nil
             }
-            throw ServiceError.workspaceRefused(failure.description)
+            throw ServiceError.workspaceRefused(FailureReason(failure))
         }
         let folder = String(decoding: ran.output, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         return folder.isEmpty ? nil : folder
@@ -74,7 +74,7 @@ public struct SystemGit: HostGit {
             ).output
         } catch let failure as ToolFailure {
             if expected(failure) { return nil }
-            throw ServiceError.workspaceRefused(failure.description)
+            throw ServiceError.workspaceRefused(FailureReason(failure))
         }
     }
 

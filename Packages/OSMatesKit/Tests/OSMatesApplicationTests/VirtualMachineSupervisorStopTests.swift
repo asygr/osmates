@@ -49,7 +49,7 @@ extension VirtualMachineSupervisorTests {
         #expect(launcher.forceTerminated == [4242] && launcher.killed.isEmpty)
         let status = try #require(try await supervisor.virtualMachines().first)
         #expect(status.state == .stopped)
-        #expect(status.detail == "Powered off; the worker did not answer and was force-quit.")
+        #expect(status.detail?.description == "Powered off; the worker did not answer and was force-quit.")
     }
 
     @Test func aWorkerThatRefusesThePowerOffIsForceQuit() async throws {
@@ -77,7 +77,7 @@ extension VirtualMachineSupervisorTests {
         #expect(launcher.forceTerminated == [4242] && launcher.killed == [4242])
         let status = try #require(try await supervisor.virtualMachines().first)
         #expect(status.state == .stopped)
-        #expect(status.detail == "Powered off; the worker did not answer and was force-quit.")
+        #expect(status.detail?.description == "Powered off; the worker did not answer and was force-quit.")
     }
 
     @Test func aForcedStopOfAMacInstallationIsRefused() async throws {
@@ -94,10 +94,11 @@ extension VirtualMachineSupervisorTests {
         _ = try await supervisor.start(spec)
         _ = try await supervisor.checkIn(spec.id, worker: 4242, control: control)
 
-        await #expect(
-            throws: ServiceError.controlFailed(
-                "mac is installing macOS; a stop that is not forced cancels the installation.")
-        ) { try await supervisor.stop(spec.id, force: true) }
+        let refusal = ServiceError.controlFailed(.machine(.stopsAreInstalling("mac")))
+        #expect(
+            refusal.description.hasSuffix(
+                "mac is installing macOS; a stop that is not forced cancels the installation."))
+        await #expect(throws: refusal) { try await supervisor.stop(spec.id, force: true) }
 
         #expect(control.powerOffCount == 0 && launcher.forceTerminated.isEmpty)
     }
@@ -157,7 +158,7 @@ extension VirtualMachineSupervisorTests {
         _ = try await supervisor.createSnapshot(of: "dev", named: "clean", includingMemory: false)
         let taken = control.snapshots.count
 
-        await #expect(throws: ServiceError.controlFailed("dev did not turn off.")) {
+        await #expect(throws: ServiceError.controlFailed(.machine(.didNotTurnOff("dev")))) {
             try await supervisor.revert("dev", to: "clean")
         }
 

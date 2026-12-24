@@ -128,7 +128,7 @@ import Testing
         #expect(
             model.openedFile
                 == .refused(
-                    OpenedFileProblem.notBootableISO(DiskImageProblem.x86Only.description)
+                    OpenedFileProblem.notBootableISO(.x86Only)
                         .explanation(file: "ubuntu-amd64.iso")))
         #expect(model.installationFile == nil && model.failure == nil)
         #expect(try await creator.jobs.jobs().isEmpty)

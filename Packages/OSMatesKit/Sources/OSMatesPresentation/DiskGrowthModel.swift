@@ -27,9 +27,9 @@ public final class DiskGrowthModel {
         case none
         case atNextStart
         // It tries again at the next start.
-        case waiting(reason: String)
+        case waiting(reason: FailureReason)
         // Asking for the disk's size again starts over.
-        case failed(reason: String)
+        case failed(reason: FailureReason)
     }
 
     public private(set) var info: MachineInfo?
@@ -88,7 +88,7 @@ public final class DiskGrowthModel {
             // FreeBSD's file system grows once the person runs growfs, which its words say (ADR-0207).
             return result != nil && info?.configuration?.operatingSystem == .freeBSD ? .atNextStart : .none
         }
-        guard growth.retries else { return .failed(reason: growth.problem ?? "") }
+        guard growth.retries else { return .failed(reason: growth.problem ?? .partitionGrowth(.cannotGrow)) }
         return growth.problem.map { .waiting(reason: $0) } ?? .atNextStart
     }
 

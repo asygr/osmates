@@ -86,7 +86,7 @@ public enum DisplayCountAvailability: Hashable, Sendable {
     }
 }
 
-public enum OneDisplayReason: String, Codable, Hashable, Sendable, CaseIterable, CustomStringConvertible {
+public enum OneDisplayReason: String, Codable, Hashable, Sendable, CaseIterable, Worded {
     case macOS
     case linuxWithout3D
     case linux3DNeedsMacOS
@@ -95,19 +95,25 @@ public enum OneDisplayReason: String, Codable, Hashable, Sendable, CaseIterable,
     case otherSystem
     case noDisplay
 
-    public var description: String {
+    public func description(in words: Wording) -> String {
         switch self {
-        case .macOS: "Apple Virtualization gives a macOS machine one display."
+        case .macOS: words("Apple Virtualization gives a macOS machine one display.")
         case .linuxWithout3D:
-            "Apple Virtualization shows one display for Linux without 3D acceleration. With 3D acceleration on, it "
-                + "shows up to 4."
+            words(
+                """
+                Apple Virtualization shows one display for Linux without 3D acceleration. With 3D acceleration on, it \
+                shows up to 4.
+                """)
         case .linux3DNeedsMacOS:
-            "Apple Virtualization shows one display for Linux without 3D acceleration, which needs "
-                + "\(HostMacOS.needs(.linuxGraphicsOnVirtualization)). The OSMates engine shows up to 4."
-        case .windows: "Windows' display driver draws one display."
-        case .freeBSD: "FreeBSD's display driver draws one display."
-        case .otherSystem: "The guest's display driver draws one display."
-        case .noDisplay: "The machine has no display."
+            words(
+                """
+                Apple Virtualization shows one display for Linux without 3D acceleration, which needs \
+                \(HostMacOS.needs(.linuxGraphicsOnVirtualization, in: words)). The OSMates engine shows up to 4.
+                """)
+        case .windows: words("Windows' display driver draws one display.")
+        case .freeBSD: words("FreeBSD's display driver draws one display.")
+        case .otherSystem: words("The guest's display driver draws one display.")
+        case .noDisplay: words("The machine has no display.")
         }
     }
 }

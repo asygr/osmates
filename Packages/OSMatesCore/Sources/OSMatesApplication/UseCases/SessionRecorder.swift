@@ -912,7 +912,7 @@ public actor SessionRecorder: SessionRecording {
             recordings[key]?.video = nil
             recordings[key]?.videos -= 1
             recordings[key]?.videoRefused = true
-            write(.missed(at: now(), seq: nil, what: "video", reason: reason), key)
+            write(.missed(at: now(), seq: nil, what: "video", reason: reason.description), key)
         case .failure(let error):
             // The worker may have started it after the call's deadline: it ends now, and the index names what it
             // wrote. The machine's next run, the next setting or the next recording asks again.
@@ -1020,7 +1020,7 @@ public actor SessionRecorder: SessionRecording {
     // A worker's own words, without the transport's.
     private static func reason(of error: any Error) -> String {
         if let error = error as? ServiceError, case .controlFailed(let reason) = error {
-            return reason
+            return reason.description
         }
         return String(describing: error)
     }

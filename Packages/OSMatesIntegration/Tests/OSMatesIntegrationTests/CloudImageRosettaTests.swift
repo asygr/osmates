@@ -216,7 +216,7 @@ extension IntegrationTests.CloudImages {
         mark = try environment.lastEvent(of: name)
         try environment.run(environment.cli, "vm", "start", name, "--wait", "agent")
         let reason = "Rosetta for Linux isn't installed on this Mac"
-        #expect(try environment.info(of: name).status.detail?.contains(reason) == true)
+        #expect(try environment.info(of: name).status.detail?.description.contains(reason) == true)
         #expect(try environment.event("started without Rosetta", of: name, after: mark) != nil)
         #expect(try environment.events(of: name, after: mark).contains { $0.contains(reason) })
         let none = try environment.run(environment.cli, "vm", "info", name)

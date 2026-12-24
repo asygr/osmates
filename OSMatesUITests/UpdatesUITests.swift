@@ -28,7 +28,7 @@ final class UpdatesUITests: UITestCase {
             XCTAssertTrue(element(control).exists, control)
             XCTAssertFalse(element(control).isEnabled, control)
         }
-        XCTAssertEqual(UITestSupport.text(of: element("settings.updates.lastChecked")), "Never")
+        XCTAssertEqual(UITestSupport.text(of: element("settings.updates.lastChecked")), "Not checked yet")
     }
 
     // A toggle in a grouped form is a switch or a checkbox, depending on its style.

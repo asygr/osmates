@@ -27,7 +27,8 @@ public enum CredentialWords {
 
     public static func use(_ use: CredentialUse) -> String {
         String(
-            localized: "\(use.host.description), \(place(use.place))", bundle: .module,
+            localized: "credential.use", defaultValue: "\(use.host.description), \(place(use.place))",
+            bundle: .module,
             comment: "A host and where in a request to it the credential goes")
     }
 

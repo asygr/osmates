@@ -133,24 +133,24 @@ public struct ClipboardContent: Codable, Hashable, Sendable {
         var leftOut: [ClipboardLeftOut] = []
         for part in content.parts where !part.crosses(system) {
             if part == .image { content.image = nil } else { content.files = nil }
-            leftOut.append(ClipboardLeftOut(part, ClipboardError.textOnly(part).description))
+            leftOut.append(ClipboardLeftOut(part, ClipboardError.textOnly(part)))
         }
         if let text = content.text {
             let bytes = ClipboardText.guestLength(of: text, system: system)
             if bytes > ClipboardLimits.maximumText {
                 content.text = nil
-                leftOut.append(ClipboardLeftOut(.text, ClipboardError.textTooLarge(bytes: bytes).description))
+                leftOut.append(ClipboardLeftOut(.text, ClipboardError.textTooLarge(bytes: bytes)))
             }
         }
         if let image = content.image, (try? image.validate()) == nil {
             content.image = nil
             leftOut.append(
                 ClipboardLeftOut(
-                    .image, ClipboardError.imageTooLarge(width: image.width, height: image.height).description))
+                    .image, ClipboardError.imageTooLarge(width: image.width, height: image.height)))
         }
         if let files = content.files, files.count > ClipboardLimits.maximumFiles {
             content.files = nil
-            leftOut.append(ClipboardLeftOut(.files, ClipboardError.tooManyFiles(files.count).description))
+            leftOut.append(ClipboardLeftOut(.files, ClipboardError.tooManyFiles(files.count)))
         }
         return (content, leftOut)
     }
@@ -158,11 +158,39 @@ public struct ClipboardContent: Codable, Hashable, Sendable {
 
 public struct ClipboardLeftOut: Codable, Hashable, Sendable {
     public var part: ClipboardPart
-    public var reason: String
+    public var reason: FailureReason
 
-    public init(_ part: ClipboardPart, _ reason: String) {
+    public init(_ part: ClipboardPart, _ reason: FailureReason) {
         self.part = part
         self.reason = reason
+    }
+
+    public init(_ part: ClipboardPart, _ error: ClipboardError) {
+        self.init(part, .clipboard(error))
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case part, reason
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            try container.decode(ClipboardPart.self, forKey: .part),
+            PublishedJSON.reads(decoder)
+                ? FailureReason(try container.decode(String.self, forKey: .reason))
+                : try container.decode(FailureReason.self, forKey: .reason))
+    }
+
+    // The API's JSON has the reason in English, without its cause (ADR-0275).
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(part, forKey: .part)
+        if PublishedJSON.writes(encoder) {
+            try container.encode(reason.description, forKey: .reason)
+        } else {
+            try container.encode(reason, forKey: .reason)
+        }
     }
 }
 
@@ -254,7 +282,7 @@ public struct GuestClipboardState: Codable, Hashable, Sendable {
                 parts.append(.text)
             } else {
                 leftOut.append(
-                    ClipboardLeftOut(.text, ClipboardError.textTooLarge(bytes: Int(clamping: text.bytes)).description))
+                    ClipboardLeftOut(.text, ClipboardError.textTooLarge(bytes: Int(clamping: text.bytes))))
             }
         }
         if let image {
@@ -263,16 +291,16 @@ public struct GuestClipboardState: Codable, Hashable, Sendable {
             } else {
                 leftOut.append(
                     ClipboardLeftOut(
-                        .image, ClipboardError.imageTooLarge(width: image.width, height: image.height).description))
+                        .image, ClipboardError.imageTooLarge(width: image.width, height: image.height)))
             }
         }
         if let files {
             if !ClipboardLimits.filesFit(count: files.count, bytes: files.bytes) {
                 leftOut.append(
                     ClipboardLeftOut(
-                        .files, ClipboardError.filesTooLarge(count: files.count, bytes: files.bytes).description))
+                        .files, ClipboardError.filesTooLarge(count: files.count, bytes: files.bytes)))
             } else if files.digest == nil {
-                leftOut.append(ClipboardLeftOut(.files, ClipboardError.filesNotListed.description))
+                leftOut.append(ClipboardLeftOut(.files, ClipboardError.filesNotListed))
             } else {
                 parts.append(.files)
             }
@@ -286,7 +314,7 @@ public struct GuestClipboardState: Codable, Hashable, Sendable {
         let refused = parts.filter { !$0.crosses(system) }
         return (
             parts.filter { $0.crosses(system) },
-            leftOut + refused.map { ClipboardLeftOut($0, ClipboardError.textOnly($0).description) }
+            leftOut + refused.map { ClipboardLeftOut($0, ClipboardError.textOnly($0)) }
         )
     }
 
@@ -539,12 +567,27 @@ public enum ClipboardChannel: Codable, Hashable, Sendable {
     case waitingForSignIn
     // Windows keeps the user's clipboard from the agent until the screen is unlocked.
     case locked(user: String)
-    case unavailable(String)
+    case unavailable(FailureReason)
     case copying(ClipboardDirection, fraction: Double?)
-    case failed(String)
+    case failed(FailureReason)
 
     public var isReady: Bool {
         if case .ready = self { true } else { false }
+    }
+}
+
+// Why a machine's clipboard is shared with nothing now.
+public enum ClipboardAbsence: Codable, Hashable, Sendable, Worded {
+    case machineStopped
+    case machinePaused(PauseReason)
+    case noWindow
+
+    public func description(in words: Wording) -> String {
+        switch self {
+        case .machineStopped: words("The machine is not running.")
+        case .machinePaused(let reason): words("the machine is paused: \(reason.description(in: words))")
+        case .noWindow: words("The worker has no window to share the clipboard from.")
+        }
     }
 }
 
@@ -568,7 +611,7 @@ public struct ClipboardStatus: Codable, Hashable, Sendable {
     }
 }
 
-public enum ClipboardError: Error, Hashable, Sendable {
+public enum ClipboardError: Error, Codable, Hashable, Sendable {
     case notOnThisGuest(GuestOperatingSystem?)
     case notAPNG
     case textTooLarge(bytes: Int)
@@ -583,40 +626,68 @@ public enum ClipboardError: Error, Hashable, Sendable {
     case malformed(String)
 }
 
-extension ClipboardError: CustomStringConvertible {
-    public var description: String {
+extension ClipboardError: Worded {
+    public func description(in words: Wording) -> String {
         switch self {
         case .notOnThisGuest:
-            "Only Windows, Linux and macOS guests share their clipboard with the Mac."
+            words("Only Windows, Linux and macOS guests share their clipboard with the Mac.")
         case .notAPNG:
-            "The image is not a PNG."
+            words("The image is not a PNG.")
         case .textTooLarge(let bytes):
-            "The text is \(bytes) bytes, over the clipboard's \(ClipboardLimits.maximumText >> 20) MiB; copy it as a "
-                + "file instead."
+            words(
+                """
+                The text is \(bytes) bytes, over the clipboard's \(ClipboardLimits.maximumText >> 20) MiB; copy it \
+                as a file instead.
+                """)
         case .imageTooLarge(let width, let height):
-            "The image is \(width) x \(height) pixels, over the clipboard's \(ClipboardLimits.maximumSide) pixels a "
-                + "side and \(ClipboardLimits.maximumPixelBytes >> 20) MiB; copy it as a file instead."
+            words(
+                """
+                The image is \(width) x \(height) pixels, over the clipboard's \
+                \(ClipboardLimits.maximumSide) pixels a side and \(ClipboardLimits.maximumPixelBytes >> 20) MiB; \
+                copy it as a file instead.
+                """)
         case .pngTooLarge(let bytes):
-            "The PNG is \(bytes) bytes, over the clipboard's \(ClipboardLimits.maximumPNG >> 20) MiB."
+            words("The PNG is \(bytes) bytes, over the clipboard's \(ClipboardLimits.maximumPNG >> 20) MiB.")
         case .tooManyFiles(let count):
-            "\(count) files are more than the clipboard's \(ClipboardLimits.maximumFiles); copy them as files "
-                + "instead."
+            words(
+                """
+                \(count) files are more than the clipboard's \(ClipboardLimits.maximumFiles); copy them as files \
+                instead.
+                """)
         case .filesTooLarge(let count, let bytes):
-            "The files are \(count == 1 ? "1 item" : "\(count) items") of \(bytes) bytes, over the clipboard's "
-                + "\(ClipboardLimits.maximumFiles) items and \(ClipboardLimits.maximumFileBytes >> 30) GiB; copy them "
-                + "as files instead."
+            count == 1
+                ? words(
+                    """
+                    The files are 1 item of \(bytes) bytes, over the clipboard's \(ClipboardLimits.maximumFiles) items \
+                    and \(ClipboardLimits.maximumFileBytes >> 30) GiB; copy them as files instead.
+                    """)
+                : words(
+                    """
+                    The files are \(count) items of \(bytes) bytes, over the clipboard's \
+                    \(ClipboardLimits.maximumFiles) items and \(ClipboardLimits.maximumFileBytes >> 30) GiB; copy \
+                    them as files instead.
+                    """)
         case .filesNotListed:
-            "The guest could not list every file, as in a folder its user cannot open; copy them as files "
-                + "instead."
+            words(
+                """
+                The guest could not list every file, as in a folder its user cannot open; copy them as files \
+                instead.
+                """)
         case .textOnly(.files):
-            "Linux guests share only plain text on the clipboard; copy the files between the Mac and the machine "
-                + "instead."
+            words(
+                """
+                Linux guests share only plain text on the clipboard; copy the files between the Mac and the machine \
+                instead.
+                """)
         case .textOnly:
-            "Linux guests share only plain text on the clipboard; save the image as a file and copy that instead."
+            words(
+                """
+                Linux guests share only plain text on the clipboard; save the image as a file and copy that instead.
+                """)
         case .notAWindowsName(let name):
-            "\(name.debugDescription) cannot be a file name in Windows; rename it on the Mac first."
+            words("\(name.debugDescription) cannot be a file name in Windows; rename it on the Mac first.")
         case .malformed(let reason):
-            "The clipboard's content does not fit the protocol: \(reason.clause)."
+            words("The clipboard's content does not fit the protocol: \(reason.clause).")
         }
     }
 }
@@ -649,9 +720,9 @@ extension ClipboardChannel {
         case .ready: self = .ready(user: try coded.value("user"))
         case .waitingForSignIn: self = .waitingForSignIn
         case .locked: self = .locked(user: try coded.value("user"))
-        case .unavailable: self = .unavailable(try coded.value("reason"))
+        case .unavailable: self = .unavailable(try coded.reason("reason"))
         case .copying: self = .copying(try coded.value("direction"), fraction: try coded.optional("fraction"))
-        case .failed: self = .failed(try coded.value("reason"))
+        case .failed: self = .failed(try coded.reason("reason"))
         }
     }
 
@@ -666,14 +737,14 @@ extension ClipboardChannel {
             try values.encode(user, "user")
         case .unavailable(let reason):
             var values = CaseEncoder.values(encodedCase, to: encoder)
-            try values.encode(reason, "reason")
+            try values.encode(reason: reason, "reason")
         case .copying(let direction, let fraction):
             var values = CaseEncoder.values(encodedCase, to: encoder)
             try values.encode(direction, "direction")
             try values.encodeIfPresent(fraction, "fraction")
         case .failed(let reason):
             var values = CaseEncoder.values(encodedCase, to: encoder)
-            try values.encode(reason, "reason")
+            try values.encode(reason: reason, "reason")
         }
     }
 }

@@ -744,7 +744,7 @@ public final class GuestAgentClient: GuestAgent {
             switch error {
             case .textTooLarge, .imageTooLarge, .pngTooLarge, .tooManyFiles, .filesTooLarge, .filesNotListed,
                 .textOnly, .notAWindowsName:
-                throw ServiceError.clipboardLeftOut(error.description)
+                throw ServiceError.clipboardLeftOut(FailureReason(error))
             case .notOnThisGuest, .notAPNG, .malformed:
                 throw ServiceError.invalidGuestRequest(error.description)
             }

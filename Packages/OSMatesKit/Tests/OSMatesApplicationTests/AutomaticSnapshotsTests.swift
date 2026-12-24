@@ -97,8 +97,9 @@ import Testing
         try await run(machine)
         let start = Date.now
         await automatic.check(now: start)
-        let reason = "\(SavedMemoryRefusal.notToldByAgent)"
-        control.memorySnapshotRefusal = .memoryNotSaved("dev", reason: reason)
+        let refusal = SavedMemoryRefusal.notToldByAgent
+        let reason = "\(refusal)"
+        control.memorySnapshotRefusal = .memoryNotSaved("dev", reason: .savedMemory(refusal))
 
         await automatic.check(now: start + 86_400)
 

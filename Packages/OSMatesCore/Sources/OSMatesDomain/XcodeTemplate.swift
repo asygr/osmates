@@ -60,13 +60,39 @@ public enum XcodeSetUp {
         SharedFolder(name: shareName, folder: URL(filePath: app.path), readOnly: true, events: false)
     }
 
+    // What a failure names.
+    public enum StepName: Codable, Hashable, Sendable, Worded {
+        case screen
+        case copy
+        case select
+        case firstLaunch
+        case firstLaunchCheck
+        case devToolsSecurity
+        case automaticLoginCheck
+        case simulatorDownload(platform: String)
+        case simulatorDevices
+
+        public func description(in words: Wording) -> String {
+            switch self {
+            case .screen: words("Keeping the screen on")
+            case .copy: words("Copying Xcode")
+            case .select: "xcode-select"
+            case .firstLaunch: words("Xcode's first launch")
+            case .firstLaunchCheck: words("Xcode's first launch check")
+            case .devToolsSecurity: "DevToolsSecurity"
+            case .automaticLoginCheck: words("The automatic login check")
+            case .simulatorDownload(let platform): words("The \(platform) Simulator's download")
+            case .simulatorDevices: words("The Simulator's devices")
+            }
+        }
+    }
+
     public struct Step: Hashable, Sendable {
         public var shown: CreationStep
-        // What a failure names, such as "Xcode's first launch".
-        public var name: String
+        public var name: StepName
         public var command: GuestCommand
 
-        public init(shown: CreationStep, name: String, command: GuestCommand) {
+        public init(shown: CreationStep, name: StepName, command: GuestCommand) {
             self.shown = shown
             self.name = name
             self.command = command
@@ -78,41 +104,41 @@ public enum XcodeSetUp {
     public static func steps(user: String, source: String) throws -> [Step] {
         try GuestUserName.validate(user)
         let screen = { (command: GuestCommand) in
-            Step(shown: .settingUpXcode, name: "Keeping the screen on", command: command)
+            Step(shown: .settingUpXcode, name: .screen, command: command)
         }
         var steps = [
             Step(
-                shown: .copyingXcode, name: "Copying Xcode",
+                shown: .copyingXcode, name: .copy,
                 command: GuestCommand(["/bin/sh", "-c", copyScript, "sh", source, guestApp], timeout: copyLimit)),
             Step(
-                shown: .settingUpXcode, name: "xcode-select",
+                shown: .settingUpXcode, name: .select,
                 command: GuestCommand(
                     ["/usr/bin/xcode-select", "--switch", guestApp + "/Contents/Developer"], timeout: quickLimit)),
             Step(
-                shown: .settingUpXcode, name: "Xcode's first launch",
+                shown: .settingUpXcode, name: .firstLaunch,
                 command: GuestCommand([xcodebuild, "-runFirstLaunch"], timeout: firstLaunchLimit)),
             Step(
-                shown: .settingUpXcode, name: "Xcode's first launch check",
+                shown: .settingUpXcode, name: .firstLaunchCheck,
                 command: GuestCommand([xcodebuild, "-checkFirstLaunchStatus"], timeout: quickLimit)),
             Step(
-                shown: .settingUpXcode, name: "DevToolsSecurity",
+                shown: .settingUpXcode, name: .devToolsSecurity,
                 command: GuestCommand(["/usr/sbin/DevToolsSecurity", "-enable"], timeout: quickLimit)),
             Step(
-                shown: .settingUpXcode, name: "The automatic login check",
+                shown: .settingUpXcode, name: .automaticLoginCheck,
                 command: GuestCommand(["/bin/sh", "-c", automaticLoginScript, "sh", user], timeout: quickLimit)),
         ]
         steps += SandboxScreen.machineCommands(for: .macOS).map(screen)
         steps += try SandboxScreen.accountCommands(for: .macOS, user: user).map(screen)
         steps += platforms.map { platform in
             Step(
-                shown: .downloadingSimulator, name: "The \(platform) Simulator's download",
+                shown: .downloadingSimulator, name: .simulatorDownload(platform: platform),
                 command: GuestCommand(
                     ["/bin/sh", "-c", accountScript, "sh", user, xcodebuild, "-downloadPlatform", platform],
                     timeout: downloadLimit))
         }
         steps.append(
             Step(
-                shown: .downloadingSimulator, name: "The Simulator's devices",
+                shown: .downloadingSimulator, name: .simulatorDevices,
                 command: GuestCommand(
                     [
                         "/bin/sh", "-c", accountScript, "sh", user, "/usr/bin/xcrun", "simctl", "list", "devices",

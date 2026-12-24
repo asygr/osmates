@@ -44,10 +44,10 @@ extension VirtualMachineRunner {
             return
         } catch let failure as MacOSSetUpFailure {
             log("macOS could not be set up at \(failure.step): \(failure)")
-            await failSetUp(failure.description)
+            await failSetUp(FailureReason(failure))
         } catch {
             log("macOS could not be set up: \(error)")
-            await failSetUp(String(describing: error))
+            await failSetUp(FailureReason(error))
         }
     }
 
@@ -72,7 +72,7 @@ extension VirtualMachineRunner {
     }
 
     // As a restart loop's cut: the machine is turned off at once and reports `failed` alone, with the reason.
-    private func failSetUp(_ reason: String) async {
+    private func failSetUp(_ reason: FailureReason) async {
         guard !Task.isCancelled, !isShuttingDown, let machine, await machine.isRunning else { return }
         isForcingStop = true
         forcedState = .failed

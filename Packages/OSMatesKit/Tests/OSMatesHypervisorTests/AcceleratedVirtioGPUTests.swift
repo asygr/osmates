@@ -493,7 +493,7 @@ typealias V = VirglRequests
 
         let info = try #require(harness.send(V.header(0x0100)))
         #expect(Array(info[24..<48]) == V.words(0, 0, 1920, 1200, 1, 0))
-        #expect(harness.device.state(ofChange: change.number) == .pending("the driver reset the device"))
+        #expect(harness.device.state(ofChange: change.number) == .pending(.display(.driverReset)))
     }
 
     @Test func waitsForTheNextDriverWithoutMSIX() throws {
@@ -501,14 +501,14 @@ typealias V = VirglRequests
         defer { harness.device.stop() }
         #expect(
             harness.device.setPreferredSize(DisplaySpec(width: 1920, height: 1200), scanout: 0).state
-                == .pending("the display driver has not started"))
+                == .pending(.display(.driverNotStarted)))
         harness.start(vectors: false)
         #expect(
             harness.device.setPreferredSize(DisplaySpec(width: 1600, height: 900), scanout: 0).state
-                == .pending("the display driver does not use MSI-X"))
+                == .pending(.display(.driverWithoutMSIX)))
         let change = harness.device.setPreferredSize(DisplaySpec(width: 1680, height: 1050), scanout: 0)
         harness.driver.setCommon(0x14, 0, width: 1)
-        #expect(harness.device.state(ofChange: change.number) == .pending("the display driver does not use MSI-X"))
+        #expect(harness.device.state(ofChange: change.number) == .pending(.display(.driverWithoutMSIX)))
     }
 
     // A Windows 3D driver that asks for line-based interrupts reads the ISR status, and takes a change through it.
@@ -529,7 +529,7 @@ typealias V = VirglRequests
         harness.start(vectors: false)
         #expect(
             harness.device.setPreferredSize(DisplaySpec(width: 1600, height: 900), scanout: 0).state
-                == .pending("the display driver does not use MSI-X"), "a reset driver read no ISR status yet")
+                == .pending(.display(.driverWithoutMSIX)), "a reset driver read no ISR status yet")
     }
 
     // ADR-0188 with 3D on: every display a scanout, each sized on its own.

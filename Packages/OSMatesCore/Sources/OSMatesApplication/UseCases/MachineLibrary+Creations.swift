@@ -109,7 +109,7 @@ extension MachineLibrary {
         } catch {
             await store.discardStaged(creation.id)
             try? secrets.removeSecret(for: creation.id.description)
-            throw ServiceError.storageFailed(String(describing: error))
+            throw ServiceError.storageFailed(FailureReason(error))
         }
         return creation
     }
@@ -656,7 +656,7 @@ extension MachineLibrary {
     public func setUpSpec(for creation: MachineCreation, machine: MachineConfiguration) throws -> VirtualMachineSpec? {
         guard creation.restoreImage?.providesAccount(on: host.macOS) == true else { return nil }
         guard let password = try password(ofCreation: creation.id), !password.isEmpty else {
-            throw ServiceError.invalidSpecification(MachineRequestProblem(.password, .passwordRequired).description)
+            throw ServiceError.invalidSpecification(.request(MachineRequestProblem(.password, .passwordRequired)))
         }
         var spec = machine.spec(in: store.stagingBundle(for: creation.id))
         spec.suspension = nil
@@ -743,7 +743,7 @@ extension MachineLibrary {
                 file: creation.installationFile?.name ?? "the ISO image", creation: creation.name, kind: .iso)
         }
         guard let password = try password(ofCreation: creation.id), !password.isEmpty else {
-            throw ServiceError.invalidSpecification("A Windows machine needs a password for its account.")
+            throw ServiceError.invalidSpecification(.creation(.noWindowsPassword))
         }
         guard let setup = creation.windowsSetup else {
             throw ServiceError.invalidSpecification("\(creation.name) has no Windows setup recorded.")
@@ -754,7 +754,7 @@ extension MachineLibrary {
                 try secrets.secret(for: Self.productKeyItem(of: creation.id))
             } : nil
         if setup.usesProductKey, productKey == nil {
-            throw ServiceError.invalidSpecification("The product key of \(creation.name) is no longer in the Keychain.")
+            throw ServiceError.invalidSpecification(.creation(.productKeyGone(creation.name)))
         }
         let firmware = try await fetching { try await images.firmware(.edk2SecureBoot) }
         // The answer disc carries the bundle's drivers and agent.
@@ -1217,7 +1217,7 @@ extension MachineLibrary {
             try machine.validate()
             try GuestUserName.validate(user)
         } catch {
-            throw ServiceError.invalidSpecification(String(describing: error))
+            throw ServiceError.invalidSpecification(FailureReason(error))
         }
         return machine
     }

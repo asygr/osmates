@@ -248,7 +248,7 @@ public final class MachineCreatorModel {
     public var checksum = "" { didSet { refresh() } }
     public private(set) var checksumOffer: URL?
     public private(set) var imageInfo: DiskImageInfo?
-    public private(set) var imageProblem: String?
+    public private(set) var imageProblem: DiskImageProblem?
     // The person's cloud-init user-data for a Linux machine, or why the file chosen is not taken.
     public private(set) var userData: ChosenUserData?
     public private(set) var userDataProblem: MachineRequestProblem?
@@ -275,14 +275,14 @@ public final class MachineCreatorModel {
         chosenTemplate?.operatingSystem == .macOS
     }
 
-    public var templateIdentityNote: String? {
+    public func templateIdentityNote(in words: Wording) -> String? {
         guard let chosenTemplate, chosenTemplate.operatingSystem == .macOS else { return nil }
         let hasICloud = MacICloud.hasICloud(templateSources[chosenTemplate.id])
         guard templateIdentity == .keep else {
-            return hasICloud ? MacICloud.cloneNote(name: name.isEmpty ? "the new machine" : name) : nil
+            return hasICloud ? MacICloud.cloneNote(name: name.isEmpty ? nil : name, in: words) : nil
         }
         return MacICloud.copyNote(
-            name: name.isEmpty ? "The new machine" : name, source: chosenTemplate.name, hasICloud: hasICloud)
+            name: name.isEmpty ? nil : name, source: chosenTemplate.name, hasICloud: hasICloud, in: words)
     }
 
     public private(set) var importSource: HandedSource?
@@ -451,9 +451,9 @@ public final class MachineCreatorModel {
     }
 
     // ADR-0132 point 6's sentence, for a macOS machine made on a volume that can leave the Mac.
-    public var volumeNote: String? {
+    public func volumeNote(in words: Wording) -> String? {
         guard template?.system == .macOS, let chosenVolume, chosenVolume.canLeaveTheMac else { return nil }
-        return MacICloud.moveNote(name: name.isEmpty ? "the machine" : name, to: chosenVolume)
+        return MacICloud.moveNote(name: name.isEmpty ? nil : name, to: chosenVolume, in: words)
     }
 
     // The template the form checks against: an import has one only once its survey says its system.
@@ -1031,8 +1031,7 @@ public final class MachineCreatorModel {
     // (ADR-0221).
     public var latestRestoreImageNeedsMacOS: Explanation? {
         guard let problem = latestRestoreImage?.problem(on: host.macOS) else { return nil }
-        let explained = problem.explanation(file: "", creation: "")
-        return Explanation(problem: explained.problem, suggestion: explained.suggestion, kind: explained.kind)
+        return Explanation(.newestRestoreImage(problem))
     }
 
     public func usesPreset(_ preset: EgressPreset) -> Bool {
@@ -1216,9 +1215,9 @@ public final class MachineCreatorModel {
     }
 
     // Why the CPUs are more than its app gave it, while they are what the import raised them to (ADR-0147 point 5).
-    public var importCPUCountNote: String? {
+    public func importCPUCountNote(in words: Wording) -> String? {
         guard cpuCount == ImportSurvey.leastMacOSCPUCount else { return nil }
-        return importSurvey?.raisedCPUCountLine
+        return importSurvey?.raisedCPUCountLine(in: words)
     }
 
     private func forgetImport() {
@@ -1556,7 +1555,7 @@ public final class MachineCreatorModel {
         } catch {
             guard inspection == inspections else { return }
             if case ServiceError.unsupportedImage(let problem) = error {
-                imageProblem = problem.description
+                imageProblem = problem
             } else {
                 installationFile = nil
                 failure = error
@@ -1718,7 +1717,7 @@ public final class MachineCreatorModel {
         case .success:
             openedFile = .refused(OpenedFileProblem.notWindowsMedia.explanation(file: name))
         case .failure(ServiceError.unsupportedImage(let problem)):
-            openedFile = .refused(OpenedFileProblem.notBootableISO(problem.description).explanation(file: name))
+            openedFile = .refused(OpenedFileProblem.notBootableISO(problem).explanation(file: name))
         case .failure(let error):
             failure = error
         }

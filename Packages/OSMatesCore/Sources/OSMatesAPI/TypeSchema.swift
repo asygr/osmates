@@ -350,7 +350,8 @@ final class Probe: Decoder {
     }
 
     var codingPath: [any CodingKey] { [] }
-    var userInfo: [CodingUserInfoKey: Any] { [:] }
+    // The schema is the published JSON's, which leaves out what crosses between OSMates' processes alone.
+    var userInfo: [CodingUserInfoKey: Any] { [PublishedJSON.readKey: true] }
 
     func container<Key: CodingKey>(keyedBy type: Key.Type) throws -> KeyedDecodingContainer<Key> {
         let record = recorded ?? Recorded()

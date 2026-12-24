@@ -70,7 +70,7 @@ public struct DomainName: Hashable, Sendable, Comparable, CustomStringConvertibl
     }
 }
 
-public enum DomainNameError: Error, Hashable, Sendable, CustomStringConvertible {
+public enum DomainNameError: Error, Hashable, Sendable, Worded {
     case empty
     case notASCII(String)
     case tooLong(String)
@@ -78,14 +78,14 @@ public enum DomainNameError: Error, Hashable, Sendable, CustomStringConvertible 
     case labelTooLong(String)
     case badCharacter(String)
 
-    public var description: String {
+    public func description(in words: Wording) -> String {
         switch self {
-        case .empty: "the name is empty"
-        case .notASCII(let name): "\(name) is not ASCII: write it as its A-label, which starts with xn--"
-        case .tooLong: "a name has at most 253 characters"
-        case .emptyLabel(let name): "\(name) has an empty label"
-        case .labelTooLong(let label): "\(label) is longer than a label's 63 characters"
-        case .badCharacter(let name): "\(name) has a character other than letters, digits, - and _"
+        case .empty: words("the name is empty")
+        case .notASCII(let name): words("\(name) is not ASCII: write it as its A-label, which starts with xn--")
+        case .tooLong: words("a name has at most 253 characters")
+        case .emptyLabel(let name): words("\(name) has an empty label")
+        case .labelTooLong(let label): words("\(label) is longer than a label's 63 characters")
+        case .badCharacter(let name): words("\(name) has a character other than letters, digits, - and _")
         }
     }
 }

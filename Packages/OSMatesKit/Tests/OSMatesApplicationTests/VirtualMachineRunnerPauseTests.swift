@@ -8,7 +8,7 @@ import Testing
 
 // What the clipboard, the shares and the window's drops and input do while the machine holds its guest (ADR-0046).
 extension VirtualMachineRunnerTests {
-    static let pausedChannel = ClipboardChannel.unavailable("the machine is paused: \(fullVolume)")
+    static let pausedChannel = ClipboardChannel.unavailable(.noClipboard(.machinePaused(volumeFull)))
 
     @Test func refusesThePersonsPasteWhilePaused() async throws {
         let (runner, machine, run, _) = try await clipboardMachine()
@@ -86,7 +86,7 @@ extension VirtualMachineRunnerTests {
         _ = try await runner.guest(.startProcess(GuestProcessRequest(["cat"]), id: process, again: false))
         machine.emit(.paused(Self.volumeFull))
         try await eventually { coordinator.reportedStates.last == .paused }
-        let paused = ServiceError.machinePaused(spec.name, Self.fullVolume, reason: Self.volumeFull)
+        let paused = ServiceError.machinePaused(spec.name, .hold(Self.volumeFull), reason: Self.volumeFull)
 
         await #expect(throws: paused) { try await runner.guest(.clipboardState) }
         await #expect(throws: paused) {
@@ -101,7 +101,7 @@ extension VirtualMachineRunnerTests {
             try await runner.guest(.waitForProcess(process: process, wait: .zero))
         } throws: { error in
             guard case .guestAgentSilent(let silence) = error as? ServiceError else { return false }
-            return silence.held == Self.fullVolume
+            return silence.held == .paused(Self.volumeFull)
         }
         machine.emit(.resumed)
         try await eventually { coordinator.reportedStates.last == .running }
@@ -139,7 +139,7 @@ extension VirtualMachineRunnerTests {
         try await eventually { await runner.agentStatus().guest != nil }
         machine.emit(.paused(Self.volumeFull))
         try await eventually { coordinator.reportedStates.last == .paused }
-        let paused = ServiceError.machinePaused(spec.name, Self.fullVolume, reason: Self.volumeFull)
+        let paused = ServiceError.machinePaused(spec.name, .hold(Self.volumeFull), reason: Self.volumeFull)
         let report = GuestDraggedFile(path: "C:\\report.pdf", isFolder: false, count: 1, bytes: 3)
         machine.guest.dragged = [report]
 
@@ -180,7 +180,7 @@ extension VirtualMachineRunnerTests {
         release.finish()
         await holding.value
 
-        let paused = ServiceError.machinePaused(spec.name, Self.fullVolume, reason: Self.volumeFull)
+        let paused = ServiceError.machinePaused(spec.name, .hold(Self.volumeFull), reason: Self.volumeFull)
         await #expect(throws: paused) { try await drop.value }
         await #expect(throws: paused) { try await input.value }
         await paste.value

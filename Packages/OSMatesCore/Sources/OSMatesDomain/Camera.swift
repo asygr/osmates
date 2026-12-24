@@ -154,16 +154,19 @@ public struct CameraReport: Codable, Hashable, Sendable {
     }
 }
 
-public enum CameraError: Error, Equatable, Sendable, CustomStringConvertible {
+public enum CameraError: Error, Codable, Hashable, Sendable, Worded {
     case notOnThisMachine
     case invalidDevice
 
-    public var description: String {
+    public func description(in words: Wording) -> String {
         switch self {
         case .notOnThisMachine:
-            "Only Windows and Linux machines on the OSMates engine have a camera."
+            words("Only Windows and Linux machines on the OSMates engine have a camera.")
         case .invalidDevice:
-            "A camera is named by its name or unique ID: 1 to 256 bytes without control characters, or default."
+            words(
+                """
+                A camera is named by its name or unique ID: 1 to 256 bytes without control characters, or default.
+                """)
         }
     }
 }

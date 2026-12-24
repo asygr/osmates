@@ -1273,7 +1273,10 @@ import Testing
         _ = try await a.enable("box")
         await a.roaming.historiesEnded()
 
-        await #expect(throws: ServiceError.invalidInput("Park or disable box before removing home from this Mac.")) {
+        await #expect(
+            throws: ServiceError.roaming(
+                .machinesFirst(store: "home", RoamingMachinesFirst(change: .removeStore, here: ["box"])))
+        ) {
             try await a.roaming.roaming(.removeStore("home"))
         }
 
@@ -1815,7 +1818,7 @@ import Testing
         _ = try await a.checkpoint("box")
         _ = try await a.remove(mini)
         let refused = await Self.problem { try await a.checkpoint("box") }
-        #expect(refused == .storeDamaged(store: "home", reason: "box has used up its keys"))
+        #expect(refused == .storeDamaged(store: "home", reason: .keysUsedUp(machine: "box")))
     }
 
     enum Send: CaseIterable, Sendable {
@@ -2626,7 +2629,10 @@ import Testing
         Self.linux("box", on: a, chunks: [1])
         _ = try await a.enable("box")
 
-        await #expect(throws: ServiceError.invalidInput("Park box before removing this Mac from home.")) {
+        await #expect(
+            throws: ServiceError.roaming(
+                .machinesFirst(store: "home", RoamingMachinesFirst(change: .removeThisMac, here: ["box"])))
+        ) {
             try await a.remove(a)
         }
         _ = try await a.park("box")

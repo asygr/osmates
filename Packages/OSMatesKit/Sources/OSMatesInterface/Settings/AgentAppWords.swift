@@ -18,8 +18,12 @@ enum AgentAppWords {
     static func detail(of app: AgentApp) -> String {
         switch app.state {
         case .mixed:
-            app.files.map { String(localized: "\($0.path): \(state($0.state))", bundle: .module) }
-                .joined(separator: "\n")
+            app.files.map { file in
+                String(
+                    localized: "agent.app.file", defaultValue: "\(file.path): \(state(file.state))", bundle: .module,
+                    comment: "A settings file's path, then whether it is connected")
+            }
+            .joined(separator: "\n")
         case .unreadable(let reason):
             reason
         case .notConnected, .connected, .connectedToAnother:

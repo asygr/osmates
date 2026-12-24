@@ -16,9 +16,9 @@ import Testing
             display: DisplaySpec(width: 1920, height: 1200, scale: 2), account: GuestAccount(user: "ana"))
         try await world.store.update(mac)
 
-        await #expect(
-            throws: ServiceError.settingOutOfRange("Apple offers no nested virtualization for macOS machines.")
-        ) {
+        let refusal = ServiceError.settingOutOfRange(.nestedVirtualization(.notOnMacOS))
+        #expect(refusal.description == "Apple offers no nested virtualization for macOS machines.")
+        await #expect(throws: refusal) {
             _ = try await world.supervisor.change(.nestedVirtualization(on), of: "mac")
         }
         #expect(try await world.library.machine(named: "mac").nestedVirtualization == nil)

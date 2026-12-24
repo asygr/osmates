@@ -109,23 +109,84 @@ public struct SharedFolder: Codable, Hashable, Sendable {
 // folder.
 public struct ShareStatus: Codable, Hashable, Sendable {
     public var share: SharedFolder
-    public var problem: String?
+    public var problem: FailureReason?
     // Where the guest sees it, once its agent has mounted the share device with it (ADR-0082).
     public var guestPath: String?
     // Why the guest has no mount of it yet: its agent failed to mount, or has not answered.
-    public var unmounted: String?
+    public var unmounted: FailureReason?
     // Why the Mac's changes to it no longer reach the guest's watchers.
     public var eventsOff: String?
 
     public init(
-        share: SharedFolder, problem: String? = nil, guestPath: String? = nil, unmounted: String? = nil,
-        eventsOff: String? = nil
+        share: SharedFolder, problem: FailureReason? = nil, guestPath: String? = nil,
+        unmounted: FailureReason? = nil, eventsOff: String? = nil
     ) {
         self.share = share
         self.problem = problem
         self.guestPath = guestPath
         self.unmounted = unmounted
         self.eventsOff = eventsOff
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case share, problem, guestPath, unmounted, eventsOff
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        func reason(_ key: CodingKeys) throws -> FailureReason? {
+            guard PublishedJSON.reads(decoder) else {
+                return try container.decodeIfPresent(FailureReason.self, forKey: key)
+            }
+            return try container.decodeIfPresent(String.self, forKey: key).map { FailureReason($0) }
+        }
+        self.init(
+            share: try container.decode(SharedFolder.self, forKey: .share), problem: try reason(.problem),
+            guestPath: try container.decodeIfPresent(String.self, forKey: .guestPath),
+            unmounted: try reason(.unmounted),
+            eventsOff: try container.decodeIfPresent(String.self, forKey: .eventsOff))
+    }
+
+    // The API's JSON has the reasons in English, without their cause (ADR-0275).
+    public func encode(to encoder: any Encoder) throws {
+        let isPublished = PublishedJSON.writes(encoder)
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        func encode(_ reason: FailureReason?, _ key: CodingKeys) throws {
+            if isPublished {
+                try container.encodeIfPresent(reason?.description, forKey: key)
+            } else {
+                try container.encodeIfPresent(reason, forKey: key)
+            }
+        }
+        try container.encode(share, forKey: .share)
+        try encode(problem, .problem)
+        try container.encodeIfPresent(guestPath, forKey: .guestPath)
+        try encode(unmounted, .unmounted)
+        try container.encodeIfPresent(eventsOff, forKey: .eventsOff)
+    }
+}
+
+// Why the guest does not see a share the machine has, as the worker met it.
+public enum ShareProblem: Error, Codable, Hashable, Sendable {
+    // The reason is macOS'.
+    case cannotOpen(String, String)
+    case changedMeanwhile(String)
+    case tooManyShares(String)
+    case protected(String)
+    case overlapping(String)
+    case notMountedYet
+}
+
+extension ShareProblem: Worded {
+    public func description(in words: Wording) -> String {
+        switch self {
+        case .cannotOpen(let path, let reason): words("the worker cannot open \(path): \(reason)")
+        case .changedMeanwhile(let path): words("the worker cannot open \(path): it changed meanwhile")
+        case .tooManyShares(let path): words("the worker cannot open \(path): too many shares")
+        case .protected(let path): words("\(path) holds or is inside OSMates' machine library or image cache")
+        case .overlapping(let path): words("\(path) is inside another share's folder, or holds it")
+        case .notMountedYet: words("the guest's agent has not mounted it yet")
+        }
     }
 }
 
@@ -144,7 +205,7 @@ public enum ShareGeneration {
     }
 }
 
-public enum SharedFolderError: Error, Equatable, Sendable {
+public enum SharedFolderError: Error, Codable, Hashable, Sendable {
     case invalidName(String)
     case invalidFolder(String)
     case duplicateName(String)
@@ -154,26 +215,38 @@ public enum SharedFolderError: Error, Equatable, Sendable {
     case noSuchShare(String)
 }
 
-extension SharedFolderError: CustomStringConvertible {
-    public var description: String {
+extension SharedFolderError: Worded {
+    public func description(in words: Wording) -> String {
         switch self {
         case .invalidName(let name):
-            "\"\(name)\" is not a valid share name: use 1 to \(SharedFolder.maximumNameLength) letters, digits, "
-                + "spaces, hyphens, underscores and dots, not starting or ending with a space or a dot, and not a "
-                + "Windows device name such as CON or LPT1."
+            words(
+                """
+                "\(name)" is not a valid share name: use 1 to \(SharedFolder.maximumNameLength) letters, digits, \
+                spaces, hyphens, underscores and dots, not starting or ending with a space or a dot, and not a \
+                Windows device name such as CON or LPT1.
+                """)
         case .invalidFolder(let path):
-            "\"\(path)\" is not a folder to share: give an absolute path, without . or .. or a slash at its end."
+            words(
+                """
+                "\(path)" is not a folder to share: give an absolute path, without . or .. or a slash at its end.
+                """)
         case .duplicateName(let name):
-            "The machine already has a share named \"\(name)\"; names are told apart ignoring case."
+            words("The machine already has a share named \"\(name)\"; names are told apart ignoring case.")
         case .overlapping(let first, let second):
-            "The folders of shares \"\(first)\" and \"\(second)\" overlap: share either one folder or the other."
+            words(
+                """
+                The folders of shares "\(first)" and "\(second)" overlap: share either one folder or the other.
+                """)
         case .protectedFolder(let path):
-            "\(path) is or holds OSMates' own files, its machines' disks and firmware and its audit trail among them, "
-                + "which a guest must not reach; share another folder."
+            words(
+                """
+                \(path) is or holds OSMates' own files, its machines' disks and firmware and its audit trail among \
+                them, which a guest must not reach; share another folder.
+                """)
         case .tooMany(let count):
-            "\(count) shares are more than the \(SharedFolder.limit) a machine can have."
+            words("\(count) shares are more than the \(SharedFolder.limit) a machine can have.")
         case .noSuchShare(let name):
-            "The machine has no share named \"\(name)\"."
+            words("The machine has no share named \"\(name)\".")
         }
     }
 }

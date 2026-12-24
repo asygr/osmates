@@ -648,7 +648,7 @@ final class VirtualizationMachine: NSObject, RunningMachine {
         -> SavedMachine
     {
         if case .unsupported(let reason) = memorySaving {
-            throw VirtualizationError.suspendFailed(reason)
+            throw VirtualizationError.suspendFailed(reason.description)
         }
         holds.beginSnapshot()
         if let failure = await applyHolds() {
@@ -1113,14 +1113,13 @@ final class VirtualizationMachine: NSObject, RunningMachine {
     nonisolated static func memorySaving(of configuration: VZVirtualMachineConfiguration, accelerated: Bool)
         -> MemorySaving
     {
-        guard !accelerated else { return .unsupported(AcceleratedGraphics.memoryNotSaved) }
+        guard !accelerated else { return .unsupported(.savedMemory(.linuxGPU)) }
         do {
             try configuration.validateSaveRestoreSupport()
             return VirtualMachineConfigurationBuilder.savedMemoryNeedsUSBDriver(configuration)
                 ? .whileGuestDrivesUSB : .supported
         } catch {
-            return .unsupported(
-                "Apple Virtualization cannot save this machine's configuration: \(error.localizedDescription)")
+            return .unsupported(.savedMemory(.configuration(error.localizedDescription)))
         }
     }
 
@@ -1158,7 +1157,7 @@ final class VirtualizationMachine: NSObject, RunningMachine {
                     sizeInPixels: CGSize(width: requested.width, height: requested.height))
             }
         } catch {
-            return .failed(error.localizedDescription)
+            return .failed(FailureReason(error.localizedDescription))
         }
         requestedScale = requested.scale
         return .acknowledged
@@ -1198,7 +1197,7 @@ final class VirtualizationMachine: NSObject, RunningMachine {
 
     private static func refused(_ requested: DisplaySpec) -> DisplayDeviceResult {
         let limits = DisplaySpec.limits(engine: .virtualization, system: .linux, scale: requested.scale)
-        return .failed("The accelerated GPU's display is \(limits); ask for another size.")
+        return .failed(.display(.outsideAcceleratedGPU(limits)))
     }
 
     // MARK: - Displays as ports (ADR-0226)
@@ -1259,13 +1258,13 @@ final class VirtualizationMachine: NSObject, RunningMachine {
             do {
                 folder = try result.get()
             } catch {
-                statuses.append(ShareStatus(share: share, problem: String(describing: error)))
+                statuses.append(ShareStatus(share: share, problem: FailureReason(error)))
                 continue
             }
             do {
                 try VZMultipleDirectoryShare.validateName(share.name)
             } catch {
-                statuses.append(ShareStatus(share: share, problem: error.localizedDescription))
+                statuses.append(ShareStatus(share: share, problem: FailureReason(error.localizedDescription)))
                 continue
             }
             directories[share.name] = VZSharedDirectory(url: folder, readOnly: share.readOnly)

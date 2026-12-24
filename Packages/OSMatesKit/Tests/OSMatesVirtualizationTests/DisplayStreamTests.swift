@@ -486,7 +486,7 @@ final class ScriptedFrames: Sendable {
             try await picture.value
         } throws: { error in
             guard case .displayNotDrawn(let reason) = error as? ServiceError else { return false }
-            return reason.contains("the Mac's displays are asleep")
+            return reason.description.contains("the Mac's displays are asleep")
         }
     }
 
@@ -773,7 +773,7 @@ extension DisplayStreamTests {
             _ = try await driving { try await stream.latest() }
         } throws: { error in
             guard case .displayNotDrawn(let reason) = error as? ServiceError else { return false }
-            return reason.hasPrefix("No frame of dev's display at its size came within")
+            return reason.description.hasPrefix("No frame of dev's display at its size came within")
         }
     }
 

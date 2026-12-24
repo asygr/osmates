@@ -592,10 +592,11 @@ import Testing
     @Test func aPortInUseIsNotAdded() async throws {
         listening.refuse(Self.web.hostPort, with: .inUse(address: "127.0.0.1:18080"))
         let forwarding = forwarding()
-        await #expect(
-            throws: ServiceError.forwardUnavailable(
-                "127.0.0.1:18080 (tcp) is in use on the Mac; `lsof -nP -iTCP:18080` shows by what.")
-        ) { try await forwarding.add(Self.web) }
+        let refusal = await #expect(throws: ServiceError.self) { try await forwarding.add(Self.web) }
+        #expect(refusal == .forwardUnavailable(.forwarding(.inUse(address: "127.0.0.1:18080", Self.web.key))))
+        #expect(
+            refusal?.description
+                == "127.0.0.1:18080 (tcp) is in use on the Mac; lsof -nP -iTCP:18080 shows by what.")
         #expect(await forwarding.statuses().isEmpty)
     }
 
@@ -603,8 +604,10 @@ import Testing
         listening.refuse(Self.dns.hostPort, with: .inUse(address: "[::1]:15353"))
         let forwarding = forwarding()
         await forwarding.start([Self.dns])
-        let reason = "[::1]:15353 (udp) is in use on the Mac; `lsof -nP -iUDP:15353` shows by what"
-        #expect(await forwarding.statuses().map(\.state) == [.unavailable(reason)])
+        let problem = ForwardProblem.inUse(address: "[::1]:15353", Self.dns.key)
+        let reason = "[::1]:15353 (udp) is in use on the Mac; lsof -nP -iUDP:15353 shows by what"
+        #expect(await forwarding.statuses().map(\.state) == [.unavailable(.forwarding(problem))])
+        #expect(problem.description == reason)
         try await eventually(timeout: .seconds(10), every: .milliseconds(5)) {
             events.values == [.forwardUnavailable(forward: "15353/udp", reason: reason)]
         }

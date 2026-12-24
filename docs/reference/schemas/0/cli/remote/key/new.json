@@ -224,7 +224,7 @@
           "type": "boolean"
         },
         "networkProblem": {
-          "type": "string"
+          "$ref": "#/$defs/StatedReason"
         },
         "pairedMacs": {
           "type": "integer"
@@ -264,6 +264,9 @@
         "url"
       ],
       "type": "object"
+    },
+    "StatedReason": {
+      "type": "string"
     },
     "TailnetName": {
       "type": "string"

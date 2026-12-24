@@ -1,5 +1,6 @@
 import Foundation
 import OSMatesDomain
+import OSMatesTesting
 import Testing
 
 // One display rule for every path a size takes (ADR-0044).
@@ -208,6 +209,8 @@ import Testing
         let display = DisplaySpec(width: 1920, height: 1200)
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
+        encoder.userInfo[HostText.formKey] = HostText.Form.escaped
+        encoder.userInfo[Explanation.formKey] = PublishedErrorForm()
         func json(_ outcome: DisplayResizeResult.Outcome) throws -> String {
             String(decoding: try encoder.encode(DisplayResizeResult(display: display, outcome: outcome)), as: UTF8.self)
         }

@@ -10,26 +10,18 @@ public enum Watchdog {
     // osmatesd's record of each machine's restarts in the hour, in ~/Library/Application Support/OSMates.
     public static let record = "watchdog-restarts.json"
 
-    public static let temporaryRefusal =
-        "A temporary machine is deleted when it stops, so its watchdog can't start it again."
+    public static let temporaryRefusal = temporaryRefusal(in: .english)
 
-    public static func leftStopped(name: String) -> Explanation {
-        Explanation(
-            problem: "\(name)'s guest agent didn't answer for 3 minutes a fourth time within an hour. OSMates "
-                + "restarted it 3 times, then shut it down and left it stopped.",
-            suggestion: "Start it once you know why its guest agent stops answering; its events say when it did.",
-            actions: [.start(machine: name, withoutNetwork: false, queue: false)])
+    public static func temporaryRefusal(in words: Wording) -> String {
+        words("A temporary machine is deleted when it stops, so its watchdog can't start it again.")
     }
 
-    // With the start's own suggestion and actions, or Start when it has none.
+    public static func leftStopped(name: String) -> Explanation {
+        Explanation(.watchdogLeftStopped(machine: name))
+    }
+
     public static func notStarted(name: String, _ failure: Explanation) -> Explanation {
-        let shutDown: HostText =
-            "\(host: name)'s guest agent didn't answer for 3 minutes, so OSMates shut it down to restart it, and it "
-            + "didn't start: "
-        let start = RecoveryAction.start(machine: name, withoutNetwork: false, queue: false)
-        return Explanation(
-            code: failure.code, problem: shutDown + failure.problem, suggestion: failure.suggestion,
-            actions: failure.actions.isEmpty ? [start] : failure.actions, kind: failure.kind)
+        Explanation(.watchdogDidNotStart(machine: name, failure))
     }
 }
 

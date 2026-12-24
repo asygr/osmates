@@ -44,7 +44,7 @@ extension VirtualMachineCommand {
                 print(VirtualMachineToolbox.describe(state))
             }
             if self.state == .on, !state.on {
-                let reason = state.reason ?? "\(state.machine) kept its desktop in its window."
+                let reason = state.reason?.description ?? "\(state.machine) kept its desktop in its window."
                 throw CommandLineFailure.checkFailed(Explanation(problem: HostText(host: reason)))
             }
         }

@@ -75,7 +75,7 @@ enum ImportPanel {
         panel.canChooseDirectories = true
         panel.treatsFilePackagesAsDirectories = false
         panel.allowsMultipleSelection = false
-        panel.message = String(localized: "Choose the machine's folder, or one of its disk files.")
+        panel.message = String(localized: "Choose the machine’s folder, or one of its disk files.")
         panel.prompt = String(localized: "Choose")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         chosen(url)

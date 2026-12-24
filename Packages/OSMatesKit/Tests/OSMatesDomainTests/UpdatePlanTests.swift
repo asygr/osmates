@@ -34,7 +34,7 @@ import Testing
 
         let offer = offer(plan, "debian")
         #expect(offer?.choices == [.shutDown, .wait] && offer?.defaultChoice == .wait)
-        #expect(offer?.why == "It cannot be suspended: it is still starting.")
+        #expect(offer?.why?.description == "It cannot be suspended: it is still starting.")
     }
 
     @Test func anEngineMachineIsSuspendedOnlyAcrossTheSameEngine() {
@@ -43,7 +43,7 @@ import Testing
         #expect(offer(plan, "windows", engine: "e1")?.defaultChoice == .suspend)
         let changed = offer(plan, "windows", engine: "e2")
         #expect(changed?.choices == [.shutDown, .wait] && changed?.defaultChoice == .wait)
-        #expect(changed?.why?.contains("engine") == true)
+        #expect(changed?.why?.description.contains("engine") == true)
         #expect(
             offer(plan, "windows", engine: nil)?.defaultChoice == .wait, "a build without a revision is another engine")
     }
@@ -60,7 +60,7 @@ import Testing
         #expect(offer(plan, "a")?.defaultChoice == .suspend)
         let second = offer(plan, "b")
         #expect(second?.choices.contains(.suspend) == true && second?.defaultChoice == .wait)
-        #expect(second?.why == UpdatePlan.roomForAll)
+        #expect(second?.why == .roomForAll)
         #expect(offer(plan, "c")?.defaultChoice == .suspend, "it still fits beside the first")
     }
 
@@ -81,7 +81,7 @@ import Testing
 
         let offer = offer(plan, "spec")
         #expect(offer?.choices == [.shutDown, .wait] && offer?.defaultChoice == .wait)
-        #expect(offer?.why == UpdatePlan.fromSpecFile)
+        #expect(offer?.why == .fromSpecFile)
     }
 
     @Test func aForeignMachineFollowsItsAnnouncement() {

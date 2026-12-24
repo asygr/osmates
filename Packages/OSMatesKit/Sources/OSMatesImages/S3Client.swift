@@ -122,7 +122,7 @@ final class S3Client: Sendable {
             let failure = Self.failure(body, response)
             // GetObject's error for an object in an archive storage class.
             if case .refused(403, "InvalidObjectState", _) = failure {
-                throw S3Error.withheld(etag: nil, reason: "is archived")
+                throw S3Error.withheld(etag: nil, reason: .archived)
             }
             throw failure
         }
@@ -256,7 +256,7 @@ final class S3Client: Sendable {
                 where key != nil && [.cannotDecodeRawData, .cannotDecodeContentData].contains(error.code)
             {
                 // The Content-Encoding its writer gave the object.
-                throw S3Error.withheld(etag: nil, reason: "doesn't decode")
+                throw S3Error.withheld(etag: nil, reason: .undecodable)
             } catch {
                 guard attempt < Self.attempts else { throw S3Error.unreachable(Self.reason(error)) }
                 Self.logger.notice(
@@ -301,7 +301,7 @@ final class S3Client: Sendable {
                     return S3Error.unexpectedAnswer(
                         status: response.statusCode, reason: "it sent more than \(bound) bytes")
                 }
-                return S3Error.withheld(etag: etag, reason: "is larger than \(bound) bytes")
+                return S3Error.withheld(etag: etag, reason: .tooLarge(limit: bound))
             })
     }
 

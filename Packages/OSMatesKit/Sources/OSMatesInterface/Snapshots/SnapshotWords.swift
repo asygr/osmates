@@ -167,7 +167,8 @@ public enum SnapshotWords {
     public static func label(_ details: SnapshotDetails) -> String {
         let record = details.record
         return [
-            record.name, line(record), record.isKept ? String(localized: "Kept", bundle: .module) : nil, size(details),
+            record.shownName, line(record), record.isKept ? String(localized: "Kept", bundle: .module) : nil,
+            size(details),
         ]
         .compactMap(\.self).joined(separator: ", ")
     }
@@ -242,7 +243,7 @@ public enum SnapshotWords {
                 String(localized: "You can’t undo this action.", bundle: .module)
             }
         return ConfirmationWords(
-            title: String(localized: "Delete “\(details.record.name)”?", bundle: .module), message: message,
+            title: String(localized: "Delete “\(details.record.shownName)”?", bundle: .module), message: message,
             action: String(localized: "Delete", bundle: .module))
     }
 

@@ -236,58 +236,59 @@ extension VirtualMachineSupervisor {
                 try change.validate(for: current, limits: limits)
             }
         } catch let error as ClipboardError {
-            throw ServiceError.clipboardNotOnThisGuest(error.description)
+            throw ServiceError.clipboardNotOnThisGuest(FailureReason(error))
         } catch let error as DragAndDropError {
-            throw ServiceError.settingOutOfRange(error.description)
+            throw ServiceError.settingOutOfRange(FailureReason(error))
         } catch let error as AppLaunchersError {
-            throw ServiceError.settingOutOfRange(error.description)
+            throw ServiceError.settingOutOfRange(FailureReason(error))
         } catch let error as EgressRequestError {
-            throw ServiceError.invalidInput(error.description)
+            throw ServiceError.invalidInput(FailureReason(error))
         } catch let error as SharedFolderError {
-            throw ServiceError.invalidShare(error.description)
+            throw ServiceError.invalidShare(FailureReason(error))
         } catch let error as ShortcutProfileError {
-            throw ServiceError.shortcutsNotOnThisGuest(error.description)
+            throw ServiceError.shortcutsNotOnThisGuest(FailureReason(error))
         } catch let error as SoundError {
-            throw ServiceError.soundNotOnThisMachine(error.description)
+            throw ServiceError.soundNotOnThisMachine(FailureReason(error))
         } catch let error as CameraError {
-            throw ServiceError.settingOutOfRange(error.description)
+            throw ServiceError.settingOutOfRange(FailureReason(error))
         } catch let error as RosettaError {
-            throw ServiceError.rosettaNotOnThisMachine(error.description)
+            throw ServiceError.rosettaNotOnThisMachine(FailureReason(error))
         } catch let error as AcceleratedGraphicsError {
-            throw ServiceError.settingOutOfRange(error.description)
+            throw ServiceError.settingOutOfRange(FailureReason(error))
         } catch let error as DisplayError {
-            throw ServiceError.settingOutOfRange(error.description)
+            throw ServiceError.settingOutOfRange(FailureReason(error))
         } catch let error as SecureBootError {
-            throw ServiceError.settingOutOfRange(error.description)
+            throw ServiceError.settingOutOfRange(FailureReason(error))
         } catch let error as SecurityKeyError {
-            throw ServiceError.settingOutOfRange(error.description)
+            throw ServiceError.settingOutOfRange(FailureReason(error))
         } catch let error as NestedVirtualizationError {
-            throw ServiceError.settingOutOfRange(error.description)
+            throw ServiceError.settingOutOfRange(FailureReason(error))
         } catch let error as ResourceLimitsError {
-            throw ServiceError.settingOutOfRange(error.description)
+            throw ServiceError.settingOutOfRange(FailureReason(error))
         } catch let error as ProcessorModelError {
-            throw ServiceError.settingOutOfRange(error.description)
+            throw ServiceError.settingOutOfRange(FailureReason(error))
         } catch let error as PortForwardError {
-            throw ServiceError.invalidForward(error.description)
+            throw ServiceError.invalidForward(FailureReason(error))
         } catch let error as EgressRuleError {
             throw ServiceError.invalidEgressRule(rule: change.description, reason: error.description)
         } catch let error as CredentialError {
-            throw ServiceError.invalidCredential(error.description)
+            throw ServiceError.invalidCredential(FailureReason(error))
         } catch let refusal as FixedAddressRefusal {
             throw ServiceError.fixedAddressRefused(refusal)
         } catch let refusal as NetworkInterfaceRefusal {
-            throw ServiceError.settingOutOfRange(refusal.description)
+            throw ServiceError.settingOutOfRange(FailureReason(refusal))
         } catch DiscDriveError.noSuchDrive(let drive) {
             throw ServiceError.noDiscDrive(machine: current.name, drive: drive, required: false)
         } catch DiscDriveError.required(let drive) {
             throw ServiceError.noDiscDrive(machine: current.name, drive: drive, required: true)
         } catch {
-            throw ServiceError.invalidSpecification(String(describing: error))
+            throw ServiceError.invalidSpecification(FailureReason(error))
         }
         // A spec file's machine on Virtualization.framework has no config.json for its next start (ADR-0144 point 4).
         if configuration == nil, current.boot.engine == .virtualization {
             switch change {
-            case .mute, .microphone: throw ServiceError.soundNotOnThisMachine(SoundError.takenFromSpecFile.description)
+            case .mute, .microphone:
+                throw ServiceError.soundNotOnThisMachine(FailureReason(SoundError.takenFromSpecFile))
             default: break
             }
         }
@@ -315,7 +316,7 @@ extension VirtualMachineSupervisor {
         // A Mac port serves one machine at a time (ADR-0084).
         if case .forward(let forward) = change, let other = runningForwarder(of: forward.key, besides: current.id) {
             throw ServiceError.invalidForward(
-                PortForwardError.forwardedByAnother(forward.key, machine: other).description)
+                FailureReason(PortForwardError.forwardedByAnother(forward.key, machine: other)))
         }
         // Hardware and the network only while the machine is stopped, so that memory snapshots stay consistent with
         // the hardware they record; the policy is only recorded (ADR-0079).
@@ -325,9 +326,7 @@ extension VirtualMachineSupervisor {
         case .whileStopped, .anyTime:
             guard let configuration else {
                 throw ServiceError.invalidSpecification(
-                    "A machine from a spec file changes only its clipboard, shares, shortcuts, forwards, its network "
-                        + "access, its mute, microphone and camera on the OSMates engine, and whether it keeps the Mac "
-                        + "awake.")
+                    .machine(.fromSpecFileOnlyLive))
             }
             // A network change writes the network's record, then the configuration, in one turn, which other network
             // changes and the starts that read the record wait for (ADR-0148 point 8, amended).
@@ -437,7 +436,7 @@ extension VirtualMachineSupervisor {
     // its windows; one that checks in later reads it in its assignment (ADR-0235 points 8 and 9).
     private func rename(_ configuration: MachineConfiguration?, name: String?, hostName: String?) async throws {
         guard let configuration else {
-            throw ServiceError.invalidSpecification("A machine from a spec file takes its name from the file.")
+            throw ServiceError.invalidSpecification(.machine(.nameFromSpecFile))
         }
         guard name != nil || hostName != nil else {
             throw ServiceError.invalidInput("Give a new name, a new host name, or both.")
@@ -533,7 +532,7 @@ extension VirtualMachineSupervisor {
     // 15 seconds for the image to open and go in, 10 for the guest to eject the disc it holds, 5 to spare.
     static let discChangeAnswer = Duration.seconds(30)
 
-    static let noDiscController = "it does not say whether its run had a USB controller for discs"
+    static let noDiscController = FailureReason.machine(.noDiscController)
 
     // The worker applies the policy by its run's path, then osmatesd records it (ADR-0086 decision 13). A spec-file
     // machine on the direct path takes an allowlist only from its spec: it has no restart that would apply it.
@@ -633,7 +632,7 @@ extension VirtualMachineSupervisor {
         do {
             try spec.checkDisplay(display)
         } catch {
-            throw ServiceError.invalidInput(String(describing: error))
+            throw ServiceError.invalidInput(FailureReason(error))
         }
     }
 }

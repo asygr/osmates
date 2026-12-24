@@ -68,20 +68,24 @@ public enum EditionFeature: String, Codable, Hashable, Sendable, CaseIterable, C
         }
     }
 
-    // What a refusal says needs Pro: "Exporting a recording needs OSMates Pro."
-    public var activity: String {
+    // "Exporting a recording needs OSMates Pro. This Mac runs OSMates Free.", as a refusal says it.
+    public func needs(_ entitlement: Entitlement, in words: Wording = .english) -> String {
+        "\(needs(edition.title, in: words)) \(entitlement.standing(in: words))"
+    }
+
+    private func needs(_ edition: String, in words: Wording) -> String {
         switch self {
-        case .proxyCredentials: "Giving a machine a credential"
-        case .recordingExport: "Exporting a recording"
-        case .trajectories: "Collecting and exporting agent trajectories"
-        case .testMatrix: "Running a test matrix"
-        case .templatePush: "Pushing a template to a registry"
-        case .watchdog: "Restarting a machine whose guest agent stopped answering"
-        case .unattendedUpdate: "Finishing an update without the app"
-        case .machineRoaming: "Moving a machine between Macs"
-        case .auditExport: "Exporting the audit trail"
-        case .sharedImages: "Listing your organization's images"
-        case .teamMacs: "Reporting this Mac to your team"
+        case .proxyCredentials: words("Giving a machine a credential needs OSMates \(edition).")
+        case .recordingExport: words("Exporting a recording needs OSMates \(edition).")
+        case .trajectories: words("Collecting and exporting agent trajectories needs OSMates \(edition).")
+        case .testMatrix: words("Running a test matrix needs OSMates \(edition).")
+        case .templatePush: words("Pushing a template to a registry needs OSMates \(edition).")
+        case .watchdog: words("Restarting a machine whose guest agent stopped answering needs OSMates \(edition).")
+        case .unattendedUpdate: words("Finishing an update without the app needs OSMates \(edition).")
+        case .machineRoaming: words("Moving a machine between Macs needs OSMates \(edition).")
+        case .auditExport: words("Exporting the audit trail needs OSMates \(edition).")
+        case .sharedImages: words("Listing your organization's images needs OSMates \(edition).")
+        case .teamMacs: words("Reporting this Mac to your team needs OSMates \(edition).")
         }
     }
 
@@ -347,35 +351,45 @@ public struct Entitlement: Codable, Hashable, Sendable, CustomStringConvertible 
     }
 
     // "This Mac runs OSMates Free: its license ended on 2026-12-01.", as refusals and `osmates account` say it.
-    public var standing: String {
-        let runs = "This Mac runs OSMates \(edition.title)"
-        let day = { (date: Date) in date.formatted(.iso8601.year().month().day()) }
-        switch (lapse, basis) {
-        case (.ended(let date)?, _): return "\(runs): its license ended on \(day(date))."
-        case (.unconfirmed(let since)?, _): return "\(runs): its account couldn't be confirmed since \(day(since))."
-        case (.releaseAfterUpdates(let date)?, _):
-            return "\(runs): this release came out after its Pro updates ended on \(day(date))."
-        case (.releaseBetweenUpdates(let ended, let renewed)?, _):
-            return "\(runs): this release came out between the end of its Pro updates on \(day(ended)) and their "
-                + "renewal on \(day(renewed))."
-        case (.releaseBeforeListedUpdates(let from)?, _):
-            return "\(runs): this release came out before the oldest year of Pro updates its account lists, from "
-                + "\(day(from))."
-        case (.unreadable?, _): return "\(runs): its account couldn't be read."
-        case (.macLimit(let holders)?, _): return "\(runs): \(Self.inUse(holders.count))."
-        case (.removedFromAccount(let date)?, _): return "\(runs): it was signed out by its account on \(day(date))."
-        case (.accountLocked?, _): return "\(runs): its account is locked."
-        case (nil, .builtFromSource): return "\(runs): this copy is built from source."
-        case (nil, .beta): return "\(runs): before 1.0, a copy without account sign-in runs everything."
-        case (nil, .account): return "\(runs)."
-        }
-    }
+    public var standing: String { standing(in: .english) }
 
-    private static func inUse(_ macs: Int) -> String {
-        switch macs {
-        case 0: "the account's Macs are all in use"
-        case 1: "the account's Mac is in use"
-        default: "the account's \(macs) Macs are in use"
+    public func standing(in words: Wording) -> String {
+        let title = edition.title
+        return switch (lapse, basis) {
+        case (.ended(let date)?, _): words("This Mac runs OSMates \(title): its license ended on \(words.day(date)).")
+        case (.unconfirmed(let since)?, _):
+            words("This Mac runs OSMates \(title): its account couldn't be confirmed since \(words.day(since)).")
+        case (.releaseAfterUpdates(let date)?, _):
+            words(
+                """
+                This Mac runs OSMates \(title): this release came out after its Pro updates ended on \(words.day(date)).
+                """)
+        case (.releaseBetweenUpdates(let ended, let renewed)?, _):
+            words(
+                """
+                This Mac runs OSMates \(title): this release came out between the end of its Pro updates on \
+                \(words.day(ended)) and their renewal on \(words.day(renewed)).
+                """)
+        case (.releaseBeforeListedUpdates(let from)?, _):
+            words(
+                """
+                This Mac runs OSMates \(title): this release came out before the oldest year of Pro updates its account \
+                lists, from \(words.day(from)).
+                """)
+        case (.unreadable?, _): words("This Mac runs OSMates \(title): its account couldn't be read.")
+        case (.macLimit(let holders)?, _):
+            switch holders.count {
+            case 0: words("This Mac runs OSMates \(title): the account's Macs are all in use.")
+            case 1: words("This Mac runs OSMates \(title): the account's Mac is in use.")
+            default: words("This Mac runs OSMates \(title): the account's \(holders.count) Macs are in use.")
+            }
+        case (.removedFromAccount(let date)?, _):
+            words("This Mac runs OSMates \(title): it was signed out by its account on \(words.day(date)).")
+        case (.accountLocked?, _): words("This Mac runs OSMates \(title): its account is locked.")
+        case (nil, .builtFromSource): words("This Mac runs OSMates \(title): this copy is built from source.")
+        case (nil, .beta):
+            words("This Mac runs OSMates \(title): before 1.0, a copy without account sign-in runs everything.")
+        case (nil, .account): words("This Mac runs OSMates \(title).")
         }
     }
 }

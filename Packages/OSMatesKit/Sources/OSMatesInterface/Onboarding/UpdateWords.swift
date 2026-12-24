@@ -31,7 +31,9 @@ public enum UpdateWords {
     }
 
     // What holds the update and what the person does about it; a failure is the transition's own words.
-    public static func message(of situation: UpdateSituation, installed: String?, running: String?) -> String {
+    public static func message(
+        of situation: UpdateSituation, installed: String?, running: String?, in words: Wording = .app
+    ) -> String {
         switch situation {
         case .replaced:
             String(
@@ -53,7 +55,7 @@ public enum UpdateWords {
                     "Allow OSMates in System Settings > General > Login Items & Extensions. Your machines come back once it runs.",
                 bundle: .module)
         case .failed(let reason):
-            reason
+            reason.description(in: words)
         case .finishing, .bringingBack:
             String(
                 localized: "OSMates ends what you chose, then starts its new service and brings the machines back.",

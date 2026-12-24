@@ -105,9 +105,9 @@ public struct ConnectToMacSheet: View {
             )
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("connect.kept")
-        case .failed(let reason):
+        case .failed(let explanation):
             title()
-            Warning(Text(verbatim: reason))
+            Warning(Text(verbatim: explanation.shown.description))
                 .accessibilityIdentifier("connect.failed")
         }
     }

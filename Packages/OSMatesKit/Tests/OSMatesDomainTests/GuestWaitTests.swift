@@ -5,7 +5,7 @@ import Testing
 // How long a caller waits for a silent agent, by what the guest does meanwhile (ADR-0071).
 @Suite struct GuestWaitTests {
     func silence(
-        agent: Duration, write: Duration? = nil, quiet: Duration? = nil, answered: Bool = true, held: String? = nil,
+        agent: Duration, write: Duration? = nil, quiet: Duration? = nil, answered: Bool = true, held: GuestHold? = nil,
         problem: String? = nil
     ) -> GuestSilence {
         GuestSilence(
@@ -63,11 +63,14 @@ import Testing
         #expect(
             silence(agent: .seconds(185), answered: false).description
                 == "The guest agent has not answered since the guest started 3 minutes, 5 seconds ago.")
-        let held = silence(agent: .seconds(3720), held: "the volume holding /m/disk.img is full")
+        let held = silence(agent: .seconds(3720), held: .paused(.volumeFull(path: "/m/disk.img")))
         #expect(
             held.description
                 == "The guest agent has not answered for 1 hour, 2 minutes. The machine is paused: the volume holding "
-                + "/m/disk.img is full; the wait stands still meanwhile.")
+                + "/m/disk.img is full; the machine continues once there is room; the wait stands still meanwhile.")
+        #expect(
+            silence(agent: .seconds(42), held: .takingSnapshot).description.hasSuffix(
+                " The machine is paused: OSMates is taking a snapshot of it; the wait stands still meanwhile."))
         let refused = silence(agent: .seconds(120), answered: false, problem: "nothing listens on the port")
         #expect(refused.description.hasSuffix("The last connection to the agent failed: nothing listens on the port."))
         #expect(Duration.milliseconds(900).spoken == "900 milliseconds")

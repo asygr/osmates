@@ -1,5 +1,4 @@
 import Foundation
-import OSMatesDomain
 
 // Errors only an agent's session gets. Their words name MCP's tools, which `osmates agent call <tool>` runs on the
 // command line too (ADR-0104 point 2, ADR-0143).

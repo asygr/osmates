@@ -18,7 +18,7 @@ extension RemoteSessions: CloudClientService, CloudClientHelperService {
             cloudBook = loaded
             return loaded
         } catch {
-            throw ServiceError.storageFailed("Cloud clients cannot be read: \(error)")
+            throw ServiceError.storageFailed(.storage(.notRead(.cloudClients, FailureReason(error))))
         }
     }
 
@@ -29,7 +29,7 @@ extension RemoteSessions: CloudClientService, CloudClientHelperService {
         do {
             try store.saveCloudClients(changed)
         } catch {
-            throw ServiceError.storageFailed("Cloud clients cannot be saved: \(error)")
+            throw ServiceError.storageFailed(.storage(.notSaved(.cloudClients, FailureReason(error))))
         }
         cloudBook = changed
     }
@@ -98,7 +98,7 @@ extension RemoteSessions: CloudClientService, CloudClientHelperService {
         let at = now()
         registrations.removeAll { at.timeIntervalSince($0) >= 60 }
         guard registrations.count < CloudListener.registrationsPerMinute else {
-            throw ServiceError.remoteUnavailable("too many clients registered in the last minute: try again later")
+            throw ServiceError.remoteUnavailable(.remote(.tooManyRegistrations))
         }
         registrations.append(at)
         let secret = registration.authMethod == .none ? nil : CloudSecret.make(CloudSecret.clientSecret)
@@ -108,7 +108,7 @@ extension RemoteSessions: CloudClientService, CloudClientHelperService {
         var admitted = false
         try changeCloudClients { admitted = $0.admit(client, at: at) }
         guard admitted else {
-            throw ServiceError.remoteUnavailable("this Mac keeps no more cloud clients: revoke one first")
+            throw ServiceError.remoteUnavailable(.remote(.noRoomForClients))
         }
         return CloudRegistered(client: client, secret: secret?.text)
     }
@@ -130,7 +130,7 @@ extension RemoteSessions: CloudClientService, CloudClientHelperService {
         }
         let passkey = try self.passkey(request.passkey)
         guard try cloudClients().grants.count < CloudListener.maximumGrants else {
-            throw ServiceError.remoteUnavailable("this Mac keeps no more cloud clients: revoke one first")
+            throw ServiceError.remoteUnavailable(.remote(.noRoomForClients))
         }
         let at = now()
         let wait = timing.consent
@@ -205,10 +205,10 @@ extension RemoteSessions: CloudClientService, CloudClientHelperService {
     // Cloud Clients on, and the tailnet page serving the name the clients reach.
     func servingName() throws -> TailnetName {
         guard try currentSettings().cloudClients else {
-            throw ServiceError.remoteUnavailable("Cloud Clients are off on this Mac")
+            throw ServiceError.remoteUnavailable(.remote(.cloudClientsOff))
         }
         guard let name = tailnet.name else {
-            throw ServiceError.remoteUnavailable("the tailnet page isn't serving, so no client can sign in")
+            throw ServiceError.remoteUnavailable(.remote(.tailnetPageNotServing))
         }
         return name
     }

@@ -134,7 +134,7 @@ extension VirtualMachineRunnerTests {
         try await eventually { !growthEvents(coordinator).isEmpty }
         #expect(
             growthEvents(coordinator).first
-                == .partitionGrowthWaits(reason: "the guest agent did not answer: \(unavailable)"))
+                == .partitionGrowthWaits(reason: .partitionGrowth(.noAnswer(.service(unavailable)))))
         machine.finish(with: .stopped)
         await run.value
     }
@@ -148,7 +148,9 @@ extension VirtualMachineRunnerTests {
         }
         try await eventually { !growthEvents(coordinator).isEmpty }
         #expect(
-            growthEvents(coordinator) == [.partitionGrowthWaits(reason: "the guest sees a disk of 64 GiB, not 72 GiB")])
+            growthEvents(coordinator) == [
+                .partitionGrowthWaits(reason: .partitionGrowth(.guestSees(diskSize: 64 << 30, expected: 72 << 30)))
+            ])
         machine.finish(with: .stopped)
         await run.value
     }

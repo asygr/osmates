@@ -113,7 +113,7 @@ extension LibraryModelTests {
 
         launcher.exit(7)
 
-        let detail = "The worker exited without reporting a final state."
+        let detail = FailureReason.ended(.workerExited)
         try await eventually(timeout: .seconds(3)) {
             try await model.reloadListing()
             return item(model, "dev")?.state == .failed(detail)

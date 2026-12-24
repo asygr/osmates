@@ -89,8 +89,7 @@ extension VirtualMachineSupervisorTests {
 
         await #expect(
             throws: ServiceError.snapshotFailed(
-                "dev was not reverted, because its current state could not be saved first: "
-                    + Self.refusal(.snapshot).description)
+                .machine(.notReverted("dev", FailureReason(Self.refusal(.snapshot)))))
         ) {
             try await supervisor.revert("dev", to: "clean")
         }

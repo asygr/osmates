@@ -191,6 +191,6 @@ extension VirtualMachineRunner {
         let sharing = assignment?.spec.clipboard ?? .off
         return ClipboardStatus(
             sharing: sharing,
-            channel: sharing == .off ? .off : .unavailable("The worker has no window to share the clipboard from."))
+            channel: sharing == .off ? .off : .unavailable(.noClipboard(.noWindow)))
     }
 }

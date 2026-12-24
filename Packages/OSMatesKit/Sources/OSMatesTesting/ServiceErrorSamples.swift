@@ -65,10 +65,10 @@ public enum ServiceErrorSamples {
         case .machinePaused:
             [
                 .machinePaused(
-                    machine, PauseReason.volumeLow(path: "/Volumes/Data", resumesAt: 20 << 30).description,
+                    machine, .hold(.volumeLow(path: "/Volumes/Data", resumesAt: 20 << 30)),
                     reason: .volumeLow(path: "/Volumes/Data", resumesAt: 20 << 30))
             ]
-        case .notPausedByPerson: [.notPausedByPerson(machine, "the volume holding /Volumes/Data is full")]
+        case .notPausedByPerson: [.notPausedByPerson(machine, .volumeFull(path: "/Volumes/Data"))]
         case .notPaused: [.notPaused(machine)]
         case .machineSuspended: [.machineSuspended(machine)]
         case .recoveryRefused:
@@ -147,18 +147,17 @@ public enum ServiceErrorSamples {
         case .noSuchRecording: [.noSuchRecording("r-1")]
         case .noPassword: [.noPassword(machine: machine)]
         case .clipboardChanged: [.clipboardChanged]
-        case .clipboardLeftOut: [.clipboardLeftOut("The image is over the clipboard's limits.")]
+        case .clipboardLeftOut: [.clipboardLeftOut(.clipboard(.imageTooLarge(width: 9000, height: 9000)))]
         case .clipboardWithheld: [.clipboardWithheld("text copied on the Mac")]
-        case .clipboardNotOnThisGuest:
-            [.clipboardNotOnThisGuest("Only Windows, Linux and macOS guests share their clipboard with the Mac.")]
-        case .shortcutsNotOnThisGuest: [.shortcutsNotOnThisGuest("macOS machines have no keyboard shortcut style.")]
+        case .clipboardNotOnThisGuest: [.clipboardNotOnThisGuest(.clipboard(.notOnThisGuest(nil)))]
+        case .shortcutsNotOnThisGuest: [.shortcutsNotOnThisGuest(.shortcuts(.notOnMacOS))]
         case .soundNotOnThisMachine:
             [
-                .soundNotOnThisMachine(SoundError.notOnThisMachine.description),
-                .soundNotOnThisMachine(SoundError.takenFromSpecFile.description),
+                .soundNotOnThisMachine(FailureReason(SoundError.notOnThisMachine)),
+                .soundNotOnThisMachine(FailureReason(SoundError.takenFromSpecFile)),
             ]
         case .videoRefused: [.videoRefused("This Mac has no hardware HEVC encoder, which a recording's video needs.")]
-        case .invalidShare: [.invalidShare("The folder is OSMates' own.")]
+        case .invalidShare: [.invalidShare(.share(.protectedFolder("/work")))]
         case .shareUnavailable: [.shareUnavailable("the folder is gone")]
         case .insufficientSpace:
             [
@@ -416,14 +415,14 @@ public enum ServiceErrorSamples {
                 .roaming(
                     .storeRefused(
                         store: "home", status: nil, code: "",
-                        reason: "DigitalOcean Spaces doesn't check the conditions of a write")),
+                        reason: .digitalOceanSpaces)),
                 .roaming(.storeUnavailable(store: "home", reason: "the request timed out")),
                 .roaming(
-                    .storeUnavailable(store: "home", reason: "its provider failed it", detail: "HTTP 503, SlowDown")),
-                .roaming(.storeDamaged(store: "home", reason: "roster 1 is missing")),
+                    .storeUnavailable(store: "home", reason: .providerFailed, detail: "HTTP 503, SlowDown")),
+                .roaming(.storeDamaged(store: "home", reason: .firstRosterMissing)),
                 .roaming(
                     .storeDamaged(
-                        store: "home", reason: "win's key is missing",
+                        store: "home", reason: .keyMissing(machine: "win"),
                         detail: "machines/0123456789abcdef0123456789abcdef/keys/1.json")),
                 .roaming(.deviceNotApproved(store: "home")),
                 .roaming(.rosterRollback(store: "home", held: 4)),
@@ -457,6 +456,30 @@ public enum ServiceErrorSamples {
                 .roaming(.writeUnresolved(store: "home", machine: "win")),
                 .roaming(.rollbackRefused(store: "home", machine: "win", held: 12, found: 9)),
                 .roaming(.manifestTooNew(store: "home", machine: "win", oldestReader: "0.9.0")),
+                .roaming(.storeNameTaken("home")),
+                .roaming(.noStore),
+                .roaming(.noStoreNamed(count: 2)),
+                .roaming(.systemDoesNotRoam),
+                .roaming(.kindDoesNotRoam(machine: "win")),
+                .roaming(.roamsAlready(machine: "win", store: "home")),
+                .roaming(.notRoaming(machine: "win")),
+                .roaming(.notInAnyStore(machine: "win")),
+                .roaming(.shutDownToPark(machine: "win")),
+                .roaming(.shutDownToMoveHere(machine: "win")),
+                .roaming(.tpmNotSealed(machine: "win")),
+                .roaming(
+                    .machinesFirst(
+                        store: "home",
+                        RoamingMachinesFirst(change: .removeStore, here: ["a", "b"], enabling: ["c"], arriving: ["d"]))),
+                .roaming(
+                    .machinesFirst(
+                        store: "home",
+                        RoamingMachinesFirst(change: .removeThisMac, here: ["a"], enabling: ["c"], arriving: ["d"]))),
+                .roaming(.notAMac(store: "home", device: "0123456789abcdef0123456789abcdef")),
+                .roaming(.joinRequestGone(store: "home", device: "0123456789abcdef0123456789abcdef")),
+                .roaming(.fingerprintDiffers(device: "0123456789abcdef0123456789abcdef", fingerprint: "1234 5678")),
+                .roaming(.ownRecoveryKey),
+                .roaming(.recoveryKeyChanged(store: "home", roster: 3, shown: 2)),
             ]
         case .noDiscDrive:
             [
@@ -524,10 +547,17 @@ public enum ServiceErrorSamples {
         case .diskLayoutNotGrowable: [.diskLayoutNotGrowable(machine, reason: "its last partition is not APFS")]
         case .diskGrowthNeedsClones: [.diskGrowthNeedsClones(machine, volume: "Scratch")]
         case .installationEnded: [.installationEnded("mac3's creation ended")]
-        case .sshUnavailable: [.sshUnavailable("mac3 has no SSH host keys.")]
+        case .sshUnavailable:
+            [
+                .sshUnavailable(.ssh(.noHostKeys(machine, .macOS))), .sshUnavailable(.ssh(.noServer(machine))),
+                .sshUnavailable(
+                    .ssh(
+                        .stepFailed(
+                            .addKey(user: "me"), machine: machine, .exited(1), said: "Read-only file system"))),
+            ]
         case .sshHostKeyChanged: [.sshHostKeyChanged(machine)]
         case .sshHostKeysUnreadable: [.sshHostKeysUnreadable(machine: machine, reason: "its file is not JSON")]
-        case .settingOutOfRange: [.settingOutOfRange("A machine has 1 to 8 CPUs.")]
+        case .settingOutOfRange: [.settingOutOfRange(.limits(.cpuCount(12, allowed: 1...8)))]
         case .settingNeedsStoppedMachine: [.settingNeedsStoppedMachine(machine)]
         case .ambiguousSnapshot: [.ambiguousSnapshot("daily", [UUID(), UUID()])]
         case .snapshotNameInUse: [.snapshotNameInUse("daily")]
@@ -539,7 +569,7 @@ public enum ServiceErrorSamples {
                 .guestAgentStalled(machine: machine, program: "make", pid: 812, silence: silence, capped: false)
             ]
         case .guestProcessLost: [.guestProcessLost("the guest restarted")]
-        case .displayNotDrawn: [.displayNotDrawn("macOS draws nothing of the window while it is hidden.")]
+        case .displayNotDrawn: [.displayNotDrawn(.machine(.noFrame(machine, .seconds(10))))]
         case .frameOutdated:
             [
                 .frameOutdated(machine: machine, frame: frame, width: 1920, height: 1200, isResizing: false),
@@ -574,14 +604,23 @@ public enum ServiceErrorSamples {
         case .controlRefusedForMicrophone: [.controlRefusedForMicrophone(machine: machine)]
         case .notThisSessionsProcess: [.notThisSessionsProcess("17")]
         case .notThisSessionsJob: [.notThisSessionsJob(job.description)]
-        case .invalidForward: [.invalidForward("Port 0 is not a port.")]
-        case .forwardUnavailable: [.forwardUnavailable("127.0.0.1:8080 is in use by another program.")]
+        case .invalidForward: [.invalidForward(.forward(.invalidPort("0")))]
+        case .forwardUnavailable:
+            [
+                .forwardUnavailable(
+                    .forwarding(.inUse(address: "127.0.0.1:8080", PortForward(hostPort: 8080, guestPort: 80).key)))
+            ]
         case .guestConnectFailed: [.guestConnectFailed(.refused, "connection refused")]
         case .noSuchGuestTunnel: [.noSuchGuestTunnel("no tunnel 3")]
-        case .workspaceRefused: [.workspaceRefused("The folder is not a git work tree's top.")]
+        case .workspaceRefused: [.workspaceRefused(.machine(.takingWorkspaceDiff(machine)))]
         case .noWorkspace: [.noWorkspace(machine)]
         case .gitUnavailable: [.gitUnavailable]
-        case .updatePending: [.updatePending("debian-13 and 1 job")]
+        case .updatePending:
+            [
+                .updatePending(.running(machines: ["debian-13"], jobs: 1)), .updatePending(.unnamed),
+                .updatePending(.creation),
+                .updatePending(.running(machines: [], jobs: 2)),
+            ]
         case .otherBuild:
             [
                 .otherBuild(
@@ -673,7 +712,7 @@ public enum ServiceErrorSamples {
                 .hardwareModelUnsupported(machine: machine, installedOn: "27.2 (26C100)", runningOn: "27.0.1 (26A434)"),
                 .hardwareModelUnsupported(machine: machine, installedOn: "27.0.1 (26A434)", runningOn: "27.2 (26C100)"),
             ]
-        case .rosettaNotOnThisMachine: [.rosettaNotOnThisMachine(RosettaError.notOnThisMachine.description)]
+        case .rosettaNotOnThisMachine: [.rosettaNotOnThisMachine(FailureReason(RosettaError.notOnThisMachine))]
         case .rosettaNeededBySavedMemory: [.rosettaNeededBySavedMemory(machine: "dev", availability: .notInstalled)]
         case .secureBootNeedsSignedLoader:
             [
@@ -682,7 +721,7 @@ public enum ServiceErrorSamples {
             ]
         case .noSuchCredential: [.noSuchCredential("github")]
         case .credentialExists: [.credentialExists("github")]
-        case .invalidCredential: [.invalidCredential(CredentialError.valueTooShort(5).description)]
+        case .invalidCredential: [.invalidCredential(FailureReason(CredentialError.valueTooShort(5)))]
         case .credentialNotGranted: [.credentialNotGranted(credential: "github", machine: machine)]
         case .credentialKeychainFailed: [.credentialKeychainFailed("The keychain refused the request (-25308).")]
         case .credentialNeedsAllowlist: [.credentialNeedsAllowlist(machine: "dev")]

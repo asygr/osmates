@@ -66,7 +66,7 @@ private struct ImageCacheSection: View {
                     ProgressView(value: move.fraction) {
                         Text("Moving images", bundle: .module)
                     } currentValueLabel: {
-                        Text(verbatim: move.message)
+                        Text(verbatim: move.activity?.text(in: .app).description ?? "")
                     }
                     .accessibilityIdentifier("settings.imageCache.progress")
                 } else if let folder = cache.unfinishedMove {

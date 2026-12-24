@@ -89,7 +89,9 @@ extension VirtualMachineRunner {
     private func installTrust(_ authority: Data, with agent: any GuestAgent, number: Int) async {
         do {
             note(try await agent.setTrust(.install(authority: authority, approve: false)))
-        } catch ServiceError.guestFeatureUnavailable(let reason), ServiceError.guestRequestFailed(let reason) {
+        } catch ServiceError.guestFeatureUnavailable(let reason) {
+            note(.unavailable(reason: reason.description))
+        } catch ServiceError.guestRequestFailed(let reason) {
             note(.unavailable(reason: reason))
         } catch {
             log("The guest agent did not answer trust/set: \(error)")
@@ -121,7 +123,7 @@ extension VirtualMachineRunner {
         do {
             state = try await withGuestAgent(throughUpdates: true) { try await $0.setTrust(request) }
         } catch ServiceError.guestFeatureUnavailable(let reason) {
-            note(.unavailable(reason: reason))
+            note(.unavailable(reason: reason.description))
             throw ServiceError.guestFeatureUnavailable(reason)
         }
         note(state)

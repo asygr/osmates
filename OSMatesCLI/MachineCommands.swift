@@ -997,7 +997,7 @@ extension VirtualMachineCommand {
                 let left = disk.roomAfterCompaction
             {
                 printError(
-                    "Only \(left.formatted(.byteCount(style: .file))) would stay free after the copy. How few pieces "
+                    "Only \(left.formatted(.byteCount(style: .file).locale(Wording.english.locale))) would stay free after the copy. How few pieces "
                         + "the disk ends in depends on the free space, so it may stay fragmented.")
             }
             let job = try await service.startJob(.compactDisk(machine: machine))
@@ -1013,7 +1013,8 @@ extension VirtualMachineCommand {
             print(
                 "Compacted the disk of \(machine) in \(compaction.elapsed.wholeSeconds) s: \(pieces(compaction.extentsBefore)) "
                     + "pieces before, \(pieces(compaction.extentsAfter)) after, "
-                    + "\(compaction.bytesWritten.formatted(.byteCount(style: .file))) written.")
+                    + "\(compaction.bytesWritten.formatted(.byteCount(style: .file).locale(Wording.english.locale))) written."
+            )
         }
     }
 

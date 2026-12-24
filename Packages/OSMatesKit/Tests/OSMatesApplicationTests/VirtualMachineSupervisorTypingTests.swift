@@ -11,7 +11,7 @@ extension VirtualMachineSupervisorTests {
     @Test func refusesAClientsKeystrokes() async throws {
         let supervisor = makeSupervisor()
         let spec = try await runningMachineWithDisplay(supervisor)
-        await #expect(throws: ServiceError.invalidInput(InputError.invalidKeystrokes.description)) {
+        await #expect(throws: ServiceError.invalidInput(FailureReason(InputError.invalidKeystrokes))) {
             try await supervisor.perform([.keystrokes([KeystrokeRun(keys: [.a])])], on: spec.id)
         }
         #expect(control.performed.isEmpty)

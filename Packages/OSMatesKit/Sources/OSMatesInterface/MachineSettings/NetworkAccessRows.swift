@@ -23,11 +23,11 @@ struct NetworkAccessRows: View {
                         }
                     })
             ) {
-                Text("Open", bundle: .module).tag(EgressMode.open)
+                Text(verbatim: MachineSettingsWords.title(of: .open)).tag(EgressMode.open)
                     .selectionDisabled(model.isAgentSandbox || policy?.allows(.open) == false)
-                Text("Allowed Destinations Only", bundle: .module).tag(EgressMode.allowlist)
+                Text(verbatim: MachineSettingsWords.title(of: .allowlist)).tag(EgressMode.allowlist)
                     .selectionDisabled(policy?.allows(.allowlist) == false)
-                Text("Blocked", bundle: .module).tag(EgressMode.blocked)
+                Text(verbatim: MachineSettingsWords.title(of: .blocked)).tag(EgressMode.blocked)
             } label: {
                 Text(MachineSettingsItem.networkAccess.title)
             }
@@ -43,7 +43,7 @@ struct NetworkAccessRows: View {
                             set: { on in Task { await model.setPreset(preset, on: on) } })
                     ) {
                         Text(MachineSettingsItem(preset).title)
-                        Text(verbatim: preset.summary)
+                        Text(verbatim: preset.summary(in: .app))
                     }
                     .accessibilityIdentifier("settings.egress.preset.\(preset.rawValue)")
                     .settingsItem(MachineSettingsItem(preset))

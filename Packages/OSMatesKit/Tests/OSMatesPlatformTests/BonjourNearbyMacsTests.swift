@@ -1,5 +1,6 @@
 import Network
 import OSMatesApplication
+import OSMatesDomain
 import Testing
 import dnssd
 

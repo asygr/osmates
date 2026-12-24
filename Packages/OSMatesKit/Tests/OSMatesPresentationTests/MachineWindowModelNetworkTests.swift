@@ -49,7 +49,7 @@ extension MachineWindowModelTests {
         let (model, machine, run) = try await runningOnNAT(hostNetwork: FakeHostNetwork(servers))
         try await observing { model.report.network != nil }
         let expected: GuestNetwork =
-            macHasNameServers ? .connected : .unchecked(reason: "the Mac has no name server")
+            macHasNameServers ? .connected : .unchecked(reason: .guestNetwork(.macHasNoNameServer))
         #expect(model.report.network == expected)
         #expect(model.networkNotice == nil)
         try await stop(model, machine, run)
@@ -63,7 +63,8 @@ extension MachineWindowModelTests {
         let start = Task { try await model.start(forThePerson: true) }
         try await eventually(timeout: .seconds(3)) { launcher.launched.count == 2 }
         _ = try await supervisor.checkIn(model.spec.id, worker: 42, control: control)
-        try await supervisor.report(.failed, detail: hung.description, startFailure: .network(hung), for: model.spec.id)
+        try await supervisor.report(
+            .failed, detail: .hostNetwork(hung), startFailure: .network(hung), for: model.spec.id)
 
         do {
             _ = try await start.value

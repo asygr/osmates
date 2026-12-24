@@ -46,12 +46,13 @@ public struct WorkspaceSync: Sendable {
         do {
             try request.validate()
         } catch {
-            throw ServiceError.invalidInput(String(describing: error))
+            throw ServiceError.invalidInput(FailureReason(error))
         }
         if let current = machine.workspace, !replace {
             throw ServiceError.workspaceRefused(
-                "\(machine.name) has a workspace from \(current.folder) at \(current.guestPath); take its diff, or "
-                    + "push it again replacing what is there.")
+                FailureReason(
+                    "\(machine.name) has a workspace from \(current.folder) at \(current.guestPath); take its diff, or "
+                        + "push it again replacing what is there."))
         }
         let folder = URL(filePath: request.folder).standardizedFileURL.path(percentEncoded: false)
         guard host.status(of: folder)?.kind == .folder else {
@@ -147,15 +148,17 @@ public struct WorkspaceSync: Sendable {
         }
         for protected in library.protectedFolders where reaches(protected) {
             throw ServiceError.workspaceRefused(
-                "\(subject), \(url.path(percentEncoded: false)), holds or is inside OSMates' own folders; push another "
-                    + "folder.")
+                FailureReason(
+                    "\(subject), \(url.path(percentEncoded: false)), holds or is inside OSMates' own folders; push another "
+                        + "folder."))
         }
         for machine in try await library.machines() {
             for share in machine.shares where !share.readOnly && reaches(share.folder) {
                 throw ServiceError.workspaceRefused(
-                    "\(subject), \(url.path(percentEncoded: false)), is, holds or is inside share \(share.name) of "
-                        + "\(machine.name), which its guest can write; make the share read-only, or push another "
-                        + "checkout.")
+                    FailureReason(
+                        "\(subject), \(url.path(percentEncoded: false)), is, holds or is inside share \(share.name) of "
+                            + "\(machine.name), which its guest can write; make the share read-only, or push another "
+                            + "checkout."))
             }
         }
     }
@@ -177,8 +180,9 @@ public struct WorkspaceSync: Sendable {
                 == SharedFolder.components(of: expected)
         else {
             throw ServiceError.workspaceRefused(
-                "\(tree.top) is a linked work tree whose common git folder \(tree.commonDir) does not name it back; "
-                    + "push the main work tree.")
+                FailureReason(
+                    "\(tree.top) is a linked work tree whose common git folder \(tree.commonDir) does not name it back; "
+                        + "push the main work tree."))
         }
     }
 

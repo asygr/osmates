@@ -3,7 +3,7 @@ import OSMatesDomain
 import OSMatesTesting
 import Testing
 
-// Every path GuestFields names is a string in what osmatesd encodes, so a renamed field fails here (ADR-0102).
+// Every path GuestFields names is a string in the API's JSON, so a renamed field fails here (ADR-0102).
 @Suite struct GuestFieldsTests {
     private static func strings(at path: GuestPath, in json: Any, at steps: [String] = []) -> [String] {
         switch json {
@@ -21,6 +21,8 @@ import Testing
     private static func json(_ value: some Encodable) throws -> Any {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
+        encoder.userInfo[HostText.formKey] = HostText.Form.escaped
+        encoder.userInfo[Explanation.formKey] = PublishedErrorForm()
         return try JSONSerialization.jsonObject(with: encoder.encode(value))
     }
 
@@ -78,11 +80,12 @@ import Testing
         let kinds: [VirtualMachineEvent.Kind] = [
             .agentConnected(agent: words), .agentUpdating(from: words, to: "0.2.0 (aaaaaaaa)"),
             .agentUpdateFailed(reason: words), .signedIn(user: words),
-            .partitionGrown(volume: words, size: 1, free: 1), .partitionGrowthWaits(reason: words),
-            .partitionGrowthFailed(reason: words, retries: true),
+            .partitionGrown(volume: words, size: 1, free: 1), .partitionGrowthWaits(reason: FailureReason(words)),
+            .partitionGrowthFailed(reason: FailureReason(words), retries: true),
             .clockChanged(.drifted(offset: .milliseconds(1), reason: "it could not be set", setError: words)),
             .forwardRefused(forward: "8080", reason: words), .sharesMounted(root: words, remounted: false),
-            .sharesNotMounted(reason: words), .shareReplayOff(reason: words), .workspaceKept(reason: words),
+            .sharesNotMounted(reason: words), .shareReplayOff(reason: words),
+            .workspaceKept(reason: FailureReason(words)),
             .workspaceForgotten(reason: words), .stopCodeShown(WindowsStopCode(name: words, code: 0x19)),
             .guestKernelFault(GuestKernelFault(kind: .panic, message: words)),
             .windowsDriversInstalled(

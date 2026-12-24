@@ -300,24 +300,36 @@ public struct MacOSUpdateMark: Codable, Hashable, Sendable {
     }
 
     // Before macOS 27.2
-    public var snapshotName: String {
-        if let to { return "Before macOS \(to)" }
-        if let upgrade { return "Before macOS \(upgrade)" }
-        return "Before a macOS update"
+    public var snapshotName: String { snapshotName(in: .english) }
+
+    public func snapshotName(in words: Wording) -> String {
+        guard let version = to ?? upgrade else { return words("Before a macOS update") }
+        return words("Before macOS \(version.description)")
     }
 
     // A revert to it leaves the offer standing in the guest.
-    public var afterRevert: String? {
+    public var afterRevert: String? { afterRevert(in: .english) }
+
+    public func afterRevert(in words: Wording) -> String? {
         guard let offered = to ?? upgrade else { return nil }
-        return "Software Update may install macOS \(offered) again. To stay on \(from), turn off automatic updates in "
-            + "the machine's System Settings."
+        return words(
+            """
+            Software Update may install macOS \(offered.description) again. To stay on \(from.description), turn off \
+            automatic updates in the machine's System Settings.
+            """)
     }
 
     // While Software Update offered macOS 27.2 to 27.0.1; before OSMates installed macOS 27.2 over 27.0.1.
-    public var reason: String {
-        let offered = (to ?? upgrade).map { "macOS \($0)" } ?? "a macOS update"
-        return requested
-            ? "before OSMates installed \(offered) over \(from)" : "while Software Update offered \(offered) to \(from)"
+    public var reason: String { reason(in: .english) }
+
+    public func reason(in words: Wording) -> String {
+        let from = from.description
+        return switch ((to ?? upgrade)?.description, requested) {
+        case (let offered?, true): words("before OSMates installed macOS \(offered) over \(from)")
+        case (nil, true): words("before OSMates installed a macOS update over \(from)")
+        case (let offered?, false): words("while Software Update offered macOS \(offered) to \(from)")
+        case (nil, false): words("while Software Update offered a macOS update to \(from)")
+        }
     }
 }
 
@@ -405,42 +417,71 @@ public struct MacOSUpdateResult: Codable, Hashable, Sendable {
         self.outcome = outcome
     }
 
+    // Parts of a report, each a whole sentence: what happened, the way back, and an upgrade beside it.
+    public var text: HostText { text(in: .english) }
+
     // The update's title is guest text; versions are checked numbers.
-    public var text: HostText {
-        var upgradeNote: HostText = ""
-        if let version = upgrade?.version {
-            upgradeNote =
-                " macOS \(host: version.description) is offered as an upgrade; install it from System Settings "
-            upgradeNote += "in the machine."
+    public func text(in words: Wording) -> HostText {
+        let said = [happened(in: words), wayBack(in: words), upgradeNote(in: words)].compactMap { $0 }
+        return said.dropFirst().reduce(said[0]) { $0 + HostText(host: " ") + $1 }
+    }
+
+    private func happened(in words: Wording) -> HostText {
+        guard let update else { return words.text("macOS \(version.description) in \(machine) is up to date.") }
+        let target = update.version.map { "macOS \($0)" }
+        switch (outcome, target) {
+        case (nil, _):
+            return words.text("\(words.guest(update.title)) is available for \(machine).")
+        case (.updated(let to), _):
+            return words.text("macOS in \(machine) went from \(version.description) to \(to.description).")
+        case (.unchanged, _):
+            return words.text("macOS in \(machine) is still \(version.description) after the restart.")
+        case (.notRestarted, let target?):
+            return words.text("softwareupdate finished and macOS did not restart, so \(target) is not installed yet.")
+        case (.notRestarted, nil):
+            return words.text("softwareupdate finished and macOS did not restart, so the update is not installed yet.")
+        case (.shutDown, let target?):
+            return words.text("\(machine) shut down while macOS installed \(target). Start it to finish.")
+        case (.shutDown, nil):
+            return words.text("\(machine) shut down while macOS installed the update. Start it to finish.")
+        case (.notBack, let target?):
+            return words.text(
+                """
+                macOS has not come back within 90 minutes of restarting to install \(target). It may still be \
+                installing or waiting at its login screen: look at the machine's window.
+                """)
+        case (.notBack, nil):
+            return words.text(
+                """
+                macOS has not come back within 90 minutes of restarting to install the update. It may still be \
+                installing or waiting at its login screen: look at the machine's window.
+                """)
         }
-        guard let update else {
-            return "macOS \(host: version.description) in \(host: machine) is up to date." + upgradeNote
-        }
-        let target = update.version.map { "macOS \($0)" } ?? "the update"
-        let back: HostText? = snapshot.map { "revert to \"\(host: $0.name)\" (\(host: $0.id.uuidString))" }
+    }
+
+    private func wayBack(in words: Wording) -> HostText? {
+        guard update != nil, let snapshot else { return nil }
+        let name = snapshot.name(in: words)
+        let id = snapshot.id.uuidString
         switch outcome {
-        case nil:
-            return "\(guest: update.title) is available for \(host: machine)." + upgradeNote
-        case .updated(let to)?:
-            let went: HostText =
-                "macOS in \(host: machine) went from \(host: version.description) to \(host: to.description)."
-            return went + (back.map { " To go back, \($0)." } ?? "")
-        case .unchanged?:
-            let still: HostText = "macOS in \(host: machine) is still \(host: version.description) after the restart."
-            return still + (back.map { " Its snapshot stays: \($0) to undo what the install changed." } ?? "")
-        case .notRestarted?:
-            let finished: HostText =
-                "softwareupdate finished and macOS did not restart, so \(host: target) is not installed yet."
-            return finished + (back.map { " Once it restarts, \($0) to go back." } ?? "")
-        case .shutDown?:
-            let stopped: HostText =
-                "\(host: machine) shut down while macOS installed \(host: target). Start it to finish."
-            return stopped + (back.map { " If it shows a black screen, \($0)." } ?? "")
-        case .notBack?:
-            var text: HostText = "macOS has not come back within 90 minutes of restarting to install \(host: target). "
-            text += "It may still be installing or waiting at its login screen: look at the machine's window."
-            return text + (back.map { " If it shows a black screen, \($0)." } ?? "")
+        case nil: return nil
+        case .updated:
+            return words.text("To go back, revert to \"\(name)\" (\(id)).")
+        case .unchanged:
+            return words.text("Its snapshot stays: revert to \"\(name)\" (\(id)) to undo what the install changed.")
+        case .notRestarted:
+            return words.text("Once it restarts, revert to \"\(name)\" (\(id)) to go back.")
+        case .shutDown, .notBack:
+            return words.text("If it shows a black screen, revert to \"\(name)\" (\(id)).")
         }
+    }
+
+    private func upgradeNote(in words: Wording) -> HostText? {
+        guard update == nil || outcome == nil, let version = upgrade?.version else { return nil }
+        return words.text(
+            """
+            macOS \(version.description) is offered as an upgrade; install it from System Settings in the machine.
+            """)
     }
 }
 
@@ -506,43 +547,64 @@ public enum MacOSUpdateProblem: Codable, Hashable, Sendable {
     // An imported machine whose account OSMates does not know yet.
     case noAccount
     // The snapshot before the install could not be taken, so nothing was installed.
-    case notSaved(String)
+    case notSaved(FailureReason)
     case installFailed(exitCode: Int32?, lines: [String], account: String, snapshot: String, snapshotID: UUID)
 
     // The guest's words stay guest pieces (ADR-0102).
-    public func text(machine: String) -> HostText {
+    public func text(machine: String, in words: Wording = .english) -> HostText {
         switch self {
-        case .notMacOS: "\(host: machine) is not a macOS machine."
-        case .temporary: "\(host: machine) is temporary: it is deleted when it stops, so it is not updated."
-        case .noAgent: "The guest agent of \(host: machine) does not answer, which lists and installs the update."
-        case .versionUnknown: "The guest agent of \(host: machine) did not say which macOS it runs."
-        case .listingFailed(let reason): "Software Update in \(host: machine) could not list updates: \(guest: reason)"
-        case .noSuchUpdate(let label): "Software Update does not offer \(guest: label) to \(host: machine)."
+        case .notMacOS: words.text("\(machine) is not a macOS machine.")
+        case .temporary: words.text("\(machine) is temporary: it is deleted when it stops, so it is not updated.")
+        case .noAgent: words.text("The guest agent of \(machine) does not answer, which lists and installs the update.")
+        case .versionUnknown: words.text("The guest agent of \(machine) did not say which macOS it runs.")
+        case .listingFailed(let reason):
+            words.text(
+                """
+                Software Update in \(machine) could not list updates: \(words.guest(reason))
+                """)
+        case .noSuchUpdate(let label): words.text("Software Update does not offer \(words.guest(label)) to \(machine).")
         case .upgrade(let title, let major):
-            "\(guest: title) is an upgrade to macOS \(major). Install it from System Settings in \(host: machine); "
-                + "OSMates saves the machine while it is offered."
+            words.text(
+                """
+                \(words.guest(title)) is an upgrade to macOS \(major). Install it from System Settings in \
+                \(machine); OSMates saves the machine while it is offered.
+                """)
         case .notASystemUpdate(let title):
-            "\(guest: title) does not restart \(host: machine), so it is no macOS update. Install it from Software "
-                + "Update in the machine."
-        case .updating: "OSMates is updating the macOS of \(host: machine) already."
-        case .noAccount: "OSMates does not know the account of \(host: machine), whose password installs the update."
+            words.text(
+                """
+                \(words.guest(title)) does not restart \(machine), so it is no macOS update. Install it from \
+                Software Update in the machine.
+                """)
+        case .updating: words.text("OSMates is updating the macOS of \(machine) already.")
+        case .noAccount:
+            words.text(
+                """
+                OSMates does not know the account of \(machine), whose password installs the update.
+                """)
         case .notSaved(let reason):
-            "OSMates could not save \(host: machine) first, so it installed nothing: \(host: reason)"
+            words.text("OSMates could not save \(machine) first, so it installed nothing: \(words.reason(reason))")
         case .installFailed(let exitCode, let lines, let account, let snapshot, let snapshotID):
-            Self.failed(exitCode, lines: lines, account: account, snapshot: snapshot, id: snapshotID)
+            Self.failed(exitCode, lines: lines, account: account, snapshot: snapshot, id: snapshotID, in: words)
         }
     }
 
-    private static func failed(_ exitCode: Int32?, lines: [String], account: String, snapshot: String, id: UUID)
-        -> HostText
-    {
-        var text: HostText = "softwareupdate ran as \(host: account) and "
-        text += exitCode.map { "exited with \($0)." } ?? "ended without an exit code."
-        text += " Snapshot \"\(host: snapshot)\" (\(host: id.uuidString)) stays."
-        if !lines.isEmpty {
-            text += " Its last lines:\n\(guest: lines.joined(separator: "\n"))"
-        }
-        return text
+    private static func failed(
+        _ exitCode: Int32?, lines: [String], account: String, snapshot: String, id: UUID, in words: Wording
+    ) -> HostText {
+        let ended =
+            exitCode.map {
+                words.text(
+                    """
+                    softwareupdate ran as \(account) and exited with \($0). Snapshot "\(snapshot)" (\(id.uuidString)) stays.
+                    """)
+            }
+            ?? words.text(
+                """
+                softwareupdate ran as \(account) and ended without an exit code. Snapshot "\(snapshot)" \
+                (\(id.uuidString)) stays.
+                """)
+        guard !lines.isEmpty else { return ended }
+        return ended + " " + words.text("Its last lines:") + "\n\(guest: lines.joined(separator: "\n"))"
     }
 }
 

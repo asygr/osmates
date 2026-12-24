@@ -78,7 +78,7 @@ public struct PermissionsView: View {
                 Button(String(localized: "OK", bundle: .module), role: .cancel) {}
                     .keyboardShortcut(.defaultAction)
             } message: { failure in
-                Text(verbatim: failure.recoverySuggestion ?? "")
+                Text(verbatim: failure.shownSuggestion)
             }
             .confirmationDialog(
                 revokingAll.map(AgentWords.revokeEverythingQuestion) ?? "",

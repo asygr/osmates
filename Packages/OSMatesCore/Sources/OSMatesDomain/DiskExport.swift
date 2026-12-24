@@ -43,12 +43,6 @@ public struct DiskExportResult: Codable, Hashable, Sendable {
         self.written = written
     }
 
-    // Such as "Exporting the disk, 7.1 of 13.2 GB", of the disk's allocated bytes read.
-    public static func progress(_ read: UInt64, of total: UInt64) -> HostText {
-        HostText(
-            host: "Exporting the disk, \(CreationStep.gigabytes(read)) of \(CreationStep.gigabytes(total)) GB")
-    }
-
     public var line: String {
         "Exported disk \(disk) of \(machine) as \(format.spoken): a \(DiskGrowth.spoken(virtualSize)) disk in "
             + "\(DiskGrowth.spoken(written))."
@@ -56,7 +50,7 @@ public struct DiskExportResult: Codable, Hashable, Sendable {
 }
 
 // Why a disk is not exported (ADR-0104, ADR-0147 point 9). A suspended machine is ServiceError.machineSuspended.
-public enum DiskExportProblem: Error, Codable, Hashable, Sendable, CustomStringConvertible {
+public enum DiskExportProblem: Error, Codable, Hashable, Sendable, Worded {
     case running(machine: String)
     // The file the client opened lies in OSMates' library.
     case intoLibrary
@@ -64,29 +58,31 @@ public enum DiskExportProblem: Error, Codable, Hashable, Sendable, CustomStringC
     // The machine has no such disk.
     case noDisk(machine: String, disk: Int, disks: Int)
 
-    public var explanation: Explanation {
+    public var explanation: Explanation { explanation(in: .english) }
+
+    public func explanation(in words: Wording) -> Explanation {
         switch self {
         case .running(let machine):
-            Explanation(
+            words.explanation(
                 problem: "\(machine) runs, and a disk is exported only while its machine is shut down.",
                 suggestion: "Shut it down first.", actions: [.shutDown(machine: machine)], kind: .wrongInput)
         case .intoLibrary:
-            Explanation(
+            words.explanation(
                 problem: "The file is in OSMates' library.", suggestion: "Choose a file outside it.", kind: .wrongInput)
         case .tooLargeForVolume(let size, let volume):
-            Explanation(
-                problem: "\(volume) does not take a file of \(DiskGrowth.spoken(size)).",
+            words.explanation(
+                problem: "\(volume) does not take a file of \(words.binarySize(size)).",
                 suggestion: "Choose a volume formatted as APFS or exFAT.", kind: .wrongInput)
         case .noDisk(let machine, let disk, let disks):
-            Explanation(
+            words.explanation(
                 problem: "\(machine) has no disk \(disk).",
                 suggestion: disks == 1 ? "Its one disk is disk 1." : "Its disks are 1 to \(disks).",
                 kind: .wrongInput)
         }
     }
 
-    public var description: String {
-        explanation.description
+    public func description(in words: Wording) -> String {
+        explanation(in: words).description
     }
 }
 

@@ -73,14 +73,14 @@ public struct WorkspaceRecord: Codable, Hashable, Sendable {
     public var bytes: UInt64
     public var leftOut: [WorkspaceLeftOut]
     // Why the machine was kept with its workspace's diff not taken (ADR-0082 point 11).
-    public var outstanding: String?
+    @StatedReason public var outstanding: FailureReason?
     public var lastDiff: WorkspaceDiffSummary?
 
     public init(
         id: UUID = UUID(), folder: String, guestPath: String, isGitWorkTree: Bool, historyLeftOut: String? = nil,
         commit: String? = nil, objectFormat: GitObjectFormat = .sha1, hooksPath: String? = nil, pushedAt: Date = .now,
         snapshotsBefore: [UUID] = [], files: Int, bytes: UInt64, leftOut: [WorkspaceLeftOut] = [],
-        outstanding: String? = nil, lastDiff: WorkspaceDiffSummary? = nil
+        outstanding: FailureReason? = nil, lastDiff: WorkspaceDiffSummary? = nil
     ) {
         self.id = id
         self.folder = folder
@@ -618,5 +618,24 @@ public enum GitConfigTemplate {
 
     static func quotedSubsection(_ name: String) -> String {
         name.replacing("\\", with: "\\\\").replacing("\"", with: "\\\"").replacing("\n", with: "")
+    }
+}
+
+// Why a throwaway clone was kept with its workspace's diff not taken (ADR-0082 point 11).
+public indirect enum WorkspaceKept: Codable, Hashable, Sendable, Worded {
+    case stoppedByItself
+    case turnedOff
+    case paused(PauseReason)
+    case diffTookLong(Duration)
+    case diffFailed(FailureReason)
+
+    public func description(in words: Wording) -> String {
+        switch self {
+        case .stoppedByItself: words("it stopped without OSMates stopping it")
+        case .turnedOff: words("it was turned off by a forced stop")
+        case .paused(let reason): words("it was paused because \(reason.cause(in: words))")
+        case .diffTookLong(let limit): words("its workspace's diff took longer than \(words.duration(limit))")
+        case .diffFailed(let reason): words("its workspace's diff could not be taken: \(words.reason(reason))")
+        }
     }
 }

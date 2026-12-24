@@ -14,38 +14,29 @@ public enum AgentDisc {
     public static let linuxInstallFileName = CloudInitSeed.installScriptName
     public static let defaultSaveName = "OSMates Preparation.iso"
 
-    // What an imported Windows machine whose agent never answered is told.
-    public static let windowsNeverAnsweredHint =
-        "Its guest agent is not installed: sign in to Windows, open the OSMATES drive and run Install OSMates."
-
     // As root in an imported Linux guest, from the disc. BusyBox's mount tries only the file systems the kernel has
     // loaded, so it takes the type.
     public static let linuxInstallCommand =
         "d=$(findfs LABEL=\(volumeName)) && mount -t iso9660 -o ro \"$d\" /mnt && sh /mnt/\(linuxInstallFileName); umount /mnt"
 
-    public static let linuxNeverAnsweredHint =
-        "Its guest agent is not installed. As root in the guest: \(linuxInstallCommand)"
-
     // macOS' agent installs from the guest tools share, which the machine has at cold starts until its agent answered.
-    public static let macOSNeverAnsweredHint =
-        "Its guest agent is not installed: sign in to macOS, open My Shared Files and run OSMates Agent.pkg."
-
     // What an imported machine whose agent never answered is told, by its system.
-    public static func neverAnsweredHint(for system: GuestOperatingSystem) -> String {
+    public static func neverAnsweredHint(for system: GuestOperatingSystem, in words: Wording = .english) -> String {
         switch system {
-        case .windows: windowsNeverAnsweredHint
-        case .linux: linuxNeverAnsweredHint
-        case .macOS: macOSNeverAnsweredHint
-        case .freeBSD: GuestOperatingSystem.noGuestAgentReason
+        case .windows:
+            words(
+                """
+                Its guest agent is not installed: sign in to Windows, open the OSMATES drive and run Install OSMates.
+                """)
+        case .linux: words("Its guest agent is not installed. As root in the guest: \(linuxInstallCommand)")
+        case .macOS:
+            words("Its guest agent is not installed: sign in to macOS, open My Shared Files and run OSMates Agent.pkg.")
+        case .freeBSD: GuestOperatingSystem.noGuestAgentReason(in: words)
         }
     }
 
     // A stop at 0x7B before the agent ever answered, on an imported machine (ADR-0117).
     public static let inaccessibleBootDevice: UInt32 = 0x7B
-    public static let inaccessibleBootDeviceHint =
-        "Windows did not find its disk driver: start the old machine in its app, run Prepare for OSMates from the "
-        + "OSMATES disc and import it again."
-
     public static var prepareScript: String {
         script(elevation + agentStep + settingsSteps + prepareSteps)
     }

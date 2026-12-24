@@ -46,7 +46,7 @@ public actor ClipboardSync {
     private var user: String?
     private var isLocked = false
     // Why the machine holds its guest, while it does: nothing new is asked of the guest meanwhile (ADR-0046).
-    private var pauseReason: String?
+    private var pauseReason: PauseReason?
     // An agent's lease is active and not paused: what it copies in the guest must not reach the Mac (ADR-0077).
     private var agentDrives = false
     // An answer of the agent that holds until the setting or the agent changes, or a failure until the next carry.
@@ -82,7 +82,7 @@ public actor ClipboardSync {
 
     private var channel: ClipboardChannel {
         if sharing == .off { return .off }
-        if let pauseReason { return .unavailable("the machine is paused: \(pauseReason)") }
+        if let pauseReason { return .unavailable(.noClipboard(.machinePaused(pauseReason))) }
         if let copying { return .copying(copying.direction, fraction: copying.fraction) }
         if let problem { return problem }
         guard agentIsReady else { return .connecting }
@@ -143,7 +143,7 @@ public actor ClipboardSync {
 
     // Nil once the guest runs again. A copy already under way goes on after the pause, and files the guest copied
     // before it cross once it is over.
-    public func observePause(_ reason: String?) {
+    public func observePause(_ reason: PauseReason?) {
         guard reason != pauseReason else { return }
         pauseReason = reason
         followWindow()
@@ -394,7 +394,7 @@ public actor ClipboardSync {
         case is CancellationError:
             break
         default:
-            problem = .failed(String(describing: error))
+            problem = .failed(FailureReason(error))
         }
         publish()
     }

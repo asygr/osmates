@@ -122,7 +122,7 @@ extension VirtualMachineRunnerTests {
 
         #expect(machine.stopRequests == 0 && machine.guest.powerOffs == 0, "the guest is not asked")
         try await eventually { window.report?.state == .stopped }
-        #expect(window.report?.detail == Self.refusal.description)
+        #expect(window.report?.detail?.description == Self.refusal.description)
         #expect(coordinator.reports == reported)
         #expect(coordinator.rejoins.map(\.installation) == [Self.installation])
     }
@@ -147,7 +147,7 @@ extension VirtualMachineRunnerTests {
         #expect(ContinuousClock.now - started < retry, "before the second attempt")
         #expect(coordinator.rejoins.count == 1)
         try await eventually { window.report?.state == .stopped }
-        #expect(window.report?.detail == "No osmatesd took the installation back within 5 seconds.")
+        #expect(window.report?.detail?.description == "No osmatesd took the installation back within 5 seconds.")
         #expect(coordinator.reports == reported)
     }
 
@@ -191,7 +191,7 @@ extension VirtualMachineRunnerTests {
         #expect(coordinator.answeredRejoins.map(\.installation) == [nil, nil])
         #expect(coordinator.rejoins.map(\.installation) == Array(repeating: Self.installation, count: 3))
         try await eventually { window.report?.state == .stopped }
-        #expect(window.report?.detail == Self.refusal.description)
+        #expect(window.report?.detail?.description == Self.refusal.description)
     }
 
     // From its check-in on, before its machine is built.
@@ -213,7 +213,7 @@ extension VirtualMachineRunnerTests {
         #expect(!coordinator.rejoins.isEmpty)
         #expect(coordinator.rejoins.allSatisfy { $0.state == .starting && $0.installation == Self.installation })
         #expect(window.report?.state == .stopped)
-        #expect(window.report?.detail == "No osmatesd took the installation back within 100 milliseconds.")
+        #expect(window.report?.detail?.description == "No osmatesd took the installation back within 100 milliseconds.")
         #expect(coordinator.reports.isEmpty)
         let machine = try #require(engine.machines.first)
         #expect(await !machine.isRunning, "it never started")
@@ -242,7 +242,7 @@ extension VirtualMachineRunnerTests {
         await run.value
 
         try await eventually { window.report?.state == .failed }
-        #expect(window.report?.detail == Self.refusal.description)
+        #expect(window.report?.detail?.description == Self.refusal.description)
         #expect(coordinator.reports.isEmpty && coordinator.progress == [0.5])
         engine.releaseInstallations()
     }
@@ -281,7 +281,7 @@ extension VirtualMachineRunnerTests {
         await runner.powerOff()
         await run.value
 
-        #expect(coordinator.reports.last == .init(state: .failed, detail: VirtualMachineRunner.poweredOff))
+        #expect(coordinator.reports.last == .init(state: .failed, detail: MachineEnd.turnedOff.description))
         engine.releaseInstallations()
     }
 
@@ -295,7 +295,7 @@ extension VirtualMachineRunnerTests {
         #expect(await !machine.isRunning)
         #expect(
             coordinator.reports == [
-                .init(state: .stopping), .init(state: .stopped, detail: VirtualMachineRunner.poweredOff),
+                .init(state: .stopping), .init(state: .stopped, detail: MachineEnd.turnedOff.description),
             ])
         machine.finish(with: .stopped)
         await run.value
@@ -316,7 +316,7 @@ extension VirtualMachineRunnerTests {
         #expect(
             coordinator.reports == [
                 .init(state: .stopping), .init(state: .stopping),
-                .init(state: .stopped, detail: VirtualMachineRunner.poweredOff),
+                .init(state: .stopped, detail: MachineEnd.turnedOff.description),
             ])
         machine.finish(with: .stopped)
         await run.value
@@ -335,7 +335,7 @@ extension VirtualMachineRunnerTests {
 
         let machine = try #require(engine.machines.first)
         #expect(await !machine.isRunning)
-        #expect(coordinator.reports == [.init(state: .stopped, detail: VirtualMachineRunner.poweredOff)])
+        #expect(coordinator.reports == [.init(state: .stopped, detail: MachineEnd.turnedOff.description)])
     }
 
     // ADR-0091: the quit's Shut Down ends an installation, as its question says, and a machine not made yet never
@@ -346,7 +346,7 @@ extension VirtualMachineRunnerTests {
         try await runner.quit(.shutDown)
 
         #expect(
-            coordinator.reports.last == .init(state: .failed, detail: VirtualMachineRunner.shutDownBeforeStart))
+            coordinator.reports.last == .init(state: .failed, detail: MachineEnd.shutDownBeforeStart.description))
         #expect(await runner.stopEndsWorker)
         await run.value
         engine.releaseInstallations()
@@ -367,6 +367,6 @@ extension VirtualMachineRunnerTests {
 
         let machine = try #require(engine.machines.first)
         #expect(await !machine.isRunning)
-        #expect(coordinator.reports == [.init(state: .stopped, detail: VirtualMachineRunner.shutDownBeforeStart)])
+        #expect(coordinator.reports == [.init(state: .stopped, detail: MachineEnd.shutDownBeforeStart.description)])
     }
 }

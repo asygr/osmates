@@ -55,24 +55,24 @@ public struct GuestUserData: Hashable, Sendable {
     static func inflate(_ bytes: Data) throws(MachineRequestProblem.Reason) -> Data {
         let data = [UInt8](bytes)
         guard data.count >= 18, data[2] == 8, data[3] & 0xE0 == 0 else {
-            throw .userDataCompression("it is not a gzip member")
+            throw .userDataCompression(.notGzip)
         }
         let flags = data[3]
         var position = 10
         if flags & 0x04 != 0 {
-            guard position + 2 <= data.count else { throw .userDataCompression("its header is cut short") }
+            guard position + 2 <= data.count else { throw .userDataCompression(.headerCutShort) }
             position += 2 + (Int(data[position]) | Int(data[position + 1]) << 8)
         }
         for flag: UInt8 in [0x08, 0x10] where flags & flag != 0 {
             guard let end = data[min(position, data.count)...].firstIndex(of: 0) else {
-                throw .userDataCompression("its header is cut short")
+                throw .userDataCompression(.headerCutShort)
             }
             position = end + 1
         }
         if flags & 0x02 != 0 {
             position += 2
         }
-        guard position + 8 <= data.count else { throw .userDataCompression("its header is cut short") }
+        guard position + 8 <= data.count else { throw .userDataCompression(.headerCutShort) }
         let trailer = Array(data[(data.count - 8)...])
         let crc = GUIDPartitionTable.read32(trailer, 0)
         let size = GUIDPartitionTable.read32(trailer, 4)
@@ -80,12 +80,12 @@ public struct GuestUserData: Hashable, Sendable {
         let stream = Array(data[position..<(data.count - 8)])
         let content = try deflated(stream)
         guard content.count == Int(size), CRC32.checksum([UInt8](content)) == crc else {
-            throw .userDataCompression("its length or CRC-32 does not match its trailer")
+            throw .userDataCompression(.wrongChecksum)
         }
         // The decoder stops at the end of the deflate stream: one that still ends without its last byte ends before
         // the trailer, so another member or other bytes follow it.
         if !stream.isEmpty, (try? deflated(Array(stream.dropLast()))) != nil {
-            throw .userDataCompression("it has more than one member")
+            throw .userDataCompression(.moreMembers)
         }
         return content
     }
@@ -95,14 +95,14 @@ public struct GuestUserData: Hashable, Sendable {
         let stream = UnsafeMutablePointer<compression_stream>.allocate(capacity: 1)
         defer { stream.deallocate() }
         guard compression_stream_init(stream, COMPRESSION_STREAM_DECODE, COMPRESSION_ZLIB) == COMPRESSION_STATUS_OK
-        else { throw .userDataCompression("its deflate stream does not decode") }
+        else { throw .userDataCompression(.notDecoded) }
         defer { compression_stream_destroy(stream) }
         var content = Data()
         var buffer = [UInt8](repeating: 0, count: 64 << 10)
         let outcome: Result<Void, MachineRequestProblem.Reason> = input.withUnsafeBufferPointer { source in
             buffer.withUnsafeMutableBufferPointer { output in
                 guard let start = source.baseAddress, let destination = output.baseAddress else {
-                    return .failure(.userDataCompression("its deflate stream does not decode"))
+                    return .failure(.userDataCompression(.notDecoded))
                 }
                 stream.pointee.src_ptr = start
                 stream.pointee.src_size = source.count
@@ -122,7 +122,7 @@ public struct GuestUserData: Hashable, Sendable {
                     case COMPRESSION_STATUS_OK where produced > 0 || stream.pointee.src_size < left:
                         continue
                     default:
-                        return .failure(.userDataCompression("its deflate stream does not decode"))
+                        return .failure(.userDataCompression(.notDecoded))
                     }
                 }
             }
@@ -182,5 +182,24 @@ extension GuestUserData: Codable {
         self.content = content
         kind = try Self.kind(of: content)
         wasCompressed = false
+    }
+}
+
+// Why a gzip file of user-data cannot be read (RFC 1952).
+public enum GzipProblem: Codable, Hashable, Sendable, Worded {
+    case notGzip
+    case headerCutShort
+    case wrongChecksum
+    case moreMembers
+    case notDecoded
+
+    public func description(in words: Wording) -> String {
+        switch self {
+        case .notGzip: words("it is not a gzip member")
+        case .headerCutShort: words("its header is cut short")
+        case .wrongChecksum: words("its length or CRC-32 does not match its trailer")
+        case .moreMembers: words("it has more than one member")
+        case .notDecoded: words("its deflate stream does not decode")
+        }
     }
 }

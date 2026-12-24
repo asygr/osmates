@@ -54,10 +54,10 @@ extension Roaming {
         let bundle = try await library.machine(named: name)
         let machine = bundle.configuration
         guard machine.operatingSystem == .windows || machine.operatingSystem == .linux else {
-            throw ServiceError.invalidInput("Only Windows and Linux machines move between Macs.")
+            throw ServiceError.roaming(.systemDoesNotRoam)
         }
         guard !machine.isTemplate, !machine.isEphemeral else {
-            throw ServiceError.invalidInput("\(machine.name) is a template or a throwaway machine, which don't roam.")
+            throw ServiceError.roaming(.kindDoesNotRoam(machine: machine.name))
         }
         let roamingID = machine.roaming?.roamingID ?? makeRoamingID()
         var context = try await context(store, roamingID: roamingID, name: machine.name)
@@ -65,7 +65,7 @@ extension Roaming {
         var unverified: String?
         if let roaming = machine.roaming {
             guard roaming.store == store else {
-                throw ServiceError.invalidInput("\(machine.name) roams through \(roaming.store) already.")
+                throw ServiceError.roaming(.roamsAlready(machine: machine.name, store: roaming.store))
             }
             await endHistory(roamingID)
             let read = try await readPointer(&context)
@@ -193,7 +193,7 @@ extension Roaming {
     // job ends before anything else.
     func machinesMac(_ bundle: RoamingBundle) async throws -> MachineContext {
         guard let roaming = bundle.configuration.roaming else {
-            throw ServiceError.invalidInput("\(bundle.name) doesn't roam.")
+            throw ServiceError.roaming(.notRoaming(machine: bundle.name))
         }
         var context = try await context(roaming.store, roamingID: roaming.roamingID, name: bundle.name)
         await endHistory(roaming.roamingID)
@@ -324,7 +324,7 @@ extension Roaming {
             let top = max(localTop, newest?.epoch ?? 0)
             guard top < RoamingObjectKey.lastEpoch else {
                 throw ServiceError.roaming(
-                    .storeDamaged(store: context.store, reason: "\(context.name) has used up its keys"))
+                    .storeDamaged(store: context.store, reason: .keysUsedUp(machine: context.name)))
             }
             let made = MachineKey.make()
             let protector = try RoamingKeyProtector.seal(
@@ -339,7 +339,7 @@ extension Roaming {
             return (top + 1, madeKey)
         }
         throw ServiceError.roaming(
-            .storeUnavailable(store: context.store, reason: "\(context.name)'s keys in the store kept changing"))
+            .storeUnavailable(store: context.store, reason: .keysKeptChanging(machine: context.name)))
     }
 
     // Whether this Mac holds other rosters than the ones a send chose by, which the session then has: it read one since,
@@ -440,7 +440,7 @@ extension Roaming {
         let library = try library
         let verifying = context.record.verifiesObjects
         let last = verifying ? [] : try await lastChunks(bundle, epoch: epoch, previous: previous, in: context)
-        await progress(JobProgress(fraction: 0, message: "Taking \(host: context.name)'s checkpoint"))
+        await progress(JobProgress(fraction: 0, .takingCheckpoint(machine: context.name)))
         if let left = context.record.sending {
             await library.discardCheckpoint(left, of: bundle.id)
             context.record.sending = nil
@@ -462,7 +462,7 @@ extension Roaming {
             func sending(_ done: UInt64) -> JobProgress {
                 JobProgress(
                     fraction: Double(done) / Double(max(total, 1)),
-                    message: "Sending \(host: machineName): \(host: Self.bytes(done)) of \(host: Self.bytes(total))")
+                    .sending(machine: machineName, done, of: total))
             }
             var done: UInt64 = 0
             var sent = Set<ChunkID>()
@@ -672,14 +672,14 @@ extension Roaming {
         try await editions.require(.machineRoaming, .remove)
         let library = try library
         guard let roaming = try await library.machine(named: name).configuration.roaming else {
-            throw ServiceError.invalidInput("\(name) doesn't roam.")
+            throw ServiceError.roaming(.notRoaming(machine: name))
         }
         holding.insert(roaming.roamingID)
         defer { holding.remove(roaming.roamingID) }
         // Read once held: a start that passed its gate before runs from then on (ADR-0260 point 12).
         let bundle = try await library.machine(named: name)
         guard !bundle.isRunning, !bundle.isSuspended else {
-            throw ServiceError.invalidInput("Shut down \(bundle.name) before parking it.")
+            throw ServiceError.roaming(.shutDownToPark(machine: bundle.name))
         }
         var context = try await context(roaming.store, roamingID: roaming.roamingID, name: bundle.name)
         await endHistory(roaming.roamingID)
@@ -700,7 +700,7 @@ extension Roaming {
         // A start, a growth or a revert counted since the first read would fail the park after its pointer.
         let now = try await library.machine(named: name)
         guard !now.isRunning, !now.isSuspended else {
-            throw ServiceError.invalidInput("Shut down \(bundle.name) before parking it.")
+            throw ServiceError.roaming(.shutDownToPark(machine: bundle.name))
         }
         let parked = RoamingPointer(
             roamingID: context.roamingID, sequence: kept.sequence + 1, mac: nil, manifest: kept.manifest,
@@ -730,7 +730,7 @@ extension Roaming {
             bundle = try await library.machine(roamingID: context.roamingID)
         }
         if let bundle, bundle.isRunning || bundle.isSuspended {
-            throw ServiceError.invalidInput("Shut down \(bundle.name) before moving the machine here.")
+            throw ServiceError.roaming(.shutDownToMoveHere(machine: bundle.name))
         }
         await endHistory(context.roamingID)
         holdAwake(context.name)
@@ -744,7 +744,7 @@ extension Roaming {
             case .here: throw ServiceError.roaming(.pointerGone(store: context.store, machine: context.name))
             case .parking, .parked, .fork:
                 throw ServiceError.roaming(
-                    .storeDamaged(store: context.store, reason: "\(context.name) has no pointer in the store"))
+                    .storeDamaged(store: context.store, reason: .noPointer(machine: context.name)))
             case .arriving:
                 return try await goOn(over: nil, bundle: bundle, name: name, volume: volume, in: &context, progress)
             }
@@ -890,7 +890,7 @@ extension Roaming {
         guard let key = MachineKey(keyData) else { throw ServiceError.tpmKeyUnavailable(machine: context.name) }
         guard let settingsFile = manifest.file(RoamingFileName.configuration) else {
             throw ServiceError.roaming(
-                .storeDamaged(store: context.store, reason: "the checkpoint carries no settings"))
+                .storeDamaged(store: context.store, reason: .checkpointWithoutSettings))
         }
         let configuration = try await settings(settingsFile, key: key, in: context)
         guard configuration.id == bundle?.id ?? configuration.id else {
@@ -964,7 +964,7 @@ extension Roaming {
         digest: String, manifest: RoamingManifest
     ) {
         guard let newest = try await manifests(in: context).max(by: { $0.manifest.sequence < $1.manifest.sequence })
-        else { throw ServiceError.roaming(.storeDamaged(store: context.store, reason: "it holds no checkpoint")) }
+        else { throw ServiceError.roaming(.storeDamaged(store: context.store, reason: .noCheckpoint)) }
         return (newest.digest, newest.manifest)
     }
 
@@ -1017,7 +1017,7 @@ extension Roaming {
         let (manifest, keyData, key, configuration) = (
             vetted.manifest, vetted.keyData, vetted.key, vetted.configuration
         )
-        await progress(JobProgress(fraction: 0, message: "Receiving \(host: context.name)"))
+        await progress(JobProgress(fraction: 0, .receiving(machine: context.name)))
         let reception = try await library.receive(
             RoamingArrival(
                 manifest: manifest, configuration: configuration, name: name, volume: volume,
@@ -1043,9 +1043,7 @@ extension Roaming {
                     await progress(
                         JobProgress(
                             fraction: Double(done) / Double(max(total, 1)),
-                            message:
-                                "Receiving \(host: context.name): \(host: Self.bytes(done)) of \(host: Self.bytes(total))"
-                        ))
+                            .received(machine: context.name, done, of: total)))
                 }
             }
             for file in manifest.files {
@@ -1203,7 +1201,7 @@ extension Roaming {
                 return (try await context(state.name, roamingID: listed.roamingID, name: machine), bundle)
             }
         }
-        throw ServiceError.invalidInput("No store of this Mac holds a machine named \(machine).")
+        throw ServiceError.roaming(.notInAnyStore(machine: machine))
     }
 
     // MARK: - Status
@@ -1233,7 +1231,7 @@ extension Roaming {
         }
         guard let machine else { return all }
         let named = all.filter { $0.machine == machine || $0.roamingID == machine }
-        guard !named.isEmpty else { throw ServiceError.invalidInput("No store of this Mac holds \(machine).") }
+        guard !named.isEmpty else { throw ServiceError.roaming(.notInAnyStore(machine: machine)) }
         return named
     }
 
@@ -1396,7 +1394,7 @@ extension Roaming {
         let library = try library
         let bundle = try await library.machine(named: name)
         guard let roaming = bundle.configuration.roaming else {
-            throw ServiceError.invalidInput("\(name) doesn't roam.")
+            throw ServiceError.roaming(.notRoaming(machine: name))
         }
         holding.insert(roaming.roamingID)
         defer { holding.remove(roaming.roamingID) }
@@ -1446,7 +1444,7 @@ extension Roaming {
         let library = try library
         let bundle = try await library.machine(named: name)
         guard let roaming = bundle.configuration.roaming else {
-            throw ServiceError.invalidInput("\(name) doesn't roam.")
+            throw ServiceError.roaming(.notRoaming(machine: name))
         }
         holding.insert(roaming.roamingID)
         defer { holding.remove(roaming.roamingID) }
@@ -1487,7 +1485,7 @@ extension Roaming {
     // MARK: - Words
 
     static func bytes(_ count: UInt64) -> String {
-        ByteCountFormatter.string(fromByteCount: Int64(clamping: count), countStyle: .binary)
+        Wording.english.fileSize(count, style: .binary)
     }
 
     static func wholeSeconds(_ date: Date) -> Date {

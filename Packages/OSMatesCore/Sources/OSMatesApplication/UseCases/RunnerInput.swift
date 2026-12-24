@@ -59,7 +59,7 @@ extension VirtualMachineRunner {
             do {
                 try assignment?.spec.checkDisplay(display)
             } catch {
-                throw ServiceError.invalidInput(String(describing: error))
+                throw ServiceError.invalidInput(FailureReason(error))
             }
             shown[display] = try await withRunningMachine { try await $0.displayState(display: display) }
         }
@@ -67,7 +67,7 @@ extension VirtualMachineRunner {
             do {
                 try await Self.refusingOutdated { try InputAction.check(actions, against: frame, shown: state) }
             } catch let error as InputError {
-                throw ServiceError.invalidInput(error.description)
+                throw ServiceError.invalidInput(FailureReason(error))
             }
         }
         do {
@@ -75,7 +75,7 @@ extension VirtualMachineRunner {
                 try action.validate { shown[$0].map { ($0.width, $0.height) } }
             }
         } catch {
-            throw ServiceError.invalidInput(String(describing: error))
+            throw ServiceError.invalidInput(FailureReason(error))
         }
         return shown
     }
@@ -170,7 +170,7 @@ extension VirtualMachineRunner {
             do {
                 try await Self.refusingOutdated { try await machine.perform(actions, shown: frame) }
             } catch let error as InputError {
-                throw ServiceError.invalidInput(error.description)
+                throw ServiceError.invalidInput(FailureReason(error))
             }
         }
         if let point = actions.last(where: { !$0.points.isEmpty })?.points.last {

@@ -25,7 +25,7 @@ struct WelcomeMachinePage: View {
                     .accessibilityIdentifier("welcome.machine.loading")
             case .notAnswering(let problem):
                 VStack(alignment: .leading, spacing: 12) {
-                    WelcomeProblem(WelcomeWords.notAnswering, suggestion: problem?.problem.description)
+                    WelcomeProblem(WelcomeWords.notAnswering, suggestion: problem?.shown.problem.description)
                     Button(WelcomeWords.collectDiagnostics, action: handlers.collectDiagnostics)
                         .controlSize(.large)
                         .accessibilityIdentifier("welcome.machine.diagnostics")
@@ -34,7 +34,8 @@ struct WelcomeMachinePage: View {
                 .accessibilityIdentifier("welcome.machine.notAnswering")
             case .unavailable(let explanation):
                 WelcomeProblem(
-                    WelcomeWords.cannotVirtualize, suggestion: explanation.suggestion ?? explanation.problem.description
+                    WelcomeWords.cannotVirtualize,
+                    suggestion: explanation.shown.suggestion ?? explanation.shown.problem.description
                 )
                 .padding(.top, 24)
                 .accessibilityIdentifier("welcome.machine.unavailable")

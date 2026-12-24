@@ -113,7 +113,7 @@ import Testing
         try await supervisor.report(.running, detail: nil, for: id)
         try await eventually(timeout: .seconds(3)) { try await progress(of: job)?.step == .installingWindows }
 
-        try await supervisor.report(.paused, detail: fullVolume, for: id)
+        try await supervisor.report(.paused, detail: FailureReason(fullVolume), for: id)
 
         try await eventually(timeout: .seconds(3)) {
             try await progress(of: job)?.message.description == "Installing Windows, paused: \(fullVolume)"

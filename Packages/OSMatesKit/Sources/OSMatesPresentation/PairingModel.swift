@@ -25,7 +25,7 @@ public final class PairingModel {
         // The host said it paired with this Mac as `as`; the person confirms it.
         case confirm(host: String, as: String)
         case kept(RemoteMac)
-        case failed(String)
+        case failed(Explanation)
     }
 
     public private(set) var host: Host?
@@ -158,7 +158,7 @@ public final class PairingModel {
             channel = try await connect(RemoteMacRequest(mac: address, route: .pair))
         } catch {
             if current == attempt {
-                joining = .failed(Explanation(error).description)
+                joining = .failed(Explanation(error))
             }
             return
         }
@@ -181,8 +181,8 @@ public final class PairingModel {
         case .code(let code, let host, let fingerprint): joining = .code(code, host: host, fingerprint: fingerprint)
         case .hostPaired(let host, let name): joining = .confirm(host: host, as: name)
         case .kept(let mac): joining = .kept(mac)
-        case .failed(let reason): joining = .failed(reason)
-        case .refused(let refusal): joining = .failed(Explanation(ServiceError(refusal)).description)
+        case .failed(let reason): joining = .failed(Explanation(.reason(.remote(reason))))
+        case .refused(let refusal): joining = .failed(Explanation(ServiceError(refusal)))
         case .keep: break
         }
     }
@@ -191,7 +191,7 @@ public final class PairingModel {
         switch joining {
         case .kept?, .failed?, nil: break
         default:
-            joining = .failed(String(localized: "The other Mac closed the connection before the pairing was kept."))
+            joining = .failed(Explanation(.pairingCutShort))
         }
         channel = nil
     }

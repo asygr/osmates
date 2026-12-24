@@ -2,10 +2,18 @@
   "sourceLanguage" : "en",
   "strings" : {
     "%@" : {
-      "comment" : "Words OSMates already wrote"
+      "comment" : "Words OSMates already wrote",
+      "shouldTranslate" : false
     },
     "%@ asks for permission" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ đang xin quyền"
+          }
+        }
+      }
     },
     "%@ asks for permission on “%@”" : {
       "localizations" : {
@@ -14,371 +22,1330 @@
             "state" : "new",
             "value" : "%1$@ asks for permission on “%2$@”"
           }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ đang xin quyền trên “%2$@”"
+          }
         }
       }
     },
     "%@ could not be created" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể tạo “%@”"
+          }
+        }
+      }
     },
     "%@ could not be deleted" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể xóa “%@”"
+          }
+        }
+      }
     },
     "%@ could not be downloaded ahead" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể tải trước “%@”"
+          }
+        }
+      }
     },
     "%@ could not be forced to stop" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể bắt buộc dừng “%@”"
+          }
+        }
+      }
     },
     "%@ could not be fully isolated" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể cô lập hoàn toàn “%@”"
+          }
+        }
+      }
     },
     "%@ could not be moved" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể di chuyển “%@”"
+          }
+        }
+      }
     },
     "%@ could not be parked" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể cất “%@” vào kho"
+          }
+        }
+      }
     },
     "%@ could not be reached with ssh" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể kết nối với “%@” bằng ssh"
+          }
+        }
+      }
     },
     "%@ could not be renamed" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể đổi tên “%@”"
+          }
+        }
+      }
     },
     "%@ could not be suspended" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể cho “%@” ngủ đông"
+          }
+        }
+      }
     },
     "%@ could not become a machine again" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể chuyển “%@” lại thành máy ảo"
+          }
+        }
+      }
     },
     "%@ could not become a template" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể chuyển “%@” thành mẫu"
+          }
+        }
+      }
     },
     "%@ could not move here" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể chuyển “%@” đến đây"
+          }
+        }
+      }
     },
     "%@ could not pause" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể tạm dừng “%@”"
+          }
+        }
+      }
     },
     "%@ could not restart" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể khởi động lại “%@”"
+          }
+        }
+      }
     },
     "%@ could not resume" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể tiếp tục “%@”"
+          }
+        }
+      }
     },
     "%@ could not shut down" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể tắt “%@”"
+          }
+        }
+      }
     },
     "%@ could not start" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể khởi động “%@”"
+          }
+        }
+      }
     },
     "%@ could not start roaming" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể bắt đầu dùng “%@” trên nhiều máy Mac"
+          }
+        }
+      }
     },
     "%@ could not stop roaming" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể ngừng dùng “%@” trên nhiều máy Mac"
+          }
+        }
+      }
     },
     "%@ could not take a checkpoint" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể tạo mốc lưu cho “%@”"
+          }
+        }
+      }
     },
     "%lld machines" : {
-
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld machine"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld machines"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld máy ảo"
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "1 update" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 bản cập nhật"
+          }
+        }
+      }
     },
     "About OSMates" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giới thiệu về OSMates"
+          }
+        }
+      }
     },
     "Acknowledgments" : {
-
+      "comment" : "A menu bar item's or a button's command",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ghi nhận đóng góp"
+          }
+        }
+      }
     },
     "Agent" : {
-
+      "comment" : "The window of an AI agent's conversations",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent"
+          }
+        }
+      }
     },
     "Agent Question" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Câu hỏi của agent"
+          }
+        }
+      }
     },
     "Ask a Question…" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đặt câu hỏi…"
+          }
+        }
+      }
     },
     "Asks a machine to shut down, as OSMates does. A machine that doesn’t shut down stays on, and OSMates says so." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yêu cầu máy ảo tắt, như OSMates vẫn làm. Máy ảo không tắt sẽ vẫn bật và OSMates sẽ cho biết."
+          }
+        }
+      }
     },
     "Back" : {
-
+      "comment" : "A menu bar item's or a button's command",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quay lại"
+          }
+        }
+      }
     },
     "Cancel" : {
-
+      "comment" : "A button",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hủy"
+          }
+        }
+      }
     },
     "Change" : {
-
+      "comment" : "The second half of a disc button's title when a disc is in: puts another in",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thay đổi"
+          }
+        }
+      }
     },
     "Check for Updates…" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kiểm tra cập nhật…"
+          }
+        }
+      }
     },
     "Choose" : {
-
+      "comment" : "A button that opens a file panel to choose a file or a folder",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn"
+          }
+        }
+      }
     },
     "Choose an ISO or CDR image for the DVD drive of “%@”." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn ảnh đĩa ISO hoặc CDR cho ổ DVD của “%@”."
+          }
+        }
+      }
     },
     "Choose an ISO or IPSW file, a disk image, or another app’s machine." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn tệp ISO hoặc IPSW, ảnh đĩa hoặc máy ảo của ứng dụng khác."
+          }
+        }
+      }
     },
-    "Choose the machine's folder, or one of its disk files." : {
-
+    "Choose the machine’s folder, or one of its disk files." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn thư mục của máy ảo hoặc một trong các tệp ổ đĩa của máy ảo."
+          }
+        }
+      }
     },
     "Choose the program that runs OSMates’ MCP server." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn chương trình chạy máy chủ MCP của OSMates."
+          }
+        }
+      }
     },
     "Cloud Client" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ứng dụng khách đám mây"
+          }
+        }
+      }
     },
     "Collect Diagnostics…" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thu thập thông tin chẩn đoán…"
+          }
+        }
+      }
     },
     "Create a machine from this file" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tạo máy ảo từ tệp này"
+          }
+        }
+      }
     },
     "Don’t Allow" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không cho phép"
+          }
+        }
+      }
     },
     "Export" : {
-
+      "comment" : "A button",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xuất"
+          }
+        }
+      }
     },
     "Export Disk" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xuất ổ đĩa"
+          }
+        }
+      }
     },
     "Failed" : {
-
+      "comment" : "A machine's state, in Shortcuts: it stopped with an error",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thất bại"
+          }
+        }
+      }
     },
     "Find" : {
-
+      "comment" : "A menu bar item's or a button's command",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tìm"
+          }
+        }
+      }
     },
     "Finds machines of your OSMates library by name, system or state." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tìm máy ảo trong thư viện OSMates theo tên, hệ thống hoặc trạng thái."
+          }
+        }
+      }
     },
     "Finish Update…" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoàn tất cập nhật…"
+          }
+        }
+      }
     },
     "Finish updating OSMates" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoàn tất cập nhật OSMates"
+          }
+        }
+      }
+    },
+    "Force ${machine} to stop" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bắt buộc dừng ${machine}"
+          }
+        }
+      }
     },
     "Force Stop Machine" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bắt buộc dừng máy ảo"
+          }
+        }
+      }
     },
     "Forward" : {
-
+      "comment" : "A menu bar item's or a button's command",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếp theo"
+          }
+        }
+      }
     },
     "FreeBSD" : {
-
+      "comment" : "A system's name: stays as it is",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FreeBSD"
+          }
+        }
+      }
     },
     "Hide Sidebar" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ẩn thanh bên"
+          }
+        }
+      }
     },
     "Include Memory" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bao gồm bộ nhớ"
+          }
+        }
+      }
     },
     "Insert" : {
-
+      "comment" : "A disc button's title when no disc is in: puts one in",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đưa vào"
+          }
+        }
+      }
     },
     "It Runs" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo đang chạy"
+          }
+        }
+      }
     },
     "Its Guest Agent Answers" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phần mềm hỗ trợ trong máy ảo phản hồi"
+          }
+        }
+      }
     },
     "Its codes go to %@. Allow it in OSMates." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mã của ứng dụng này được gửi đến %@. Hãy cho phép trong OSMates."
+          }
+        }
+      }
     },
     "Known Issues" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sự cố đã biết"
+          }
+        }
+      }
     },
     "Leave it empty to name the snapshot by the date and time." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Để trống để đặt tên snapshot theo ngày và giờ."
+          }
+        }
+      }
     },
     "Library" : {
-
+      "comment" : "The window that lists the machines",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thư viện"
+          }
+        }
+      }
     },
     "Linux" : {
-
+      "comment" : "A system's name: stays as it is",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linux"
+          }
+        }
+      }
     },
     "Loading Snapshots" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang tải snapshot"
+          }
+        }
+      }
     },
     "Loading Systems" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang tải các hệ thống"
+          }
+        }
+      }
     },
     "Machine" : {
-
+      "comment" : "The menu bar's menu for the selected machine",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo"
+          }
+        }
+      }
     },
     "Machine Settings" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cài đặt máy ảo"
+          }
+        }
+      }
     },
     "Machines or jobs still run in the earlier OSMates. Choose what happens to them." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vẫn còn máy ảo hoặc tác vụ chạy trong bản OSMates cũ. Hãy chọn cách xử lý."
+          }
+        }
+      }
     },
     "Move Machine Here…" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chuyển máy ảo đến đây…"
+          }
+        }
+      }
     },
     "Name" : {
-
+      "comment" : "The name of a machine or a snapshot, as a field in Shortcuts",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tên"
+          }
+        }
+      }
     },
     "No cloud client is waiting" : {
-
-    },
-    "Off" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không có ứng dụng khách đám mây nào đang chờ"
+          }
+        }
+      }
     },
     "OK" : {
-
+      "comment" : "A button",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
     },
     "OSMates" : {
-
+      "comment" : "The app's name: stays as it is",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSMates"
+          }
+        }
+      }
     },
     "OSMates Help" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trợ giúp OSMates"
+          }
+        }
+      }
     },
     "OSMates couldn’t read this Mac’s edition, which decides the updates it gets. Settings > Account says why." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSMates không thể đọc gói của máy Mac này nên không biết máy nhận được bản cập nhật nào. Xem lý do trong Cài đặt > Tài khoản."
+          }
+        }
+      }
+    },
+    "Off" : {
+      "comment" : "A machine's state, in Shortcuts: it is shut down",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tắt"
+          }
+        }
+      }
     },
     "Offline" : {
-
+      "comment" : "A machine's state, in Shortcuts: the Mac it is on does not answer",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ngoại tuyến"
+          }
+        }
+      }
     },
     "Open" : {
-
+      "comment" : "A menu bar item's or a button's command",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở"
+          }
+        }
+      }
     },
     "Open Window" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở cửa sổ"
+          }
+        }
+      }
     },
     "Paused" : {
-
+      "comment" : "A machine's state, in Shortcuts",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã tạm dừng"
+          }
+        }
+      }
     },
     "Readiness" : {
-
+      "comment" : "A choice in Shortcuts: how far a machine has started before the shortcut goes on",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mức sẵn sàng"
+          }
+        }
+      }
     },
     "Reading the library…" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang đọc thư viện…"
+          }
+        }
+      }
     },
     "Remote Machine" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo từ xa"
+          }
+        }
+      }
     },
     "Report a Problem…" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Báo cáo sự cố…"
+          }
+        }
+      }
     },
     "Running" : {
-
+      "comment" : "A machine's state, in Shortcuts",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang chạy"
+          }
+        }
+      }
     },
     "Saves a running machine’s memory and turns it off. Start Machine continues it where it was." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lưu bộ nhớ của máy ảo đang chạy rồi tắt máy ảo. Tác vụ Khởi động máy ảo sẽ tiếp tục từ trạng thái đó."
+          }
+        }
+      }
     },
     "Settings" : {
-
+      "comment" : "The app's Settings window",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cài đặt"
+          }
+        }
+      }
     },
     "Settings…" : {
-
+      "comment" : "A menu bar item's or a button's command",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cài đặt…"
+          }
+        }
+      }
     },
     "Show Sidebar" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiển thị thanh bên"
+          }
+        }
+      }
     },
     "Show in Finder" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiển thị trong Finder"
+          }
+        }
+      }
     },
     "Shut Down Machine" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tắt máy ảo"
+          }
+        }
+      }
+    },
+    "Shut down ${machine}" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tắt ${machine}"
+          }
+        }
+      }
     },
     "Shutting Down" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang tắt"
+          }
+        }
+      }
+    },
+    "Start ${machine}" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khởi động ${machine}"
+          }
+        }
+      }
     },
     "Start Machine" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khởi động máy ảo"
+          }
+        }
+      }
     },
     "Starting" : {
-
+      "comment" : "A machine's state, in Shortcuts",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang khởi động"
+          }
+        }
+      }
     },
     "Starts a machine of your OSMates library, or continues one where it was suspended." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khởi động một máy ảo trong thư viện OSMates hoặc tiếp tục máy ảo đang ngủ đông."
+          }
+        }
+      }
     },
     "State" : {
-
+      "comment" : "A machine's state, as a field in Shortcuts: Running, Paused, Off",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trạng thái"
+          }
+        }
+      }
+    },
+    "Suspend ${machine}" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho ${machine} ngủ đông"
+          }
+        }
+      }
     },
     "Suspend Machine" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho máy ảo ngủ đông"
+          }
+        }
+      }
     },
     "Suspended" : {
-
+      "comment" : "A machine's state, in Shortcuts: its memory is saved",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang ngủ đông"
+          }
+        }
+      }
     },
     "System" : {
-
+      "comment" : "Which system a machine runs, as a field in Shortcuts",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hệ thống"
+          }
+        }
+      }
     },
     "Take Snapshot" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tạo snapshot"
+          }
+        }
+      }
+    },
+    "Take a snapshot of ${machine}" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tạo snapshot của ${machine}"
+          }
+        }
+      }
     },
     "Takes a snapshot of a machine, with its memory while it has some, as the Snapshots view does." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tạo snapshot của máy ảo, kèm bộ nhớ nếu có, giống như trong phần Snapshot."
+          }
+        }
+      }
     },
     "The agent on %@ could not be changed" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể thay đổi agent trên “%@”"
+          }
+        }
+      }
     },
-    "The agent's session on %@ could not be undone" : {
-
+    "The agent’s session on %@ could not be undone" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể hoàn tác phiên của agent trên “%@”"
+          }
+        }
+      }
     },
     "The creation of %@ could not resume" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể tiếp tục tạo “%@”"
+          }
+        }
+      }
     },
     "The creation of %@ could not stop" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể dừng tạo “%@”"
+          }
+        }
+      }
     },
     "The disc of %@ could not change" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể đổi đĩa của “%@”"
+          }
+        }
+      }
     },
     "The disk of %@ could not be compacted" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể thu gọn ổ đĩa của “%@”"
+          }
+        }
+      }
     },
     "The disk of %@ could not be exported" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể xuất ổ đĩa của “%@”"
+          }
+        }
+      }
     },
     "The host key of %@ changed" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khóa máy chủ của “%@” đã thay đổi"
+          }
+        }
+      }
     },
     "The machine could not be opened" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể mở máy ảo"
+          }
+        }
+      }
     },
     "The store’s recovery key could not be put off" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể hoãn việc tạo khóa khôi phục của kho lưu trữ"
+          }
+        }
+      }
     },
     "To run a copy of a machine, clone it in OSMates. You can delete this copy in Finder." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Để chạy bản sao của một máy ảo, hãy nhân bản máy ảo đó trong OSMates. Bạn có thể xóa bản sao này trong Finder."
+          }
+        }
+      }
     },
     "Turns a machine off at once, as a computer that loses power. It always asks first." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tắt máy ảo ngay lập tức, như máy tính bị mất điện. Tác vụ này luôn hỏi trước."
+          }
+        }
+      }
     },
     "Unknown system" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hệ thống không xác định"
+          }
+        }
+      }
     },
     "Wait Until" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chờ đến khi"
+          }
+        }
+      }
     },
     "Waiting to Start" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang chờ khởi động"
+          }
+        }
+      }
     },
     "Welcome to OSMates" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chào mừng bạn đến với OSMates"
+          }
+        }
+      }
     },
     "Why OSMates" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vì sao chọn OSMates"
+          }
+        }
+      }
     },
     "Windows" : {
-
+      "comment" : "A system's name: stays as it is",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Windows"
+          }
+        }
+      }
     },
     "macOS" : {
-
+      "comment" : "A system's name: stays as it is",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS"
+          }
+        }
+      }
     },
     "“%@” could not be opened" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể mở “%@”"
+          }
+        }
+      }
     },
     "“%@” is a copy of a machine, and OSMates keeps copies out of the library." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” là bản sao của một máy ảo và OSMates không đưa bản sao vào thư viện."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

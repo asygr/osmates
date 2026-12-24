@@ -914,7 +914,7 @@ public final class LibraryModel {
             let report = try await service.isolate(item.id.description, network: network)
             try await reloadListing()
             if !report.failed.isEmpty {
-                fail(.isolate, item, IsolationLeftOn(report: report))
+                fail(.isolate, item, IsolationLeftOn(report.failed))
             }
             return report
         } catch {
@@ -1389,7 +1389,7 @@ public final class LibraryModel {
     private func followMove(_ job: JobID, of id: VirtualMachineID) {
         followedMoves.insert(job)
         if moves[id]?.job != job {
-            setMove(LibraryEntry.Export(job: job, message: ""), of: id)
+            setMove(LibraryEntry.Export(job: job), of: id)
         }
         Task {
             var status: JobStatus?
@@ -1400,7 +1400,7 @@ public final class LibraryModel {
                     if let progress = current.progress, !current.state.isFinal {
                         setMove(
                             LibraryEntry.Export(
-                                job: job, fraction: progress.fraction ?? 0, message: progress.message.description),
+                                job: job, fraction: progress.fraction ?? 0, activity: progress.activity),
                             of: id)
                     }
                 } catch ServiceError.noSuchJob {
@@ -1450,7 +1450,7 @@ public final class LibraryModel {
         }
         // osmatesd holds its own descriptor now.
         try? file.handle.close()
-        setExport(LibraryEntry.Export(job: job.id, message: ""), of: item.id)
+        setExport(LibraryEntry.Export(job: job.id), of: item.id)
         defer { setExport(nil, of: item.id) }
         var status = job
         while !status.state.isFinal {
@@ -1464,7 +1464,7 @@ public final class LibraryModel {
             if let progress = status.progress, !status.state.isFinal {
                 setExport(
                     LibraryEntry.Export(
-                        job: job.id, fraction: progress.fraction ?? 0, message: progress.message.description),
+                        job: job.id, fraction: progress.fraction ?? 0, activity: progress.activity),
                     of: item.id)
             }
         }
@@ -1704,7 +1704,7 @@ public final class LibraryModel {
                     status = current
                     if let progress = current.progress, !current.state.isFinal {
                         imageCacheMove = LibraryEntry.Export(
-                            job: job, fraction: progress.fraction ?? 0, message: progress.message.description)
+                            job: job, fraction: progress.fraction ?? 0, activity: progress.activity)
                     }
                 } catch ServiceError.noSuchJob {
                     break
@@ -1817,33 +1817,5 @@ extension LibraryEntry.State {
     // The job of a creation that runs.
     var job: JobID? {
         if case .creating(_, let job) = self { job } else { nil }
-    }
-}
-
-// The parts an isolation left on, as the failure the library and the window show (ADR-0243).
-public struct IsolationLeftOn: Error, HostTextConvertible, CustomStringConvertible {
-    public var report: IsolationReport
-
-    public init(report: IsolationReport) {
-        self.report = report
-    }
-
-    public var text: HostText {
-        HostText(host: description)
-    }
-
-    public var description: String {
-        report.failed.map { "\(Self.name($0.part)) stayed on: \($0.reason)" }.joined(separator: "\n")
-    }
-
-    static func name(_ part: IsolationPart) -> String {
-        switch part {
-        case .shares: "Shared folders"
-        case .clipboard: "The clipboard"
-        case .dragAndDrop: "Drag and drop"
-        case .usbDevices: "USB devices"
-        case .forwards: "Port forwards"
-        case .network: "The network"
-        }
     }
 }

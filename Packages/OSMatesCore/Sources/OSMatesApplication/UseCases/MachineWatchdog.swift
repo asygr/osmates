@@ -101,7 +101,7 @@ public actor MachineWatchdog: MachineEventSink {
             if restarting[id] == .starting {
                 restarting[id] = nil
                 if state == .failed {
-                    await leftStopped(id, Explanation(problem: detail ?? "It failed."))
+                    await leftStopped(id, Explanation(.failedToStart(detail: detail)))
                 }
             }
         case .state(let state, _) where state != .paused:

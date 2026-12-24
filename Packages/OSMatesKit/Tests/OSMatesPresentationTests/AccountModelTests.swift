@@ -64,7 +64,7 @@ import Testing
             Issue.record("\(model.reading)")
             return
         }
-        #expect(!reason.isEmpty)
+        #expect(!reason.description.isEmpty)
 
         source.set(.pro())
         await model.refresh()

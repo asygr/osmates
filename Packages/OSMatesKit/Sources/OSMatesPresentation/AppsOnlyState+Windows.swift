@@ -52,7 +52,7 @@ extension AppsOnlyState {
     // A session that takes over from an earlier one of the app, as a launcher opened anew does, gets every window again.
     public mutating func sessionConnected(app: String, at now: ContinuousClock.Instant) -> [Effect] {
         let host = Host.launcher(app: app)
-        guard phase != .off else { return [.endHost(host, reason: reason)] }
+        guard phase != .off else { return [.endHost(host, reason: reason?.description)] }
         var effects: [Effect] = []
         if !sessions.insert(app).inserted {
             sent[host] = nil

@@ -18,7 +18,7 @@ extension VirtualMachineSupervisor {
             throw ServiceError.noSuchMachine(name)
         }
         guard AppLaunchers.takes(spec) else {
-            throw ServiceError.guestFeatureUnavailable(AppLaunchersError.notOnThisMachine.description)
+            throw ServiceError.guestFeatureUnavailable(.appLaunchers(.notOnThisMachine))
         }
         guard let active else {
             guard !on else { throw ServiceError.machineNotRunning(spec.name) }
@@ -35,7 +35,7 @@ extension VirtualMachineSupervisor {
     {
         guard let machine = await library.machine(id: id) else { throw ServiceError.unknownMachine(id) }
         guard machine.hasAppLaunchers else {
-            throw ServiceError.guestFeatureUnavailable(AppLaunchersError.notOnThisMachine.description)
+            throw ServiceError.guestFeatureUnavailable(.appLaunchers(.notOnThisMachine))
         }
         if !isActive(id) {
             do {
@@ -49,13 +49,13 @@ extension VirtualMachineSupervisor {
         while try await waitForGuestAgent(of: id, upTo: VirtualMachineRunner.longestAgentWait).agent == nil {
             guard now < deadline else {
                 throw ServiceError.guestAgentUnavailable(
-                    "\(machine.name)'s agent did not answer within \(Self.launcherAgentWait.spoken).")
+                    .machine(.agentDidNotAnswer(machine.name, Self.launcherAgentWait)))
             }
         }
         let state = try await control.setSeamless(true, opening: opened ? app : nil)
         guard state.on else {
             throw ServiceError.guestFeatureUnavailable(
-                state.reason ?? "\(machine.name) kept its desktop in its window.")
+                state.reason ?? .seamless(.desktopKept(machine.name)))
         }
         return try await control.seamlessEndpoint(app: app, opened: opened)
     }

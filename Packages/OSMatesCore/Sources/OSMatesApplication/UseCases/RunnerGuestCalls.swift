@@ -63,7 +63,7 @@ extension VirtualMachineRunner {
         do {
             return try await coordinator.guestAsks(call, worker: worker, for: id)
         } catch ServiceError.invalidInput(let words) {
-            return .refused(words)
+            return .refused(words.description)
         } catch {
             return .refused(GuestHostWords.notAnswering)
         }

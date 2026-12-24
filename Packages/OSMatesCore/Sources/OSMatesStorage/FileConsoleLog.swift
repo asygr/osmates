@@ -1,6 +1,7 @@
 import Darwin
 import Foundation
 import OSMatesApplication
+import OSMatesDomain
 import Synchronization
 import os
 
@@ -55,7 +56,8 @@ final class FileConsoleLog: ConsoleLog {
         func reason(limits: Limits) -> String {
             switch self {
             case .behind: "the guest printed it faster than the Mac's disk took it"
-            case .limit: "the log reached \(Int64(limits.file).formatted(.byteCount(style: .memory))) for this run"
+            case .limit:
+                "the log reached \(Int64(limits.file).formatted(.byteCount(style: .memory).locale(Wording.english.locale))) for this run"
             case .refused(let reason): "the volume refused it: \(reason)"
             }
         }

@@ -47,7 +47,9 @@ extension VirtualMachineSupervisorTests {
         _ = try await supervisor.checkIn(spec.id, worker: 4242, control: control)
         try await supervisor.report(.running, detail: nil, for: spec.id)
 
-        await #expect(throws: ServiceError.shortcutsNotOnThisGuest("macOS machines get the Mac's keys as they are.")) {
+        let refusal = ServiceError.shortcutsNotOnThisGuest(.shortcuts(.notOnMacOS))
+        #expect(refusal.description == "macOS machines get the Mac's keys as they are.")
+        await #expect(throws: refusal) {
             _ = try await supervisor.change(.shortcuts(.pc), of: "mac")
         }
         #expect(control.appliedChanges.isEmpty)

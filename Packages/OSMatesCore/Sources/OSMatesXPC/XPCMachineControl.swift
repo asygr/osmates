@@ -79,7 +79,7 @@ struct XPCMachineControl: MachineControl {
         do {
             return try await send(.agentStatus) { if case .agentStatus(let status) = $0 { status } else { nil } }
         } catch {
-            return GuestAgentStatus(problem: ServiceError.text(of: error))
+            return GuestAgentStatus(problem: FailureReason(error))
         }
     }
 
@@ -264,19 +264,19 @@ struct XPCMachineControl: MachineControl {
             response = try await session.request(
                 WorkerRequest.seamlessEndpoint(app: app, opened: opened), replyType: WorkerReply.self, build: build)
         } catch {
-            throw ServiceError.controlFailed(String(describing: error))
+            throw ServiceError.controlFailed(FailureReason(error))
         }
         switch response.reply {
         case .endpoint:
             do {
                 return try MessageEnvelope.endpoint(from: response.attachment?.object)
             } catch {
-                throw ServiceError.controlFailed(String(describing: error))
+                throw ServiceError.controlFailed(FailureReason(error))
             }
         case .failure(let error):
             throw error
         case .rejected(let reason):
-            throw ServiceError.controlFailed(reason)
+            throw ServiceError.controlFailed(FailureReason(reason))
         default:
             throw ServiceError.controlFailed("The worker sent an unexpected reply to an endpoint's request.")
         }
@@ -289,19 +289,19 @@ struct XPCMachineControl: MachineControl {
             response = try await session.request(
                 WorkerRequest.openGuestStream(port: port), replyType: WorkerReply.self, build: build)
         } catch {
-            throw ServiceError.controlFailed(String(describing: error))
+            throw ServiceError.controlFailed(FailureReason(error))
         }
         switch response.reply {
         case .guestStream:
             do {
                 return try MessageEnvelope.socket(from: response.attachment?.object)
             } catch {
-                throw ServiceError.controlFailed(String(describing: error))
+                throw ServiceError.controlFailed(FailureReason(error))
             }
         case .failure(let error):
             throw error
         case .rejected(let reason):
-            throw ServiceError.controlFailed(reason)
+            throw ServiceError.controlFailed(FailureReason(reason))
         default:
             throw ServiceError.controlFailed("The worker sent an unexpected reply to a stream's request.")
         }
@@ -314,19 +314,19 @@ struct XPCMachineControl: MachineControl {
             response = try await session.request(
                 WorkerRequest.openView(view, viewer: viewer), replyType: WorkerReply.self, build: build)
         } catch {
-            throw ServiceError.controlFailed(String(describing: error))
+            throw ServiceError.controlFailed(FailureReason(error))
         }
         switch response.reply {
         case .view:
             do {
                 return try MessageEnvelope.socket(from: response.attachment?.object)
             } catch {
-                throw ServiceError.controlFailed(String(describing: error))
+                throw ServiceError.controlFailed(FailureReason(error))
             }
         case .failure(let error):
             throw error
         case .rejected(let reason):
-            throw ServiceError.controlFailed(reason)
+            throw ServiceError.controlFailed(FailureReason(reason))
         default:
             throw ServiceError.controlFailed("The worker sent an unexpected reply to a view's request.")
         }
@@ -344,13 +344,13 @@ struct XPCMachineControl: MachineControl {
                 request, replyType: WorkerReply.self, attachment: attachment, build: build
             ).reply
         } catch {
-            throw ServiceError.controlFailed(String(describing: error))
+            throw ServiceError.controlFailed(FailureReason(error))
         }
         switch reply {
         case .failure(let error):
             throw error
         case .rejected(let reason):
-            throw ServiceError.controlFailed(reason)
+            throw ServiceError.controlFailed(FailureReason(reason))
         default:
             guard let value = extract(reply) else {
                 throw ServiceError.controlFailed("The worker sent an unexpected reply to \(request).")

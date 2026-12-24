@@ -8,7 +8,8 @@ struct MachineOverviewFactsTests {
     static let ssh = MachineOverviewFacts.SSH(command: "ssh dev", hostName: "dev", byName: true)
 
     static func entry(
-        state: VirtualMachineState, ephemeral: Bool = false, outstanding: String? = nil, detail: String? = nil,
+        state: VirtualMachineState, ephemeral: Bool = false, outstanding: FailureReason? = nil,
+        detail: FailureReason? = nil,
         failure: Explanation? = nil
     ) -> LibraryEntry {
         var configuration = MachineConfiguration(
@@ -30,7 +31,7 @@ struct MachineOverviewFactsTests {
 
     // osmatesd keeps a throwaway clone whose workspace's diff was not taken, and says why (ADR-0082 point 11).
     @Test func aKeptTemporaryMachineSaysWhy() {
-        let reason = "it stopped without OSMates stopping it"
+        let reason: FailureReason = "it stopped without OSMates stopping it"
         let kept = MachineOverviewFacts(
             entry: Self.entry(state: .stopped, ephemeral: true, outstanding: reason), ssh: Self.ssh)
         #expect(kept.keptReason == reason)
@@ -61,10 +62,10 @@ struct MachineOverviewFactsTests {
 
     // Without an explanation, osmatesd's words for a failed or suspended machine show; with one, the explanation does.
     @Test func aFailureWithoutAnExplanationKeepsItsWords() {
-        let exited = "The worker exited without reporting a final state."
+        let exited: FailureReason = "The worker exited without reporting a final state."
         let failed = MachineOverviewFacts(entry: Self.entry(state: .failed, detail: exited), ssh: Self.ssh)
         #expect(failed.failure == nil && failed.failureDetail == exited)
-        let refused = "dev's saved memory is unreadable."
+        let refused: FailureReason = "dev's saved memory is unreadable."
         let suspended = MachineOverviewFacts(entry: Self.entry(state: .suspended, detail: refused), ssh: Self.ssh)
         #expect(suspended.failureDetail == refused)
 

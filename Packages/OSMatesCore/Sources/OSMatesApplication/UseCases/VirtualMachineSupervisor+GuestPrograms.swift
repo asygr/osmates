@@ -176,7 +176,7 @@ extension VirtualMachineSupervisor {
         try refuseWhileBusy(machine.id, name: machine.name)
         try refuseDuringWorkspaceWork(machine)
         guard isActive(machine.id), records[machine.id]?.status.state == .running else {
-            throw ServiceError.invalidInput(GuestHostWords.notRunning(machine.name))
+            throw ServiceError.invalidInput(FailureReason(GuestHostWords.notRunning(machine.name)))
         }
     }
 
@@ -265,8 +265,9 @@ extension VirtualMachineSupervisor {
         guard let configuration else {
             if record != nil {
                 throw ServiceError.invalidInput(
-                    "\(name) runs from a spec file, which OSMates does not restart: stop it and start it again from its "
-                        + "file.")
+                    FailureReason(
+                        "\(name) runs from a spec file, which OSMates does not restart: stop it and start it again from its "
+                            + "file."))
             }
             throw ServiceError.noSuchMachine(name)
         }
@@ -306,7 +307,7 @@ extension VirtualMachineSupervisor {
         }
         cancelGuestRestart(machine.id)
         guard try await watchdogStop(machine.id, while: nil) else {
-            throw ServiceError.controlFailed("\(machine.name) did not turn off.")
+            throw ServiceError.controlFailed(.machine(.didNotTurnOff(machine.name)))
         }
     }
 
@@ -360,7 +361,7 @@ extension VirtualMachineSupervisor {
             await changeGuestNotice(of: machine.id) { $0.restarted(at: .now) }
             // A start, stop, suspend, revert or delete meanwhile cancels the restart, before its answer or after it.
             guard guestRestarts[machine.id] == token else {
-                throw ServiceError.invalidInput(GuestHostWords.restartGaveWay(machine.name))
+                throw ServiceError.invalidInput(FailureReason(GuestHostWords.restartGaveWay(machine.name)))
             }
             await answering()
         }
@@ -412,7 +413,7 @@ extension VirtualMachineSupervisor {
         let (configuration, record) = try await lookUp(name)
         guard let configuration, !configuration.isEphemeral else {
             if configuration == nil, record == nil { throw ServiceError.noSuchMachine(name) }
-            throw ServiceError.invalidInput(GuestHostWords.notALibraryMachine)
+            throw ServiceError.invalidInput(FailureReason(GuestHostWords.notALibraryMachine))
         }
         return configuration
     }

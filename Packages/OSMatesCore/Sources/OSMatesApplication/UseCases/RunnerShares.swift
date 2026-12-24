@@ -12,13 +12,13 @@ extension VirtualMachineRunner {
         do {
             statuses = try await machine.setShares(shares, outside: protected)
         } catch {
-            statuses = shares.map { ShareStatus(share: $0, problem: String(describing: error)) }
+            statuses = shares.map { ShareStatus(share: $0, problem: FailureReason(error)) }
         }
         shareStatuses = statuses
         for status in statuses {
             if let problem = status.problem {
                 log("The guest does not see share \(status.share.name): \(problem)")
-                await record(.shareUnavailable(name: status.share.name, reason: problem))
+                await record(.shareUnavailable(name: status.share.name, reason: problem.description))
             }
         }
     }
@@ -33,7 +33,7 @@ extension VirtualMachineRunner {
         do {
             statuses = try await machine.setShares(change.applied(to: current), outside: protected)
         } catch {
-            throw ServiceError.shareUnavailable(String(describing: error))
+            throw ServiceError.shareUnavailable(FailureReason(error))
         }
         if let name = change.givenShare,
             let problem = statuses.first(where: { $0.share.name.lowercased() == name.lowercased() })?.problem
@@ -57,7 +57,7 @@ extension VirtualMachineRunner {
                     SharePaths(shares: [share], guestRoot: mount.root)
                     .guestPath(of: share.folder.path(percentEncoded: false))?.path
             } else {
-                status.unmounted = shareMountFailure ?? "the guest's agent has not mounted it yet"
+                status.unmounted = shareMountFailure ?? .servedShare(.notMountedYet)
             }
             if share.events, !share.readOnly {
                 status.eventsOff = eventsOff
@@ -136,11 +136,11 @@ extension VirtualMachineRunner {
 
     // Once for each new reason; the events say it, and `vm info` until a mount succeeds.
     private func noteMountFailure(_ error: any Error) async {
-        let reason = String(describing: error)
+        let reason = FailureReason(error)
         log("The guest did not mount its shares: \(reason)")
         guard reason != shareMountFailure else { return }
         shareMountFailure = reason
-        await record(.sharesNotMounted(reason: reason))
+        await record(.sharesNotMounted(reason: reason.description))
     }
 
     private func shareEventReplay() -> ShareEventReplay? {
@@ -181,7 +181,7 @@ extension VirtualMachineRunner {
     private func requireDragAndDrop() async throws {
         try await policy.require(.allowDragAndDrop)
         guard assignment?.spec.dragAndDrop != false else {
-            throw ServiceError.invalidInput(DragAndDropError.off(machine: machineName).description)
+            throw ServiceError.invalidInput(FailureReason(DragAndDropError.off(machine: machineName)))
         }
     }
 
@@ -198,7 +198,7 @@ extension VirtualMachineRunner {
         _ files: [String], at point: DisplayPoint, progress: @escaping @Sendable (Double?) async -> Void
     ) async throws -> DropEffect {
         guard let host = clipboardHost?.files, let system = dragSystem else {
-            throw ServiceError.guestFeatureUnavailable("only Windows and macOS guests take files dropped on the window")
+            throw ServiceError.guestFeatureUnavailable(.dragAndDrop(.notOnThisGuest(nil)))
         }
         guard !files.isEmpty else { throw ServiceError.invalidInput("Nothing was dropped.") }
         try await requireDragAndDrop()
@@ -274,7 +274,7 @@ extension VirtualMachineRunner {
         -> [DraggedFile]
     {
         guard let host = clipboardHost?.files, let system = dragSystem else {
-            throw ServiceError.guestFeatureUnavailable("only Windows and macOS guests give files dragged out")
+            throw ServiceError.guestFeatureUnavailable(.dragAndDrop(.notOnThisGuest(nil)))
         }
         try await policy.require(.allowDragAndDrop)
         // A drag that leaves the window of a machine with drag and drop off carries nothing, without an alert.
@@ -317,7 +317,7 @@ extension VirtualMachineRunner {
                 let bytes = copied.reduce(UInt64(0)) { $0 &+ $1.bytes }
                 guard ClipboardLimits.filesFit(count: count, bytes: bytes) else {
                     throw ServiceError.clipboardLeftOut(
-                        ClipboardError.filesTooLarge(count: count, bytes: bytes).description)
+                        FailureReason(ClipboardError.filesTooLarge(count: count, bytes: bytes)))
                 }
                 return files
             }
@@ -330,7 +330,7 @@ extension VirtualMachineRunner {
         _ file: GuestDraggedFile, to destination: String, progress: @escaping @Sendable (Double?) async -> Void
     ) async throws {
         guard let host = clipboardHost?.files, let system = dragSystem else {
-            throw ServiceError.guestFeatureUnavailable("only Windows and macOS guests give files dragged out")
+            throw ServiceError.guestFeatureUnavailable(.dragAndDrop(.notOnThisGuest(nil)))
         }
         try await requireDragAndDrop()
         try refuseWhilePaused()

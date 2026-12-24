@@ -97,10 +97,10 @@ extension IntegrationTests.LinuxOnTheEngine {
 
         // The GPU's state is the renderer's: no suspend, no memory snapshot, and the machine runs on.
         let suspend = environment.failure(["vm", "suspend", name])
-        #expect(suspend?.contains(AcceleratedGraphics.memoryNotSaved) == true, "\(suspend ?? "it suspended")")
+        #expect(suspend?.contains(SavedMemoryRefusal.linuxGPU.description) == true, "\(suspend ?? "it suspended")")
         #expect(try environment.info(of: name).status.state == .running)
         let memory = environment.failure(["snapshot", "create", name, "--name", "with-memory", "--memory"])
-        #expect(memory?.contains(AcceleratedGraphics.memoryNotSaved) == true, "\(memory ?? "it saved memory")")
+        #expect(memory?.contains(SavedMemoryRefusal.linuxGPU.description) == true, "\(memory ?? "it saved memory")")
         try environment.run(environment.cli, "snapshot", "create", name, "--name", "disks")
 
         // A renderer that does not start leaves the next run on the 2D GPU, which suspends.
@@ -221,6 +221,6 @@ extension IntegrationTests.LinuxOnTheEngine {
         #expect(kms.exitCode == 0 && drawn.contains("virgl"), "\(drawn)")
 
         let suspend = environment.failure(["vm", "suspend", spec.name])
-        #expect(suspend?.contains(AcceleratedGraphics.memoryNotSaved) == true, "\(suspend ?? "it suspended")")
+        #expect(suspend?.contains(SavedMemoryRefusal.linuxGPU.description) == true, "\(suspend ?? "it suspended")")
     }
 }

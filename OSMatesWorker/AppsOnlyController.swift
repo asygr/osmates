@@ -130,7 +130,7 @@ final class AppsOnlyController {
         Task {
             let answer = await request(on)
             guard on, !answer.on, let reason = answer.reason else { return }
-            machine?.alert(MachineText.appsOnlyRefused, reason)
+            machine?.alert(MachineText.appsOnlyRefused, reason.description(in: .app))
         }
     }
 
@@ -528,7 +528,7 @@ final class AppsOnlyController {
             throw ServiceError.invalidInput("The worker's own app windows take no session.")
         }
         guard state.phase == .on else {
-            throw ServiceError.guestFeatureUnavailable(state.reason ?? "\(model.name) does not show its apps alone.")
+            throw ServiceError.guestFeatureUnavailable(state.reason ?? .seamless(.desktopKept(model.name)))
         }
         return SeamlessEndpoint(launchers.endpoint(for: app))
     }

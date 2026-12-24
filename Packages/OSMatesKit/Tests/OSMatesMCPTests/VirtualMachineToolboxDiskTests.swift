@@ -17,7 +17,9 @@ import Testing
         DiskLayout(extents: extents, compactedSize: 48 << 30)
     }
 
-    static func info(_ disk: DiskUsage?, state: VirtualMachineState = .stopped, detail: String? = nil) -> MachineInfo {
+    static func info(_ disk: DiskUsage?, state: VirtualMachineState = .stopped, detail: FailureReason? = nil)
+        -> MachineInfo
+    {
         MachineInfo(
             status: VirtualMachineStatus(id: machine.id, name: "windev", state: state, detail: detail),
             configuration: machine, disk: disk)

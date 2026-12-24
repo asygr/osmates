@@ -138,7 +138,7 @@ extension VirtualMachineSupervisorTests {
         _ = try await supervisor.checkIn(machine.id, worker: 7, control: control)
 
         let failure = StartFailure.nothingToStartFrom(disc: "osmdisc1.iso", reason: .missing)
-        try await supervisor.report(.failed, detail: failure.description, startFailure: failure, for: machine.id)
+        try await supervisor.report(.failed, detail: .start(failure), startFailure: failure, for: machine.id)
 
         let status = try await supervisor.info(of: "dev").status
         let expected = ServiceError.nothingToStartFrom(machine: "dev", disc: "osmdisc1.iso", reason: .missing)

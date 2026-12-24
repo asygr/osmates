@@ -285,7 +285,7 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
                 LocalizedStringResource("internet", bundle: Self.bundle),
                 LocalizedStringResource("Allowed Destinations Only", bundle: Self.bundle),
                 LocalizedStringResource("Blocked", bundle: Self.bundle),
-                LocalizedStringResource("Open", bundle: Self.bundle),
+                LocalizedStringResource("network.open", defaultValue: "Open", bundle: Self.bundle),
                 LocalizedStringResource("GitHub", bundle: Self.bundle),
                 LocalizedStringResource("packages", bundle: Self.bundle),
                 LocalizedStringResource("model APIs", bundle: Self.bundle),
@@ -467,20 +467,20 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
 }
 
 extension MachineSettingsPane: SettingsIndexPane {
-    public var title: String {
+    public var title: LocalizedStringResource {
         switch self {
-        case .general: String(localized: "General", bundle: .module)
-        case .hardware: String(localized: "Hardware", bundle: .module)
-        case .storage: String(localized: "Storage", bundle: .module)
-        case .display: String(localized: "Display", bundle: .module)
-        case .sound: String(localized: "Sound", bundle: .module)
-        case .power: String(localized: "Power", bundle: .module)
-        case .network: String(localized: "Network", bundle: .module)
-        case .sharing: String(localized: "Sharing", bundle: .module)
-        case .devices: String(localized: "Devices", bundle: .module)
-        case .usb: String(localized: "USB", bundle: .module)
-        case .snapshots: String(localized: "Snapshots", bundle: .module)
-        case .agents: String(localized: "Agents", bundle: .module)
+        case .general: LocalizedStringResource("General", bundle: Self.bundle)
+        case .hardware: LocalizedStringResource("Hardware", bundle: Self.bundle)
+        case .storage: LocalizedStringResource("Storage", bundle: Self.bundle)
+        case .display: LocalizedStringResource("Display", bundle: Self.bundle)
+        case .sound: LocalizedStringResource("Sound", bundle: Self.bundle)
+        case .power: LocalizedStringResource("Power", bundle: Self.bundle)
+        case .network: LocalizedStringResource("Network", bundle: Self.bundle)
+        case .sharing: LocalizedStringResource("Sharing", bundle: Self.bundle)
+        case .devices: LocalizedStringResource("Devices", bundle: Self.bundle)
+        case .usb: LocalizedStringResource("USB", bundle: Self.bundle)
+        case .snapshots: LocalizedStringResource("Snapshots", bundle: Self.bundle)
+        case .agents: LocalizedStringResource("Agents", bundle: Self.bundle)
         }
     }
 
@@ -511,6 +511,10 @@ extension MachineSettingsPane: SettingsIndexPane {
         case .devices: model.hasCamera || model.hasSecurityKey
         case .general, .hardware, .storage, .power, .network, .sharing, .usb, .snapshots, .agents: true
         }
+    }
+
+    private static var bundle: LocalizedStringResource.BundleDescription {
+        .atURL(Bundle.module.bundleURL)
     }
 }
 

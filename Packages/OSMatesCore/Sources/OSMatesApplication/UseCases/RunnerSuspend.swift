@@ -179,15 +179,15 @@ extension VirtualMachineRunner {
         try await withLifecycleTurn {
             let name = assignment?.spec.name ?? id.description
             if let refusal = await suspendRefusal() {
-                throw ServiceError.cannotSuspend(name, reason: refusal.description)
+                throw ServiceError.cannotSuspend(name, reason: .suspend(refusal))
             }
             guard let machine, let suspensions, let spec = assignment?.spec, let folder = spec.suspension else {
-                throw ServiceError.cannotSuspend(name, reason: "it has no place to save its memory")
+                throw ServiceError.cannotSuspend(name, reason: .suspend(.noPlace))
             }
             let place = SuspensionFiles(url: folder)
             try checkRoomForMemory(in: place.url)
             if let refusal = await stopGPUForSave() {
-                throw ServiceError.cannotSuspend(name, reason: refusal.description)
+                throw ServiceError.cannotSuspend(name, reason: .savedMemory(refusal))
             }
             let flushed = pauseReason == nil ? await flushGuestDisks(within: timing.suspendFlush) : false
             let withoutNetwork = spec.network == nil
@@ -198,10 +198,10 @@ extension VirtualMachineRunner {
             let networkPath = savedNetworkPath
             isSuspending = true
             publish { $0.isSuspending = true }
-            quiet.hold(Self.savingToSuspend, at: guestNow)
+            quiet.hold(.savingToSuspend, at: guestNow)
             let heldCheck = holdReadinessCheck()
             let wasPaused = pauseReason
-            await report(.stopping, detail: Self.savingToSuspend)
+            await report(.stopping, detail: FailureReason(Self.savingToSuspend))
             await forEachResizing { await $0.guestPaused() }
             do {
                 try suspensions.stage(place)
@@ -225,7 +225,7 @@ extension VirtualMachineRunner {
                 suspensions.discardStaged(place)
                 isSuspending = false
                 publish { $0.isSuspending = false }
-                quiet.hold(pauseReason?.description, at: guestNow)
+                quiet.hold(pauseReason.map { .paused($0) }, at: guestNow)
                 if isForcingStop {
                     // The run loop reports the forced stop that turned the machine off during the save.
                     log("The machine was turned off during its suspend: \(error)")
@@ -242,10 +242,10 @@ extension VirtualMachineRunner {
                     await startGPUAfterSave()
                 } else if let wasPaused {
                     log("The machine stays paused: its suspend failed: \(error)")
-                    await report(.paused, detail: wasPaused.description)
+                    await report(.paused, detail: .hold(wasPaused))
                 }
                 if let error = error as? ServiceError { throw error }
-                throw ServiceError.cannotSuspend(name, reason: "its save failed: \(error)")
+                throw ServiceError.cannotSuspend(name, reason: .suspend(.saveFailed(FailureReason(error))))
             }
         }
     }
@@ -276,20 +276,15 @@ extension VirtualMachineRunner {
         guard spec.savedState != .suspension, let folder = spec.suspension, let suspensions,
             let held = suspensions.held(at: SuspensionFiles(url: folder))
         else { return false }
-        let refusal =
+        let refusal: FailureReason =
             switch held {
-            case .saved: Self.suspendedRefusal(spec.name)
-            case .unreadable(let reason): ServiceError.suspensionUnreadable(spec.name, reason: reason).description
+            case .saved: .ended(.suspendedNoColdStart(spec.name))
+            case .unreadable(let reason):
+                .service(.suspensionUnreadable(spec.name, reason: FailureReason(reason)))
             }
-        log(refusal)
+        log(refusal.description)
         await report(.suspended, detail: refusal, suspension: held.suspension)
         return true
-    }
-
-    // osmatesd resumes a library machine itself, so this is mostly a spec file's.
-    static func suspendedRefusal(_ name: String) -> String {
-        "\(name) is suspended, so it does not boot over its saved memory. A start resumes it, a spec file's with "
-            + "savedState suspension in the spec; a stop that discards the memory turns it off."
     }
 
     // The suspension's folder goes once its memory is read, before the guest runs, so that a crash after is a power
@@ -305,11 +300,12 @@ extension VirtualMachineRunner {
     func reportUnrestored(_ failure: MachineRestoreFailure, of spec: VirtualMachineSpec) async {
         guard spec.savedState == .suspension, let folder = spec.suspension else {
             log("\(failure) osmatesd starts the machine from its disk instead.")
-            return await report(.stopped, detail: "\(failure)", restoreFailure: "\(failure)")
+            return await report(.stopped, detail: failure.failureReason, restoreFailure: failure.failureReason)
         }
         let kept = try? suspensions?.suspension(at: SuspensionFiles(url: folder))
         log("\(failure) The machine stays suspended.")
         await report(
-            .suspended, detail: "\(failure) It stays suspended.", restoreFailure: "\(failure)", suspension: kept)
+            .suspended, detail: .ended(.staysSuspended(failure.failureReason)), restoreFailure: failure.failureReason,
+            suspension: kept)
     }
 }

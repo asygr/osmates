@@ -346,7 +346,7 @@ extension IntegrationTests {
             try environment.run(environment.cli, "vm", "pause", spec.name)
 
             let status = try #require(try environment.status(of: spec))
-            #expect(status.state == .paused && status.detail == PauseReason.person.description)
+            #expect(status.state == .paused && status.detail?.description == PauseReason.person.description)
             let refused = environment.failure(["vm", "key", spec.name, "a"])
             #expect(refused?.contains("paused") == true, "\(String(describing: refused))")
             #expect(environment.failure(["vm", "pause", spec.name]) == nil, "a second pause changes nothing")

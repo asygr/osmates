@@ -1571,9 +1571,9 @@ struct XPCForeignControl: ForeignControl {
                 }
             }
         } catch XPCTransportError.rejected(let reason) {
-            throw ServiceError.controlFailed(reason)
+            throw ServiceError.controlFailed(FailureReason(reason))
         } catch let error as XPCTransportError {
-            throw ServiceError.controlFailed(String(describing: error))
+            throw ServiceError.controlFailed(FailureReason(error))
         }
     }
 }

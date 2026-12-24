@@ -304,7 +304,7 @@ public actor VirtualMachineRunner {
     // Where the agent mounted the shares, and which; the Mac's changes replayed there (ADR-0082).
     var shareMount: (root: String, generation: String, shares: [SharedFolder])?
     // Why the agent did not mount the shares served now.
-    var shareMountFailure: String?
+    var shareMountFailure: FailureReason?
     var shareMounting: Task<Void, Never>?
     var shareReplay: ShareEventReplay?
     // The guest's step of a disk growth: the call in flight, and whether this run is done with it (ADR-0088).
@@ -321,7 +321,7 @@ public actor VirtualMachineRunner {
     // it changes the guest's drivers (ADR-0193).
     let graphicsDriver: WindowsGraphicsDriver
     var graphicsDriverBoot: Int?
-    var graphicsDriverWork: String?
+    var graphicsDriverWork: GuestAgentProblem?
     var guestRestarts = 0
     // The agent stopped the GPU for a save in this run, and a run restored with it stopped starts it at the agent's
     // hand-out; a guest restart starts it anyway (ADR-0248).
@@ -421,7 +421,7 @@ public actor VirtualMachineRunner {
     // The window's Force Stop, which turns the machine off at once, also during a shutdown (ADR-0048).
     var isForcingStop = false
     // Why a shutdown turned the machine off, which the run loop reports with the machine's stop, in the state it names.
-    var forcedOff: String?
+    var forcedOff: FailureReason?
     var forcedState = VirtualMachineState.stopped
     // Virtualization.framework can end a stop the runner asked for as a failure, when the machine's process exits
     // before the framework hears the stop, as on a loaded host: the machine is off as asked (ADR-0060).
@@ -774,21 +774,21 @@ public actor VirtualMachineRunner {
                     // A Virtualization.framework guest that restarts after its panic ends the machine (ADR-0073).
                     if hasPanicked, !isShuttingDown, !isShutDownAsked, !isTerminating {
                         forcedState = .failed
-                        forcedOff = Self.panicked
-                        log(Self.panicked)
+                        forcedOff = .ended(.kernelPanicked)
+                        log(MachineEnd.kernelPanicked.description)
                     }
                     // Only a stop nobody asked for goes from running to stopped, which ends Setup (ADR-0072).
                     if isTerminating, state != .stopping {
                         await report(.stopping)
                     } else if isShutDownAsked, state == .running, !isForcingStop {
-                        await report(.stopping, detail: Self.shutDownRequested)
+                        await report(.stopping, detail: FailureReason(Self.shutDownRequested))
                     }
                     await report(forcedState, detail: forcedOff)
                 case .failed(let reason) where isTurningOff:
                     log("The machine was turned off; the engine reported: \(reason)")
                     await report(forcedState, detail: forcedOff)
                 case .failed(let reason):
-                    await report(.failed, detail: reason)
+                    await report(.failed, detail: FailureReason(reason))
                 // Taking the attachment off on purpose is no lost network, and a detached run joins nothing.
                 case .networkLost(let reason) where isEgressDetached:
                     log("The detached network's attachment ended: \(reason)")
@@ -797,9 +797,9 @@ public actor VirtualMachineRunner {
                     let reason = await lostNetworkReason(reason, since: started)
                     let lost = "Network connection lost: \(reason)"
                     if let pauseReason {
-                        await report(.paused, detail: "\(pauseReason.description). \(lost)")
+                        await report(.paused, detail: FailureReason("\(pauseReason.description). \(lost)"))
                     } else {
-                        await report(.running, detail: lost)
+                        await report(.running, detail: FailureReason(lost))
                     }
                     await setNetwork(.lost(reason: reason))
                     // The framework drops an attachment as the Mac's network changes; the join checks the guest after.
@@ -895,18 +895,20 @@ public actor VirtualMachineRunner {
             log("The machine is still starting, which cannot be stopped; the worker ends with it.")
         }
         await report(
-            .failed, detail: failure?.description ?? String(describing: error), startFailure: failure,
+            .failed, detail: failure.map { .start($0) } ?? FailureReason(error), startFailure: failure,
             endsWorker: isStillRunning)
     }
 
     // A NAT network's attachment the framework disconnects as the machine starts leaves it running without one, and
     // the host explains why (ADR-0104).
-    private func lostNetworkReason(_ reason: String, since started: SuspendingClock.Instant) async -> String {
+    private func lostNetworkReason(_ reason: String, since started: SuspendingClock.Instant) async
+        -> FailureReason
+    {
         guard guestNow - started < timing.startNetworkWindow, let spec = assignment?.spec,
             spec.boot.engine == .virtualization, case .nat? = spec.network
-        else { return reason }
+        else { return FailureReason(reason) }
         let problem = await hostNetwork.explain(HostNetworkProblem(step: .startMachine, cause: .disconnected(reason)))
-        return problem.description
+        return .hostNetwork(problem)
     }
 
     // A stopped machine's memory and objects go, once its window shows none of them, so that a window kept after the
@@ -933,18 +935,18 @@ public actor VirtualMachineRunner {
         hostSleep.pauseChanges += 1
         let change = hostSleep.pauseChanges
         let now = guestNow
-        quiet.hold(reason.description, at: now)
+        quiet.hold(.paused(reason), at: now)
         hostSleep.paused(reason, at: now)
         holdReadinessCheck()
         if reason.refusesWaitsForTheGuest {
             agentChanged()
         }
-        await clipboard.sync?.observePause(reason.description)
+        await clipboard.sync?.observePause(reason)
         if wasRunning {
             letGoOfCallersInputAfterTheTurn()
             await forEachResizing { await $0.guestPaused() }
         }
-        await report(.paused, detail: reason.description)
+        await report(.paused, detail: .hold(reason))
         pauseAnswered(change)
     }
 
@@ -953,7 +955,7 @@ public actor VirtualMachineRunner {
         pauseReason = nil
         heldScreen = nil
         let now = guestNow
-        quiet.hold(isTakingSnapshot ? Self.takingSnapshot : nil, at: now)
+        quiet.hold(isTakingSnapshot ? .takingSnapshot : nil, at: now)
         hostSleep.paused(nil, at: now)
         await clipboard.sync?.observePause(nil)
         guard !isShuttingDown else { return }
@@ -995,8 +997,8 @@ public actor VirtualMachineRunner {
                 if let problem = renewed.networkProblem, renewed.sharedNetwork == nil {
                     takeRenewed(renewed)
                     let explained = await hostNetwork.explain(problem)
-                    await report(state, detail: "Network connection lost: \(explained)")
-                    await setNetwork(.lost(reason: explained.description))
+                    await report(state, detail: FailureReason("Network connection lost: \(explained)"))
+                    await setNetwork(.lost(reason: .hostNetwork(explained)))
                     throw NetworkSetupError(explained)
                 }
                 // A machine not made yet takes the new network from run(); a made one through the join a wake shares,
@@ -1018,10 +1020,10 @@ public actor VirtualMachineRunner {
                     await recordMemoryAgain()
                 }
                 if let pauseReason {
-                    await report(.paused, detail: pauseReason.description)
+                    await report(.paused, detail: .hold(pauseReason))
                 }
                 if state == .stopping, shutdownWait != nil {
-                    await report(.stopping, detail: waitDetail)
+                    await report(.stopping, detail: waitDetail.map { FailureReason($0) })
                 } else if state != .paused,
                     state != sent || shownShutDownRequest != nil
                 {
@@ -1031,7 +1033,7 @@ public actor VirtualMachineRunner {
                 failedAttempts = 0
                 unanswered = nil
             } catch ServiceError.installationEnded(let reason) where installation != nil {
-                return await endInstallation(ServiceError.installationEnded(reason).description)
+                return await endInstallation(.service(.installationEnded(reason)))
             } catch ServiceError.otherBuild(let daemon) {
                 guard await serveOtherBuild(daemon) else { return }
                 rejoinRequested = true
@@ -1049,8 +1051,7 @@ public actor VirtualMachineRunner {
                 let deadline = since + timing.installRejoinLimit
                 try? await sleep(until: min(guestNow + delay, deadline))
                 if guestNow >= deadline {
-                    let limit = timing.installRejoinLimit.spoken
-                    return await endInstallation("No osmatesd took the installation back within \(limit).")
+                    return await endInstallation(.ended(.installationNotTakenBack(within: timing.installRejoinLimit)))
                 }
             }
         }
@@ -1078,15 +1079,15 @@ public actor VirtualMachineRunner {
         return !runEnded && !state.isFinal
     }
 
-    func endInstallation(_ reason: String) async {
+    func endInstallation(_ reason: FailureReason) async {
         isDetached = true
-        log(reason)
+        log(reason.description)
         await turnOff(because: reason)
     }
 
     // At once, without the guest: a machine not started yet never starts, and a macOS installation ends. A forced stop
     // under way, as a restart loop's or the worker's termination, keeps its own reason.
-    private func turnOff(because reason: String) async {
+    private func turnOff(because reason: FailureReason) async {
         if installerEnd != nil {
             return endInstaller(.ended(reason))
         }
@@ -1110,12 +1111,14 @@ public actor VirtualMachineRunner {
             log("The volume of \(lock.path) has no advisory locks; the machine runs without its lock.")
             return true
         } catch BundleLockError.held(let holder) {
-            let process = holder.map { " (process \($0.pid)\($0.build.map { ", OSMates \($0)" } ?? ""))" } ?? ""
-            let files = installation == nil ? "bundle" : "staged files"
-            await report(.failed, detail: "Another worker\(process) holds \(name)'s \(files).")
+            await report(
+                .failed,
+                detail: .ended(
+                    .heldByAnotherWorker(
+                        machine: name, process: holder?.pid, build: holder?.build, installing: installation != nil)))
             return false
         } catch {
-            await report(.failed, detail: String(describing: error))
+            await report(.failed, detail: FailureReason(error))
             return false
         }
     }
@@ -1131,7 +1134,7 @@ public actor VirtualMachineRunner {
     // as at osmatesd's stop (ADR-0091).
     public func shutDown(timeout: Duration = shutDownGrace) async {
         guard machine != nil else {
-            await turnOff(because: Self.shutDownBeforeStart)
+            await turnOff(because: .ended(.shutDownBeforeStart))
             return await waitForRunEnd()
         }
         if shutdown == nil {
@@ -1181,7 +1184,7 @@ public actor VirtualMachineRunner {
         var grace = Grace(
             timeout: timeout, ends: deadline, sleptBefore: sleptBefore, snapshotEnded: snapshotEnded,
             isHeldPastTheGrace: isHeldPastTheGrace)
-        let reason: String?
+        let reason: MachineEnd?
         if isWindowsOnEngine {
             reason = await stopWindows(machine, grace, started: started, since: since, shown: shownWork)
         } else {
@@ -1212,8 +1215,8 @@ public actor VirtualMachineRunner {
         }
         if let reason, !hasLetGo, !isForcingStop {
             shutdownWait = nil
-            forcedOff = reason
-            log(reason)
+            forcedOff = .ended(reason)
+            log(reason.description)
             try? await machine.stop()
         }
         await waitForRunEnd()
@@ -1241,16 +1244,13 @@ public actor VirtualMachineRunner {
     }
 
     // Why a machine still running after the grace, or held by the host, is turned off (ADR-0049).
-    func cutReason(asked: Bool, _ grace: Grace) -> String {
+    func cutReason(asked: Bool, _ grace: Grace) -> MachineEnd {
         if let pauseReason, !grace.isHeldPastTheGrace, !grace.hasRunOut {
-            "The machine was paused, so it was turned off as by a power cut: \(pauseReason.cause)."
+            .turnedOffPaused(pauseReason)
         } else if asked {
-            "The guest did not shut down within \(grace.timeout.spoken), so the machine was turned off as by a "
-                + "power cut."
+            .guestDidNotShutDown(within: grace.timeout)
         } else {
-            "The machine was still starting, restoring or taking a snapshot after "
-                + "\((grace.snapshotEnded ? grace.timeout : timing.snapshotWait).spoken), so it was turned off as by a "
-                + "power cut."
+            .stillBusy(after: grace.snapshotEnded ? grace.timeout : timing.snapshotWait)
         }
     }
 
@@ -1321,7 +1321,7 @@ public actor VirtualMachineRunner {
             await wakeDisplay(machine)
         }
         if let agent = readyAgent() {
-            await report(.stopping, detail: Self.askingTheAgent)
+            await report(.stopping, detail: FailureReason(Self.askingTheAgent))
             switch await askToPowerOff(agent) {
             case .accepted:
                 return .accepted
@@ -1337,7 +1337,7 @@ public actor VirtualMachineRunner {
                     + GuestText.printable(reason)
             }
         }
-        await report(.stopping, detail: press)
+        await report(.stopping, detail: FailureReason(press))
         try? await machine.requestStop()
         return .pressed
     }
@@ -1365,9 +1365,9 @@ public actor VirtualMachineRunner {
                     return .accepted
                 } catch ServiceError.guestFeatureUnavailable {
                     return .declined
-                } catch ServiceError.guestRequestFailed(let reason), ServiceError.guestAgentUnavailable(let reason),
-                    ServiceError.guestAgentBusy(let reason)
-                {
+                } catch ServiceError.guestAgentUnavailable(let reason) {
+                    return .failed(reason.description)
+                } catch ServiceError.guestRequestFailed(let reason), ServiceError.guestAgentBusy(let reason) {
                     return .failed(reason)
                 } catch {
                     return .failed(String(describing: error))
@@ -1392,7 +1392,7 @@ public actor VirtualMachineRunner {
 
     enum InstallerOutcome: Sendable {
         case finished(Result<Void, any Error>)
-        case ended(String)
+        case ended(FailureReason)
     }
 
     // The installer's task is left to the process's exit: Virtualization raises on a cancel before it starts.
@@ -1415,9 +1415,9 @@ public actor VirtualMachineRunner {
         reporter.finish()
         await reporting.value
         switch outcome {
-        case .finished(.success): await report(.stopped, detail: "macOS is installed.")
+        case .finished(.success): await report(.stopped, detail: .ended(.macOSInstalled))
         case .finished(.failure(let error)):
-            await report(.failed, detail: String(describing: error), startFailure: error as? StartFailure)
+            await report(.failed, detail: FailureReason(error), startFailure: error as? StartFailure)
         case .ended(let reason): await report(.failed, detail: reason)
         }
     }
@@ -1435,8 +1435,8 @@ public actor VirtualMachineRunner {
     }
 
     func report(
-        _ state: VirtualMachineState, detail: String? = nil, startFailure: StartFailure? = nil,
-        endsWorker: Bool = false, restoreFailure: String? = nil, suspension: Suspension? = nil
+        _ state: VirtualMachineState, detail: FailureReason? = nil, startFailure: StartFailure? = nil,
+        endsWorker: Bool = false, restoreFailure: FailureReason? = nil, suspension: Suspension? = nil
     ) async {
         // A lost network's, a rejoin's or a pause's report would show a machine that is stopping as running or paused
         // again.
@@ -1540,15 +1540,15 @@ public actor VirtualMachineRunner {
         shownShutDownRequest == .unanswered && unansweredNotice != nil ? shutDownObstacle : nil
     }
 
-    var shutDownDetail: String? {
-        if shutDownRequest != nil { return Self.shutDownRequested }
-        return unansweredNotice == nil ? nil : Self.shutDownUnanswered(because: shutDownObstacle)
+    var shutDownDetail: FailureReason? {
+        if shutDownRequest != nil { return FailureReason(Self.shutDownRequested) }
+        return unansweredNotice == nil ? nil : FailureReason(Self.shutDownUnanswered(because: shutDownObstacle))
     }
 
     // The state as it is, for a change in the person's Shut Down alone.
     private func reportShutDownRequest() async {
         if let pauseReason {
-            await report(.paused, detail: pauseReason.description)
+            await report(.paused, detail: .hold(pauseReason))
         } else {
             await report(.running, detail: shutDownDetail)
         }
@@ -1578,7 +1578,7 @@ public actor VirtualMachineRunner {
             throw ServiceError.workerNotReady(machineName)
         }
         if let pauseReason, !pauseReason.letsTheGuestShutDown {
-            throw ServiceError.machinePaused(machineName, pauseReason.description, reason: pauseReason)
+            throw ServiceError.machinePaused(machineName, .hold(pauseReason), reason: pauseReason)
         }
         // The last request's answer is not this one's.
         let wasUnanswered = forgetUnansweredNotice()
@@ -1606,7 +1606,7 @@ public actor VirtualMachineRunner {
             do {
                 try await withLifecycleTurn { try await machine.resumeForShutdown(within: shown) }
             } catch {
-                throw ServiceError.machinePaused(machineName, pauseReason.description, reason: pauseReason)
+                throw ServiceError.machinePaused(machineName, .hold(pauseReason), reason: pauseReason)
             }
             await leavePause()
         }
@@ -1679,15 +1679,11 @@ public actor VirtualMachineRunner {
         }
     }
 
-    static let poweredOff = "osmatesd turned the machine off."
-    static let stoppedBeforeStart = "osmatesd stopped the machine before it started."
-    static let shutDownBeforeStart = "The machine was shut down before it started."
-
     // osmatesd's stop: the guest is asked to shut down and the worker ends with the machine; returns once the stop
     // began. A suspend under way ends the machine suspended (ADR-0064).
     public func stop() async {
         endsWorker = true
-        guard machine != nil else { return await turnOff(because: Self.stoppedBeforeStart) }
+        guard machine != nil else { return await turnOff(because: .ended(.stoppedBeforeStart)) }
         if shutdown == nil {
             shutdown = Task { await stopMachine(timeout: Self.shutDownGrace) }
         }
@@ -1698,10 +1694,9 @@ public actor VirtualMachineRunner {
     // turns off.
     public func powerOff() async {
         endsWorker = true
-        await turnOff(because: Self.poweredOff)
+        await turnOff(because: .ended(.turnedOff))
     }
 
-    static let terminated = "The machine was turned off as by a power cut: its worker was terminated."
     // How long the worker's SIGTERM handler waits for `terminate()` before it exits anyway.
     public static let longestTermination = runLoopWait + .seconds(5)
 
@@ -1713,10 +1708,10 @@ public actor VirtualMachineRunner {
         if !isForcingStop {
             isForcingStop = true
             forcedState = .stopped
-            forcedOff = Self.terminated
+            forcedOff = .ended(.workerTerminated)
             shutdownWait = nil
             isTerminating = true
-            log(Self.terminated)
+            log(MachineEnd.workerTerminated.description)
             try? await machine.stop()
         }
         await waitForRunEnd()
@@ -1758,7 +1753,7 @@ public actor VirtualMachineRunner {
                 } else {
                     DisplayError.noSuchDisplay(index: index, count: connected?.count ?? 1)
                 }
-            throw ServiceError.invalidInput(String(describing: refusal))
+            throw ServiceError.invalidInput(FailureReason(refusal))
         }
         if let further = furtherResizing[index] { return further }
         let base = await resizing.target
@@ -1779,11 +1774,6 @@ public actor VirtualMachineRunner {
         return further
     }
 
-    // The detail is OSMates' words: the kernel's are the guest's, which the event and the console log keep (ADR-0102).
-    static let panicked =
-        "The guest's kernel panicked; its event and the console log hold the kernel's message. OSMates turned the "
-        + "machine off."
-
     // A panic's end is printed only by a kernel that stays down: the machine is turned off as failed, also during a
     // stop, as a restart loop is (ADR-0060). Oopses and disk errors are events; the machine runs on (ADR-0073).
     private func note(_ fault: GuestKernelFault) async {
@@ -1795,20 +1785,20 @@ public actor VirtualMachineRunner {
             await record(.guestKernelFault(fault))
         case .panicHalted:
             log("The guest's kernel halted after its panic: \(fault.message)")
-            await turnOffAsFailed(Self.panicked)
+            await turnOffAsFailed(.ended(.kernelPanicked))
         case .oops, .storage:
             await record(.guestKernelFault(fault))
         }
     }
 
     // At once, also during a stop; the run loop reports `failed` with the detail.
-    func turnOffAsFailed(_ detail: String) async {
+    func turnOffAsFailed(_ detail: FailureReason) async {
         guard let machine else { return }
         isForcingStop = true
         forcedState = .failed
         shutdownWait = nil
         forcedOff = detail
-        log(detail)
+        log(detail.description)
         shutDownRequest?.cancel()
         try? await machine.stop()
     }
@@ -1915,7 +1905,7 @@ public actor VirtualMachineRunner {
     // What waits for the guest to answer, or for its screen, fails at once while it is held.
     func refuseWhilePaused() throws {
         if let pauseReason {
-            throw ServiceError.machinePaused(machineName, pauseReason.description, reason: pauseReason)
+            throw ServiceError.machinePaused(machineName, .hold(pauseReason), reason: pauseReason)
         }
     }
 
@@ -2007,7 +1997,7 @@ public actor VirtualMachineRunner {
     // MARK: - Guest agent (ADR-0040)
 
     enum AgentState {
-        case unavailable(problem: HostText?)
+        case unavailable(problem: FailureReason?)
         case updating(from: GuestAgentIdentity, to: GuestAgentPackage, since: SuspendingClock.Instant)
         // The agent of the app's build answers the driver pass only, until it ends (ADR-0114).
         case installingDrivers(any GuestAgent, GuestAgentIdentity, since: SuspendingClock.Instant)
@@ -2029,7 +2019,7 @@ public actor VirtualMachineRunner {
     // An agent that serves no requests: another build the update could not replace, or one that breaks the rules.
     struct Refusal {
         var identity: GuestAgentIdentity
-        var problem: HostText
+        var problem: FailureReason
         var failedUpdate: String?
         // Kept open and idle while that agent runs, so that it is looked at again only once it has gone, not on every
         // heartbeat.
@@ -2042,9 +2032,9 @@ public actor VirtualMachineRunner {
     }
 
     private struct AgentFault: Error {
-        var problem: HostText
+        var problem: FailureReason
 
-        init(_ problem: HostText) {
+        init(_ problem: FailureReason) {
             self.problem = problem
         }
     }
@@ -2100,40 +2090,38 @@ public actor VirtualMachineRunner {
         while true {
             guard await machine.isRunning else { throw ServiceError.workerNotReady(machineName) }
             var left = wait - guestTime(since: started)
-            let problem: String
+            let problem: GuestAgentProblem
             switch agent {
             case .ready(let agent, _) where agent.isConnected:
                 return try await body(agent)
             case .refused(let refusal):
                 if refusal.connection?.isConnected == true || finishedConnectSteps > steps {
-                    throw ServiceError.guestAgentUnavailable(refusal.problem.description)
+                    throw ServiceError.guestAgentUnavailable(refusal.problem)
                 }
                 startConnectStep()
-                problem = refusal.problem.description
+                problem = .silent(refusal.problem, silence())
             case .updating(let from, let to, let since):
                 if throughUpdates {
                     left = max(left, timing.agentUpdateWait - guestTime(since: since))
                 }
-                problem = "The guest agent is being updated from \(from) to \(to); try again in a moment."
+                problem = .busy(.updating(from: from, to: to.description), silence())
             case .installingDrivers(_, _, let since):
                 if throughUpdates {
                     left = max(left, timing.driverPassLimit - guestTime(since: since))
                 }
-                problem = "\(installingDriversText); try again in a moment."
+                problem = .busy(driversProblem, silence())
             case .unavailable(let reason):
                 startConnectStep()
-                problem =
-                    "Nothing answered in the guest within \(wait.spoken). \(ServiceError.whereTheAgentComesFrom)"
-                    + (reason.map { " (\($0.description))" } ?? "")
+                problem = .nothingAnsweredWithin(wait, reason, silence())
             case .ready:
                 startConnectStep()
-                problem = "The connection to the guest agent closed, and it has not answered again."
+                problem = .notAnsweredAgain(silence())
             }
             if let pauseReason, pauseReason.refusesWaitsForTheGuest {
-                throw ServiceError.machinePaused(machineName, pauseReason.description, reason: pauseReason)
+                throw ServiceError.machinePaused(machineName, .hold(pauseReason), reason: pauseReason)
             }
             guard left > .zero else {
-                throw ServiceError.guestAgentUnavailable("\(problem) \(silence())")
+                throw ServiceError.guestAgentUnavailable(.guestAgent(problem))
             }
             await waitForAgentChange(within: left)
             try Task.checkCancellation()
@@ -2152,7 +2140,7 @@ public actor VirtualMachineRunner {
     }
 
     func refuseWithoutGuestAgent() throws {
-        guard hasGuestAgent else { throw ServiceError.guestAgentUnavailable(GuestOperatingSystem.noGuestAgentReason) }
+        guard hasGuestAgent else { throw ServiceError.guestAgentUnavailable(.noGuestAgent(.anything)) }
     }
 
     private func runConnectStep(on machine: any RunningMachine) async {
@@ -2178,7 +2166,7 @@ public actor VirtualMachineRunner {
             } catch {
                 quiet.problem = String(describing: error)
                 if case .unavailable = agent {
-                    setAgent(.unavailable(problem: ServiceError.text(of: error)))
+                    setAgent(.unavailable(problem: FailureReason(error)))
                 }
             }
             if let limit, guestTime(since: limit.since) + Self.guestAgentRetryInterval >= limit.wait { return nil }
@@ -2222,24 +2210,21 @@ public actor VirtualMachineRunner {
         let system = assignment?.spec.guestSystem ?? identity.system
         guard identity.system == system else {
             return .failure(
-                AgentFault(
-                    "The guest agent says it runs in \(host: identity.system.rawValue), but the machine runs "
-                        + "\(host: system.rawValue)."))
+                AgentFault(.guestAgent(.otherSystem(identity.system, machine: system))))
         }
         let packages: [GuestAgentPackage]
         switch guestAgents {
         case .success(let all): packages = all
-        case .failure(.guestAgentUnavailable(let reason)): return .failure(AgentFault(HostText(host: reason)))
-        case .failure(let error): return .failure(AgentFault(error.text))
+        case .failure(.guestAgentUnavailable(let reason)): return .failure(AgentFault(reason))
+        case .failure(let error): return .failure(AgentFault(.service(error)))
         }
         guard let package = packages.first(where: { $0.system == system }) else {
-            return .failure(AgentFault("The app has no guest agent for \(host: system.rawValue)."))
+            return .failure(AgentFault(.guestAgent(.noneForSystem(system))))
         }
         guard identity.architecture == package.architecture else {
             return .failure(
                 AgentFault(
-                    "The guest agent runs on \(guest: identity.architecture), but the app's runs on "
-                        + "\(host: package.architecture)."))
+                    .guestAgent(.otherArchitecture(identity.architecture, app: package.architecture))))
         }
         return .success(package)
     }
@@ -2251,7 +2236,7 @@ public actor VirtualMachineRunner {
                 .refused(
                     Refusal(
                         identity: identity,
-                        problem: "The guest agent \(identity) is the app's build, but does not speak its protocol.",
+                        problem: .guestAgent(.otherProtocol(identity)),
                         connection: connection.updater)))
             return true
         }
@@ -2387,9 +2372,7 @@ public actor VirtualMachineRunner {
         let reason = failedUpdates[UpdatePair(from: identity.build, to: package.agentBuild)]?.reason ?? "unknown"
         return Refusal(
             identity: identity,
-            problem:
-                "The guest agent \(identity) could not be updated to the app's \(host: package.description), so it "
-                + "serves no requests: \(guest: reason.clause). Starting the machine again tries again.",
+            problem: .guestAgent(.notUpdated(identity, to: package.description, reason: reason)),
             failedUpdate: reason, connection: connection)
     }
 
@@ -2732,7 +2715,7 @@ extension VirtualMachineRunner: MachineControl {
         do {
             try spec.checkDisplay(display)
         } catch {
-            throw ServiceError.invalidInput(String(describing: error))
+            throw ServiceError.invalidInput(FailureReason(error))
         }
     }
 
@@ -2825,14 +2808,13 @@ extension VirtualMachineRunner: MachineControl {
         try refuseWhilePaused()
         if assignment?.spec.basicDisplay == true {
             throw ServiceError.invalidInput(
-                "\(machineName) runs on its basic display, which keeps the firmware's size; start it again without the "
-                    + "basic display to change the size.")
+                .machine(.sizeOfBasicDisplay(machineName)))
         }
         let resizing = try await resizing(of: index)
         do {
             try await resizing.validate(requested)
         } catch {
-            throw ServiceError.invalidInput(String(describing: error))
+            throw ServiceError.invalidInput(FailureReason(error))
         }
         let result = await resizing.resize(to: requested)
         // A display the machine shows or waits to show is its own, as the daemon has it.
@@ -2939,12 +2921,12 @@ extension VirtualMachineRunner: MachineControl {
     }
 
     public func agentStatus() async -> GuestAgentStatus {
-        guard let machine, await machine.isRunning else { return GuestAgentStatus(problem: "The machine is off.") }
+        guard let machine, await machine.isRunning else { return GuestAgentStatus(problem: .guestAgent(.machineOff)) }
         if let pauseReason {
             var identity: GuestAgentIdentity?
             if case .ready(_, let ready) = agent { identity = ready }
             return GuestAgentStatus(
-                identity: identity, problem: "The machine is paused: \(host: pauseReason.description).",
+                identity: identity, problem: .guestAgent(.machinePaused(pauseReason)),
                 readiness: currentReadiness)
         }
         switch agent {
@@ -2979,26 +2961,26 @@ extension VirtualMachineRunner: MachineControl {
                 return status
             } catch {
                 var status = GuestAgentStatus(
-                    identity: identity, problem: ServiceError.text(of: error), readiness: readiness)
+                    identity: identity, problem: FailureReason(error), readiness: readiness)
                 status.trust = credentialState.trust
                 return status
             }
         case .updating(let from, let to, _):
             return GuestAgentStatus(
                 identity: from, update: .updating(to: to.description),
-                problem: "The guest agent is being updated from \(from) to \(host: to.description).")
+                problem: .guestAgent(.updating(from: from, to: to.description)))
         case .installingDrivers(_, let identity, _):
-            return GuestAgentStatus(identity: identity, problem: HostText(host: installingDriversText + "."))
+            return GuestAgentStatus(identity: identity, problem: .guestAgent(driversProblem))
         case .refused(let refusal):
             return GuestAgentStatus(
                 identity: refusal.identity, update: refusal.failedUpdate.map { .failed(reason: $0) },
                 problem: refusal.problem)
         case .unavailable(let problem):
             startConnectStep()
-            return GuestAgentStatus(problem: problem ?? HostText(host: "The guest agent has not answered yet."))
+            return GuestAgentStatus(problem: problem ?? .guestAgent(.notAnsweredYet))
         case .ready(_, let identity):
             startConnectStep()
-            return GuestAgentStatus(identity: identity, problem: "The connection to the guest agent closed.")
+            return GuestAgentStatus(identity: identity, problem: .guestAgent(.connectionClosed))
         }
     }
 
@@ -3022,7 +3004,7 @@ extension VirtualMachineRunner: MachineControl {
         } catch let error as ServiceError {
             throw error
         } catch {
-            throw ServiceError.controlFailed(String(describing: error))
+            throw ServiceError.controlFailed(FailureReason(error))
         }
     }
 }

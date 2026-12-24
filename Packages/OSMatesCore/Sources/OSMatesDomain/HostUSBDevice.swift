@@ -307,7 +307,7 @@ extension USBSelectorError: CustomStringConvertible {
 }
 
 // Why a machine does not take a device, whoever asks (ADR-0191).
-public enum USBRefusal: Error, Codable, Hashable, Sendable {
+public enum USBRefusal: Error, Codable, Hashable, Sendable, Worded {
     // A network adapter's class on a machine whose policy limits its network, or on a sandbox (ADR-0086 decision 17).
     case networkClass(USBClassCode, sandbox: Bool)
     // An unconfigured device's interfaces cannot be read, so a limited machine cannot tell it is no network adapter.
@@ -328,21 +328,49 @@ public enum USBRefusal: Error, Codable, Hashable, Sendable {
     }
 
     // The reason, without the device's name.
-    public var reason: String {
+    public var reason: String { reason(in: .english) }
+
+    public func description(in words: Wording) -> String { reason(in: words) }
+
+    public func reason(in words: Wording) -> String {
         switch self {
         case .networkClass(let code, let sandbox):
-            "it has a \(code.name) interface (class 0x\(String(format: "%02X", code.rawValue))), as a USB network "
-                + "adapter does, and \(sandbox ? "an agent sandbox" : "a machine whose network access is limited") "
-                + "takes no device that could reach the network around its filter"
-        case .interfacesUnknown(let sandbox):
-            "it is not configured, so its interfaces cannot be read, and "
-                + "\(sandbox ? "an agent sandbox" : "a machine whose network access is limited") takes only a device "
-                + "it can tell is no network adapter"
+            Self.networkClass(
+                code.name, "0x\(String(format: "%02X", code.rawValue))", sandbox: sandbox, in: words)
+        case .interfacesUnknown(sandbox: true):
+            words(
+                """
+                it is not configured, so its interfaces cannot be read, and an agent sandbox takes only a device it can \
+                tell is no network adapter
+                """)
+        case .interfacesUnknown(sandbox: false):
+            words(
+                """
+                it is not configured, so its interfaces cannot be read, and a machine whose network access is limited \
+                takes only a device it can tell is no network adapter
+                """)
         case .noController:
-            "this run of the machine has no USB controller: a Linux machine without a display gets one only when it "
-                + "starts with a disc or a remembered device"
-        case .notOnThisEngine: "this machine's engine passes no USB device through yet"
+            words(
+                """
+                this run of the machine has no USB controller: a Linux machine without a display gets one only when \
+                it starts with a disc or a remembered device
+                """)
+        case .notOnThisEngine: words("this machine's engine passes no USB device through yet")
         }
+    }
+
+    private static func networkClass(_ name: String, _ code: String, sandbox: Bool, in words: Wording) -> String {
+        sandbox
+            ? words(
+                """
+                it has a \(name) interface (class \(code)), as a USB network adapter does, and an agent sandbox takes no \
+                device that could reach the network around its filter
+                """)
+            : words(
+                """
+                it has a \(name) interface (class \(code)), as a USB network adapter does, and a machine whose network \
+                access is limited takes no device that could reach the network around its filter
+                """)
     }
 
     // Whether the device could go in once the machine starts again.
@@ -413,11 +441,16 @@ public enum USBWarning: String, Codable, Hashable, Sendable, CaseIterable {
     // skip (ADR-0191, ADR-0208).
     case isochronous
 
-    public var sentence: String {
+    public var sentence: String { sentence(in: .english) }
+
+    public func sentence(in words: Wording) -> String {
         switch self {
         case .isochronous:
-            "It has isochronous endpoints, as cameras and sound devices do: a machine on Apple Virtualization may "
-                + "refuse it, and on the OSMates engine its video or sound can skip while the Mac is busy."
+            words(
+                """
+                It has isochronous endpoints, as cameras and sound devices do: a machine on Apple Virtualization \
+                may refuse it, and on the OSMates engine its video or sound can skip while the Mac is busy.
+                """)
         }
     }
 

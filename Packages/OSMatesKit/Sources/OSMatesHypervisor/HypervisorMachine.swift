@@ -644,7 +644,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     public func attachUSB(_ device: HostUSBDevice) async throws {
         guard openUSB != nil else { throw USBRefusal.notOnThisEngine }
         guard running.withLock({ $0 }), !isStopping, let usbPassthrough else {
-            throw USBAttachFailure.refused("the machine is not running")
+            throw USBAttachFailure.machineNotRunning
         }
         try await usbPassthrough.attach(device)
     }
@@ -967,15 +967,15 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         }
     }
 
-    // Saved devices without the GPU would have to come back without it at every restore (ADR-0114). The accelerated
-    // GPU saves only once its driver let it go, which only a Windows guest's agent can ask for (ADR-0248).
+    // The accelerated GPU saves only once its driver let it go, which only a Windows guest's agent can ask for
+    // (ADR-0248).
     public var memorySaving: MemorySaving {
         get async {
             if spec.basicDisplay == true {
-                return .unsupported("it runs on its basic display, without its virtio GPU")
+                return .unsupported(.savedMemory(.basicDisplay))
             }
             guard gpu is AcceleratedVirtioGPU else { return .supported }
-            return spec.guestSystem == .windows ? .whileGuestStopsGPU : .unsupported(AcceleratedGraphics.memoryNotSaved)
+            return spec.guestSystem == .windows ? .whileGuestStopsGPU : .unsupported(.savedMemory(.linuxGPU))
         }
     }
 
@@ -1395,7 +1395,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         do {
             try requested.validate(engine: .hypervisor, system: spec.guestSystem)
         } catch {
-            return .failed(String(describing: error))
+            return .failed(FailureReason(error))
         }
         let change = gpu.setPreferredSize(requested, scanout: index)
         var state = change.state
@@ -1403,13 +1403,13 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         while state == .announced, ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(5))
             guard let current = gpu.state(ofChange: change.number) else {
-                return .failed("a later size replaced it")
+                return .failed(.display(.replacedInDevice))
             }
             state = current
         }
         let result: DisplayDeviceResult =
             switch state {
-            case .announced: .pending("no display driver read it within a second")
+            case .announced: .pending(.display(.driverSilent))
             case .acknowledged: .acknowledged
             case .pending(let reason): .pending(reason)
             case .failed(let reason): .failed(reason)

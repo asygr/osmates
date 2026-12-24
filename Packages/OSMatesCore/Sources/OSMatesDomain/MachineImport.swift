@@ -119,11 +119,11 @@ public struct ImportedDisk: Codable, Hashable, Sendable {
     }
 
     // As a source line names it: "32 GB disk, 6 GB used", or an ASIF file before its conversion.
-    public var spokenSize: String {
+    func spokenSize(in words: Wording) -> String {
         guard let virtualSize else {
-            return "a \(DiskGrowth.spoken(estimate)) file: its disk's size shows once converted"
+            return words("a \(words.binarySize(estimate)) file: its disk's size shows once converted")
         }
-        return "\(DiskGrowth.spoken(virtualSize)) disk, \(DiskGrowth.spoken(estimate)) used"
+        return words("\(words.binarySize(virtualSize)) disk, \(words.binarySize(estimate)) used")
     }
 }
 
@@ -140,39 +140,31 @@ public enum LeftBehind: Codable, Hashable, Sendable {
     case appSettings
 
     // What the person reads before and after: each item that stays behind, and BitLocker's key when the disk has it.
-    public static func lines(_ items: [LeftBehind], system: GuestOperatingSystem, bitLocker: Bool) -> [String] {
-        var lines: [String] = []
-        for item in items {
-            switch item {
-            case .tpm(let known):
-                switch system {
-                case .windows:
-                    lines.append(
-                        "The TPM, with Windows Hello's PIN, face and fingerprint, passkeys and the keys in it, and work "
-                            + "or school sign-in keys.")
-                case .linux, .macOS, .freeBSD:
-                    if known { lines.append("The TPM and the keys in it.") }
-                }
-            case .firmwareVariables:
-                lines.append(
-                    system == .linux ? "The firmware's boot entries and settings." : "The firmware's settings and keys."
-                )
-            case .snapshots(let count):
-                lines.append(count == 1 ? "1 snapshot." : "\(count) snapshots.")
-            case .savedStates(let count):
-                lines.append(count == 1 ? "1 saved state." : "\(count) saved states.")
-            case .otherDisks(let names):
-                lines.append("Other disks: \(names.map(ImportProblem.shown).joined(separator: ", ")).")
-            case .guestTools:
-                lines.append("The other app's tools in \(system.spoken), until you uninstall them there.")
-            case .appSettings:
-                lines.append("Its shares, network and USB settings.")
-            }
+    public static func lines(
+        _ items: [LeftBehind], system: GuestOperatingSystem, bitLocker: Bool, in words: Wording = .english
+    ) -> [String] {
+        items.compactMap { $0.line(system: system, in: words) }
+            + (bitLocker ? [ImportSurvey.bitLockerText(in: words)] : [])
+    }
+
+    private func line(system: GuestOperatingSystem, in words: Wording) -> String? {
+        switch self {
+        case .tpm where system == .windows:
+            words(
+                """
+                The TPM, with Windows Hello's PIN, face and fingerprint, passkeys and the keys in it, and work or \
+                school sign-in keys.
+                """)
+        case .tpm(let known): known ? words("The TPM and the keys in it.") : nil
+        case .firmwareVariables where system == .linux: words("The firmware's boot entries and settings.")
+        case .firmwareVariables: words("The firmware's settings and keys.")
+        case .snapshots(let count): count == 1 ? words("1 snapshot.") : words("\(count) snapshots.")
+        case .savedStates(let count): count == 1 ? words("1 saved state.") : words("\(count) saved states.")
+        case .otherDisks(let names):
+            words("Other disks: \(names.map(ImportProblem.shown).joined(separator: ", ")).")
+        case .guestTools: words("The other app's tools in \(system.spoken), until you uninstall them there.")
+        case .appSettings: words("Its shares, network and USB settings.")
         }
-        if bitLocker {
-            lines.append(ImportSurvey.bitLockerText)
-        }
-        return lines
     }
 
     // As the CLI and MCP print them.
@@ -393,99 +385,126 @@ public struct ImportSurvey: Codable, Hashable, Sendable {
 
     // Such as "Windows 11 for Arm, VMDK in 2 GB pieces, 2 snapshots below the current state; 64 GB disk, 13 GB used;
     // 1 other disk, 64 GB".
-    public var sourceLine: String {
-        var line = "\(Self.systemName(system)), \(disk.format.spoken)"
+    public var sourceLine: String { sourceLine(in: .english) }
+
+    // Facts one after another, as a row's detail lists them.
+    public func sourceLine(in words: Wording) -> String {
+        var line = "\(Self.systemName(system, in: words)), \(disk.format.spoken)"
         switch disk.snapshotsBelow {
         case 0: break
-        case 1: line += ", 1 snapshot below the current state"
-        default: line += ", \(disk.snapshotsBelow) snapshots below the current state"
+        case 1: line += ", " + words("1 snapshot below the current state")
+        default: line += ", " + words("\(disk.snapshotsBelow) snapshots below the current state")
         }
-        line += "; " + disk.spokenSize
+        line += "; " + disk.spokenSize(in: words)
         if !otherDisks.isEmpty {
-            let sizes = otherDisks.map { $0.virtualSize.map(DiskGrowth.spoken) ?? "ASIF" }.joined(separator: ", ")
-            line += otherDisks.count == 1 ? "; 1 other disk, \(sizes)" : "; \(otherDisks.count) other disks, \(sizes)"
+            let sizes = otherDisks.map { $0.virtualSize.map(words.binarySize) ?? "ASIF" }.joined(separator: ", ")
+            line +=
+                "; "
+                + (otherDisks.count == 1
+                    ? words("1 other disk, \(sizes)") : words("\(otherDisks.count) other disks, \(sizes)"))
         }
         return line
     }
 
-    static func systemName(_ system: GuestOperatingSystem) -> String {
+    static func systemName(_ system: GuestOperatingSystem, in words: Wording = .english) -> String {
         switch system {
-        case .windows: "Windows 11 for Arm"
-        case .linux: "Linux for Arm"
+        case .windows: words("Windows 11 for Arm")
+        case .linux: words("Linux for Arm")
         case .macOS: "macOS"
-        case .freeBSD: "FreeBSD for Arm"
+        case .freeBSD: words("FreeBSD for Arm")
         }
     }
 
-    public var identityLine: String {
+    public var identityLine: String { identityLine(in: .english) }
+
+    public func identityLine(in words: Wording) -> String {
         switch system {
         case .windows:
             if let systemUUID {
-                let from = uuidOrigin == .vmx ? "its settings' uuid.bios" : "its settings' UUID"
-                return "System UUID \(systemUUID.uuidString), from \(from)."
+                return uuidOrigin == .vmx
+                    ? words("System UUID \(systemUUID.uuidString), from its settings' uuid.bios.")
+                    : words("System UUID \(systemUUID.uuidString), from its settings' UUID.")
             }
-            if settingsEncrypted {
-                return "Its settings file is partly encrypted: its system UUID and resources are not read."
-            }
-            return "Its settings do not give its system UUID: paste the one Prepare for OSMates printed."
+            return settingsEncrypted
+                ? words("Its settings file is partly encrypted: its system UUID and resources are not read.")
+                : words("Its settings do not give its system UUID: paste the one Prepare for OSMates printed.")
         case .linux, .freeBSD:
             guard let macAddress else {
-                return "Its settings give no MAC address: it gets a new one, and a network set up for the old one "
-                    + "stays down."
+                return words(
+                    """
+                    Its settings give no MAC address: it gets a new one, and a network set up for the old one stays down.
+                    """)
             }
-            return "MAC address \(macAddress), from its settings."
+            return words("MAC address \(macAddress.description), from its settings.")
         case .macOS:
-            return Self.macIdentityText(kept: true)
+            return Self.macIdentityText(kept: true, in: words)
         }
     }
 
     // ADR-0132 point 7's warning, which the survey, the form and vm info give (ADR-0147 point 5).
-    public static func macIdentityText(kept: Bool) -> String {
+    public static func macIdentityText(kept: Bool, in words: Wording = .english) -> String {
         kept
-            ? "Its machine identifier comes along. Don't run it in its app, or another copy of it here, while it runs: "
-                + "the one that starts second gets a new identity, and iCloud in it asks you to sign in again."
-            : "It gets a new machine identifier, and iCloud in it asks for your Apple Account again."
+            ? words(
+                """
+                Its machine identifier comes along. Don't run it in its app, or another copy of it here, while it runs: \
+                the one that starts second gets a new identity, and iCloud in it asks you to sign in again.
+                """)
+            : words("It gets a new machine identifier, and iCloud in it asks for your Apple Account again.")
     }
 
-    public var leftBehindLines: [String] {
-        LeftBehind.lines(leftBehind, system: system, bitLocker: bitLocker)
+    public var leftBehindLines: [String] { leftBehindLines(in: .english) }
+
+    public func leftBehindLines(in words: Wording) -> [String] {
+        LeftBehind.lines(leftBehind, system: system, bitLocker: bitLocker, in: words)
     }
 
-    public static let bitLockerText =
-        "Windows encrypts this disk with BitLocker. Its key is sealed to the other app's TPM, which does not come "
-        + "along. Unless BitLocker was suspended there, as the preparation does, Windows asks for the 48-digit recovery "
-        + "key at the first start. A Microsoft account keeps it at aka.ms/myrecoverykey."
+    public static func bitLockerText(in words: Wording) -> String {
+        words(
+            """
+            Windows encrypts this disk with BitLocker. Its key is sealed to the other app's TPM, which does not come \
+            along. Unless BitLocker was suspended there, as the preparation does, Windows asks for the 48-digit recovery \
+            key at the first start. A Microsoft account keeps it at aka.ms/myrecoverykey.
+            """)
+    }
 
-    public var preparationSteps: [String] {
-        Self.preparationSteps(for: system)
+    public var preparationSteps: [String] { preparationSteps(in: .english) }
+
+    public func preparationSteps(in words: Wording) -> [String] {
+        Self.preparationSteps(for: system, in: words)
     }
 
     // The preparation's steps, which the form, the check and vm_import's check give; macOS needs none, since its agent
     // installs from the share once it runs.
-    public static func preparationSteps(for system: GuestOperatingSystem) -> [String] {
+    public static func preparationSteps(for system: GuestOperatingSystem, in words: Wording = .english) -> [String] {
         switch system {
         case .windows:
             [
-                "Uninstall the other app's tools in Windows.",
-                "Save the OSMates preparation disc, attach it to the machine in its app and start Windows.",
-                "Open the OSMATES drive and run Prepare for OSMates. It installs OSMates' agent, has the NVMe driver "
-                    + "start at boot, turns hibernation off, suspends BitLocker for one start, prints the system UUID "
-                    + "and shuts Windows down.",
-                "Do not start the machine in its app again, then import it.",
+                words("Uninstall the other app's tools in Windows."),
+                words("Save the OSMates preparation disc, attach it to the machine in its app and start Windows."),
+                words(
+                    """
+                    Open the OSMATES drive and run Prepare for OSMates. It installs OSMates' agent, has the NVMe driver \
+                    start at boot, turns hibernation off, suspends BitLocker for one start, prints the system UUID and \
+                    shuts Windows down.
+                    """),
+                words("Do not start the machine in its app again, then import it."),
             ]
         case .linux:
             [
-                "Save the OSMates preparation disc, attach it to the machine in its app and start Linux.",
-                "As root in the guest, run: \(AgentDisc.linuxInstallCommand)",
-                "Shut Linux down, do not start the machine in its app again, then import it.",
+                words("Save the OSMates preparation disc, attach it to the machine in its app and start Linux."),
+                words("As root in the guest, run: \(AgentDisc.linuxInstallCommand)"),
+                words("Shut Linux down, do not start the machine in its app again, then import it."),
             ]
         case .macOS, .freeBSD:
             []
         }
     }
 
-    public static let helloOnlyText =
-        "A Microsoft account set to Windows Hello sign-in only cannot sign in without the preparation."
+    public static let helloOnlyText = helloOnlyText(in: .english)
+
+    public static func helloOnlyText(in words: Wording) -> String {
+        words("A Microsoft account set to Windows Hello sign-in only cannot sign in without the preparation.")
+    }
 
     // What the preparation does for this machine beyond its steps, which every surface words the same.
     public enum PreparationNote: Hashable, Sendable {
@@ -495,14 +514,20 @@ public struct ImportSurvey: Codable, Hashable, Sendable {
         // A Linux disk on SATA, SCSI or IDE moves to virtio (ADR-0147 point 2).
         case initramfs(ImportController)
 
-        public var text: String {
+        public var text: String { text(in: .english) }
+
+        public func text(in words: Wording) -> String {
             switch self {
-            case .controller: "Its disk is not on NVMe in its app: Windows starts here only after the preparation."
-            case .bitLocker: ImportSurvey.bitLockerText
+            case .controller:
+                words("Its disk is not on NVMe in its app: Windows starts here only after the preparation.")
+            case .bitLocker: ImportSurvey.bitLockerText(in: words)
             case .initramfs(let controller):
-                "Its disk is on \(controller.spoken) in its app and on virtio here: an initramfs built for its own "
-                    + "hardware only, as dracut's hostonly mode builds it, may not find the disk. In its app, run sudo "
-                    + "dracut -f --regenerate-all --no-hostonly first."
+                words(
+                    """
+                    Its disk is on \(controller.spoken) in its app and on virtio here: an initramfs built for its own \
+                    hardware only, as dracut's hostonly mode builds it, may not find the disk. In its app, run sudo \
+                    dracut -f --regenerate-all --no-hostonly first.
+                    """)
             }
         }
     }
@@ -536,14 +561,25 @@ public struct ImportSurvey: Codable, Hashable, Sendable {
         return min(max(wanted, limits.lowerBound), limits.upperBound)
     }
 
-    public var raisedCPUCountLine: String? {
+    public var raisedCPUCountLine: String? { raisedCPUCountLine(in: .english) }
+
+    public func raisedCPUCountLine(in words: Wording) -> String? {
         guard raisesCPUCount, let cpuCount else { return nil }
-        return Self.raisedCPUCountText(from: cpuCount)
+        return Self.raisedCPUCountText(from: cpuCount, in: words)
     }
 
-    static func raisedCPUCountText(from count: Int) -> String {
-        "Its app gave it \(count) \(count == 1 ? "CPU" : "CPUs") and OSMates gives it \(leastMacOSCPUCount): web pages "
-            + "stay blank in macOS 27 with fewer."
+    static func raisedCPUCountText(from count: Int, in words: Wording = .english) -> String {
+        count == 1
+            ? words(
+                """
+                Its app gave it 1 CPU and OSMates gives it \(leastMacOSCPUCount): web pages stay blank in macOS 27 with \
+                fewer.
+                """)
+            : words(
+                """
+                Its app gave it \(count) CPUs and OSMates gives it \(leastMacOSCPUCount): web pages stay blank in macOS \
+                27 with fewer.
+                """)
     }
 }
 
@@ -594,7 +630,7 @@ public struct ImportRecord: Codable, Hashable, Sendable {
 
     // The import's result, not `vm info`.
     public var raisedCPUCountLine: String? {
-        cpuCountInApp.map(ImportSurvey.raisedCPUCountText(from:))
+        cpuCountInApp.map { ImportSurvey.raisedCPUCountText(from: $0) }
     }
 
     // OSMates never edits the guest's network settings, so it links each distribution's commands (ADR-0147 point 3).
@@ -606,13 +642,17 @@ public struct ImportRecord: Codable, Hashable, Sendable {
             + "distribution that set them up for the new card: \(Self.networkGuide)"
     }
 
-    public var leftBehindLines: [String] {
-        LeftBehind.lines(leftBehind, system: system, bitLocker: bitLocker)
+    public var leftBehindLines: [String] { leftBehindLines(in: .english) }
+
+    public func leftBehindLines(in words: Wording) -> [String] {
+        LeftBehind.lines(leftBehind, system: system, bitLocker: bitLocker, in: words)
     }
 
     // A macOS machine that kept its identifier is a copy (ADR-0132 point 7).
-    public var identityWarning: String? {
-        system == .macOS ? ImportSurvey.macIdentityText(kept: identity == .kept) : nil
+    public var identityWarning: String? { identityWarning(in: .english) }
+
+    public func identityWarning(in words: Wording) -> String? {
+        system == .macOS ? ImportSurvey.macIdentityText(kept: identity == .kept, in: words) : nil
     }
 
     private var kept: String {
@@ -639,58 +679,63 @@ public enum ImportDetail: String, Codable, Hashable, Sendable {
     case diskDescriptor, vmxFile, settingsPlist, partitionTable, qcow2Image, diskSize, survey
     case macPlatform, auxiliaryStorage
 
-    public var words: String {
+    public var words: String { words(in: .english) }
+
+    public func words(in words: Wording) -> String {
         switch self {
-        case .seSparse: "A space-efficient sparse VMDK extent"
-        case .vmfsSparse: "A VMFS sparse VMDK extent"
-        case .rawDeviceMap: "A VMDK that maps a raw device"
-        case .noAccessExtent: "A VMDK extent marked as not accessible"
-        case .customDevice: "A disk on a custom or partitioned device"
-        case .vmdkVersion: "A VMDK version above 3"
-        case .vmdkCompression: "A VMDK compressed other than with deflate"
-        case .splitStorage: "A .hdd disk split into several storages"
-        case .paddedImage: "A .hdd disk with padding"
-        case .vhd: "A VHD disk"
-        case .vhdx: "A VHDX disk"
-        case .vdi: "A VDI disk"
-        case .xz: "An xz-compressed disk"
-        case .gzip: "A compressed disk"
-        case .qcow2Version: "A qcow2 version other than 2 or 3"
-        case .qcow2BackingFile: "A qcow2 disk with a backing file"
-        case .qcow2ExternalDataFile: "A qcow2 disk with an external data file"
-        case .qcow2Zstd: "A qcow2 disk compressed with zstd"
-        case .qcow2Features: "A qcow2 feature"
-        case .layeredImage: "A disk with snapshot layers beside it, which hold its current state"
-        case .kernelBoot: "A machine its app starts from a kernel file"
-        case .asifAlone: "An ASIF disk without the settings that say which system it holds"
-        case .vmdkDescriptor: "a VMDK descriptor does not read as one"
-        case .vmdkHeader: "a sparse VMDK extent's header does not read as one"
-        case .grainTable: "a VMDK grain table lies outside its file"
-        case .compressedGrain: "a compressed VMDK grain does not decompress to its grain"
-        case .extentSizes: "the VMDK's extents do not add up to its disk"
-        case .chain: "its snapshots' chain loops, is too deep or does not match"
-        case .expandingHeader: "an expanding image's header does not read as one"
-        case .bat: "an expanding image's block table lies outside its file"
-        case .diskDescriptor: "its DiskDescriptor.xml does not read as one"
-        case .vmxFile: "its VMX file does not read as one"
-        case .settingsPlist: "its config.plist does not read as one"
-        case .partitionTable: "its partition table does not read as one"
-        case .qcow2Image: "a qcow2 table lies outside its file"
-        case .diskSize: "its disk is not a whole number of 512-byte blocks"
-        case .survey: "the import read it into something OSMates does not take"
-        case .macPlatform: "its hardware model or machine identifier does not read as one"
-        case .auxiliaryStorage: "its auxiliary storage is not a file of 1 to 256 MiB"
+        case .seSparse: words("A space-efficient sparse VMDK extent")
+        case .vmfsSparse: words("A VMFS sparse VMDK extent")
+        case .rawDeviceMap: words("A VMDK that maps a raw device")
+        case .noAccessExtent: words("A VMDK extent marked as not accessible")
+        case .customDevice: words("A disk on a custom or partitioned device")
+        case .vmdkVersion: words("A VMDK version above 3")
+        case .vmdkCompression: words("A VMDK compressed other than with deflate")
+        case .splitStorage: words("A .hdd disk split into several storages")
+        case .paddedImage: words("A .hdd disk with padding")
+        case .vhd: words("A VHD disk")
+        case .vhdx: words("A VHDX disk")
+        case .vdi: words("A VDI disk")
+        case .xz: words("An xz-compressed disk")
+        case .gzip: words("A compressed disk")
+        case .qcow2Version: words("A qcow2 version other than 2 or 3")
+        case .qcow2BackingFile: words("A qcow2 disk with a backing file")
+        case .qcow2ExternalDataFile: words("A qcow2 disk with an external data file")
+        case .qcow2Zstd: words("A qcow2 disk compressed with zstd")
+        case .qcow2Features: words("A qcow2 feature")
+        case .layeredImage: words("A disk with snapshot layers beside it, which hold its current state")
+        case .kernelBoot: words("A machine its app starts from a kernel file")
+        case .asifAlone: words("An ASIF disk without the settings that say which system it holds")
+        case .vmdkDescriptor: words("a VMDK descriptor does not read as one")
+        case .vmdkHeader: words("a sparse VMDK extent's header does not read as one")
+        case .grainTable: words("a VMDK grain table lies outside its file")
+        case .compressedGrain: words("a compressed VMDK grain does not decompress to its grain")
+        case .extentSizes: words("the VMDK's extents do not add up to its disk")
+        case .chain: words("its snapshots' chain loops, is too deep or does not match")
+        case .expandingHeader: words("an expanding image's header does not read as one")
+        case .bat: words("an expanding image's block table lies outside its file")
+        case .diskDescriptor: words("its DiskDescriptor.xml does not read as one")
+        case .vmxFile: words("its VMX file does not read as one")
+        case .settingsPlist: words("its config.plist does not read as one")
+        case .partitionTable: words("its partition table does not read as one")
+        case .qcow2Image: words("a qcow2 table lies outside its file")
+        case .diskSize: words("its disk is not a whole number of 512-byte blocks")
+        case .survey: words("the import read it into something OSMates does not take")
+        case .macPlatform: words("its hardware model or machine identifier does not read as one")
+        case .auxiliaryStorage: words("its auxiliary storage is not a file of 1 to 256 MiB")
         }
     }
 
     // What to do about an unsupported disk.
-    var suggestion: String {
+    var suggestion: String.LocalizationValue {
         switch self {
         case .layeredImage: "Delete its snapshots in its app so that its disk is one file, then import it again."
-        case .kernelBoot: "Have its app start it through UEFI, which needs a boot loader in it, then import it again."
+        case .kernelBoot:
+            "Have its app start it through UEFI, which needs a boot loader in it, then import it again."
         case .asifAlone:
-            "Choose the machine's whole folder if it has a config.plist. Otherwise, convert the disk with "
-                + "diskutil image create from --format RAW <file> disk.img, then import disk.img."
+            """
+            Choose the machine's whole folder if it has a config.plist. Otherwise, convert the disk with \
+            diskutil image create from --format RAW <file> disk.img, then import disk.img.
+            """
         default: "Convert it with qemu-img convert -O raw <file> disk.raw, or to VMDK or qcow2 in its app."
         }
     }
@@ -698,7 +743,7 @@ public enum ImportDetail: String, Codable, Hashable, Sendable {
 
 // Why another app's machine cannot come in, with what to do (ADR-0104, ADR-0117, ADR-0147). Names come only from the
 // entries the client handed, escaped and cut.
-public enum ImportProblem: Error, Codable, Hashable, Sendable, CustomStringConvertible {
+public enum ImportProblem: Error, Codable, Hashable, Sendable, Worded {
     case stillOpen(file: String)
     case suspended
     case encrypted
@@ -732,124 +777,144 @@ public enum ImportProblem: Error, Codable, Hashable, Sendable, CustomStringConve
         return isCut ? text + "…" : text
     }
 
-    public var explanation: Explanation {
+    public var explanation: Explanation { explanation(in: .english) }
+
+    public func explanation(in words: Wording) -> Explanation {
         switch self {
         case .stillOpen(let file):
-            Explanation(
+            words.explanation(
                 problem: "\(Self.shown(file)) is still open in its app.",
                 suggestion: "Shut the machine down in its app and quit the app, then import it again.",
                 kind: .wrongInput)
         case .suspended:
-            Explanation(
+            words.explanation(
                 problem: "The machine is suspended in its app, so its disk holds a system that is still running.",
                 suggestion: "Start it in its app, shut it down, then import it again.", kind: .wrongInput)
         case .encrypted:
-            Explanation(
+            words.explanation(
                 problem: "Its app encrypts the machine's disk.",
                 suggestion:
-                    "In its app, turn off the encryption of its disk, or limit it to the TPM's files, then import it "
-                    + "again.",
+                    """
+                    In its app, turn off the encryption of its disk, or limit it to the TPM's files, then \
+                    import it again.
+                    """,
                 kind: .wrongInput)
         case .outsideFolder(let file):
-            Explanation(
+            words.explanation(
                 problem: "Its disk depends on \(Self.shown(file)), outside the folder you chose.",
                 suggestion: "Make a full clone in its app, or choose the folder that holds every disk.",
                 kind: .wrongInput)
         case .missingFile(let name):
-            Explanation(
+            words.explanation(
                 problem: "\(Self.shown(name)), which its disk needs, is not in the folder.",
                 suggestion: "Choose the folder that holds every file of the machine.", kind: .wrongInput)
         case .branchingSnapshots:
-            Explanation(
+            words.explanation(
                 problem: "Its disk's snapshots branch, and nothing says which state is current.",
                 suggestion: "Choose the disk file of the state you want.", kind: .wrongInput)
         case .severalMachines:
-            Explanation(
+            words.explanation(
                 problem: "The folder holds the settings of more than one machine.",
                 suggestion: "Choose the folder of one machine, or its disk file.", kind: .wrongInput)
         case .severalSystemDisks:
-            Explanation(
+            words.explanation(
                 problem: "More than one of its disks starts a system, and nothing says which one is the machine's.",
                 suggestion: "Choose the disk file of the one you want.", kind: .wrongInput)
         case .nothingStarts:
-            Explanation(
+            words.explanation(
                 problem: "No disk of it starts Windows, macOS or Linux for Arm.",
                 suggestion: "Choose the folder or disk of a machine made for a Mac with Apple silicon.",
                 kind: .wrongInput)
         case .x86System(.windows):
-            Explanation(
+            words.explanation(
                 problem: "It is Windows for x64 PCs, which does not run on a Mac with Apple silicon.",
                 suggestion: "Download Windows 11 (multi-edition ISO for Arm64) from Microsoft.",
                 actions: [.openPage(.windowsArm64Download)], kind: .wrongInput)
         case .x86System:
-            Explanation(
+            words.explanation(
                 problem: "It is Linux for x86_64 PCs: its disk has \\EFI\\BOOT\\BOOTX64.EFI and no BOOTAA64.EFI.",
                 suggestion: "Install the arm64 edition of its distribution in a new machine.", kind: .wrongInput)
         case .linuxBootEntryOnly:
-            Explanation(
-                problem: "Its disk starts Linux only from a boot entry in its app's firmware, which does not come "
-                    + "along: it has no \\EFI\\BOOT\\BOOTAA64.EFI.",
-                suggestion: "In the machine, in its app, install the boot loader at the removable-media path too, as "
-                    + "sudo grub-install --force-extra-removable does on Debian and Ubuntu, then import it again.",
+            words.explanation(
+                problem: """
+                    Its disk starts Linux only from a boot entry in its app's firmware, which does not come along: \
+                    it has no \\EFI\\BOOT\\BOOTAA64.EFI.
+                    """,
+                suggestion: """
+                    In the machine, in its app, install the boot loader at the removable-media path too, as sudo \
+                    grub-install --force-extra-removable does on Debian and Ubuntu, then import it again.
+                    """,
                 kind: .wrongInput)
         case .macOSFilesMissing:
-            Explanation(
-                problem: "Its folder does not hold the hardware model, machine identifier and auxiliary storage a "
-                    + "macOS machine starts from, in a layout OSMates reads.",
-                suggestion: "Choose the machine's whole folder: OSMates reads HardwareModel, MachineIdentifier and "
-                    + "AuxiliaryStorage beside its disk, or a config.plist that names them.",
+            words.explanation(
+                problem: """
+                    Its folder does not hold the hardware model, machine identifier and auxiliary storage a macOS \
+                    machine starts from, in a layout OSMates reads.
+                    """,
+                suggestion: """
+                    Choose the machine's whole folder: OSMates reads HardwareModel, MachineIdentifier and \
+                    AuxiliaryStorage beside its disk, or a config.plist that names them.
+                    """,
                 kind: .wrongInput)
         case .hardwareModelUnsupported:
-            Explanation(
+            words.explanation(
                 problem: "This Mac doesn't run the Mac hardware model the machine was installed with.",
                 suggestion: "Update this Mac in System Settings > General > Software Update.", kind: .failed)
         case .unsupported(let detail):
-            Explanation(
-                problem: "\(detail.words), which OSMates does not read.", suggestion: detail.suggestion,
+            words.explanation(
+                problem: "\(detail.words(in: words)), which OSMates does not read.", suggestion: detail.suggestion,
                 kind: .wrongInput)
         case .malformed(let detail):
-            Explanation(
-                problem: "It cannot be read: \(detail.words).",
+            words.explanation(
+                problem: "It cannot be read: \(detail.words(in: words)).",
                 suggestion: "Check the machine in its app, then import it again.", kind: .wrongInput)
         case .tooLarge(let size):
-            Explanation(
-                problem: "Its disk is \(DiskGrowth.spoken(size)), larger than the "
-                    + "\(DiskGrowth.spoken(MachineConfiguration.maximumDiskSize)) a machine's disk can have.",
+            words.explanation(
+                problem: """
+                    Its disk is \(words.binarySize(size)), larger than the \
+                    \(words.binarySize(MachineConfiguration.maximumDiskSize)) a machine's disk can have.
+                    """,
                 kind: .wrongInput)
         case .changedWhileRead(let file):
-            Explanation(
+            words.explanation(
                 problem: "\(Self.shown(file)) changed while OSMates read it.",
                 suggestion: "Quit its app, then import it again.", kind: .temporary)
         case .librarySource:
-            Explanation(problem: "It is a machine of this library.", suggestion: "Clone it instead.", kind: .wrongInput)
+            words.explanation(
+                problem: "It is a machine of this library.", suggestion: "Clone it instead.", kind: .wrongInput)
         case .identityInUse(let machine):
-            Explanation(
+            words.explanation(
                 problem: "\(machine) is already this PC: it has the same system UUID.",
-                suggestion: "Delete \(machine) first, or import with a new identity, which Windows may ask to activate "
-                    + "again.",
+                suggestion: """
+                    Delete \(machine) first, or import with a new identity, which Windows may ask to activate again.
+                    """,
                 kind: .failed)
         case .systemUUIDUnknown:
-            Explanation(
+            words.explanation(
                 problem: "Its settings do not give the system UUID Windows saw.",
-                suggestion: "Paste the UUID Prepare for OSMates printed, or import with a new identity, which Windows "
-                    + "may ask to activate again.",
+                suggestion: """
+                    Paste the UUID Prepare for OSMates printed, or import with a new identity, which Windows may \
+                    ask to activate again.
+                    """,
                 kind: .wrongInput)
         case .tooManyFiles(let count):
-            Explanation(
+            words.explanation(
                 problem: "It has \(count) files to read, more than the \(Self.maximumFiles) OSMates takes.",
                 suggestion: "Make a full clone in its app, which merges its snapshots, then import the clone.",
                 kind: .wrongInput)
         case .otherMachine:
-            Explanation(
+            words.explanation(
                 problem: "These files are another machine than the one this import began with.",
-                suggestion: "Choose the machine you chose when the import began, or delete this import and import "
-                    + "the other machine.",
+                suggestion: """
+                    Choose the machine you chose when the import began, or delete this import and import the other \
+                    machine.
+                    """,
                 kind: .wrongInput)
         }
     }
 
-    public var description: String {
-        explanation.description
+    public func description(in words: Wording) -> String {
+        explanation(in: words).description
     }
 }
 

@@ -71,7 +71,7 @@ extension VirtualMachineSupervisor {
             let refusal = try await library.snapshotRoom(for: machine, memory: savesMemory).refusal(
                 of: machine.name, by: .agent)
         {
-            throw ServiceError.snapshotFailed(refusal)
+            throw ServiceError.snapshotFailed(FailureReason(refusal))
         }
         try refuseWhileBusy(machine.id, name: machine.name, except: job)
         return try await snapshot(
@@ -148,17 +148,17 @@ extension VirtualMachineSupervisor {
                 changes = taken.changes
             } catch {
                 await library.discardStagedSnapshot(snapshot, of: machine)
-                throw (error as? ServiceError) ?? ServiceError.snapshotFailed(String(describing: error))
+                throw (error as? ServiceError) ?? ServiceError.snapshotFailed(FailureReason(error))
             }
         } else {
             // A suspended machine's snapshot without memory has the disks the suspend left, flushed or not (ADR-0064).
             let held = await library.suspension(of: machine)
             if includingMemory, case .unreadable(let reason) = held {
-                throw ServiceError.suspensionUnreadable(machine.name, reason: reason)
+                throw ServiceError.suspensionUnreadable(machine.name, reason: FailureReason(reason))
             }
             guard !includingMemory || held != nil else {
                 throw ServiceError.invalidSpecification(
-                    "Memory can be saved only while the machine runs, or from its suspension.")
+                    .machine(.memoryOnlyWhileRunning))
             }
             if let held {
                 if includingMemory, let suspension = held.suspension {
@@ -370,7 +370,7 @@ extension VirtualMachineSupervisor {
         let recording = target.frameworkSound?.records == true
         let reason: String
         if machine.engine == .virtualization, target.discController == nil {
-            reason = Self.noDiscController
+            reason = Self.noDiscController.description
         } else if target.rosetta == true, rosettaAvailability() != .installed {
             reason = "has Rosetta, which this Mac doesn't have now"
         } else if recording, currentLease(of: machine.id) != nil {
@@ -412,7 +412,7 @@ extension VirtualMachineSupervisor {
             do {
                 if status?.state == .stopping {
                     guard try await stopDiscarding(machine.id) else {
-                        throw ServiceError.controlFailed("\(machine.name) did not stop.")
+                        throw ServiceError.controlFailed(.machine(.didNotStop(machine.name)))
                     }
                 }
                 let savesMemory = saved == .wholeMachine && state != .suspended
@@ -422,7 +422,7 @@ extension VirtualMachineSupervisor {
                     let refusal = try await library.snapshotRoom(for: machine, memory: savesMemory).refusal(
                         of: machine.name, by: .programs)
                 {
-                    throw ServiceError.snapshotFailed(refusal)
+                    throw ServiceError.snapshotFailed(FailureReason(refusal))
                 }
                 let origin =
                     forGuest
@@ -434,13 +434,16 @@ extension VirtualMachineSupervisor {
                     return (before, nil)
                 } catch ServiceError.memoryNotSaved(_, let reason) {
                     let before = try await snapshot(of: machine, origin: origin, named: nil, includingMemory: false)
-                    append(.automaticSnapshotWithoutMemory(reason: reason), for: machine.id, name: machine.name)
-                    return (before, "\(machine.name)'s memory was not saved first, because \(reason.clause).")
+                    append(
+                        .automaticSnapshotWithoutMemory(reason: reason.description), for: machine.id, name: machine.name
+                    )
+                    return (
+                        before, "\(machine.name)'s memory was not saved first, because \(reason.description.clause)."
+                    )
                 }
             } catch {
                 throw ServiceError.snapshotFailed(
-                    "\(machine.name) was not reverted, because its current state could not be saved first: "
-                        + ((error as? ServiceError)?.description ?? String(describing: error)))
+                    .machine(.notReverted(machine.name, FailureReason(error))))
             }
         }
     }
@@ -457,7 +460,7 @@ extension VirtualMachineSupervisor {
             try await turnOffForRevert(machine)
         } else if isActive(machine.id) {
             guard try await stopDiscarding(machine.id) else {
-                throw ServiceError.controlFailed("\(machine.name) did not stop.")
+                throw ServiceError.controlFailed(.machine(.didNotStop(machine.name)))
             }
         }
         let wasSuspended = await isSuspended(machine)
@@ -496,7 +499,7 @@ extension VirtualMachineSupervisor {
             }
         }
         guard try await waitUntilFinal(machine.id, timeout: timing.turnOffWait) else {
-            throw ServiceError.controlFailed("\(machine.name) did not turn off.")
+            throw ServiceError.controlFailed(.machine(.didNotTurnOff(machine.name)))
         }
     }
 

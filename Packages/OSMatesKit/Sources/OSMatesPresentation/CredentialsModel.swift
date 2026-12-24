@@ -196,7 +196,7 @@ public final class CredentialsModel {
             do {
                 request = try editor.request()
             } catch {
-                throw ServiceError.invalidCredential(error.description)
+                throw ServiceError.invalidCredential(FailureReason(error))
             }
             let added = try await service.addCredential(request, value: Data(value.utf8))
             editor.problem = nil
@@ -215,7 +215,7 @@ public final class CredentialsModel {
             do {
                 change = try editor.change()
             } catch {
-                throw ServiceError.invalidCredential(error.description)
+                throw ServiceError.invalidCredential(FailureReason(error))
             }
             let changed = try await service.changeCredential(
                 named: editor.name, change, value: change.value ? Data(value.utf8) : nil)

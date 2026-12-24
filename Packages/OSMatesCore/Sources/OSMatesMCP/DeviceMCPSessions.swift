@@ -57,7 +57,7 @@ public actor DeviceMCPSessions: DeviceSessionEndpoint {
     public func open(_ hello: DeviceMCPHello, device: RemoteDeviceID, address: String) async throws
         -> DeviceAttachment
     {
-        guard !draining else { throw ServiceError.remoteUnavailable("OSMates is being updated on this Mac") }
+        guard !draining else { throw ServiceError.remoteUnavailable(.remote(.updating)) }
         guard let id = hello.resuming else { return try await start(hello, device: device, address: address) }
         while resuming[id] != nil {
             await withCheckedContinuation { resuming[id, default: []].append($0) }
@@ -74,10 +74,10 @@ public actor DeviceMCPSessions: DeviceSessionEndpoint {
     private func start(_ hello: DeviceMCPHello, device: RemoteDeviceID, address: String) async throws
         -> DeviceAttachment
     {
-        guard !draining else { throw ServiceError.remoteUnavailable("OSMates is being updated on this Mac") }
+        guard !draining else { throw ServiceError.remoteUnavailable(.remote(.updating)) }
         if let id = hello.resuming, let session = sessions[id] {
             guard let number = await session.takesBack(device: device, client: hello.client.key) else {
-                throw ServiceError.remoteUnavailable("the session ended")
+                throw ServiceError.remoteUnavailable(.remote(.sessionEnded))
             }
             return DeviceAttachment(session: id, number: number)
         }
@@ -87,7 +87,7 @@ public actor DeviceMCPSessions: DeviceSessionEndpoint {
                 credential: .device(device, hello), era: .stdio, resuming: hello.resuming, address: address))
         guard !draining else {
             await link.close()
-            throw ServiceError.remoteUnavailable("OSMates is being updated on this Mac")
+            throw ServiceError.remoteUnavailable(.remote(.updating))
         }
         if let id = hello.resuming {
             detached[id] = nil

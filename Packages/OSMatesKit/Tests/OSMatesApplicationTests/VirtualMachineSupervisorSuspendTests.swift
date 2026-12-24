@@ -110,7 +110,7 @@ extension VirtualMachineSupervisorTests {
         #expect(assignment.spec.suspension == store.bundle(for: machine.id).suspension.url)
         #expect(await store.rewrittenSeeds[machine.id] == nil)
         let status = try #require(try await supervisor.virtualMachines().first)
-        #expect(status.detail?.hasPrefix("Resumed from memory saved") == true)
+        #expect(status.detail?.description.hasPrefix("Resumed from memory saved") == true)
     }
 
     @Test func resumesWithoutTheNetworkItWasSavedWithout() async throws {
@@ -282,7 +282,7 @@ extension VirtualMachineSupervisorTests {
         launcher.exit(7)
 
         let status = try #require(try await supervisor.virtualMachines().first)
-        #expect(status.state == .suspended && status.detail?.contains("processor differs") == true)
+        #expect(status.state == .suspended && status.detail?.description.contains("processor differs") == true)
         #expect(launcher.launched == [machine.id], "no boot from the disk")
     }
 
@@ -296,8 +296,12 @@ extension VirtualMachineSupervisorTests {
         let status = try #require(try await supervisor.virtualMachines().first)
 
         #expect(status.state == .suspended && status.suspension == nil)
-        #expect(status.detail?.contains("has no key withoutNetwork") == true, "\(status.detail ?? "")")
-        #expect(status.detail?.contains("Start it from its disk") == true, "\(status.detail ?? "")")
+        #expect(
+            status.detail?.description.contains("has no key withoutNetwork") == true,
+            "\(status.detail?.description ?? "")")
+        #expect(
+            status.detail?.description.contains("Start it from its disk") == true, "\(status.detail?.description ?? "")"
+        )
     }
 
     @Test func refusesToStartOverASuspensionItCannotRead() async throws {

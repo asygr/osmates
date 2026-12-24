@@ -1,5 +1,4 @@
 import Foundation
-import OSMatesDomain
 
 // The case names the audit trail records, every surface gives as a failure's code, and api.json lists (ADR-0130).
 extension ServiceError: EncodedCases {
@@ -257,7 +256,7 @@ extension ServiceError {
         case .deviceProtocolMismatch: self = .deviceProtocolMismatch(update: refusal.message)
         case .remoteViewUnavailable where refusal.viewReason != nil:
             self = .remoteViewUnavailable(machine: refusal.message, reason: refusal.viewReason ?? .notRunning)
-        default: self = .remoteUnavailable(refusal.message)
+        default: self = .remoteUnavailable(FailureReason(refusal.message))
         }
     }
 }

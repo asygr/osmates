@@ -67,7 +67,7 @@ struct AccountMacsSheet: View {
             Notice(
                 warning: "exclamationmark.triangle.fill",
                 title: String(localized: "Can’t Read the Account’s Macs", bundle: .module),
-                text: Explanation(problem).description, identifier: "settings.account.macs.failure"
+                text: Explanation(problem).shown.description, identifier: "settings.account.macs.failure"
             ) {
                 Button {
                     Task { await account.readMacs() }

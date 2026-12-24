@@ -32,7 +32,7 @@ struct LibraryAlerts: ViewModifier {
                     .accessibilityIdentifier(RecoveryText.identifier(of: action))
                 }
             } message: { recoverable in
-                Text(recoverable.recoverySuggestion ?? "")
+                Text(recoverable.shownSuggestion)
             }
             .alert(
                 model.rollback?.title ?? "",
@@ -44,7 +44,7 @@ struct LibraryAlerts: ViewModifier {
                     .keyboardShortcut(.defaultAction)
                 Button(RecoveryAction.roamingSettings(store: nil).title()) { settings.show(.roaming, with: openWindow) }
             } message: { notice in
-                Text(verbatim: notice.body)
+                Text(verbatim: notice.body(in: .app))
             }
     }
 
@@ -75,7 +75,7 @@ struct LibraryAlerts: ViewModifier {
         case .ssh: String(localized: "\(name) could not be reached with ssh")
         case .renewHostKey: String(localized: "The host key of \(name) changed")
         case .controlAgent: String(localized: "The agent on \(name) could not be changed")
-        case .undoAgentSession: String(localized: "The agent's session on \(name) could not be undone")
+        case .undoAgentSession: String(localized: "The agent’s session on \(name) could not be undone")
         case .pause: String(localized: "\(name) could not pause")
         case .resumeMachine: String(localized: "\(name) could not resume")
         case .suspend: String(localized: "\(name) could not be suspended")
