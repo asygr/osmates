@@ -67,13 +67,11 @@ public final class ServiceRegistration {
         case .readOnlyVolume:
             return BackgroundServiceProblem.readOnlyVolume.explanation
         case .missingFromApp:
-            return Explanation(
-                problem: "This copy of OSMates lacks its login item.", suggestion: "Download OSMates again.")
+            return Explanation(.loginItemMissing)
         case .alreadyRegistered:
-            return Explanation(
-                problem: "macOS still had OSMates' earlier login item.", suggestion: "Register it again in a moment.")
+            return Explanation(.loginItemStillRegistered)
         case .failed(let reason):
-            return Explanation(problem: "macOS didn't register OSMates' login item: \(reason)")
+            return Explanation(.loginItemNotRegistered(reason))
         case .requiresApproval:
             return nil
         }

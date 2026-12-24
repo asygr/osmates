@@ -110,8 +110,8 @@ public struct DiagnosticsCollector: Sendable {
         let count = { (kind: DiagnosticReport.Kind) in listing.files.count { Self.kind(of: $0) == kind } }
         let systemReadable = listing.unreadable[.system] == nil
         let admin = facts.isAdministrator
-        let unanswered = "osmatesd does not answer"
-        let day = since.formatted(.dateTime.day().month(.abbreviated))
+        let unanswered = FailureReason.diagnostics(.serviceSilent)
+        let day = since.formatted(.dateTime.day().month(.abbreviated).locale(Wording.english.locale))
         var rows: [DiagnosticsPlan.Row] = [
             admin
                 ? .init(
@@ -121,24 +121,24 @@ public struct DiagnosticsCollector: Sendable {
                 : .init(
                     part: .logs, isAvailable: answer.answered,
                     detail: "osmatesd's own log; the running workers' own logs come with Machines",
-                    reason: answer.answered ? "the rest needs an administrator account" : unanswered),
+                    reason: answer.answered ? .diagnostics(.otherLogsNeedAdministrator) : unanswered),
             .init(
                 part: .reports, isAvailable: true,
                 detail: "\(count(.crash)) crash and \(count(.resource)) resource reports since \(day) to look through",
-                reason: systemReadable ? nil : "the system's reports need an administrator account"),
+                reason: systemReadable ? nil : .diagnostics(.systemReportsNeedAdministrator)),
             .init(
                 part: .panics, isAvailable: systemReadable,
                 detail: "\(count(.panic)) panic and \(count(.memory)) memory reports since \(day), reduced",
-                reason: systemReadable ? nil : "needs an administrator account"),
+                reason: systemReadable ? nil : .diagnostics(.needsAdministrator)),
             .init(
                 part: .machines, isAvailable: answer.answered,
                 detail: "\(machines.count) machines: settings, the end of each console, and events",
                 reason: answer.answered ? nil : unanswered),
         ]
-        let guestReason: String? =
+        let guestReason: FailureReason? =
             if !answer.answered { unanswered } else if let chosen {
-                chosen.runs ? nil : "\(chosen.name) is not running"
-            } else { "choose a machine that runs" }
+                chosen.runs ? nil : .diagnostics(.notRunning(machine: chosen.name))
+            } else { .diagnostics(.noMachineChosen) }
         rows.append(
             .init(
                 part: .guest, isAvailable: guestReason == nil,

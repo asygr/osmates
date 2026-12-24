@@ -169,7 +169,8 @@ extension VirtualMachineRunnerTests {
     @Test func passesOnTheWritersRefusal() async throws {
         let (runner, machine, run, _) = try await shownMachine()
         machine.refuseVideos(FakeMachineError.noDisplay)
-        await #expect(throws: ServiceError.videoRefused(String(describing: FakeMachineError.noDisplay))) {
+        await #expect(throws: ServiceError.videoRefused(FailureReason(String(describing: FakeMachineError.noDisplay))))
+        {
             try await runner.startVideo(into: Self.videoFile, session: self.session, limits: Self.videoLimits)
         }
         #expect(machine.videos.isEmpty)
@@ -228,7 +229,8 @@ extension VirtualMachineRunnerTests {
 
     @Test func refusesAVideoOfAMachineWithoutADisplay() async throws {
         let (runner, machine, run, _) = try await runningMachine()
-        await #expect(throws: ServiceError.videoRefused(String(describing: FakeMachineError.noDisplay))) {
+        await #expect(throws: ServiceError.videoRefused(FailureReason(String(describing: FakeMachineError.noDisplay))))
+        {
             try await runner.startVideo(into: Self.videoFile, session: self.session, limits: Self.videoLimits)
         }
         machine.finish(with: .stopped)

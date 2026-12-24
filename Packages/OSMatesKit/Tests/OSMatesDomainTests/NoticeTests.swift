@@ -93,7 +93,7 @@ import Testing
         #expect(
             notice(.notResponding(machine: Self.machine, name: "dev", hasDisplay: false, worker: 7)).body
                 == "Its guest agent has not answered for 2 minutes.")
-        let free = UInt64(12 << 30).formatted(.byteCount(style: .file))
+        let free = UInt64(12 << 30).formatted(.byteCount(style: .file).locale(Locale(identifier: "en_US_POSIX")))
         #expect(
             notice(.roomRunningLow(volume: "Macintosh HD", free: 12 << 30)).body
                 == "\(free) free, not counting purgeable space. Running machines pause if it runs out.")
@@ -110,7 +110,7 @@ import Testing
 
     @Test func wordsOneOrSeveralPausedMachines() {
         let mark: UInt64 = 6 << 30
-        let size = mark.formatted(.byteCount(style: .file))
+        let size = mark.formatted(.byteCount(style: .file).locale(Locale(identifier: "en_US_POSIX")))
         #expect(
             notice(.pausedForRoom(volume: "Data", names: ["dev"], full: false, resumesAt: mark)).body
                 == "Data is nearly full. It continues by itself once Data has \(size) free, not counting purgeable space."
@@ -120,11 +120,11 @@ import Testing
                 == "Data is full. It continues by itself once there is room.")
         #expect(
             notice(.pausedForRoom(volume: "Data", names: ["a", "b", "c"], full: false, resumesAt: mark)).body
-                == "a, b and c paused. Data is nearly full; they continue by themselves once it has \(size) free, "
+                == "a, b, and c paused. Data is nearly full; they continue by themselves once it has \(size) free, "
                 + "not counting purgeable space.")
         #expect(
             notice(.pausedForRoom(volume: "Data", names: ["a", "b", "c", "d", "e"], full: true, resumesAt: nil)).body
-                == "a, b, c and 2 more paused. Data is full; they continue by themselves once there is room.")
+                == "a, b, c, and 2 more paused. Data is full; they continue by themselves once there is room.")
         #expect(
             notice(.pausedForRoom(volume: "Data", names: ["a", "b"], full: false, resumesAt: mark)).body.hasPrefix(
                 "a and b paused."))
@@ -225,7 +225,7 @@ import Testing
                 == "win runs with \(eight) and deb with \(four). Shut one down or suspend it to give its memory back.")
         #expect(
             body([("a", 8 * gigabyte), ("b", 4 * gigabyte), ("c", 4 * gigabyte), ("d", 2 * gigabyte)])
-                == "a runs with \(eight), b with \(four), c with \(four) and 1 more. "
+                == "a runs with \(eight), b with \(four), c with \(four), and 1 more. "
                 + "Shut one down or suspend it to give its memory back.")
     }
 

@@ -24,7 +24,7 @@ Use these rules to place code, keep the interface consistent and change the API 
 | Code that runs in a guest | `osmates-agent/` (Rust); its protocol changes with `OSMatesGuestAgent` and ADR-0032, except the bootstrap of ADR-0040 and `osmates-agent/tests/fixtures/bootstrap.json`, which stay as they are from the first release on |
 | An MCP tool | `OSMatesMCP`, the corresponding CLI command and the plugin skill; see [MCP tools](#mcp-tools). |
 | Code or data from another project that the app links, carries or downloads | a folder in `ThirdParty` with its license and notices unchanged, a README and `component.json` ([`ThirdParty/README.md`](../../ThirdParty/README.md)); code linked into anything OSMates ships must pass the license policy, which every build checks ([ADR-0087](../adr/0087-open-source-notices-and-sbom.md)) |
-| An error a person or an agent can act on | its words in `ServiceError.explanation` or the Domain cause, its steps as `RecoveryAction`, and how each surface runs them in `CommandLineRecovery`, `MCPRecovery` and the app's `RecoveryText`; no OSMates command, flag or tool in the words ([ADR-0104](../adr/0104-shared-errors-and-recovery-actions.md)) |
+| An error a person or an agent can act on | its case in `ServiceError`, `FailureReason` or `ExplanationCause`, its words in that case's `explanation(in:)` ([ADR-0275](../adr/0275-failures-carry-their-cause.md)), its steps as `RecoveryAction`, and how each surface runs them in `CommandLineRecovery`, `MCPRecovery` and the app's `RecoveryText`; no OSMates command, flag or tool in the words ([ADR-0104](../adr/0104-shared-errors-and-recovery-actions.md)) |
 | What a Mac's edition allows | a gate that reads `Entitlement.features` from `EditionSource`, which osmatesd decides, and an `EditionFeature` case for a Pro or Team feature; the feature's code stays here under the MIT License, and the official app's private package holds only the account ([ADR-0164](../adr/0164-free-pro-and-team-editions.md), [ADR-0238](../adr/0238-free-for-every-use.md)) |
 | Speaking ACP with the person's own coding agent | `OSMatesACP`, over the `LocalAgents` port; the agent's process in Platform's `ChildLocalAgents`, its fake in `FakeACPAgent` ([ADR-0200](../adr/0200-the-persons-own-agent-over-acp.md)) |
 | Drafting a machine with Apple's on-device model | `OSMatesLanguageModel`, over the `MachineDrafter` port; the tools' answers in `MachineDraftFacts`, the check in Domain's `MachineDraft.fitted`, its fake in `FakeMachineDrafter` ([ADR-0201](../adr/0201-setup-assistant-on-apples-on-device-model.md)) |
@@ -102,8 +102,50 @@ with system controls and public APIs, in the design language of the newest macOS
 - One word per idea: Start a machine that is off, Resume a suspended or paused one, Open shows its window, Shut Down asks
   the guest, Force Stop cuts power, Restart. Off and Failed are states; the `osmates` command and MCP say `stopped`.
   "Machine", never "VM" or "guest" in the app's own words, but where guest names the system inside.
-- Every string the app or the worker shows is in a String Catalog: the app's, the worker's or `OSMatesInterface`'s.
-  Text osmatesd words, explanations and notices, shows as osmatesd gives it.
+- Every string the app or the worker shows is in a String Catalog
+  ([Strings and translations](#strings-and-translations)).
+- One kind of apostrophe and quotation mark, the curly one: “It’s ready.”
+
+### Strings and translations
+
+OSMates is written in English and translated into Vietnamese in String Catalogs: the app's, the worker's, the
+launcher's and `OSMatesInterface`'s, which holds most of the text. `InfoPlist.xcstrings` of the app and the worker
+translates the permission questions and file kinds of their Info.plist, and `AppShortcuts.xcstrings` the phrases for
+Siri.
+
+osmatesd sends the cause of a failure, a notice or a pause, and the app words it with `Explanation.shown` or
+`description(in: .app)` ([ADR-0275](../adr/0275-failures-carry-their-cause.md)). The sentence is beside its case in
+`OSMatesDomain`, as `words("…")` of the `Wording` the function takes, and its translation in `OSMatesInterface`'s
+catalog. Without a wording it is English in a fixed format, for logs, the audit trail, MCP, JSON and the command line.
+
+macOS picks the language, and OSMates has no setting for it. A package's text follows the languages of the app that
+shows it, so the app, the worker and the launcher each list theirs as `CFBundleLocalizations`. The worker and the
+launchers are apps of their own: a language chosen in System Settings for OSMates alone doesn't reach the machines'
+windows.
+
+- `String(localized:bundle:)` with the English text as its key. In a package, the bundle is `.module`.
+- One key, one meaning. A word with two meanings gets a key of its own with its English as `defaultValue`:
+  `String(localized: "machine.off", defaultValue: "Off", bundle: .module, comment: "A machine is shut down")`.
+- One key per whole sentence. Join whole sentences with a space, never a sentence from pieces, as other languages order
+  them differently. A cause may follow a colon as a clause of its own. Names, facts and short phrases may form a list,
+  through `ListFormatStyle` or with commas; the comment on such a phrase says where the list stands.
+- A count goes into the text as a number, `"\(count) snapshots"`, and its plural forms into the catalog. No branch on 1
+  in code, except in `OSMatesDomain`, whose English has no catalog: it has a sentence for one and one for more.
+- In `OSMatesDomain`, a number that is a name, such as a port or a process, goes in as `String(port)`, and the guest's
+  words as `words.guest(name)`.
+- A comment on a one-word key, on part of a sentence and on a key of placeholders alone: what it names and where it
+  shows. Write it in code or in the catalog; the sync keeps the catalog's while the code has none.
+- Dates, numbers, sizes and lists go through `Formats` or a `FormatStyle`, and in `OSMatesDomain` through its `Wording`.
+  A field that takes a number reads the person's own decimal separator.
+- A text in an Info.plist or a build setting is in `InfoPlist.xcstrings` too. Change both.
+- A feature's pull request carries English only. A missing translation shows English and never holds a pull request
+  back. One pull request brings the translations before a release, by [TRANSLATION.md](../../TRANSLATION.md).
+- `make build` brings each catalog in step with the strings the build extracted, `OSMatesDomain`'s into
+  `OSMatesInterface`'s, as only an Xcode IDE build does by itself. Commit what it writes; CI fails when its build
+  changes a catalog. A rebase takes main's catalog and builds again rather than merging one by hand, so only the
+  translation pull request may hold translations.
+- `make lint` fails on a key a catalog lacks and on a translation whose format specifiers are not its key's. Only the
+  English plural form for one may leave its number out, as in “One snapshot”.
 
 ### Keyboard and accessibility
 
@@ -124,9 +166,6 @@ with system controls and public APIs, in the design language of the newest macOS
 
 - Check a changed view in the real running window ([Interface checks](testing.md#interface-checks)), in light and dark,
   under Reduce Transparency and Increase Contrast. Its pull request carries before and after screenshots.
-- `make build` runs `scripts/build/sync-strings.sh`, which brings each String Catalog in step with the strings the build
-  extracted, as only an Xcode IDE build does by itself. Commit what it writes; a rebase takes main's catalog and builds
-  again rather than merging one by hand. `make lint` fails on a key a catalog lacks.
 - No test renders a view into images, and none holds a fixed sentence: tests cover the branches, plurals, formats and
   escaping of a view's words.
 

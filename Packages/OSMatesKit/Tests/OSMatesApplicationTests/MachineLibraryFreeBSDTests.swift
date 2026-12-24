@@ -61,7 +61,7 @@ import Testing
     @Test func refusesWhatOnlyTheAgentCarriesOut() async throws {
         let machine = try await create(name: "bsd")
         let spec = machine.spec(in: store.bundle(for: machine.id))
-        #expect(throws: NoGuestAgentError("Shared folders")) {
+        #expect(throws: NoGuestAgentError.shares) {
             try MachineSettingChange.share(SharedFolder(name: "src", folder: URL(filePath: "/tmp"))).validate(
                 for: spec)
         }

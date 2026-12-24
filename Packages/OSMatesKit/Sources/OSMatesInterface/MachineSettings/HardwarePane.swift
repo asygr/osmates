@@ -213,8 +213,8 @@ private struct FirmwareSection: View {
                     .disabled(firmware.job == nil)
                 } label: {
                     ProgressView {
-                        if let message = firmware.progress?.message {
-                            Text(verbatim: message.description)
+                        if let activity = firmware.progress?.activity {
+                            Text(verbatim: activity.text(in: .app).description)
                         } else {
                             Text("Updating the Firmware…", bundle: .module)
                         }
@@ -293,7 +293,7 @@ private struct FirmwareSection: View {
         switch question {
         case .update, nil: MachineSettingsWords.firmwareQuestion(of: model.name)
         case .withoutAgent: MachineSettingsWords.withoutAgentQuestion(of: model.name)
-        case .revert(let snapshot): MachineSettingsWords.revertQuestion(of: model.name, to: snapshot.name)
+        case .revert(let snapshot): MachineSettingsWords.revertQuestion(of: model.name, to: snapshot.name(in: .app))
         }
     }
 

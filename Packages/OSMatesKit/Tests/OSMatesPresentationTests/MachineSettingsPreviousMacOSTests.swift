@@ -41,11 +41,11 @@ import Testing
         await model.setAcceleratedGraphics(true)
         #expect(
             model.error(of: .acceleratedGraphics) as? ServiceError
-                == .settingOutOfRange(AcceleratedGraphicsError.needsMacOS.description))
+                == .settingOutOfRange(FailureReason(AcceleratedGraphicsError.needsMacOS)))
         await model.setSecureBoot(true)
         #expect(
             model.error(of: .secureBoot) as? ServiceError
-                == .settingOutOfRange(SecureBootError.needsMacOS.description))
+                == .settingOutOfRange(FailureReason(SecureBootError.needsMacOS)))
         #expect(!model.acceleratedGraphics && !model.secureBoot)
     }
 

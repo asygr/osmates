@@ -53,7 +53,7 @@ public struct RecordingsView: View {
             }
             .keyboardShortcut(.defaultAction)
         } message: { failure in
-            Text(verbatim: failure.recoverySuggestion ?? "")
+            Text(verbatim: failure.shownSuggestion)
         }
     }
 
@@ -122,7 +122,7 @@ struct RecordingsList: View {
             VStack(alignment: .leading, spacing: 20) {
                 if let problem = model.problem {
                     Notice(
-                        warning: "exclamationmark.triangle.fill", text: Explanation(problem).description
+                        warning: "exclamationmark.triangle.fill", text: Explanation(problem).shown.description
                     ) {
                         Button(String(localized: "Try Again", bundle: .module)) { Task { await model.load() } }
                     }
@@ -317,7 +317,7 @@ private struct RecordingsProblem: View {
     let retry: () async -> Void
 
     var body: some View {
-        let explanation = Explanation(problem)
+        let explanation = Explanation(problem).shown
         MessagePage(
             symbol: "exclamationmark.triangle", title: String(localized: "Recordings Can’t Be Read", bundle: .module),
             text: [explanation.problem.description, explanation.suggestion].compactMap(\.self).joined(separator: " ")

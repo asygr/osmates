@@ -105,7 +105,7 @@ extension VirtualMachineSupervisorTests {
 
         let lost = try #require(dev.joins.withLock { $0.last })
         #expect(lost.lease == nil)
-        #expect(lost.failure?.isEmpty == false)
+        #expect(lost.failure?.description.isEmpty == false)
 
         networks.failRemakes(with: nil)
         await supervisor.moveNetworks(to: Self.utun)

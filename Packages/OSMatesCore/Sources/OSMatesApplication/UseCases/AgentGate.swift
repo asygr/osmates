@@ -172,7 +172,7 @@ extension AgentGate: VirtualMachineService {
         do {
             try request.validate()
         } catch {
-            throw ServiceError.invalidInput(error.description)
+            throw ServiceError.invalidInput(FailureReason(error))
         }
         let policy = try await supervisor.egressPolicy(of: facts.id.description)
         switch policy.mode {
@@ -759,8 +759,9 @@ extension AgentGate: JobService {
     private static func refuseOptionName(of guestPath: String) throws {
         guard !GuestFile.lastComponent(of: guestPath).hasPrefix("-") else {
             throw ServiceError.invalidInput(
-                "\(guestPath) has a name that starts with -, which an agent cannot copy to this Mac; rename it in the "
-                    + "guest first.")
+                FailureReason(
+                    "\(guestPath) has a name that starts with -, which an agent cannot copy to this Mac; rename it in the "
+                        + "guest first."))
         }
     }
 

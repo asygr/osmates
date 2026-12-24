@@ -73,8 +73,8 @@ import Testing
         for (conditions, refusal) in refusals {
             var state = AppsOnlyState()
             #expect(state.start(conditions, at: Self.at(0)) == [.settled])
-            #expect(state.phase == .off && state.reason == refusal.description)
-            #expect(state.state(machine: "Windows").reason == refusal.description)
+            #expect(state.phase == .off && state.reason == refusal.reason)
+            #expect(state.state(machine: "Windows").reason == refusal.reason)
         }
         #expect(AppsOnlyState.refusal(Self.conditions(visible: MacRect(x: 0, y: 0, width: 1024, height: 720))) == nil)
     }
@@ -216,7 +216,7 @@ import Testing
         _ = state.start(Self.conditions(), at: Self.at(0))
         #expect(state.watchFailed(.notSignedIn, at: Self.at(10)) == [.stopWatching, .releaseDisplay, .settled])
         #expect(state.phase == .off)
-        #expect(state.reason == AppsOnlyState.Refusal.notSignedIn.description)
+        #expect(state.reason == .seamless(.notSignedIn))
     }
 
     // A launcher that started its machine finds the sign-in screen: the desktop shows whole there, and the app opens
@@ -238,11 +238,11 @@ import Testing
     @Test func aFailedWatchEndsItWithItsReason() {
         var (state, _) = Self.on([Self.window(1, z: 0)])
         #expect(
-            state.watchFailed(.failed("The agent went away."), at: Self.at(20)) == [
+            state.watchFailed(.failed(Explanation(problem: "The agent went away.")), at: Self.at(20)) == [
                 .endHost(.worker, reason: "The agent went away."), .frames(false), .stopWatching, .releaseDisplay,
                 .showMachineWindow, .settled,
             ])
-        #expect(state.state(machine: "Windows").reason == "The agent went away.")
+        #expect(state.state(machine: "Windows").reason?.description == "The agent went away.")
     }
 
     @Test func leavingClosesTheWindowsAndShowsTheMachineWindow() {

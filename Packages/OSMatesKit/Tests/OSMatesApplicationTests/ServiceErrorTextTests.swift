@@ -250,18 +250,18 @@ import Testing
 
     // Each explanation that ends its sentence after a reason, given one that ends a sentence of its own.
     static let sentenceReasons: [ServiceError] = [
-        .roaming(.storeUnavailable(store: "home", reason: ownSentence)),
-        .roaming(.storeRefused(store: "home", status: nil, code: "", reason: ownSentence)),
-        .roaming(.storeDamaged(store: "home", reason: ownSentence)),
+        .roaming(.storeUnavailable(store: "home", reason: .said(ownSentence))),
+        .roaming(.storeRefused(store: "home", status: nil, code: "", reason: .said(ownSentence))),
+        .roaming(.storeDamaged(store: "home", reason: .said(ownSentence))),
         .imageTransfer(.unreachable(registry: "ghcr.io", reason: ownSentence)),
         .imageTransfer(.notAMachineImage(reference: "ghcr.io/a/b", reason: ownSentence)),
         .imageTransfer(.badSignature(reference: "ghcr.io/a/b", reason: ownSentence)),
         .invalidEgressRule(rule: "x", reason: ownSentence),
-        .diskLayoutNotGrowable("win", reason: ownSentence),
-        .installationEnded(ownSentence),
-        .cannotSuspend("win", reason: ownSentence),
-        .remoteUnavailable(ownSentence),
-        .notPausedByPerson("win", ownSentence),
+        .diskLayoutNotGrowable("win", reason: FailureReason(ownSentence)),
+        .installationEnded(FailureReason(ownSentence)),
+        .cannotSuspend("win", reason: FailureReason(ownSentence)),
+        .remoteUnavailable(FailureReason(ownSentence)),
+        .notPausedByPerson("win", .tpmStateUnsaved(path: "/m/tpm", reason: ownSentence)),
         .discUnavailable(disc: "a.iso", reason: .unreadable(ownSentence)),
     ]
 

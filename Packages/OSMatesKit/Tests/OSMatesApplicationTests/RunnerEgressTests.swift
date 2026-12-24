@@ -189,7 +189,7 @@ import Testing
 
         #expect(engine.machines.isEmpty)
         #expect(coordinator.reportedStates == [.stopped])
-        #expect(coordinator.workerReports.last?.restoreFailure?.contains("network path") == true)
+        #expect(coordinator.workerReports.last?.restoreFailure?.description.contains("network path") == true)
         #expect(filter.stopCount == 1, "a run that made no machine stops its filter too")
     }
 

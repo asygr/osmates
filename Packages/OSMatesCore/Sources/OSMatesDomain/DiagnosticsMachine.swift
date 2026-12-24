@@ -136,7 +136,7 @@ public struct DiagnosticsMachine: Encodable, Hashable, Sendable {
         origin = configuration?.origin.map { $0.machine.description }
         creator = configuration?.creator
         state = info.status.state.rawValue
-        detail = info.status.detail
+        detail = info.status.detail?.description
         agent = info.agent.map { status in
             Agent(
                 version: status.identity?.version, build: status.identity?.build.short,

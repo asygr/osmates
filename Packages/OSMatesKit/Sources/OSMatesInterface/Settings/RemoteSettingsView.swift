@@ -164,7 +164,7 @@ public struct RemoteSettingsView: View {
             }
             .keyboardShortcut(.defaultAction)
         } message: { failure in
-            Text(verbatim: failure.recoverySuggestion ?? "")
+            Text(verbatim: failure.shownSuggestion)
         }
         .modifier(DeviceFailureAlert(devices: devices))
         .task { await model.follow() }

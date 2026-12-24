@@ -151,7 +151,7 @@ extension IntegrationTests {
                 try await environment.eventually(timeout: .seconds(120)) { state() == .paused },
                 "\(console().suffix(2000))")
             let free = volume.freeSpace
-            let detail = try environment.status(of: spec)?.detail ?? ""
+            let detail = try environment.status(of: spec)?.detail?.description ?? ""
             #expect(detail.contains("data.img is nearly full"), "\(detail)")
             #expect(free >= 2 * Self.gibibyte, "\(free) bytes free at the pause")
             let bursts = console().components(separatedBy: "\(load) ").count

@@ -141,7 +141,7 @@ import Testing
             try await supervisor.restart(named: "file")
         } throws: { error in
             guard case ServiceError.invalidInput(let words) = error else { return false }
-            return words.contains("spec file")
+            return words.description.contains("spec file")
         }
     }
 
@@ -178,7 +178,7 @@ import Testing
             _ = try await restart.value
         } throws: { error in
             guard case ServiceError.invalidInput(let words) = error else { return false }
-            return words.contains("gave way")
+            return words.description.contains("gave way")
         }
         #expect(launcher.launched == [machine.id], "no second start")
     }

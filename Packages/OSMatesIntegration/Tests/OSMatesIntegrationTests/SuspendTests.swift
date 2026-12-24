@@ -159,8 +159,8 @@ extension IntegrationTests {
             #expect(
                 try await environment.eventually(timeout: .seconds(60)) {
                     let status = try environment.status(of: machine.spec)
-                    return status?.state == .suspended && status?.detail?.contains("savedState") == true
-                        && status?.detail?.contains("discards the memory") == true
+                    return status?.state == .suspended && status?.detail?.description.contains("savedState") == true
+                        && status?.detail?.description.contains("discards the memory") == true
                 }, "a cold start over the suspension is refused, and the machine stays suspended")
 
             machine.spec.savedState = .suspension
@@ -276,7 +276,7 @@ extension IntegrationTests {
                     try await environment.eventually(timeout: .seconds(60)) {
                         try environment.info(of: name).status.state == .stopped
                     }, "the worker's quit shuts the machine down")
-                let detail = try environment.info(of: name).status.detail
+                let detail = try environment.info(of: name).status.detail?.description
                 #expect(detail?.contains("power cut") != true, "the guest shut down: \(detail ?? "")")
             }
             try environment.run(environment.cli, "vm", "start", name, "--wait", "agent")
@@ -373,8 +373,8 @@ extension IntegrationTests.HypervisorEngine {
         #expect(
             try await environment.eventually(timeout: .seconds(60)) {
                 let status = try environment.status(of: spec)
-                return status?.state == .suspended && status?.detail?.contains("savedState") == true
-                    && status?.detail?.contains("discards the memory") == true
+                return status?.state == .suspended && status?.detail?.description.contains("savedState") == true
+                    && status?.detail?.description.contains("discards the memory") == true
             }, "a start without savedState is refused, and the machine stays suspended")
         #expect(FileManager.default.fileExists(atPath: place.appending(path: "suspension.json").path))
         #expect(try await environment.eventually(timeout: .seconds(60)) { environment.workers(of: spec.id).isEmpty })

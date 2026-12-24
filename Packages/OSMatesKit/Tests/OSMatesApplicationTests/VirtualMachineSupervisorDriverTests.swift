@@ -46,7 +46,7 @@ import Testing
             try await start(name, options)
             return nil
         } catch ServiceError.invalidInput(let reason) {
-            return reason
+            return reason.description
         } catch {
             return "\(error)"
         }
@@ -157,7 +157,8 @@ import Testing
             try await start("win", StartOptions(installsDrivers: true))
             Issue.record("win started")
         } catch ServiceError.snapshotFailed(let reason) {
-            #expect(reason.hasPrefix("win did not start: OSMates saves win before it installs"), "\(reason)")
+            #expect(
+                reason.description.hasPrefix("win did not start: OSMates saves win before it installs"), "\(reason)")
         }
         #expect(world.launcher.launched.isEmpty)
         #expect(try await snapshots(of: machine, .beforeDrivers).isEmpty)

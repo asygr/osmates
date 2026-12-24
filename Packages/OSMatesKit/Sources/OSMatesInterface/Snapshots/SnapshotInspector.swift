@@ -17,7 +17,7 @@ struct SnapshotInspector: View {
                     }
                 }
                 Section {
-                    row(Text("Name", bundle: .module), details.record.name)
+                    row(Text("Name", bundle: .module), details.record.shownName)
                     row(Text("Created", bundle: .module), Formats.precise(details.record.createdAt))
                     row(Text("Contents", bundle: .module), SnapshotWords.contents(details.record))
                     row(Text("Origin", bundle: .module), SnapshotWords.originDetail(details.record.origin))
@@ -93,7 +93,7 @@ struct SnapshotScreen: View {
                     .resizable()
                     .aspectRatio(contentMode: .fit)
                     .accessibilityElement()
-                    .accessibilityLabel(Text("Screen of “\(details.record.name)”", bundle: .module))
+                    .accessibilityLabel(Text("Screen of “\(details.record.shownName)”", bundle: .module))
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity)

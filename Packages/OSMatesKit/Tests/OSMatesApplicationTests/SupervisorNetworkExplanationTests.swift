@@ -59,7 +59,7 @@ import Testing
         #expect(failure.code == "networkUnavailable")
         #expect(failure.problem.description.contains(Self.change))
         #expect(failure.actions == [.start(machine: "dev", withoutNetwork: true, queue: false)])
-        #expect(status.detail == failure.description)
+        #expect(status.detail?.description == failure.description)
         let ended = try await jobs.job(job.id, waiting: .seconds(10))
         #expect(ended.state == .failed && ended.failure?.explanation == failure)
     }

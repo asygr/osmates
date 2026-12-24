@@ -106,7 +106,7 @@ public enum VisionError: Error, CustomStringConvertible {
         case .unreadableImage: "The screenshot cannot be read."
         case .recognitionFailed(let reason): "Text recognition failed: \(reason)"
         case .timedOut(let deadline):
-            "Text recognition did not finish within \(deadline.formatted(.units(width: .wide))); try again."
+            "Text recognition did not finish within \(deadline.formatted(.units(width: .wide).locale(Wording.english.locale))); try again."
         }
     }
 }

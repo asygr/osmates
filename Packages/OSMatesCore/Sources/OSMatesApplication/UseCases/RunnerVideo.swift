@@ -37,7 +37,7 @@ extension VirtualMachineRunner {
         do {
             recording = try await machine.recordVideo(into: file, limits: limits)
         } catch {
-            throw ServiceError.videoRefused(String(describing: error))
+            throw ServiceError.videoRefused(FailureReason(error))
         }
         // The stop's report ended the machine's videos while this one started.
         guard !state.isFinal else {

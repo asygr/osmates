@@ -69,7 +69,7 @@ public struct MachineCreatorView: View {
         .onChange(of: creator.openedFile) { _, state in
             if state != nil { describes = false }
             if case .refused(let explanation) = state {
-                AccessibilityNotification.Announcement(explanation.description).post()
+                AccessibilityNotification.Announcement(explanation.shown.description).post()
             }
         }
         .modifier(CreatorFailure(creator: creator))
@@ -225,7 +225,7 @@ private struct CreatorFailure: ViewModifier {
             }
             .keyboardShortcut(.defaultAction)
         } message: {
-            Text(verbatim: creator.failure.map { Explanation($0).description } ?? "")
+            Text(verbatim: creator.failure.map { Explanation($0).shown.description } ?? "")
         }
     }
 }

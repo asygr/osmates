@@ -24,9 +24,21 @@ public enum StartAtLogin {
     // As the update's bring back waits for each start (ADR-0093 point 10).
     public static let startWait = Duration.seconds(180)
 
-    public static let temporaryRefusal = "A temporary machine is deleted when it stops, so it can't start at login."
-    public static let ownedRefusal =
-        "This machine stops when the program that made it exits, so it can't start at login."
+    // Why a machine can't start at login.
+    public enum Refusal: Hashable, Sendable, Worded {
+        case temporary
+        case owned
+
+        public func description(in words: Wording) -> String {
+            switch self {
+            case .temporary: words("A temporary machine is deleted when it stops, so it can't start at login.")
+            case .owned: words("This machine stops when the program that made it exits, so it can't start at login.")
+            }
+        }
+    }
+
+    public static let temporaryRefusal = Refusal.temporary.description
+    public static let ownedRefusal = Refusal.owned.description
 
     // The library's machines with the setting, in name order as the bring back takes them; a temporary machine and one
     // with an owner process never start at login.
@@ -43,11 +55,6 @@ public enum StartAtLogin {
     }
 
     public static func memoryRefusal(name: String, running: UInt64, host: UInt64) -> Explanation {
-        Explanation(
-            problem: "Starting \(name) at login would leave the Mac less than "
-                + "\(DiskGrowth.spoken(HostCapacity.memoryKeptForTheMac)) of memory: running machines take "
-                + "\(DiskGrowth.spoken(running)) of its \(DiskGrowth.spoken(host)).",
-            suggestion: "Start it once another machine is shut down or suspended, or give it less memory.",
-            actions: [.start(machine: name, withoutNetwork: false, queue: false)], kind: .temporary)
+        Explanation(.leftOutForMemory(machine: name, running: running, host: host))
     }
 }

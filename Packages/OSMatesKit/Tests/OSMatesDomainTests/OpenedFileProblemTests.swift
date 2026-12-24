@@ -7,7 +7,7 @@ import Testing
 // form's file row or under a creation's interruption (ADR-0122).
 @Suite struct OpenedFileProblemTests {
     static let all: [OpenedFileProblem] = [
-        .notInstallationFile, .notWindowsMedia, .notBootableISO(DiskImageProblem.x86Only.description), .wrongKind(.iso),
+        .notInstallationFile, .notWindowsMedia, .notBootableISO(.x86Only), .wrongKind(.iso),
         .wrongKind(.ipsw), .wrongKind(.diskImage),
     ]
 
@@ -39,7 +39,7 @@ import Testing
 
     // An ISO the firmware would not start a Linux machine from says why with the reading's words (ADR-0204).
     @Test func anISOWithoutAnArm64LoaderGivesTheReadingsReason() {
-        let explanation = OpenedFileProblem.notBootableISO(DiskImageProblem.x86Only.description)
+        let explanation = OpenedFileProblem.notBootableISO(.x86Only)
             .explanation(file: "ubuntu-amd64.iso")
         #expect(
             explanation.problem.description

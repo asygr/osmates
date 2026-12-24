@@ -91,7 +91,7 @@ import Testing
         #expect(second.startWait?.place == 2)
         #expect(again.startWait?.place == 1, "a start of a waiting machine returns its wait")
         #expect(launches(of: mac3) == 0 && launches(of: mac4) == 0)
-        #expect(try await status("mac4").detail?.hasSuffix("second in line") == true)
+        #expect(try await status("mac4").detail?.description.hasSuffix("second in line") == true)
     }
 
     // The head runs its whole start again, its first start's snapshot among it (ADR-0094).

@@ -72,7 +72,7 @@ import Testing
         await run.value
         try await supervisor.report(.stopped, detail: nil, for: id)
         try await eventually(timeout: .seconds(3)) { await store.configurations[id]?.workspace?.outstanding != nil }
-        #expect(await store.configurations[id]?.workspace?.outstanding == "it was turned off by a forced stop")
+        #expect(await store.configurations[id]?.workspace?.outstanding == .workspace(.turnedOff))
     }
 
     @Test func anotherMachineShutsDownInItsWorker() async throws {

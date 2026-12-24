@@ -191,16 +191,19 @@ public enum SnapshotSchedule: String, Codable, Hashable, Sendable, CaseIterable 
     }
 }
 
-public enum SnapshotPolicyError: Error, Equatable, Sendable {
+public enum SnapshotPolicyError: Error, Codable, Hashable, Sendable {
     case keepOutOfRange(Int)
 }
 
-extension SnapshotPolicyError: CustomStringConvertible {
-    public var description: String {
+extension SnapshotPolicyError: Worded {
+    public func description(in words: Wording) -> String {
         switch self {
         case .keepOutOfRange(let keep):
-            "\(keep) is not a number of snapshots to keep: keep \(SnapshotPolicy.keepRange.lowerBound) to "
-                + "\(SnapshotPolicy.keepRange.upperBound) of each kind."
+            words(
+                """
+                \(keep) is not a number of snapshots to keep: keep \(SnapshotPolicy.keepRange.lowerBound) to \
+                \(SnapshotPolicy.keepRange.upperBound) of each kind.
+                """)
         }
     }
 }

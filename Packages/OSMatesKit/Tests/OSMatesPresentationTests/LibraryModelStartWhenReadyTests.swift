@@ -97,7 +97,7 @@ extension LibraryModelTests {
         let dev = try #require(item(model, "dev"))
         _ = try await supervisor.checkIn(dev.id, worker: 8, control: control)
         try await supervisor.report(
-            .failed, detail: Self.hung.description, startFailure: .network(Self.hung), for: dev.id)
+            .failed, detail: .hostNetwork(Self.hung), startFailure: .network(Self.hung), for: dev.id)
         launcher.exit(8)
 
         try await observing { item(model, "dev")?.failure?.code == "networkUnavailable" }

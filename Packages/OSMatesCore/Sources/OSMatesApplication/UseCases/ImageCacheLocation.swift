@@ -283,7 +283,7 @@ public final class ImageCacheLocation: Sendable {
         do {
             bookmark = try volumes.bookmark(of: url)
         } catch {
-            throw ServiceError.storageFailed("A bookmark of \(shown) can't be made: \(error)")
+            throw ServiceError.storageFailed(.machine(.bookmarkNotMade(shown, FailureReason(error))))
         }
         return ImageCacheFolder(
             path: shown, bookmark: bookmark, volumeID: volume.id, volumeName: volume.name,

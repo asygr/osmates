@@ -51,14 +51,14 @@ public enum MachineNameWords {
         }
     }
 
-    public static func refusalMessage(_ refusal: MachineNameRefusal) -> String {
+    public static func refusalMessage(_ refusal: MachineNameRefusal, in words: Wording = .app) -> String {
         switch refusal.problem.reason {
         case .nameTaken:
             String(localized: "Another machine has this name. Choose a different name.", bundle: .module)
         case .nameTakenByCreation:
             String(localized: "A machine being created has this name. Choose a different name.", bundle: .module)
         default:
-            Self.problem(refusal.problem.reason) ?? refusal.problem.description
+            Self.problem(refusal.problem.reason) ?? refusal.problem.description(in: words)
         }
     }
 

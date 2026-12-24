@@ -118,7 +118,7 @@ public struct RoamingSettingsView: View {
                 Button(action.title()) { perform(action) }
             }
         } message: { failure in
-            Text(verbatim: failure.recoverySuggestion ?? "")
+            Text(verbatim: failure.shownSuggestion)
         }
         .alert(
             Text("Some machines keep their recovery key", bundle: .module),

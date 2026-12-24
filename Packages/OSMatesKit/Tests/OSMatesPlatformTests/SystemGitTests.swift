@@ -174,7 +174,8 @@ import Testing
             _ = try await SystemGit().workTree(at: top.path(percentEncoded: false))
         } throws: { error in
             guard case ServiceError.workspaceRefused(let reason) = error else { return false }
-            return reason.hasPrefix("git rev-parse --is-inside-work-tree exited with status 128: fatal: bad config")
+            return reason.description.hasPrefix(
+                "git rev-parse --is-inside-work-tree exited with status 128: fatal: bad config")
         }
     }
 

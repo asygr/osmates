@@ -25,10 +25,7 @@ public enum DiskGrowth {
 
     // Binary units for every size the domain's texts give, disks and memory alike.
     public static func spoken(_ bytes: UInt64) -> String {
-        let gibibytes = Double(bytes) / Double(1 << 30)
-        guard gibibytes >= 1 else { return "\(bytes >> 20) MiB" }
-        let tenths = (gibibytes * 10).rounded() / 10
-        return tenths == tenths.rounded() ? "\(Int(tenths)) GiB" : String(format: "%.1f GiB", tenths)
+        Wording.english.binarySize(bytes)
     }
 }
 
@@ -37,15 +34,18 @@ public enum DiskGrowthError: Error, Codable, Hashable, Sendable {
     case notWholeMiB
     case tooLarge(maximum: UInt64)
 
-    public func description(of machine: String) -> String {
+    public func description(of machine: String, in words: Wording = .english) -> String {
         switch self {
         case .smaller(let current):
-            "A disk only grows: \(machine)'s is \(DiskGrowth.spoken(current)). Revert to a snapshot from before to get "
-                + "a smaller one."
+            words(
+                """
+                A disk only grows: \(machine)'s is \(words.binarySize(current)). Revert to a snapshot from before \
+                to get a smaller one.
+                """)
         case .notWholeMiB:
-            "A disk grows in whole MiB."
+            words("A disk grows in whole MiB.")
         case .tooLarge(let maximum):
-            "A disk grows to \(DiskGrowth.spoken(maximum)) at most."
+            words("A disk grows to \(words.binarySize(maximum)) at most.")
         }
     }
 }
@@ -89,12 +89,12 @@ public struct DiskGrowthResult: Codable, Hashable, Sendable {
 public struct PartitionGrowth: Codable, Hashable, Sendable {
     public var diskSize: UInt64
     // The guest's words, or the check's, from the last try.
-    public var problem: String?
+    @StatedReason public var problem: FailureReason?
     // False once the guest cannot grow it, or a tool failed three times: asking for the size again starts over.
     public var retries: Bool
     public var failures: Int
 
-    public init(diskSize: UInt64, problem: String? = nil, retries: Bool = true, failures: Int = 0) {
+    public init(diskSize: UInt64, problem: FailureReason? = nil, retries: Bool = true, failures: Int = 0) {
         self.diskSize = diskSize
         self.problem = problem
         self.retries = retries
@@ -127,23 +127,20 @@ public struct PartitionGrowth: Codable, Hashable, Sendable {
     // On absolute values, so that it holds whoever grew the volume and in however many calls.
     public static func judge(_ report: GuestDiskGrowth, expected: UInt64) -> PartitionGrowthOutcome {
         switch report.result {
-        case .notYet: return .waiting(report.reason ?? "the guest is not ready")
-        case .cannotGrow: return .failed(report.reason ?? "the guest cannot grow its system volume")
-        case .toolFailed: return .toolFailed(report.reason ?? "a tool in the guest failed")
+        case .notYet: return .waiting(report.reason.map { FailureReason($0) } ?? .partitionGrowth(.notReady))
+        case .cannotGrow: return .failed(report.reason.map { FailureReason($0) } ?? .partitionGrowth(.cannotGrow))
+        case .toolFailed: return .toolFailed(report.reason.map { FailureReason($0) } ?? .partitionGrowth(.toolFailed))
         case .grown, .alreadyFills: break
         }
         if report.diskSize != expected {
-            return .waiting(
-                "the guest sees a disk of \(DiskGrowth.spoken(report.diskSize)), not \(DiskGrowth.spoken(expected))")
+            return .waiting(.partitionGrowth(.guestSees(diskSize: report.diskSize, expected: expected)))
         }
         if report.spaceAfter > DiskGrowth.spaceLeftLimit {
-            return .waiting(
-                "\(DiskGrowth.spoken(report.spaceAfter)) after the guest's system partition is in no partition")
+            return .waiting(.partitionGrowth(.spaceAfterPartition(report.spaceAfter)))
         }
         if report.volumeSize < report.partitionSize - report.partitionSize / 10 {
             return .waiting(
-                "the guest's system volume is \(DiskGrowth.spoken(report.volumeSize)) of its "
-                    + "\(DiskGrowth.spoken(report.partitionSize)) partition")
+                .partitionGrowth(.volume(size: report.volumeSize, partitionSize: report.partitionSize)))
         }
         return .grown(volume: report.volume, size: report.volumeSize, free: report.volumeFree)
     }
@@ -152,10 +149,10 @@ public struct PartitionGrowth: Codable, Hashable, Sendable {
 public enum PartitionGrowthOutcome: Hashable, Sendable {
     case grown(volume: String, size: UInt64, free: UInt64)
     // The guest is not ready, or its answer does not fill the disk yet; the next start asks again.
-    case waiting(String)
-    case toolFailed(String)
+    case waiting(FailureReason)
+    case toolFailed(FailureReason)
     // The guest cannot grow it: its layout, file system or tools.
-    case failed(String)
+    case failed(FailureReason)
 
     // What the worker records; osmatesd says whether a later start tries again, which it alone knows.
     public func event(retrying: Bool) -> VirtualMachineEvent.Kind {
@@ -228,4 +225,34 @@ public struct GuestDiskGrowth: Codable, Hashable, Sendable {
 
     public static let maximumReason = 512
     public static let maximumVolume = 64
+}
+
+// Why the guest's system volume did not grow, where the guest gave no words of its own.
+public indirect enum PartitionGrowthFailure: Codable, Hashable, Sendable, Worded {
+    case notReady
+    case cannotGrow
+    case toolFailed
+    case noAnswer(FailureReason)
+    case guestSees(diskSize: UInt64, expected: UInt64)
+    case spaceAfterPartition(UInt64)
+    case volume(size: UInt64, partitionSize: UInt64)
+
+    public func description(in words: Wording) -> String {
+        switch self {
+        case .notReady: words("the guest is not ready")
+        case .cannotGrow: words("the guest cannot grow its system volume")
+        case .toolFailed: words("a tool in the guest failed")
+        case .noAnswer(let reason): words("the guest agent did not answer: \(words.reason(reason))")
+        case .guestSees(let size, let expected):
+            words("the guest sees a disk of \(words.binarySize(size)), not \(words.binarySize(expected))")
+        case .spaceAfterPartition(let size):
+            words("\(words.binarySize(size)) after the guest's system partition is in no partition")
+        case .volume(let size, let partitionSize):
+            words(
+                """
+                the guest's system volume is \(words.binarySize(size)) of its \(words.binarySize(partitionSize)) \
+                partition
+                """)
+        }
+    }
 }

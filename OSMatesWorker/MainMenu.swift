@@ -204,7 +204,8 @@ enum MainMenu {
         let menu = NSMenu(title: MachineText.networkAccess)
         for mode in EgressMode.allCases {
             let item = NSMenuItem(
-                title: MachineText.mode(mode), action: #selector(MachineWindowController.chooseNetworkAccess(_:)),
+                title: MachineSettingsWords.title(of: mode),
+                action: #selector(MachineWindowController.chooseNetworkAccess(_:)),
                 keyEquivalent: "")
             item.representedObject = mode.rawValue
             menu.addItem(item)

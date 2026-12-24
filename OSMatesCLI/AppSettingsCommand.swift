@@ -101,7 +101,7 @@ struct ImageCacheCommand: AsyncParsableCommand {
         var lines = ["Image cache: \(status.summary)"]
         if let left = status.leftInDefault {
             lines.append(
-                "\(left.formatted(.byteCount(style: .file))) is still in ~/Library/Caches/OSMates/Images. Move the "
+                "\(left.formatted(.byteCount(style: .file).locale(Wording.english.locale))) is still in ~/Library/Caches/OSMates/Images. Move the "
                     + "cache to \(status.folder) again to take it along.")
         }
         if let job = status.movingJob {

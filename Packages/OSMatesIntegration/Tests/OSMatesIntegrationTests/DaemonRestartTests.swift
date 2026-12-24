@@ -110,7 +110,7 @@ extension IntegrationTests {
             let address = try #require(renewed, "\(machine.spec.name) did not renew its address")
             #expect(await environment.httpReply(from: address) == "osmates-test-guest \(address)")
             #expect(
-                try environment.status(of: machine.spec)?.detail
+                try environment.status(of: machine.spec)?.detail?.description
                     == "Joined a new shared network after osmatesd restarted.")
         }
 
@@ -161,7 +161,7 @@ extension IntegrationTests {
                     "\(machine.spec.name) did not renew its address")
                 #expect(await environment.httpReply(from: address) == "osmates-test-guest \(address)")
                 #expect(
-                    try environment.status(of: machine.spec)?.detail
+                    try environment.status(of: machine.spec)?.detail?.description
                         == "Joined a new shared network after osmatesd restarted.")
                 addresses.append(address)
             }

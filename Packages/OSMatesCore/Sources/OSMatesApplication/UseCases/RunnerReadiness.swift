@@ -322,7 +322,7 @@ extension VirtualMachineRunner {
             guard !Task.isCancelled, agent.isConnected else { return nil }
             // The reason is OSMates' own; the agent's answer goes to the worker's log (ADR-0102).
             log("The guest agent could not check the network: \(error)")
-            return .unchecked(reason: "the guest agent could not check it; the worker log has its answer")
+            return .unchecked(reason: .guestNetwork(.notChecked))
         }
         guard !Task.isCancelled else { return nil }
         return GuestReadinessCheck.network(

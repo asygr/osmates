@@ -58,7 +58,8 @@ public struct RemoteMachineView<Display: View>: View {
         case .held:
             if let explanation = model.heldExplanation {
                 MessagePage(
-                    symbol: "pause.circle", title: explanation.problem.description, text: explanation.suggestion,
+                    symbol: "pause.circle", title: explanation.shown.problem.description,
+                    text: explanation.shown.suggestion,
                     isOverScreen: true
                 ) {
                     if model.heldOffersSignIn {
@@ -87,8 +88,8 @@ public struct RemoteMachineView<Display: View>: View {
             .accessibilityIdentifier("remoteMachine.ended")
         case .refused(let explanation):
             MessagePage(
-                symbol: "exclamationmark.triangle", title: explanation.problem.description,
-                text: explanation.suggestion
+                symbol: "exclamationmark.triangle", title: explanation.shown.problem.description,
+                text: explanation.shown.suggestion
             ) {
                 if model.isMachineOff {
                     openAgainButton
@@ -277,7 +278,7 @@ public enum RemoteMachineWords {
                 bundle: .module)
         case .noSessionSnapshot:
             String(localized: "“\(machine)” has no snapshot of an agent’s session to return to.", bundle: .module)
-        case .refused(_, let text): text
+        case .refused(_, let explanation): explanation.shown.description
         }
     }
 

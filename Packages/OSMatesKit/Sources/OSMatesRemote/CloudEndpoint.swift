@@ -172,7 +172,8 @@ public final class CloudEndpoint: RemoteEndpoint, Sendable {
     static func message(_ error: any Error) -> String {
         guard let error = error as? ServiceError else { return "This Mac didn't answer." }
         switch error {
-        case .remoteUnavailable(let reason), .deviceNotAllowed(let reason): return reason
+        case .deviceNotAllowed(let reason): return reason
+        case .remoteUnavailable(let reason): return reason.description
         default: return error.description
         }
     }

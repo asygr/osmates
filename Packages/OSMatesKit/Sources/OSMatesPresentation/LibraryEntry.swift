@@ -9,10 +9,10 @@ public struct LibraryEntry: Identifiable, Hashable, Sendable {
         // A start that waits for a machine that runs to stop (ADR-0104, ADR-0164).
         case waitingToStart(StartWait)
         // Why the machine waits, such as a full host volume (ADR-0046).
-        case paused(String?)
-        case failed(String?)
+        case paused(FailureReason?)
+        case failed(FailureReason?)
         // Off with its memory saved, which Start resumes; with why a resume did not take it, if one did not (ADR-0064).
-        case suspended(Suspension?, String?)
+        case suspended(Suspension?, FailureReason?)
         case creating(CreationStep, job: JobID?)
         case interrupted(CreationInterruption)
         // Its volume is not attached (ADR-0159).
@@ -34,21 +34,21 @@ public struct LibraryEntry: Identifiable, Hashable, Sendable {
         }
     }
 
-    // A job that writes one of its disks into a file, or moves the machine to another volume, and how far it is, in
-    // osmatesd's words (ADR-0147 point 8, ADR-0159).
+    // A job that writes one of its disks into a file, or moves the machine to another volume, and how far it is
+    // (ADR-0147 point 8, ADR-0159).
     public struct Export: Hashable, Sendable {
         public var job: JobID
         public var fraction: Double
-        public var message: String
+        public var activity: JobActivity?
 
-        public init(job: JobID, fraction: Double = 0, message: String = "") {
+        public init(job: JobID, fraction: Double = 0, activity: JobActivity? = nil) {
             self.job = job
             self.fraction = fraction
-            self.message = message
+            self.activity = activity
         }
     }
 
-    // A roaming machine's job and how far it is, in osmatesd's words (ADR-0260 point 23). Its kind stays nil for a job
+    // A roaming machine's job and how far it is (ADR-0260 point 23). Its kind stays nil for a job
     // started elsewhere until the job is read.
     public struct RoamJob: Hashable, Sendable {
         public enum Kind: Hashable, Sendable {
@@ -58,13 +58,13 @@ public struct LibraryEntry: Identifiable, Hashable, Sendable {
         public var job: JobID
         public var kind: Kind?
         public var fraction: Double?
-        public var message: String
+        public var activity: JobActivity?
 
-        public init(job: JobID, kind: Kind? = nil, fraction: Double? = nil, message: String = "") {
+        public init(job: JobID, kind: Kind? = nil, fraction: Double? = nil, activity: JobActivity? = nil) {
             self.job = job
             self.kind = kind
             self.fraction = fraction
-            self.message = message
+            self.activity = activity
         }
     }
 
@@ -83,7 +83,7 @@ public struct LibraryEntry: Identifiable, Hashable, Sendable {
     public var configuration: MachineDetails?
     public var creation: MachineCreation?
     // Why a creation's installing machine is paused, while it is (ADR-0046).
-    public var installationPause: String?
+    public var installationPause: FailureReason?
     // False for a machine started from a spec file.
     public var isInLibrary: Bool
     // While its disk is compacted, a machine neither starts nor goes.
@@ -333,7 +333,7 @@ public struct LibraryEntry: Identifiable, Hashable, Sendable {
             worker: status.state.isFinal ? nil : status.workerProcessIdentifier, configuration: configuration,
             creation: nil, isInLibrary: configuration != nil,
             compaction: machine.compaction.map { LibraryEntry.Compaction(job: $0) },
-            move: machine.move.map { LibraryEntry.Export(job: $0, message: "") },
+            move: machine.move.map { LibraryEntry.Export(job: $0) },
             roam: machine.roam.map { LibraryEntry.RoamJob(job: $0) }, volume: machine.volume,
             volumeID: machine.volumeID,
             bundle: machine.bundle.map { URL(filePath: $0, directoryHint: .isDirectory) }, ssh: machine.ssh,

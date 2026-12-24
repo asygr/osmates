@@ -38,10 +38,15 @@ public struct ImageCacheStatus: Codable, Hashable, Sendable {
     }
 
     // One line for the person, with the absence first.
-    public var summary: String {
-        let size = size.formatted(.byteCount(style: .file))
-        guard let absence else { return "\(folder), on \(volume), holds \(size)." }
-        return "\(absence.sentence(folder: folder, volume: volume)) Downloads go to \(downloadsTo) until it's back."
+    public var summary: String { summary(in: .english) }
+
+    public func summary(in words: Wording) -> String {
+        let size = words.fileSize(size)
+        guard let absence else { return words("\(folder), on \(volume), holds \(size).") }
+        return words(
+            """
+            \(absence.sentence(folder: folder, volume: volume, in: words)) Downloads go to \(downloadsTo) until it's back.
+            """)
     }
 }
 
@@ -51,10 +56,10 @@ public enum ImageCacheAbsence: String, Codable, Hashable, Sendable, CaseIterable
     // Its volume is attached, and neither the folder nor the folder that held it is there.
     case missing
 
-    public func sentence(folder: String, volume: String) -> String {
+    public func sentence(folder: String, volume: String, in words: Wording = .english) -> String {
         switch self {
-        case .notAttached: "\(volume) isn't attached."
-        case .missing: "\(folder) is gone from \(volume)."
+        case .notAttached: words("\(volume) isn't attached.")
+        case .missing: words("\(folder) is gone from \(volume).")
         }
     }
 }
@@ -95,7 +100,7 @@ public struct ImageCacheMoveResult: Codable, Hashable, Sendable {
 }
 
 // Why the image cache can't go to a folder now, or can't move now (ADR-0068).
-public enum ImageCacheProblem: Error, Codable, Hashable, Sendable, CustomStringConvertible {
+public enum ImageCacheProblem: Error, Codable, Hashable, Sendable, Worded {
     case notAFolder(folder: String)
     case volume(VolumeRefusal, volume: String, format: String?)
     // Files of the person's are in it, which a move could mix with or take along.
@@ -109,61 +114,71 @@ public enum ImageCacheProblem: Error, Codable, Hashable, Sendable, CustomStringC
     case creating(machine: String)
     case moving
 
-    public var explanation: Explanation {
+    public var explanation: Explanation { explanation(in: .english) }
+
+    public func explanation(in words: Wording) -> Explanation {
         switch self {
         case .notAFolder(let folder):
-            Explanation(
+            words.explanation(
                 problem: "\(folder) is not a folder on this Mac.", suggestion: "Choose a folder, or where to make one.",
                 kind: .wrongInput)
         case .volume(let refusal, let volume, let format):
-            Explanation(
-                problem: Self.reason(refusal, volume: volume, format: format),
+            words.explanation(
+                stating: HostText(host: Self.reason(refusal, volume: volume, format: format, in: words)),
                 suggestion: refusal == .notAttached
                     ? "Attach it, then try again." : "Choose a folder on an APFS volume attached to this Mac.",
                 kind: refusal == .notAttached ? .temporary : .wrongInput)
         case .holdsOtherFiles(let folder):
-            Explanation(
+            words.explanation(
                 problem: "\(folder) holds other files.", suggestion: "Choose an empty folder, or make a new one.",
                 kind: .wrongInput)
         case .inICloud(let folder):
-            Explanation(
+            words.explanation(
                 problem: "\(folder) is in iCloud Drive, which would upload every image.",
                 suggestion: "Choose a folder outside iCloud Drive.", kind: .wrongInput)
         case .osmatesFolder(let folder):
-            Explanation(
+            words.explanation(
                 problem: "\(folder) is in or holds OSMates' own folders.", suggestion: "Choose a folder outside them.",
                 kind: .wrongInput)
         case .shared(let folder, let machine):
-            Explanation(
-                problem: "\(folder) is in or holds a folder \(machine) shares, whose guest could then change the "
-                    + "images new machines start from.",
+            words.explanation(
+                problem: """
+                    \(folder) is in or holds a folder \(machine) shares, whose guest could then change the images \
+                    new machines start from.
+                    """,
                 suggestion: "Choose a folder no machine shares.", kind: .wrongInput)
         case .downloading:
-            Explanation(
+            words.explanation(
                 problem: "The image cache is downloading or unpacking an image.",
                 suggestion: "Try again once it's done.", kind: .temporary)
         case .creating(let machine):
-            Explanation(
+            words.explanation(
                 problem: "\(machine) is being created from the image cache.",
                 suggestion: "Try again once its creation ends.", kind: .temporary)
         case .moving:
-            Explanation(
+            words.explanation(
                 problem: "The image cache is moving to another folder.", suggestion: "Try again once it has moved.",
                 kind: .temporary)
         }
     }
 
-    public var description: String {
-        explanation.description
+    public func description(in words: Wording) -> String {
+        explanation(in: words).description
     }
 
-    private static func reason(_ refusal: VolumeRefusal, volume: String, format: String?) -> String {
+    private static func reason(
+        _ refusal: VolumeRefusal, volume: String, format: String?, in words: Wording
+    ) -> String {
         switch refusal {
         case .notAPFS:
-            "\(volume) is \(MachineVolume.spoken(format: format)), and the image cache needs an APFS volume, which "
-                + "keeps its disk images sparse and lets new machines clone them."
-        case .notLocal: "\(volume) is a network volume, and the image cache needs a volume attached to this Mac."
-        case .readOnly, .notAttached: refusal.reason(volume: volume, format: format)
+            words(
+                """
+                \(volume) is \(MachineVolume.spoken(format: format, in: words)), and the image cache needs an APFS \
+                volume, which keeps its disk images sparse and lets new machines clone them.
+                """)
+        case .notLocal:
+            words("\(volume) is a network volume, and the image cache needs a volume attached to this Mac.")
+        case .readOnly, .notAttached: refusal.reason(volume: volume, format: format, in: words)
         }
     }
 }

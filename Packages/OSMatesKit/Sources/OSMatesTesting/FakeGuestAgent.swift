@@ -2077,7 +2077,7 @@ public final class FakeGuestAgent: GuestAgent, GuestAgentUpdater {
         try state.withLock { state in
             if state.refusedClockSettings > 0 {
                 state.refusedClockSettings -= 1
-                throw ServiceError.guestAgentUnavailable(state.clockRefusal)
+                throw ServiceError.guestAgentUnavailable(FailureReason(state.clockRefusal))
             }
             let requests = state.answered.filter { $0 != "session/state" && $0 != "clock/set" }.count
             state.clockSettings.append(ClockSetting(date: date, build: state.identity.build, requestsBefore: requests))

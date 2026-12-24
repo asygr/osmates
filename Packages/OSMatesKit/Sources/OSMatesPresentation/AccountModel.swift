@@ -11,7 +11,7 @@ public final class AccountModel {
         case reading
         case read(Entitlement)
         // The first read failed; a later failure keeps what was read.
-        case failed(String)
+        case failed(Explanation)
     }
 
     // A step the pane took that failed, which it words as a RecoverableFailure (ADR-0104).
@@ -212,7 +212,7 @@ public final class AccountModel {
             updater?.cover(entitlement)
         } catch {
             if entitlement == nil {
-                reading = .failed((error as? any LocalizedError)?.errorDescription ?? String(describing: error))
+                reading = .failed(Explanation(error))
             }
         }
     }

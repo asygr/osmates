@@ -288,18 +288,26 @@ public enum DeviceMatch: Hashable, Sendable {
     case passkey(Passkey)
 }
 
-public enum RemoteDeviceProblem: Error, Hashable, Sendable, CustomStringConvertible {
+public enum RemoteDeviceProblem: Error, Hashable, Sendable, Worded {
     case noSuchMac(String)
     case ambiguous(String)
     case badAddress(String)
 
-    public var description: String {
+    public func description(in words: Wording) -> String {
         switch self {
-        case .noSuchMac(let name): "No Mac or passkey \(GuestText.quoted(name)) is paired with this one."
+        case .noSuchMac(let name): words("No Mac or passkey \(GuestText.quoted(name)) is paired with this one.")
         case .ambiguous(let name):
-            "Two paired devices are named \(GuestText.quoted(name)); name one by the id the list of devices shows."
+            words(
+                """
+                Two paired devices are named \(GuestText.quoted(name)); name one by the id the list of devices \
+                shows.
+                """)
         case .badAddress(let address):
-            "\(GuestText.quoted(address)) is not a Mac's name or address, with a port from 1 to 65535 if it has one."
+            words(
+                """
+                \(GuestText.quoted(address)) is not a Mac's name or address, with a port from 1 to 65535 if it has \
+                one.
+                """)
         }
     }
 }
@@ -470,7 +478,7 @@ public enum RemoteNetworkState: Codable, Hashable, Sendable {
     // Listening, but macOS keeps OSMates off the local network, so Bonjour doesn't announce this Mac (TN3179).
     case localNetworkDenied
     // The port is held, or macOS refused it, and why.
-    case failed(String)
+    case failed(FailureReason)
     // This Mac's device key doesn't serve without the person.
     case keyRefused(DeviceKeyProblem)
 
@@ -492,12 +500,14 @@ public enum DeviceKeyProblem: String, Codable, Hashable, Sendable, CaseIterable 
     public var needsNewKey: Bool { self != .needsPermission }
 
     // What each surface says before how it offers to go on.
-    public var reason: String {
+    public var reason: String { reason(in: .english) }
+
+    public func reason(in words: Wording) -> String {
         switch self {
-        case .needsPermission: "this Mac's device key needs your permission after an update"
-        case .denied: "the keychain didn't give this Mac's device key to OSMates"
-        case .missing: "this Mac's device key is gone from the login keychain"
-        case .unreadable: "the login keychain doesn't read this Mac's device key"
+        case .needsPermission: words("this Mac's device key needs your permission after an update")
+        case .denied: words("the keychain didn't give this Mac's device key to OSMates")
+        case .missing: words("this Mac's device key is gone from the login keychain")
+        case .unreadable: words("the login keychain doesn't read this Mac's device key")
         }
     }
 }

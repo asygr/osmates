@@ -16,7 +16,7 @@ public enum MachinePlaces {
 }
 
 // A macOS start that waits in osmatesd's line for one of the macOS machines that hold a place to stop (ADR-0104).
-public struct StartWait: Codable, Hashable, Sendable, CustomStringConvertible, HostTextConvertible {
+public struct StartWait: Codable, Hashable, Sendable, Worded, HostTextConvertible {
     public var running: [String]
     // 1 for the first in line.
     public var place: Int
@@ -28,39 +28,34 @@ public struct StartWait: Codable, Hashable, Sendable, CustomStringConvertible, H
         self.since = since
     }
 
-    public var description: String {
-        "Waiting for \(names) to stop: Apple Virtualization runs at most two macOS machines at once\(line)"
+    public var text: HostText { HostText(host: description) }
+
+    public func description(in words: Wording) -> String {
+        let wait =
+            running.isEmpty
+            ? words("Waiting for a macOS machine to stop: Apple Virtualization runs at most two macOS machines at once")
+            : words(
+                """
+                Waiting for \(words.alternatives(running)) to stop: Apple Virtualization runs at most two macOS \
+                machines at once
+                """)
+        return inLine(wait, in: words)
     }
 
-    public var text: HostText {
-        HostText(host: description)
-    }
-
-    // "waiting for mac1 or mac2 to stop, second in line", as a list shows it.
+    // "waiting for mac1 or mac2 to stop, second in line", as the command line's and an agent's lists show it.
     public var summary: String {
-        "waiting for \(names) to stop\(line)"
+        let names = running.isEmpty ? "a macOS machine" : Wording.english.alternatives(running)
+        return inLine("waiting for \(names) to stop", in: .english)
     }
 
-    private var names: String {
-        running.isEmpty ? "a macOS machine" : Self.either(running)
-    }
-
-    private var line: String {
-        place > 1 ? ", \(Self.ordinal(place)) in line" : ""
-    }
-
-    static func either(_ names: [String]) -> String {
-        guard let last = names.last, names.count > 1 else { return names.first ?? "" }
-        return names.dropLast().joined(separator: ", ") + " or " + last
-    }
-
-    private static func ordinal(_ place: Int) -> String {
+    private func inLine(_ wait: String, in words: Wording) -> String {
         switch place {
-        case 2: "second"
-        case 3: "third"
-        case 4: "fourth"
-        case 5: "fifth"
-        default: "number \(place)"
+        case ...1: wait
+        case 2: words("\(wait), second in line")
+        case 3: words("\(wait), third in line")
+        case 4: words("\(wait), fourth in line")
+        case 5: words("\(wait), fifth in line")
+        default: words("\(wait), number \(place) in line")
         }
     }
 }

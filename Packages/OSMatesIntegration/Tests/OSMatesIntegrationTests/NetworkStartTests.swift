@@ -149,7 +149,7 @@ extension IntegrationTests {
                 try environment.status(of: machine.spec)
             }
             print(
-                "On an external interface the Mac lacks, \(machine.spec.name) was \(status?.state.rawValue ?? "unknown") after \(took): \(status?.detail ?? "")"
+                "On an external interface the Mac lacks, \(machine.spec.name) was \(status?.state.rawValue ?? "unknown") after \(took): \(status?.detail?.description ?? "")"
             )
             #expect(status?.state != .starting, "\(took)")
             // A vmnet that takes nw0 proves nothing of the failure's words (ADR-0104).
@@ -160,7 +160,7 @@ extension IntegrationTests {
             #expect(failure.code == "networkUnavailable", "\(failure)")
             #expect(failure.problem.description.contains("making the machine's network"), "\(failure)")
             #expect(failure.suggestion?.isEmpty == false && failure.actions.isEmpty, "a spec file's machine")
-            #expect(status?.detail?.hasPrefix("The network could not start") == true)
+            #expect(status?.detail?.description.hasPrefix("The network could not start") == true)
             if Self.seededSystem {
                 #expect(failure.problem.description.contains("macOS changed from 27.0 (26A428) to"), "\(failure)")
             } else {
@@ -321,7 +321,7 @@ extension IntegrationTests {
             }
             start.waitUntilExit()
             print(
-                "With InternetSharing killed at the start, \(name) was \(status?.state.rawValue ?? "unknown") after \(took): \(status?.detail ?? "")"
+                "With InternetSharing killed at the start, \(name) was \(status?.state.rawValue ?? "unknown") after \(took): \(status?.detail?.description ?? "")"
             )
             #expect(
                 status?.state == .running || status?.failure?.code == "networkUnavailable",
@@ -555,14 +555,16 @@ extension IntegrationTests {
                 from: requested, workers: { environment.workers(of: spec.id).count },
                 status: { try environment.status(of: spec) })
             print(
-                "Under a hung sharing service, \(spec.name) ended \(status?.state.rawValue ?? "unknown") after \(took): \(status?.detail ?? "")"
+                "Under a hung sharing service, \(spec.name) ended \(status?.state.rawValue ?? "unknown") after \(took): \(status?.detail?.description ?? "")"
             )
             #expect(
                 status?.state == .failed && status?.failure?.code == "networkUnavailable",
                 "\(String(describing: status))")
             #expect(took <= Self.startBound, "\(took)")
             #expect(workers.allSatisfy { $0 <= 1 }, "\(workers)")
-            #expect(status?.detail?.hasPrefix("The network could not start") == true, "\(status?.detail ?? "")")
+            #expect(
+                status?.detail?.description.hasPrefix("The network could not start") == true,
+                "\(status?.detail?.description ?? "")")
             // A sharing service that does not answer, not a refusal or a disconnect.
             let unanswered = [
                 "did not answer within", "did not finish starting within", "has not answered an earlier request",
@@ -580,7 +582,9 @@ extension IntegrationTests {
             let (status, took, _) = try await Self.waitWhileStarting(from: requested) {
                 try environment.virtualMachines().first { $0.name == name }
             }
-            print("\(name) was \(status?.state.rawValue ?? "unknown") after \(took): \(status?.detail ?? "")")
+            print(
+                "\(name) was \(status?.state.rawValue ?? "unknown") after \(took): \(status?.detail?.description ?? "")"
+            )
             #expect(took <= Self.startBound, "\(took)")
             switch status?.state {
             case .running?:
@@ -643,7 +647,7 @@ extension IntegrationTests {
             start: () throws -> Void, status: () throws -> VirtualMachineStatus?
         ) async throws -> [Substring] {
             func described() -> String {
-                (try? status()).map { "\($0.state.rawValue): \($0.detail ?? "no detail")" } ?? "not listed"
+                (try? status()).map { "\($0.state.rawValue): \($0.detail?.description ?? "no detail")" } ?? "not listed"
             }
             let since = Date.now
             do {

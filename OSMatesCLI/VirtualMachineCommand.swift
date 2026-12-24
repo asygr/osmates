@@ -376,7 +376,7 @@ struct VirtualMachineCommand: AsyncParsableCommand {
                 return
             }
             print(
-                "Suspended \(status.name): \(suspension.bytes.formatted(.byteCount(style: .file))) saved, its disks "
+                "Suspended \(status.name): \(suspension.bytes.formatted(.byteCount(style: .file).locale(Wording.english.locale))) saved, its disks "
                     + (suspension.flushed ? "flushed first." : "not flushed, as no guest agent answered."))
         }
     }

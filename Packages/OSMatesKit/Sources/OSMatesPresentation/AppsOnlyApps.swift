@@ -86,7 +86,7 @@ public enum AppsOnlyApps {
         guard let size = size(of: image) else { return pasted }
         guard ClipboardLimits.imageFits(width: size.width, height: size.height) else {
             let tooLarge = ClipboardError.imageTooLarge(width: size.width, height: size.height)
-            pasted.leftOut.append(ClipboardLeftOut(.image, tooLarge.description))
+            pasted.leftOut.append(ClipboardLeftOut(.image, tooLarge))
             return pasted
         }
         pasted.content.image = png(from: image).flatMap { try? ClipboardImage(png: $0) }

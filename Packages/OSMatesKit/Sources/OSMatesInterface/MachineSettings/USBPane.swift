@@ -14,7 +14,7 @@ struct USBPane: View {
                 if listing.availability != .ready {
                     Section {
                         Label {
-                            Text(verbatim: listing.availability.sentence)
+                            Text(verbatim: listing.availability.sentence(in: .app))
                         } icon: {
                             Image(systemName: "exclamationmark.triangle.fill")
                                 .symbolRenderingMode(.multicolor)
@@ -77,7 +77,7 @@ struct USBPane: View {
                         Image(systemName: "exclamationmark.triangle")
                     }
                 } description: {
-                    Text(verbatim: Explanation(problem).description)
+                    Text(verbatim: Explanation(problem).shown.description)
                 } actions: {
                     Button {
                         Task { await model.load() }
@@ -113,7 +113,7 @@ struct USBPane: View {
                 Text("Cancel", bundle: .module)
             }
         } message: { entry in
-            Text(verbatim: entry.warnings.map(\.sentence).joined(separator: " "))
+            Text(verbatim: entry.warnings.map { $0.sentence(in: .app) }.joined(separator: " "))
         }
     }
 }
@@ -157,7 +157,7 @@ private struct USBDeviceRow: View {
                 }
             } else if !entry.attached, !entry.warnings.isEmpty {
                 Label {
-                    Text(verbatim: entry.warnings.map(\.sentence).joined(separator: " "))
+                    Text(verbatim: entry.warnings.map { $0.sentence(in: .app) }.joined(separator: " "))
                 } icon: {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .symbolRenderingMode(.multicolor)
@@ -205,8 +205,8 @@ enum USBWords {
         return facts.joined(separator: ", ")
     }
 
-    static func refusal(_ refusal: USBRefusal) -> String {
-        let reason = refusal.reason
+    static func refusal(_ refusal: USBRefusal, in words: Wording = .app) -> String {
+        let reason = refusal.reason(in: words)
         return reason.prefix(1).uppercased() + reason.dropFirst() + "."
     }
 }

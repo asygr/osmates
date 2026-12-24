@@ -408,7 +408,8 @@ import Testing
         #expect(WindowsFirstLogon.failedStep(in: Data("viofs\r\nagent\r\n".utf8)) == .viofs)
         #expect(WindowsFirstLogon.failedStep(in: Data("ECHO is on.\r\n  display \r\n".utf8)) == .display)
         #expect(WindowsFirstLogon.failedStep(in: Data("viofs.inf\r\nrm -rf\r\n".utf8)) == nil)
-        #expect(WindowsFirstLogonStep.allCases.allSatisfy { !$0.task.isEmpty })
+        let failures = WindowsFirstLogonStep.allCases.map { CreationFailure.firstLogon($0).description }
+        #expect(Set(failures).count == failures.count && failures.allSatisfy { $0.hasSuffix("did not finish.") })
     }
 
     // Byte for byte as the fixtures, so the answer disc and the suite's base stay as they are (ADR-0114).

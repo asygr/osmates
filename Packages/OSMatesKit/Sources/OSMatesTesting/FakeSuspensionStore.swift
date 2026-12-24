@@ -52,7 +52,7 @@ public final class FakeSuspensionStore: SuspensionStore {
 
     public func suspension(at place: SuspensionFiles) throws -> Suspension? {
         try state.withLock { state in
-            if let reason = state.unreadable[place.url] { throw ServiceError.storageFailed(reason) }
+            if let reason = state.unreadable[place.url] { throw ServiceError.storageFailed(FailureReason(reason)) }
             return state.suspensions[place.url]
         }
     }

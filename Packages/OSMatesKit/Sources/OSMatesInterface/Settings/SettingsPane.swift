@@ -5,17 +5,17 @@ public enum SettingsPane: String, SettingsIndexPane {
 
     case general, account, agents, commandLine, remote, roaming, storage, updates, privacy
 
-    public var title: String {
+    public var title: LocalizedStringResource {
         switch self {
-        case .general: String(localized: "General", bundle: .module)
-        case .account: String(localized: "Account", bundle: .module)
-        case .agents: String(localized: "Agents", bundle: .module)
-        case .commandLine: String(localized: "Command Line", bundle: .module)
-        case .remote: String(localized: "Remote", bundle: .module)
-        case .roaming: String(localized: "Roaming", bundle: .module)
-        case .storage: String(localized: "Storage", bundle: .module)
-        case .updates: String(localized: "Updates", bundle: .module)
-        case .privacy: String(localized: "Privacy", bundle: .module)
+        case .general: LocalizedStringResource("General", bundle: Self.bundle)
+        case .account: LocalizedStringResource("Account", bundle: Self.bundle)
+        case .agents: LocalizedStringResource("Agents", bundle: Self.bundle)
+        case .commandLine: LocalizedStringResource("Command Line", bundle: Self.bundle)
+        case .remote: LocalizedStringResource("Remote", bundle: Self.bundle)
+        case .roaming: LocalizedStringResource("Roaming", bundle: Self.bundle)
+        case .storage: LocalizedStringResource("Storage", bundle: Self.bundle)
+        case .updates: LocalizedStringResource("Updates", bundle: Self.bundle)
+        case .privacy: LocalizedStringResource("Privacy", bundle: Self.bundle)
         }
     }
 
@@ -35,5 +35,9 @@ public enum SettingsPane: String, SettingsIndexPane {
 
     public init(stored value: String?) {
         self = value.flatMap(Self.init(rawValue:)) ?? .general
+    }
+
+    private static var bundle: LocalizedStringResource.BundleDescription {
+        .atURL(Bundle.module.bundleURL)
     }
 }

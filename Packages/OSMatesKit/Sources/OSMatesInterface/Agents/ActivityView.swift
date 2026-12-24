@@ -106,7 +106,7 @@ public struct ActivityView: View {
     @ViewBuilder private var note: some View {
         if let problem = model.problem {
             Label {
-                Text(verbatim: Explanation(problem).description)
+                Text(verbatim: Explanation(problem).shown.description)
             } icon: {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .symbolRenderingMode(.multicolor)
@@ -138,7 +138,7 @@ private struct ActivityProblem: View {
     let retry: () async -> Void
 
     var body: some View {
-        let explanation = Explanation(problem)
+        let explanation = Explanation(problem).shown
         MessagePage(
             symbol: "exclamationmark.triangle", title: String(localized: "Activity Can’t Be Read", bundle: .module),
             text: [explanation.problem.description, explanation.suggestion].compactMap(\.self).joined(separator: " ")

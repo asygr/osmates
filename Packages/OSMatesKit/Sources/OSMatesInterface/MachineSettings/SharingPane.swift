@@ -193,7 +193,7 @@ private struct ShareRowView: View {
             }
             if let problem = row.problem {
                 Label {
-                    Text(verbatim: problem)
+                    Text(verbatim: problem.description(in: .app))
                 } icon: {
                     Image(systemName: "xmark.octagon.fill")
                         .symbolRenderingMode(.multicolor)
@@ -201,7 +201,7 @@ private struct ShareRowView: View {
                 }
             } else if let unmounted = row.unmounted {
                 Label {
-                    Text(verbatim: MachineSettingsWords.unmounted(unmounted))
+                    Text(verbatim: MachineSettingsWords.unmounted(unmounted.description(in: .app)))
                 } icon: {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .symbolRenderingMode(.multicolor)

@@ -45,7 +45,7 @@ struct PowerPane: View {
                 .accessibilityIdentifier("settings.startAtLogin")
                 .settingsItem(.startAtLogin)
                 if let refusal = model.startAtLoginRefusal {
-                    Text(verbatim: refusal)
+                    Text(verbatim: refusal.description(in: .app))
                         .accessibilityIdentifier("settings.startAtLoginRefusal")
                 }
                 SettingProblem(model.error(of: .startsAtLogin))
@@ -93,7 +93,7 @@ struct PowerPane: View {
                 .disabled(!model.canWatch || requirement(.watchdog, isOn: model.watchdog) != nil)
                 .accessibilityIdentifier("settings.watchdog")
                 .settingsItem(.watchdog)
-                if let refusal = model.watchdogRefusal {
+                if let refusal = model.watchdogRefusal(in: .app) {
                     Text(verbatim: refusal)
                         .accessibilityIdentifier("settings.watchdogRefusal")
                 }

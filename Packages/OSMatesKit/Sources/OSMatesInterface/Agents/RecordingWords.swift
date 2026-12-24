@@ -129,7 +129,7 @@ public enum RecordingWords {
     }
 
     static func problem(_ error: any Error) -> String {
-        Explanation(error).description
+        Explanation(error).shown.description
     }
 
     static func screenLabel(_ step: RecordingModel.Step, width: Int, height: Int) -> String {

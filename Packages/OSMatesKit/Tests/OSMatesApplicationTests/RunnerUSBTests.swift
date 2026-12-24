@@ -271,8 +271,9 @@ extension VirtualMachineRunnerTests {
         await run.run.value
 
         #expect(run.machine.stops == 1)
-        let detail = VirtualMachineRunner.usbStayed(
-            "USB 10/100/1000 LAN", refusal: .networkClass(.vendorSpecific, sandbox: false), error: failure)
+        let detail = MachineEnd.usbStayed(
+            device: "USB 10/100/1000 LAN", .networkClass(.vendorSpecific, sandbox: false), .usbAttach(failure)
+        ).description
         #expect(run.coordinator.reports.last == .init(state: .failed, detail: detail))
         #expect(detail.contains("the device did not answer") && detail.contains("vendor-specific"))
         #expect(!run.coordinator.events.contains(.usbDetached(device: "USB 10/100/1000 LAN", reason: .policy)))

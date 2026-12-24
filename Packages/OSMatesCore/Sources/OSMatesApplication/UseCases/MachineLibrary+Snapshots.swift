@@ -35,9 +35,9 @@ extension MachineLibrary {
         do {
             return try await snapshots(of: machine).takenByGuest.find(name)
         } catch SnapshotError.ambiguousName(let name, let ids) {
-            throw ServiceError.invalidInput(GuestHostWords.ambiguous(name, ids: ids))
+            throw ServiceError.invalidInput(FailureReason(GuestHostWords.ambiguous(name, ids: ids)))
         } catch SnapshotError.noSuchSnapshot(let name) {
-            throw ServiceError.invalidInput(GuestHostWords.noGuestSnapshot(name, of: machine.name))
+            throw ServiceError.invalidInput(FailureReason(GuestHostWords.noGuestSnapshot(name, of: machine.name)))
         }
     }
 
@@ -46,10 +46,10 @@ extension MachineLibrary {
         do {
             try SnapshotRecord.validate(name: name)
         } catch {
-            throw ServiceError.invalidSpecification(String(describing: error))
+            throw ServiceError.invalidSpecification(FailureReason(error))
         }
         if try await snapshots(of: machine).takenByGuest.contains(where: { $0.name == name }) {
-            throw ServiceError.invalidInput(GuestHostWords.nameInUse(name, of: machine.name))
+            throw ServiceError.invalidInput(FailureReason(GuestHostWords.nameInUse(name, of: machine.name)))
         }
     }
 
@@ -81,7 +81,7 @@ extension MachineLibrary {
         do {
             try SnapshotRecord.validate(name: name)
         } catch {
-            throw ServiceError.invalidSpecification(String(describing: error))
+            throw ServiceError.invalidSpecification(FailureReason(error))
         }
         if try await snapshots(of: machine).contains(where: { $0.name == name && $0.id != id }) {
             throw ServiceError.snapshotNameInUse(name)
@@ -100,7 +100,7 @@ extension MachineLibrary {
         do {
             try record.validate()
         } catch {
-            throw ServiceError.invalidSpecification(String(describing: error))
+            throw ServiceError.invalidSpecification(FailureReason(error))
         }
         return record
     }

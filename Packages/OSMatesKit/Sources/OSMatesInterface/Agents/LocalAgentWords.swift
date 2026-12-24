@@ -51,10 +51,15 @@ public enum LocalAgentWords {
         switch status {
         case .pending: String(localized: "Waiting", bundle: .module)
         case .inProgress: String(localized: "Working", bundle: .module)
-        case .completed: String(localized: "Done", bundle: .module)
+        case .completed: done
         case .failed: String(localized: "Didn’t Work", bundle: .module)
         case .cancelled: String(localized: "Cancelled", bundle: .module)
         }
+    }
+
+    private static var done: String {
+        String(
+            localized: "agent.step.done", defaultValue: "Done", bundle: .module, comment: "An agent finished this step")
     }
 
     public static func statusSymbol(_ status: LocalAgentToolCall.Status) -> String {
@@ -71,7 +76,7 @@ public enum LocalAgentWords {
         switch status {
         case .pending: String(localized: "To Do", bundle: .module)
         case .inProgress: String(localized: "In Progress", bundle: .module)
-        case .completed: String(localized: "Done", bundle: .module)
+        case .completed: done
         }
     }
 

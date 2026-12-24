@@ -167,18 +167,20 @@ extension MachineCapability {
         }
     }
 
-    public var spoken: String {
+    public var spoken: String { spoken(in: .english) }
+
+    public func spoken(in words: Wording) -> String {
         switch self {
-        case .battery: "the Mac's battery"
-        case .fiveMouseButtons: "back and forward mouse buttons"
-        case .sound: "sound"
-        case .memorySnapshots: "snapshots with memory and suspend"
-        case .rosetta: "Rosetta"
-        case .secureBoot: "Secure Boot"
-        case .acceleratedGraphics: "3D acceleration"
-        case .camera: "a camera"
-        case .securityKey: "a security key"
-        case .nestedVirtualization: "nested virtualization"
+        case .battery: words("the Mac's battery")
+        case .fiveMouseButtons: words("back and forward mouse buttons")
+        case .sound: words("sound")
+        case .memorySnapshots: words("snapshots with memory and suspend")
+        case .rosetta: words("Rosetta")
+        case .secureBoot: words("Secure Boot")
+        case .acceleratedGraphics: words("3D acceleration")
+        case .camera: words("a camera")
+        case .securityKey: words("a security key")
+        case .nestedVirtualization: words("nested virtualization")
         }
     }
 }

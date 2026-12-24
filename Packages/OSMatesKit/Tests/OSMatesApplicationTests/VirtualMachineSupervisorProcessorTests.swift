@@ -78,9 +78,7 @@ extension VirtualMachineSupervisorTests {
 
         await #expect(
             throws: ServiceError.invalidSpecification(
-                "A machine from a spec file changes only its clipboard, shares, shortcuts, forwards, its network "
-                    + "access, its mute, microphone and camera on the OSMates engine, and whether it keeps the Mac "
-                    + "awake.")
+                .machine(.fromSpecFileOnlyLive))
         ) {
             _ = try await supervisor.change(.processorName("Lab CPU"), of: "engine")
         }
@@ -92,11 +90,11 @@ extension VirtualMachineSupervisorTests {
         let supervisor = makeSupervisor()
         let machine = try await createMachine(in: supervisor)
 
-        await #expect(throws: ServiceError.settingOutOfRange(ProcessorModelError.notOnThisEngine.description)) {
+        await #expect(throws: ServiceError.settingOutOfRange(FailureReason(ProcessorModelError.notOnThisEngine))) {
             _ = try await supervisor.change(.processorName("Lab CPU"), of: "dev")
         }
         #expect(
-            ServiceError.settingOutOfRange(ProcessorModelError.notOnThisEngine.description).description
+            ServiceError.settingOutOfRange(FailureReason(ProcessorModelError.notOnThisEngine)).description
                 == ProcessorModelError.notOnThisEngine.description)
         #expect(try await library.machine(named: "dev") == machine)
     }
@@ -106,7 +104,8 @@ extension VirtualMachineSupervisorTests {
         _ = try await windowsMachine(supervisor)
 
         for name in ["", " Lab CPU", String(repeating: "x", count: 65)] {
-            await #expect(throws: ServiceError.settingOutOfRange(ProcessorModelError.invalidName(name).description)) {
+            await #expect(throws: ServiceError.settingOutOfRange(FailureReason(ProcessorModelError.invalidName(name))))
+            {
                 _ = try await supervisor.change(.processorName(name), of: "win")
             }
         }
@@ -120,7 +119,7 @@ extension VirtualMachineSupervisorTests {
         machine.processor = nil
         try await store.update(machine)
         let launched = launcher.launched.count
-        let refusal = ServiceError.invalidSpecification(VirtualMachineSpecError.noProcessor.description)
+        let refusal = ServiceError.invalidSpecification(FailureReason(VirtualMachineSpecError.noProcessor))
 
         #expect(try await supervisor.virtualMachines().contains { $0.name == "win" })
         await #expect(throws: refusal) { _ = try await supervisor.startMachine(named: "win") }

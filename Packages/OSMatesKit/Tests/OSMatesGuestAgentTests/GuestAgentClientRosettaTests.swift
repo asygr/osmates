@@ -31,7 +31,8 @@ extension GuestAgentClientTests {
             _ = try await client.registerRosetta(again: false)
         } throws: { error in
             guard case .guestFeatureUnavailable(let reason) = error as? ServiceError else { return false }
-            return reason.hasPrefix("the guest turned off") && reason.utf8.count <= GuestText.maximumLength
+            return reason.description.hasPrefix("the guest turned off")
+                && reason.description.utf8.count <= GuestText.maximumLength
         }
         #expect(client.isConnected)
     }

@@ -126,7 +126,7 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
         case .appLaunchers(let on):
             guard !on || AppLaunchers.takes(spec) else { throw AppLaunchersError.notOnThisMachine }
         case .share:
-            guard spec.guestSystem?.hasGuestAgent != false else { throw NoGuestAgentError("Shared folders") }
+            guard spec.guestSystem?.hasGuestAgent != false else { throw NoGuestAgentError.shares }
             try SharedFolder.validate(applied(to: spec.shares ?? []))
         case .unshare(let name), .shareReadOnly(let name, _):
             guard (spec.shares ?? []).contains(where: { $0.name.lowercased() == name.lowercased() }) else {
@@ -153,14 +153,14 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
         case .snapshotPolicy(let edit):
             try edit.validate()
         case .forward:
-            guard spec.guestSystem?.hasGuestAgent != false else { throw NoGuestAgentError("Port forwards") }
+            guard spec.guestSystem?.hasGuestAgent != false else { throw NoGuestAgentError.forwards }
             try PortForward.validate(applied(to: spec.forwards ?? []))
         case .unforward(let key):
             guard (spec.forwards ?? []).contains(where: { $0.key == key }) else {
                 throw PortForwardError.noSuchForward(key, machine: spec.name)
             }
         case .watchdog(true):
-            guard spec.guestSystem?.hasGuestAgent != false else { throw NoGuestAgentError("The watchdog's restarts") }
+            guard spec.guestSystem?.hasGuestAgent != false else { throw NoGuestAgentError.watchdog }
         case .recording, .keepsMacAwake, .startsAtLogin, .watchdog:
             break
         case .mute, .microphone:
@@ -587,10 +587,10 @@ public enum AppLaunchers {
     }
 }
 
-public enum AppLaunchersError: Error, Hashable, Sendable, CustomStringConvertible {
+public enum AppLaunchersError: Error, Codable, Hashable, Sendable, Worded {
     case notOnThisMachine
 
-    public var description: String {
-        "Only Windows machines on the OSMates engine show their apps in Mac windows of their own."
+    public func description(in words: Wording) -> String {
+        words("Only Windows machines on the OSMates engine show their apps in Mac windows of their own.")
     }
 }

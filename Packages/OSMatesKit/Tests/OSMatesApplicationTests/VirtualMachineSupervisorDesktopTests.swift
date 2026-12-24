@@ -18,17 +18,16 @@ extension VirtualMachineSupervisorTests {
     }
 
     static func desktopFailure(_ words: String) -> ServiceError {
-        .installationFailed("The desktop's set-up said \(guest: words); the console log has what it printed.")
+        .installationFailed(.creation(.desktopSaid(words)))
     }
 
     static let desktopStoppedEarly = ServiceError.installationFailed(
-        "The desktop's set-up stopped before it finished; the console log has what it printed.")
+        .creation(.desktopStopped(hasLog: true)))
 
-    static func turnedOff(after grace: String) -> VirtualMachineEvent.Kind {
+    static func turnedOff(after grace: Duration) -> VirtualMachineEvent.Kind {
         .state(
             .running,
-            detail: "The guest did not turn itself off within \(grace) of saying it was installed, so osmatesd turns "
-                + "it off.")
+            detail: .ended(.guestStayedOn(after: grace)))
     }
 
     // systemd's lines as a guest powers off, `count` of them: Fedora Workstation printed 20 KB after `installed`.
@@ -183,7 +182,7 @@ extension VirtualMachineSupervisorTests {
         #expect(await store.configurations[id] == machine)
         #expect(await store.staged.isEmpty)
         let events = try await events(of: id, in: supervisor)
-        #expect(events.filter { $0 == Self.turnedOff(after: "1 second") }.count == 1)
+        #expect(events.filter { $0 == Self.turnedOff(after: .seconds(1)) }.count == 1)
         #expect(events.last == .created)
     }
 
@@ -194,12 +193,12 @@ extension VirtualMachineSupervisorTests {
         store.setConsole(Self.desktopConsole("progress 100"), of: id)
         try await eventually { try await desktopStep(in: supervisor) == .installingDesktop(fraction: 1) }
 
-        await #expect(throws: ServiceError.installationFailed("The desktop was not installed in time.")) {
+        await #expect(throws: ServiceError.installationFailed(.creation(.notInTime(.desktop)))) {
             try await creation.value
         }
         #expect(await store.configurations[id] == nil)
         let notices = try await events(of: id, in: supervisor).filter {
-            if case .state(.running, let detail?) = $0 { detail.contains("turn itself off") } else { false }
+            if case .state(.running, let detail?) = $0 { detail.description.contains("turn itself off") } else { false }
         }
         #expect(notices.isEmpty)
     }
@@ -232,7 +231,7 @@ extension VirtualMachineSupervisorTests {
         exitsOnPowerOff()
         let (creation, _, _) = try await installingDesktop(supervisor)
 
-        await #expect(throws: ServiceError.installationFailed("The desktop was not installed in time.")) {
+        await #expect(throws: ServiceError.installationFailed(.creation(.notInTime(.desktop)))) {
             try await creation.value
         }
     }
@@ -260,7 +259,7 @@ extension VirtualMachineSupervisorTests {
         try await supervisor.report(.stopped, detail: nil, for: id)
         launcher.exit(9)
 
-        await #expect(throws: ServiceError.installationFailed("The desktop's set-up was stopped before it finished.")) {
+        await #expect(throws: ServiceError.installationFailed(.creation(.stopped(.desktop)))) {
             try await creation.value
         }
     }
@@ -313,7 +312,7 @@ extension VirtualMachineSupervisorTests {
             store.setConsole(Self.desktopConsole("progress 40", "progress 100", "installed"), of: id)
             try await eventually(timeout: .seconds(30)) { try await events(of: id, in: restarted).last == .created }
             #expect(control.powerOffCount == powerOffs + 1)
-            #expect(try await events(of: id, in: restarted).contains(Self.turnedOff(after: "1 second")))
+            #expect(try await events(of: id, in: restarted).contains(Self.turnedOff(after: .seconds(1))))
             #expect(await store.configurations[id] != nil)
         case .failedLine:
             let started = ContinuousClock.now

@@ -18,7 +18,7 @@ import Testing
 
     @Test func eachProblemHasItsOwnTitleWordsAndNextStep() {
         let problems = Self.states.dropFirst()
-        #expect(Set(problems.map(BackgroundServiceWords.description)).count == problems.count)
+        #expect(Set(problems.map { BackgroundServiceWords.description($0) }).count == problems.count)
         for state in problems {
             #expect(!BackgroundServiceWords.title(state).isEmpty && !state.actions.isEmpty, "\(state)")
         }

@@ -57,7 +57,7 @@ import Testing
         await model.setNestedVirtualization(true)
         #expect(
             model.error(of: .nestedVirtualization) as? ServiceError
-                == .settingOutOfRange(NestedVirtualizationError.notOnThisMac.description))
+                == .settingOutOfRange(FailureReason(NestedVirtualizationError.notOnThisMac)))
         #expect(!model.nestedVirtualization)
     }
 

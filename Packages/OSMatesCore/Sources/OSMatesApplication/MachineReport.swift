@@ -5,7 +5,7 @@ import OSMatesDomain
 public struct MachineReport: Hashable, Sendable {
     public var state: VirtualMachineState
     // Why the machine stopped or failed, or a problem it reported while running.
-    public var detail: String?
+    public var detail: FailureReason?
     public var pauseReason: PauseReason?
     // The guest was asked to shut down from the window and has not yet; it may decline.
     public var isShutDownRequested: Bool
@@ -67,7 +67,7 @@ public struct MachineReport: Hashable, Sendable {
     public var name: String?
 
     public init(
-        state: VirtualMachineState, detail: String? = nil, pauseReason: PauseReason? = nil,
+        state: VirtualMachineState, detail: FailureReason? = nil, pauseReason: PauseReason? = nil,
         isShutDownRequested: Bool = false, display: DisplaySpec? = nil, clipboard: ClipboardStatus? = nil,
         shortcuts: ShortcutProfile? = nil, isTakingSnapshot: Bool = false, shutdownWait: ShutdownWait? = nil,
         isShutDownUnanswered: Bool = false, shutDownObstacle: ShutDownObstacle? = nil, control: ControlState? = nil,

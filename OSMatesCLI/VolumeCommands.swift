@@ -76,7 +76,7 @@ extension VirtualMachineCommand {
             } else if volume.canLeaveTheMac {
                 parts.append("can leave this Mac")
             }
-            if let reason = volume.refusalReason {
+            if let reason = volume.refusalReason(in: .english) {
                 parts.append(reason)
             }
             return parts.joined(separator: ", ")

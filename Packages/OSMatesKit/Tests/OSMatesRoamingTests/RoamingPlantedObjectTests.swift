@@ -182,7 +182,7 @@ import Testing
 
         fake.put(bytes, at: chunk, as: .archived)
         let archived = await RoamingMachineTests.problem { try await b.moveHere(roamingID) }
-        #expect(archived == .storeDamaged(store: "home", reason: "\(relative) is archived"))
+        #expect(archived == .storeDamaged(store: "home", reason: .withheld(key: relative, .archived)))
         fake.put(bytes, at: chunk)
 
         let pointer = RoamingMachineTests.pointerKey(roamingID)

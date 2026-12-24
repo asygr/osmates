@@ -38,7 +38,7 @@ struct CreatorPage: View {
                 }
                 if let progress = creator.pullProgress {
                     ProgressView(value: progress.fraction ?? 0) {
-                        Text(verbatim: progress.message.description)
+                        Text(verbatim: progress.activity.text(in: .app).description)
                     }
                     .accessibilityIdentifier("creator.image.progress")
                 }
@@ -287,7 +287,8 @@ struct StorageProblem: View {
         } else if let failure = creator.estimateFailure {
             ProblemLabel(
                 String(
-                    localized: "OSMates could not measure the space it needs: \(Explanation(failure).description)",
+                    localized:
+                        "OSMates could not measure the space it needs: \(Explanation(failure).shown.description)",
                     bundle: .module),
                 severity: .error)
             Button {

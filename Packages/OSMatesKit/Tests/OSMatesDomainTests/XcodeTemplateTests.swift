@@ -110,10 +110,10 @@ import Testing
         #expect(commands.contains(["/usr/sbin/DevToolsSecurity", "-enable"]))
         let names = steps.map(\.name)
         #expect(
-            try #require(names.firstIndex(of: "Xcode's first launch"))
-                < #require(names.firstIndex(of: "Xcode's first launch check")))
+            try #require(names.firstIndex(of: .firstLaunch))
+                < #require(names.firstIndex(of: .firstLaunchCheck)))
         #expect(
-            try #require(names.firstIndex(of: "xcode-select")) < #require(names.firstIndex(of: "Xcode's first launch")))
+            try #require(names.firstIndex(of: .select)) < #require(names.firstIndex(of: .firstLaunch)))
         let screen =
             try SandboxScreen.machineCommands(for: .macOS)
             + SandboxScreen.accountCommands(for: .macOS, user: "ana")
@@ -125,7 +125,7 @@ import Testing
             steps.last.map { Array($0.command.arguments.suffix(5)) }
                 == ["/usr/bin/xcrun", "simctl", "list", "devices", "available"])
         #expect(steps.allSatisfy { $0.command.user == nil && !$0.command.runsOnDesktop }, "root runs each, as asuser")
-        #expect(steps.allSatisfy { !$0.name.isEmpty && $0.command.timeout <= GuestCommand.maximumTimeout })
+        #expect(steps.allSatisfy { !$0.name.description.isEmpty && $0.command.timeout <= GuestCommand.maximumTimeout })
     }
 
     // The account and the paths go in as arguments, so no name changes what a script runs.
@@ -133,7 +133,7 @@ import Testing
         let steps = try XcodeSetUp.steps(user: "ana", source: Self.source)
         for step in steps where step.command.arguments.first == "/bin/sh" {
             let script = step.command.arguments[2]
-            #expect(!script.contains("ana") && !script.contains(Self.source), "\(step.name)")
+            #expect(!script.contains("ana") && !script.contains(Self.source), "\(step.name.description)")
         }
         #expect(throws: (any Error).self) { try XcodeSetUp.steps(user: "a$(reboot)", source: Self.source) }
         #expect(throws: (any Error).self) { try XcodeSetUp.steps(user: "root;", source: Self.source) }

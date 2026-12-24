@@ -1,5 +1,6 @@
 import Foundation
 import OSMatesApplication
+import OSMatesDomain
 import ServiceManagement
 
 // One of the app's LaunchAgents: osmatesd's or the login job's. Only the app uses it: SMAppService looks the property

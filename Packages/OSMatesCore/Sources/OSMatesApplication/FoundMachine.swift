@@ -327,7 +327,7 @@ struct FoundMachine: Sendable {
         return .init(
             agent: state, userName: agent?.session?.user, isLocked: agent?.session?.isLocked,
             version: agent?.guest?.operatingSystem,
-            growth: growth.map { ServedProblem(.diskNotGrowable, $0, machine: id) })
+            growth: growth.map { ServedProblem(.diskNotGrowable, $0.description, machine: id) })
     }
 
     private var hardware: ServedMachine.Hardware {

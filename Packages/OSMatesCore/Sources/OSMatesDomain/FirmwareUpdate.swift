@@ -107,7 +107,7 @@ public enum FirmwareUpdateProblem: Codable, Hashable, Sendable {
     case codeSize(bytes: UInt64)
     // The new build's variable store is laid out otherwise than the machine's; nothing is migrated.
     case storeLayout(String)
-    case notSaved(String)
+    case notSaved(FailureReason)
     // The guest agent did not answer within its wait, so Windows was not asked.
     case agentSilent(minutes: Int)
     // Windows showed a stop code before its agent answered, so it was not asked.
@@ -122,64 +122,97 @@ public enum FirmwareUpdateProblem: Codable, Hashable, Sendable {
     case notResumed(String)
     // A step of OSMates' own failed once the suspension's stop began: the swap, the record, a start or a stop.
     // `updated` when firmware.fd is the new build, `suspended` when the job's suspension was not resumed.
-    case notFinished(snapshot: SnapshotReference, updated: Bool, suspended: Bool, reason: String)
+    case notFinished(snapshot: SnapshotReference, updated: Bool, suspended: Bool, reason: FailureReason)
 
     // The guest's words stay guest pieces (ADR-0102).
-    public func text(machine: String) -> HostText {
+    public func text(machine: String, in words: Wording = .english) -> HostText {
         switch self {
         case .notWindowsOnTheEngine:
-            "\(host: machine) is not a Windows machine. Only a Windows machine has firmware OSMates updates."
-        case .temporary: "\(host: machine) is temporary: it is deleted when it stops, so its firmware stays."
-        case .running: "Shut down \(host: machine) first: its firmware changes only while it is stopped."
+            words.text("\(machine) is not a Windows machine. Only a Windows machine has firmware OSMates updates.")
+        case .temporary: words.text("\(machine) is temporary: it is deleted when it stops, so its firmware stays.")
+        case .running: words.text("Shut down \(machine) first: its firmware changes only while it is stopped.")
         case .updating(let job):
-            "OSMates is updating the firmware of \(host: machine) already (job \(host: job.description))."
+            words.text("OSMates is updating the firmware of \(machine) already (job \(job.description)).")
         case .codeSize(let bytes):
-            "The new firmware is \(bytes) bytes, and a machine maps exactly \(FirmwareUpdate.codeSize) bytes of code."
+            words.text(
+                """
+                The new firmware is \(bytes) bytes, and a machine maps exactly \(FirmwareUpdate.codeSize) bytes of \
+                code.
+                """)
         case .storeLayout(let difference):
-            "The new firmware lays out its variables otherwise than \(host: machine)'s store: \(host: difference)."
+            words.text("The new firmware lays out its variables otherwise than \(machine)'s store: \(difference).")
         case .notSaved(let reason):
-            "OSMates could not save \(host: machine) first, so its firmware stays: \(host: reason)"
+            words.text("OSMates could not save \(machine) first, so its firmware stays: \(words.reason(reason))")
         case .agentSilent(let minutes):
-            "OSMates could not ask Windows on \(host: machine) to suspend BitLocker: its guest agent did not answer "
-                + "within \(minutes) minutes. The firmware was not changed."
+            words.text(
+                """
+                OSMates could not ask Windows on \(machine) to suspend BitLocker: its guest agent did not answer \
+                within \(minutes) minutes. The firmware was not changed.
+                """)
         case .stopCode(let code):
-            "Windows on \(host: machine) stopped before its guest agent answered (\(code)), so OSMates could not ask "
-                + "it to suspend BitLocker. The firmware was not changed."
+            words.text(
+                """
+                Windows on \(machine) stopped before its guest agent answered (\(code.description)), so OSMates could not ask \
+                it to suspend BitLocker. The firmware was not changed.
+                """)
         case .preBootScreen:
-            "Windows on \(host: machine) waits at BitLocker's screen before it starts, for a PIN, a key or the "
-                + "recovery key. The firmware was not changed."
+            words.text(
+                """
+                Windows on \(machine) waits at BitLocker's screen before it starts, for a PIN, a key or the \
+                recovery key. The firmware was not changed.
+                """)
         case .notSuspended(let reason):
-            "Windows on \(host: machine) did not suspend BitLocker, so the firmware was not changed: \(guest: reason)"
+            words.text(
+                """
+                Windows on \(machine) did not suspend BitLocker, so the firmware was not changed: \
+                \(words.guest(reason))
+                """)
         case .didNotBoot(let snapshot, true):
-            "Windows on \(host: machine) asks for its BitLocker recovery key on the new firmware. Snapshot "
-                + "\"\(host: snapshot.name)\" has the old firmware."
+            words.text(
+                """
+                Windows on \(machine) asks for its BitLocker recovery key on the new firmware. Snapshot \
+                "\(snapshot.name(in: words))" has the old firmware.
+                """)
         case .didNotBoot(let snapshot, false):
-            "Windows on \(host: machine) did not start on the new firmware. Snapshot \"\(host: snapshot.name)\" has the "
-                + "old firmware."
+            words.text(
+                """
+                Windows on \(machine) did not start on the new firmware. Snapshot "\(snapshot.name(in: words))" has the old \
+                firmware.
+                """)
         case .notResumed(let reason):
-            "The firmware of \(host: machine) is updated, and Windows did not resume BitLocker, so the drive's key "
-                + "stays unprotected on its disk: \(guest: reason)"
+            words.text(
+                """
+                The firmware of \(machine) is updated, and Windows did not resume BitLocker, so the drive's key \
+                stays unprotected on its disk: \(words.guest(reason))
+                """)
         case .notFinished(let snapshot, let updated, let suspended, let reason):
-            Self.notFinished(machine, snapshot: snapshot, updated: updated, suspended: suspended, reason: reason)
+            Self.notFinished(
+                machine, snapshot: snapshot, updated: updated, suspended: suspended, reason: reason, in: words)
         }
     }
 
     private static func notFinished(
-        _ machine: String, snapshot: SnapshotReference, updated: Bool, suspended: Bool, reason: String
+        _ machine: String, snapshot: SnapshotReference, updated: Bool, suspended: Bool, reason: FailureReason,
+        in words: Wording
     ) -> HostText {
-        var text: HostText =
+        let why = words.reason(reason)
+        var said =
             updated
-            ? "The firmware of \(host: machine) is updated, and OSMates could not finish: \(host: reason)"
-            : "The firmware of \(host: machine) was not changed: \(host: reason)"
+            ? words.text("The firmware of \(machine) is updated, and OSMates could not finish: \(why)")
+            : words.text("The firmware of \(machine) was not changed: \(why)")
         if suspended {
-            text +=
-                " BitLocker was not resumed, so the drive's key may stay unprotected on its disk until Windows "
-                + "starts once more."
+            let suspension = words(
+                """
+                BitLocker was not resumed, so the drive's key may stay unprotected on its disk until Windows starts \
+                once more.
+                """)
+            said += " \(host: suspension)"
         }
         if updated {
-            text += " Snapshot \"\(host: snapshot.name)\" has the old firmware."
+            let wayBack = words("Snapshot \"\(snapshot.name(in: words))\" has the old firmware.")
+            said += " \(host: wayBack)"
         }
-        return text
+        return said
     }
 }
 

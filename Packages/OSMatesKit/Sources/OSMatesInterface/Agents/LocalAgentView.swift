@@ -97,11 +97,15 @@ public struct LocalAgentView: View {
             .scrollBounceBehavior(.basedOnSize)
             .safeAreaBar(edge: .bottom) {
                 ActionBar {
-                    Button(String(localized: "Start", bundle: .module)) { Task { await model.start() } }
-                        .buttonStyle(.glassProminent)
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(!model.canStart)
-                        .accessibilityIdentifier("agent.start")
+                    Button(
+                        String(
+                            localized: "agent.start", defaultValue: "Start", bundle: .module,
+                            comment: "Starts the agent's program on this Mac")
+                    ) { Task { await model.start() } }
+                    .buttonStyle(.glassProminent)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!model.canStart)
+                    .accessibilityIdentifier("agent.start")
                 }
             }
         }
@@ -327,7 +331,9 @@ public struct LocalAgentView: View {
         let title = session.title.map(LocalAgentWords.agentText) ?? String(localized: "Untitled", bundle: .module)
         guard let updated = session.updated else { return title }
         return String(
-            localized: "\(title), \(updated.formatted(date: .abbreviated, time: .shortened))", bundle: .module)
+            localized: "agent.conversation.line",
+            defaultValue: "\(title), \(updated.formatted(date: .abbreviated, time: .shortened))", bundle: .module,
+            comment: "A conversation's title, then when it was last used")
     }
 }
 
@@ -350,7 +356,12 @@ struct LocalAgentEntryView: View {
         case .agent(let text, _):
             Text(LocalAgentWords.message(text))
                 .textSelection(.enabled)
-                .accessibilityLabel(Text("\(agent): \(LocalAgentWords.agentText(text))", bundle: .module))
+                .accessibilityLabel(
+                    Text(
+                        verbatim: String(
+                            localized: "agent.message",
+                            defaultValue: "\(agent): \(LocalAgentWords.agentText(text))", bundle: .module,
+                            comment: "An agent's name, then what it wrote")))
         case .thought(let text, _):
             DisclosureGroup {
                 Text(LocalAgentWords.message(text))

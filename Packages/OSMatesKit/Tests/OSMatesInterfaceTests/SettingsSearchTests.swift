@@ -77,6 +77,22 @@ import Testing
         #expect(found("tîme mächine") == [.backUpMachines])
     }
 
+    // A Mac in Vietnamese finds a setting by its Vietnamese words, typed with or without their marks, and by the English.
+    @Test func aTranslatedTitleIsFoundInBothLanguages() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "SettingsSearchTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for (language, text) in ["en": "Disk image", "vi": "Ảnh đĩa"] {
+            let table = folder.appending(path: "\(language).lproj/Localizable.strings")
+            try FileManager.default.createDirectory(
+                at: table.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try PropertyListEncoder().encode(["Disk image": text]).write(to: table)
+        }
+        let title = LocalizedStringResource(
+            "Disk image", locale: Locale(identifier: "vi"), bundle: .atURL(folder))
+        #expect(SettingsSearch<SettingsItem>.words(of: title) == ["Anh", "dia", "Disk", "image"])
+        #expect(SettingsSearch<SettingsItem>.words("Ổ đĩa") == ["O", "dia"])
+    }
+
     // The likeliest first is the pane's own order: panes as the sidebar lists them, items as the pane shows them.
     @Test func resultsComeInSidebarOrder() {
         let results = search.results(for: "connect")

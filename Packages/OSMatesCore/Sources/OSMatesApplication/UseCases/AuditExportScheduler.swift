@@ -223,8 +223,9 @@ public actor AuditExportScheduler: AuditExportService {
         try await editions.require(.auditExport, .add)
         if let keep = change.keep, !AuditExportSetting.keepRange.contains(keep) {
             throw ServiceError.invalidInput(
-                "An export folder keeps \(AuditExportSetting.keepRange.lowerBound) to "
-                    + "\(AuditExportSetting.keepRange.upperBound) exports.")
+                FailureReason(
+                    "An export folder keeps \(AuditExportSetting.keepRange.lowerBound) to "
+                        + "\(AuditExportSetting.keepRange.upperBound) exports."))
         }
         var folder = person?.folder
         if let given = change.folder {

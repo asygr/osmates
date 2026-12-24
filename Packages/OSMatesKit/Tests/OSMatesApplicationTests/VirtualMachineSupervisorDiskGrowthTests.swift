@@ -187,7 +187,7 @@ extension VirtualMachineSupervisorTests {
         _ = try await supervisor.growDisk(named: "dev", to: Self.grownDisk, job: JobID()) { _ in }
         _ = try await runMachine(machine, in: supervisor)
 
-        let reason =
+        let reason: FailureReason =
             "the root file system is on device-mapper, as LVM or encryption puts it, which the agent does not grow"
         try await supervisor.record(.partitionGrowthFailed(reason: reason, retries: false), for: machine.id)
 

@@ -42,7 +42,9 @@ public struct UpdateMacOSSheet: View {
     @ViewBuilder private var content: some View {
         switch model.phase {
         case .listing:
-            WaitingLine(model.progress ?? String(localized: "Checking for macOS updates…", bundle: .module))
+            WaitingLine(
+                model.progress?.text(in: .app).description
+                    ?? String(localized: "Checking for macOS updates…", bundle: .module))
         case .listed(let result):
             offer(result)
         case .needsPassword(let result):
@@ -50,12 +52,14 @@ public struct UpdateMacOSSheet: View {
         case .installing(let result):
             offer(result)
             VStack(alignment: .leading, spacing: 4) {
-                WaitingLine(model.progress ?? String(localized: "Saving the machine…", bundle: .module))
+                WaitingLine(
+                    model.progress?.text(in: .app).description
+                        ?? String(localized: "Saving the machine…", bundle: .module))
                 FormDetail(
                     String(localized: "The update goes on in the machine if you close this.", bundle: .module))
             }
         case .finished(let result):
-            Text(verbatim: result.text.description)
+            Text(verbatim: result.text(in: .app).description)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("updateMacOS.outcome")
         case .failed(let explanation):
@@ -93,7 +97,7 @@ public struct UpdateMacOSSheet: View {
         }
         .dialogForm()
         if result.update == nil {
-            Text(verbatim: result.text.description)
+            Text(verbatim: result.text(in: .app).description)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("updateMacOS.upToDate")
         } else if let upgrade = result.upgrade?.version {

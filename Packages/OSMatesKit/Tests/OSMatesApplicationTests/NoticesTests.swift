@@ -223,7 +223,7 @@ import Testing
         defer { running.cancel() }
 
         let update = Explanation(
-            code: ServiceError.updatePending("").caseName,
+            code: ServiceError.updatePending(.unnamed).caseName,
             problem: "osmatesd stopped it for OSMates' update; the next osmatesd goes on with it.", kind: .temporary)
         note(notices, .creationStarted, id, "win11")
         note(notices, .creationInterrupted(.failed(update)), id, "win11", after: 900)
@@ -351,7 +351,7 @@ import Testing
         let (notices, running) = makeNotices()
         defer { running.cancel() }
 
-        note(notices, .state(.paused, detail: PauseReason.hostAsleep.description), id, "dev")
+        note(notices, .state(.paused, detail: .hold(.hostAsleep)), id, "dev")
         try await eventually(timeout: .seconds(10), every: .milliseconds(5)) { source.freeReads >= 3 }
         try await settle(notices)
 

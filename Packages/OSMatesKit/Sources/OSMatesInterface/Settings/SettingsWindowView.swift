@@ -1,10 +1,11 @@
 import OSMatesPresentation
 import SwiftUI
 
-// As wide as a grouped form's 560 points beside a sidebar that shows "Command Line" whole at the large sidebar size;
-// people make it taller, not wider. Settings and Machine Settings both take it.
+// As wide as a grouped form's 560 points beside a sidebar that shows every page's title whole at the large sidebar size,
+// the longest being Roaming's in Vietnamese; people make it taller, not wider. Settings and Machine Settings both take
+// it.
 public enum SettingsWindowSize {
-    public static let sidebar: CGFloat = 220
+    public static let sidebar: CGFloat = 260
     public static let pane: CGFloat = 560
     public static let ideal = CGSize(width: sidebar + pane, height: 600)
     public static let minimumHeight: CGFloat = 440
@@ -39,7 +40,7 @@ public struct SettingsWindowView: View {
     public var body: some View {
         SettingsSplitView(
             panes: Array(SettingsPane.allCases), search: search, identifier: "settings",
-            title: navigation.pane.title, subtitle: nil, pane: pane
+            title: String(localized: navigation.pane.title), subtitle: nil, pane: pane
         )
         // The apps' names are search words; their files are read once a search starts, unless the Agents pane did.
         .task(id: navigation.query.isEmpty) {

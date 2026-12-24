@@ -167,7 +167,7 @@ extension VirtualMachineSupervisor {
         guard let machine = await library.machine(id: id) else { throw ServiceError.unknownMachine(id) }
         try refuseWhileBusy(id, name: machine.name)
         guard !isRoamingActive(id), !(await isSuspended(machine)) else {
-            throw ServiceError.invalidInput("Shut down \(machine.name) before parking it.")
+            throw ServiceError.roaming(.shutDownToPark(machine: machine.name))
         }
         // A stop between leaves a bundle that still names this Mac, whose park goes on from the store's pointer.
         try await library.parkRoaming(machine)
@@ -188,7 +188,7 @@ extension VirtualMachineSupervisor {
         guard let machine = await library.machine(id: id) else { throw ServiceError.unknownMachine(id) }
         try refuseWhileBusy(id, name: machine.name)
         guard !isActive(id), !(await isSuspended(machine)) else {
-            throw ServiceError.invalidInput("Shut down \(machine.name) before moving the machine here.")
+            throw ServiceError.roaming(.shutDownToMoveHere(machine: machine.name))
         }
         try await refuseHeldElsewhere(machine)
         if saveBefore {

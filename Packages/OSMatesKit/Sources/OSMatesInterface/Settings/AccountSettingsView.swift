@@ -36,7 +36,7 @@ public struct AccountSettingsView: View {
                         Image(systemName: "person.crop.circle.badge.exclamationmark")
                     }
                 } description: {
-                    Text(verbatim: reason)
+                    Text(verbatim: reason.shown.description)
                 } actions: {
                     Button {
                         Task { await account.refresh() }
@@ -472,7 +472,7 @@ private struct AccountFailureAlert: ViewModifier {
                 }
             }
         } message: { failure in
-            Text(verbatim: failure.recoverySuggestion ?? "")
+            Text(verbatim: failure.shownSuggestion)
         }
     }
 }

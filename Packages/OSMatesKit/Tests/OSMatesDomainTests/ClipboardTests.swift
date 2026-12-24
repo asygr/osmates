@@ -39,7 +39,7 @@ import Testing
         let image = try ClipboardImage(png: Self.png(width: 2, height: 2))
         let (content, leftOut) = ClipboardContent(text: "a\nb", image: image).fitting(for: .linux)
         #expect(content == ClipboardContent(text: "a\nb"))
-        #expect(leftOut == [ClipboardLeftOut(.image, ClipboardError.textOnly(.image).description)])
+        #expect(leftOut == [ClipboardLeftOut(.image, ClipboardError.textOnly(.image))])
         let files = ClipboardContent(text: "a.txt", files: ["/a.txt"]).fitting(for: .linux)
         #expect(files.content.isEmpty && files.leftOut.map(\.part) == [.files])
         #expect(ClipboardContent(text: "a", image: image).fitting(for: .windows).leftOut.isEmpty)
@@ -55,8 +55,8 @@ import Testing
         #expect(linux.parts == [.text])
         #expect(
             linux.leftOut == [
-                ClipboardLeftOut(.image, ClipboardError.textOnly(.image).description),
-                ClipboardLeftOut(.files, ClipboardError.textOnly(.files).description),
+                ClipboardLeftOut(.image, ClipboardError.textOnly(.image)),
+                ClipboardLeftOut(.files, ClipboardError.textOnly(.files)),
             ])
     }
 
@@ -111,7 +111,7 @@ import Testing
         .fitting(for: .windows)
         #expect(content.text == nil && content.image != nil)
         #expect(leftOut.map(\.part) == [.text])
-        #expect(leftOut.first?.reason.contains("copy it as a file instead") == true)
+        #expect(leftOut.first?.reason.description.contains("copy it as a file instead") == true)
         let lines = String(repeating: "a", count: ClipboardLimits.maximumText - 2) + "\n\n"
         #expect(ClipboardContent(text: lines).fitting(for: .windows).leftOut.map(\.part) == [.text], "with CR-LF")
         #expect(ClipboardContent(text: lines).fitting(for: .macOS).leftOut.isEmpty)
@@ -184,7 +184,7 @@ import Testing
     @Test func tellsFilesItCouldNotListFromTooMany() {
         let state = GuestClipboardState(
             sequence: 1, origin: .guest, user: "me", folder: "C:\\Temp", files: .init(count: 3, bytes: 9, digest: nil))
-        #expect(state.fitting().leftOut == [ClipboardLeftOut(.files, ClipboardError.filesNotListed.description)])
+        #expect(state.fitting().leftOut == [ClipboardLeftOut(.files, ClipboardError.filesNotListed)])
     }
 
     // As the agent's archive writes them in Windows.

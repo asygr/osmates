@@ -23,7 +23,7 @@ extension RemoteSessions: RemoteDeviceService, RemoteDeviceHelperService {
             devices = loaded
             return loaded
         } catch {
-            throw ServiceError.storageFailed("Remote's paired Macs cannot be read: \(error)")
+            throw ServiceError.storageFailed(.storage(.notRead(.pairedMacs, FailureReason(error))))
         }
     }
 
@@ -33,7 +33,7 @@ extension RemoteSessions: RemoteDeviceService, RemoteDeviceHelperService {
         do {
             try store.saveDevices(changed)
         } catch {
-            throw ServiceError.storageFailed("Remote's paired Macs cannot be saved: \(error)")
+            throw ServiceError.storageFailed(.storage(.notSaved(.pairedMacs, FailureReason(error))))
         }
         devices = changed
     }
@@ -50,7 +50,7 @@ extension RemoteSessions: RemoteDeviceService, RemoteDeviceHelperService {
         do {
             match = try book.find(name)
         } catch {
-            throw ServiceError.invalidInput(error.description)
+            throw ServiceError.invalidInput(FailureReason(error))
         }
         switch match {
         case .paired(let mac):
@@ -71,7 +71,7 @@ extension RemoteSessions: RemoteDeviceService, RemoteDeviceHelperService {
 
     public func openPairingWindow() async throws -> PairingStatus {
         guard try currentSettings().network else {
-            throw ServiceError.remoteUnavailable("This Network is off: turn it on before you pair a Mac")
+            throw ServiceError.remoteUnavailable(.remote(.networkOffForPairing))
         }
         if pairing?.isOpen(at: now()) != true {
             pairing = PairingWindow(opened: now())
@@ -195,9 +195,9 @@ extension RemoteSessions: RemoteDeviceService, RemoteDeviceHelperService {
             return DeviceKeyRenewal(status: try await remoteStatus(), dropped: done.dropped)
         case let done?:
             let problem = if case .refused(let problem) = done.outcome { problem.reason } else { "" }
-            throw ServiceError.remoteUnavailable("the login keychain didn't take a new device key: \(problem)")
+            throw ServiceError.remoteUnavailable(.remote(.keyRefused(problem)))
         case nil:
-            throw ServiceError.remoteUnavailable("osmates-remoted didn't make a new device key in time")
+            throw ServiceError.remoteUnavailable(.remote(.keyTooLate))
         }
     }
 
@@ -400,7 +400,7 @@ extension RemoteSessions: RemoteDeviceService, RemoteDeviceHelperService {
                     route: .view(machine: machine))
             }
         } catch let error as RemoteDeviceProblem {
-            throw ServiceError.invalidInput(error.description)
+            throw ServiceError.invalidInput(FailureReason(error))
         }
         let id = dial.id
         let wakes = !helperRunning
@@ -423,7 +423,7 @@ extension RemoteSessions: RemoteDeviceService, RemoteDeviceHelperService {
         case .failed(let refusal):
             throw ServiceError(refusal)
         case .keyRefused(let problem):
-            throw ServiceError.remoteUnavailable("\(problem.reason): see Settings > Remote")
+            throw ServiceError.remoteUnavailable(.remote(.deviceKey(problem)))
         }
     }
 

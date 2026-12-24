@@ -242,7 +242,7 @@ extension VirtualMachineRunner {
                 try await withLifecycleTurn { try await machine?.detachUSB(registryID: device.registryID) }
             } catch {
                 throw ServiceError.controlFailed(
-                    "\(label) did not leave \(machineName): \(Self.usbReason(error).clause).")
+                    .machine(.usbStayed(device: label, machine: machineName, FailureReason(error))))
             }
             usb.attached.remove(device.registryID)
             log("\(label) was detached.")
@@ -272,7 +272,8 @@ extension VirtualMachineRunner {
             do {
                 try await machine.detachUSB(registryID: device.registryID)
             } catch {
-                await turnOffAsFailed(Self.usbStayed(label, refusal: refusal, error: error))
+                await turnOffAsFailed(
+                    .ended(.usbStayed(device: label, refusal, FailureReason(error))))
                 return
             }
             usb.attached.remove(device.registryID)
@@ -281,11 +282,6 @@ extension VirtualMachineRunner {
             await publishCanSuspend()
             publishUSB()
         }
-    }
-
-    static func usbStayed(_ label: String, refusal: USBRefusal, error: any Error) -> String {
-        "\(label) stayed in the machine, as its detach failed (\(usbReason(error).clause)): \(refusal.reason.clause). OSMates turned "
-            + "the machine off."
     }
 
     private func pick(_ selector: USBDeviceSelector) throws -> HostUSBDevice {
@@ -338,8 +334,8 @@ extension VirtualMachineRunner {
 
     static func usbReason(_ error: any Error) -> String {
         switch error {
-        case let failure as USBAttachFailure: failure.reason
-        case let refusal as USBRefusal: refusal.reason
+        case let failure as USBAttachFailure: failure.reason(in: .english)
+        case let refusal as USBRefusal: refusal.reason(in: .english)
         case let error as ServiceError: Explanation(error).description
         default: String(describing: error)
         }

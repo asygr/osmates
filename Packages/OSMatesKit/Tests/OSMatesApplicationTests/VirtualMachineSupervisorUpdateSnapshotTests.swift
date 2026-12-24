@@ -37,10 +37,11 @@ import Testing
     }
 
     // Checked in and running, with the detail its worker reports.
-    func runs(_ machine: MachineConfiguration, worker: Int32 = 7, detail: String? = nil) async throws -> String? {
+    func runs(_ machine: MachineConfiguration, worker: Int32 = 7, detail: FailureReason? = nil) async throws -> String?
+    {
         _ = try await world.supervisor.checkIn(machine.id, worker: worker, control: FakeMachineControl())
         try await world.supervisor.report(.running, detail: detail, for: machine.id)
-        return try await world.supervisor.info(of: machine.name).status.detail
+        return try await world.supervisor.info(of: machine.name).status.detail?.description
     }
 
     func events(of name: String = "dev") async throws -> [VirtualMachineEvent.Kind] {
@@ -191,7 +192,7 @@ import Testing
         let assignment = try await world.supervisor.checkIn(machine.id, worker: 7, control: FakeMachineControl())
         #expect(assignment.spec.savedState == nil)
         try await world.supervisor.report(.running, detail: nil, for: machine.id)
-        let detail = try #require(try await world.supervisor.info(of: "dev").status.detail)
+        let detail = try #require(try await world.supervisor.info(of: "dev").status.detail?.description)
         #expect(
             detail.hasPrefix(
                 "Saved as snapshot \"Before OSMates 0.2.0\" first. Its memory, saved by OSMates 0.2.99 for the update, "
@@ -252,8 +253,8 @@ import Testing
             try await start()
             Issue.record("dev started")
         } catch ServiceError.snapshotFailed(let reason) {
-            #expect(reason.hasPrefix("dev did not start: OSMates 0.2.0 saves a machine"), "\(reason)")
-            #expect(reason.contains("the clone of disk.img failed"), "\(reason)")
+            #expect(reason.description.hasPrefix("dev did not start: OSMates 0.2.0 saves a machine"), "\(reason)")
+            #expect(reason.description.contains("the clone of disk.img failed"), "\(reason)")
         }
 
         #expect(world.launcher.launched.isEmpty)

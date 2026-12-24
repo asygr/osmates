@@ -35,7 +35,7 @@ extension VirtualMachineSupervisorTests {
     @Test func refusesSoundOnALinuxMachineOnVirtualization() async throws {
         let supervisor = makeSupervisor()
         _ = try await libraryMachine(supervisor)
-        await #expect(throws: ServiceError.soundNotOnThisMachine(SoundError.notOnThisMachine.description)) {
+        await #expect(throws: ServiceError.soundNotOnThisMachine(FailureReason(SoundError.notOnThisMachine))) {
             _ = try await supervisor.change(.mute(true), of: "dev")
         }
         #expect(try await supervisor.info(of: "dev").sound == nil)

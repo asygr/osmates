@@ -43,7 +43,7 @@ import Testing
 
         await #expect(
             throws: ServiceError.snapshotFailed(
-                SnapshotRoom(free: 44 << 30, allocated: 40 << 30).refusal(of: "dev", by: .agent) ?? "")
+                FailureReason(SnapshotRoom(free: 44 << 30, allocated: 40 << 30).refusal(of: "dev", by: .agent) ?? ""))
         ) {
             _ = try await gate.createSnapshot(of: machine.name, named: "agent", includingMemory: false)
         }

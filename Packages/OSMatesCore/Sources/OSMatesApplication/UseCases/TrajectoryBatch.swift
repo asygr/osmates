@@ -50,8 +50,9 @@ public struct TrajectoryBatch: Sendable {
         try await editions.require(.trajectories, .add)
         guard TrajectoryRunRequest.counts.contains(request.count) else {
             throw ServiceError.invalidInput(
-                "A run has \(TrajectoryRunRequest.counts.lowerBound) to \(TrajectoryRunRequest.counts.upperBound) "
-                    + "clones.")
+                FailureReason(
+                    "A run has \(TrajectoryRunRequest.counts.lowerBound) to \(TrajectoryRunRequest.counts.upperBound) "
+                        + "clones."))
         }
         guard !request.agent.isEmpty else { throw ServiceError.invalidInput("A run needs an agent's program.") }
         guard TrajectoryTask.isID(request.task.id) else {

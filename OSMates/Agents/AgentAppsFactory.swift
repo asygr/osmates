@@ -3,6 +3,7 @@ import Foundation
 import OSMatesApplication
 import OSMatesClients
 import OSMatesDomain
+import OSMatesInterface
 import OSMatesPresentation
 
 // The same registrar as `osmates mcp install`, with this app's own osmates (ADR-0107 point 2).
@@ -48,7 +49,7 @@ enum AgentAppsFactory {
                 }
             } catch {
                 installed = .unknown
-                let reason = Explanation(error).description
+                let reason = Explanation(error).shown.description
                 files = client.configurationFiles.map { file in
                     AgentApp.File(url: file, path: registrar.display(file), state: .unreadable(reason))
                 }

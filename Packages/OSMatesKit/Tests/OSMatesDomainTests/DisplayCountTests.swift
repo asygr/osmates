@@ -86,7 +86,7 @@ import Testing
                 == "Display 1 isn't connected now; the machine shows display 0.")
         #expect(
             DisplayError.notConnected(index: 2, connected: [3, 0, 1]).description
-                == "Display 2 isn't connected now; the machine shows displays 0, 1 and 3.")
+                == "Display 2 isn't connected now; the machine shows displays 0, 1, and 3.")
     }
 
     // Full screen on all displays connects ports past the machine's count, which the running machine checks.

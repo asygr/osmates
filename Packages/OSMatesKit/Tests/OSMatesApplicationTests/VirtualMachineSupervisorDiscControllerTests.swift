@@ -93,10 +93,9 @@ import Testing
         saved.discController = nil
         await world.store.suspend(dev.id, saved)
 
-        await #expect(
-            throws: ServiceError.suspensionUnreadable(
-                "dev", reason: "it does not say whether its run had a USB controller for discs")
-        ) {
+        let refusal = ServiceError.suspensionUnreadable("dev", reason: .machine(.noDiscController))
+        #expect(refusal.description.contains("it does not say whether its run had a USB controller for discs"))
+        await #expect(throws: refusal) {
             _ = try await world.supervisor.startMachine(named: "dev")
         }
     }

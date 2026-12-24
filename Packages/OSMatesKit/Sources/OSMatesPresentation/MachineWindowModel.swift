@@ -155,7 +155,7 @@ public final class MachineWindowModel {
     public func isolate(_ network: IsolationNetwork) async throws {
         let report = try await service.isolate(spec.id.description, network: network)
         if !report.failed.isEmpty {
-            throw IsolationLeftOn(report: report)
+            throw IsolationLeftOn(report.failed)
         }
     }
 
@@ -704,13 +704,13 @@ public final class MachineWindowModel {
                     failedStarts.insert(pid)
                     throw ServiceFailure(
                         explanation: status.failure
-                            ?? Explanation(problem: status.detail ?? "The machine failed to start."))
+                            ?? Explanation(.failedToStart(detail: status.detail)))
                 // A resume whose memory did not load leaves the machine suspended, with why.
                 case .suspended:
                     failedStarts.insert(pid)
                     throw ServiceFailure(
                         explanation: status.failure
-                            ?? Explanation(problem: status.detail ?? "The machine stayed suspended."))
+                            ?? Explanation(.stayedSuspended(detail: status.detail)))
                 case .starting, .stopping, .stopped, .offline: break
                 }
             }

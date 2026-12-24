@@ -42,7 +42,7 @@ import Testing
                 "Its disk was converted from Windows 11 (VMDK in 2 GB pieces); Windows sees the same PC. Start it "
                     + "with vm_start."))
         #expect(said.contains("Stays behind:\n- The TPM, with Windows Hello's PIN"))
-        #expect(said.contains("- 1 snapshot.") && said.contains("- " + ImportSurvey.bitLockerText))
+        #expect(said.contains("- 1 snapshot.") && said.contains("- " + ImportSurvey.bitLockerText(in: .english)))
     }
 
     @Test func vmInfoSaysWhereItCameFromAndWhatStayedBehind() async throws {
@@ -52,7 +52,8 @@ import Testing
         #expect(
             said.contains("Imported from Windows 11 (VMDK in 2 GB pieces); Windows sees the same PC.\nStays behind:"))
         #expect(
-            said.contains("- The firmware's settings and keys.") && said.contains("- " + ImportSurvey.bitLockerText))
+            said.contains("- The firmware's settings and keys.")
+                && said.contains("- " + ImportSurvey.bitLockerText(in: .english)))
     }
 
     @Test func describesLinuxAndMacOSSurveys() async throws {

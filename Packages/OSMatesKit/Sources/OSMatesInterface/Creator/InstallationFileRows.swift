@@ -62,7 +62,7 @@ struct InstallationFileRows: View {
                         .accessibilityIdentifier("creator.fileInfo")
                 }
                 if let problem = creator.imageProblem {
-                    ProblemLabel(problem, severity: .error)
+                    ProblemLabel(problem.description(in: .app), severity: .error)
                 }
                 if let refusal = creator.fileRowRefusal {
                     ExplanationView(refusal)

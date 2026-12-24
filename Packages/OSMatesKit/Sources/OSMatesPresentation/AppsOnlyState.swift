@@ -38,7 +38,7 @@ public struct AppsOnlyState {
         // The agent does not answer now, or its connection closed, as a protocol violation closes it; the worker
         // connects again.
         case unanswered
-        case failed(String)
+        case failed(Explanation)
 
         public init(_ error: any Error) {
             self =
@@ -47,7 +47,7 @@ public struct AppsOnlyState {
                 case .guestPromptShows?: .prompt
                 case .guestNotSignedIn?: .notSignedIn
                 case .guestAgentUnavailable?, .guestAgentBusy?: .unanswered
-                default: .failed(Explanation(error).description)
+                default: .failed(Explanation(error))
                 }
         }
     }
@@ -82,15 +82,17 @@ public struct AppsOnlyState {
         case notSignedIn
         case screenTooSmall(width: Double, height: Double)
 
-        public var description: String {
+        public var reason: FailureReason {
             switch self {
-            case .notOffered: AppLaunchersError.notOnThisMachine.description
-            case .noAgent: "The guest's agent does not answer, which lists the windows of its apps."
-            case .notSignedIn: "Nobody is signed in to Windows."
+            case .notOffered: .appLaunchers(.notOnThisMachine)
+            case .noAgent: .seamless(.noAgent)
+            case .notSignedIn: .seamless(.notSignedIn)
             case .screenTooSmall(let width, let height):
-                "The screen's visible area is \(Int(width)) by \(Int(height)) points, under 1,024 by 720."
+                .seamless(.screenTooSmall(width: Int(width), height: Int(height)))
             }
         }
+
+        public var description: String { reason.description }
     }
 
     public enum Effect: Equatable, Sendable {
@@ -154,7 +156,7 @@ public struct AppsOnlyState {
     public internal(set) var phase = Phase.off
     public internal(set) var cover: Cover?
     // Why the last request did not start it, or why it ended.
-    public internal(set) var reason: String?
+    public internal(set) var reason: FailureReason?
     var conditions: Conditions?
     var waitsForFullScreen = false
     public internal(set) var list: GuestWindowList?
@@ -262,7 +264,7 @@ public struct AppsOnlyState {
             return (phase == .on ? openIfAsked(at: now) + windowsChanged(at: now) : []) + [.settled]
         }
         if let refusal = Self.refusal(conditions) {
-            reason = refusal.description
+            reason = refusal.reason
             return [.settled]
         }
         phase = .starting
@@ -295,10 +297,12 @@ public struct AppsOnlyState {
 
     // The person's Show Desktop, a request through osmatesd, or a failure: every app window closes and the machine
     // window shows again, its display following it. A start that did not come on never hid it.
-    public mutating func leave(reason: String? = nil, showsMachineWindow: Bool = true) -> [Effect] {
+    public mutating func leave(reason: FailureReason? = nil, showsMachineWindow: Bool = true) -> [Effect] {
         guard phase != .off else { return [] }
         let hid = phase == .on
-        var effects: [Effect] = hosts.sorted { $0.description < $1.description }.map { .endHost($0, reason: reason) }
+        var effects: [Effect] = hosts.sorted { $0.description < $1.description }.map {
+            .endHost($0, reason: reason?.description)
+        }
         effects += letGoOfInput()
         if cover != nil {
             effects.append(.hideDesktop)
@@ -319,7 +323,7 @@ public struct AppsOnlyState {
 
     // A pause, a suspend or a stop ends it, and the launchers' sessions with it (ADR-0249 point 14).
     public mutating func machineEnded(_ reason: String, showsMachineWindow: Bool) -> [Effect] {
-        leave(reason: reason, showsMachineWindow: showsMachineWindow)
+        leave(reason: FailureReason(reason), showsMachineWindow: showsMachineWindow)
     }
 
     // The screen's visible frame or the machine's scale changed: the display follows them.
@@ -383,9 +387,9 @@ public struct AppsOnlyState {
         silentAt = nil
         switch (phase, failure) {
         case (.starting, .notSignedIn) where opening == nil:
-            return leave(reason: Refusal.notSignedIn.description)
+            return leave(reason: Refusal.notSignedIn.reason)
         case (_, .failed(let why)):
-            return leave(reason: why)
+            return leave(reason: .explained(why))
         case (_, .locked):
             return covered(.locked)
         case (_, .prompt):

@@ -32,7 +32,8 @@ import Testing
             let display = hasDisplay ? MenuBarContentTests.display : nil
             let status = VirtualMachineStatus(
                 id: id, name: name, state: state, workerProcessIdentifier: state.isFinal ? nil : worker,
-                detail: pause?.description, pauseReason: pause, display: display, control: control, startWait: wait,
+                detail: pause.map { .paused($0) }, pauseReason: pause, display: display, control: control,
+                startWait: wait,
                 canSuspend: canSuspend)
             let configuration =
                 inLibrary

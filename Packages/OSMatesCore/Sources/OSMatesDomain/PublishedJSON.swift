@@ -20,4 +20,9 @@ public enum PublishedJSON {
     static func reads(_ decoder: any Decoder) -> Bool {
         decoder.userInfo[readKey] != nil
     }
+
+    // Each surface's encoder names its error object, which nothing between OSMates' processes does.
+    static func writes(_ encoder: any Encoder) -> Bool {
+        encoder.userInfo[Explanation.formKey] != nil
+    }
 }

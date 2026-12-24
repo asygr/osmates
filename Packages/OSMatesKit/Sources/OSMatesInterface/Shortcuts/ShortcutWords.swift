@@ -15,7 +15,8 @@ public enum ShortcutWords {
 
     public static func subtitle(of machine: LibraryEntry) -> String {
         String(
-            localized: "\(system(of: machine)), \(state(of: machine))", bundle: .module,
+            localized: "shortcut.machine.line", defaultValue: "\(system(of: machine)), \(state(of: machine))",
+            bundle: .module,
             comment: "A machine in Shortcuts: its system and its state, as Windows, Running")
     }
 
@@ -49,9 +50,9 @@ public enum ShortcutWords {
         case .suspended: String(localized: "“\(name)” is suspended, with its memory saved.", bundle: .module)
         case .alreadySuspended: String(localized: "“\(name)” is already suspended.", bundle: .module)
         case .snapshot(let record) where record.includesMemory:
-            String(localized: "Took “\(record.name)” of “\(name)”, with its memory.", bundle: .module)
+            String(localized: "Took “\(record.shownName)” of “\(name)”, with its memory.", bundle: .module)
         case .snapshot(let record):
-            String(localized: "Took “\(record.name)” of “\(name)”, with its disks only.", bundle: .module)
+            String(localized: "Took “\(record.shownName)” of “\(name)”, with its disks only.", bundle: .module)
         }
     }
 
@@ -81,7 +82,7 @@ public enum ShortcutWords {
 
     // OSMates' surfaces mark a guest's words; a voice can't, so they are left out.
     public static func text(of explanation: Explanation) -> String {
-        explanation.text.rendered { _ in leftOut }
+        explanation.shown.text.rendered { _ in leftOut }
     }
 
     static var leftOut: String {
@@ -110,7 +111,7 @@ public enum ShortcutWords {
         case .phase(.creating), .phase(.creationInterrupted):
             String(localized: "“\(name)” is being created.", bundle: .module)
         case .heldByHost(let reason):
-            String(localized: "“\(name)” is paused because \(reason.cause).", bundle: .module)
+            String(localized: "“\(name)” is paused because \(reason.cause(in: .app)).", bundle: .module)
         case .origin(.template):
             String(
                 localized: "“\(name)” is a template, which never starts or changes. Turn it back into a machine first.",

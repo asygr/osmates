@@ -521,29 +521,24 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
     private func drop(_ files: [URL], at point: DisplayPoint) {
         guard let runner else { return }
         let paths = files.map { $0.path(percentEncoded: false) }
-        windowController?.showDrop(
-            files.count == 1
-                ? String(localized: "Dropping 1 item in the guest")
-                : String(localized: "Dropping \(files.count) items in the guest"))
+        windowController?.showDrop(String(localized: "Dropping \(files.count) items in the guest"))
         Task { [weak self] in
             await runner.personUsedWindow()
             do {
                 let effect = try await runner.drop(paths, at: point) { [weak self] fraction in
                     await self?.windowController?.showDrop(
-                        Self.progress(String(localized: "Copying to the guest"), fraction))
+                        fraction.map { String(localized: "Copying to the guest: \(Formats.percent($0))") }
+                            ?? String(localized: "Copying to the guest"))
                 }
                 self?.windowController?.showDrop(
                     effect == .none ? String(localized: "Nothing in the guest took the dropped files") : nil)
             } catch {
                 self?.windowController?.showDrop(nil)
                 self?.windowController?.alert(
-                    String(localized: "The files could not be dropped in the guest."), Explanation(error).description)
+                    String(localized: "The files could not be dropped in the guest."),
+                    Explanation(error).shown.description)
             }
         }
-    }
-
-    private static func progress(_ text: String, _ fraction: Double?) -> String {
-        fraction.map { "\(text): \(Int($0 * 100))%" } ?? text
     }
 
     private func takeDrag(at point: DisplayPoint, nudge: @escaping FileDragOut.Nudge) async -> [DraggedFile] {
@@ -552,7 +547,8 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
             return try await runner.dragOut(at: point, nudge: nudge)
         } catch {
             windowController?.alert(
-                String(localized: "The files could not be dragged out of the guest."), Explanation(error).description)
+                String(localized: "The files could not be dragged out of the guest."),
+                Explanation(error).shown.description)
             return []
         }
     }
@@ -573,11 +569,13 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
             try await runner.copyDragged(file, to: (try? HostFiles().resolve(folder).path) ?? folder) {
                 [weak self] fraction in
                 await self?.windowController?.showDrop(
-                    Self.progress(String(localized: "Copying from the guest"), fraction))
+                    fraction.map { String(localized: "Copying from the guest: \(Formats.percent($0))") }
+                        ?? String(localized: "Copying from the guest"))
             }
         } catch {
             windowController?.alert(
-                String(localized: "\(file.path) could not be copied from the guest."), Explanation(error).description)
+                String(localized: "\(file.path) could not be copied from the guest."),
+                Explanation(error).shown.description)
             throw error
         }
     }
@@ -684,11 +682,11 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
     private func appsOnlyRequested(_ on: Bool?, opening: String?) async -> SeamlessState {
         guard let appsOnly else {
             let name = model?.name ?? ""
-            let reason =
+            let reason: FailureReason =
                 if let model, !AppLaunchers.takes(model.spec) {
-                    AppLaunchersError.notOnThisMachine.description
+                    .appLaunchers(.notOnThisMachine)
                 } else {
-                    "\(name) shows no display yet."
+                    .seamless(.noDisplayYet(machine: name))
                 }
             return SeamlessState(machine: name, on: false, windows: 0, apps: 0, reason: on == true ? reason : nil)
         }
@@ -699,7 +697,7 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
     // A launcher's session: the view's endpoint for its app (ADR-0249 point 13).
     private func appsOnlyEndpoint(_ app: String?, opened: Bool) throws -> SeamlessEndpoint {
         guard let appsOnly else {
-            throw ServiceError.guestFeatureUnavailable("\(model?.name ?? "The machine") shows no display yet.")
+            throw ServiceError.guestFeatureUnavailable(.seamless(.noDisplayYet(machine: model?.name ?? "")))
         }
         return try appsOnly.endpoint(app: app, opened: opened)
     }
@@ -1100,7 +1098,7 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         let window = windowController?.prepareForQuestion(activating: activating)
         attract(activating: activating, hasWindow: window != nil)
         let alert = QuitQuestionAlert(
-            failure: MachineText.quitFailed(way, machine: model.name), Explanation(error).description)
+            failure: MachineText.quitFailed(way, machine: model.name), Explanation(error).shown.description)
         failure = alert
         alert.begin(on: window) { [weak self] _, _ in self?.failure = nil }
     }

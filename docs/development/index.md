@@ -14,6 +14,7 @@ Use these pages to build OSMates, check a change and prepare a release. Start wi
 | Sign, notarize and publish a release | [Releasing](releasing.md) |
 | Place code and follow API rules | [Code conventions](conventions.md) |
 | Design or change a screen in the current macOS design language | [Interface conventions](conventions.md#interface-conventions) |
+| Write or translate a text | [Strings and translations](conventions.md#strings-and-translations) |
 | Update the generated reference and decisions | [Writing docs](docs.md) |
 | Find targets and folders | [Repository layout](layout.md) |
 | Fix daemon registration, build mismatches and a device key the keychain asks for again | [Troubleshooting](troubleshooting.md) |

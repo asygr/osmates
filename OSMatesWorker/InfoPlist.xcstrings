@@ -1,0 +1,78 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSCameraUsageDescription" : {
+      "comment" : "Shown in the question macOS asks before OSMates may use the camera",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "A machine sees your Mac’s camera only when you turn its camera on."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo chỉ thấy camera của máy Mac khi bạn bật camera của máy ảo."
+          }
+        }
+      }
+    },
+    "NSMicrophoneUsageDescription" : {
+      "comment" : "Shown in the question macOS asks before OSMates may use the microphone",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "A machine records from your Mac’s microphone only when you turn its microphone on."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo chỉ ghi âm từ micrô của máy Mac khi bạn bật micrô của máy ảo."
+          }
+        }
+      }
+    },
+    "NSNetworkVolumesUsageDescription" : {
+      "comment" : "Shown in the question macOS asks before OSMates may read a network volume",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "OSMates reads the disc images and shared folders you keep on this network volume."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSMates đọc các ảnh đĩa và thư mục được chia sẻ mà bạn lưu trên ổ đĩa mạng này."
+          }
+        }
+      }
+    },
+    "NSRemovableVolumesUsageDescription" : {
+      "comment" : "Shown in the question macOS asks before OSMates may read an external drive",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "OSMates runs the machines and reads the disc images and shared folders you keep on this drive."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSMates chạy các máy ảo và đọc các ảnh đĩa và thư mục được chia sẻ mà bạn lưu trên ổ đĩa này."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
