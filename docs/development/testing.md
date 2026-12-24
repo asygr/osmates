@@ -92,6 +92,11 @@ Only the fuzz corpus run sets `SWIFT_BACKTRACE=enable=yes`, so that a child that
 other runs the backtracer makes the slow-input exit tests of `FuzzRunnerTests` end with success, and makes macOS tools
 such as `tar` and `ssh-keygen` print a warning into the output their tests read.
 
+An exit test's child that doesn't find its exit test runs the whole suite, whose exit tests start children again. On
+24 December 2026 that took a Mac down with 27,000 test processes. `ExitTestParent.claim()` before each
+`processExitsWith` ends such a child; `FuzzCampaign.make` calls it for the fuzz targets. A run by hand of a target with
+fuzz suites passes `--skip FuzzTests`, as `make test-swift` does.
+
 Each run also writes Swift Testing's events to `.build/test-results/<run>.jsonl` (`unit`, `application-hypervisor`,
 `roaming`, `repository`, `timing`, `fuzz`, `roaming-model`, `capture`, `metal`), one JSON line per event as it happens,
 so the file is whole up to the moment a run is ended. A goal replaces only its own runs' files. The tests a run started
