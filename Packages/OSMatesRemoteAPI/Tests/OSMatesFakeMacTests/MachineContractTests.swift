@@ -22,18 +22,22 @@ import Testing
 
     static func recorded(_ picture: Data) -> FakeContents.Recorded {
         let start = Date(timeIntervalSince1970: 1_790_000_000)
-        func step(_ id: String, _ action: Components.Schemas.ActivityStep.ActionPayload.Value1Payload)
-            -> Components.Schemas.ActivityStep
-        {
+        func step(
+            _ id: String, _ action: Components.Schemas.ActivityStep.ActionPayload.Value1Payload,
+            _ event: Components.Schemas.ActivityStep.EventPayload.Value1Payload
+        ) -> Components.Schemas.ActivityStep {
             .init(
                 id: id, time: start, actor: .init(kind: .init(.agent), name: "Claude Code"), action: .init(action),
-                title: "A step", outcome: .init(.done))
+                event: .init(event), title: "A step", outcome: .init(.done))
         }
         return .init(
             .init(
                 id: "r1", agent: "Claude Code", startedAt: start, endedAt: start + 60,
                 endReason: .init(.sessionEnded), stepCount: 2, sizeBytes: Int64(picture.count), videos: []),
-            steps: [.init(step: step("1", .look), pictureId: "p1"), .init(step: step("2", .run))],
+            steps: [
+                .init(step: step("1", .look, .lookedAtScreen), pictureId: "p1"),
+                .init(step: step("2", .run, .ranProgram)),
+            ],
             media: ["p1": picture])
     }
 
