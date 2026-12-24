@@ -87,16 +87,17 @@ import Testing
     }
 
     // The Overview's notice: none for a machine here, the forced move's cost for a fork.
+    // The text has the time too, which no sequence here may be part of.
     @Test func theOverviewSaysWhatTheCopyIs() throws {
         let here = RoamingMachineStatus(store: "home", roamingID: "r", machine: "win", place: .thisMac)
         #expect(OverviewWords.roaming(here, isRunning: false) == nil)
         var away = here
         away.place = .anotherMac
         away.macName = "Studio"
-        away.sequence = 4
+        away.sequence = 987
         away.checkpointAt = .now
         let anotherMac = try #require(OverviewWords.roaming(away, isRunning: false))
-        #expect(anotherMac.title.contains("“Studio”") && anotherMac.text.contains("4"))
+        #expect(anotherMac.title.contains("“Studio”") && anotherMac.text.contains("987"))
         away.place = .fork
         let running = try #require(OverviewWords.roaming(away, isRunning: true))
         #expect(
@@ -111,16 +112,16 @@ import Testing
         let park = ConfirmationWords.park(machine: "win", store: "home")
         #expect(park.title.contains("“win”") && park.message.contains("“home”"))
         var status = RoamingMachineStatus(
-            store: "home", roamingID: "r", machine: "win", place: .anotherMac, macName: "Studio", sequence: 7,
+            store: "home", roamingID: "r", machine: "win", place: .anotherMac, macName: "Studio", sequence: 987,
             checkpointAt: .now)
         let move = ConfirmationWords.forcedMove(status)
-        #expect(move.title.contains("“win”") && move.title.contains("“Studio”") && move.message.contains("7"))
+        #expect(move.title.contains("“win”") && move.title.contains("“Studio”") && move.message.contains("987"))
         status.macName = nil
         status.mac = "ab12"
         #expect(ConfirmationWords.forcedMove(status).title.contains("“ab12”"), "the CLI's device ID")
-        status.unverified = .init(sequence: 6, madeAt: .now)
+        status.unverified = .init(sequence: 654, madeAt: .now)
         let unverified = ConfirmationWords.forcedMove(status).message
-        #expect(unverified.contains("“home”") && unverified.contains("6") && !unverified.contains("7"))
+        #expect(unverified.contains("“home”") && unverified.contains("654") && !unverified.contains("987"))
     }
 
     @Test func aStoreSaysWhatItsProviderPromises() throws {
