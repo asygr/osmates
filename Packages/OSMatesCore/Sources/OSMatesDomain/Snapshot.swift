@@ -76,48 +76,64 @@ public struct SnapshotRecord: Codable, Hashable, Sendable, Identifiable {
     }
 
     // Before claude-code, 2026-10-24 10:41
-    public static func sessionName(for client: String, at date: Date) -> String {
-        named("Before ", GuestText.printable(client), at: date)
+    public static func sessionName(for client: String, at date: Date, in words: Wording = .english) -> String {
+        fitted(GuestText.printable(client)) { words("Before \($0), \(minute(date))") }
     }
 
     // Before Claude Code, 2026-11-10 09:14 (ADR-0163)
-    public static func codeSessionName(for agent: CodingAgent, at date: Date) -> String {
-        named("Before ", agent.title, at: date)
+    public static func codeSessionName(for agent: CodingAgent, at date: Date, in words: Wording = .english) -> String {
+        fitted(agent.title) { words("Before \($0), \(minute(date))") }
     }
 
     // Before Windows drivers virtio-win 0.1.302 and WinFsp 2.2, 2026-11-02 09:14 (ADR-0114)
-    public static func driversName(for set: String, at date: Date) -> String {
-        named("Before Windows drivers ", set, at: date)
+    public static func driversName(for set: String, at date: Date, in words: Wording = .english) -> String {
+        fitted(set) { words("Before Windows drivers \($0), \(minute(date))") }
     }
 
     // Asked by root, 2026-10-31 10:02: a snapshot a program in the guest took without a name, which several may share
     // (ADR-0131).
     public static func guestName(account: String, at date: Date) -> String {
-        named("Asked by ", GuestText.printable(account), at: date)
+        fitted(GuestText.printable(account)) { "Asked by \($0), \(minute(date))" }
     }
 
     // The name cut short to leave the minute within a snapshot name's length.
-    private static func named(_ prefix: String, _ name: String, at date: Date) -> String {
-        let time = date.formatted(
+    private static func fitted(_ name: String, in sentence: (String) -> String) -> String {
+        let over = sentence(name).count - maximumNameLength
+        return over > 0 ? sentence(String(name.dropLast(over + 1)) + "…") : sentence(name)
+    }
+
+    private static func minute(_ date: Date) -> String {
+        date.formatted(
             Date.VerbatimFormatStyle(
                 format:
                     "\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits) \(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)",
                 timeZone: .current, calendar: Calendar(identifier: .gregorian)))
-        let suffix = ", \(time)"
-        let room = maximumNameLength - prefix.count - suffix.count
-        return prefix + (name.count > room ? String(name.prefix(room - 1)) + "…" : name) + suffix
+    }
+
+    // An automatic snapshot is saved under its English name, which the command line and MCP find it by; the app words
+    // the origin instead, unless the person renamed it (ADR-0275).
+    public func name(in words: Wording) -> String {
+        origin.name(name, in: words)
     }
 
     // What it holds, in a few words.
-    public var contents: String {
-        includesMemory ? "memory and disk" : isCrashConsistent ? "disk, as after a power cut" : "disk"
+    public var contents: String { contents(in: .english) }
+
+    public func contents(in words: Wording) -> String {
+        includesMemory
+            ? words("memory and disk") : isCrashConsistent ? words("disk, as after a power cut") : words("disk")
     }
 
     // What to know before relying on it, if anything.
-    public var caveat: String? {
+    public var caveat: String? { caveat(in: .english) }
+
+    public func caveat(in words: Wording) -> String? {
         isCrashConsistent
-            ? "The guest agent did not write the guest's cached data out first, so it holds only what was on the "
-                + "disks, as after a power cut."
+            ? words(
+                """
+                The guest agent did not write the guest's cached data out first, so it holds only what was on the disks, \
+                as after a power cut.
+                """)
             : nil
     }
 
@@ -222,26 +238,39 @@ public enum SnapshotOrigin: Codable, Hashable, Sendable {
         if case .beforeMacOSUpdate(let mark) = self { mark } else { nil }
     }
 
+    // A name the person gave stays as they wrote it. The saved minute is the clock's of the time zone the Mac was in.
+    func name(_ name: String, in words: Wording) -> String {
+        guard let english = automaticName, Self.anyMinute(name) == Self.anyMinute(english) else { return name }
+        return automaticName(in: words) ?? name
+    }
+
+    private static func anyMinute(_ name: String) -> String {
+        name.replacing(/, \d+-\d{2}-\d{2} \d{2}:\d{2}$/, with: ", 0000-00-00 00:00")
+    }
+
     // The name an automatic snapshot gets, within a snapshot name's length.
-    public var automaticName: String? {
+    public var automaticName: String? { automaticName(in: .english) }
+
+    public func automaticName(in words: Wording) -> String? {
         let name: String? =
             switch self {
             case .manual, .agent: nil
-            case .agentSession(let mark): SnapshotRecord.sessionName(for: mark.clientName, at: mark.startedAt)
-            case .beforeRevert(_, let client?): "Before undoing \(client) session"
-            case .beforeRevert(let target, nil): "Before reverting to \(target)"
-            case .schedule(.hourly): "Hourly snapshot"
-            case .schedule(.daily): "Daily snapshot"
-            case .schedule(.never): "Scheduled snapshot"
-            case .beforeUpdate(_, let to): "Before OSMates \(to.version)"
-            case .beforeDrivers(let set, let date): SnapshotRecord.driversName(for: set, at: date)
+            case .agentSession(let mark):
+                SnapshotRecord.sessionName(for: mark.clientName, at: mark.startedAt, in: words)
+            case .beforeRevert(_, let client?): words("Before undoing \(client) session")
+            case .beforeRevert(let target, nil): words("Before reverting to \(target)")
+            case .schedule(.hourly): words("Hourly snapshot")
+            case .schedule(.daily): words("Daily snapshot")
+            case .schedule(.never): words("Scheduled snapshot")
+            case .beforeUpdate(_, let to): words("Before OSMates \(to.version)")
+            case .beforeDrivers(let set, let date): SnapshotRecord.driversName(for: set, at: date, in: words)
             case .guest: nil
-            case .beforeGuestRevert(let target): "Before a program in the machine reverted to \(target)"
-            case .codeSession(let agent, let date): SnapshotRecord.codeSessionName(for: agent, at: date)
-            case .beforeMacOSUpdate(let mark): mark.snapshotName
-            case .beforeFirmwareUpdate(_, let to): "Before firmware \(to)"
-            case .checkpoint(let sequence): "Checkpoint \(sequence)"
-            case .received(let sequence): "Checkpoint \(sequence) received"
+            case .beforeGuestRevert(let target): words("Before a program in the machine reverted to \(target)")
+            case .codeSession(let agent, let date): SnapshotRecord.codeSessionName(for: agent, at: date, in: words)
+            case .beforeMacOSUpdate(let mark): mark.snapshotName(in: words)
+            case .beforeFirmwareUpdate(_, let to): words("Before firmware \(to)")
+            case .checkpoint(let sequence): words("Checkpoint \(String(sequence))")
+            case .received(let sequence): words("Checkpoint \(String(sequence)) received")
             }
         return name.map { String($0.prefix(SnapshotRecord.maximumNameLength)) }
     }
@@ -417,20 +446,23 @@ extension MachineBundle {
     }
 }
 
-public enum SnapshotError: Error, Equatable, Sendable {
+public enum SnapshotError: Error, Codable, Hashable, Sendable {
     case invalidName(String)
     case noSuchSnapshot(String)
     case ambiguousName(String, [UUID])
 }
 
-extension SnapshotError: CustomStringConvertible {
-    public var description: String {
+extension SnapshotError: Worded {
+    public func description(in words: Wording) -> String {
         switch self {
-        case .invalidName(let name): "\"\(name)\" is not a valid snapshot name: use 1 to 100 characters."
-        case .noSuchSnapshot(let name): "There is no snapshot \(name)."
+        case .invalidName(let name): words("\"\(name)\" is not a valid snapshot name: use 1 to 100 characters.")
+        case .noSuchSnapshot(let name): words("There is no snapshot \(name).")
         case .ambiguousName(let name, let ids):
-            "\(ids.count) snapshots are named \"\(name)\"; name one by its identifier: "
-                + ids.map(\.uuidString).joined(separator: ", ") + "."
+            words(
+                """
+                \(ids.count) snapshots are named "\(name)"; name one by its identifier: \
+                \(ids.map(\.uuidString).joined(separator: ", ")).
+                """)
         }
     }
 }

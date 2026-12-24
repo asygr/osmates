@@ -90,10 +90,10 @@ public struct SSHAccess: Sendable {
         do {
             result = try await run(["/bin/sh", "-c", Self.unixScript], as: user, input: line + "\n")
         } catch ServiceError.guestRequestFailed(let reason) where reason.contains("there is no user") {
-            throw ServiceError.sshUnavailable("No account \(user) in \(machine).")
+            throw ServiceError.sshUnavailable(.ssh(.noAccount(user: user, machine: machine)))
         }
         guard result.exitCode == 0 else {
-            throw failure("could not add OSMates' key to \(user)'s authorized_keys", result)
+            throw failure(.addKey(user: user), result)
         }
         let home = Self.home(String(decoding: result.standardOutput, as: UTF8.self), user: user, system: system)
         if system == .linux {
@@ -111,27 +111,17 @@ public struct SSHAccess: Sendable {
             return
         }
         let result = try await run([restorecon, "-R", folder])
-        guard result.exitCode == 0 else { throw failure("could not label \(folder) for SELinux", result) }
+        guard result.exitCode == 0 else { throw failure(.labelFolder(folder), result) }
     }
 
     private func authorizeOnWindows(_ line: String, as user: String) async throws -> String {
         let result = try await run(GuestCommand.powerShell(Self.windowsScript), input: line + "\n")
         switch result.exitCode {
         case 0: return Self.home("", user: user, system: .windows)
-        case 3: throw ServiceError.sshUnavailable(Self.windowsServerMissing(machine))
-        case 4: throw ServiceError.sshUnavailable(Self.windowsServerStopped(machine))
-        default: throw failure("could not add OSMates' key to administrators_authorized_keys", result)
+        case 3: throw ServiceError.sshUnavailable(.ssh(.noServer(machine)))
+        case 4: throw ServiceError.sshUnavailable(.ssh(.serverStopped(machine)))
+        default: throw failure(.addAdministratorsKey, result)
         }
-    }
-
-    static func windowsServerMissing(_ machine: String) -> String {
-        "\(machine) has no OpenSSH Server, which OSMates does not install. Add it, and let its firewall rule cover "
-            + "OSMates' network, with Microsoft's commands: \(WindowsOpenSSH.installLine(for: machine))."
-    }
-
-    static func windowsServerStopped(_ machine: String) -> String {
-        "OpenSSH Server does not run in \(machine). Start it, and let its firewall rule cover OSMates' network: "
-            + "\(WindowsOpenSSH.startLine(for: machine))."
     }
 
     // What the account's shell gave as its home, if it is an absolute path of printable characters, else where the
@@ -158,7 +148,7 @@ public struct SSHAccess: Sendable {
         var keys = try await readHostKeys()
         if keys.isEmpty, system == .macOS {
             let result = try await run(["/usr/bin/ssh-keygen", "-A"])
-            guard result.exitCode == 0 else { throw failure("could not make the guest's SSH host keys", result) }
+            guard result.exitCode == 0 else { throw failure(.makeHostKeys, result) }
             keys = try await readHostKeys()
         }
         if keys.isEmpty, system == .linux {
@@ -168,7 +158,7 @@ public struct SSHAccess: Sendable {
                 keys = try await readHostKeys()
             }
         }
-        guard !keys.isEmpty else { throw ServiceError.sshUnavailable(noHostKeys) }
+        guard !keys.isEmpty else { throw ServiceError.sshUnavailable(.ssh(.noHostKeys(machine, system))) }
         return keys
     }
 
@@ -176,20 +166,6 @@ public struct SSHAccess: Sendable {
     // host keys its disk carries. Without cloud-init, or after the wait, the keys are read as they are.
     private func settleCloudInit() async {
         _ = try? await run(["/usr/bin/cloud-init", "status", "--wait"], timeout: timing.hostKeyWait)
-    }
-
-    private var noHostKeys: String {
-        switch system {
-        case .linux:
-            "\(machine) has no SSH host keys. Install openssh-server in the guest with its package manager."
-        case .macOS:
-            "\(machine) has no SSH host keys, and `ssh-keygen -A` made none."
-        case .freeBSD:
-            "\(machine) has no SSH host keys. Start sshd in the guest: service sshd onestart."
-        case .windows:
-            "OpenSSH Server in \(machine) has made no host keys yet; restart it: "
-                + WindowsOpenSSH.restartLine(for: machine) + "."
-        }
     }
 
     // A missing file is skipped, and so is one that is not a single key line.
@@ -217,14 +193,14 @@ public struct SSHAccess: Sendable {
             GuestCommand(arguments, user: user, standardInput: input.map { Data($0.utf8) }, timeout: timeout))
     }
 
-    private func failure(_ what: String, _ result: GuestCommandResult) -> ServiceError {
+    private func failure(_ step: SSHFailure.Step, _ result: GuestCommandResult) -> ServiceError {
         let text =
             system == .windows
             ? PowerShellStandardError.text(of: result.standardError)
             : String(decoding: result.standardError, as: UTF8.self)
         let said = GuestText.printable(text).trimmingCharacters(in: .whitespaces)
-        let status = result.timedOut ? "timed out" : "exited with \(result.exitCode.map(String.init) ?? "a signal")"
-        return .sshUnavailable(
-            "The guest agent \(what) in \(machine): the command \(status)\(said.isEmpty ? "." : ": \(said)")")
+        let end: SSHFailure.CommandEnd =
+            result.timedOut ? .timedOut : result.exitCode.map { .exited($0) } ?? .signal
+        return .sshUnavailable(.ssh(.stepFailed(step, machine: machine, end, said: said)))
     }
 }

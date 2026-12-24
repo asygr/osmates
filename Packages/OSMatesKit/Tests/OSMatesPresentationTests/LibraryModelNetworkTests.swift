@@ -15,7 +15,7 @@ extension LibraryModelTests {
         let dev = try await machine("dev")
         try await runMachine(dev)
         try await supervisor.report(
-            .failed, detail: Self.hung.description, startFailure: .network(Self.hung), for: dev.id)
+            .failed, detail: .hostNetwork(Self.hung), startFailure: .network(Self.hung), for: dev.id)
         launcher.exit(7)
         let model = makeModel()
         let running = try await run(model)

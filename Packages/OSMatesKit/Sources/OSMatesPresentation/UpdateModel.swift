@@ -15,7 +15,7 @@ public final class UpdateModel {
         public var choices: [UpdateChoice]
         public var choice: UpdateChoice?
         // Why Suspend is not offered, or not the default.
-        public var why: String?
+        public var why: UpdateLimit?
         public var step: UpdateStep
         public var reason: String?
         // The version of a worker of another build that runs it.
@@ -54,7 +54,7 @@ public final class UpdateModel {
     public private(set) var installedVersion: String?
     public private(set) var runningVersion: String?
     public private(set) var isFinishing = false
-    public private(set) var failure: String?
+    public private(set) var failure: FailureReason?
     public var isSheetShown = false
     private var shownThisLaunch = false
     private var choices: [String: UpdateChoice] = [:]
@@ -183,7 +183,7 @@ public final class UpdateModel {
                 await self?.show(situation)
             }
         } catch {
-            result = .failed((error as? UpdateTransitionError)?.description ?? String(describing: error))
+            result = .failed(FailureReason(error))
         }
         isFinishing = false
         // A step that failed leaves the update to the person's next choice, with the choices it has now.

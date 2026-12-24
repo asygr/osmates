@@ -43,8 +43,8 @@ import Testing
         quiet.heard(at: at(0))
         quiet.wrote(1, at: at(0))
         quiet.wrote(2, at: at(1))
-        quiet.hold("the person paused it", at: at(5))
-        #expect(quiet.silence(at: at(20)).held == "the person paused it")
+        quiet.hold(.paused(.person), at: at(5))
+        #expect(quiet.silence(at: at(20)).held == .paused(.person))
         quiet.hold(nil, at: at(35))
         let silence = quiet.silence(at: at(40))
         #expect(silence.agentSilentFor == .seconds(10))
@@ -55,13 +55,13 @@ import Testing
     // A macOS set-up's bounds leave it out (ADR-0080).
     @Test func addsUpEveryHold() {
         var quiet = GuestQuiet(startedAt: start)
-        quiet.hold("the person paused it", at: at(5))
-        quiet.hold("Taking a snapshot.", at: at(8))
+        quiet.hold(.paused(.person), at: at(5))
+        quiet.hold(.takingSnapshot, at: at(8))
         #expect(quiet.held(at: at(9)) == .seconds(4))
         quiet.hold(nil, at: at(10))
         quiet.started(at: at(100))
         quiet.heard(at: at(100))
-        quiet.hold("the person paused it", at: at(120))
+        quiet.hold(.paused(.person), at: at(120))
         quiet.hold(nil, at: at(121))
 
         #expect(quiet.held(at: at(200)) == .seconds(6), "the first hold is no longer kept for the silence")

@@ -11,11 +11,13 @@ public enum RosettaAvailability: String, Codable, Hashable, Sendable, CaseIterab
     case notInstalled
     case notSupported
 
-    public var reason: String? {
+    public var reason: String? { reason(in: .english) }
+
+    public func reason(in words: Wording) -> String? {
         switch self {
         case .installed: nil
-        case .notInstalled: "Rosetta for Linux isn't installed on this Mac"
-        case .notSupported: "this Mac doesn't support Rosetta for Linux"
+        case .notInstalled: words("Rosetta for Linux isn't installed on this Mac")
+        case .notSupported: words("this Mac doesn't support Rosetta for Linux")
         }
     }
 
@@ -54,13 +56,13 @@ public struct RosettaStatus: Codable, Hashable, Sendable {
     }
 }
 
-public enum RosettaError: Error, Equatable, Sendable, CustomStringConvertible {
+public enum RosettaError: Error, Codable, Hashable, Sendable, Worded {
     case notOnThisMachine
 
-    public var description: String {
+    public func description(in words: Wording) -> String {
         switch self {
         case .notOnThisMachine:
-            "Rosetta runs x86_64 Linux programs, so only a Linux machine on Apple Virtualization has it."
+            words("Rosetta runs x86_64 Linux programs, so only a Linux machine on Apple Virtualization has it.")
         }
     }
 }

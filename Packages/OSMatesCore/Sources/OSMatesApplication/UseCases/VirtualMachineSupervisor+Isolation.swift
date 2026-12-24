@@ -24,7 +24,7 @@ extension VirtualMachineSupervisor {
         let policy = try await egressPolicy(of: id)
         if network == .keepAllowlist, policy.mode == .open {
             throw ServiceError.invalidInput(
-                IsolationError.noAllowlist(machine: found.name, mode: policy.mode).description)
+                FailureReason(IsolationError.noAllowlist(machine: found.name, mode: policy.mode)))
         }
         var outcomes: [PartOutcome] = []
         if network == .blocked, policy.mode != .blocked {
@@ -85,7 +85,7 @@ extension VirtualMachineSupervisor {
     struct PartOutcome {
         var part: IsolationPart
         var restartNeeded = false
-        var failure: String?
+        var failure: FailureReason?
     }
 
     // `body` says whether the part goes only once OSMates restarts the machine.
@@ -93,7 +93,7 @@ extension VirtualMachineSupervisor {
         do {
             outcomes.append(PartOutcome(part: part, restartNeeded: try await body()))
         } catch {
-            outcomes.append(PartOutcome(part: part, failure: ServiceError.text(of: error).description))
+            outcomes.append(PartOutcome(part: part, failure: FailureReason(error)))
         }
     }
 }

@@ -61,8 +61,9 @@ public struct TestMatrix: Sendable {
             }
             guard let run = request.run(of: machine.name, system: machine.operatingSystem) else {
                 throw ServiceError.invalidInput(
-                    "No script runs on \(machine.name), a \(machine.operatingSystem.rawValue) machine: a .ps1, .cmd or "
-                        + ".bat script runs on Windows, any other on Linux and macOS.")
+                    FailureReason(
+                        "No script runs on \(machine.name), a \(machine.operatingSystem.rawValue) machine: a .ps1, .cmd or "
+                            + ".bat script runs on Windows, any other on Linux and macOS."))
             }
             entries.append(
                 MatrixEntry(

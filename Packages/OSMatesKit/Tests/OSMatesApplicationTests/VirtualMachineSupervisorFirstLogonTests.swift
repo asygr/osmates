@@ -111,7 +111,8 @@ extension VirtualMachineSupervisorTests {
 
         _ = try await restarted.rejoin(assignment, state: .running, worker: 9, control: control)
 
-        let failure = ServiceError.installationFailed(HostText(host: Self.failedFirstLogon("install the guest agent")))
+        let failure = ServiceError.installationFailed(.creation(.firstLogon(.agent)))
+        #expect(failure.description.hasSuffix(Self.failedFirstLogon("install the guest agent")))
         try await eventually { try await state(of: "win", in: restarted) == .interrupted(.failed(failure.explanation)) }
         #expect(await store.configurations[id] == nil)
     }

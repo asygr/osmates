@@ -859,7 +859,7 @@ import Testing
 
     // MARK: - Paused for disk space (ADR-0046)
 
-    static let fullVolume = "the volume holding /m/disk.img is full; the machine continues once there is room"
+    static let fullVolume = FailureReason.paused(.volumeFull(path: "/m/disk.img"))
 
     // Its screen stands still, so its thumbnail is asked for once; its window and Force Stop stay offered.
     @Test func thumbnailsPausedMachines() async throws {
@@ -897,7 +897,7 @@ import Testing
         let running = try await run(model)
 
         try await supervisor.report(
-            .paused, detail: PauseReason.person.description, pauseReason: .person, for: desk.id)
+            .paused, detail: .hold(.person), pauseReason: .person, for: desk.id)
 
         try await observing { item(model, "desk")?.pauseReason == .person }
         let paused = try #require(item(model, "desk"))
@@ -913,7 +913,7 @@ import Testing
         let running = try await run(model)
         let low = PauseReason.volumeLow(path: "/m/disk.img", resumesAt: 6 << 30)
 
-        try await supervisor.report(.paused, detail: low.description, pauseReason: low, for: desk.id)
+        try await supervisor.report(.paused, detail: .hold(low), pauseReason: low, for: desk.id)
 
         try await observing { item(model, "desk")?.pauseReason == low }
         let paused = try #require(item(model, "desk"))
@@ -929,7 +929,7 @@ import Testing
         let running = try await run(model)
         let unsaved = PauseReason.tpmStateUnsaved(path: "/m/tpm/tpm2-00.permall", reason: "Permission denied")
 
-        try await supervisor.report(.paused, detail: unsaved.description, pauseReason: unsaved, for: desk.id)
+        try await supervisor.report(.paused, detail: .hold(unsaved), pauseReason: unsaved, for: desk.id)
 
         try await observing { item(model, "desk")?.pauseReason == unsaved }
         let paused = try #require(item(model, "desk"))

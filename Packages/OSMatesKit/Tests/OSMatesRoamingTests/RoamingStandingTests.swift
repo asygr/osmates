@@ -75,7 +75,8 @@ import Testing
             case ServiceError.roaming(.enableStopped): self = .enableStopped
             case ServiceError.roaming(.movedAway): self = .movedAway
             case ServiceError.roaming(.onAnotherMac): self = .onAnotherMac
-            case ServiceError.invalidInput(let text): self = .waits(text)
+            case ServiceError.roaming(.machinesFirst(let store, let first)):
+                self = .waits(RoamingProblem.machinesFirst(store: store, first).description)
             default: return nil
             }
         }

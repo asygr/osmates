@@ -208,32 +208,34 @@ public struct NetworkRecords: Codable, Hashable, Sendable {
 }
 
 // Why a network does not take the interface asked (ADR-0078, amended 2026-12-08).
-public enum NetworkInterfaceRefusal: Error, Codable, Hashable, Sendable, CustomStringConvertible {
+public enum NetworkInterfaceRefusal: Error, Codable, Hashable, Sendable, Worded {
     case needsSharedNetwork
     case invalidInterface(String)
 
-    public var explanation: Explanation {
+    public var explanation: Explanation { explanation(in: .english) }
+
+    public func explanation(in words: Wording) -> Explanation {
         switch self {
         case .needsSharedNetwork:
-            Explanation(
+            words.explanation(
                 problem: "Only a shared network sends through an interface of this Mac's.",
                 suggestion: "Put the machine on a shared network, and name the interface for that network.",
                 kind: .wrongInput)
         case .invalidInterface(let interface):
-            Explanation(
+            words.explanation(
                 problem: "\(interface) is not the name of a network interface.",
                 suggestion: "Use a name such as en0, from `route -n get default` or `ifconfig`, or auto.",
                 kind: .wrongInput)
         }
     }
 
-    public var description: String {
-        explanation.description
+    public func description(in words: Wording) -> String {
+        explanation(in: words).description
     }
 }
 
 // Why a machine does not get the fixed address asked (ADR-0148 point 8, amended).
-public enum FixedAddressRefusal: Error, Codable, Hashable, Sendable, CustomStringConvertible {
+public enum FixedAddressRefusal: Error, Codable, Hashable, Sendable, Worded {
     // NAT, or a network a spec file names with its own settings.
     case needsNamedNetwork
     case notPrivate(IPv4Address)
@@ -246,61 +248,68 @@ public enum FixedAddressRefusal: Error, Codable, Hashable, Sendable, CustomStrin
     // The network runs, with these machines on it, or a spec file's when there are none.
     case networkRuns(network: String, machines: [String])
 
-    public var explanation: Explanation {
+    public var explanation: Explanation { explanation(in: .english) }
+
+    public func explanation(in words: Wording) -> Explanation {
         switch self {
         case .needsNamedNetwork:
-            Explanation(
+            words.explanation(
                 problem: "A fixed address needs a shared or host-only network, not the machine's own NAT.",
                 suggestion: "Put the machine on a shared or host-only network with the address.", kind: .wrongInput)
         case .notPrivate(let address):
-            Explanation(
-                problem: "\(address) is not a private address, and a network on it would hide that part of the "
-                    + "internet from this Mac.",
+            words.explanation(
+                problem: """
+                    \(address.description) is not a private address, and a network on it would hide that part of the internet \
+                    from this Mac.
+                    """,
                 suggestion: "Use an address in 10.0.0.0/8, 172.16.0.0/12 or 192.168.0.0/16.", kind: .wrongInput)
         case .outsideSubnet(let address, let network, let subnet):
-            Explanation(
-                problem: "\(address) is outside \(network)'s subnet, \(subnet).",
-                suggestion: "Use an address from \(subnet.assignable.lowerBound) to \(subnet.assignable.upperBound).",
+            words.explanation(
+                problem: "\(address.description) is outside \(network)'s subnet, \(subnet.description).",
+                suggestion:
+                    "Use an address from \(subnet.assignable.lowerBound.description) to \(subnet.assignable.upperBound.description).",
                 kind: .wrongInput)
         case .reservedAddress(let address, let subnet):
-            Explanation(
-                problem: "\(address) is the network's own address, this Mac's or the broadcast address of \(subnet).",
-                suggestion: "Use an address from \(subnet.assignable.lowerBound) to \(subnet.assignable.upperBound).",
+            words.explanation(
+                problem:
+                    "\(address.description) is the network's own address, this Mac's or the broadcast address of \(subnet.description).",
+                suggestion:
+                    "Use an address from \(subnet.assignable.lowerBound.description) to \(subnet.assignable.upperBound.description).",
                 kind: .wrongInput)
         case .subnetTaken(let subnet, let network):
-            Explanation(
-                problem: "\(subnet) overlaps the subnet of the network \(network).",
+            words.explanation(
+                problem: "\(subnet.description) overlaps the subnet of the network \(network).",
                 suggestion: "Use an address in another /24.", kind: .wrongInput)
         case .subnetRouted(let subnet, let interface):
-            Explanation(
-                problem: "This Mac already reaches \(subnet) through \(interface), and a network on it would hide that "
-                    + "from the Mac.",
+            words.explanation(
+                problem: """
+                    This Mac already reaches \(subnet.description) through \(interface), and a network on it would hide that \
+                    from the Mac.
+                    """,
                 suggestion: "Use an address in another /24.", kind: .wrongInput)
         case .taken(let address, let network, let machine):
-            Explanation(
-                problem: "\(address) is \(machine)'s fixed address on \(network).",
+            words.explanation(
+                problem: "\(address.description) is \(machine)'s fixed address on \(network).",
                 suggestion: "Use another address, or take \(machine)'s away first.", kind: .wrongInput)
         case .networkRuns(let network, let machines):
-            Explanation(
-                problem: "\(network) runs"
-                    + (machines.isEmpty ? " for a machine from a spec file" : " for \(Self.listed(machines))")
-                    + ", and its fixed addresses and interface change only as it is made, once no machine is on it.",
+            words.explanation(
+                problem: machines.isEmpty
+                    ? """
+                    \(network) runs for a machine from a spec file, and its fixed addresses and interface change only as \
+                    it is made, once no machine is on it.
+                    """
+                    : """
+                    \(network) runs for \(words.list(machines)), and its fixed addresses and interface change only as it \
+                    is made, once no machine is on it.
+                    """,
                 suggestion: machines.isEmpty
                     ? "Stop that machine, then change the network's setting."
-                    : "Stop \(Self.listed(machines)), then change the network's setting.",
+                    : "Stop \(words.list(machines)), then change the network's setting.",
                 actions: machines.map { .shutDown(machine: $0) }, kind: .temporary)
         }
     }
 
-    public var description: String {
-        explanation.description
-    }
-
-    private static func listed(_ names: [String]) -> String {
-        switch names.count {
-        case 0: ""
-        case 1: names[0]
-        default: names.dropLast().joined(separator: ", ") + " and " + (names.last ?? "")
-        }
+    public func description(in words: Wording) -> String {
+        explanation(in: words).description
     }
 }

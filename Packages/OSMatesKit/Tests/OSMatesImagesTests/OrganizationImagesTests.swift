@@ -236,7 +236,7 @@ import Testing
         let listing = try await images().organizationImages(credentials: [:])
         #expect(listing.images.map(\.tag) == ["1.0"])
         #expect(listing.problems.map(\.repository) == [missing.description, closed.description])
-        #expect(listing.problems.last?.problem.contains(locked.host) == true)
+        #expect(listing.problems.last?.problem.description.contains(locked.host) == true)
     }
 
     @Test func listingAndSettingNeedTeamAndTheOrganizationsListWins() async throws {

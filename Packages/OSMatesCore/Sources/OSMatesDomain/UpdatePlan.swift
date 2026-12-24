@@ -97,9 +97,9 @@ public struct UpdatePlan: Codable, Hashable, Sendable {
         public var choices: [UpdateChoice]
         public var defaultChoice: UpdateChoice?
         // Why Suspend is not offered, or not the default.
-        public var why: String?
+        public var why: UpdateLimit?
 
-        public init(id: String, choices: [UpdateChoice], defaultChoice: UpdateChoice?, why: String? = nil) {
+        public init(id: String, choices: [UpdateChoice], defaultChoice: UpdateChoice?, why: UpdateLimit? = nil) {
             self.id = id
             self.choices = choices
             self.defaultChoice = defaultChoice
@@ -109,9 +109,6 @@ public struct UpdatePlan: Codable, Hashable, Sendable {
 
     // The memory a suspend saves, and 1 GiB more, as a suspend checks (ADR-0064).
     public static let suspendMargin: UInt64 = 1 << 30
-    public static let roomForAll = "Not enough room to suspend every machine."
-    public static let fromSpecFile = "Started from a spec file; the new OSMates has no record to start it from."
-
     public var phase: UpdatePhase
     // Bytes the library's volume has for important use.
     public var room: UInt64
@@ -144,7 +141,7 @@ public struct UpdatePlan: Codable, Hashable, Sendable {
                 }
                 guard item.library else {
                     return Offer(
-                        id: item.id, choices: [.shutDown, .wait], defaultChoice: .wait, why: Self.fromSpecFile)
+                        id: item.id, choices: [.shutDown, .wait], defaultChoice: .wait, why: .fromSpecFile)
                 }
                 let needed = item.memory + Self.suspendMargin
                 if let why = suspendRefusal(of: item, needing: needed, engineRevision: engineRevision) {
@@ -152,7 +149,7 @@ public struct UpdatePlan: Codable, Hashable, Sendable {
                 }
                 guard reserved + needed <= room else {
                     return Offer(
-                        id: item.id, choices: [.suspend, .shutDown, .wait], defaultChoice: .wait, why: Self.roomForAll)
+                        id: item.id, choices: [.suspend, .shutDown, .wait], defaultChoice: .wait, why: .roomForAll)
                 }
                 reserved += needed
                 return Offer(id: item.id, choices: [.suspend, .shutDown, .wait], defaultChoice: .suspend)
@@ -172,16 +169,37 @@ public struct UpdatePlan: Codable, Hashable, Sendable {
         }
     }
 
-    private func suspendRefusal(of item: Item, needing needed: UInt64, engineRevision: String?) -> String? {
+    private func suspendRefusal(of item: Item, needing needed: UInt64, engineRevision: String?) -> UpdateLimit? {
         if let refusal = item.refusal {
-            return "It cannot be suspended: \(refusal)."
+            return .refused(refusal)
         }
         if item.engine, item.engineRevision != engineRevision {
-            return "This update changes the OSMates engine, which does not resume memory an earlier engine saved."
+            return .otherEngine
         }
         if needed > room {
-            return "The library's volume has no room for its memory."
+            return .noRoom
         }
         return nil
+    }
+}
+
+// Why an update does not offer to suspend a machine, or not first.
+public enum UpdateLimit: Hashable, Sendable, Worded {
+    case fromSpecFile
+    case roomForAll
+    case noRoom
+    case otherEngine
+    // An osmatesd of an earlier build says why, in English.
+    case refused(String)
+
+    public func description(in words: Wording) -> String {
+        switch self {
+        case .fromSpecFile: words("Started from a spec file; the new OSMates has no record to start it from.")
+        case .roomForAll: words("Not enough room to suspend every machine.")
+        case .noRoom: words("The library's volume has no room for its memory.")
+        case .otherEngine:
+            words("This update changes the OSMates engine, which does not resume memory an earlier engine saved.")
+        case .refused(let reason): words("It cannot be suspended: \(reason).")
+        }
     }
 }

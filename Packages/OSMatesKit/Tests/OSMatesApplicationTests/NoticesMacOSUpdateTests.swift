@@ -15,7 +15,7 @@ extension NoticesTests {
         let (notices, running) = makeNotices()
         defer { running.cancel() }
         let offered = MacOSVersion("27.2")
-        let reason = "There is not enough room on Macintosh HD to save mac."
+        let reason: FailureReason = "There is not enough room on Macintosh HD to save mac."
 
         note(notices, .macOSUpdateNotSaved(offered: offered, reason: reason), id, "mac")
         note(notices, .macOSUpdateNotSaved(offered: offered, reason: reason), id, "mac", after: 1800)
@@ -27,7 +27,7 @@ extension NoticesTests {
         let first = try #require(seen.first)
         #expect(first.subject == .macOSUpdateNotSaved(machine: id, name: "mac", offered: offered, reason: reason))
         #expect(first.title == "mac wasn’t saved before macOS 27.2")
-        #expect(first.body.hasPrefix(reason + " OSMates tries again in 30 minutes."))
+        #expect(first.body.hasPrefix(reason.description + " OSMates tries again in 30 minutes."))
         #expect(first.category == Notice.category(of: [.snapshots]))
         #expect(Notice.categories.contains(first.category))
         #expect(first.machine == id && first.isWithdrawable)

@@ -53,7 +53,7 @@ extension VirtualMachineRunnerTests {
             _ = try await runner.drop(["/Users/me/work/folder/"], at: DisplayPoint(x: 1, y: 1)) { _ in }
         } throws: { error in
             guard case ServiceError.invalidInput(let reason) = error else { return false }
-            return reason.hasPrefix("Drag and drop is off for ")
+            return reason.description.hasPrefix("Drag and drop is off for ")
         }
         #expect(try await runner.dragOut(at: DisplayPoint(x: 1, y: 1)).isEmpty)
         await #expect(throws: ServiceError.self) {

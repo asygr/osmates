@@ -19,9 +19,9 @@ public enum UpdateSituation: Hashable, Sendable {
     case notBack([BringBack])
     // macOS waits for the person's approval in Login Items; the machines wait in their bundles.
     case needsApproval
-    case failed(String)
+    case failed(FailureReason)
     // osmatesd does not answer, which the library shows as it does without an update.
-    case unavailable(String)
+    case unavailable(FailureReason)
 
     // osmatesd runs this build, with or without every machine back.
     public var isFinished: Bool {
@@ -95,7 +95,7 @@ public actor UpdateTransition {
         do {
             identity = try await service.identity()
         } catch {
-            return .unavailable(String(describing: error))
+            return .unavailable(FailureReason(error))
         }
         // Another copy of the same build serves this app as well as its own.
         guard Self.isSamePath(identity.application, app.launchPath) else {
@@ -105,7 +105,7 @@ public actor UpdateTransition {
         do {
             plan = try await service.plan()
         } catch {
-            return .failed(Self.reason(error))
+            return .failed(FailureReason(error))
         }
         if identity.build == own, plan.holding.isEmpty {
             if agent.registeredBuild != own.signature, await isIdle() {
@@ -127,7 +127,7 @@ public actor UpdateTransition {
         do {
             return try await finish(choices: [:]) { _ in }
         } catch {
-            return .failed(Self.reason(error))
+            return .failed(FailureReason(error))
         }
     }
 
@@ -144,7 +144,7 @@ public actor UpdateTransition {
             await registerFollowers()
             return .needsApproval
         } catch {
-            return .failed(Self.reason(error))
+            return .failed(FailureReason(error))
         }
     }
 
@@ -180,13 +180,13 @@ public actor UpdateTransition {
             lease = try await lock.acquire(
                 at: lockFile, holder: WorkerLock(pid: processIdentifier, build: own.description))
         } catch BundleLockError.held(let holder) {
-            let process = holder.map { " (process \($0.pid))" } ?? ""
-            throw UpdateTransitionError.anotherFinish("Another OSMates finishes the update\(process).")
+            throw UpdateTransitionError.failed(.anotherFinish(process: holder?.pid))
         }
         defer { withExtendedLifetime(lease) {} }
         let identity = try await service.identity()
         guard Self.isSamePath(identity.application, app.launchPath) else {
-            throw UpdateTransitionError.otherCopy(identity)
+            throw UpdateTransitionError.failed(
+                .otherCopy(version: identity.build.version, application: identity.application))
         }
         var plan = try await service.plan()
         let refusals = plan.refusals(of: choices, engineRevision: own.engine)
@@ -204,7 +204,7 @@ public actor UpdateTransition {
         {
             // A step that failed waits for the person's next choice.
             if let failed = plan.holding.first(where: { $0.step == .failed }) {
-                return .failed("\(failed.name): \(failed.reason ?? "its step failed")")
+                return .failed(.update(.stepFailed(failed.name, reason: failed.reason)))
             }
             try await Task.sleep(for: timing.poll)
             // Drained, the earlier osmatesd answers another client of this build restarting, and launchd starts this
@@ -241,21 +241,20 @@ public actor UpdateTransition {
 
     private func waitForIdentity(of own: AppBuild) async throws {
         let deadline = ContinuousClock.now + timing.identityWait
-        var last = "it did not answer"
+        var last = UpdateFailure.serviceSilent(timing.identityWait, last: nil)
         while ContinuousClock.now < deadline {
             do {
                 let identity = try await service.identity()
                 if identity.build == own, Self.isSamePath(identity.application, app.launchPath) {
                     return
                 }
-                last = "\(identity) answered"
+                last = .answeredByAnother(timing.identityWait, "\(identity)")
             } catch {
-                last = Self.reason(error)
+                last = .serviceSilent(timing.identityWait, last: FailureReason(error))
             }
             try await Task.sleep(for: timing.poll)
         }
-        throw UpdateTransitionError.newDaemonSilent(
-            "The new osmatesd did not answer within \(timing.identityWait.spoken): \(last).")
+        throw UpdateTransitionError.failed(last)
     }
 
     // Also for a finish run once this build's osmatesd already serves, while it may still bring machines back.
@@ -281,26 +280,19 @@ public actor UpdateTransition {
     public static func isSamePath(_ application: String, _ launchPath: URL) -> Bool {
         URL(filePath: application).resolvingSymlinksInPath().path == launchPath.resolvingSymlinksInPath().path
     }
-
-    private static func reason(_ error: any Error) -> String {
-        (error as? ServiceError)?.description ?? (error as? LaunchAgentError)?.description ?? String(describing: error)
-    }
 }
 
-public enum UpdateTransitionError: Error, Hashable, Sendable, CustomStringConvertible {
-    case anotherFinish(String)
-    case otherCopy(ServiceIdentity)
-    case newDaemonSilent(String)
+public enum UpdateTransitionError: Error, Hashable, Sendable, CustomStringConvertible, FailureReasonConvertible {
+    case failed(UpdateFailure)
     // A choice the item does not offer, as `--finish-update --choose` can give.
     case notOffered(String)
 
-    public var description: String {
+    public var failureReason: FailureReason {
         switch self {
-        case .anotherFinish(let reason): reason
-        case .notOffered(let reason): reason
-        case .otherCopy(let identity):
-            "OSMates \(identity.build.version) at \(identity.application) runs the service; open that copy to finish."
-        case .newDaemonSilent(let reason): reason
+        case .failed(let failure): .update(failure)
+        case .notOffered(let reason): FailureReason(reason)
         }
     }
+
+    public var description: String { failureReason.description }
 }

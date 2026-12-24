@@ -126,7 +126,7 @@ public actor PortForwarding {
         isStopped = false
         for forward in forwards where entries[forward.key] == nil {
             order.append(forward.key)
-            entries[forward.key] = Entry(forward: forward, state: .unavailable("not bound yet"))
+            entries[forward.key] = Entry(forward: forward, state: .unavailable(.forwarding(.notBoundYet)))
             let generation = entries[forward.key]?.generation ?? UUID()
             do {
                 try await listen(forward.key, generation: generation, probing: true)
@@ -143,7 +143,7 @@ public actor PortForwarding {
             return
         }
         order.append(forward.key)
-        entries[forward.key] = Entry(forward: forward, state: .unavailable("not bound yet"))
+        entries[forward.key] = Entry(forward: forward, state: .unavailable(.forwarding(.notBoundYet)))
         let generation = entries[forward.key]?.generation ?? UUID()
         do {
             try await listen(forward.key, generation: generation, probing: true)
@@ -152,7 +152,7 @@ public actor PortForwarding {
                 entries[forward.key] = nil
                 order.removeAll { $0 == forward.key }
             }
-            throw ServiceError.forwardUnavailable(Self.reason(error, for: forward.key) + ".")
+            throw ServiceError.forwardUnavailable(Self.reason(error, for: forward.key))
         }
     }
 
@@ -233,7 +233,7 @@ public actor PortForwarding {
         entries[key]?.listener = nil
         entries[key]?.state = .unavailable(reason)
         log("Not forwarding \(key.spoken): \(reason).")
-        await record(.forwardUnavailable(forward: key.description, reason: reason))
+        await record(.forwardUnavailable(forward: key.description, reason: reason.description))
         retry(key, generation: generation)
     }
 
@@ -277,23 +277,18 @@ public actor PortForwarding {
         entries[key]?.generation = renewed
         await unavailable(
             key, generation: renewed,
-            because: LoopbackListenError.failed(
-                address: "127.0.0.1:\(key.hostPort)", reason: "the socket stopped listening"))
+            because: ForwardProblem.stoppedListening(address: "127.0.0.1:\(key.hostPort)", key))
     }
 
-    // "127.0.0.1:8080 (tcp) is in use on the Mac; `lsof -nP -iTCP:8080` shows by what".
-    static func reason(_ error: any Error, for key: PortForward.Key) -> String {
-        guard let error = error as? LoopbackListenError else { return String(describing: error) }
-        let transport = key.transport.rawValue
-        switch error {
-        case .inUse(let address):
-            return "\(address) (\(transport)) is in use on the Mac; `lsof -nP -i\(transport.uppercased()):"
-                + "\(key.hostPort)` shows by what"
-        case .denied(let address):
-            return "\(address) (\(transport)) cannot be bound: macOS lets only root bind ports below 1024"
-        case .failed(let address, let reason):
-            return "\(address) (\(transport)) cannot be bound: \(reason)"
-        }
+    static func reason(_ error: any Error, for key: PortForward.Key) -> FailureReason {
+        guard let error = error as? LoopbackListenError else { return FailureReason(error) }
+        let problem: ForwardProblem =
+            switch error {
+            case .inUse(let address): .inUse(address: address, key)
+            case .denied(let address): .privileged(address: address, key)
+            case .failed(let address, let reason): .notBound(address: address, key, reason: reason)
+            }
+        return .forwarding(problem)
     }
 
     // MARK: - Refusals

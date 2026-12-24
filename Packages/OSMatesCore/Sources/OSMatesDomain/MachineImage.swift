@@ -462,11 +462,11 @@ public struct ImagePushResult: Codable, Hashable, Sendable {
 
     public var line: String {
         "Pushed \(template) to \(reference) (\(digest)): \(uploadedChunks) of \(chunks) chunks uploaded, "
-            + "\(size.formatted(.byteCount(style: .file))) in all."
+            + "\(size.formatted(.byteCount(style: .file).locale(Wording.english.locale))) in all."
     }
 
     public static func progress(_ done: UInt64, of total: UInt64) -> HostText {
-        "Pushed \(host: done.formatted(.byteCount(style: .file))) of \(host: total.formatted(.byteCount(style: .file)))"
+        "Pushed \(host: done.formatted(.byteCount(style: .file).locale(Wording.english.locale))) of \(host: total.formatted(.byteCount(style: .file).locale(Wording.english.locale)))"
     }
 }
 
@@ -499,12 +499,12 @@ public struct ImagePullResult: Codable, Hashable, Sendable {
     }
 
     public static func progress(_ done: UInt64, of total: UInt64) -> HostText {
-        "Pulled \(host: done.formatted(.byteCount(style: .file))) of \(host: total.formatted(.byteCount(style: .file)))"
+        "Pulled \(host: done.formatted(.byteCount(style: .file).locale(Wording.english.locale))) of \(host: total.formatted(.byteCount(style: .file).locale(Wording.english.locale)))"
     }
 }
 
 // Why a push or a pull did not go through: the registry's answers, then the image's (ADR-0186).
-public enum ImageTransferProblem: Error, Codable, Hashable, Sendable, CustomStringConvertible {
+public enum ImageTransferProblem: Error, Codable, Hashable, Sendable, Worded {
     // The registry refused the credential, or asked for one and none was found.
     case unauthorized(registry: String, hadCredential: Bool)
     case denied(registry: String, reference: String)
@@ -526,85 +526,98 @@ public enum ImageTransferProblem: Error, Codable, Hashable, Sendable, CustomStri
     // Signatures are attached, and none is of this image by a key the organization names.
     case badSignature(reference: String, reason: String)
 
-    public var explanation: Explanation {
+    public var explanation: Explanation { explanation(in: .english) }
+
+    public func explanation(in words: Wording) -> Explanation {
         switch self {
         case .unauthorized(let registry, true):
-            Explanation(
+            words.explanation(
                 problem: "\(registry) refused the user name and password it was given.",
-                suggestion: "Sign in again with docker login \(registry), or give a user name and password that may "
-                    + "use the repository.",
+                suggestion: """
+                    Sign in again with docker login \(registry), or give a user name and password that may use the \
+                    repository.
+                    """,
                 kind: .wrongInput)
         case .unauthorized(let registry, false):
-            Explanation(
-                problem: "\(registry) asks for a user name and password, and Docker's credential helpers have none "
-                    + "for it.",
+            words.explanation(
+                problem: """
+                    \(registry) asks for a user name and password, and Docker's credential helpers have none for it.
+                    """,
                 suggestion: "Sign in with docker login \(registry), or give a user name and password.",
                 kind: .wrongInput)
         case .denied(let registry, let reference):
-            Explanation(
+            words.explanation(
                 problem: "\(registry) doesn't let this account use \(reference).",
                 suggestion: "Use an account that may, or a repository of your own.", kind: .wrongInput)
         case .notFound(let reference):
-            Explanation(
+            words.explanation(
                 problem: "\(reference) isn't in its registry.", suggestion: "Check the name and the tag.",
                 kind: .wrongInput)
         case .blobMissing(let reference, let digest):
-            Explanation(
+            words.explanation(
                 problem: "\(reference)'s registry lacks \(digest), which its manifest lists.",
                 suggestion: "Push the template again, then pull it.", kind: .failed)
         case .tooManyRequests(let registry):
-            Explanation(
+            words.explanation(
                 problem: "\(registry) asks for fewer requests now.",
                 suggestion: "Wait a few minutes, then try again: what was sent or received stays.", kind: .temporary)
         case .registryFailed(let registry, let status, let message):
-            Explanation(
-                problem: Self.answer(of: registry, status: status, message: message),
+            words.explanation(
+                problem: Self.answer(of: registry, status: status, message: message, in: words),
                 suggestion: status >= 500 ? "Try again later: what was sent or received stays." : nil,
                 kind: status >= 500 ? .temporary : .failed)
         case .unreachable(let registry, let reason):
-            Explanation(
+            words.explanation(
                 problem: "\(registry) can't be reached: \(reason.clause).",
                 suggestion: "Check the Mac's connection, then try again: what was sent or received stays.",
                 kind: .temporary)
         case .insecure(let registry, let url):
-            Explanation(
+            words.explanation(
                 problem: "\(registry) sends the sign-in to \(url) without TLS.",
                 suggestion: "Use a registry that signs in over HTTPS.", kind: .wrongInput)
         case .notAMachineImage(let reference, let reason):
-            Explanation(
+            words.explanation(
                 problem: "\(reference) isn't an OSMates machine image: \(reason.clause).",
                 suggestion: "Pull an image that a template was pushed as.", kind: .wrongInput)
         case .digestMismatch(let reference, let digest):
-            Explanation(
+            words.explanation(
                 problem: "\(reference)'s registry sent bytes that are not \(digest).",
                 suggestion: "Try again; if it fails again, the registry's copy is damaged.", kind: .failed)
         case .tooLarge(let template, let bytes):
-            Explanation(
-                problem: "\(template)'s files, \(bytes.formatted(.byteCount(style: .file))) in all, hold more "
-                    + "chunks than one image's manifest can list.",
+            words.explanation(
+                problem: """
+                    \(template)'s files, \(words.fileSize(bytes)) in all, hold more chunks than one image's \
+                    manifest can list.
+                    """,
                 suggestion: "Push a template with less data on its disks.", kind: .wrongInput)
         case .unsigned(let reference):
-            Explanation(
-                problem: "\(reference) has no signature, and your organization allows only images signed with its "
-                    + "keys (managed key ImageSigningKeys).",
+            words.explanation(
+                problem: """
+                    \(reference) has no signature, and your organization allows only images signed with its keys \
+                    (managed key ImageSigningKeys).
+                    """,
                 suggestion: "Ask whoever publishes it to sign it with your organization's key.", kind: .wrongInput)
         case .badSignature(let reference, let reason):
-            Explanation(
+            words.explanation(
                 problem:
-                    "\(reference)'s signature doesn't hold: \(reason.clause). Your organization allows only images "
-                    + "signed with its keys (managed key ImageSigningKeys).",
+                    """
+                    \(reference)'s signature doesn't hold: \(reason.clause). Your organization allows only \
+                    images signed with its keys (managed key ImageSigningKeys).
+                    """,
                 suggestion: "Ask whoever publishes it to sign it with your organization's key.", kind: .wrongInput)
         }
     }
 
-    public var description: String {
-        explanation.description
+    public func description(in words: Wording) -> String {
+        explanation(in: words).description
     }
 
     // The registry's words are its own, which each surface marks as it marks a guest's.
-    private static func answer(of registry: String, status: Int, message: String) -> HostText {
+    private static func answer(
+        of registry: String, status: Int, message: String, in words: Wording
+    ) -> String.LocalizationValue {
         message.isEmpty
-            ? "\(host: registry) answered HTTP \(status)."
-            : "\(host: registry) answered HTTP \(status): \(guest: message)"
+            ? "\(registry) answered HTTP \(String(status))."
+            : "\(registry) answered HTTP \(String(status)): \(words.guest(message))"
     }
 }

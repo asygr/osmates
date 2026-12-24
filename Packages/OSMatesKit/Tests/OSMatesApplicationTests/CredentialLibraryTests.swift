@@ -35,13 +35,13 @@ import Testing
         await #expect(throws: ServiceError.credentialExists("gh")) {
             try await library.add(CredentialRequest(name: "gh", uses: [Self.web]), value: Self.value)
         }
-        await #expect(throws: ServiceError.invalidCredential(CredentialError.invalidName("GH").description)) {
+        await #expect(throws: ServiceError.invalidCredential(FailureReason(CredentialError.invalidName("GH")))) {
             try await library.add(CredentialRequest(name: "GH", uses: [Self.web]), value: Self.value)
         }
-        await #expect(throws: ServiceError.invalidCredential(CredentialError.valueTooShort(7).description)) {
+        await #expect(throws: ServiceError.invalidCredential(FailureReason(CredentialError.valueTooShort(7)))) {
             try await library.add(CredentialRequest(name: "short", uses: [Self.web]), value: Data("1234567".utf8))
         }
-        await #expect(throws: ServiceError.invalidCredential(CredentialError.noUses.description)) {
+        await #expect(throws: ServiceError.invalidCredential(FailureReason(CredentialError.noUses))) {
             try await library.add(CredentialRequest(name: "none", uses: []), value: Self.value)
         }
         #expect(store.values.count == 1)
@@ -62,7 +62,7 @@ import Testing
 
     @Test func aChangeOfUsesTakesANewValueAndReplacesIt() async throws {
         let added = try await library.add(CredentialRequest(name: "gh", uses: [Self.api]), value: Self.value)
-        await #expect(throws: ServiceError.invalidCredential(CredentialError.usesNeedValue.description)) {
+        await #expect(throws: ServiceError.invalidCredential(FailureReason(CredentialError.usesNeedValue))) {
             try await library.change(named: "gh", CredentialChange(uses: [Self.web]), value: nil)
         }
         let kept = try await library.definitions()
@@ -86,7 +86,8 @@ import Testing
             try await library.change(named: "gh", CredentialChange(value: true), value: nil)
         }
         // A new value is checked against the uses it goes to.
-        await #expect(throws: ServiceError.invalidCredential(CredentialError.valueHasControlCharacters.description)) {
+        await #expect(throws: ServiceError.invalidCredential(FailureReason(CredentialError.valueHasControlCharacters)))
+        {
             try await library.change(named: "gh", CredentialChange(value: true), value: Data("line\nbreaks".utf8))
         }
         await #expect(throws: ServiceError.noSuchCredential("nope")) {

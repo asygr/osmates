@@ -83,7 +83,7 @@ public struct DiskImageInfo: Codable, Hashable, Sendable {
 }
 
 // Why a disk image is refused, with what was found and the fix.
-public enum DiskImageProblem: Error, Codable, Hashable, Sendable, CustomStringConvertible {
+public enum DiskImageProblem: Error, Codable, Hashable, Sendable, Worded {
     case gzip
     case zstd
     case bzip2
@@ -121,93 +121,146 @@ public enum DiskImageProblem: Error, Codable, Hashable, Sendable, CustomStringCo
     case notWindows
     case windowsForMachine(UInt16)
 
-    public var description: String {
+    public func description(in words: Wording) -> String {
         switch self {
         case .gzip:
-            "It is gzip-compressed: decompress it with gunzip first and use the disk image inside."
+            words("It is gzip-compressed: decompress it with gunzip first and use the disk image inside.")
         case .zstd:
-            "It is zstd-compressed: decompress it with zstd -d first and use the disk image inside."
+            words("It is zstd-compressed: decompress it with zstd -d first and use the disk image inside.")
         case .bzip2:
-            "It is bzip2-compressed: decompress it with bunzip2 first and use the disk image inside."
+            words("It is bzip2-compressed: decompress it with bunzip2 first and use the disk image inside.")
         case .vmdk:
-            "It is a VMDK disk image: convert it with qemu-img convert -O raw <file> disk.raw first."
+            words("It is a VMDK disk image: convert it with qemu-img convert -O raw <file> disk.raw first.")
         case .vhd:
-            "It is a VHD disk image: convert it with qemu-img convert -O raw <file> disk.raw first."
+            words("It is a VHD disk image: convert it with qemu-img convert -O raw <file> disk.raw first.")
         case .vhdx:
-            "It is a VHDX disk image: convert it with qemu-img convert -O raw <file> disk.raw first."
+            words("It is a VHDX disk image: convert it with qemu-img convert -O raw <file> disk.raw first.")
         case .udif:
-            "It is an Apple disk image (UDIF): convert it with diskutil image create from --format RAW <file> "
-                + "disk.img first."
+            words(
+                """
+                It is an Apple disk image (UDIF): convert it with diskutil image create from --format RAW <file> \
+                disk.img first.
+                """)
         case .encryptedAppleImage:
-            "It is an encrypted Apple disk image, and OSMates asks no passphrase: make an unencrypted copy with "
-                + "diskutil image create from --format RAW <file> disk.img and use that."
+            words(
+                """
+                It is an encrypted Apple disk image, and OSMates asks no passphrase: make an unencrypted copy with \
+                diskutil image create from --format RAW <file> disk.img and use that.
+                """)
         case .installerDisc:
-            "It is an ISO 9660 disc, an installer, not a disk image: OSMates makes Linux machines from cloud disk "
-                + "images, such as the vendor's qcow2 or RAW image."
+            words(
+                """
+                It is an ISO 9660 disc, an installer, not a disk image: OSMates makes Linux machines from cloud \
+                disk images, such as the vendor's qcow2 or RAW image.
+                """)
         case .rawSize(let size):
-            "It is no disk image OSMates knows, and as a RAW disk its \(size) bytes are not at least 1 MiB in whole "
-                + "512-byte blocks."
+            words(
+                """
+                It is no disk image OSMates knows, and as a RAW disk its \(size) bytes are not at least 1 MiB in \
+                whole 512-byte blocks.
+                """)
         case .tooLarge(let size):
-            "Its disk is \(DiskGrowth.spoken(size)), larger than the "
-                + "\(DiskGrowth.spoken(MachineConfiguration.maximumDiskSize)) a machine's disk can have."
+            words(
+                """
+                Its disk is \(words.binarySize(size)), larger than the \
+                \(words.binarySize(MachineConfiguration.maximumDiskSize)) a machine's disk can have.
+                """)
         case .qcow2Version(let version):
-            "It is qcow2 version \(version), and OSMates reads versions 2 and 3: convert it with qemu-img convert "
-                + "-O raw <file> disk.raw first."
+            words(
+                """
+                It is qcow2 version \(version), and OSMates reads versions 2 and 3: convert it with qemu-img \
+                convert -O raw <file> disk.raw first.
+                """)
         case .qcow2BackingFile:
-            "It is a qcow2 image with a backing file, so it holds only changes: make a whole image with qemu-img "
-                + "convert -O qcow2 <file> whole.qcow2 first."
+            words(
+                """
+                It is a qcow2 image with a backing file, so it holds only changes: make a whole image with qemu-img \
+                convert -O qcow2 <file> whole.qcow2 first.
+                """)
         case .qcow2ExternalDataFile:
-            "Its data is in an external data file: make a whole image with qemu-img convert -O qcow2 <file> "
-                + "whole.qcow2 first."
+            words(
+                """
+                Its data is in an external data file: make a whole image with qemu-img convert -O qcow2 <file> \
+                whole.qcow2 first.
+                """)
         case .qcow2Encrypted:
-            "It is an encrypted qcow2 image: make an unencrypted copy with qemu-img convert first."
+            words("It is an encrypted qcow2 image: make an unencrypted copy with qemu-img convert first.")
         case .qcow2Zstd:
-            "Its clusters are compressed with zstd, which macOS cannot decode: convert it with qemu-img convert -O "
-                + "qcow2 -c -o compression_type=zlib <file> new.qcow2, or -O raw, first."
+            words(
+                """
+                Its clusters are compressed with zstd, which macOS cannot decode: convert it with qemu-img convert \
+                -O qcow2 -c -o compression_type=zlib <file> new.qcow2, or -O raw, first.
+                """)
         case .qcow2Corrupt:
-            "QEMU marked it corrupt: repair it with qemu-img check -r all <file> first."
+            words("QEMU marked it corrupt: repair it with qemu-img check -r all <file> first.")
         case .qcow2Features(let bits):
-            "It uses qcow2 features OSMates does not read (incompatible bits \(String(bits, radix: 2))): convert it "
-                + "with qemu-img convert -O raw <file> disk.raw first."
+            words(
+                """
+                It uses qcow2 features OSMates does not read (incompatible bits \(String(bits, radix: 2))): convert \
+                it with qemu-img convert -O raw <file> disk.raw first.
+                """)
         case .malformed(let reason):
-            "It is damaged: \(reason.clause)."
+            words("It is damaged: \(reason.clause).")
         case .truncated:
-            "It ends early: the file is cut short."
+            words("It ends early: the file is cut short.")
         case .archive(let reason):
-            "Its archive is not one OSMates reads: \(reason.clause)."
+            words("Its archive is not one OSMates reads: \(reason.clause).")
         case .noDisk:
-            "Its archive holds no disk.raw, and not exactly one file, so OSMates cannot tell which is the disk."
+            words(
+                """
+                Its archive holds no disk.raw, and not exactly one file, so OSMates cannot tell which is the disk.
+                """)
         case .noPartitionTable:
-            "The disk has no partition table and no FAT volume, so a machine's firmware finds nothing to start."
+            words(
+                """
+                The disk has no partition table and no FAT volume, so a machine's firmware finds nothing to start.
+                """)
         case .gptFor4096ByteSectors:
-            "Its partition table is laid out for 4096-byte sectors, and a machine's disk has 512-byte sectors."
+            words(
+                """
+                Its partition table is laid out for 4096-byte sectors, and a machine's disk has 512-byte sectors.
+                """)
         case .damagedPrimaryGPT(let reason):
-            "Its primary partition table is damaged (\(reason.clause)). The firmware would read the backup at the disk's "
-                + "last block, and a machine's disk grows past the image's end: repair it with sgdisk or gdisk first."
+            words(
+                """
+                Its primary partition table is damaged (\(reason.clause)). The firmware would read the backup at \
+                the disk's last block, and a machine's disk grows past the image's end: repair it with sgdisk or \
+                gdisk first.
+                """)
         case .noFATVolume:
-            "No partition holds a FAT file system, where a machine's firmware looks for \\EFI\\BOOT\\BOOTAA64.EFI."
+            words(
+                """
+                No partition holds a FAT file system, where a machine's firmware looks for \
+                \\EFI\\BOOT\\BOOTAA64.EFI.
+                """)
         case .damagedFATVolume(let reason):
-            "Its FAT volume is damaged: \(reason.clause)."
+            words("Its FAT volume is damaged: \(reason.clause).")
         case .x86Only:
-            "It is an x86_64 image: it has \\EFI\\BOOT\\BOOTX64.EFI and no BOOTAA64.EFI. OSMates runs arm64 Linux: "
-                + "use the vendor's arm64 (aarch64) image."
+            words(
+                """
+                It is an x86_64 image: it has \\EFI\\BOOT\\BOOTX64.EFI and no BOOTAA64.EFI. OSMates runs arm64 \
+                Linux: use the vendor's arm64 (aarch64) image.
+                """)
         case .bootEntryOnly(let folders, let more):
-            "It starts only from a boot entry its installer wrote ("
-                + folders.map { "\\EFI\\\($0)" }.joined(separator: ", ") + (more > 0 ? " and \(more) more" : "")
-                + "), which a new machine's firmware does not have: it has no \\EFI\\BOOT\\BOOTAA64.EFI. Use the "
-                + "vendor's cloud image."
+            Self.bootEntryOnly(folders.map { "\\EFI\\\($0)" }.joined(separator: ", "), more: more, in: words)
         case .loaderForMachine(let machine):
-            "Its \\EFI\\BOOT\\BOOTAA64.EFI is a program for machine 0x\(String(machine, radix: 16, uppercase: true)), "
-                + "not for arm64 (0xAA64)."
+            words(
+                """
+                Its \\EFI\\BOOT\\BOOTAA64.EFI is a program for machine \
+                0x\(String(machine, radix: 16, uppercase: true)), not for arm64 (0xAA64).
+                """)
         case .noLoader:
-            "No FAT volume holds \\EFI\\BOOT\\BOOTAA64.EFI, which a new machine's firmware starts."
+            words("No FAT volume holds \\EFI\\BOOT\\BOOTAA64.EFI, which a new machine's firmware starts.")
         case .notWindows:
-            "No EFI system partition holds \\EFI\\Microsoft\\Boot\\bootmgfw.efi, which starts Windows."
+            words("No EFI system partition holds \\EFI\\Microsoft\\Boot\\bootmgfw.efi, which starts Windows.")
         case .windowsForMachine(let machine):
-            "Its \\EFI\\Microsoft\\Boot\\bootmgfw.efi is a program for machine "
-                + "0x\(String(machine, radix: 16, uppercase: true)), not for arm64 (0xAA64)."
+            words(
+                """
+                Its \\EFI\\Microsoft\\Boot\\bootmgfw.efi is a program for machine \
+                0x\(String(machine, radix: 16, uppercase: true)), not for arm64 (0xAA64).
+                """)
         case .insideXZ(let kind):
-            "It is \(kind) compressed with xz: decompress it with unxz first and use the file inside."
+            words("It is \(kind) compressed with xz: decompress it with unxz first and use the file inside.")
         }
     }
 
@@ -225,5 +278,22 @@ public enum DiskImageProblem: Error, Codable, Hashable, Sendable, CustomStringCo
         case .installerDisc: "an ISO 9660 disc"
         default: nil
         }
+    }
+}
+
+extension DiskImageProblem {
+    private static func bootEntryOnly(_ folders: String, more: Int, in words: Wording) -> String {
+        guard more > 0 else {
+            return words(
+                """
+                It starts only from a boot entry its installer wrote (\(folders)), which a new machine's firmware does \
+                not have: it has no \\EFI\\BOOT\\BOOTAA64.EFI. Use the vendor's cloud image.
+                """)
+        }
+        return words(
+            """
+            It starts only from a boot entry its installer wrote (\(folders) and \(more) more), which a new machine's \
+            firmware does not have: it has no \\EFI\\BOOT\\BOOTAA64.EFI. Use the vendor's cloud image.
+            """)
     }
 }

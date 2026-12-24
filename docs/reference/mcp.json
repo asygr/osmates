@@ -2818,7 +2818,7 @@
                 "type": "integer"
               },
               "problem": {
-                "type": "string"
+                "$ref": "#/$defs/StatedReason"
               },
               "retries": {
                 "type": "boolean"
@@ -3635,6 +3635,9 @@
             ],
             "type": "object"
           },
+          "StatedReason": {
+            "type": "string"
+          },
           "Suspension": {
             "properties": {
               "bytes": {
@@ -3785,7 +3788,7 @@
                 "$ref": "#/$defs/ControlSummary"
               },
               "detail": {
-                "type": "string"
+                "$ref": "#/$defs/StatedReason"
               },
               "display": {
                 "$ref": "#/$defs/DisplaySpec"
@@ -4092,7 +4095,7 @@
                 "$ref": "#/$defs/GitObjectFormat"
               },
               "outstanding": {
-                "type": "string"
+                "$ref": "#/$defs/StatedReason"
               },
               "pushedAt": {
                 "format": "date-time",
@@ -4516,7 +4519,7 @@
                 "$ref": "#/$defs/ControlSummary"
               },
               "detail": {
-                "type": "string"
+                "$ref": "#/$defs/StatedReason"
               },
               "display": {
                 "$ref": "#/$defs/DisplaySpec"
@@ -4765,7 +4768,7 @@
                 "$ref": "#/$defs/ControlSummary"
               },
               "detail": {
-                "type": "string"
+                "$ref": "#/$defs/StatedReason"
               },
               "display": {
                 "$ref": "#/$defs/DisplaySpec"
@@ -5828,7 +5831,7 @@
                 "$ref": "#/$defs/GitObjectFormat"
               },
               "outstanding": {
-                "type": "string"
+                "$ref": "#/$defs/StatedReason"
               },
               "pushedAt": {
                 "format": "date-time",
@@ -7479,7 +7482,7 @@
                 "type": "boolean"
               },
               "reason": {
-                "type": "string"
+                "$ref": "#/$defs/StatedReason"
               },
               "windows": {
                 "type": "integer"
@@ -7492,6 +7495,9 @@
               "windows"
             ],
             "type": "object"
+          },
+          "StatedReason": {
+            "type": "string"
           }
         },
         "properties": {
@@ -12156,6 +12162,9 @@
               }
             ]
           },
+          "HostText": {
+            "type": "string"
+          },
           "JSONValue": {
             "anyOf": [
               {
@@ -12451,6 +12460,9 @@
             ],
             "type": "object"
           },
+          "StatedReason": {
+            "type": "string"
+          },
           "USBDetachReason": {
             "enum": [
               "asked",
@@ -12529,7 +12541,7 @@
                         "state": {
                           "properties": {
                             "detail": {
-                              "type": "string"
+                              "$ref": "#/$defs/StatedReason"
                             },
                             "state": {
                               "$ref": "#/$defs/VirtualMachineState"
@@ -14717,7 +14729,7 @@
                               "$ref": "#/$defs/MacOSVersion"
                             },
                             "reason": {
-                              "type": "string"
+                              "$ref": "#/$defs/HostText"
                             }
                           },
                           "required": [
@@ -18874,9 +18886,6 @@
             ],
             "type": "string"
           },
-          "HostText": {
-            "type": "string"
-          },
           "IPv4Address": {
             "format": "ipv4",
             "type": "string"
@@ -20297,7 +20306,7 @@
                 "type": "boolean"
               },
               "reason": {
-                "type": "string"
+                "$ref": "#/$defs/StatedReason"
               },
               "windows": {
                 "type": "integer"
@@ -20867,6 +20876,9 @@
             ],
             "type": "object"
           },
+          "StatedReason": {
+            "type": "string"
+          },
           "Suspension": {
             "properties": {
               "bytes": {
@@ -20967,7 +20979,7 @@
                 "$ref": "#/$defs/ControlSummary"
               },
               "detail": {
-                "type": "string"
+                "$ref": "#/$defs/StatedReason"
               },
               "display": {
                 "$ref": "#/$defs/DisplaySpec"
@@ -21499,7 +21511,7 @@
                 "type": "object"
               },
               "problem": {
-                "$ref": "#/$defs/HostText"
+                "$ref": "#/$defs/StatedReason"
               },
               "readiness": {
                 "properties": {
@@ -22906,7 +22918,7 @@
                 "$ref": "#/$defs/MachineCreation"
               },
               "pauseReason": {
-                "type": "string"
+                "$ref": "#/$defs/StatedReason"
               },
               "state": {
                 "$ref": "#/$defs/CreationState"
@@ -24336,6 +24348,9 @@
             ],
             "type": "object"
           },
+          "StatedReason": {
+            "type": "string"
+          },
           "Suspension": {
             "properties": {
               "bytes": {
@@ -24479,7 +24494,7 @@
                 "$ref": "#/$defs/ControlSummary"
               },
               "detail": {
-                "type": "string"
+                "$ref": "#/$defs/StatedReason"
               },
               "display": {
                 "$ref": "#/$defs/DisplaySpec"
@@ -28220,6 +28235,9 @@
             ],
             "type": "object"
           },
+          "StatedReason": {
+            "type": "string"
+          },
           "Suspension": {
             "properties": {
               "bytes": {
@@ -28290,7 +28308,7 @@
                 "$ref": "#/$defs/ControlSummary"
               },
               "detail": {
-                "type": "string"
+                "$ref": "#/$defs/StatedReason"
               },
               "display": {
                 "$ref": "#/$defs/DisplaySpec"
@@ -31821,6 +31839,9 @@
             ],
             "type": "object"
           },
+          "StatedReason": {
+            "type": "string"
+          },
           "Suspension": {
             "properties": {
               "bytes": {
@@ -31912,7 +31933,7 @@
                 "$ref": "#/$defs/ControlSummary"
               },
               "detail": {
-                "type": "string"
+                "$ref": "#/$defs/StatedReason"
               },
               "display": {
                 "$ref": "#/$defs/DisplaySpec"
@@ -32571,6 +32592,9 @@
             ],
             "type": "object"
           },
+          "StatedReason": {
+            "type": "string"
+          },
           "Suspension": {
             "properties": {
               "bytes": {
@@ -32662,7 +32686,7 @@
                 "$ref": "#/$defs/ControlSummary"
               },
               "detail": {
-                "type": "string"
+                "$ref": "#/$defs/StatedReason"
               },
               "display": {
                 "$ref": "#/$defs/DisplaySpec"
@@ -34145,6 +34169,9 @@
             ],
             "type": "string"
           },
+          "StatedReason": {
+            "type": "string"
+          },
           "WorkspaceDiffSummary": {
             "properties": {
               "changes": {
@@ -34252,7 +34279,7 @@
                 "$ref": "#/$defs/GitObjectFormat"
               },
               "outstanding": {
-                "type": "string"
+                "$ref": "#/$defs/StatedReason"
               },
               "pushedAt": {
                 "format": "date-time",

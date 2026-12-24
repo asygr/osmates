@@ -312,7 +312,8 @@ import Testing
         for (name, action) in actions {
             #expect(
                 run("OSM.failureTitle('\(name)', 'win')").toString()
-                    == RemoteMachineWords.failureTitle(.refused(action, ""), machine: "win"), "\(name)")
+                    == RemoteMachineWords.failureTitle(.refused(action, Explanation(problem: "")), machine: "win"),
+                "\(name)")
         }
         #expect(
             run("OSM.SIGN_IN_FAILED").toString() == RemoteMachineWords.failureMessage(.signInFailed, machine: "win"))

@@ -205,7 +205,7 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
             settings = loaded
             return loaded
         } catch {
-            throw ServiceError.storageFailed("Remote's settings cannot be read: \(error)")
+            throw ServiceError.storageFailed(.storage(.notRead(.remoteSettings, FailureReason(error))))
         }
     }
 
@@ -216,7 +216,7 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
             book = loaded
             return loaded
         } catch {
-            throw ServiceError.storageFailed("Remote's tokens cannot be read: \(error)")
+            throw ServiceError.storageFailed(.storage(.notRead(.remoteTokens, FailureReason(error))))
         }
     }
 
@@ -226,7 +226,7 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
         do {
             try store.saveTokens(changed)
         } catch {
-            throw ServiceError.storageFailed("Remote's tokens cannot be saved: \(error)")
+            throw ServiceError.storageFailed(.storage(.notSaved(.remoteTokens, FailureReason(error))))
         }
         book = changed
     }
@@ -240,12 +240,12 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
     public func remoteStatus() async throws -> RemoteStatus {
         let book = try deviceBook()
         let settings = try currentSettings()
-        var problem: String?
+        var problem: FailureReason?
         var key: DeviceKeyProblem?
         if settings.network {
             switch network {
             case .failed(let reason): problem = reason
-            case .keyRefused(let refused): (problem, key) = (refused.reason, refused)
+            case .keyRefused(let refused): (problem, key) = (.remote(.notListening(refused)), refused)
             case .off, .starting, .listening, .localNetworkDenied: break
             }
         }
@@ -270,12 +270,12 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
         let stored = change.applied(to: try storedSettings())
         if change.cloudClients == true, !stored.tailnet {
             throw ServiceError.remoteUnavailable(
-                "cloud clients sign in on the tailnet page: turn the browser at the tailnet name on first")
+                .remote(.cloudClientsNeedBrowser))
         }
         do {
             try store.saveSettings(stored)
         } catch {
-            throw ServiceError.storageFailed("Remote's settings cannot be saved: \(error)")
+            throw ServiceError.storageFailed(.storage(.notSaved(.remoteSettings, FailureReason(error))))
         }
         let old = try currentSettings()
         settings = stored
@@ -341,7 +341,7 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
         do {
             try request.check(against: listed)
         } catch {
-            throw ServiceError.invalidInput(error.description)
+            throw ServiceError.invalidInput(FailureReason(error))
         }
         let secret = RemoteTokenSecret.make()
         let created = now()
@@ -354,7 +354,7 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
 
     public func revokeRemoteToken(_ name: String) async throws {
         guard let index = try tokens().index(of: name) else {
-            throw ServiceError.invalidInput(RemoteTokenProblem.noSuchToken(name).description)
+            throw ServiceError.invalidInput(FailureReason(RemoteTokenProblem.noSuchToken(name)))
         }
         let token = try tokens().tokens[index].token
         try changeTokens { $0.tokens.remove(at: index) }
@@ -447,9 +447,7 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
         let deadline = ContinuousClock.now + timing.closeOut
         while applied < wanted, helpers > 0, (try? currentSettings()).map({ $0.network || $0.tailnet }) == true {
             guard ContinuousClock.now < deadline else {
-                throw ServiceError.remoteUnavailable(
-                    "Remote's listeners didn't close out the machine's network in time, so the machine doesn't "
-                        + "start: try again, or turn This Network and the browser at the tailnet name off")
+                throw ServiceError.remoteUnavailable(.remote(.listenersDidNotClose))
             }
             try await Task.sleep(for: timing.poll)
         }
@@ -500,7 +498,7 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
         switch credential {
         case .token(let digest):
             guard try currentSettings().local else {
-                throw ServiceError.remoteUnavailable("Local is off on this Mac")
+                throw ServiceError.remoteUnavailable(.remote(.localOff))
             }
             guard let record = try tokens().record(matching: digest), !record.token.hasExpired(at: now()) else {
                 throw ServiceError.remoteTokenRefused
@@ -539,7 +537,7 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
     func pairedMac(_ id: RemoteDeviceID) throws -> PairedMac {
         guard !id.isPasskey else { throw ServiceError.deviceNotAllowed("a passkey isn't a paired Mac") }
         guard try currentSettings().network else {
-            throw ServiceError.remoteUnavailable("This Network is off on this Mac")
+            throw ServiceError.remoteUnavailable(.remote(.networkOff))
         }
         guard let mac = try deviceBook().paired.first(where: { $0.id == id }) else {
             throw ServiceError.deviceNotAllowed("it isn't paired with this Mac")
@@ -584,7 +582,7 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
         // An older client's session is its Mcp-Session-Id's alone, and a paired Mac's command's its own; a 2026-07-28
         // client's goes on in a new one.
         if hello.resuming != nil, hello.era != .modern {
-            throw ServiceError.remoteUnavailable("the session ended")
+            throw ServiceError.remoteUnavailable(.remote(.sessionEnded))
         }
         let id = RemoteSessionID()
         let lifecycle = begin(id, holder: holder, phase: .opening(Opening(era: hello.era)))
@@ -658,7 +656,7 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
 
     private func currentToken(_ token: RemoteTokenID) throws -> RemoteToken {
         guard (try? currentSettings())?.local == true else {
-            throw ServiceError.remoteUnavailable("Local is off on this Mac")
+            throw ServiceError.remoteUnavailable(.remote(.localOff))
         }
         guard let record = try? tokens().tokens.first(where: { $0.token.id == token }),
             !record.token.hasExpired(at: now())
@@ -691,7 +689,7 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
             _ = try current(holder.credential, client: holder.deviceClient, profile: holder.profile)
             guard let entry = sessions[id], entry.lifecycle == lifecycle, case .opening(let opening) = entry.phase,
                 !opening.ended
-            else { throw ServiceError.remoteUnavailable("the session ended") }
+            else { throw ServiceError.remoteUnavailable(.remote(.sessionEnded)) }
             settled = opening
         } catch {
             await finish(id, lifecycle)
@@ -822,7 +820,7 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
         client: AgentClient? = nil, profile: AgentProfile? = nil
     ) async throws -> Session {
         guard let entry = sessions[id], entry.isRecovered else {
-            throw ServiceError.remoteUnavailable("the session ended")
+            throw ServiceError.remoteUnavailable(.remote(.sessionEnded))
         }
         sessions[id]?.phase = .opening(Opening(era: origin.era, handed: handed))
         if handed == nil {

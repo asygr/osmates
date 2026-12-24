@@ -82,12 +82,12 @@ import Testing
         #expect(store.book?.tokens.first?.digest == RemoteTokenDigest(of: created.secret))
         #expect(try await remote.remoteStatus().tokens == 1)
 
-        await #expect(throws: ServiceError.invalidInput(RemoteTokenProblem.nameTaken("ci").description)) {
+        await #expect(throws: ServiceError.invalidInput(FailureReason(RemoteTokenProblem.nameTaken("ci")))) {
             try await remote.createRemoteToken(RemoteTokenRequest(name: "ci"))
         }
         try await remote.revokeRemoteToken("ci")
         #expect(try await remote.remoteTokens().isEmpty && store.book?.tokens.isEmpty == true)
-        await #expect(throws: ServiceError.invalidInput(RemoteTokenProblem.noSuchToken("ci").description)) {
+        await #expect(throws: ServiceError.invalidInput(FailureReason(RemoteTokenProblem.noSuchToken("ci")))) {
             try await remote.revokeRemoteToken("ci")
         }
     }
@@ -115,7 +115,7 @@ import Testing
         #expect(try await remote.remoteConnections().count == 4)
         #expect(try await remote.remoteTokens().first?.lastUsedAt == world.clock.now)
 
-        await #expect(throws: ServiceError.remoteUnavailable("the session ended")) {
+        await #expect(throws: ServiceError.remoteUnavailable(.remote(.sessionEnded))) {
             try await remote.open(hello(made.secret, era: .legacy, resuming: info.id))
         }
     }
@@ -131,7 +131,7 @@ import Testing
 
         _ = try await remote.changeRemoteSettings(RemoteSettingsChange(local: false))
         let fresh = try await remote.createRemoteToken(RemoteTokenRequest(name: "fresh"))
-        await #expect(throws: ServiceError.remoteUnavailable("Local is off on this Mac")) {
+        await #expect(throws: ServiceError.remoteUnavailable(.remote(.localOff))) {
             try await remote.open(hello(fresh.secret))
         }
     }
@@ -163,7 +163,7 @@ import Testing
         #expect(try await remote.remoteStatus().settings == RemoteSettings())
         #expect(store.settings == RemoteSettings())
         #expect(await world.access.session(session.id) == nil)
-        await #expect(throws: ServiceError.remoteUnavailable("Local is off on this Mac")) {
+        await #expect(throws: ServiceError.remoteUnavailable(.remote(.localOff))) {
             try await remote.open(hello(made.secret))
         }
     }
@@ -291,7 +291,7 @@ import Testing
         _ = try await world.supervisor.takeControl(of: machine.id, for: LeaseHolder(session), takingSnapshot: false)
 
         let (after, _) = await restarted(info.id, of: session, detached: .milliseconds(300))
-        await #expect(throws: ServiceError.remoteUnavailable("the session ended")) {
+        await #expect(throws: ServiceError.remoteUnavailable(.remote(.sessionEnded))) {
             try await after.open(hello(other.secret, era: .legacy, resuming: info.id))
         }
         let (_, theirs, _) = try await after.open(hello(other.secret))
@@ -382,7 +382,7 @@ import Testing
         try await remote.revokeRemoteToken("cd")
         await #expect(throws: ServiceError.remoteTokenRefused) { try await check(lasting.secret) }
         _ = try await remote.changeRemoteSettings(RemoteSettingsChange(local: false))
-        await #expect(throws: ServiceError.remoteUnavailable("Local is off on this Mac")) {
+        await #expect(throws: ServiceError.remoteUnavailable(.remote(.localOff))) {
             try await check(expiring.secret)
         }
         #expect(try await remote.helperHello(RemoteHelperHello(fingerprint: nil)).open.isEmpty, "a check opens nothing")
@@ -406,7 +406,7 @@ import Testing
             _ = try await remote.changeRemoteSettings(RemoteSettingsChange(local: false))
             return switchedOff
         }
-        await #expect(throws: ServiceError.remoteUnavailable("Local is off on this Mac")) {
+        await #expect(throws: ServiceError.remoteUnavailable(.remote(.localOff))) {
             try await switchedOff.value
         }
 
@@ -580,7 +580,7 @@ import Testing
             _ = try await after.changeRemoteSettings(RemoteSettingsChange(local: false))
             return back
         }
-        await #expect(throws: ServiceError.remoteUnavailable("Local is off on this Mac")) { try await back.value }
+        await #expect(throws: ServiceError.remoteUnavailable(.remote(.localOff))) { try await back.value }
         #expect(ended.value == [session.id])
         #expect(try await world.supervisor.info(of: "dev").control == nil)
 

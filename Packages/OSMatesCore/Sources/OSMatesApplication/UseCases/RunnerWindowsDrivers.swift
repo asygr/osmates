@@ -9,9 +9,8 @@ extension VirtualMachineRunner {
         assignment?.spec.windowsDriverPass != nil && !driverPassSettled
     }
 
-    var installingDriversText: String {
-        if let graphicsDriverWork { return "The guest agent is \(graphicsDriverWork)" }
-        return "The guest agent is installing Windows drivers \(assignment?.spec.windowsDriverPass?.name ?? "")"
+    var driversProblem: GuestAgentProblem {
+        graphicsDriverWork ?? .installingDrivers(assignment?.spec.windowsDriverPass?.name ?? "")
     }
 
     func installDrivers(with agent: any GuestAgent) async {

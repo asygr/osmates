@@ -105,7 +105,7 @@ enum FinishUpdateCommand {
         case .otherCopy(let identity):
             "OSMates \(identity.build.version) at \(identity.application) runs the service; finish with that copy."
         case .needsApproval: "Allow OSMates in System Settings > General > Login Items & Extensions."
-        case .failed(let reason), .unavailable(let reason): reason
+        case .failed(let reason), .unavailable(let reason): reason.description
         case .bringingBack(let machines):
             "Not every machine came back: "
                 + machines.filter { !$0.isDone }.map(\.name).joined(separator: ", ") + "."

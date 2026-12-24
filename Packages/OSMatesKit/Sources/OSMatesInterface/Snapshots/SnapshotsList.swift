@@ -38,6 +38,7 @@ struct SnapshotsList: View {
         .onKeyPress(.return) { act(actions.rename) }
         .onKeyPress(.space) { act(actions.preview) }
         .onDeleteCommand { _ = act(actions.delete) }
+        // The saved name, which the command line and an agent find it by (ADR-0275).
         .copyable(model.selected.map { [$0.record.name] } ?? [])
         .accessibilityLabel(Text("Snapshots", bundle: .module))
         .accessibilityIdentifier("snapshots.list")
@@ -78,7 +79,7 @@ private struct SnapshotRow: View {
             HStack(spacing: 14) {
                 SnapshotPicture(model: model, details: details)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: record.name)
+                    Text(verbatim: record.shownName)
                         .font(.headline)
                         .lineLimit(2)
                     Text(verbatim: SnapshotWords.line(record))

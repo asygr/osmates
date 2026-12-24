@@ -369,7 +369,7 @@ import Testing
             problem
                 == .notFinished(
                     snapshot: snapshot, updated: false, suspended: false,
-                    reason: ServiceError.text(of: swap).description))
+                    reason: FailureReason(swap)))
         #expect(ServiceError.firmwareUpdate(machine: "win", problem).explanation.actions.isEmpty)
         #expect(guest.bitLockerRequests.last == .resume)
         #expect(world.launcher.launched.count == 2)
@@ -390,7 +390,7 @@ import Testing
             Issue.record("\(problem)")
             return
         }
-        #expect(held == snapshot && reason.contains("no worker"), "\(reason)")
+        #expect(held == snapshot && reason.description.contains("no worker"), "\(reason)")
         let explanation = ServiceError.firmwareUpdate(machine: "win", problem).explanation
         #expect(
             explanation.actions == [

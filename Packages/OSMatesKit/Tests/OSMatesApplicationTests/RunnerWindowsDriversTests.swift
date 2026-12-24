@@ -250,7 +250,9 @@ import Testing
             try await runner.pasteText("hello")
             Issue.record("a paste's wait went through")
         } catch ServiceError.guestAgentUnavailable(let reason) {
-            #expect(reason.contains("The guest agent is installing Windows drivers fake drivers 1.0"), "\(reason)")
+            #expect(
+                reason.description.contains("The guest agent is installing Windows drivers fake drivers 1.0"),
+                "\(reason)")
         }
         let wait = try await runner.waitForAgent(upTo: .milliseconds(200))
         // The agent answered after the pass began, however late a loaded runner's heartbeats come.

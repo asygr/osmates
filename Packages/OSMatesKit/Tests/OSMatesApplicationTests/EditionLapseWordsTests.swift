@@ -33,7 +33,7 @@ import Testing
 
     @Test func aRefusedFeatureNamesTheAccountsStepAndNoPlan() {
         let suggestions = [
-            "Its settings stay, and it works again once one of the account's Macs is removed: Build Mac, Studio or "
+            "Its settings stay, and it works again once one of the account's Macs is removed: Build Mac, Studio, or "
                 + "Ada's MacBook Pro.",
             "Its settings stay, and it works again once one of the account's Macs is removed.",
             "Its settings stay, and it works again once this Mac signs in again.",

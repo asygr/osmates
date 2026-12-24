@@ -1,4 +1,9 @@
 {
+  "$defs": {
+    "StatedReason": {
+      "type": "string"
+    }
+  },
   "$id": "https://osmates.com/schemas/0/cli/vm/apps-only.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "properties": {
@@ -12,7 +17,7 @@
       "type": "boolean"
     },
     "reason": {
-      "type": "string"
+      "$ref": "#/$defs/StatedReason"
     },
     "windows": {
       "type": "integer"

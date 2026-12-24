@@ -254,7 +254,7 @@ public actor JobQueue {
             return .firmwareUpdate(
                 try await service.updateFirmware(
                     named: machine, withoutAgent: withoutAgent, job: id,
-                    progress: { await progress(JobProgress(message: $0)) }))
+                    progress: { await progress(JobProgress($0)) }))
         case .moveImageCache(let request):
             return .imageCacheMoved(try await moveImageCache(request, job: id, progress: progress))
         case .pushTemplate(let request):
@@ -277,7 +277,7 @@ public actor JobQueue {
             return .macOSUpdate(
                 try await macOSUpdates.update(
                     machine: machine, label: label, install: install,
-                    progress: { await progress(JobProgress(message: $0)) }, output: write))
+                    progress: { await progress(JobProgress($0)) }, output: write))
         }
     }
 
@@ -285,13 +285,11 @@ public actor JobQueue {
     private func moveMachine(
         _ request: MachineMoveRequest, job: JobID, progress: @escaping FileTransfers.Progress
     ) async throws -> MachineMoveResult {
-        await progress(JobProgress(fraction: 0, message: "Moving \(host: request.machine) to \(host: request.volume)"))
+        await progress(JobProgress(fraction: 0, .movingMachine(request.machine, volume: request.volume)))
         let (reports, reporter) = AsyncStream.makeStream(of: MoveProgress.self, bufferingPolicy: .bufferingNewest(1))
         let reporting = Task {
             for await report in reports {
-                let message = MachineMoveResult.progress(
-                    copied: report.copied, checked: report.checked, total: report.total)
-                await progress(JobProgress(fraction: report.fraction, message: message))
+                await progress(JobProgress(fraction: report.fraction, Self.activity(of: report)))
             }
         }
         defer { reporting.cancel() }
@@ -301,18 +299,21 @@ public actor JobQueue {
         return result
     }
 
+    // The copy's bytes, then the reading back's.
+    private static func activity(of move: MoveProgress) -> JobActivity {
+        move.checked == 0 ? .copied(move.copied, of: move.total) : .checked(move.checked, of: move.total)
+    }
+
     // The copies, then their reading back; a cancel leaves the cache where it was, and moving there again goes on from
     // the copies (ADR-0068).
     private func moveImageCache(
         _ request: ImageCacheMoveRequest, job: JobID, progress: @escaping FileTransfers.Progress
     ) async throws -> ImageCacheMoveResult {
-        await progress(JobProgress(fraction: 0, message: "Moving the image cache"))
+        await progress(JobProgress(fraction: 0, .movingImageCache))
         let (reports, reporter) = AsyncStream.makeStream(of: MoveProgress.self, bufferingPolicy: .bufferingNewest(1))
         let reporting = Task {
             for await report in reports {
-                let message = MachineMoveResult.progress(
-                    copied: report.copied, checked: report.checked, total: report.total)
-                await progress(JobProgress(fraction: report.fraction, message: message))
+                await progress(JobProgress(fraction: report.fraction, Self.activity(of: report)))
             }
         }
         defer { reporting.cancel() }
@@ -338,14 +339,13 @@ public actor JobQueue {
         guard let destination = media?.file else {
             throw ServiceError.invalidInput("An export writes into one file the client opened.")
         }
-        let message: HostText = "Exporting disk \(request.disk) of \(host: request.machine)"
-        await progress(JobProgress(fraction: 0, message: message))
+        await progress(JobProgress(fraction: 0, .exporting(machine: request.machine, disk: request.disk)))
         let (reads, reporter) = AsyncStream.makeStream(
             of: (UInt64, UInt64).self, bufferingPolicy: .bufferingNewest(1))
         let reporting = Task {
             for await (read, total) in reads {
                 let fraction = total == 0 ? 1 : min(1, Double(read) / Double(total))
-                await progress(JobProgress(fraction: fraction, message: DiskExportResult.progress(read, of: total)))
+                await progress(JobProgress(fraction: fraction, .exported(read, of: total)))
             }
         }
         defer { reporting.cancel() }
@@ -361,12 +361,11 @@ public actor JobQueue {
     private func growDisk(
         _ machine: String, to size: UInt64, job: JobID, progress: @escaping FileTransfers.Progress
     ) async throws -> DiskGrowthResult {
-        await progress(JobProgress(message: "Growing the disk image of \(host: machine)"))
+        await progress(JobProgress(.growingDisk(machine: machine)))
         let (fractions, reporter) = AsyncStream.makeStream(of: Double.self, bufferingPolicy: .bufferingNewest(1))
         let reporting = Task {
             for await fraction in fractions {
-                await progress(
-                    JobProgress(fraction: fraction, message: "Moving macOS' recovery container to the disk's end"))
+                await progress(JobProgress(fraction: fraction, .movingRecoveryContainer))
             }
         }
         defer { reporting.cancel() }
@@ -547,11 +546,7 @@ public actor JobQueue {
 
     // Why a start did not reach running, as osmatesd recorded it.
     static func notStarted(_ status: VirtualMachineStatus) -> Explanation {
-        status.failure
-            ?? Explanation(
-                problem: "\(status.name) is \(status.state.rawValue)" + (status.detail.map { ": \($0)" } ?? ".")
-                    + (status.detail?.hasSuffix(".") == false ? "." : ""),
-                kind: status.state == .starting ? .temporary : .failed)
+        status.failure ?? Explanation(.notRunning(machine: status.name, status.state, detail: status.detail))
     }
 
     private func running(_ machine: String) async throws -> VirtualMachineStatus {

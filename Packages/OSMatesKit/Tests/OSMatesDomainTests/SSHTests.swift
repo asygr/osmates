@@ -233,14 +233,17 @@ enum SSHKeyLines {
     @Test func everyLineLetsTheFirewallRuleCoverOSMatesNetwork() {
         let firewall = "Set-NetFirewallRule -Name OpenSSH-Server-In-TCP -Profile Any"
         #expect(
-            WindowsOpenSSH.installLine(for: "win")
-                == "in an administrator PowerShell in win, run: Add-WindowsCapability -Online -Name "
+            SSHFailure.noServer("win").description
+                == "win has no OpenSSH Server, which OSMates does not install. Add it, and let its firewall rule cover "
+                + "OSMates' network, with Microsoft's commands: "
+                + "in an administrator PowerShell in win, run: Add-WindowsCapability -Online -Name "
                 + "OpenSSH.Server~~~~0.0.1.0; Set-Service sshd -StartupType Automatic; Start-Service sshd; "
-                + "\(firewall)")
+                + "\(firewall).")
         #expect(
-            WindowsOpenSSH.startLine(for: "win")
-                == "in an administrator PowerShell in win, run: Set-Service sshd -StartupType Automatic; "
-                + "Start-Service sshd; \(firewall)")
+            SSHFailure.serverStopped("win").description
+                == "OpenSSH Server does not run in win. Start it, and let its firewall rule cover OSMates' network: "
+                + "in an administrator PowerShell in win, run: Set-Service sshd -StartupType Automatic; "
+                + "Start-Service sshd; \(firewall).")
         #expect(
             WindowsOpenSSH.firewallLine(for: "win")
                 == "in an administrator PowerShell in win, run: \(firewall)")

@@ -76,9 +76,7 @@ extension JobQueueTests {
         for _ in 0..<200 where status.progress?.fraction != 0.5 {
             status = try await jobs.job(job.id, waiting: .milliseconds(20))
         }
-        #expect(
-            status.progress == JobProgress(fraction: 0.5, message: "Moving macOS' recovery container to the disk's end")
-        )
+        #expect(status.progress == JobProgress(fraction: 0.5, .movingRecoveryContainer))
         await store.releaseGrowths()
 
         let finished = try await finished(job)
@@ -148,7 +146,7 @@ extension JobQueueTests {
         #expect(result.machine == "dev" && result.format == .raw && result.written == 1 << 20)
         #expect(try Data(contentsOf: url).count == 1 << 20)
         #expect(
-            DiskExportResult.progress(7_100_000_000, of: 13_200_000_000).description
+            JobActivity.exported(7_100_000_000, of: 13_200_000_000).text(in: .english).description
                 == "Exporting the disk, 7.1 of 13.2 GB")
     }
 

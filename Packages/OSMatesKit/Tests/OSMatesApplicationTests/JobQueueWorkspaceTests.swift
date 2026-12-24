@@ -166,7 +166,7 @@ import Testing
         try await eventually(timeout: .seconds(20)) { program() != nil }
         let make = try #require(program())
         let hold = PauseReason.volumeLow(path: "/Users/me/Library", resumesAt: 6 << 30)
-        try await supervisor.report(.paused, detail: hold.description, pauseReason: hold, for: clone)
+        try await supervisor.report(.paused, detail: .hold(hold), pauseReason: hold, for: clone)
         control.guest.end(make, exitCode: 0)
         let status = try await jobs.job(job.id, waiting: .seconds(10))
 

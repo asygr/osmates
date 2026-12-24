@@ -16,11 +16,11 @@ extension VirtualMachineSupervisorTests {
     }
 
     static func sealFailure(_ words: String) -> ServiceError {
-        .installationFailed("The template's set-up said \(guest: words); the console log has what it printed.")
+        .installationFailed(.creation(.templateSaid(words)))
     }
 
     static let sealStoppedEarly = ServiceError.installationFailed(
-        "The template's set-up stopped before it finished; the console log has what it printed.")
+        .creation(.templateStopped(hasLog: true)))
 
     static func agentTemplateRequest(_ name: String = "agent-linux") throws -> MachineRequest {
         MachineRequest(template: try #require(MachineTemplate.named(AgentTemplate.image)), name: name)

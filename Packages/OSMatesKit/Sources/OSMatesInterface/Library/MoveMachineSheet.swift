@@ -94,14 +94,14 @@ public struct MoveMachineSheet: View {
 
     private var note: String? {
         guard entry.system == .macOS, let configuration = entry.configuration, let chosen else { return nil }
-        return MacICloud.moveNote(configuration, to: chosen)
+        return MacICloud.moveNote(configuration, to: chosen, in: .app)
     }
 
     private func reason(_ volume: MachineVolume) -> String? {
         if Self.isCurrent(volume, of: entry) {
             return String(localized: "“\(entry.name)” is on “\(volume.name)” already.", bundle: .module)
         }
-        return volume.refusalReason
+        return volume.refusalReason(in: .app)
     }
 
     static func isCurrent(_ volume: MachineVolume, of entry: LibraryEntry) -> Bool {

@@ -375,7 +375,7 @@ struct RemoteCommand: AsyncParsableCommand {
         private func host() async throws {
             let service = makeService()
             var status = try await service.openPairingWindow()
-            let until = status.expires.map { " until \($0.formatted(date: .omitted, time: .shortened))" } ?? ""
+            let until = status.expires.map { " until \(Wording.english.time($0))" } ?? ""
             print(
                 "Pairing is open\(until). On the other Mac, choose Connect to a Mac... in Settings > Remote and pick "
                     + "this Mac, or run `osmates remote pair --to <this Mac's name or address>`.")
@@ -430,7 +430,7 @@ struct RemoteCommand: AsyncParsableCommand {
                             + "--mac \(GuestText.quoted(mac.name))` drives them.")
                     return
                 case .failed(let reason):
-                    printError(reason)
+                    printError(reason.description)
                     throw ExitCode.failure
                 case .refused(let refusal):
                     throw ServiceError(refusal)
@@ -579,7 +579,7 @@ struct RemoteCommand: AsyncParsableCommand {
                     return
                 }
                 print(invite.link)
-                print("Open it on the device by \(invite.expiresAt.formatted(date: .omitted, time: .shortened)).")
+                print("Open it on the device by \(Wording.english.time(invite.expiresAt)).")
             }
         }
     }

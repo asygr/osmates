@@ -108,7 +108,7 @@ import Testing
                 SharedFolder(name: "ok", folder: folder.url),
             ], outside: protected)
         #expect(statuses.map(\.share.name) == ["gone", "ok"])
-        #expect(statuses[0].problem?.contains("cannot open") == true)
+        #expect(statuses[0].problem?.description.contains("cannot open") == true)
         #expect(statuses[1].problem == nil)
         let machines = library.url.appending(path: "Machines")
         try FileManager.default.createDirectory(at: machines, withIntermediateDirectories: true)
@@ -119,17 +119,17 @@ import Testing
                 SharedFolder(name: "ok", folder: folder.url), SharedFolder(name: "library", folder: machines),
                 SharedFolder(name: "caches", folder: caches),
             ], outside: protected)
-        #expect(refused[1].problem?.contains("machine library") == true)
-        #expect(refused[2].problem?.contains("image cache") == true)
+        #expect(refused[1].problem?.description.contains("machine library") == true)
+        #expect(refused[2].problem?.description.contains("image cache") == true)
         let sub = folder.url.appending(path: "sub")
         try FileManager.default.createDirectory(at: sub, withIntermediateDirectories: true)
         let nested = guarded.setShares(
             [SharedFolder(name: "ok", folder: folder.url), SharedFolder(name: "nested", folder: sub)],
             outside: protected)
-        #expect(nested[1].problem?.contains("another share") == true)
+        #expect(nested[1].problem?.description.contains("another share") == true)
         // A share it serves goes when it turns out to hold a protected folder.
         let moved = guarded.setShares([SharedFolder(name: "ok", folder: folder.url)], outside: [sub])
-        #expect(moved[0].problem?.contains("machine library") == true)
+        #expect(moved[0].problem?.description.contains("machine library") == true)
         let client = FUSEClient(guarded)
         client.initialize()
         #expect(client.lookup(1, "ok")?.error == LinuxErrno.noEntry)
@@ -141,7 +141,7 @@ import Testing
         let guarded = FUSEServer()
         let statuses = guarded.setShares(
             [SharedFolder(name: "data", folder: URL(filePath: "/System/Volumes/Data"))], outside: [folder.url])
-        #expect(statuses[0].problem?.contains("machine library") == true)
+        #expect(statuses[0].problem?.description.contains("machine library") == true)
     }
 
     @Test func refusesNamesThatLeaveTheFolder() throws {

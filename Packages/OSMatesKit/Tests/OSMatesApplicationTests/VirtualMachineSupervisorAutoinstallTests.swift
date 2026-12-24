@@ -32,7 +32,7 @@ extension VirtualMachineSupervisorTests {
     }
 
     static func ubuntuFailure(_ words: String) -> ServiceError {
-        .installationFailed("Ubuntu's installation said \(guest: words); the console log has what it printed.")
+        .installationFailed(.creation(.installerSaid(.ubuntuServer, words)))
     }
 
     @Test func installsUbuntuServerAndEndsItsFirstBootThroughItsAgent() async throws {
@@ -95,8 +95,10 @@ extension VirtualMachineSupervisorTests {
         try await supervisor.report(.stopped, detail: nil, for: id)
         launcher.exit(9)
 
-        let early = ServiceError.installationFailed(
-            "Ubuntu stopped before its installation finished; the console log says how far.")
+        let early = ServiceError.installationFailed(.creation(.installerStopped("Ubuntu", hasLog: true)))
+        #expect(
+            early.description.hasSuffix(
+                "Ubuntu stopped before its installation finished; the console log says how far."))
         await #expect(throws: early) { try await creation.value }
     }
 
@@ -106,7 +108,7 @@ extension VirtualMachineSupervisorTests {
         exitsOnPowerOff()
         let (creation, _, _) = try await installingUbuntu(supervisor)
 
-        await #expect(throws: ServiceError.installationFailed("Ubuntu was not installed in time.")) {
+        await #expect(throws: ServiceError.installationFailed(.creation(.notInTime(.linux(.ubuntuServer))))) {
             try await creation.value
         }
     }
@@ -137,7 +139,7 @@ extension VirtualMachineSupervisorTests {
         try await eventually(every: .milliseconds(5)) { firstBootEnds().count == 1 }
         #expect(try await installerStep(in: restarted) == .finishing)
         // The guest says nothing more, so the adopted installation keeps the installer's limit.
-        let late = ServiceError.installationFailed("Ubuntu was not installed in time.").explanation
+        let late = ServiceError.installationFailed(.creation(.notInTime(.linux(.ubuntuServer)))).explanation
         try await eventually(timeout: .seconds(30)) {
             try await state(of: "srv", in: restarted) == .interrupted(.failed(late))
         }

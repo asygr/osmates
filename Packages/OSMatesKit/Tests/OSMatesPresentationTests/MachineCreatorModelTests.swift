@@ -559,7 +559,7 @@ extension MachineCreatorModelTests {
             await model.chooseImport(try source(), at: nil)
             #expect(model.importPreparationNotes == notes)
         }
-        #expect(ImportSurvey.PreparationNote.bitLocker.text == ImportSurvey.bitLockerText)
+        #expect(ImportSurvey.PreparationNote.bitLocker.text == ImportSurvey.bitLockerText(in: .english))
     }
 
     func importModel(_ survey: ImportSurvey) async throws -> (MachineCreatorModel, FakeMachineImporter) {
@@ -615,13 +615,15 @@ extension MachineCreatorModelTests {
         try choose(MachineTemplate.importID, in: model)
         await model.chooseImport(try source(), at: nil)
         #expect(model.cpuCount == 4 && model.request?.cpuCount == 4)
-        #expect(model.importCPUCountNote == mac.raisedCPUCountLine && model.importCPUCountNote != nil)
+        #expect(
+            model.importCPUCountNote(in: .english) == mac.raisedCPUCountLine
+                && model.importCPUCountNote(in: .english) != nil)
         model.cpuCount = 2
-        #expect(model.importCPUCountNote == nil && model.request?.cpuCount == 2 && model.canCreate)
+        #expect(model.importCPUCountNote(in: .english) == nil && model.request?.cpuCount == 2 && model.canCreate)
         let (linux, _) = try await importModel(.linuxSample())
         try choose(MachineTemplate.importID, in: linux)
         await linux.chooseImport(try source(), at: nil)
-        #expect(linux.cpuCount == 2 && linux.importCPUCountNote == nil)
+        #expect(linux.cpuCount == 2 && linux.importCPUCountNote(in: .english) == nil)
     }
 
     // A Linux disk handed alone may also become a Linux machine set up anew (ADR-0147 point 1).

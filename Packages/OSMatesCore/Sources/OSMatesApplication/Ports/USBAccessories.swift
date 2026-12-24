@@ -17,67 +17,6 @@ public enum USBAccessoryEvent: Sendable, Equatable {
     case unavailable(String)
 }
 
-// What an engine's attach of a device failed with, worded for the device's name (ADR-0191).
-public enum USBAttachFailure: Error, Hashable, Sendable, Codable {
-    // Another machine or app has the device.
-    case inUse
-    // The device left, or macOS took it back, before it went in.
-    case gone
-    // macOS has the device in a state it cannot be handed over in, as while it resets.
-    case notReady
-    // The machine already has it.
-    case alreadyAttached
-    // The framework refused it, with its own reason.
-    case refused(String)
-
-    public var reason: String {
-        switch self {
-        case .inUse: "another machine or app is using it: detach it there, or quit that app, first"
-        case .gone: "it was unplugged, or macOS took it back, before it went in"
-        case .notReady: "macOS has it in a state it cannot be handed over in: unplug it and plug it in again"
-        case .alreadyAttached: "the machine has it already"
-        case .refused(let reason): reason
-        }
-    }
-}
-
-extension USBAttachFailure: EncodedCases {
-    public enum EncodedCase: String, CaseIterable, Hashable, Sendable {
-        case inUse, gone, notReady, alreadyAttached, refused
-    }
-
-    public var encodedCase: EncodedCase {
-        switch self {
-        case .inUse: .inUse
-        case .gone: .gone
-        case .notReady: .notReady
-        case .alreadyAttached: .alreadyAttached
-        case .refused: .refused
-        }
-    }
-
-    public init(from decoder: any Decoder) throws {
-        let coded = try CaseDecoder<EncodedCase>(decoder)
-        switch coded.name {
-        case .inUse: self = .inUse
-        case .gone: self = .gone
-        case .notReady: self = .notReady
-        case .alreadyAttached: self = .alreadyAttached
-        case .refused: self = .refused(try coded.value("reason"))
-        }
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-        switch self {
-        case .inUse, .gone, .notReady, .alreadyAttached:
-            try CaseEncoder.name(encodedCase, to: encoder)
-        case .refused(let reason):
-            var values = CaseEncoder.values(encodedCase, to: encoder)
-            try values.encode(reason, "reason")
-        }
-    }
-}
-
 // A USB device of the Mac that this process opened for itself, which the engine of OSMates' own passes through: the
 // descriptors the Mac read, its default control endpoint, its configuration and its interfaces' pipes (ADR-0192).
 // Calls that throw wait on the device, so the engine makes them off its vCPUs. A completion runs once, later, on a

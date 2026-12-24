@@ -26,7 +26,7 @@ public enum BackgroundServiceWords {
     }
 
     // What to do, or macOS's and osmatesd's own words for what went wrong.
-    public static func description(_ state: BackgroundServiceState) -> String {
+    public static func description(_ state: BackgroundServiceState, in words: Wording = .app) -> String {
         switch state {
         case .running:
             String(localized: "OSMates runs in the background.", bundle: .module)
@@ -39,11 +39,11 @@ public enum BackgroundServiceWords {
                     "macOS keeps OSMates’ background service off until you allow it. In Login Items & Extensions, turn on OSMates under App Background Activity, then come back to this window.",
                 bundle: .module)
         case .didNotStart(let error):
-            reason(error)
+            reason(error, in: words)
         case .missingFromApp:
             String(localized: "This copy lacks its background service. Download OSMates again.", bundle: .module)
         case .notResponding(let problem):
-            problem.description
+            problem.explanation(in: words).description
         }
     }
 
@@ -94,14 +94,16 @@ public enum BackgroundServiceWords {
     }
 
     // launchd may still remove the job a Turn Off ended (ADR-0093 point 9); any other reason is macOS's.
-    private static func reason(_ error: LaunchAgentError) -> String {
+    private static func reason(_ error: LaunchAgentError, in words: Wording) -> String {
         switch error {
         case .alreadyRegistered:
             String(localized: "macOS was still turning it off. Try again in a moment.", bundle: .module)
         case .failed(let reason):
             reason
-        case .requiresApproval, .readOnlyVolume, .missingFromApp:
-            error.description
+        case .requiresApproval:
+            BackgroundServiceProblem.waitingForApproval.explanation.explanation(in: words).description
+        case .readOnlyVolume: BackgroundServiceProblem.readOnlyVolume.explanation.explanation(in: words).description
+        case .missingFromApp: BackgroundServiceProblem.missingFromApp.explanation.explanation(in: words).description
         }
     }
 }

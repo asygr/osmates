@@ -48,8 +48,8 @@ extension VirtualMachineSupervisorTests {
             _ = try await supervisor.changeForwards(of: "dev", adding: [Self.web, Self.api], removing: [])
         } throws: { error in
             guard case ServiceError.forwardUnavailable(let reason) = error else { return false }
-            return reason.contains("127.0.0.1:18081 (tcp) is in use")
-                && reason.hasSuffix("These went in before it: forward tcp 18080 to localhost:80.")
+            return reason.description.contains("127.0.0.1:18081 (tcp) is in use")
+                && reason.description.hasSuffix("These went in before it: forward tcp 18080 to localhost:80.")
         }
         #expect(try await library.machine(named: "dev").forwards == [Self.web])
 
@@ -67,12 +67,14 @@ extension VirtualMachineSupervisorTests {
         _ = try await supervisor.changeForwards(of: "dev", adding: [Self.web], removing: [])
         try await run(dev, in: supervisor)
 
-        await #expect(throws: ServiceError.invalidForward("Mac port 18080 (tcp) already forwards to dev.")) {
+        let taken = ServiceError.invalidForward(.forward(.forwardedByAnother(Self.web.key, machine: "dev")))
+        #expect(taken.description == "Mac port 18080 (tcp) already forwards to dev.")
+        await #expect(throws: taken) {
             _ = try await supervisor.changeForwards(of: "lab", adding: [Self.web], removing: [])
         }
         _ = try await supervisor.changeForwards(of: "lab", adding: [Self.dns], removing: [])
 
-        await #expect(throws: ServiceError.invalidForward("Mac port 18080 (tcp) already forwards to dev.")) {
+        await #expect(throws: taken) {
             _ = try await supervisor.changeForwards(of: "lab", adding: [Self.api, Self.web], removing: [])
         }
         #expect(try await library.machine(named: "lab").forwards == [Self.dns], "nothing of the request went in")
@@ -82,22 +84,22 @@ extension VirtualMachineSupervisorTests {
         let supervisor = makeSupervisor()
         _ = try await createMachine(in: supervisor)
 
-        await #expect(throws: ServiceError.invalidForward(PortForwardError.privilegedPort(80).description)) {
+        await #expect(throws: ServiceError.invalidForward(FailureReason(PortForwardError.privilegedPort(80)))) {
             _ = try await supervisor.changeForwards(
                 of: "dev", adding: [Self.web, PortForward(hostPort: 80, guestPort: 80)], removing: [])
         }
         await #expect(
             throws: ServiceError.invalidForward(
-                PortForwardError.noSuchForward(Self.api.key, machine: "dev").description)
+                FailureReason(PortForwardError.noSuchForward(Self.api.key, machine: "dev")))
         ) {
             _ = try await supervisor.changeForwards(of: "dev", adding: [Self.web], removing: [Self.api.key])
         }
         let many = (0..<33).map { PortForward(hostPort: 20_000 + UInt16($0), guestPort: 80) }
-        await #expect(throws: ServiceError.invalidForward(PortForwardError.tooMany.description)) {
+        await #expect(throws: ServiceError.invalidForward(FailureReason(PortForwardError.tooMany))) {
             _ = try await supervisor.changeForwards(of: "dev", adding: many, removing: [])
         }
         let otherTarget = PortForward(hostPort: Self.web.hostPort, guestPort: 81)
-        await #expect(throws: ServiceError.invalidForward(PortForwardError.namedTwice(Self.web.key).description)) {
+        await #expect(throws: ServiceError.invalidForward(FailureReason(PortForwardError.namedTwice(Self.web.key)))) {
             _ = try await supervisor.changeForwards(of: "dev", adding: [Self.web, otherTarget], removing: [])
         }
         #expect(try await library.machine(named: "dev").forwards == nil, "nothing went in")
@@ -121,7 +123,7 @@ extension VirtualMachineSupervisorTests {
             }
         }
 
-        #expect(refusals == [.invalidForward(PortForwardError.tooMany.description)])
+        #expect(refusals == [.invalidForward(FailureReason(PortForwardError.tooMany))])
         #expect(try await library.machine(named: "dev").forwards?.count == 20, "the refused request left nothing")
     }
 

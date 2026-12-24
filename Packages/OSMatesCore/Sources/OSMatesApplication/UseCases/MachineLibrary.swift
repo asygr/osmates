@@ -145,7 +145,7 @@ public actor MachineLibrary {
         do {
             return try await store.machines()
         } catch {
-            throw ServiceError.storageFailed(String(describing: error))
+            throw ServiceError.storageFailed(FailureReason(error))
         }
     }
 
@@ -353,7 +353,7 @@ public actor MachineLibrary {
         do {
             try changed.validate()
         } catch {
-            throw ServiceError.invalidSpecification(String(describing: error))
+            throw ServiceError.invalidSpecification(FailureReason(error))
         }
         try await storing { try await store.update(changed) }
     }
@@ -366,10 +366,9 @@ public actor MachineLibrary {
     public func setPassword(_ password: String, of machine: MachineConfiguration) throws {
         guard machine.operatingSystem != .linux, machine.operatingSystem != .freeBSD else {
             throw ServiceError.invalidSpecification(
-                "OSMates signs in to no \(machine.operatingSystem.spoken) machine, so it keeps no password for one. "
-                    + "Change the account's password in the guest with passwd.")
+                .machine(.keepsNoPassword(machine.operatingSystem)))
         }
-        guard !password.isEmpty else { throw ServiceError.invalidSpecification("The password is empty.") }
+        guard !password.isEmpty else { throw ServiceError.invalidSpecification(.machine(.emptyPassword)) }
         try mapStorageErrors { try secrets.store(password, for: machine.id.description) }
     }
 
@@ -417,7 +416,7 @@ public actor MachineLibrary {
             latest = (image, .now)
             return image
         } catch {
-            throw ServiceError.imageUnavailable(String(describing: error))
+            throw ServiceError.imageUnavailable(FailureReason(error))
         }
     }
 
@@ -631,7 +630,7 @@ public actor MachineLibrary {
         do {
             try SharedFolder.validate(shares, outside: protectedFolders)
         } catch let error as SharedFolderError {
-            throw ServiceError.invalidShare(error.description)
+            throw ServiceError.invalidShare(FailureReason(error))
         }
     }
 
@@ -641,7 +640,7 @@ public actor MachineLibrary {
         do {
             try DiscDrive.check(disc)
         } catch {
-            throw ServiceError.invalidSpecification(error.description)
+            throw ServiceError.invalidSpecification(FailureReason(error))
         }
         if protectedFolders.contains(where: { SharedFolder.overlap(disc, $0) }) {
             throw ServiceError.discUnavailable(disc: DiscFile.name(of: disc), reason: .protected)
@@ -747,14 +746,14 @@ public actor MachineLibrary {
         // Neither outlives its run, so neither has a login to start at (ADR-0123 point 1).
         if case .startsAtLogin(true) = change {
             if current.isEphemeral {
-                throw ServiceError.invalidInput(StartAtLogin.temporaryRefusal)
+                throw ServiceError.invalidInput(FailureReason(StartAtLogin.temporaryRefusal))
             }
             if current.owner != nil {
-                throw ServiceError.invalidInput(StartAtLogin.ownedRefusal)
+                throw ServiceError.invalidInput(FailureReason(StartAtLogin.ownedRefusal))
             }
         }
         if case .watchdog(true) = change, current.isEphemeral {
-            throw ServiceError.invalidInput(Watchdog.temporaryRefusal)
+            throw ServiceError.invalidInput(FailureReason(Watchdog.temporaryRefusal))
         }
         let bundle = store.bundle(for: current.id)
         let copied = current.disc.flatMap { bundle.holdsCopiedDisc($0) ? $0 : nil }
@@ -762,7 +761,7 @@ public actor MachineLibrary {
         do {
             try current.validate()
         } catch {
-            throw ServiceError.invalidSpecification(String(describing: error))
+            throw ServiceError.invalidSpecification(FailureReason(error))
         }
         // A key turned off is erased, so that one turned on again is a new key (ADR-0199).
         if case .securityKey(false) = change {
@@ -810,7 +809,7 @@ public actor MachineLibrary {
         do {
             try current.validate()
         } catch {
-            throw ServiceError.invalidSpecification(String(describing: error))
+            throw ServiceError.invalidSpecification(FailureReason(error))
         }
         try await storing { [current] in try await store.update(current) }
         if hostNameChanged {
@@ -999,7 +998,7 @@ public actor MachineLibrary {
         do {
             try clone.validate()
         } catch {
-            throw ServiceError.invalidSpecification(String(describing: error))
+            throw ServiceError.invalidSpecification(FailureReason(error))
         }
         try checkLimits(of: clone)
         try await reserve(names)
@@ -1287,7 +1286,7 @@ public actor MachineLibrary {
         } catch let error as ServiceError {
             throw error
         } catch {
-            throw ServiceError.storageFailed(String(describing: error))
+            throw ServiceError.storageFailed(FailureReason(error))
         }
         let length = request.format == .raw ? measured.size : measured.needed
         if let largest = volume.largestFile, length > largest {
@@ -1300,7 +1299,7 @@ public actor MachineLibrary {
         do {
             try exporter.empty(destination.handle)
         } catch {
-            throw ServiceError.storageFailed("The file to export into cannot be emptied: \(error)")
+            throw ServiceError.storageFailed(.machine(.fileNotEmptied(FailureReason(error))))
         }
         let written: UInt64
         do {
@@ -1313,7 +1312,7 @@ public actor MachineLibrary {
         } catch is CancellationError {
             throw CancellationError()
         } catch {
-            throw ServiceError.storageFailed(String(describing: error))
+            throw ServiceError.storageFailed(FailureReason(error))
         }
         return DiskExportResult(
             machine: machine.name, disk: request.disk, format: request.format, virtualSize: measured.size,
@@ -1459,7 +1458,7 @@ public actor MachineLibrary {
     private static func refusal(_ problem: DiskLayoutProblem, of name: String) -> ServiceError {
         switch problem {
         case .volumeCannotClone(let volume): .diskGrowthNeedsClones(name, volume: volume)
-        default: .diskLayoutNotGrowable(name, reason: problem.description)
+        default: .diskLayoutNotGrowable(name, reason: FailureReason(problem))
         }
     }
 
@@ -1568,7 +1567,7 @@ public actor MachineLibrary {
         } catch let error as ServiceError {
             throw error
         } catch {
-            throw ServiceError.storageFailed(String(describing: error))
+            throw ServiceError.storageFailed(FailureReason(error))
         }
     }
 
@@ -1590,7 +1589,7 @@ public actor MachineLibrary {
 
     // A handed file that cannot be read or copied.
     func examining<Result: Sendable>(_ operation: () async throws -> Result) async throws -> Result {
-        try await mapping(operation, to: ServiceError.mediaUnreadable)
+        try await mapping(operation, to: { .mediaUnreadable($0.description) })
     }
 
     func fetching<Result: Sendable>(_ operation: () async throws -> Result) async throws -> Result {
@@ -1599,7 +1598,7 @@ public actor MachineLibrary {
 
     // A cancelled creation stops as cancelled, not as failed.
     private func mapping<Result: Sendable>(
-        _ operation: () async throws -> Result, to failure: (String) -> ServiceError
+        _ operation: () async throws -> Result, to failure: (FailureReason) -> ServiceError
     ) async throws -> Result {
         do {
             return try await operation()
@@ -1619,7 +1618,7 @@ public actor MachineLibrary {
             throw error
         } catch {
             if Task.isCancelled { throw CancellationError() }
-            throw failure(String(describing: error))
+            throw failure(FailureReason(error))
         }
     }
 }

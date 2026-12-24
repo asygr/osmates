@@ -401,12 +401,12 @@ public enum Credential {
     }
 }
 
-public enum CredentialError: Error, Hashable, Sendable, CustomStringConvertible {
-    public enum HostProblem: String, Hashable, Sendable {
+public enum CredentialError: Error, Codable, Hashable, Sendable, Worded {
+    public enum HostProblem: String, Codable, Hashable, Sendable {
         case wildcard, ipAddress, notASCII, notAName, singleLabel, locallyServed, port
     }
 
-    public enum PlaceProblem: Hashable, Sendable {
+    public enum PlaceProblem: Codable, Hashable, Sendable {
         case fieldName(String)
         case framingField(String)
         case prefix(String)
@@ -431,59 +431,81 @@ public enum CredentialError: Error, Hashable, Sendable, CustomStringConvertible 
     case invalidPlaceholder(String)
     case repeatedGrant(String)
 
-    public var description: String {
+    public func description(in words: Wording) -> String {
         switch self {
         case .invalidName(let name):
-            "\"\(name)\" is not a credential name: use 1 to \(Credential.longestName) lower-case letters, digits, "
-                + "hyphens and underscores, starting with a letter or a digit."
-        case .invalidHost(let host, let problem): Self.host(host, problem)
+            words(
+                """
+                "\(name)" is not a credential name: use 1 to \(Credential.longestName) lower-case letters, digits, \
+                hyphens and underscores, starting with a letter or a digit.
+                """)
+        case .invalidHost(let host, let problem): Self.host(host, problem, in: words)
         case .invalidPlace(.fieldName(let field)):
-            "\"\(field)\" is not a header field's name: use 1 to \(CredentialPlace.longestName) letters, digits and "
-                + "!#$%&'*+-.^_`|~."
+            words(
+                """
+                "\(field)" is not a header field's name: use 1 to \(CredentialPlace.longestName) letters, digits \
+                and !#$%&'*+-.^_`|~.
+                """)
         case .invalidPlace(.framingField(let field)):
-            "\(field) frames the request or belongs to one connection, so it can't carry a credential."
+            words("\(field) frames the request or belongs to one connection, so it can't carry a credential.")
         case .invalidPlace(.prefix(let prefix)):
-            "\"\(prefix)\" is not a prefix: use 1 to \(CredentialPlace.longestPrefix) printable ASCII characters, "
-                + "not starting with a space, such as \"Bearer \"."
+            words(
+                """
+                "\(prefix)" is not a prefix: use 1 to \(CredentialPlace.longestPrefix) printable ASCII characters, \
+                not starting with a space, such as "Bearer ".
+                """)
         case .invalidPlace(.parameter(let parameter)):
-            "\"\(parameter)\" is not a query parameter's name: use 1 to \(CredentialPlace.longestName) letters, "
-                + "digits and -._~."
-        case .noUses: "A credential needs at least one host to be sent to."
-        case .tooManyUses(let count): "A credential has at most \(Credential.mostUses) hosts, not \(count)."
-        case .repeatedHost(let host): "\(host) is given twice; a credential goes to each host in one place."
+            words(
+                """
+                "\(parameter)" is not a query parameter's name: use 1 to \(CredentialPlace.longestName) letters, \
+                digits and -._~.
+                """)
+        case .noUses: words("A credential needs at least one host to be sent to.")
+        case .tooManyUses(let count): words("A credential has at most \(Credential.mostUses) hosts, not \(count).")
+        case .repeatedHost(let host): words("\(host) is given twice; a credential goes to each host in one place.")
         case .invalidVariable(let name):
-            "\"\(name)\" is not a variable's name: use letters, digits and underscores, not starting with a digit, "
-                + "at most \(Credential.longestVariable) of them."
+            words(
+                """
+                "\(name)" is not a variable's name: use letters, digits and underscores, not starting with a digit, \
+                at most \(Credential.longestVariable) of them.
+                """)
         case .reservedVariable(let name):
-            "\(name) is a variable programs need to start, or one OSMates sets itself; choose another name."
+            words("\(name) is a variable programs need to start, or one OSMates sets itself; choose another name.")
         case .valueTooShort(let count):
-            "The value has \(count) bytes; a credential's value has at least \(Credential.shortestValue)."
+            words("The value has \(count) bytes; a credential's value has at least \(Credential.shortestValue).")
         case .valueTooLong(let count):
-            "The value has \(count) bytes; a credential's value has at most \(Credential.longestValue)."
+            words("The value has \(count) bytes; a credential's value has at most \(Credential.longestValue).")
         case .valueHasControlCharacters:
-            "The value has a control character, such as a line break or a tab, which a header or Basic "
-                + "authentication can't carry."
+            words(
+                """
+                The value has a control character, such as a line break or a tab, which a header or Basic \
+                authentication can't carry.
+                """)
         case .valueHasOuterSpaces:
-            "The value starts or ends with a space, which a header's reader takes off."
-        case .nothingToChange: "Say what changes: the variable, the value, or the hosts with a new value."
+            words("The value starts or ends with a space, which a header's reader takes off.")
+        case .nothingToChange: words("Say what changes: the variable, the value, or the hosts with a new value.")
         case .usesNeedValue:
-            "Changing where a credential goes takes its value again, so that only someone who has it can point it at "
-                + "another host."
+            words(
+                """
+                Changing where a credential goes takes its value again, so that only someone who has it can point \
+                it at another host.
+                """)
         case .invalidExpiry(let reason): reason
-        case .invalidPlaceholder(let text): "\"\(text)\" is not a placeholder of OSMates'."
-        case .repeatedGrant(let credential): "The machine holds two grants of credential \(credential)."
+        case .invalidPlaceholder(let text): words("\"\(text)\" is not a placeholder of OSMates'.")
+        case .repeatedGrant(let credential): words("The machine holds two grants of credential \(credential).")
         }
     }
 
-    private static func host(_ host: String, _ problem: HostProblem) -> String {
+    private static func host(_ host: String, _ problem: HostProblem, in words: Wording) -> String {
         switch problem {
-        case .wildcard: "\(host): a credential goes to exact host names, without wildcards."
-        case .ipAddress: "\(host) is an IP address; a credential goes to host names, which TLS names the server by."
-        case .notASCII: "\(host) is not ASCII: write it as its A-label, which starts with xn--."
-        case .notAName: "\(host) is not a host name: use letters, digits and hyphens in labels joined by dots."
-        case .singleLabel: "\(host) is a single label; use the full name, such as api.\(host).com."
-        case .locallyServed: "\(host) is answered on the machine's own network, never by a service outside it."
-        case .port: "\(host) does not end in a port from 1 to 65535."
+        case .wildcard: words("\(host): a credential goes to exact host names, without wildcards.")
+        case .ipAddress:
+            words("\(host) is an IP address; a credential goes to host names, which TLS names the server by.")
+        case .notASCII: words("\(host) is not ASCII: write it as its A-label, which starts with xn--.")
+        case .notAName: words("\(host) is not a host name: use letters, digits and hyphens in labels joined by dots.")
+        case .singleLabel: words("\(host) is a single label; use the full name, such as api.\(host).com.")
+        case .locallyServed: words("\(host) is answered on the machine's own network, never by a service outside it.")
+        case .port: words("\(host) does not end in a port from 1 to 65535.")
         }
     }
 }

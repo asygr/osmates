@@ -213,7 +213,10 @@ public enum AuditActionWords {
     // `VirtualMachineEvent.Kind.audited`'s names, the recordings' and the snapshots' osmatesd took.
     static func event(_ op: String) -> String? {
         switch op {
-        case "created": String(localized: "Created", bundle: .module)
+        case "created":
+            String(
+                localized: "activity.created", defaultValue: "Created", bundle: .module,
+                comment: "A machine was created")
         case "renamed": String(localized: "Renamed", bundle: .module)
         case "hostNameChanged": String(localized: "Host name changed", bundle: .module)
         case "deleted": String(localized: "Deleted", bundle: .module)

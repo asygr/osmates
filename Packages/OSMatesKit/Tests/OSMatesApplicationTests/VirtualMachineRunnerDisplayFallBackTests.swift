@@ -116,7 +116,9 @@ extension VirtualMachineRunnerDisplayTests {
             _ = try await runner.resizeDisplay(DisplaySpec(width: 1600, height: 1000))
             Issue.record("resized")
         } catch ServiceError.invalidInput(let reason) {
-            #expect(reason.hasPrefix("win runs on its basic display, which keeps the firmware's size"), "\(reason)")
+            #expect(
+                reason.description.hasPrefix("win runs on its basic display, which keeps the firmware's size"),
+                "\(reason.description)")
         }
         #expect(try machine.resizes.isEmpty && machine.guest.displays.isEmpty)
         try await eventually { reports.report?.isBasicDisplay == true && reports.report?.showsBasicDisplay == true }

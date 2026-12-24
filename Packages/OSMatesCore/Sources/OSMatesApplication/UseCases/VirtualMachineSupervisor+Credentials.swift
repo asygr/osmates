@@ -62,7 +62,7 @@ extension VirtualMachineSupervisor: CredentialService {
         do {
             expiry = try request.lifetime.expiry(from: now)
         } catch {
-            throw ServiceError.invalidCredential(error.description)
+            throw ServiceError.invalidCredential(FailureReason(error))
         }
         let grant = CredentialGrant(
             credential: definition.id, grantedAt: now, expiry: expiry, includesClones: request.includesClones)
@@ -109,7 +109,7 @@ extension VirtualMachineSupervisor: CredentialService {
                 try await control.setTrust(request)
             }
         } catch ServiceError.guestFeatureUnavailable(let reason) {
-            throw ServiceError.credentialTrustUnavailable(machine: machine.name, reason: reason)
+            throw ServiceError.credentialTrustUnavailable(machine: machine.name, reason: reason.description)
         }
     }
 

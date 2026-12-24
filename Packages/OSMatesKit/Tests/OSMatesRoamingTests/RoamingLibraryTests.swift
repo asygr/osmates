@@ -147,7 +147,7 @@ import Testing
     }
 
     static func state(
-        _ state: VirtualMachineState, _ detail: String? = nil, of machine: MachineConfiguration, on place: Place,
+        _ state: VirtualMachineState, _ detail: FailureReason? = nil, of machine: MachineConfiguration, on place: Place,
         _ sequence: UInt64
     ) {
         place.roaming.note(
@@ -688,7 +688,7 @@ import Testing
 
         _ = try await start.value
         let parked = await park.result
-        #expect(throws: ServiceError.invalidInput("Shut down win before parking it.")) { try parked.get() }
+        #expect(throws: ServiceError.roaming(.shutDownToPark(machine: "win"))) { try parked.get() }
         #expect(try RoamingMachineTests.pointer(fake, roamingID).mac == (try a.mac.me))
         #expect(try await a.machine("win").roaming?.mac == (try a.mac.me))
     }

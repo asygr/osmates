@@ -43,19 +43,19 @@ struct DiskGrowthTests {
             Issue.record("a guest that sees the old size waits")
             return
         }
-        #expect(disk == "the guest sees a disk of 64 GiB, not 72 GiB")
+        #expect(disk.description == "the guest sees a disk of 64 GiB, not 72 GiB")
         guard case .waiting(let space) = PartitionGrowth.judge(Self.report(after: 20 << 20), expected: 72 << 30) else {
             Issue.record("20 MiB after the partition waits")
             return
         }
-        #expect(space.contains("after the guest's system partition is in no partition"))
+        #expect(space.description.contains("after the guest's system partition is in no partition"))
         let partition: UInt64 = 40 << 30
         let ext4 = Self.report(disk: 72 << 30, partition: partition, volume: partition / 10 * 8)
         guard case .waiting(let volume) = PartitionGrowth.judge(ext4, expected: 72 << 30) else {
             Issue.record("a volume of 80% of its partition waits")
             return
         }
-        #expect(volume == "the guest's system volume is 32 GiB of its 40 GiB partition")
+        #expect(volume.description == "the guest's system volume is 32 GiB of its 40 GiB partition")
     }
 
     @Test func takesTheGuestsOwnVerdicts() {

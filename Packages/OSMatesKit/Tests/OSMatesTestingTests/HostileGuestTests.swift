@@ -46,6 +46,8 @@ import Testing
             shares: state.shares, forwards: state.forwards, rosetta: HostileGuest.rosetta, egress: HostileGuest.egress)
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
+        encoder.userInfo[HostText.formKey] = HostText.Form.escaped
+        encoder.userInfo[Explanation.formKey] = PublishedErrorForm()
         let json = try JSONSerialization.jsonObject(with: encoder.encode(info))
         // Fields of other states than one info holds at once.
         let elsewhere: Set<GuestPath> = [
@@ -57,7 +59,7 @@ import Testing
                 !values.isEmpty && values.allSatisfy { $0.localizedCaseInsensitiveContains(HostileGuest.canary) },
                 "\(path)")
         }
-        #expect(state.agentStatus.problem?.quotesGuest == true && state.log.contains("OSMCANARY"))
+        #expect(state.agentStatus.problem?.text.quotesGuest == true && state.log.contains("OSMCANARY"))
     }
 
     private static func strings(at path: GuestPath, in json: Any, at steps: [String] = []) -> [String] {

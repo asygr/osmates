@@ -57,23 +57,25 @@ public enum ManagedKey: String, Codable, Hashable, Sendable, CaseIterable {
     }
 
     // What it governs, as `osmates policy` and the refusals name it.
-    public var setting: String {
+    public var setting: String { setting(in: .english) }
+
+    public func setting(in words: Wording) -> String {
         switch self {
-        case .allowShares: "shared folders"
-        case .allowClipboard: "the clipboard between machines and this Mac"
-        case .allowDragAndDrop: "dragging files between machine windows and this Mac"
-        case .allowRemoteLocal: "MCP over HTTP on this Mac"
-        case .allowRemoteNetwork: "connections from the person's other Macs"
-        case .allowRemoteTailnet: "the browser at this Mac's tailnet name"
-        case .allowRemoteCloudClients: "cloud clients through Tailscale Funnel"
-        case .requiredEgress: "each machine's network access"
-        case .egressRules: "the destinations an allowlist may hold"
-        case .auditExportFolder: "the folder the audit trail is exported to each day"
-        case .auditExportKeep: "how many audit exports that folder keeps"
-        case .imageRepositories: "the repositories of the organization's images"
-        case .allowOtherMachineSources: "new machines from anything but the organization's images"
-        case .imageSigningKeys: "the keys the organization's images are signed with"
-        case .organizationTeam: "the team this Mac reports to"
+        case .allowShares: words("shared folders")
+        case .allowClipboard: words("the clipboard between machines and this Mac")
+        case .allowDragAndDrop: words("dragging files between machine windows and this Mac")
+        case .allowRemoteLocal: words("MCP over HTTP on this Mac")
+        case .allowRemoteNetwork: words("connections from the person's other Macs")
+        case .allowRemoteTailnet: words("the browser at this Mac's tailnet name")
+        case .allowRemoteCloudClients: words("cloud clients through Tailscale Funnel")
+        case .requiredEgress: words("each machine's network access")
+        case .egressRules: words("the destinations an allowlist may hold")
+        case .auditExportFolder: words("the folder the audit trail is exported to each day")
+        case .auditExportKeep: words("how many audit exports that folder keeps")
+        case .imageRepositories: words("the repositories of the organization's images")
+        case .allowOtherMachineSources: words("new machines from anything but the organization's images")
+        case .imageSigningKeys: words("the keys the organization's images are signed with")
+        case .organizationTeam: words("the team this Mac reports to")
         }
     }
 }
@@ -609,7 +611,7 @@ public struct ManagedPolicyReport: Codable, Hashable, Sendable {
 }
 
 // What the organization refused, by its key and what it allows (ADR-0195).
-public struct ManagedRefusal: Codable, Hashable, Sendable, CustomStringConvertible {
+public struct ManagedRefusal: Codable, Hashable, Sendable, Worded {
     public var key: ManagedKey
     public var requiredEgress: EgressMode?
     public var egressRules: [EgressRule]?
@@ -626,30 +628,48 @@ public struct ManagedRefusal: Codable, Hashable, Sendable, CustomStringConvertib
 
     static let shownRules = 10
 
-    public var description: String {
-        let named = "(managed key \(key.rawValue))"
+    public func description(in words: Wording) -> String {
+        let name = key.rawValue
         switch key {
+        case .requiredEgress where requiredEgress == .blocked:
+            return words(
+                "Your organization requires each machine's network access to be Blocked (managed key \(name)).")
         case .requiredEgress:
-            let modes = requiredEgress == .blocked ? "Blocked" : "Allowed Destinations Only or Blocked"
-            return "Your organization requires each machine's network access to be \(modes) \(named)."
+            return words(
+                """
+                Your organization requires each machine's network access to be Allowed Destinations Only or Blocked \
+                (managed key \(name)).
+                """)
         case .egressRules:
             let rules = (egressRules ?? []).map(\.description)
             guard !rules.isEmpty else {
-                return "Your organization allows no destination in a machine's allowlist \(named)."
+                return words("Your organization allows no destination in a machine's allowlist (managed key \(name)).")
             }
             let shown = rules.prefix(Self.shownRules).joined(separator: ", ")
-            let more = rules.count > Self.shownRules ? " and \(rules.count - Self.shownRules) more" : ""
-            return "Your organization allows only these destinations in a machine's allowlist: \(shown)\(more) "
-                + "\(named)."
+            guard rules.count > Self.shownRules else {
+                return words(
+                    """
+                    Your organization allows only these destinations in a machine's allowlist: \(shown) (managed key \
+                    \(name)).
+                    """)
+            }
+            return words(
+                """
+                Your organization allows only these destinations in a machine's allowlist: \(shown) and \
+                \(rules.count - Self.shownRules) more (managed key \(name)).
+                """)
         case .auditExportFolder, .auditExportKeep, .imageRepositories, .organizationTeam:
-            return "Your organization sets \(key.setting) on this Mac \(named)."
+            return words("Your organization sets \(key.setting(in: words)) on this Mac (managed key \(name)).")
         case .allowOtherMachineSources:
-            return "Your organization allows new machines only from templates pulled from its own image repositories "
-                + "\(named)."
+            return words(
+                """
+                Your organization allows new machines only from templates pulled from its own image repositories \
+                (managed key \(name)).
+                """)
         case .imageSigningKeys:
-            return "Your organization allows only images signed with its keys \(named)."
+            return words("Your organization allows only images signed with its keys (managed key \(name)).")
         default:
-            return "Your organization turned \(key.setting) off on this Mac \(named)."
+            return words("Your organization turned \(key.setting(in: words)) off on this Mac (managed key \(name)).")
         }
     }
 }

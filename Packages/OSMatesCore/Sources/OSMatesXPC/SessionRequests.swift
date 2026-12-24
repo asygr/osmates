@@ -1,6 +1,7 @@
 import Foundation
 import OSMatesApplication
 import OSMatesContracts
+import OSMatesDomain
 import Synchronization
 import XPC
 

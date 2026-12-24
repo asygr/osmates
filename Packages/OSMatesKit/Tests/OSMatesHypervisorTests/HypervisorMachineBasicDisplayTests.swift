@@ -38,7 +38,7 @@ import Testing
         defer { try? FileManager.default.removeItem(at: folder) }
         let basic = try machine(basicDisplay: true)
         #expect(basic.ramfb != nil && basic.display != nil)
-        #expect(await basic.memorySaving == .unsupported("it runs on its basic display, without its virtio GPU"))
+        #expect(await basic.memorySaving == .unsupported(.savedMemory(.basicDisplay)))
         #expect(try await machine().memorySaving == .supported)
         do {
             _ = try await basic.resizeDisplay(0, to: DisplaySpec(width: 1024, height: 768))

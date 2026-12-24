@@ -34,7 +34,7 @@ extension IntegrationTests {
                 try await environment.eventually(timeout: .seconds(60)) {
                     try environment.status(of: spec)?.state == .stopped
                 })
-            let detail = try environment.status(of: spec)?.detail
+            let detail = try environment.status(of: spec)?.detail?.description
             #expect(detail?.contains("did not shut down within 30 seconds") == true, "\(detail ?? "no detail")")
         }
 
@@ -128,7 +128,7 @@ extension IntegrationTests {
                 try await environment.eventually(timeout: .seconds(60)) {
                     try environment.status(of: spec)?.state == .stopped
                 })
-            let detail = try environment.status(of: spec)?.detail
+            let detail = try environment.status(of: spec)?.detail?.description
             #expect(detail?.contains("did not shut down within 30 seconds") == true, "\(detail ?? "no detail")")
             #expect(try environment.event("stopping: Pressing the power button.", of: spec, after: mark) != nil)
             #expect(try environment.event("Turning the paused machine off.", of: spec, after: mark) == nil)
@@ -1012,7 +1012,7 @@ extension IntegrationTests {
             #expect(
                 try await environment.eventually(timeout: .seconds(120)) { state() == .paused },
                 "\(console().suffix(2000))")
-            let detail = try environment.status(of: spec)?.detail ?? ""
+            let detail = try environment.status(of: spec)?.detail?.description ?? ""
             #expect(detail.contains(data.path) && detail.contains("is full"), "\(detail)")
             try await Task.sleep(for: .seconds(40))
             #expect(state() == .paused)
@@ -1082,7 +1082,7 @@ extension IntegrationTests {
             print(
                 "The engine's machine was failed \(ContinuousClock.now - panicked) after its console showed the panic")
             #expect(failed, "\(Self.text(of: environment.console(of: spec)).suffix(2000))")
-            let detail = try environment.status(of: spec)?.detail ?? ""
+            let detail = try environment.status(of: spec)?.detail?.description ?? ""
             // The detail says where the kernel's words are; the event holds them (ADR-0102).
             #expect(detail.contains("its event and the console log hold the kernel's message"), "\(detail)")
             #expect(!detail.contains("sysrq"), "\(detail)")
@@ -2151,7 +2151,7 @@ extension IntegrationTests {
                 try await environment.eventually(timeout: .seconds(60)) {
                     try environment.status(of: spec)?.state == .stopped
                 })
-            let stopped = try environment.status(of: spec)?.detail ?? ""
+            let stopped = try environment.status(of: spec)?.detail?.description ?? ""
             #expect(
                 stopped.contains(
                     "turned off as by a power cut: the TPM cannot save its state to \(permanent.path): "
@@ -2168,7 +2168,7 @@ extension IntegrationTests {
                 try await environment.eventually(timeout: .seconds(60)) {
                     try environment.status(of: spec)?.state == .failed
                 })
-            let detail = try environment.status(of: spec)?.detail ?? ""
+            let detail = try environment.status(of: spec)?.detail?.description ?? ""
             #expect(detail.contains("The TPM's state in \(permanent.path) is damaged"), "\(detail)")
             #expect(detail.contains("Revert the machine to a snapshot"), "\(detail)")
         }

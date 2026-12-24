@@ -275,7 +275,7 @@ public actor RemoteHelper {
                     guard ContinuousClock.now < deadline else {
                         Self.logger.error(
                             "This Network cannot listen: \(String(describing: error), privacy: .public)")
-                        await report(.failed(String(describing: error)), to: network)
+                        await report(.failed(FailureReason(error)), to: network)
                         break
                     }
                     try? await Task.sleep(for: timing.bindRetry)

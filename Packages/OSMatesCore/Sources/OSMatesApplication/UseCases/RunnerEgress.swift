@@ -239,10 +239,10 @@ extension VirtualMachineRunner {
             return .restricted(mode: egressPolicy.mode)
         }
         if status.upstreamSilent {
-            return .noDNS(reason: "the network's DNS proxy did not answer the machine's filter")
+            return .noDNS(reason: .guestNetwork(.filterNameServerSilent))
         }
         if status.isolated {
-            return .isolated(reason: "allowed connections off the network got no answer for 30 seconds")
+            return .isolated(reason: .guestNetwork(.allowedConnectionsSilent(.seconds(30))))
         }
         return .restricted(mode: .allowlist)
     }

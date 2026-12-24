@@ -37,7 +37,7 @@ extension MachineCreatorModelTests {
         await images.setDiskImageFailure(ServiceError.unsupportedImage(.x86Only))
         let model = try await linux()
         await model.chooseFile(try FakeHandedFiles.make(Data("raw".utf8), named: "amd64.raw"))
-        #expect(model.imageProblem == DiskImageProblem.x86Only.description)
+        #expect(model.imageProblem == .x86Only)
         #expect(model.hasErrors && !model.canCreate)
     }
 

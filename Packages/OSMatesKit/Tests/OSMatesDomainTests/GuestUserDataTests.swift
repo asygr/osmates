@@ -43,19 +43,19 @@ import Testing
         var length = try await Self.gzip(Data("#cloud-config\n".utf8))
         length[length.count - 4] &+= 1
         #expect(
-            throws: MachineRequestProblem.Reason.userDataCompression("its length or CRC-32 does not match its trailer")
+            throws: MachineRequestProblem.Reason.userDataCompression(.wrongChecksum)
         ) {
             try GuestUserData(length)
         }
         var crc = try await Self.gzip(Data("#cloud-config\n".utf8))
         crc[crc.count - 8] ^= 0xFF
         #expect(
-            throws: MachineRequestProblem.Reason.userDataCompression("its length or CRC-32 does not match its trailer")
+            throws: MachineRequestProblem.Reason.userDataCompression(.wrongChecksum)
         ) {
             try GuestUserData(crc)
         }
         let two = try await Self.gzip(Data("#cloud-config\n".utf8)) + Self.gzip(Data("#cloud-config\n".utf8))
-        #expect(throws: MachineRequestProblem.Reason.userDataCompression("it has more than one member")) {
+        #expect(throws: MachineRequestProblem.Reason.userDataCompression(.moreMembers)) {
             try GuestUserData(two)
         }
     }
@@ -68,7 +68,7 @@ import Testing
         #expect(throws: MachineRequestProblem.Reason.userDataTooLarge(maximum: 1 << 20)) { try GuestUserData(bomb) }
         var cut = try await Self.gzip(Data("#cloud-config\nhostname: web\n".utf8))
         cut.removeSubrange(cut.count - 12..<cut.count - 8)
-        #expect(throws: MachineRequestProblem.Reason.userDataCompression("its deflate stream does not decode")) {
+        #expect(throws: MachineRequestProblem.Reason.userDataCompression(.notDecoded)) {
             try GuestUserData(cut)
         }
     }

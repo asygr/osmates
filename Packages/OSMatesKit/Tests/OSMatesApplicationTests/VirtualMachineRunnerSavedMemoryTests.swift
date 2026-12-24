@@ -18,7 +18,7 @@ extension VirtualMachineRunnerTests {
 
         await #expect(
             throws: ServiceError.memoryNotSaved(
-                spec.name, reason: "\(SavedMemoryRefusal.controllersWithoutDriver(["0000:00:0b.0"]))")
+                spec.name, reason: .savedMemory(.controllersWithoutDriver(["0000:00:0b.0"])))
         ) {
             try await runner.snapshot(into: Self.snapshotFolder, includingMemory: true).isWhole
         }
@@ -57,14 +57,14 @@ extension VirtualMachineRunnerTests {
         try await agentAnswers(runner)
 
         await #expect(
-            throws: ServiceError.memoryNotSaved(spec.name, reason: "\(SavedMemoryRefusal.notToldByAgent)")
+            throws: ServiceError.memoryNotSaved(spec.name, reason: .savedMemory(.notToldByAgent))
         ) {
             try await runner.snapshot(into: Self.snapshotFolder, includingMemory: true).isWhole
         }
         machine.guest.usbControllersFailure = nil
         machine.guest.usbControllersAnswer = []
         await #expect(
-            throws: ServiceError.memoryNotSaved(spec.name, reason: "\(SavedMemoryRefusal.noControllerSeen)")
+            throws: ServiceError.memoryNotSaved(spec.name, reason: .savedMemory(.noControllerSeen))
         ) {
             try await runner.snapshot(into: Self.snapshotFolder, includingMemory: true).isWhole
         }
@@ -101,7 +101,7 @@ extension VirtualMachineRunnerTests {
 
         await #expect(
             throws: ServiceError.memoryNotSaved(
-                spec.name, reason: "\(SavedMemoryRefusal.controllersWithoutDriver(["0000:00:0b.0"]))")
+                spec.name, reason: .savedMemory(.controllersWithoutDriver(["0000:00:0b.0"])))
         ) {
             try await runner.snapshot(into: Self.snapshotFolder, includingMemory: true).isWhole
         }
@@ -122,7 +122,7 @@ extension VirtualMachineRunnerTests {
         let asked = machine.guest.answered.filter { $0 == "usb/controllers" }.count
 
         await #expect(
-            throws: ServiceError.memoryNotSaved(spec.name, reason: "\(SavedMemoryRefusal.notToldByAgent)")
+            throws: ServiceError.memoryNotSaved(spec.name, reason: .savedMemory(.notToldByAgent))
         ) {
             try await runner.snapshot(into: Self.snapshotFolder, includingMemory: true).isWhole
         }

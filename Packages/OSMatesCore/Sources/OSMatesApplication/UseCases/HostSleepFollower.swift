@@ -1,4 +1,5 @@
 import Foundation
+import OSMatesDomain
 
 // One per worker: holds its machine before the Mac sleeps, answers macOS once osmatesd has the machine's paused report
 // or after `answerLimit`, and lets the machine go at the Mac's full wake (ADR-0109).
@@ -84,6 +85,8 @@ public actor HostSleepFollower {
         }
         let slept = (ContinuousClock.now - since.continuous) - (SuspendingClock.now - since.suspending)
         let seconds = Double(slept / .milliseconds(1)) / 1000
-        log("The Mac woke after \(seconds.formatted(.number.precision(.fractionLength(1)))) s; released")
+        log(
+            "The Mac woke after \(seconds.formatted(.number.precision(.fractionLength(1)).locale(Wording.english.locale))) s; released"
+        )
     }
 }

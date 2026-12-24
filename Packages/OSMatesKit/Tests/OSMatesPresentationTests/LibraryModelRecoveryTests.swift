@@ -32,7 +32,7 @@ extension LibraryModelTests {
         let wait = RecoveryAction.start(machine: "mac3", withoutNetwork: false, queue: true)
         #expect(alert.actions == [wait])
         #expect(alert.errorDescription == "mac3 could not start")
-        #expect(alert.recoverySuggestion == alert.explanation.description)
+        #expect(alert.explanation == Explanation(failure.error))
 
         #expect(await model.perform(wait, for: failure) == nil)
         try await observing { item(model, "mac3")?.canCancelStart == true }

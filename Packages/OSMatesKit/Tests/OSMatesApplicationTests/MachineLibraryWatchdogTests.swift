@@ -30,7 +30,7 @@ extension MachineLibraryTests {
     @Test func aTemporaryMachineHasNoWatchdog() async throws {
         let machine = try await machine(lastRanOn: nil, isEphemeral: true, in: onA())
 
-        await #expect(throws: ServiceError.invalidInput(Watchdog.temporaryRefusal)) {
+        await #expect(throws: ServiceError.invalidInput(FailureReason(Watchdog.temporaryRefusal))) {
             try await library.record(.watchdog(true), for: machine)
         }
         #expect(try await library.record(.watchdog(false), for: machine).watchdog == nil)

@@ -24,7 +24,7 @@ public actor MacOSUpdates: MachineEventSink {
         }
     }
 
-    public typealias Progress = @Sendable (HostText) async -> Void
+    public typealias Progress = @Sendable (JobActivity) async -> Void
     public typealias Output = @Sendable (GuestOutputStream, Data) async throws -> Void
 
     // The last lines kept of a failed install.
@@ -181,7 +181,7 @@ public actor MacOSUpdates: MachineEventSink {
         case .failed(let error):
             saveFailedAt[machine.id] = now
             await supervisor.announce(
-                .macOSUpdateNotSaved(offered: offer.update ?? offer.upgrade, reason: AutomaticSave.reason(error)),
+                .macOSUpdateNotSaved(offered: offer.update ?? offer.upgrade, reason: FailureReason(error)),
                 for: machine)
         }
     }
@@ -274,7 +274,7 @@ public actor MacOSUpdates: MachineEventSink {
         let date = now()
         _ = connections.withLock { $0.known(machine.id, at: date) }
 
-        await progress("Checking for macOS updates in \(host: name)")
+        await progress(.checkingForMacOSUpdates(machine: name))
         let items = try await list(machine)
         let found = MacOSUpdateChoice(items, current: version)
         let record = await reported(version, of: machine, now: date).listed(found, at: date)
@@ -302,21 +302,19 @@ public actor MacOSUpdates: MachineEventSink {
         }
         let mark = MacOSUpdateMark(
             from: version, to: update.version, upgrade: choice.upgrade?.version, requested: true)
-        await progress("Saving \(host: name) as snapshot \"\(host: mark.snapshotName)\"")
+        await progress(.savingSnapshot(machine: name, .beforeMacOSUpdate(mark)))
         let snapshot: SnapshotRecord
         switch await AutomaticSave.take(machine, origin: .beforeMacOSUpdate(mark), on: supervisor) {
         case .saved(let saved):
             snapshot = saved
         case .failed(let error):
-            throw ServiceError.macOSUpdate(machine: name, .notSaved(AutomaticSave.reason(error)))
+            throw ServiceError.macOSUpdate(machine: name, .notSaved(FailureReason(error)))
         }
         result.snapshot = snapshot
         result.account = account
         savedAt[machine.id] = (version, now())
         log("\(name) was saved as \"\(snapshot.name)\" (\(snapshot.id)) \(mark.reason).")
-        await progress(
-            "Installing \(guest: update.title) in \(host: name) after snapshot \"\(host: snapshot.name)\" "
-                + "(\(host: snapshot.id.uuidString)); macOS restarts the machine to finish")
+        await progress(.installingMacOSUpdate(update.title, machine: name, snapshot: snapshot))
         await supervisor.markUpdatingMacOS(machine.id, true)
         do {
             result.outcome = try await installed(
@@ -361,7 +359,7 @@ public actor MacOSUpdates: MachineEventSink {
         } catch ServiceError.guestProcessLost, ServiceError.noSuchGuestProcess, ServiceError.guestAgentStalled {
             // The restart took softwareupdate with it.
         }
-        await progress("Waiting for macOS in \(host: machine.name) to come back from its restart")
+        await progress(.waitingForMacOSRestart(machine: machine.name))
         do {
             try await supervisor.waitForGuest(machine.id, rule: timing.installWait)
         } catch {

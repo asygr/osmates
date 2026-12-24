@@ -125,7 +125,7 @@ import Testing
         await remote.attachmentEnded(attachment)
         try await eventually(timeout: .seconds(10)) { await world.access.session(session.id) == nil }
         #expect(try await world.supervisor.info(of: "dev").control == nil)
-        await #expect(throws: ServiceError.remoteUnavailable("the session ended")) {
+        await #expect(throws: ServiceError.remoteUnavailable(.remote(.sessionEnded))) {
             try await remote.open(Self.hello(resuming: session.id.remote))
         }
     }
@@ -230,7 +230,7 @@ import Testing
         try await remote.reportNetwork(.keyRefused(.needsPermission))
         let refused = try await remote.remoteStatus()
         #expect(refused.deviceKey == .needsPermission && !refused.networkListening)
-        #expect(refused.networkProblem == DeviceKeyProblem.needsPermission.reason)
+        #expect(refused.networkProblem?.description == DeviceKeyProblem.needsPermission.reason)
 
         let asking = Task { try await remote.allowDeviceKey() }
         let again = Task { try await remote.allowDeviceKey() }
@@ -298,7 +298,7 @@ import Testing
         // The dialog may still be open: the person's answer comes later, and the ask says how it stands now.
         let status = try await remote.allowDeviceKey()
         #expect(status.deviceKey == .denied)
-        await #expect(throws: ServiceError.remoteUnavailable("osmates-remoted didn't make a new device key in time")) {
+        await #expect(throws: ServiceError.remoteUnavailable(.remote(.keyTooLate))) {
             try await remote.renewDeviceKey()
         }
         #expect(store.devices?.paired == [Self.laptop])
@@ -321,9 +321,7 @@ import Testing
         }
 
         let refused = try await dial(.keyRefused(.needsPermission))
-        #expect(
-            throws: ServiceError.remoteUnavailable("\(DeviceKeyProblem.needsPermission.reason): see Settings > Remote")
-        ) {
+        #expect(throws: ServiceError.remoteUnavailable(.remote(.deviceKey(.needsPermission)))) {
             try refused.get()
         }
         let waiting = try await remote.remoteStatus()

@@ -171,7 +171,7 @@ import Testing
         )
         #expect(survey.identityLine.contains("B6D43842-9000-753E-9406-B310EAFA2B1E"))
         #expect(survey.leftBehindLines.contains { $0.contains("Windows Hello") })
-        #expect(survey.leftBehindLines.contains(ImportSurvey.bitLockerText))
+        #expect(survey.leftBehindLines.contains(ImportSurvey.bitLockerText(in: .english)))
         let record = ImportRecord(survey, identity: .kept)
         #expect(record.line == "Imported from Windows 11 (VMDK in 2 GB pieces); Windows sees the same PC.")
         #expect(record.convertedLine.hasPrefix("Its disk was converted from Windows 11"))

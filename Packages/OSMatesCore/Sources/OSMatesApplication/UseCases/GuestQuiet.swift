@@ -12,7 +12,7 @@ struct GuestQuiet {
     private var lastWrite: Instant?
     private var writes: UInt64?
     private(set) var answeredSinceStart = false
-    private var holds: [(start: Instant, end: Instant?, reason: String)] = []
+    private var holds: [(start: Instant, end: Instant?, reason: GuestHold)] = []
     // Of the holds that ended; unlike `holds`, it is never trimmed.
     private var heldBefore = Duration.zero
     // Why the worker's last attempt to connect to the agent failed.
@@ -48,7 +48,7 @@ struct GuestQuiet {
     }
 
     // A reason while the host holds the guest, nil once it lets go; a new reason keeps the hold.
-    mutating func hold(_ reason: String?, at instant: Instant) {
+    mutating func hold(_ reason: GuestHold?, at instant: Instant) {
         let isHeld = holds.last.map { $0.end == nil } ?? false
         switch (reason, isHeld) {
         case (let reason?, true):
@@ -65,7 +65,7 @@ struct GuestQuiet {
         holds.removeAll { $0.end.map { $0 < oldest } ?? false }
     }
 
-    var heldFor: String? {
+    var heldFor: GuestHold? {
         holds.last.flatMap { $0.end == nil ? $0.reason : nil }
     }
 

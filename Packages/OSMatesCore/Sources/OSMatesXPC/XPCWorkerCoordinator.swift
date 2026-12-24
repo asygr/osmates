@@ -182,7 +182,7 @@ public final class XPCWorkerCoordinator: WorkerCoordinator, ForeignWorkerLink, L
             } catch let error as ServiceError {
                 return (.failure(error), nil)
             } catch {
-                return (.failure(.controlFailed(String(describing: error))), nil)
+                return (.failure(.controlFailed(FailureReason(error))), nil)
             }
         }
     }

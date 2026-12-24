@@ -44,7 +44,7 @@ struct RecordingsCommand: AsyncParsableCommand {
                 return
             }
             for recording in recordings {
-                let size = ByteCountFormatter.string(fromByteCount: Int64(recording.bytes), countStyle: .file)
+                let size = Wording.english.fileSize(recording.bytes)
                 printNow(
                     [
                         recording.id.description, recording.name, recording.client ?? "unknown client",

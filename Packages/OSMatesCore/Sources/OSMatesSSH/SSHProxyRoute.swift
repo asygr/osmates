@@ -33,7 +33,8 @@ public enum SSHProxyRoute {
         let direct: String
         var refused = false
         if candidates.isEmpty {
-            let addresses = endpoint.addresses.map(\.description).formatted(.list(type: .and))
+            let addresses = endpoint.addresses.map(\.description).formatted(
+                .list(type: .and).locale(Wording.english.locale))
             direct =
                 endpoint.addresses.isEmpty
                 ? "\(endpoint.name) has no IPv4 address."
@@ -45,7 +46,8 @@ public enum SSHProxyRoute {
             } catch {
                 switch error {
                 case .unreachable(let failure) where failure.isRefusal:
-                    let tried = failure.attempts.map(\.address.description).formatted(.list(type: .and))
+                    let tried = failure.attempts.map(\.address.description).formatted(
+                        .list(type: .and).locale(Wording.english.locale))
                     direct = "\(endpoint.name) refused ssh on port \(port) at \(tried)."
                     refused = true
                 case .unreachable(let failure):

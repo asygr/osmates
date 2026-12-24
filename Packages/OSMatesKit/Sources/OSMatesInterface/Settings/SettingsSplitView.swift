@@ -109,7 +109,7 @@ struct SettingsSidebar<Entry: SettingsIndexEntry>: View {
                 }
             } else {
                 ForEach(results, id: \.pane) { found in
-                    Section(found.pane.title) {
+                    Section(String(localized: found.pane.title)) {
                         ForEach(found.items, id: \.self) { item in
                             Text(item.title)
                                 .tag(SettingsSidebarRow<Entry>.item(item))

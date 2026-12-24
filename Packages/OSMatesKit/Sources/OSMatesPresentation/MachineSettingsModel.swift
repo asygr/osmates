@@ -44,9 +44,9 @@ public final class MachineSettingsModel {
 
         public var share: SharedFolder
         public var isApplying: Bool
-        public var problem: String?
+        public var problem: FailureReason?
         // Why the guest has not mounted it, on Virtualization.framework (ADR-0082).
-        public var unmounted: String?
+        public var unmounted: FailureReason?
         // Writable, its folder holds a git repository whose hooks the guest can change (ADR-0168).
         public var holdsRepository = false
 
@@ -506,7 +506,7 @@ public final class MachineSettingsModel {
             try await service.stop(machine, force: true)
             errors[.shutDown] = nil
         } catch {
-            errors[.shutDown] = error as? ServiceError ?? .controlFailed(String(describing: error))
+            errors[.shutDown] = error as? ServiceError ?? .controlFailed(FailureReason(error))
         }
     }
 
@@ -514,7 +514,7 @@ public final class MachineSettingsModel {
         do {
             try await service.showWindow(of: machine)
         } catch {
-            errors[.shutDown] = error as? ServiceError ?? .controlFailed(String(describing: error))
+            errors[.shutDown] = error as? ServiceError ?? .controlFailed(FailureReason(error))
         }
     }
 
@@ -1265,10 +1265,10 @@ public final class MachineSettingsModel {
     }
 
     // A temporary machine and one with an owner process end with their run.
-    public var startAtLoginRefusal: String? {
+    public var startAtLoginRefusal: StartAtLogin.Refusal? {
         guard let configuration else { return nil }
-        if configuration.isEphemeral { return StartAtLogin.temporaryRefusal }
-        if configuration.owner != nil { return StartAtLogin.ownedRefusal }
+        if configuration.isEphemeral { return .temporary }
+        if configuration.owner != nil { return .owned }
         return nil
     }
 
@@ -1283,12 +1283,12 @@ public final class MachineSettingsModel {
     }
 
     public var canWatch: Bool {
-        configuration != nil && watchdogRefusal == nil
+        configuration != nil && watchdogRefusal() == nil
     }
 
     // A temporary machine is deleted at its stop, so nothing starts again.
-    public var watchdogRefusal: String? {
-        configuration?.isEphemeral == true ? Watchdog.temporaryRefusal : nil
+    public func watchdogRefusal(in words: Wording = .english) -> String? {
+        configuration?.isEphemeral == true ? Watchdog.temporaryRefusal(in: words) : nil
     }
 
     public func setWatchdog(_ on: Bool) async {
@@ -1381,7 +1381,7 @@ public final class MachineSettingsModel {
             case .isolate(let network):
                 let report = try await service.isolate(machine.description, network: network)
                 if !report.failed.isEmpty {
-                    failure = IsolationLeftOn(report: report)
+                    failure = IsolationLeftOn(report.failed)
                 }
                 answer = try await service.info(of: machine.description)
             }

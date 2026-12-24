@@ -345,7 +345,7 @@ import Testing
                     policy: policy, path: .filtered, run: .filtered, allowed: 2, refused: 1,
                     lastRefusal: EgressBlock(destination: "example.org", port: 443, transport: .tcp, reason: .noRule))),
             .egressApplied(.detachedUntilRestart),
-            .failure(.notPausedByPerson("dev", PauseReason.volumeFull(path: "/m/disk.img").description)),
+            .failure(.notPausedByPerson("dev", .volumeFull(path: "/m/disk.img"))),
             .activity(
                 MachineActivity(
                     elapsed: .milliseconds(5_020), guestCPUs: 4, guestBusy: 0.034, macCPU: 0.123, watts: 0.42)),

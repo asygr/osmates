@@ -31,7 +31,8 @@ struct WelcomeAccountPage: View {
                     .padding(.top, 8)
             case .failed:
                 WelcomeProblem(
-                    AccountWords.failure(.signIn), suggestion: model.failure.map { Explanation($0.error).description }
+                    AccountWords.failure(.signIn),
+                    suggestion: model.failure.map { Explanation($0.error).shown.description }
                 )
                 .accessibilityIdentifier("welcome.account.failure")
             }

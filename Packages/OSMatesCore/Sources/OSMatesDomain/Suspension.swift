@@ -46,7 +46,7 @@ public struct Suspension: Codable, Hashable, Sendable {
 
     // "saved 2026-10-26T09:12:40Z, 5.2 GB, its disks flushed"
     public var summary: String {
-        "saved \(savedAt.formatted(.iso8601)), \(bytes.formatted(.byteCount(style: .file))), "
+        "saved \(savedAt.formatted(.iso8601)), \(Wording.english.fileSize(bytes)), "
             + (flushed ? "its disks flushed" : "its disks not flushed")
     }
 

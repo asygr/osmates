@@ -2,8 +2,8 @@
 set -euo pipefail
 
 # Usage: check-catalogs.sh [<sources> <catalog>]
-# Fails when code uses a key its String Catalog lacks, for the app's, the worker's, the launcher's and
-# OSMatesInterface's catalogs, or for the one given.
+# Fails when code uses a key its String Catalog lacks, or a text takes other arguments than its key, for the app's, the
+# worker's, the launcher's and OSMatesInterface's catalogs, or for the one given.
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 INTERFACE=Packages/OSMatesKit/Sources/OSMatesInterface
@@ -37,9 +37,28 @@ missing_keys() {
     fi
 }
 
+# By such a text a translation shows another argument, or crashes.
+other_formats() {
+    local wrong
+    if ! wrong="$(python3 -I "$ROOT/scripts/check/catalog-formats.py" "$@")"; then
+        echo "error: a String Catalog's text takes other arguments than its key:" >&2
+        printf '%s\n' "$wrong" | sed 's/^/  /' >&2
+        return 1
+    fi
+}
+
+texts=()
 case $# in
-0) cd "$ROOT" ;;
-2) CATALOGS=("$1" "$2") ;;
+0)
+    cd "$ROOT"
+    while IFS= read -r -d '' catalog; do
+        texts+=("$catalog")
+    done < <(find OSMates OSMatesWorker OSMatesAppLauncher "$INTERFACE" -name '*.xcstrings' -print0)
+    ;;
+2)
+    CATALOGS=("$1" "$2")
+    texts=("$2")
+    ;;
 *)
     echo "usage: $0 [<sources> <catalog>]" >&2
     exit 64
@@ -50,4 +69,5 @@ status=0
 for ((i = 0; i < ${#CATALOGS[@]}; i += 2)); do
     missing_keys "${CATALOGS[i]}" "${CATALOGS[i + 1]}" || status=1
 done
+other_formats "${texts[@]}" || status=1
 exit $status

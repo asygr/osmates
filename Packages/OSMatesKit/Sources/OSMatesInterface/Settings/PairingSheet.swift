@@ -93,7 +93,7 @@ public struct PairingSheet: View {
             .accessibilityIdentifier("pairing.paired")
         case .ended(let end)?:
             title()
-            Warning(Text(verbatim: end.reason))
+            Warning(Text(verbatim: end.reason(in: .app)))
                 .accessibilityIdentifier("pairing.ended")
         }
     }

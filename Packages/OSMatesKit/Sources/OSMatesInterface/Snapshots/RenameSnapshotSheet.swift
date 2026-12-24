@@ -13,13 +13,13 @@ struct RenameSnapshotSheet: View {
     init(model: SnapshotsModel, snapshot: SnapshotRecord) {
         self.model = model
         self.snapshot = snapshot
-        _name = State(initialValue: snapshot.name)
+        _name = State(initialValue: snapshot.shownName)
     }
 
     var body: some View {
         SheetPage(width: SheetWidth.narrow) {
             PageTitle(
-                title: String(localized: "Rename “\(snapshot.name)”", bundle: .module), font: .title2)
+                title: String(localized: "Rename “\(snapshot.shownName)”", bundle: .module), font: .title2)
             Form {
                 LabeledContent {
                     ValueStack {
@@ -43,6 +43,7 @@ struct RenameSnapshotSheet: View {
             Button(String(localized: "Rename", bundle: .module)) {
                 let name = trimmed
                 dismiss()
+                guard name != snapshot.shownName else { return }
                 Task { await model.rename(snapshot, to: name) }
             }
             .buttonStyle(.glassProminent)

@@ -196,7 +196,7 @@ import Testing
     @Test func reportsAFailedAcknowledgement() async throws {
         let (runner, coordinator, run) = try await running()
         try await settled(coordinator)
-        let reason = "a later size replaced it"
+        let reason: FailureReason = "a later size replaced it"
         try machine.deviceResults = [.failed(reason)]
 
         let result = try await runner.resizeDisplay(DisplaySpec(width: 1600, height: 1000))
@@ -587,7 +587,7 @@ import Testing
             Issue.record("expected the guest to keep its mode")
             return
         }
-        #expect(reason.contains("chooses the mode itself"))
+        #expect(reason.description.contains("chooses the mode itself"))
         #expect(try machine.resizes == [DisplaySpec(width: 1600, height: 1000)] && machine.guest.displays.isEmpty)
         try await stop(run)
     }
@@ -673,7 +673,7 @@ import Testing
             Issue.record("the waiting request was not replaced")
             return
         }
-        #expect(reason.contains("1280 x 800 replaced it"))
+        #expect(reason.description.contains("1280 x 800 replaced it"))
         #expect(try await latest.value.outcome == .shown)
         #expect(machine.resizes == [DisplaySpec(width: 1600, height: 1000), DisplaySpec(width: 1280, height: 800)])
         try await stop(run)
@@ -715,7 +715,7 @@ import Testing
             return
         }
         // The result names the step; the agent's answer goes to the worker's log only (ADR-0102).
-        #expect(reason == "Windows' display/set failed; the worker log has the guest agent's answer")
+        #expect(reason.description == "Windows' display/set failed; the worker log has the guest agent's answer")
         #expect(!result.verification.evidence.contains("did not answer"))
         #expect(log.lines.withLock { $0 }.contains { $0.hasPrefix("Windows' display/set failed: ") })
         try await stop(run)
@@ -735,7 +735,7 @@ import Testing
             Issue.record("expected a failure, not \(result.outcome)")
             return
         }
-        #expect(reason.contains("the display still shows 2880 x 1800"))
+        #expect(reason.description.contains("the display still shows 2880 x 1800"))
         try await ask(runner, 2560, 1600, scale: 2)
         try await eventually { machine.resizes.count == 2 }
         #expect(machine.resizes.last == DisplaySpec(width: 2560, height: 1600, scale: 2))
@@ -816,7 +816,7 @@ import Testing
             Issue.record("expected a failure, not \(result.outcome)")
             return
         }
-        #expect(reason.contains("keeps its 1280 x 800 mode"))
+        #expect(reason.description.contains("keeps its 1280 x 800 mode"))
         #expect(try await runner.displayState().width == 1280)
         #expect(!coordinator.events.contains(shows(1600, 1000)))
         try await stop(run)
@@ -841,7 +841,6 @@ import Testing
     // MARK: - Paused for disk space (ADR-0046)
 
     static let volumeFull = PauseReason.volumeFull(path: "/win/disk.img")
-    static let fullVolume = volumeFull.description
 
     func pause(_ coordinator: FakeWorkerCoordinator) async throws {
         try machine.emit(.paused(Self.volumeFull))
@@ -855,7 +854,7 @@ import Testing
         try await settled(coordinator)
         try await pause(coordinator)
 
-        await #expect(throws: ServiceError.machinePaused(spec.name, Self.fullVolume, reason: Self.volumeFull)) {
+        await #expect(throws: ServiceError.machinePaused(spec.name, .hold(Self.volumeFull), reason: Self.volumeFull)) {
             try await runner.resizeDisplay(DisplaySpec(width: 1600, height: 1000))
         }
         #expect(try machine.resizes.isEmpty)

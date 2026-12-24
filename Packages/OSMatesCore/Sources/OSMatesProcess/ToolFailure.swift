@@ -69,7 +69,12 @@ public struct ToolFailure: Error, Hashable, Sendable {
         switch end {
         case .notStarted(let reason): "could not start: \(reason)"
         case .timedOut(let limit):
-            "did not finish within \(limit.formatted(.units(allowed: [.minutes, .seconds, .milliseconds], width: .wide))) and was ended"
+            """
+            did not finish within \
+            \(limit.formatted(
+                .units(allowed: [.minutes, .seconds, .milliseconds], width: .wide).locale(Locale(identifier: "en_US_POSIX")))) \
+            and was ended
+            """
         case .exited(let status): "exited with status \(status)"
         case .signalled(let signal): "was ended by signal \(signal)"
         }

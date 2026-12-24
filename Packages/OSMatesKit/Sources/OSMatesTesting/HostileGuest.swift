@@ -126,18 +126,21 @@ public enum HostileGuest {
             inputSourceKind: .inputMethod, layout: hostile, keyboardType: 40, keyboardKind: .ansi)
         var status = GuestAgentStatus(
             identity: named, guest: guest, session: GuestSessionState(isGraphical: true, user: hostile),
-            update: .failed(reason: hostile), problem: "The guest agent failed: \(guest: hostile)",
+            update: .failed(reason: hostile), problem: .text("The guest agent failed: \(guest: hostile)"),
             readiness: readiness,
             locale: locale)
         status.trust = .unavailable(reason: hostile)
         let clipboard = ClipboardStatus(
             sharing: .both, channel: .ready(user: hostile),
             lastCarry: ClipboardTransfer(
-                direction: .toMac, parts: [.text], bytes: 1, leftOut: [ClipboardLeftOut(.files, hostile)]))
+                direction: .toMac, parts: [.text], bytes: 1, leftOut: [ClipboardLeftOut(.files, FailureReason(hostile))]
+            ))
         let share = SharedFolder(name: "work", folder: URL(filePath: "/tmp/work"))
         let shares = [
-            ShareStatus(share: share, guestPath: hostile, unmounted: hostile, eventsOff: hostile),
-            ShareStatus(share: SharedFolder(name: "other", folder: URL(filePath: "/tmp/other")), problem: hostile),
+            ShareStatus(share: share, guestPath: hostile, unmounted: FailureReason(hostile), eventsOff: hostile),
+            ShareStatus(
+                share: SharedFolder(name: "other", folder: URL(filePath: "/tmp/other")), problem: FailureReason(hostile)
+            ),
         ]
         // A forward's reason is the Mac's bind error, never the guest's.
         let forwards = [
@@ -154,10 +157,10 @@ public enum HostileGuest {
         var machine = MachineConfiguration(
             name: name, cpuCount: 2, memorySize: 2 << 30, diskSize: 8 << 30, network: nil,
             account: GuestAccount(user: "me"))
-        machine.partitionGrowth = PartitionGrowth(diskSize: 16 << 30, problem: hostile)
+        machine.partitionGrowth = PartitionGrowth(diskSize: 16 << 30, problem: FailureReason(hostile))
         machine.workspace = WorkspaceRecord(
             folder: "/Users/me/work", guestPath: "/root/work", isGitWorkTree: true, files: 1, bytes: 1,
-            outstanding: "its workspace's diff could not be taken: " + hostile)
+            outstanding: FailureReason("its workspace's diff could not be taken: " + hostile))
         return machine
     }
 

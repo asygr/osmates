@@ -42,8 +42,8 @@ struct StoragePane: View {
                         .disabled(growth.job == nil)
                     } label: {
                         ProgressView(value: growth.progress?.fraction) {
-                            if let message = growth.progress?.message {
-                                Text(verbatim: message.description)
+                            if let activity = growth.progress?.activity {
+                                Text(verbatim: activity.text(in: .app).description)
                             } else {
                                 Text("Growing the Disk…", bundle: .module)
                             }

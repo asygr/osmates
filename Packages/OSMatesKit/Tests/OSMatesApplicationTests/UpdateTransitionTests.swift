@@ -448,7 +448,8 @@ import Testing
 
         let result = try await transition().finish(choices: [:]) { _ in }
 
-        #expect(result == .failed("debian: debian cannot be suspended: its save failed."))
+        #expect(
+            result == .failed(.update(.stepFailed("debian", reason: "debian cannot be suspended: its save failed."))))
         #expect(agent.calls.isEmpty)
     }
 
@@ -457,7 +458,7 @@ import Testing
         lock.setHolder(WorkerLock(pid: 4242), at: file)
 
         await #expect(
-            throws: UpdateTransitionError.anotherFinish("Another OSMates finishes the update (process 4242).")
+            throws: UpdateTransitionError.failed(.anotherFinish(process: 4242))
         ) {
             try await transition().finish(choices: [:]) { _ in }
         }

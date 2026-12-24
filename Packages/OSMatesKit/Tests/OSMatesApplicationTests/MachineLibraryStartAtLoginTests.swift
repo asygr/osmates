@@ -34,7 +34,7 @@ extension MachineLibraryTests {
     @Test func aTemporaryMachineCannotStartAtLogin() async throws {
         let machine = try await machine(lastRanOn: nil, isEphemeral: true, in: onA())
 
-        await #expect(throws: ServiceError.invalidInput(StartAtLogin.temporaryRefusal)) {
+        await #expect(throws: ServiceError.invalidInput(FailureReason(StartAtLogin.temporaryRefusal))) {
             try await library.record(.startsAtLogin(true), for: machine)
         }
         #expect(try await library.record(.startsAtLogin(false), for: machine).startsAtLogin == nil)
@@ -45,7 +45,7 @@ extension MachineLibraryTests {
         machine.owner = MachineOwner(processIdentifier: 4242, startedAt: Date(timeIntervalSince1970: 4242))
         try await store.update(machine)
 
-        await #expect(throws: ServiceError.invalidInput(StartAtLogin.ownedRefusal)) {
+        await #expect(throws: ServiceError.invalidInput(FailureReason(StartAtLogin.ownedRefusal))) {
             try await library.record(.startsAtLogin(true), for: machine)
         }
         #expect(try await library.record(.startsAtLogin(false), for: machine).startsAtLogin == nil)

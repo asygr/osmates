@@ -59,8 +59,8 @@ extension VirtualMachineSupervisorTests {
         let machine = try await createMachine(in: supervisor)
         _ = try await runMachine(machine, in: supervisor)
         let full = PauseReason.volumeFull(path: "/m/disk.img")
-        try await supervisor.report(.paused, detail: full.description, pauseReason: full, for: machine.id)
-        let refusal = ServiceError.machinePaused("dev", full.description, reason: full)
+        try await supervisor.report(.paused, detail: .hold(full), pauseReason: full, for: machine.id)
+        let refusal = ServiceError.machinePaused("dev", .hold(full), reason: full)
         control.onRequestShutDown = { throw refusal }
 
         await #expect(throws: refusal) { _ = try await supervisor.requestShutDown(machine.id) }

@@ -270,9 +270,13 @@ public struct CloudInitSeed: Hashable, Sendable {
     public static let manualInstallCommand =
         "d=$(findfs LABEL=cidata || findfs LABEL=CIDATA) && mount -t iso9660 -o ro \"$d\" /mnt && sh /mnt/\(installScriptName); umount /mnt"
 
-    public static let neverAnsweredHint =
-        "Its guest agent has never answered: the image may lack cloud-init, or systemd and OpenRC. As root in the "
-        + "guest: \(manualInstallCommand)"
+    public static func neverAnsweredHint(in words: Wording = .english) -> String {
+        words(
+            """
+            Its guest agent has never answered: the image may lack cloud-init, or systemd and OpenRC. As root in the \
+            guest: \(manualInstallCommand)
+            """)
+    }
 
     // The account comes first: useradd only warns about a missing shell, which sshd then refuses (ADR-0090). Without
     // a user, as on the OSMATES disc of an imported machine, no account is touched (ADR-0147 point 3). The files are

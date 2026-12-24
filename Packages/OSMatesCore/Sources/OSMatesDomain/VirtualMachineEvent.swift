@@ -3,7 +3,7 @@ import Foundation
 // Something that happened to a machine or on its screen, numbered in the order osmatesd learned of it.
 public struct VirtualMachineEvent: Codable, Hashable, Sendable, Identifiable {
     public enum Kind: Codable, Hashable, Sendable {
-        case state(VirtualMachineState, detail: String?)
+        case state(VirtualMachineState, detail: FailureReason?)
         // The agent's version and short build, as GuestAgentIdentity describes it.
         case agentConnected(agent: String)
         // The worker puts the app's build of the agent in place of the guest's (ADR-0040).
@@ -57,8 +57,8 @@ public struct VirtualMachineEvent: Codable, Hashable, Sendable, Identifiable {
         case firmwareUpdateEnded
         case diskGrown(size: UInt64)
         case partitionGrown(volume: String, size: UInt64, free: UInt64)
-        case partitionGrowthWaits(reason: String)
-        case partitionGrowthFailed(reason: String, retries: Bool)
+        case partitionGrowthWaits(reason: FailureReason)
+        case partitionGrowthFailed(reason: FailureReason, retries: Bool)
         // osmatesd counted the disk image's pieces, off the request path, and `info` has them now (ADR-0053).
         case diskCounted(extents: Int)
         // The engine restarted the machine; for Windows, how many quick restarts in a row this makes (ADR-0060).
@@ -109,7 +109,7 @@ public struct VirtualMachineEvent: Codable, Hashable, Sendable, Identifiable {
         // A diff of the workspace, at a stop of the machine or asked for (ADR-0082 point 11).
         case workspaceDiffTaken(path: String, changes: Int, returnPaths: Int, atStop: Bool)
         // The machine stopped without its diff and stays until `workspace diff` or a delete.
-        case workspaceKept(reason: String)
+        case workspaceKept(reason: FailureReason)
         case workspaceForgotten(reason: String)
         // A Linux guest's kernel panicked, oopsed or saw a disk error, as its console says (ADR-0073). The end of a
         // panic is never recorded: the machine's failed state says it.
@@ -180,7 +180,7 @@ public struct VirtualMachineEvent: Codable, Hashable, Sendable, Identifiable {
         case macOSChanged(from: MacOSVersion, to: MacOSVersion, wayBack: SnapshotReference?)
         // The watch could not save the machine while Software Update offered it `offered`, nil for an update without a
         // version, and tries again in 30 minutes (ADR-0133).
-        case macOSUpdateNotSaved(offered: MacOSVersion?, reason: String)
+        case macOSUpdateNotSaved(offered: MacOSVersion?, reason: FailureReason)
         // The guest's agent says macOS can use less than half of the machine's memory, once a connection (ADR-0177).
         case macOSMemoryShort(MacOSMemoryShortfall)
         // Return paths of the machine's writable shares that programs in it added, changed or removed, found at its
@@ -223,9 +223,9 @@ extension VirtualMachineEvent.Kind: CustomStringConvertible, HostTextConvertible
         case .partitionGrown(let volume, let size, let free):
             "the guest's \(guest: volume) grew to \(host: DiskGrowth.spoken(size)), \(host: DiskGrowth.spoken(free)) free"
         case .partitionGrowthWaits(let reason):
-            "the guest's system volume did not grow yet: \(guest: reason); it tries again at the next start"
+            "the guest's system volume did not grow yet: \(guest: reason.description); it tries again at the next start"
         case .partitionGrowthFailed(let reason, let retries):
-            "the guest's system volume did not grow: \(guest: reason)"
+            "the guest's system volume did not grow: \(guest: reason.description)"
                 + (retries ? "; it tries again at the next start" : "")
         case .clockChanged(let clock): "the guest's clock was \(clock)"
         case .forwardRefused(let forward, let reason):
@@ -235,7 +235,7 @@ extension VirtualMachineEvent.Kind: CustomStringConvertible, HostTextConvertible
         case .sharesNotMounted(let reason): "the guest could not mount its shares: \(guest: reason)"
         case .shareReplayOff(let reason): "the Mac's changes no longer reach the guest's watchers: \(guest: reason)"
         case .workspaceKept(let reason):
-            "kept with its workspace's diff not taken, until its diff is taken or it is deleted: \(guest: reason)"
+            "kept with its workspace's diff not taken, until its diff is taken or it is deleted: \(guest: reason.description)"
         case .workspaceForgotten(let reason): "its workspace was forgotten: \(guest: reason)"
         case .stopCodeShown(let code): "Windows' screen showed \(code) before it restarted"
         case .guestKernelFault(let fault): fault.text
@@ -440,14 +440,43 @@ extension VirtualMachineEvent.Kind: CustomStringConvertible, HostTextConvertible
 public struct SnapshotReference: Codable, Hashable, Sendable {
     public var id: UUID
     public var name: String
+    // Words the name for the person while OSMates' own name is still the snapshot's (ADR-0275).
+    public var origin: SnapshotOrigin?
 
-    public init(id: UUID, name: String) {
+    public init(id: UUID, name: String, origin: SnapshotOrigin? = nil) {
         self.id = id
         self.name = name
+        self.origin = origin
     }
 
     public init(_ snapshot: SnapshotRecord) {
-        self.init(id: snapshot.id, name: snapshot.name)
+        self.init(id: snapshot.id, name: snapshot.name, origin: snapshot.origin)
+    }
+
+    public func name(in words: Wording) -> String {
+        origin?.name(name, in: words) ?? name
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, origin
+    }
+
+    // The API's JSON has the identifier and the name.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try container.decode(UUID.self, forKey: .id), name: try container.decode(String.self, forKey: .name),
+            origin: PublishedJSON.reads(decoder)
+                ? nil : try container.decodeIfPresent(SnapshotOrigin.self, forKey: .origin))
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(name, forKey: .name)
+        if !PublishedJSON.writes(encoder) {
+            try container.encodeIfPresent(origin, forKey: .origin)
+        }
     }
 }
 
@@ -603,7 +632,7 @@ public struct GuestAgentStatus: Codable, Hashable, Sendable {
     // What Windows last said of its display: its mode, and whether it draws at the machine's scale yet.
     public var display: GuestDisplayState?
     // Why the agent did not answer, or is not used; its words are pieces apart (ADR-0102).
-    public var problem: HostText?
+    @StatedReason public var problem: FailureReason?
     // The worker's last check of the guest's network and clock (ADR-0078).
     public var readiness: GuestReadiness?
     // A macOS guest's zone, languages, region and keyboard, read when asked (ADR-0125).
@@ -615,7 +644,7 @@ public struct GuestAgentStatus: Codable, Hashable, Sendable {
 
     public init(
         identity: GuestAgentIdentity? = nil, guest: GuestInfo? = nil, session: GuestSessionState? = nil,
-        update: GuestAgentUpdate? = nil, display: GuestDisplayState? = nil, problem: HostText? = nil,
+        update: GuestAgentUpdate? = nil, display: GuestDisplayState? = nil, problem: FailureReason? = nil,
         readiness: GuestReadiness? = nil, locale: GuestLocaleState? = nil
     ) {
         self.identity = identity
@@ -653,7 +682,9 @@ extension VirtualMachineEvent.Kind {
         case .state(let state, let detail):
             (
                 "state",
-                ["state": AuditValue(state.rawValue)].merging(detail.map { ["detail": AuditValue($0)] } ?? [:]) {
+                ["state": AuditValue(state.rawValue)].merging(
+                    detail.map { ["detail": AuditValue($0.description)] } ?? [:]
+                ) {
                     _, new in new
                 }
             )
@@ -736,7 +767,7 @@ extension VirtualMachineEvent.Kind {
                     "atStop": AuditValue(atStop),
                 ]
             )
-        case .workspaceKept(let reason): ("workspaceKept", ["reason": AuditValue(reason)])
+        case .workspaceKept(let reason): ("workspaceKept", ["reason": AuditValue(reason.description)])
         case .workspaceForgotten(let reason): ("workspaceForgotten", ["reason": AuditValue(reason)])
         // A change OSMates made below the guest, the build it put in and what BitLocker did (ADR-0172).
         case .firmwareUpdated(let from, let to, let bitLocker):
@@ -948,7 +979,9 @@ extension VirtualMachineEvent.Kind {
     public init(from decoder: any Decoder) throws {
         let coded = try CaseDecoder<EncodedCase>(decoder)
         switch coded.name {
-        case .state: self = .state(try coded.value("state"), detail: try coded.optional("detail"))
+        case .state:
+            let detail: StatedReason? = try coded.optional("detail")
+            self = .state(try coded.value("state"), detail: detail?.wrappedValue)
         case .agentConnected: self = .agentConnected(agent: try coded.value("agent"))
         case .agentUpdating: self = .agentUpdating(from: try coded.value("from"), to: try coded.value("to"))
         case .agentUpdateFailed: self = .agentUpdateFailed(reason: try coded.value("reason"))
@@ -985,9 +1018,9 @@ extension VirtualMachineEvent.Kind {
         case .partitionGrown:
             self = .partitionGrown(
                 volume: try coded.value("volume"), size: try coded.value("size"), free: try coded.value("free"))
-        case .partitionGrowthWaits: self = .partitionGrowthWaits(reason: try coded.value("reason"))
+        case .partitionGrowthWaits: self = .partitionGrowthWaits(reason: try coded.reason("reason"))
         case .partitionGrowthFailed:
-            self = .partitionGrowthFailed(reason: try coded.value("reason"), retries: try coded.value("retries"))
+            self = .partitionGrowthFailed(reason: try coded.reason("reason"), retries: try coded.value("retries"))
         case .diskCounted: self = .diskCounted(extents: try coded.value("extents"))
         case .restarted: self = .restarted(inARow: try coded.optional("inARow"))
         case .resumedFromMemory: self = .resumedFromMemory(try coded.value("memory"))
@@ -1023,7 +1056,7 @@ extension VirtualMachineEvent.Kind {
             self = .workspaceDiffTaken(
                 path: try coded.value("path"), changes: try coded.value("changes"),
                 returnPaths: try coded.value("returnPaths"), atStop: try coded.value("atStop"))
-        case .workspaceKept: self = .workspaceKept(reason: try coded.value("reason"))
+        case .workspaceKept: self = .workspaceKept(reason: try coded.reason("reason"))
         case .workspaceForgotten: self = .workspaceForgotten(reason: try coded.value("reason"))
         case .guestKernelFault: self = .guestKernelFault(try coded.value("fault"))
         case .microphone: self = .microphone(try coded.value("state"))
@@ -1079,7 +1112,8 @@ extension VirtualMachineEvent.Kind {
             self = .macOSChanged(
                 from: try coded.value("from"), to: try coded.value("to"), wayBack: try coded.optional("wayBack"))
         case .macOSUpdateNotSaved:
-            self = .macOSUpdateNotSaved(offered: try coded.optional("offered"), reason: try coded.value("reason"))
+            self = .macOSUpdateNotSaved(
+                offered: try coded.optional("offered"), reason: .text(try coded.value("reason")))
         case .macOSMemoryShort: self = .macOSMemoryShort(try coded.value("memory"))
         case .returnPathsChanged: self = .returnPathsChanged(try coded.value("report"))
         case .returnPathsUnwatched:
@@ -1096,7 +1130,7 @@ extension VirtualMachineEvent.Kind {
         case .state(let state, let detail):
             var values = CaseEncoder.values(encodedCase, to: encoder)
             try values.encode(state, "state")
-            try values.encodeIfPresent(detail, "detail")
+            try values.encodeIfPresent(detail.map { StatedReason(wrappedValue: $0) }, "detail")
         case .agentConnected(let agent):
             var values = CaseEncoder.values(encodedCase, to: encoder)
             try values.encode(agent, "agent")
@@ -1163,10 +1197,10 @@ extension VirtualMachineEvent.Kind {
             try values.encode(free, "free")
         case .partitionGrowthWaits(let reason):
             var values = CaseEncoder.values(encodedCase, to: encoder)
-            try values.encode(reason, "reason")
+            try values.encode(reason: reason, "reason")
         case .partitionGrowthFailed(let reason, let retries):
             var values = CaseEncoder.values(encodedCase, to: encoder)
-            try values.encode(reason, "reason")
+            try values.encode(reason: reason, "reason")
             try values.encode(retries, "retries")
         case .diskCounted(let extents):
             var values = CaseEncoder.values(encodedCase, to: encoder)
@@ -1241,7 +1275,7 @@ extension VirtualMachineEvent.Kind {
             try values.encode(atStop, "atStop")
         case .workspaceKept(let reason):
             var values = CaseEncoder.values(encodedCase, to: encoder)
-            try values.encode(reason, "reason")
+            try values.encode(reason: reason, "reason")
         case .workspaceForgotten(let reason):
             var values = CaseEncoder.values(encodedCase, to: encoder)
             try values.encode(reason, "reason")
@@ -1373,7 +1407,8 @@ extension VirtualMachineEvent.Kind {
         case .macOSUpdateNotSaved(let offered, let reason):
             var values = CaseEncoder.values(encodedCase, to: encoder)
             try values.encodeIfPresent(offered, "offered")
-            try values.encode(reason, "reason")
+            // An event is English; the notice made from it carries the cause.
+            try values.encode(reason.text, "reason")
         case .macOSMemoryShort(let memory):
             var values = CaseEncoder.values(encodedCase, to: encoder)
             try values.encode(memory, "memory")

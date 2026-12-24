@@ -198,7 +198,7 @@ final class Hook: Sendable {
         #expect(carry?.parts == [.text] && carry?.leftOut.map(\.part) == [.image])
         #expect(pressed == [1])
 
-        let tiff = ClipboardLeftOut(.image, ClipboardError.imageTooLarge(width: 20000, height: 1).description)
+        let tiff = ClipboardLeftOut(.image, ClipboardError.imageTooLarge(width: 20000, height: 1))
         await sync.paste(
             PastedContent(content: ClipboardContent(text: "too"), isConcealed: false, changeCount: 6, leftOut: [tiff]))
         #expect(await sync.status.lastCarry?.leftOut == [tiff], "what the read left out is told too")
@@ -371,7 +371,7 @@ final class Hook: Sendable {
 
     // MARK: - Paused (ADR-0046)
 
-    static let fullVolume = "the volume holding /m/disk.img is full; the machine continues once there is room"
+    static let fullVolume = PauseReason.volumeFull(path: "/m/disk.img")
 
     // Files the guest copied before the pause cross once the guest runs again, as the window was left meanwhile.
     @Test func copiesFilesPendingBeforeAPauseOnceItEnds() async throws {
@@ -385,7 +385,7 @@ final class Hook: Sendable {
         await sync.windowResignedKey()
         try await settle()
         #expect(guest.commands.isEmpty && pasteboard.writes.isEmpty)
-        #expect(await sync.status.channel == .unavailable("the machine is paused: \(Self.fullVolume)"))
+        #expect(await sync.status.channel == .unavailable(.noClipboard(.machinePaused(Self.fullVolume))))
 
         await sync.observePause(nil)
         try await eventually(every: .milliseconds(5)) { pasteboard.writes.count == 1 }
@@ -412,7 +412,7 @@ final class Hook: Sendable {
 
         try await eventually(every: .milliseconds(5)) { pasteboard.writes.count == 1 }
         #expect(guest.commands.count == 1)
-        #expect(await sync.status.channel == .unavailable("the machine is paused: \(Self.fullVolume)"))
+        #expect(await sync.status.channel == .unavailable(.noClipboard(.machinePaused(Self.fullVolume))))
     }
 
     // Files the guest copied while the window was key stay there once the sharing stops carrying to the Mac.
@@ -506,7 +506,10 @@ final class Hook: Sendable {
         guest.clipboardRefusal = .guestRequestFailed("the helper ended")
         await sync.paste(pasted(ClipboardContent(text: "x"), changeCount: 11))
         #expect(
-            await sync.status.channel == .failed("The guest agent could not carry out the request: the helper ended"))
+            await sync.status.channel == .failed(.service(.guestRequestFailed("the helper ended"))))
+        #expect(
+            FailureReason.service(.guestRequestFailed("the helper ended")).description
+                == "The guest agent could not carry out the request: the helper ended")
 
         guest.clipboardRefusal = .guestFeatureUnavailable("the agent cannot read the clipboard in these guests")
         await sync.windowBecameKey()

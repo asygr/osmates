@@ -25,40 +25,63 @@ public enum MacICloud {
 
     // A clone with its source's machine identifier is a copy in Apple's words, and osmatesd starts no machine while
     // another with that identifier runs (ADR-0132 point 7, ADR-0176): an ephemeral clone and an older macOS say so too.
-    public static func copyNote(_ clone: some ConfiguredMachine, forAgent: Bool) -> String? {
+    public static func copyNote(
+        _ clone: some ConfiguredMachine, forAgent: Bool, in words: Wording = .english
+    ) -> String? {
         guard clone.operatingSystem == .macOS, let origin = clone.origin, origin.keptIdentifier == true else {
             return nil
         }
         return copyNote(
-            name: clone.name, source: origin.name, hasICloud: hasICloud(clone.source), forAgent: forAgent)
+            name: clone.name, source: origin.name, hasICloud: hasICloud(clone.source), forAgent: forAgent,
+            in: words)
     }
 
     // A clone's before it is made, as the creator's form says it.
-    public static func copyNote(name: String, source: String, hasICloud: Bool = true, forAgent: Bool = false)
-        -> String
-    {
-        let once = "\(name) keeps the machine identifier of \(source), so only one machine with it runs at a time."
-        guard hasICloud else { return once }
-        return once + " A second copy running at once would get a new identity, and iCloud in it would ask "
-            + (forAgent ? "the person" : "you") + " to sign in again."
+    public static func copyNote(
+        name: String?, source: String, hasICloud: Bool = true, forAgent: Bool = false, in words: Wording = .english
+    ) -> String {
+        let name = name ?? words("The new machine")
+        guard hasICloud else {
+            return words(
+                "\(name) keeps the machine identifier of \(source), so only one machine with it runs at a time.")
+        }
+        guard !forAgent else {
+            return
+                "\(name) keeps the machine identifier of \(source), so only one machine with it runs at a time. A second "
+                + "copy running at once would get a new identity, and iCloud in it would ask the person to sign in again."
+        }
+        return words(
+            """
+            \(name) keeps the machine identifier of \(source), so only one machine with it runs at a time. A second copy \
+            running at once would get a new identity, and iCloud in it would ask you to sign in again.
+            """)
     }
 
     // The note of a clone that gets a new identifier, before it is made.
-    public static func cloneNote(name: String) -> String {
-        "iCloud in \(name) may ask for your Apple Account again."
+    public static func cloneNote(name: String?, in words: Wording = .english) -> String {
+        name.map { words("iCloud in \($0) may ask for your Apple Account again.") }
+            ?? words("iCloud in the new machine may ask for your Apple Account again.")
     }
 
     // The identity is the Mac's, so a move between this Mac's volumes says nothing; one to a volume that can leave the
     // Mac says what happens if it starts on another (ADR-0132 point 6).
-    public static func moveNote(_ machine: some ConfiguredMachine, to volume: MachineVolume) -> String? {
+    public static func moveNote(
+        _ machine: some ConfiguredMachine, to volume: MachineVolume, in words: Wording = .english
+    )
+        -> String?
+    {
         guard machine.operatingSystem == .macOS, hasICloud(machine.source) else { return nil }
-        return moveNote(name: machine.name, to: volume)
+        return moveNote(name: machine.name, to: volume, in: words)
     }
 
     // A new macOS machine's, before it has a configuration.
-    public static func moveNote(name: String, to volume: MachineVolume) -> String? {
+    public static func moveNote(name: String?, to volume: MachineVolume, in words: Wording = .english)
+        -> String?
+    {
         guard volume.canLeaveTheMac else { return nil }
-        return "If \(name) starts on another Mac, it gets a new identity there, and iCloud in it asks you to sign in "
-            + "again."
+        let name = name ?? words("the machine")
+        return words(
+            "If \(name) starts on another Mac, it gets a new identity there, and iCloud in it asks you to sign in again."
+        )
     }
 }

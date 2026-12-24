@@ -344,7 +344,7 @@ public final class FirstMachineStep {
         }
         let errors = form.problems.filter { $0.severity == .error }
         if !errors.isEmpty {
-            return Explanation(problem: errors.map(\.description).joined(separator: " "))
+            return Explanation(.machineRequest(errors))
         }
         guard let estimate = form.estimate, !estimate.isEnough else { return nil }
         return ServiceError.insufficientSpace(
@@ -435,7 +435,7 @@ public final class FirstMachineStep {
         if case .failed(let explanation) = interruption {
             return explanation
         }
-        return Explanation(problem: interruption.text)
+        return Explanation(.creationInterrupted(interruption))
     }
 
     // MARK: - osmatesd's answer

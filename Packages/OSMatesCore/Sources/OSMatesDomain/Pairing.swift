@@ -183,16 +183,25 @@ public enum PairingEnd: String, Codable, Hashable, Sendable, CaseIterable {
     // Another Mac waits for its code to be typed.
     case busy
 
-    public var reason: String {
+    public var reason: String { reason(in: .english) }
+
+    public func reason(in words: Wording) -> String {
         switch self {
-        case .paired: "The Mac is paired."
-        case .tooManyTries: "The code was wrong 5 times, so the window closed. Open it again to try once more."
-        case .expired: "Nobody paired within 5 minutes, so the window closed."
-        case .closed: "The window was closed."
+        case .paired: words("The Mac is paired.")
+        case .tooManyTries:
+            words(
+                """
+                The code was wrong 5 times, so the window closed. Open it again to try once more.
+                """)
+        case .expired: words("Nobody paired within 5 minutes, so the window closed.")
+        case .closed: words("The window was closed.")
         case .nobodyAsked:
-            "No Mac has connected yet: on the other Mac, choose Connect to a Mac... in Settings > Remote and pick "
-                + "this Mac first."
-        case .busy: "Another Mac is pairing with this one. Try again once it is done."
+            words(
+                """
+                No Mac has connected yet: on the other Mac, choose Connect to a Mac... in Settings > Remote and \
+                pick this Mac first.
+                """)
+        case .busy: words("Another Mac is pairing with this one. Try again once it is done.")
         }
     }
 }

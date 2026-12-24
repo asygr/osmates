@@ -11,14 +11,6 @@ enum MachineText {
     // View > Show Apps Only, when the machine keeps its desktop in its window (ADR-0249 point 2).
     static let appsOnlyRefused = String(localized: "The machine’s apps cannot show in windows of their own")
 
-    static func mode(_ mode: EgressMode) -> String {
-        switch mode {
-        case .open: String(localized: "Open")
-        case .allowlist: String(localized: "Allowed Destinations Only")
-        case .blocked: String(localized: "Blocked")
-        }
-    }
-
     static func quitTitle(_ question: QuitQuestion, machine: String) -> String {
         switch question {
         case .suspendOrShutDown: String(localized: "Suspend or shut down “\(machine)”?")
@@ -45,6 +37,9 @@ enum MachineText {
         )
     }
 
+    private static let asksItsSystem = String(
+        localized: "Shut Down asks its system, which may ask about unsaved work first.")
+
     static func quitText(_ question: QuitQuestion, memory: UInt64, traits: MachineTraits, hasWindow: Bool) -> String {
         let keep =
             hasWindow
@@ -55,41 +50,77 @@ enum MachineText {
             let size = memory.formatted(.byteCount(style: .memory))
             return String(
                 localized:
-                    "Quitting turns the machine off. Suspend saves its memory, up to \(size), on this Mac, and Start resumes it where it was. Shut Down asks its system, which may ask about unsaved work first. \(keep)"
-            )
+                    "Quitting turns the machine off. Suspend saves its memory, up to \(size), on this Mac, and Start resumes it where it was."
+            ) + " " + asksItsSystem + " " + keep
         case .shutDown(let refusal):
-            return String(
-                localized:
-                    "Quitting turns the machine off, and it cannot be suspended now: \(suspendRefusal(refusal, traits: traits)). Shut Down asks its system, which may ask about unsaved work first. \(keep)"
-            )
+            return [cannotSuspend(refusal, traits: traits), asksItsSystem, keep].joined(separator: " ")
         case .forceStop(let refusal):
-            return String(
-                localized:
-                    "Quitting turns the machine off, and it cannot be suspended now: \(suspendRefusal(refusal, traits: traits)). It stops at once, as a computer that loses power does. Unsaved work in it is lost. \(keep)"
-            )
+            let loses = String(
+                localized: "It stops at once, as a computer that loses power does. Unsaved work in it is lost.")
+            return [cannotSuspend(refusal, traits: traits), loses, keep].joined(separator: " ")
         }
     }
 
     // Why the machine cannot suspend, in the window's words.
-    static func suspendRefusal(_ refusal: SuspendRefusal, traits: MachineTraits) -> String {
+    static func cannotSuspend(_ refusal: SuspendRefusal, traits: MachineTraits) -> String {
         switch (refusal, traits.origin) {
         case (.noPlace, .library(isEphemeral: true)?):
-            String(localized: "it is a temporary machine, deleted when it stops")
-        case (.noPlace, .installation?): String(localized: "it is being installed, and the installation ends with it")
-        case (.noPlace, .specFile?): String(localized: "its spec file names no place for its memory")
-        case (.noPlace, _): String(localized: "it has no place for its memory")
-        case (.unsupported(let reason), _): reason
-        case (.starting, _): String(localized: "it is still starting")
-        case (.notRunning, _): String(localized: "it is not running")
-        case (.held(.volumeFull), _): String(localized: "it is paused because the Mac’s disk is full")
-        case (.held(.volumeLow), _): String(localized: "it is paused because the Mac’s disk is nearly full")
-        case (.held(.tpmStateUnsaved), _): String(localized: "it is paused because the TPM cannot save its state")
-        case (.held(.hostAsleep), _): String(localized: "it is paused because the Mac is asleep")
-        case (.held(.person), _): String(localized: "it is paused")
-        case (.shuttingDown, _): String(localized: "it is shutting down")
+            String(
+                localized:
+                    "Quitting turns the machine off, and it cannot be suspended now: it is a temporary machine, deleted when it stops."
+            )
+        case (.noPlace, .installation?):
+            String(
+                localized:
+                    "Quitting turns the machine off, and it cannot be suspended now: it is being installed, and the installation ends with it."
+            )
+        case (.noPlace, .specFile?):
+            String(
+                localized:
+                    "Quitting turns the machine off, and it cannot be suspended now: its spec file names no place for its memory."
+            )
+        case (.noPlace, _):
+            String(
+                localized:
+                    "Quitting turns the machine off, and it cannot be suspended now: it has no place for its memory.")
+        case (.unsupported(let reason), _): cannotSuspend(because: reason.description(in: .app))
+        case (.starting, _):
+            String(localized: "Quitting turns the machine off, and it cannot be suspended now: it is still starting.")
+        case (.notRunning, _):
+            String(localized: "Quitting turns the machine off, and it cannot be suspended now: it is not running.")
+        case (.held(.volumeFull), _):
+            String(
+                localized:
+                    "Quitting turns the machine off, and it cannot be suspended now: it is paused because the Mac’s disk is full."
+            )
+        case (.held(.volumeLow), _):
+            String(
+                localized:
+                    "Quitting turns the machine off, and it cannot be suspended now: it is paused because the Mac’s disk is nearly full."
+            )
+        case (.held(.tpmStateUnsaved), _):
+            String(
+                localized:
+                    "Quitting turns the machine off, and it cannot be suspended now: it is paused because the TPM cannot save its state."
+            )
+        case (.held(.hostAsleep), _):
+            String(
+                localized:
+                    "Quitting turns the machine off, and it cannot be suspended now: it is paused because the Mac is asleep."
+            )
+        case (.held(.person), _):
+            String(localized: "Quitting turns the machine off, and it cannot be suspended now: it is paused.")
+        case (.shuttingDown, _):
+            String(localized: "Quitting turns the machine off, and it cannot be suspended now: it is shutting down.")
         // As a snapshot's refusal words it (ADR-0079 point 13).
-        case (.memoryRefused(let refusal), _): refusal.description
+        case (.memoryRefused, _), (.saveFailed, _): cannotSuspend(because: refusal.description(in: .app))
         }
+    }
+
+    private static func cannotSuspend(because reason: String) -> String {
+        String(
+            localized: "Quitting turns the machine off, and it cannot be suspended now: \(reason).",
+            comment: "A clause without its period, as the machine’s engine words it")
     }
 
     static func quitFailed(_ way: QuitWay, machine: String) -> String {

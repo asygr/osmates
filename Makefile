@@ -51,7 +51,9 @@ XCODEBUILD_FLAGS ?= -allowProvisioningUpdates
 # Xcode builds every package for arm64e.x1 too, checked pointer arithmetic, which no program of OSMates takes, and a
 # setting on the command line is the one that reaches the packages' targets: OSMatesCore.framework ships arm64 and
 # arm64e alone (ADR-0220). It replaces Configs/Shared.xcconfig's, so it keeps x86_64 out too (ADR-0221).
-XCODEBUILD_SETTINGS := EXCLUDED_ARCHS="x86_64 arm64e.x1"
+# Xcode extracts strings from the packages' targets with resources only, and OSMatesDomain's sentences are worded in
+# OSMatesInterface's catalog (ADR-0275).
+XCODEBUILD_SETTINGS := EXCLUDED_ARCHS="x86_64 arm64e.x1" SWIFT_EMIT_LOC_STRINGS=YES
 # Packages resolve to Package.resolved's pins alone, the official app's among them, so no build moves or drops one.
 XCODEBUILD_PACKAGES := -onlyUsePackageVersionsFromResolvedFile
 

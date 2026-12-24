@@ -146,16 +146,10 @@ public actor LoginStarts {
         if let failure = status?.lastFailure {
             return failure
         }
-        let state = status?.state.rawValue ?? "gone from the list"
-        return Explanation(
-            problem: "\(name) is \(state) after two starts at login" + (status?.detail.map { ": \($0)" } ?? "") + ".",
-            actions: [.start(machine: name, withoutNetwork: false, queue: false)])
+        return Explanation(.notRunningAfterLogin(machine: name, status?.state, detail: status?.detail))
     }
 
     private func stillStarting(_ status: VirtualMachineStatus) -> Explanation {
-        Explanation(
-            problem: "\(status.name) is still starting \(timing.startWait.spoken) after the login started it"
-                + (status.detail.map { ": \($0)" } ?? "") + ".",
-            suggestion: "It goes on starting; this notice goes once it runs.", kind: .temporary)
+        Explanation(.stillStartingAfterLogin(machine: status.name, timing.startWait, detail: status.detail))
     }
 }

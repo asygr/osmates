@@ -488,6 +488,16 @@ jobs:
         timeout-minutes: 60
         run: make build XCODEBUILD_FLAGS=CODE_SIGNING_ALLOWED=NO
 
+      # make build syncs each String Catalog with the strings the build extracted.
+      - name: Check the String Catalogs
+        if: steps.build.outcome == 'success'
+        timeout-minutes: 5
+        run: |
+          if ! git diff --exit-code -- '*.xcstrings'; then
+            echo "::error::A String Catalog is not what this build extracts: run make build and commit it."
+            exit 1
+          fi
+
       # The Debug build the macOS 26 job opens; tar keeps its links and modes.
       - name: Pack the app for macOS 26
         id: previous-macos

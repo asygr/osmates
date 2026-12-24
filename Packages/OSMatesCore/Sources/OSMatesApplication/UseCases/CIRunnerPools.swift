@@ -329,8 +329,9 @@ public actor CIRunnerPools: CIRunnerService {
             port: api.port.flatMap { UInt16(exactly: $0) } ?? CredentialHost.defaultPort)
         guard let use = definition.use(for: host), case .header(let field, let prefix) = use.place else {
             throw ServiceError.invalidCredential(
-                "Credential \"\(name)\" goes to \(host) in no header, and GitHub's API reads its token from one: give "
-                    + "it a use for \(host) with the header Authorization after \"Bearer \".")
+                FailureReason(
+                    "Credential \"\(name)\" goes to \(host) in no header, and GitHub's API reads its token from one: give "
+                        + "it a use for \(host) with the header Authorization after \"Bearer \"."))
         }
         guard let value = try await credentials.value(of: definition.id) else {
             throw ServiceError.noSuchCredential(name)
@@ -342,7 +343,7 @@ public actor CIRunnerPools: CIRunnerService {
         do {
             try body()
         } catch let error as CIRunnerError {
-            throw ServiceError.invalidInput(error.description)
+            throw ServiceError.invalidInput(FailureReason(error))
         }
     }
 }

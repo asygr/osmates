@@ -31,6 +31,23 @@ public struct HostText: Hashable, Sendable, CustomStringConvertible, Expressible
         pieces.contains { if case .guest = $0 { true } else { false } }
     }
 
+    // The words as they came, the guest's not escaped.
+    var unescaped: String {
+        rendered { $0 }
+    }
+
+    // As StringProtocol's: without a last period, for a sentence that puts its own.
+    public var clause: HostText {
+        guard let last = pieces.last else { return self }
+        var text = HostText()
+        for piece in pieces.dropLast() { text.append(piece) }
+        switch last {
+        case .host(let words): text.append(.host(words.clause))
+        case .guest(let words): text.append(.guest(words.clause))
+        }
+        return text
+    }
+
     public var isEmpty: Bool {
         pieces.isEmpty
     }

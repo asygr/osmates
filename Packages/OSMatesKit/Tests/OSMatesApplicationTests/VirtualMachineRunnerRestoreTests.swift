@@ -20,7 +20,8 @@ extension VirtualMachineRunnerTests {
         await runner.run(MachineAssignment(spec: spec))
 
         #expect(coordinator.reportedStates == [.stopped])
-        #expect(coordinator.workerReports.last?.restoreFailure?.contains("the configuration differs") == true)
+        #expect(
+            coordinator.workerReports.last?.restoreFailure?.description.contains("the configuration differs") == true)
         let machine = try #require(engine.machines.first)
         let isRunning = await machine.isRunning
         #expect(machine.restoredFrom == nil && !isRunning)

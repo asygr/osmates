@@ -211,7 +211,7 @@ public struct UpdatesSettingsView: View {
         if let date = updater.lastUpdateCheckDate {
             Text(date, format: .dateTime)
         } else {
-            Text("Never", bundle: .module)
+            Text("Not checked yet", bundle: .module)
         }
     }
 }

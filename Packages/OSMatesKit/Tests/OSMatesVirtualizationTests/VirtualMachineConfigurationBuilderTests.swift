@@ -293,7 +293,7 @@ import Virtualization
         let configuration = try VirtualMachineConfigurationBuilder().assemble(for: spec, networkAttachment: nil)
         #expect(
             VirtualizationMachine.memorySaving(of: configuration, accelerated: true)
-                == .unsupported(AcceleratedGraphics.memoryNotSaved))
+                == .unsupported(.savedMemory(.linuxGPU)))
     }
 
     static func linuxSpec(savedState: SavedStateSource? = nil, suspension: URL? = nil) -> VirtualMachineSpec {

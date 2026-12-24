@@ -66,7 +66,7 @@ enum LibraryFixtures {
             RemoteMacsModel.Mac(
                 id: RemoteDeviceID(), name: "Studio", reachable: false,
                 machines: [RemoteMachine(id: VirtualMachineID(), name: "tahoe", state: .stopped, system: .macOS)],
-                problem: "It did not answer on the network."),
+                problem: Explanation(problem: "It did not answer on the network.")),
         ]
     }
 

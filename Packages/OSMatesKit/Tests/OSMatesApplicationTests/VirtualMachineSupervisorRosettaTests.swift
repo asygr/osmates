@@ -80,7 +80,7 @@ import Testing
         let assignment = try await start(dev)
 
         #expect(assignment.spec.rosetta == nil)
-        #expect(try await info("dev").status.detail == missing.startNote)
+        #expect(try await info("dev").status.detail?.description == missing.startNote)
         #expect(try await events("dev").contains(.rosettaUnavailable(missing)))
         #expect(try await info("dev").rosetta == RosettaStatus(on: true, availability: missing, inThisRun: false))
         #expect(try await world.library.machine(named: "dev").rosetta == true, "the setting stays")
@@ -141,7 +141,7 @@ import Testing
         _ = try await world.supervisor.stop(dev.id, force: false, workspace: .take, discardingMemory: true)
         let assignment = try await start(dev)
         #expect(assignment.spec.savedState == nil && assignment.spec.rosetta == nil)
-        #expect(try await info("dev").status.detail == RosettaAvailability.notInstalled.startNote)
+        #expect(try await info("dev").status.detail?.description == RosettaAvailability.notInstalled.startNote)
     }
 
     @Test func revertToMemoryKeepsItsRosetta() async throws {
@@ -186,7 +186,7 @@ import Testing
 
         #expect(assignment.spec.savedState == nil && assignment.spec.rosetta == nil)
         #expect(
-            try await info("dev").status.detail
+            try await info("dev").status.detail?.description
                 == "Started from warm's disk: its memory has Rosetta, which this Mac doesn't have now. "
                 + (RosettaAvailability.notInstalled.startNote ?? ""))
         #expect(await world.store.reverts.map(\.snapshot) == [warm.id])
@@ -248,7 +248,7 @@ import Testing
             network: .nat(macAddress: MACAddress.randomLocallyAdministered()),
             display: DisplaySpec(width: 1920, height: 1200, scale: 2), account: GuestAccount(user: "ana"))
         try await world.store.update(mac)
-        await #expect(throws: ServiceError.rosettaNotOnThisMachine(RosettaError.notOnThisMachine.description)) {
+        await #expect(throws: ServiceError.rosettaNotOnThisMachine(FailureReason(RosettaError.notOnThisMachine))) {
             try await world.supervisor.change(.rosetta(true), of: "mac")
         }
         #expect(try await info("mac").rosetta == nil, "only a Linux machine has the line")

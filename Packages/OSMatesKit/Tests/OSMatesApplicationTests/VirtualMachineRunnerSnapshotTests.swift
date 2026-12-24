@@ -172,7 +172,7 @@ extension VirtualMachineRunnerTests {
         while shown?.isTakingSnapshot != true {
             shown = await window.next()
         }
-        #expect(shown?.state == .running && shown?.detail == "Taking a snapshot.")
+        #expect(shown?.state == .running && shown?.detail?.description == "Taking a snapshot.")
 
         machine.releaseSnapshots()
         _ = try await snapshot.value

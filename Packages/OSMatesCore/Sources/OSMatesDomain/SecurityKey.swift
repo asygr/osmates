@@ -62,18 +62,21 @@ public enum SecurityKeyAnswer: Hashable, Sendable {
     case notVerified
 }
 
-public enum SecurityKeyError: Error, Equatable, Sendable, CustomStringConvertible {
+public enum SecurityKeyError: Error, Codable, Hashable, Sendable, Worded {
     case notOnThisMachine
     // Its passkeys cannot be opened, as in a bundle copied from another Mac, whose Secure Enclave alone opens them.
     case notOpened(machine: String, reason: String)
 
-    public var description: String {
+    public func description(in words: Wording) -> String {
         switch self {
         case .notOnThisMachine:
-            "Only a machine on the OSMates engine, Windows or Linux, has a security key."
+            words("Only a machine on the OSMates engine, Windows or Linux, has a security key.")
         case .notOpened(let machine, let reason):
-            "The security key of \(machine) didn't start: \(reason) Turning the key off, which erases its passkeys, "
-                + "lets the machine start."
+            words(
+                """
+                The security key of \(machine) didn't start: \(reason) Turning the key off, which erases its \
+                passkeys, lets the machine start.
+                """)
         }
     }
 }

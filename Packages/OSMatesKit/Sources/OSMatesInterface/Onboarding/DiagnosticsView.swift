@@ -111,7 +111,7 @@ public struct DiagnosticsView: View {
         .help(Text(verbatim: detail(part)))
         .accessibilityIdentifier("diagnostics.part.\(part.rawValue)")
         if let reason = model.plan?.row(part)?.reason {
-            FormDetail(reason)
+            FormDetail(reason.description(in: .app))
         }
     }
 

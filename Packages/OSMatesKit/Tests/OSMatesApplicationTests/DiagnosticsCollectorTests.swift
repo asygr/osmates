@@ -196,7 +196,8 @@ import Testing
         let plan = await collector().plan(try request(machine: "idle"))
         #expect(plan.rows.map(\.part) == DiagnosticsPart.allCases)
         #expect(plan.machines.map(\.name) == ["dev", "idle"] && plan.machines.map(\.runs) == [true, false])
-        #expect(plan.row(.guest)?.isAvailable == false && plan.row(.guest)?.reason == "idle is not running")
+        #expect(plan.row(.guest)?.isAvailable == false)
+        #expect(plan.row(.guest)?.reason == .diagnostics(.notRunning(machine: "idle")))
         #expect(plan.row(.panics)?.isAvailable == true && plan.namesKnown)
         #expect(logs.asked.isEmpty && reports.reads.isEmpty, "the plan reads no log and no report")
 
@@ -204,8 +205,8 @@ import Testing
         reports.refuse(.system, because: "Permission denied")
         let standard = await collector().plan(try request())
         #expect(standard.row(.panics)?.isAvailable == false)
-        #expect(standard.row(.panics)?.reason == "needs an administrator account")
-        #expect(standard.row(.logs)?.reason == "the rest needs an administrator account")
+        #expect(standard.row(.panics)?.reason == .diagnostics(.needsAdministrator))
+        #expect(standard.row(.logs)?.reason == .diagnostics(.otherLogsNeedAdministrator))
         #expect(standard.row(.logs)?.detail == "osmatesd's own log; the running workers' own logs come with Machines")
         #expect(standard.row(.guest)?.isAvailable == true)
     }
@@ -424,7 +425,7 @@ import Testing
         #expect(manifest.leftOut.contains { $0.why.contains("osmatesd did not answer") })
         #expect(zip.text("logs/osmates.log")?.contains("Worker of dev") == true, "names are not known")
         let plan = await collector(bounds: bounds).plan(try request())
-        #expect(!plan.namesKnown && plan.row(.machines)?.reason == "osmatesd does not answer")
+        #expect(!plan.namesKnown && plan.row(.machines)?.reason == .diagnostics(.serviceSilent))
 
         let other = ServiceIdentity(
             build: AppBuild(version: "0.1.0", signature: "ffff"), application: "/Applications/OSMates.app",

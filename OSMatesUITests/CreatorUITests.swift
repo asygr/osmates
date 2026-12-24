@@ -109,20 +109,20 @@ final class CreatorUITests: UITestCase {
             XCTAssertTrue(sheet.popUpButtons[identifier].waitForExistence(timeout: 5), identifier)
         }
         let zone = sheet.popUpButtons["creator.macTimeZone"]
-        XCTAssertTrue((zone.value as? String)?.hasPrefix("This Mac's Time Zone") == true, "\(zone.value ?? "")")
+        XCTAssertTrue((zone.value as? String)?.hasPrefix("This Mac’s Time Zone") == true, "\(zone.value ?? "")")
         UITestSupport.reveal(zone, in: sheet)
         zone.click()
         // The first area's first zone, which the menu shows without scrolling.
         zone.menuItems["Abidjan"].click()
         XCTAssertEqual(zone.value as? String, "Abidjan")
         let keyboard = sheet.popUpButtons["creator.macKeyboard"]
-        XCTAssertTrue((keyboard.value as? String)?.hasPrefix("This Mac's Layouts") == true, "\(keyboard.value ?? "")")
+        XCTAssertTrue((keyboard.value as? String)?.hasPrefix("This Mac’s Layouts") == true, "\(keyboard.value ?? "")")
         UITestSupport.reveal(keyboard, in: sheet)
         keyboard.click()
         keyboard.menuItems["Dvorak"].click()
         XCTAssertEqual(keyboard.value as? String, "Dvorak")
         XCTAssertTrue(
-            sheet.staticTexts["Starts at this Mac's settings. An IPSW older than macOS 27 asks in Setup Assistant."]
+            sheet.staticTexts["Starts at this Mac’s settings. An IPSW older than macOS 27 asks in Setup Assistant."]
                 .exists)
         app.buttons["creator.customize.done"].click()
         app.typeKey(.escape, modifierFlags: [])
@@ -263,14 +263,14 @@ final class CreatorUITests: UITestCase {
         CreatorUITestSupport.type("https://example.com/os.qcow2", into: url, in: app)
         XCTAssertTrue(
             CreatorUITestSupport.problem(
-                "Give a checksum: a digest, or the URL of the vendor's checksum file.", in: app
+                "Give a checksum: a digest, or the URL of the vendor’s checksum file.", in: app
             ).waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["creator.create"].isEnabled)
         CreatorUITestSupport.type(
             "sha256:" + String(repeating: "a", count: 64), into: sheet.textFields["creator.checksum"], in: app)
         XCTAssertTrue(
             CreatorUITestSupport.problem(
-                "Give a checksum: a digest, or the URL of the vendor's checksum file.", in: app
+                "Give a checksum: a digest, or the URL of the vendor’s checksum file.", in: app
             ).waitForNonExistence(timeout: 5))
         try UITestSupport.audit(app)
 

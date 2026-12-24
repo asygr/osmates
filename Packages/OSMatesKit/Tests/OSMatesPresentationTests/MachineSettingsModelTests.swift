@@ -170,10 +170,12 @@ import Testing
 
     // The memory field reads what a person types as `Formats` does for every size field.
     @Test func memoryTypedInTheFieldParsesAndRounds() {
-        #expect(Formats.size(parsing: "8192 MB") == 8 << 30)
-        #expect(Formats.size(parsing: "2.5") == (2 << 30) + (512 << 20))
-        #expect(Formats.size(parsing: "1.0000001 GB") == 1 << 30)
-        #expect(Formats.size(parsing: "lots") == nil && Formats.size(parsing: "0") == nil)
+        let english = Locale(identifier: "en_US")
+        #expect(Formats.size(parsing: "8192 MB", locale: english) == 8 << 30)
+        #expect(Formats.size(parsing: "2.5", locale: english) == (2 << 30) + (512 << 20))
+        #expect(Formats.size(parsing: "1.0000001 GB", locale: english) == 1 << 30)
+        #expect(Formats.size(parsing: "lots", locale: english) == nil)
+        #expect(Formats.size(parsing: "0", locale: english) == nil)
     }
 
     @Test func setsProcessorsAndMemory() async throws {
@@ -588,9 +590,9 @@ import Testing
             }
             try await store.update(other)
             let refused = try await self.model(other)
-            #expect(!refused.canStartAtLogin && refused.startAtLoginRefusal == refusal)
+            #expect(!refused.canStartAtLogin && refused.startAtLoginRefusal?.description == refusal)
             await refused.setStartsAtLogin(true)
-            #expect(refused.error(of: .startsAtLogin) as? ServiceError == .invalidInput(refusal))
+            #expect(refused.error(of: .startsAtLogin) as? ServiceError == .invalidInput(FailureReason(refusal)))
             #expect(try await library.machine(named: name).startsAtLogin == nil)
         }
     }
@@ -599,7 +601,7 @@ import Testing
     @Test func setsTheWatchdog() async throws {
         let machine = try await machine()
         let model = try await model(machine)
-        #expect(!model.watchdog && model.canWatch && model.watchdogRefusal == nil)
+        #expect(!model.watchdog && model.canWatch && model.watchdogRefusal() == nil)
 
         await model.setWatchdog(true)
         #expect(model.watchdog && model.error(of: .watchdog) == nil)
@@ -613,9 +615,10 @@ import Testing
         temporary.isEphemeral = true
         try await store.update(temporary)
         let refused = try await self.model(temporary)
-        #expect(!refused.canWatch && refused.watchdogRefusal == Watchdog.temporaryRefusal)
+        #expect(!refused.canWatch && refused.watchdogRefusal() == Watchdog.temporaryRefusal)
         await refused.setWatchdog(true)
-        #expect(refused.error(of: .watchdog) as? ServiceError == .invalidInput(Watchdog.temporaryRefusal))
+        #expect(
+            refused.error(of: .watchdog) as? ServiceError == .invalidInput(FailureReason(Watchdog.temporaryRefusal)))
         #expect(try await library.machine(named: "temp").watchdog == nil)
     }
 
@@ -651,7 +654,7 @@ import Testing
             await model.setRosetta(true)
             #expect(
                 model.error(of: .rosetta) as? ServiceError
-                    == .rosettaNotOnThisMachine(RosettaError.notOnThisMachine.description))
+                    == .rosettaNotOnThisMachine(FailureReason(RosettaError.notOnThisMachine)))
         }
     }
 
@@ -677,7 +680,7 @@ import Testing
         await windows.setSecureBoot(true)
         #expect(
             windows.error(of: .secureBoot) as? ServiceError
-                == .settingOutOfRange(SecureBootError.notOnThisMachine.description))
+                == .settingOutOfRange(FailureReason(SecureBootError.notOnThisMachine)))
     }
 
     // A Linux or Windows machine with a display, changed while stopped (ADR-0157, ADR-0193).
@@ -688,7 +691,7 @@ import Testing
         await headless.setAcceleratedGraphics(true)
         #expect(
             headless.error(of: .acceleratedGraphics) as? ServiceError
-                == .settingOutOfRange(AcceleratedGraphicsError.notOnThisMachine.description))
+                == .settingOutOfRange(FailureReason(AcceleratedGraphicsError.notOnThisMachine)))
 
         machine.display = DisplaySpec(width: 1280, height: 800)
         try await store.update(machine)

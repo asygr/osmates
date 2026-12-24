@@ -53,7 +53,7 @@ public struct VerifyTrailView: View {
         case .failed(let error)?:
             PageTitle(
                 title: String(localized: "The Trail Can’t Be Checked", bundle: .module),
-                lead: Explanation(error).description)
+                lead: Explanation(error).shown.description)
         case .done(let verification)?:
             VerificationResult(verification: verification)
         }

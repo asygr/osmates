@@ -17,7 +17,7 @@ extension ClipboardSyncTests {
         #expect(pressed == [1])
         let carry = await sync.status.lastCarry
         #expect(carry?.parts == [.text])
-        #expect(carry?.leftOut == [ClipboardLeftOut(.image, ClipboardError.textOnly(.image).description)])
+        #expect(carry?.leftOut == [ClipboardLeftOut(.image, ClipboardError.textOnly(.image))])
     }
 
     // Nothing of the Mac's is left on the guest's clipboard to paste instead, and no archive runs.

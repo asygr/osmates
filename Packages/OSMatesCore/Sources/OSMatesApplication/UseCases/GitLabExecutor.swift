@@ -103,7 +103,7 @@ public struct GitLabExecutor: Sendable {
         do {
             return try GitLabJob(environment: environment)
         } catch {
-            throw ServiceError.invalidInput(error.description)
+            throw ServiceError.invalidInput(FailureReason(error))
         }
     }
 
@@ -111,7 +111,7 @@ public struct GitLabExecutor: Sendable {
         do {
             return try GitLabJobMachine(environment: environment)
         } catch {
-            throw ServiceError.invalidInput(error.description)
+            throw ServiceError.invalidInput(FailureReason(error))
         }
     }
 

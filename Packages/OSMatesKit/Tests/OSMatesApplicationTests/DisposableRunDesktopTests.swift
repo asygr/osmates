@@ -252,7 +252,7 @@ import Testing
     @Test func aHoldOfTheHostsEndsTheSettleAtOnce() async throws {
         let source = try await source(.windows)
         control.guest.session = GuestSessionState(isGraphical: true)
-        let reason = PauseReason.volumeLow(path: "/Volumes/Low/disk.img", resumesAt: 6 << 30).description
+        let reason = FailureReason.hold(.volumeLow(path: "/Volumes/Low/disk.img", resumesAt: 6 << 30))
         atAgentWaits { [control] wait in
             if wait == 2 {
                 control.agentWaitRefusal = .machinePaused("dev", reason)
@@ -263,7 +263,7 @@ import Testing
 
         #expect(status.state == .failed)
         let failure = String(describing: status.failure)
-        #expect(failure.contains(reason) && !failure.contains("did not settle"), "\(failure)")
+        #expect(failure.contains(reason.description) && !failure.contains("did not settle"), "\(failure)")
         #expect(control.guest.commands.isEmpty)
     }
 

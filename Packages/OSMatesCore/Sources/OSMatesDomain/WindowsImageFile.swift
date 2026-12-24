@@ -267,17 +267,23 @@ public struct WindowsImage: Codable, Hashable, Sendable {
 public enum WindowsImageListProblem: String, Codable, Hashable, Sendable, CaseIterable {
     case header, compressed, encoding, declaration, malformed, tooLarge, tooMany, missingField, invalidField
 
-    public var words: String {
+    public var words: String { words(in: .english) }
+
+    public func words(in words: Wording) -> String {
         switch self {
-        case .header: "its header is not a WIM header"
-        case .compressed: "its image list is compressed"
-        case .encoding: "its image list is not UTF-16 text"
-        case .declaration: "its image list declares a document type or entities"
-        case .malformed: "its image list is not well-formed XML"
-        case .tooLarge: "its image list is larger than \(WindowsImageFile.maximumListSize >> 20) MiB"
-        case .tooMany: "its image list names more than \(WindowsImageFile.maximumImages) images or languages"
-        case .missingField: "an image in its list has no index, edition, architecture or build"
-        case .invalidField: "an image in its list has an edition, type, language or number OSMates does not take"
+        case .header: words("its header is not a WIM header")
+        case .compressed: words("its image list is compressed")
+        case .encoding: words("its image list is not UTF-16 text")
+        case .declaration: words("its image list declares a document type or entities")
+        case .malformed: words("its image list is not well-formed XML")
+        case .tooLarge: words("its image list is larger than \(WindowsImageFile.maximumListSize >> 20) MiB")
+        case .tooMany: words("its image list names more than \(WindowsImageFile.maximumImages) images or languages")
+        case .missingField: words("an image in its list has no index, edition, architecture or build")
+        case .invalidField:
+            words(
+                """
+                an image in its list has an edition, type, language or number OSMates does not take
+                """)
         }
     }
 }

@@ -23,7 +23,7 @@ import Testing
     @Test func aPauseForRoomSaysWhenItContinues() {
         let reason = PauseReason.volumeLow(path: "/v/disk.img", resumesAt: 6 << 30)
         #expect(reason.cause == "the volume holding /v/disk.img is nearly full")
-        let size = UInt64(6 << 30).formatted(.byteCount(style: .file))
+        let size = UInt64(6 << 30).formatted(.byteCount(style: .file).locale(Locale(identifier: "en_US_POSIX")))
         #expect(
             reason.description
                 == "the volume holding /v/disk.img is nearly full; the machine continues once it has \(size) free, "

@@ -761,7 +761,7 @@ import Testing
         machine.guest.holdsDiskFlushes = true
         machine.emit(.paused(Self.volumeFull))
         try await eventually { coordinator.reportedStates.last == .paused }
-        let paused = ServiceError.machinePaused(spec.name, Self.fullVolume, reason: Self.volumeFull)
+        let paused = ServiceError.machinePaused(spec.name, .hold(Self.volumeFull), reason: Self.volumeFull)
 
         await #expect(throws: paused) {
             try await runner.snapshot(into: URL(filePath: "/tmp/snapshot"), includingMemory: false).isWhole
@@ -819,7 +819,7 @@ import Testing
 
         machine.emit(.paused(Self.volumeFull))
         try await eventually { coordinator.reportedStates == [.running, .paused, .running, .paused] }
-        await #expect(throws: ServiceError.machinePaused(spec.name, Self.fullVolume, reason: Self.volumeFull)) {
+        await #expect(throws: ServiceError.machinePaused(spec.name, .hold(Self.volumeFull), reason: Self.volumeFull)) {
             try await runner.perform([.type("a")], by: .agent)
         }
         machine.emit(.resumed)

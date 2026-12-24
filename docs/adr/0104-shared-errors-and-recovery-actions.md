@@ -339,3 +339,5 @@ What the platforms give:
 - Point 12 is amended by [ADR-0244](0244-system-tool-failures-keep-their-words.md) on 2026-12-08: only what
   `diskutil` and `hdiutil` say of the file makes a copy one macOS mounts no volume from, and any other failure of a
   tool of the Mac keeps its command, exit status and words.
+- Points 1, 2 and 16 are amended by [ADR-0275](0275-failures-carry-their-cause.md) on 2026-12-23: an explanation
+  carries its cause beside its English words, and the app and the worker word the cause in the person's language.

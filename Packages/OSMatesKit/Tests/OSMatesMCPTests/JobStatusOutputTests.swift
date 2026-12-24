@@ -16,7 +16,7 @@ import Testing
     let snapshot = SnapshotRecord(
         name: "clean", includesMemory: false,
         hardware: MachineHardware(cpuCount: 2, memorySize: 2 << 30, diskSize: 8 << 30, display: nil),
-        partitionGrowth: PartitionGrowth(diskSize: 16 << 30, problem: HostileGuest.hostile))
+        partitionGrowth: PartitionGrowth(diskSize: 16 << 30, problem: FailureReason(HostileGuest.hostile)))
     let transfer = TransferResult(
         destination: "/Users/me/out.txt", bytes: 4, files: 1, verification: Verification(.verified, "Read back."))
 

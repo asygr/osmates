@@ -155,7 +155,7 @@ public struct RemoteSettingsView: View {
             }
             .keyboardShortcut(.defaultAction)
         } message: { failure in
-            Text(verbatim: failure.recoverySuggestion ?? "")
+            Text(verbatim: failure.shownSuggestion)
         }
         .task { await model.follow() }
         .task { await policy?.refresh() }

@@ -175,7 +175,7 @@
           "type": "integer"
         },
         "problem": {
-          "type": "string"
+          "$ref": "#/$defs/StatedReason"
         },
         "retries": {
           "type": "boolean"
@@ -626,6 +626,9 @@
         "logical"
       ],
       "type": "object"
+    },
+    "StatedReason": {
+      "type": "string"
     },
     "WindowsDriverRecord": {
       "properties": {

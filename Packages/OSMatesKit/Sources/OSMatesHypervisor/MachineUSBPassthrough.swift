@@ -54,7 +54,7 @@ final class MachineUSBPassthrough: @unchecked Sendable {
     func attach(_ device: HostUSBDevice) async throws {
         let registryID = device.registryID
         let refusal = lock.withLock { () -> USBAttachFailure? in
-            guard !isStopped else { return .refused("the machine is stopping") }
+            guard !isStopped else { return .machineStopping }
             guard plugged[registryID] == nil, opening.insert(registryID).inserted else { return .alreadyAttached }
             return nil
         }
@@ -100,11 +100,9 @@ final class MachineUSBPassthrough: @unchecked Sendable {
             passthrough.stop()
             guard let refusal = error as? XHCIController.PlugRefusal else { throw error }
             let ports = superSpeed ? XHCIController.superSpeedPorts : XHCIController.passthroughPorts
-            throw USBAttachFailure.refused(
-                refusal == .full
-                    ? "each of the machine's \(ports.count) \(superSpeed ? "USB 3" : "USB 2") ports for the Mac's "
-                        + "devices has one: detach one first"
-                    : "the machine is stopping or saving its memory")
+            throw refusal == .full
+                ? USBAttachFailure.portsFull(ports.count, superSpeed: superSpeed)
+                : USBAttachFailure.machineStoppingOrSaving
         }
         connection.onRemoval { [weak self] in self?.remove(registryID) }
         Self.logger.notice(

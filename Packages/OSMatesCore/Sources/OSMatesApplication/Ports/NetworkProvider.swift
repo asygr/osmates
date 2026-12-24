@@ -30,10 +30,11 @@ public struct SharedNetworkJoin: Codable, Hashable, Sendable {
     public var uplink: NetworkUplink
     public var lease: NetworkLease?
     public var keptSubnet: Bool
-    public var failure: String?
+    public var failure: FailureReason?
 
     public init(
-        network: String, uplink: NetworkUplink, lease: NetworkLease?, keptSubnet: Bool = true, failure: String? = nil
+        network: String, uplink: NetworkUplink, lease: NetworkLease?, keptSubnet: Bool = true,
+        failure: FailureReason? = nil
     ) {
         self.network = network
         self.uplink = uplink

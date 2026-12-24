@@ -24,7 +24,7 @@ public struct RoamingStoreLocation: Codable, Hashable, Sendable {
         else {
             throw .storeRefused(
                 store: bucket, status: nil, code: "",
-                reason: "a prefix is letters, digits, -, _, . and / between names, at most \(Self.longestPrefix) bytes")
+                reason: .prefixInvalid(longest: Self.longestPrefix))
         }
         self.endpoint = endpoint
         self.region = region
@@ -133,15 +133,15 @@ public struct RoamingEndpoint: Hashable, Sendable {
     // The endpoints OSMates refuses whatever the probe says: Google Cloud Storage's S3 endpoint takes conditional
     // headers on reads only, DigitalOcean Spaces ignores If-Match, and an S3 Multi-Region Access Point replicates
     // between Regions (ADR-0260 point 4).
-    public var refusal: String? {
+    public var refusal: RoamingStoreReason? {
         if host == "storage.googleapis.com" || host.hasSuffix(".storage.googleapis.com") {
-            return "Google Cloud Storage's S3 endpoint doesn't check the conditions of a write"
+            return .googleCloudStorage
         }
         if host.hasSuffix(".digitaloceanspaces.com") {
-            return "DigitalOcean Spaces doesn't check the conditions of a write"
+            return .digitalOceanSpaces
         }
         if host.hasSuffix(".accesspoint.s3-global.amazonaws.com") {
-            return "an S3 Multi-Region Access Point replicates writes between Regions"
+            return .multiRegionAccessPoint
         }
         return nil
     }
@@ -252,19 +252,19 @@ public enum RoamingObjectKey {
     public static let lastEpoch: UInt64 = 1 << 32
 
     // What the object is, in a problem's words: its key stays in the problem's detail.
-    public static func words(_ key: String) -> String {
-        if key == store { return "the store's record" }
-        if let number = rosterNumber(key) { return "roster \(number)" }
-        if key.hasPrefix(requests) { return "a request to join" }
-        if pointerOwner(key) != nil { return "a machine's pointer" }
-        if keyProtectorPlace(key) != nil { return "a machine's key" }
+    public static func words(_ key: String, in words: Wording = .english) -> String {
+        if key == store { return words("the store's record") }
+        if let number = rosterNumber(key) { return words("roster \(number)") }
+        if key.hasPrefix(requests) { return words("a request to join") }
+        if pointerOwner(key) != nil { return words("a machine's pointer") }
+        if keyProtectorPlace(key) != nil { return words("a machine's key") }
         let parts = key.split(separator: "/", omittingEmptySubsequences: false)
-        guard parts.count == 4, parts[0] == "machines" else { return "an object" }
+        guard parts.count == 4, parts[0] == "machines" else { return words("an object") }
         return switch parts[2] {
-        case "manifests": "a machine's checkpoint"
-        case "files": "a file of a machine's checkpoint"
-        case "chunks": "a part of a machine's disk"
-        default: "an object"
+        case "manifests": words("a machine's checkpoint")
+        case "files": words("a file of a machine's checkpoint")
+        case "chunks": words("a part of a machine's disk")
+        default: words("an object")
         }
     }
 }

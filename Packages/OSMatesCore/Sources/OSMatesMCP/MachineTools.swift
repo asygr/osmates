@@ -419,7 +419,7 @@ extension VirtualMachineToolbox {
                 if let configuration = info.configuration, configuration.takesAgentFromDisc {
                     AgentDisc.neverAnsweredHint(for: configuration.operatingSystem)
                 } else {
-                    CloudInitSeed.neverAnsweredHint
+                    CloudInitSeed.neverAnsweredHint()
                 }
             lines.append(HostText(host: hint))
         }
@@ -939,7 +939,7 @@ extension VirtualMachineToolbox {
             let from: HostText = agent.identity.map { " from \($0)" } ?? ""
             lines.append("Guest agent: updating\(from) to the app's \(host: to).")
         } else {
-            lines.append("Guest agent: " + (agent.problem ?? "not answering."))
+            lines.append("Guest agent: " + (agent.problem?.text ?? "not answering."))
         }
         if let readiness = agent.readiness {
             lines.append("Network: \(host: readiness.network.description).")
@@ -1024,12 +1024,13 @@ extension VirtualMachineToolbox {
         guard growth.retries else {
             let size =
                 growth.diskSize % (1 << 30) == 0 ? "\(growth.diskSize >> 30)G" : "\(growth.diskSize >> 20)M"
-            return "Its guest's system volume did not grow" + (growth.problem.map { ": \(guest: $0)" } ?? "")
+            return "Its guest's system volume did not grow"
+                + (growth.problem.map { ": \(guest: $0.description)" } ?? "")
                 + ". `osmates vm set \(host: machine.hostName) --disk \(host: size)` or vm_grow_disk asks again."
         }
         var line: HostText =
             growth.problem.map {
-                "Its guest's system volume did not grow yet: \(guest: $0); it tries again at the next start."
+                "Its guest's system volume did not grow yet: \(guest: $0.description); it tries again at the next start."
             } ?? "Its guest grows its system volume to fill the disk at its next start."
         if machine.operatingSystem == .macOS {
             line +=
@@ -1148,7 +1149,7 @@ extension VirtualMachineToolbox {
         }
         if let outstanding = workspace.outstanding {
             line +=
-                ". Kept with its diff not taken, \(guest: outstanding.clause); take it with `osmates "
+                ". Kept with its diff not taken, \(guest: outstanding.description.clause); take it with `osmates "
                 + "workspace diff \(host: machine)` or delete the machine"
         }
         return line + "."
@@ -1173,7 +1174,7 @@ extension VirtualMachineToolbox {
         }
         let served = statuses.filter { $0.problem == nil }
         let unseen = statuses.compactMap { status -> HostText? in
-            status.problem.map { "\(host: status.share.name) (\(guest: $0.clause))" }
+            status.problem.map { "\(host: status.share.name) (\(guest: $0.description.clause))" }
         }
         var line: HostText = "Shares" + (root.map { ", under \(guest: $0) in the guest" } ?? "") + ": "
         line +=
@@ -1186,7 +1187,7 @@ extension VirtualMachineToolbox {
         if let reason = unmounted.first?.unmounted {
             line +=
                 "; the guest has not mounted \(host: unmounted.map(\.share.name).joined(separator: ", ")) ("
-                + HostText(guest: reason.clause) + ")"
+                + HostText(guest: reason.description.clause) + ")"
         }
         if let reason = served.lazy.compactMap(\.eventsOff).first {
             line += "; the Mac's changes no longer reach the guest's watchers (\(guest: reason.clause))"
@@ -1205,7 +1206,7 @@ extension VirtualMachineToolbox {
                         host: "listening"
                             + (status.connections == 0
                                 ? "" : ", \(status.connections) connection\(status.connections == 1 ? "" : "s")"))
-                case .unavailable(let reason): "not listening: \(host: reason); trying again"
+                case .unavailable(let reason): "not listening: \(host: reason.description); trying again"
                 case .stopped: "once running"
                 }
             if status.dropped > 0 {
@@ -1432,7 +1433,7 @@ extension VirtualMachineToolbox {
             if !carry.leftOut.isEmpty {
                 line +=
                     "; left out: "
-                    + carry.leftOut.map { "\(host: $0.part.rawValue) (\(guest: $0.reason.clause))" }
+                    + carry.leftOut.map { "\(host: $0.part.rawValue) (\(guest: $0.reason.description.clause))" }
                     .joined(separator: ", ")
             }
         }
@@ -1447,18 +1448,18 @@ extension VirtualMachineToolbox {
         case .ready(let user): "ready for \(guest: user)"
         case .waitingForSignIn: "waiting for someone to sign in"
         case .locked(let user): "waiting for \(guest: user) to unlock the screen"
-        case .unavailable(let reason): "not available: \(guest: reason.clause)"
+        case .unavailable(let reason): "not available: \(guest: reason.description.clause)"
         case .copying(let direction, let fraction):
             HostText(
                 host: "copying to \(direction == .toGuest ? "the guest" : "the Mac")"
                     + (fraction.map { String(format: ", %.0f%%", $0 * 100) } ?? ""))
-        case .failed(let reason): "failed: \(guest: reason.clause)"
+        case .failed(let reason): "failed: \(guest: reason.description.clause)"
         }
     }
 
     // The state and its detail, which may be a sentence of its own, to end a sentence with.
     public static func state(of status: VirtualMachineStatus) -> String {
-        status.state.rawValue + (status.detail.map { ": \($0.clause)" } ?? "")
+        status.state.rawValue + (status.detail.map { ": \($0.description.clause)" } ?? "")
     }
 
     // A new machine has its template's defaults where the arguments say nothing; `resume` runs a recorded creation
@@ -1768,7 +1769,7 @@ extension VirtualMachineToolbox {
             fields["workspaceDiff"] = .string(diff)
         }
         let status = try? await service.virtualMachines().first { $0.id == machine.id }
-        if status?.shutdownWait != nil, let detail = status?.detail {
+        if status?.shutdownWait != nil, let detail = status?.detail?.description {
             text += " " + detail
             fields["detail"] = .string(detail)
         }

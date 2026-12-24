@@ -59,7 +59,7 @@ import Testing
         .refused(GuestHostRequests.words(of: error))
     }
 
-    static let updating = refusal(.updatePending("what it runs"))
+    static let updating = refusal(.updatePending(.unnamed))
 
     func restartEvents(of machine: MachineConfiguration) async throws -> [String] {
         try await events(of: machine).compactMap {

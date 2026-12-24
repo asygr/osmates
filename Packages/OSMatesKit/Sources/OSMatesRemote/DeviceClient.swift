@@ -201,7 +201,7 @@ public struct DeviceDialing: Sendable {
         let nonce = PairingNonce.make()
         await channel.send(DeviceFrames.encode(PairingMessage.hello(name: name, commitment: nonce.commitment)))
         guard let first = await fromHost(within: timing.message) else {
-            return await failed(.failed("\(dial.address) closed the connection or didn't answer in time."))
+            return await failed(.failed(.pairingUnanswered(address: dial.address)))
         }
         let host: String
         switch try? DeviceFrames.pairing(first) {
@@ -216,7 +216,7 @@ public struct DeviceDialing: Sendable {
         case .refused(let refusal)?:
             return await failed(.refused(mismatch(refusal, host: dial.address)))
         default:
-            return await failed(.failed("\(dial.address) sent what the device protocol doesn't take."))
+            return await failed(.failed(.pairingNotUnderstood(address: dial.address)))
         }
         // The host answers once the person typed the code there, or refuses when its window ends.
         let answer = await fromHost(within: timing.confirmation + timing.message).flatMap {
@@ -226,7 +226,7 @@ public struct DeviceDialing: Sendable {
             if case .refused(let refusal)? = answer {
                 return await failed(.refused(mismatch(refusal, host: host)))
             }
-            return await failed(.failed("The pairing ended before the code was typed on \(host)."))
+            return await failed(.failed(.pairingEndedBeforeCode(host: host)))
         }
         await local.send(DeviceFrames.encode(PairingProgress.hostPaired(host: host, as: named)))
         let deciding = Task { [confirmation = timing.confirmation, clock = timing.clock] in
@@ -245,7 +245,7 @@ public struct DeviceDialing: Sendable {
         await channel.send(DeviceFrames.encode(PairingMessage.kept(keep)))
         await channel.close(.normal)
         guard keep else {
-            await local.send(DeviceFrames.encode(PairingProgress.failed("The pairing wasn't kept.")))
+            await local.send(DeviceFrames.encode(PairingProgress.failed(.pairingNotKept)))
             return
         }
         do {
@@ -255,7 +255,7 @@ public struct DeviceDialing: Sendable {
                     pairedAt: now()))
             await local.send(DeviceFrames.encode(PairingProgress.kept(kept)))
         } catch {
-            await local.send(DeviceFrames.encode(PairingProgress.failed("osmatesd didn't keep the pairing: \(error)")))
+            await local.send(DeviceFrames.encode(PairingProgress.failed(.pairingNotSaved(FailureReason(error)))))
         }
     }
 

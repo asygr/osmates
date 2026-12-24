@@ -1,0 +1,114 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Apple Device Software Update File" : {
+      "comment" : "The kind Finder shows for an IPSW file",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Apple Device Software Update File"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp cập nhật phần mềm thiết bị Apple"
+          }
+        }
+      }
+    },
+    "ISO Disk Image" : {
+      "comment" : "The kind Finder shows for an ISO file",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "ISO Disk Image"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ảnh đĩa ISO"
+          }
+        }
+      }
+    },
+    "Installation File" : {
+      "comment" : "A file OSMates can make a machine from: an ISO or an IPSW",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Installation File"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp cài đặt"
+          }
+        }
+      }
+    },
+    "NSLocalNetworkUsageDescription" : {
+      "comment" : "Shown in the question macOS asks before OSMates may reach the local network",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "OSMates connects ssh in your terminal and editor to your machines, and connects to the Macs you pair with this one."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSMates kết nối ssh trong Terminal và trình soạn thảo của bạn với các máy ảo, và kết nối với các máy Mac bạn ghép đôi với máy này."
+          }
+        }
+      }
+    },
+    "NSRemovableVolumesUsageDescription" : {
+      "comment" : "Shown in the question macOS asks before OSMates may read an external drive",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "OSMates reads and writes the machines and downloaded images you keep on this drive."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSMates đọc và ghi các máy ảo và ảnh đĩa đã tải về mà bạn lưu trên ổ đĩa này."
+          }
+        }
+      }
+    },
+    "OSMates Machine" : {
+      "comment" : "The kind Finder shows for a machine’s file",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "OSMates Machine"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo OSMates"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

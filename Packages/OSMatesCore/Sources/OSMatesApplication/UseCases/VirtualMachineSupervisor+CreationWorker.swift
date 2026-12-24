@@ -49,10 +49,10 @@ extension VirtualMachineSupervisor {
         if records[id] != nil {
             update(id) { status in
                 status.state = .stopped
-                status.detail = reason
+                status.detail = FailureReason(reason)
             }
         } else {
-            append(.state(.stopped, detail: reason), for: id, name: name)
+            append(.state(.stopped, detail: FailureReason(reason)), for: id, name: name)
         }
     }
 
@@ -83,7 +83,7 @@ extension VirtualMachineSupervisor {
             if source.hasTPM {
                 guard request.tpm != .copy else {
                     throw ServiceError.invalidInput(
-                        "\(source.name)'s TPM went when it parked, so its clone can only get a new TPM.")
+                        .machine(.parkedTPM(source.name)))
                 }
                 request.tpm = .replace
             }
@@ -315,30 +315,27 @@ extension VirtualMachineSupervisor {
             throw ServiceError.recoveryRefused(machine: machine.name, .suspended)
         case .saved(let suspension) where machine.engine == .virtualization && suspension.discController == nil:
             if marked?.action == .resume {
-                return .discardUpdatesMemory(reason: Self.noDiscController)
+                return .discardUpdatesMemory(reason: Self.noDiscController.description)
             }
             throw ServiceError.suspensionUnreadable(machine.name, reason: Self.noDiscController)
         case .saved(let suspension):
             if options.withoutNetwork, !suspension.withoutNetwork, machine.network != nil {
                 throw ServiceError.invalidInput(
-                    "\(machine.name) is suspended with its network, and resumes with it unless its saved memory is "
-                        + "discarded first.")
+                    .machine(.suspendedWithNetwork(machine.name)))
             }
             if options.basicDisplay {
                 throw ServiceError.invalidInput(
-                    "\(machine.name) is suspended with its virtio GPU, and resumes with it unless its saved memory is "
-                        + "discarded first.")
+                    .machine(.suspendedWithGPU(machine.name)))
             }
             if options.installsDrivers {
                 throw ServiceError.invalidInput(
-                    "\(machine.name) is suspended; its drivers install when it boots, after its saved memory is "
-                        + "discarded.")
+                    .machine(.suspendedBeforeDrivers(machine.name)))
             }
             return .resume(suspension)
         case .unreadable(let reason) where marked?.action == .resume:
             return .discardUpdatesMemory(reason: reason)
         case .unreadable(let reason):
-            throw ServiceError.suspensionUnreadable(machine.name, reason: reason)
+            throw ServiceError.suspensionUnreadable(machine.name, reason: FailureReason(reason))
         }
     }
 
@@ -357,11 +354,9 @@ extension VirtualMachineSupervisor {
             snapshot = try await takeSnapshot(
                 of: machine, origin: .beforeUpdate(from: earlier, to: build), includingMemory: includingMemory)
         } catch {
-            let refusal =
-                "\(machine.name) did not start: OSMates \(build.version) saves a machine before its first start on "
-                + "another version, and could not: "
-                + ((error as? ServiceError)?.description ?? String(describing: error))
-            append(.automaticSnapshotFailed(reason: refusal), for: machine.id, name: machine.name)
+            let refusal = FailureReason.machine(
+                .notSavedBeforeFirstStart(machine.name, version: "\(build.version)", FailureReason(error)))
+            append(.automaticSnapshotFailed(reason: refusal.description), for: machine.id, name: machine.name)
             throw ServiceError.snapshotFailed(refusal)
         }
         return (snapshot, "Saved as snapshot \"\(snapshot.name)\" first.")
@@ -375,18 +370,14 @@ extension VirtualMachineSupervisor {
             throw ServiceError.invalidInput("A start on the basic display installs no drivers.")
         }
         guard machine.engine == .hypervisor, machine.operatingSystem == .windows else {
-            let runs = "\(machine.name) runs on \(machine.engine.spoken)"
-            let refusal =
-                switch (options.basicDisplay, machine.engine) {
-                case (true, .virtualization): "\(runs), which has no basic display to start on."
-                case (true, .hypervisor): "\(runs); only a Windows machine there has a basic display to start on."
-                case (false, _): "\(runs); only a Windows machine on the OSMates engine gets the app's Windows drivers."
-                }
-            throw ServiceError.invalidInput(refusal)
+            throw ServiceError.invalidInput(
+                .machine(
+                    options.basicDisplay
+                        ? .noBasicDisplay(machine.name, machine.engine) : .noAppDrivers(machine.name, machine.engine)))
         }
         if options.installsDrivers, machine.isEphemeral {
             throw ServiceError.invalidInput(
-                "\(machine.name) is a throwaway clone, which installs no drivers: it is deleted when it stops.")
+                .machine(.cloneInstallsNoDrivers(machine.name)))
         }
     }
 
@@ -422,7 +413,7 @@ extension VirtualMachineSupervisor {
                 "OSMates saves \(machine.name) before it installs Windows drivers \(set.name), and could not: \(reason)"
             append(.automaticSnapshotFailed(reason: failure), for: machine.id, name: machine.name)
             guard !options.installsDrivers else {
-                throw ServiceError.snapshotFailed("\(machine.name) did not start: \(failure)")
+                throw ServiceError.snapshotFailed(.machine(.didNotStart(machine.name, FailureReason(failure))))
             }
             append(
                 .windowsDriversNotInstalled(reason: "the snapshot before them failed: \(reason)", retries: true),
@@ -549,7 +540,7 @@ extension VirtualMachineSupervisor {
         if let configuration {
             try refuseWhileBusy(id, name: machineName)
             if configuration.isEphemeral {
-                throw ServiceError.cannotSuspend(machineName, reason: "a temporary machine ends when it stops")
+                throw ServiceError.cannotSuspend(machineName, reason: .suspend(.noPlace))
             }
             if await isSuspended(configuration) {
                 return await status(of: configuration)
@@ -558,7 +549,7 @@ extension VirtualMachineSupervisor {
         }
         let control = try await startedMachine(id, allowingPaused: true)
         guard records[id]?.installation == nil, records[id]?.spec.suspension != nil else {
-            throw ServiceError.cannotSuspend(machineName, reason: "it has no place to save its memory")
+            throw ServiceError.cannotSuspend(machineName, reason: .suspend(.noPlace))
         }
         await keepFinalThumbnail(of: id)
         _ = try await control.suspend()

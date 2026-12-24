@@ -17,7 +17,7 @@ public struct HostRoute: Codable, Hashable, Sendable, CustomStringConvertible {
 }
 
 // Why the host could not give a machine its network (ADR-0078).
-public struct HostNetworkProblem: Codable, Hashable, Sendable, CustomStringConvertible {
+public struct HostNetworkProblem: Codable, Hashable, Sendable, Worded {
     public enum Step: String, Codable, Hashable, Sendable {
         // osmatesd making a shared or host-only network that machines in several workers join.
         case sharedNetwork
@@ -94,69 +94,183 @@ public struct HostNetworkProblem: Codable, Hashable, Sendable, CustomStringConve
         line.localizedCaseInsensitiveContains("off") || line.localizedCaseInsensitiveContains("disabled")
     }
 
-    public var description: String {
-        explanation(machine: nil).description
+    public func description(in words: Wording) -> String {
+        explanation(machine: nil, in: words).description
     }
 
     // A machine of the library can start once without its network device, which is the action, never the words.
-    public func explanation(machine: String?) -> Explanation {
-        var sentences = [what]
+    public func explanation(machine: String?, in words: Wording = .english) -> Explanation {
+        var sentences = [what(in: words)]
         if !firewall.isEmpty {
             let lines = firewall.joined(separator: "; ")
-            sentences.append("The Mac's firewall: \(lines)" + (lines.hasSuffix(".") ? "" : "."))
+            sentences.append(words("The Mac's firewall: \(lines.clause)."))
         }
         switch internet {
-        case .through(let route)?: sentences.append("The Mac reaches the internet through \(route).")
-        case .noRoute?: sentences.append("The Mac has no route to the internet.")
+        case .through(let route)? where route.isTunnel:
+            sentences.append(
+                words("The Mac reaches the internet through \(route.interface), a tunnel such as a VPN."))
+        case .through(let route)?: sentences.append(words("The Mac reaches the internet through \(route.interface)."))
+        case .noRoute?: sentences.append(words("The Mac has no route to the internet."))
         case nil: break
         }
         if let change = systemChange {
-            sentences.append("macOS changed from \(change.from) to \(change.to) since a machine last had its network.")
+            sentences.append(
+                words(
+                    """
+                    macOS changed from \(change.from.description) to \(change.to.description) since a machine last had its network.
+                    """))
         }
-        return Explanation(
-            problem: sentences.joined(separator: " "), suggestion: advice,
+        return words.explanation(
+            stating: HostText(host: sentences.joined(separator: " ")), suggestion: advice,
             actions: machine.map { [.start(machine: $0, withoutNetwork: true, queue: false)] } ?? [])
     }
 
-    private var what: String {
+    private func what(in words: Wording) -> String {
         switch cause {
-        case .noAnswer(let limit) where step == .startMachine:
-            "The network could not start: the machine did not finish starting within \(Self.seconds(limit)), and "
-                + "Apple Virtualization starts its network through macOS's network sharing service then."
-        case .noAnswer(let limit):
-            "The network could not start: macOS's network sharing service did not answer within "
-                + "\(Self.seconds(limit)) while \(stepText)."
-        case .pending(let waited):
-            "The network could not start: macOS's network sharing service has not answered an earlier request for "
-                + "\(Self.seconds(waited)), so \(stepText) was not tried."
-        case .refused(let status, let meaning):
-            "The network could not start: vmnet refused \(stepText): \(meaning) (\(status))."
+        case .noAnswer(let limit): noAnswer(within: Self.seconds(limit, in: words), in: words)
+        case .pending(let waited): notTried(after: Self.seconds(waited, in: words), in: words)
+        case .refused(let status, let meaning): refused("\(meaning) (\(String(status)))", in: words)
         case .disconnected(let reason):
-            "The network could not start: Apple Virtualization disconnected the machine's network as it started: "
-                + "\(reason.clause)."
+            words(
+                """
+                The network could not start: Apple Virtualization disconnected the machine's network as it started: \
+                \(reason.clause).
+                """)
         case .socket(let code, let meaning) where step == .readHostAddresses:
-            "The network could not start: OSMates could not read this Mac's addresses, which its filter keeps the "
-                + "machine from: \(meaning) (errno \(code))."
+            words(
+                """
+                The network could not start: OSMates could not read this Mac's addresses, which its filter keeps the \
+                machine from: \(meaning) (errno \(code)).
+                """)
         case .socket(let code, let meaning):
-            "The network could not start: macOS refused the socket pair that carries the machine's frames to OSMates: "
-                + "\(meaning) (errno \(code))."
+            words(
+                """
+                The network could not start: macOS refused the socket pair that carries the machine's frames to \
+                OSMates: \(meaning) (errno \(code)).
+                """)
         }
     }
 
-    private var stepText: String {
+    private func noAnswer(within limit: String, in words: Wording) -> String {
         switch step {
-        case .sharedNetwork: "osmatesd made the network machines join"
-        case .createNetwork: "making the machine's network"
-        case .rebuildNetwork: "joining the network osmatesd made"
-        case .startInterface: "starting the machine's network interface"
-        case .startMachine: "starting the machine"
-        case .readHostAddresses: "reading this Mac's addresses"
+        case .sharedNetwork:
+            words(
+                """
+                The network could not start: macOS's network sharing service did not answer within \(limit) while \
+                osmatesd made the network machines join.
+                """)
+        case .createNetwork:
+            words(
+                """
+                The network could not start: macOS's network sharing service did not answer within \(limit) while \
+                making the machine's network.
+                """)
+        case .rebuildNetwork:
+            words(
+                """
+                The network could not start: macOS's network sharing service did not answer within \(limit) while \
+                joining the network osmatesd made.
+                """)
+        case .startInterface:
+            words(
+                """
+                The network could not start: macOS's network sharing service did not answer within \(limit) while \
+                starting the machine's network interface.
+                """)
+        case .startMachine:
+            words(
+                """
+                The network could not start: the machine did not finish starting within \(limit), and Apple \
+                Virtualization starts its network through macOS's network sharing service then.
+                """)
+        case .readHostAddresses:
+            words(
+                """
+                The network could not start: macOS's network sharing service did not answer within \(limit) while \
+                reading this Mac's addresses.
+                """)
+        }
+    }
+
+    private func notTried(after waited: String, in words: Wording) -> String {
+        switch step {
+        case .sharedNetwork:
+            words(
+                """
+                The network could not start: macOS's network sharing service has not answered an earlier request for \
+                \(waited), so making the network machines join was not tried.
+                """)
+        case .createNetwork:
+            words(
+                """
+                The network could not start: macOS's network sharing service has not answered an earlier request for \
+                \(waited), so making the machine's network was not tried.
+                """)
+        case .rebuildNetwork:
+            words(
+                """
+                The network could not start: macOS's network sharing service has not answered an earlier request for \
+                \(waited), so joining the network osmatesd made was not tried.
+                """)
+        case .startInterface:
+            words(
+                """
+                The network could not start: macOS's network sharing service has not answered an earlier request for \
+                \(waited), so starting the machine's network interface was not tried.
+                """)
+        case .startMachine:
+            words(
+                """
+                The network could not start: macOS's network sharing service has not answered an earlier request for \
+                \(waited), so starting the machine was not tried.
+                """)
+        case .readHostAddresses:
+            words(
+                """
+                The network could not start: macOS's network sharing service has not answered an earlier request for \
+                \(waited), so reading this Mac's addresses was not tried.
+                """)
+        }
+    }
+
+    // vmnet's own words and number.
+    private func refused(_ reason: String, in words: Wording) -> String {
+        switch step {
+        case .sharedNetwork:
+            words(
+                """
+                The network could not start: vmnet refused making the network machines join: \(reason).
+                """)
+        case .createNetwork:
+            words(
+                """
+                The network could not start: vmnet refused making the machine's network: \(reason).
+                """)
+        case .rebuildNetwork:
+            words(
+                """
+                The network could not start: vmnet refused joining the network osmatesd made: \(reason).
+                """)
+        case .startInterface:
+            words(
+                """
+                The network could not start: vmnet refused starting the machine's network interface: \(reason).
+                """)
+        case .startMachine:
+            words(
+                """
+                The network could not start: vmnet refused starting the machine: \(reason).
+                """)
+        case .readHostAddresses:
+            words(
+                """
+                The network could not start: vmnet refused reading this Mac's addresses: \(reason).
+                """)
         }
     }
 
     // Nothing holding pf hangs macOS 27.0's sharing service: pfctl -E holds pf until a restart, stealth mode for good.
-    private var advice: String {
-        let restart = "Restart the Mac and start the machine again."
+    private var advice: String.LocalizationValue {
         if case .socket = cause {
             return "Quit apps to free memory, then start the machine again."
         }
@@ -164,53 +278,59 @@ public struct HostNetworkProblem: Codable, Hashable, Sendable, CustomStringConve
             return switch status {
             case Self.sharingServiceBusy:
                 "Turn off Internet Sharing in System Settings > General > Sharing, or any other app's network sharing."
-            case Self.notAuthorized: "vmnet says OSMates is missing authorization. " + restart
-            case Self.invalidAccess: "vmnet denied OSMates permission. " + restart
+            case Self.notAuthorized:
+                """
+                vmnet says OSMates is missing authorization. Restart the Mac and start the machine again.
+                """
+            case Self.invalidAccess: "vmnet denied OSMates permission. Restart the Mac and start the machine again."
             case Self.memoryFailure: "Quit apps to free memory, then start the machine again."
             default: "Start the machine again."
             }
         }
-        let why =
-            "On macOS 27.0, the network sharing service stops answering unless the firewall's stealth mode is on."
-        let now =
-            "Until the Mac restarts, run sudo pfctl -E in Terminal, which loads no filter rules, then start the "
-            + "machine again. To fix it for good,"
-        switch (isFirewallOn, isStealthModeOn) {
+        return switch (isFirewallOn, isStealthModeOn) {
         case (true?, true?):
-            return restart
+            "Restart the Mac and start the machine again."
         case (false?, _):
-            return "\(why) \(now) turn the firewall on in System Settings > Network > Firewall, turn on Enable stealth "
-                + "mode in its Options, then restart the Mac."
+            """
+            On macOS 27.0, the network sharing service stops answering unless the firewall's stealth mode is on. Until \
+            the Mac restarts, run sudo pfctl -E in Terminal, which loads no filter rules, then start the machine again. \
+            To fix it for good, turn the firewall on in System Settings > Network > Firewall, turn on Enable stealth \
+            mode in its Options, then restart the Mac.
+            """
         case (_, false?):
-            return "\(why) \(now) turn on Enable stealth mode in System Settings > Network > Firewall > Options, then "
-                + "restart the Mac."
+            """
+            On macOS 27.0, the network sharing service stops answering unless the firewall's stealth mode is on. Until \
+            the Mac restarts, run sudo pfctl -E in Terminal, which loads no filter rules, then start the machine again. \
+            To fix it for good, turn on Enable stealth mode in System Settings > Network > Firewall > Options, then \
+            restart the Mac.
+            """
         default:
-            return "If the firewall or its stealth mode is off, the network sharing service of macOS 27.0 stops "
-                + "answering. \(now) turn the firewall on in System Settings > Network > Firewall, turn on Enable "
-                + "stealth mode in its Options, then restart the Mac. Otherwise, restart the Mac and start the machine "
-                + "again."
+            """
+            If the firewall or its stealth mode is off, the network sharing service of macOS 27.0 stops answering. \
+            Until the Mac restarts, run sudo pfctl -E in Terminal, which loads no filter rules, then start the machine \
+            again. To fix it for good, turn the firewall on in System Settings > Network > Firewall, turn on Enable \
+            stealth mode in its Options, then restart the Mac. Otherwise, restart the Mac and start the machine again.
+            """
         }
     }
 
-    public static func seconds(_ milliseconds: Int) -> String {
-        let seconds = Double(milliseconds) / 1000
-        return seconds == seconds.rounded()
-            ? "\(Int(seconds)) second\(Int(seconds) == 1 ? "" : "s")"
-            : String(format: "%.1f seconds", seconds)
+    public static func seconds(_ milliseconds: Int, in words: Wording = .english) -> String {
+        Duration.milliseconds(milliseconds).formatted(
+            .units(allowed: [.seconds], width: .wide, fractionalPart: .init(lengthLimits: 0...1)).locale(words.locale))
     }
 }
 
 // The guest's network as its agent saw it once it answered (ADR-0078).
-public enum GuestNetwork: Codable, Hashable, Sendable, CustomStringConvertible {
+public enum GuestNetwork: Codable, Hashable, Sendable, Worded {
     case connected
     case noAddress
-    case noDNS(reason: String)
-    case isolated(reason: String)
+    case noDNS(reason: FailureReason)
+    case isolated(reason: FailureReason)
     case tunnelUnchecked(interface: String)
-    case lost(reason: String)
+    case lost(reason: FailureReason)
     // The machine runs without its network device.
     case off
-    case unchecked(reason: String)
+    case unchecked(reason: FailureReason)
     // A filtered run in allowlist or blocked, which runs no network/check: its filter would answer the probes
     // (ADR-0086 decision 14).
     case restricted(mode: EgressMode)
@@ -229,23 +349,26 @@ public enum GuestNetwork: Codable, Hashable, Sendable, CustomStringConvertible {
         }
     }
 
-    public var description: String {
+    public func description(in words: Wording) -> String {
         switch self {
-        case .connected: "connected"
-        case .noAddress: "no address: the guest has no IPv4 address from the network"
-        case .noDNS(let reason): "no name service: \(reason)"
-        case .isolated(let reason): "no internet: \(reason)"
+        case .connected: words("connected")
+        case .noAddress: words("no address: the guest has no IPv4 address from the network")
+        case .noDNS(let reason): words("no name service: \(words.reason(reason))")
+        case .isolated(let reason): words("no internet: \(words.reason(reason))")
         case .tunnelUnchecked(let interface):
-            "unchecked: the Mac reaches the internet through \(interface), a tunnel such as a VPN, and none of its "
-                + "name servers is behind it to check"
-        case .lost(let reason): "lost: \(reason)"
-        case .off: "off: the machine runs without its network device"
-        case .unchecked(let reason): "unchecked: \(reason)"
-        case .restricted(.blocked): "blocked: its network access lets nothing out"
-        case .restricted(let mode): "restricted: \(mode.rawValue)"
-        case .detached: "off until OSMates restarts it, which applies its allowlist"
+            words(
+                """
+                unchecked: the Mac reaches the internet through \(interface), a tunnel such as a VPN, and none of \
+                its name servers is behind it to check
+                """)
+        case .lost(let reason): words("lost: \(words.reason(reason))")
+        case .off: words("off: the machine runs without its network device")
+        case .unchecked(let reason): words("unchecked: \(words.reason(reason))")
+        case .restricted(.blocked): words("blocked: its network access lets nothing out")
+        case .restricted(let mode): words("restricted: \(mode.rawValue)")
+        case .detached: words("off until OSMates restarts it, which applies its allowlist")
         case .hostOnly(let network):
-            "host-only on \(network): reaches this Mac and the machines on that network, not the internet"
+            words("host-only on \(network): reaches this Mac and the machines on that network, not the internet")
         }
     }
 }
@@ -401,12 +524,12 @@ extension GuestNetwork {
         switch coded.name {
         case .connected: self = .connected
         case .noAddress: self = .noAddress
-        case .noDNS: self = .noDNS(reason: try coded.value("reason"))
-        case .isolated: self = .isolated(reason: try coded.value("reason"))
+        case .noDNS: self = .noDNS(reason: try coded.reason("reason"))
+        case .isolated: self = .isolated(reason: try coded.reason("reason"))
         case .tunnelUnchecked: self = .tunnelUnchecked(interface: try coded.value("interface"))
-        case .lost: self = .lost(reason: try coded.value("reason"))
+        case .lost: self = .lost(reason: try coded.reason("reason"))
         case .off: self = .off
-        case .unchecked: self = .unchecked(reason: try coded.value("reason"))
+        case .unchecked: self = .unchecked(reason: try coded.reason("reason"))
         case .restricted: self = .restricted(mode: try coded.value("mode"))
         case .detached: self = .detached
         case .hostOnly: self = .hostOnly(network: try coded.value("network"))
@@ -418,19 +541,19 @@ extension GuestNetwork {
         case .connected, .noAddress, .off, .detached: try CaseEncoder.name(encodedCase, to: encoder)
         case .noDNS(let reason):
             var values = CaseEncoder.values(encodedCase, to: encoder)
-            try values.encode(reason, "reason")
+            try values.encode(reason: reason, "reason")
         case .isolated(let reason):
             var values = CaseEncoder.values(encodedCase, to: encoder)
-            try values.encode(reason, "reason")
+            try values.encode(reason: reason, "reason")
         case .tunnelUnchecked(let interface):
             var values = CaseEncoder.values(encodedCase, to: encoder)
             try values.encode(interface, "interface")
         case .lost(let reason):
             var values = CaseEncoder.values(encodedCase, to: encoder)
-            try values.encode(reason, "reason")
+            try values.encode(reason: reason, "reason")
         case .unchecked(let reason):
             var values = CaseEncoder.values(encodedCase, to: encoder)
-            try values.encode(reason, "reason")
+            try values.encode(reason: reason, "reason")
         case .restricted(let mode):
             var values = CaseEncoder.values(encodedCase, to: encoder)
             try values.encode(mode, "mode")

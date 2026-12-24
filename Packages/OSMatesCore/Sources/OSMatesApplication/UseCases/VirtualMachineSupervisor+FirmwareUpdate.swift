@@ -4,7 +4,7 @@ import OSMatesDomain
 // A Windows machine's firmware.fd changes only while it is stopped, at the person's request alone, between a BitLocker
 // suspension for one start and the resume that reseals the drive on the new firmware (ADR-0172).
 extension VirtualMachineSupervisor {
-    public typealias FirmwareProgress = @Sendable (HostText) async -> Void
+    public typealias FirmwareProgress = @Sendable (JobActivity) async -> Void
 
     // Marked in the machine's settings turn, so that no start, change or other job comes between its checks and its end.
     public func updateFirmware(
@@ -71,7 +71,7 @@ private struct FirmwareUpdateRun: Sendable {
 
     func perform() async throws -> FirmwareUpdateResult {
         let library = supervisor.library
-        await progress("Getting the newest EDK2 for \(host: name)")
+        await progress(.firmware(.downloading, machine: name))
         let firmware = try await library.newestFirmware()
         let code = try await library.firmwareFile(firmware.code)
         let current = try await library.firmwareCode(of: machine)
@@ -87,24 +87,25 @@ private struct FirmwareUpdateRun: Sendable {
             throw problem(.storeLayout(difference))
         }
         let origin = SnapshotOrigin.beforeFirmwareUpdate(from: from?.version, to: firmware.version)
-        await progress("Saving \(host: name) as snapshot \"\(host: origin.automaticName ?? "")\"")
+        await progress(.savingSnapshot(machine: name, origin))
         let snapshot: SnapshotRecord
         do {
             // Its record is the build firmware.fd is, which config.json may not name.
             snapshot = try await supervisor.takeSnapshot(
                 of: machine, origin: origin, includingMemory: false, excepting: job, firmware: .some(from))
         } catch {
-            throw problem(.notSaved(Self.words(error)))
+            throw problem(.notSaved(FailureReason(error)))
         }
         let reference = SnapshotReference(snapshot)
         guard !withoutAgent else {
-            await progress("Replacing the firmware of \(host: name)")
+            await progress(.firmware(.replacing, machine: name))
             try await library.replaceFirmware(of: machine, with: firmware)
             let unrecorded = await recordBuild(to)
             await announce(from: from, to: to, bitLocker: .notAsked)
             if let unrecorded {
                 throw problem(
-                    .notFinished(snapshot: reference, updated: true, suspended: false, reason: Self.words(unrecorded)))
+                    .notFinished(
+                        snapshot: reference, updated: true, suspended: false, reason: FailureReason(unrecorded)))
             }
             return FirmwareUpdateResult(
                 machine: name, from: from, to: to, updated: true, snapshot: reference, bitLocker: .notAsked)
@@ -123,7 +124,7 @@ private struct FirmwareUpdateRun: Sendable {
     // The first boot, on the old firmware: Windows suspends BitLocker for one start, then shuts down. When this throws
     // nothing changed but the snapshot, the machine is stopped, and a suspension it made is resumed when it can be.
     private func suspend() async throws -> Suspension {
-        await progress("Starting \(host: name) without a window to ask Windows to suspend BitLocker")
+        await progress(.firmware(.startingToSuspendBitLocker, machine: name))
         do {
             let control = try await boot()
             switch try await control.waitForWindowsBoot(timeout: FirmwareUpdate.bootWait) {
@@ -158,7 +159,7 @@ private struct FirmwareUpdateRun: Sendable {
             if case .byTheJob = suspension {
                 try await confirmSuspended(control)
             }
-            await progress("Shutting down \(host: name) with BitLocker suspended for one start")
+            await progress(.firmware(.shuttingDownWithBitLockerSuspended, machine: name))
             try await stop()
             return suspension
         } catch {
@@ -201,7 +202,7 @@ private struct FirmwareUpdateRun: Sendable {
             step = left
             resumes = false
         }
-        await progress("Replacing the firmware of \(host: name)")
+        await progress(.firmware(.replacing, machine: name))
         var swapFailure: (any Error)?
         do {
             try await supervisor.library.replaceFirmware(of: machine, with: firmware)
@@ -212,8 +213,7 @@ private struct FirmwareUpdateRun: Sendable {
         let unrecorded = swapped ? await recordBuild(record) : nil
         var resumed = !resumes
         do {
-            let which: String = swapped ? "new" : "old"
-            await progress("Starting \(host: name) without a window on its \(host: which) firmware")
+            await progress(.firmware(swapped ? .startingOnNewFirmware : .startingOnOldFirmware, machine: name))
             let control = try await boot()
             switch try await control.waitForWindowsBoot(timeout: FirmwareUpdate.bootWait) {
             case .agentAnswered:
@@ -225,7 +225,7 @@ private struct FirmwareUpdateRun: Sendable {
                 throw problem(.didNotBoot(snapshot: snapshot, bitLockerScreen: false))
             }
             if resumes {
-                await progress("Asking Windows on \(host: name) to resume BitLocker")
+                await progress(.firmware(.resumingBitLocker, machine: name))
                 do {
                     guard case .status(let after) = try await control.bitLocker(.resume), after.isProtectedByTPM else {
                         throw ServiceError.guestRequestFailed(
@@ -236,20 +236,20 @@ private struct FirmwareUpdateRun: Sendable {
                 }
                 resumed = true
             }
-            await progress("Shutting down \(host: name)")
+            await progress(.shuttingDown(machine: name))
             try await stop()
         } catch {
             await shutDown()
             if swapped { await announce(from: from, to: record, bitLocker: resumed ? step : .notResumed) }
             // Windows' own outcome on the new firmware stands; the rest says what OSMates left.
             if swapped, Self.isWindowsOutcome(error) { throw error }
-            let reason = Self.words(swapFailure ?? error)
+            let reason = FailureReason(swapFailure ?? error)
             throw problem(.notFinished(snapshot: snapshot, updated: swapped, suspended: !resumed, reason: reason))
         }
         if swapped { await announce(from: from, to: record, bitLocker: step) }
         if let failure = swapFailure ?? unrecorded {
             throw problem(
-                .notFinished(snapshot: snapshot, updated: swapped, suspended: false, reason: Self.words(failure)))
+                .notFinished(snapshot: snapshot, updated: swapped, suspended: false, reason: FailureReason(failure)))
         }
         return step
     }
@@ -279,7 +279,7 @@ private struct FirmwareUpdateRun: Sendable {
     private func stop() async throws {
         let (supervisor, id) = (supervisor, machine.id)
         guard try await Task(operation: { try await supervisor.watchdogStop(id, while: nil) }).value else {
-            throw ServiceError.controlFailed("\(name) did not turn off.")
+            throw ServiceError.controlFailed(.machine(.didNotTurnOff(name)))
         }
     }
 
@@ -304,10 +304,6 @@ private struct FirmwareUpdateRun: Sendable {
         case .didNotBoot, .notResumed: return true
         default: return false
         }
-    }
-
-    private static func words(_ error: any Error) -> String {
-        ServiceError.text(of: error).description
     }
 
     private static func reason(_ error: any Error) -> String {

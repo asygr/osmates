@@ -70,9 +70,9 @@ extension VirtualMachineSupervisor {
     }
 
     // An installation whose machine waits for room on the host's volume says so, and goes on with it (ADR-0046).
-    private func installationPause(of id: VirtualMachineID) -> String? {
+    private func installationPause(of id: VirtualMachineID) -> FailureReason? {
         guard let status = records[id]?.status, status.state == .paused else { return nil }
-        return status.detail
+        return status.pauseReason.map { .hold($0) } ?? status.detail
     }
 
     private func recordedStatus(of creation: MachineCreation) -> CreationStatus {
@@ -101,7 +101,7 @@ extension VirtualMachineSupervisor {
             case .install: interruption = .installerStopped
             case .setUp, .xcode: interruption = .setUpStopped
             case .download, .copy:
-                interruption = .failed(Explanation(problem: "osmatesd stopped while it worked on it."))
+                interruption = .failed(Explanation(.creationCut))
             }
         }
         return CreationStatus(creation: creation, state: .interrupted(interruption))
@@ -401,11 +401,13 @@ extension VirtualMachineSupervisor {
         await endInstallWorker(of: id, name: creation.name)
         records[id] = nil
         if pausedForUpdate.remove(id) != nil || error.isUpdatePending {
-            let reason = (error as? ServiceError).map(\.description) ?? Self.pausedForUpdateReason
-            let failure = ServiceError.updatePending(reason)
+            let failure = ServiceError.updatePending(.creation)
+            var paused = (error as? ServiceError).map(\.explanation) ?? failure.explanation
+            paused.code = failure.caseName
+            paused.kind = .temporary
             activeCreations[id] = nil
-            interrupt(creation, .failed(Explanation(code: failure.caseName, problem: reason, kind: .temporary)))
-            throw failure
+            interrupt(creation, .failed(paused))
+            throw error.isUpdatePending ? error : failure
         }
         let isCancelled = error is CancellationError || Task.isCancelled
         if isCancelled {
@@ -531,7 +533,7 @@ extension VirtualMachineSupervisor {
                 await endInstallWorker(of: creation.id, name: creation.name)
                 let machine = try await library.stagedMachine(of: creation)
                 guard let setUp = try await library.setUpSpec(for: creation, machine: machine) else {
-                    throw ServiceError.installationFailed("\(host: creation.name)'s restore image provides no account.")
+                    throw ServiceError.installationFailed(.creation(.noAccount(creation.name)))
                 }
                 try await self.setUp(creation, with: setUp, progress: progress)
                 if template.setsUpXcode {
@@ -547,7 +549,7 @@ extension VirtualMachineSupervisor {
             setRecord(staged)
             let setUp = try await library.setUpSpec(for: staged, machine: machine)
             try await self.install(
-                "macOS", with: install, showing: .installingMacOS(fraction: 0),
+                .macOS, with: install, showing: .installingMacOS(fraction: 0),
                 then: setUp == nil ? .finishing : .startingMacOS, progress: progress)
             var set = machine
             if let setUp {
@@ -566,7 +568,7 @@ extension VirtualMachineSupervisor {
             setRecord(staged)
             defer { endFirstLogonReads(of: install.id) }
             try await self.install(
-                "Windows", with: install, showing: .installingWindows, then: .finishing, progress: progress,
+                .windows, with: install, showing: .installingWindows, then: .finishing, progress: progress,
                 afterStart: { try await self.waitForSetup(of: install, creation: staged) },
                 failure: {
                     self.setupFailure(of: install, creation: staged) ?? self.firstLogonFailure(of: install.id)
@@ -581,10 +583,10 @@ extension VirtualMachineSupervisor {
     // Goes on once the machine stopped by itself and the worker has exited, showing `next` meanwhile. `installed`
     // judges a stop the guest made by itself, or a guest still running `stopGrace` after it `finished`.
     private func install(
-        _ system: String, with spec: VirtualMachineSpec, showing running: CreationStep, then next: CreationStep,
+        _ part: InstalledPart, with spec: VirtualMachineSpec, showing running: CreationStep, then next: CreationStep,
         opensWindow: Bool = true, within limit: Duration? = nil, progress: (CreationStep) -> Void,
         afterStart: () async throws -> Void = {}, failure: () -> ServiceError? = { nil },
-        late: () -> String? = { nil }, finished: () -> Bool = { false }, stopGrace: Duration = .zero,
+        late: () -> CreationFailure? = { nil }, finished: () -> Bool = { false }, stopGrace: Duration = .zero,
         installed: () throws -> Void = {}
     ) async throws {
         try await takePlace(for: spec, progress: progress)
@@ -599,7 +601,7 @@ extension VirtualMachineSupervisor {
                 opensWindow: opensWindow)
             try await afterStart()
             try await waitUntilInstalled(
-                spec.id, system: system, within: limit, failure: failure, late: late, finished: finished,
+                spec.id, part: part, within: limit, failure: failure, late: late, finished: finished,
                 stopGrace: stopGrace, installed: installed)
         }
         try await endWorker(of: spec.id, name: spec.name, showing: next, progress: progress)
@@ -612,7 +614,7 @@ extension VirtualMachineSupervisor {
     ) async throws {
         defer { desktopReads[spec.id] = nil }
         try await install(
-            "The desktop", with: spec, showing: first, then: .finishing, opensWindow: false, within: limit,
+            .desktop, with: spec, showing: first, then: .finishing, opensWindow: false, within: limit,
             progress: progress,
             failure: { self.desktopSetUpFailure(of: spec, progress: progress) },
             finished: { self.desktopSaidInstalled(spec.id) }, stopGrace: timing.desktopStopGrace,
@@ -628,7 +630,7 @@ extension VirtualMachineSupervisor {
             endingFirstBoots.remove(spec.id)
         }
         try await install(
-            installer.title, with: spec, showing: .installingLinux(installer: installer), then: .finishing,
+            .linux(installer), with: spec, showing: .installingLinux(installer: installer), then: .finishing,
             opensWindow: false, within: installerLimit(of: installer), progress: progress,
             failure: { self.installerFailure(of: spec, installer: installer) },
             installed: { try self.installerOutcome(of: spec, installer: installer) })
@@ -673,13 +675,13 @@ extension VirtualMachineSupervisor {
         if let failure = report.failure { throw Self.installerFailed(installer, failure) }
         guard report.installed else {
             throw ServiceError.installationFailed(
-                "\(host: installer.title) stopped before its installation finished; the console log says how far.")
+                .creation(.installerStopped(installer.title, hasLog: true)))
         }
     }
 
     private static func installerFailed(_ installer: LinuxInstaller, _ words: String) -> ServiceError {
         .installationFailed(
-            "\(host: installer.title)'s installation said \(guest: words); the console log has what it printed.")
+            .creation(.installerSaid(installer, words)))
     }
 
     private func desktopLimit(of template: MachineTemplate?) -> Duration {
@@ -708,7 +710,7 @@ extension VirtualMachineSupervisor {
         if let failure = report.failure { throw Self.desktopSetUpFailed(failure) }
         guard report.installed else {
             throw ServiceError.installationFailed(
-                "The desktop's set-up stopped before it finished; the console log has what it printed.")
+                .creation(.desktopStopped(hasLog: true)))
         }
         show(report, of: spec.id, progress: progress)
     }
@@ -725,7 +727,7 @@ extension VirtualMachineSupervisor {
     }
 
     private static func desktopSetUpFailed(_ words: String) -> ServiceError {
-        .installationFailed("The desktop's set-up said \(guest: words); the console log has what it printed.")
+        .installationFailed(.creation(.desktopSaid(words)))
     }
 
     private func desktopReadIsDue(_ id: VirtualMachineID) -> Bool {
@@ -766,7 +768,7 @@ extension VirtualMachineSupervisor {
     private func sealTemplate(with spec: VirtualMachineSpec, progress: (CreationStep) -> Void) async throws {
         defer { sealReads[spec.id] = nil }
         try await install(
-            "The template", with: spec, showing: .settingUpTemplate, then: .finishing, opensWindow: false,
+            .template, with: spec, showing: .settingUpTemplate, then: .finishing, opensWindow: false,
             within: timing.templateSetUpTimeout, progress: progress,
             failure: { self.templateSealFailure(of: spec) }, installed: { try self.templateSealOutcome(of: spec) })
     }
@@ -781,7 +783,7 @@ extension VirtualMachineSupervisor {
         if let failure = report.failure { throw Self.templateSealFailed(failure) }
         guard report.sealed else {
             throw ServiceError.installationFailed(
-                "The template's set-up stopped before it finished; the console log has what it printed.")
+                .creation(.templateStopped(hasLog: true)))
         }
     }
 
@@ -796,7 +798,7 @@ extension VirtualMachineSupervisor {
     }
 
     private static func templateSealFailed(_ words: String) -> ServiceError {
-        .installationFailed("The template's set-up said \(guest: words); the console log has what it printed.")
+        .installationFailed(.creation(.templateSaid(words)))
     }
 
     // A Linux catalog template whose set-up boot seals it (ADR-0162).
@@ -842,12 +844,12 @@ extension VirtualMachineSupervisor {
             xcodeStops.remove(spec.id)
         }
         try await install(
-            "Xcode", with: spec, showing: .copyingXcode, then: .finishing, opensWindow: false,
+            .xcode, with: spec, showing: .copyingXcode, then: .finishing, opensWindow: false,
             within: timing.xcodeStopWait, progress: progress,
             afterStart: { try await self.setUpXcode(in: spec, user: machine.account.user, progress: progress) },
             installed: {
                 guard self.xcodeStops.contains(spec.id) else {
-                    throw ServiceError.installationFailed("macOS stopped before Xcode was set up.")
+                    throw ServiceError.installationFailed(.creation(.xcodeNotSetUp))
                 }
             })
         try await library.recordXcode(xcode, of: creation.id)
@@ -869,23 +871,23 @@ extension VirtualMachineSupervisor {
             } catch {
                 throw xcodeBootEnded(spec)
                     ?? ServiceError.installationFailed(
-                        "\(host: step.name) did not run: \(host: String(describing: error))")
+                        .creation(.xcodeStepDidNotRun(step.name, FailureReason(error))))
             }
             guard result.exitCode == 0, !result.timedOut else {
                 throw ServiceError.installationFailed(
-                    "\(host: step.name) failed: \(guest: SandboxScreen.failure(of: step.command, result))")
+                    .creation(.xcodeStepFailed(step.name, said: SandboxScreen.failure(of: step.command, result))))
             }
         }
         xcodeStops.insert(spec.id)
         guard let control = records[spec.id]?.control else {
-            throw xcodeBootEnded(spec) ?? ServiceError.installationFailed("macOS stopped before Xcode was set up.")
+            throw xcodeBootEnded(spec) ?? ServiceError.installationFailed(.creation(.xcodeNotSetUp))
         }
         try await control.stop()
     }
 
     // The worker mounts the shares once the agent answers; the guest's path is the agent's.
     private func xcodeShareInGuest(of spec: VirtualMachineSpec) async throws -> String {
-        try await pollXcodeBoot(spec, failing: "The guest did not mount Xcode's share") {
+        try await pollXcodeBoot(spec, failing: .xcodeNotMounted(within: timing.xcodeBootWait)) {
             guard let shares = try? await self.records[spec.id]?.control?.shares() else { return nil }
             return shares.first { $0.share.name == XcodeSetUp.shareName && $0.problem == nil }?.guestPath
         }
@@ -893,14 +895,15 @@ extension VirtualMachineSupervisor {
 
     // Provisioning's automatic login signs the account in at each boot (ADR-0080); the account's steps need it.
     private func waitForSignIn(of user: String, in spec: VirtualMachineSpec) async throws {
-        _ = try await pollXcodeBoot(spec, failing: "macOS did not sign \(user) in by itself") { () -> Bool? in
+        _ = try await pollXcodeBoot(spec, failing: .notSignedIn(user: user, within: timing.xcodeBootWait)) {
+            () -> Bool? in
             guard case .session(let session)? = try? await self.guest(.sessionState, in: spec.id) else { return nil }
             return session.user == user && !session.showsLoginScreen ? true : nil
         }
     }
 
     private func pollXcodeBoot<Value>(
-        _ spec: VirtualMachineSpec, failing reason: String, _ look: () async -> Value?
+        _ spec: VirtualMachineSpec, failing reason: CreationFailure, _ look: () async -> Value?
     ) async throws -> Value {
         let deadline = SuspendingClock.now + timing.xcodeBootWait
         while true {
@@ -908,7 +911,8 @@ extension VirtualMachineSupervisor {
             if let ended = xcodeBootEnded(spec) { throw ended }
             if let value = await look() { return value }
             guard SuspendingClock.now < deadline else {
-                throw ServiceError.installationFailed("\(host: reason) within \(host: timing.xcodeBootWait.spoken).")
+                throw ServiceError.installationFailed(
+                    .creation(reason))
             }
             try await Task.sleep(for: timing.xcodePoll)
         }
@@ -917,13 +921,13 @@ extension VirtualMachineSupervisor {
     // Why the boot can't go on: a stop someone else asked, or a machine that stopped or failed by itself.
     private func xcodeBootEnded(_ spec: VirtualMachineSpec) -> ServiceError? {
         reapExitedWorkers()
-        if let stopped = stopOnRequest(of: spec.id) { return .installationFailed(HostText(host: stopped)) }
+        if let stopped = stopOnRequest(of: spec.id) { return .installationFailed(.creation(.stopped(stopped))) }
         guard let record = records[spec.id] else {
-            return .installationFailed("macOS stopped before Xcode was set up.")
+            return .installationFailed(.creation(.xcodeNotSetUp))
         }
         guard record.status.state.isFinal else { return nil }
         return record.startError
-            ?? .installationFailed(HostText(host: record.status.detail ?? "macOS stopped before Xcode was set up."))
+            ?? .installationFailed(record.status.detail ?? .creation(.xcodeNotSetUp))
     }
 
     // A worker the framework refused while one of osmatesd's macOS machines held a place ends, and its run waits at
@@ -959,40 +963,38 @@ extension VirtualMachineSupervisor {
     // A guest still running `stopGrace` after it `finished` is judged as one that stopped, and the worker's end turns
     // it off.
     private func waitUntilInstalled(
-        _ id: VirtualMachineID, system: String, within limit: Duration? = nil, failure: () -> ServiceError? = { nil },
-        late: () -> String? = { nil }, finished: () -> Bool = { false }, stopGrace: Duration = .zero,
+        _ id: VirtualMachineID, part: InstalledPart, within limit: Duration? = nil,
+        failure: () -> ServiceError? = { nil },
+        late: () -> CreationFailure? = { nil }, finished: () -> Bool = { false }, stopGrace: Duration = .zero,
         installed: () throws -> Void = {}
     ) async throws {
         let stoppedItself = try await waitUntilStopped(
-            id, within: limit ?? timing.installTimeout, late: late() ?? "\(system) was not installed in time.",
+            id, within: limit ?? timing.installTimeout, late: late() ?? .notInTime(part),
             failure: failure, finished: finished, grace: stopGrace
         ) { status in
             guard status.state == .stopped else {
                 throw records[id]?.startError
-                    ?? ServiceError.installationFailed(HostText(host: status.detail ?? "\(system) was not installed."))
+                    ?? ServiceError.installationFailed(
+                        status.detail ?? .creation(.notInstalled(part)))
             }
         }
         if !stoppedItself {
-            update(id) { $0.detail = Self.stillRunning(after: stopGrace) }
+            update(id) { $0.detail = .ended(.guestStayedOn(after: stopGrace)) }
         }
         try installed()
-    }
-
-    private static func stillRunning(after grace: Duration) -> String {
-        "The guest did not turn itself off within \(grace.spoken) of saying it was installed, so osmatesd turns it off."
     }
 
     // The set-up's own stop counts once its worker reported the last step before it (ADR-0080). A start failure
     // osmatesd worded, as the framework's limit or a full volume, fails it as is (ADR-0104).
     private func waitUntilSetUp(_ id: VirtualMachineID) async throws {
-        try await waitUntilStopped(id, within: timing.setUpTimeout, late: "macOS was not set up in time.") { status in
+        try await waitUntilStopped(id, within: timing.setUpTimeout, late: .macOSSetUpNotInTime) { status in
             guard status.state == .stopped else {
                 throw records[id]?.startError
                     ?? ServiceError.installationFailed(
-                        HostText(host: "macOS could not be set up: \(status.detail ?? "its machine failed.")"))
+                        .creation(.macOSSetUpFailed(detail: status.detail)))
             }
             guard records[id]?.installation?.setUpStep == .finishing else {
-                throw ServiceError.installationFailed("macOS stopped before its set-up finished.")
+                throw ServiceError.installationFailed(.creation(.macOSNotSetUp))
             }
         }
     }
@@ -1001,7 +1003,7 @@ extension VirtualMachineSupervisor {
     // the machine still runs `grace` after `finished` first said the guest is done; `limit` no longer counts then.
     @discardableResult
     private func waitUntilStopped(
-        _ id: VirtualMachineID, within limit: Duration, late: @autoclosure () -> String,
+        _ id: VirtualMachineID, within limit: Duration, late: @autoclosure () -> CreationFailure,
         failure: () -> ServiceError? = { nil }, finished: () -> Bool = { false }, grace: Duration = .zero,
         outcome: (VirtualMachineStatus) throws -> Void
     ) async throws -> Bool {
@@ -1011,7 +1013,7 @@ extension VirtualMachineSupervisor {
         while true {
             reapExitedWorkers()
             if let stopped = stopOnRequest(of: id) {
-                throw ServiceError.installationFailed(HostText(host: stopped))
+                throw ServiceError.installationFailed(.creation(.stopped(stopped)))
             }
             if let failure = failure() {
                 throw failure
@@ -1035,32 +1037,32 @@ extension VirtualMachineSupervisor {
             if let finishedAt {
                 if running - finishedAt >= grace { return false }
             } else {
-                guard running < limit else { throw ServiceError.installationFailed(HostText(host: late())) }
+                guard running < limit else { throw ServiceError.installationFailed(.creation(late())) }
             }
             try await Task.sleep(for: .milliseconds(250))
         }
     }
 
     // Why an installation failed once someone stopped its machine, whatever the machine reported then.
-    private func stopOnRequest(of id: VirtualMachineID) -> String? {
+    private func stopOnRequest(of id: VirtualMachineID) -> StoppedInstallation? {
         guard let record = records[id], record.status.state.isFinal, record.stopRequested else { return nil }
         if xcodeBoots.contains(id) {
-            return xcodeStops.contains(id) ? nil : "macOS was stopped before Xcode was set up."
+            return xcodeStops.contains(id) ? nil : .xcode
         }
         if record.installation?.setsUpMacOS == true {
-            return "macOS was stopped before its set-up finished."
+            return .macOSSetUp
         }
         if let creation = activeCreations[record.spec.id]?.record, sealsTemplate(creation) {
-            return "The template's set-up was stopped before it finished."
+            return .template
         }
         if let installer = installerFinishingThroughItsAgent(record.spec.id) {
-            return "\(installer.title) was stopped before its installation finished."
+            return .linux(installer)
         }
         return switch record.spec.system {
-        case .windows?: "Windows was stopped before Setup finished."
-        case .linux?: "The desktop's set-up was stopped before it finished."
-        case .freeBSD?: "FreeBSD was stopped before its creation finished."
-        case .macOS?, nil: "macOS was stopped before its installation finished."
+        case .windows?: .windows
+        case .linux?: .desktop
+        case .freeBSD?: .freeBSD
+        case .macOS?, nil: .macOS
         }
     }
 
@@ -1090,7 +1092,7 @@ extension VirtualMachineSupervisor {
             } else if installsMacOS(creation) {
                 let setUp = try await library.setUpSpec(
                     for: creation, machine: library.stagedMachine(of: creation))
-                try await waitUntilInstalled(id, system: "macOS")
+                try await waitUntilInstalled(id, part: .macOS)
                 try await endWorker(
                     of: id, name: creation.name, showing: setUp == nil ? .finishing : .startingMacOS,
                     progress: progress)
@@ -1102,12 +1104,12 @@ extension VirtualMachineSupervisor {
                 }
             } else if sealsTemplate(creation) {
                 guard let spec = records[id]?.spec else {
-                    throw ServiceError.installationFailed("The template's set-up stopped before it finished.")
+                    throw ServiceError.installationFailed(.creation(.templateStopped(hasLog: false)))
                 }
                 // The same checks and limit as a set-up started here, counted again from the adoption (ADR-0162).
                 defer { sealReads[id] = nil }
                 try await waitUntilInstalled(
-                    id, system: "The template", within: timing.templateSetUpTimeout,
+                    id, part: .template, within: timing.templateSetUpTimeout,
                     failure: { self.templateSealFailure(of: spec) },
                     installed: { try self.templateSealOutcome(of: spec) })
                 try await endWorker(of: id, name: creation.name, showing: .finishing, progress: progress)
@@ -1118,7 +1120,7 @@ extension VirtualMachineSupervisor {
             } else if let installer = installerFinishingThroughItsAgent(id) {
                 guard let spec = records[id]?.spec else {
                     throw ServiceError.installationFailed(
-                        "\(host: installer.title) stopped before its installation finished.")
+                        .creation(.installerStopped(installer.title, hasLog: false)))
                 }
                 defer {
                     desktopReads[id] = nil
@@ -1129,20 +1131,20 @@ extension VirtualMachineSupervisor {
                     installedSystemAnswered(id)
                 }
                 try await waitUntilInstalled(
-                    id, system: installer.title, within: installerLimit(of: installer),
+                    id, part: .linux(installer), within: installerLimit(of: installer),
                     failure: { self.installerFailure(of: spec, installer: installer) },
                     installed: { try self.installerOutcome(of: spec, installer: installer) })
                 try await endWorker(of: id, name: creation.name, showing: .finishing, progress: progress)
             } else if installsDesktop(creation) {
                 guard let spec = records[id]?.spec else {
-                    throw ServiceError.installationFailed("The desktop's set-up stopped before it finished.")
+                    throw ServiceError.installationFailed(.creation(.desktopStopped(hasLog: false)))
                 }
                 // The same checks, limit and grace as a set-up started here, counted again from the adoption
                 // (ADR-0136).
                 defer { desktopReads[id] = nil }
                 let limit = desktopLimit(of: try? library.template(named: creation.request.image))
                 try await waitUntilInstalled(
-                    id, system: "The desktop", within: limit,
+                    id, part: .desktop, within: limit,
                     failure: { self.desktopSetUpFailure(of: spec, progress: progress) },
                     finished: { self.desktopSaidInstalled(id) }, stopGrace: timing.desktopStopGrace,
                     installed: { try self.desktopSetUpOutcome(of: spec, progress: progress) })
@@ -1154,7 +1156,7 @@ extension VirtualMachineSupervisor {
                     readsTheFirstLogon(of: id)
                 }
                 try await waitUntilInstalled(
-                    id, system: "Windows", failure: { self.firstLogonFailure(of: id) },
+                    id, part: .windows, failure: { self.firstLogonFailure(of: id) },
                     late: { self.firstLogonLate(of: id) })
                 try await endWorker(of: id, name: creation.name, showing: .finishing, progress: progress)
             }
@@ -1178,17 +1180,17 @@ extension VirtualMachineSupervisor {
         while WindowsInstallation.setupStart(in: library.console(of: spec, last: Self.maximumLog)) != .started {
             reapExitedWorkers()
             if let stopped = stopOnRequest(of: spec.id) {
-                throw ServiceError.installationFailed(HostText(host: stopped))
+                throw ServiceError.installationFailed(.creation(.stopped(stopped)))
             }
             if let failure = setupFailure(of: spec, creation: creation) {
                 throw failure
             }
             // A worker that ended says why, as one that exited before it checked in does.
             if let status = records[spec.id]?.status, status.state.isFinal, let detail = status.detail {
-                throw ServiceError.installationFailed(HostText(host: detail))
+                throw ServiceError.installationFailed(detail)
             }
             guard now < deadline, records[spec.id]?.status.state.isFinal == false else {
-                throw ServiceError.installationFailed("The firmware did not start Windows Setup.")
+                throw ServiceError.installationFailed(.creation(.firmwareDidNotStartSetup))
             }
             try await Task.sleep(for: .milliseconds(100))
         }
@@ -1234,20 +1236,17 @@ extension VirtualMachineSupervisor {
 
     private func firstLogonFailure(of id: VirtualMachineID) -> ServiceError? {
         failedFirstLogons[id].map {
-            .installationFailed(HostText(host: "Windows' first logon could not \($0.task), so Setup did not finish."))
+            .installationFailed(.creation(.firstLogon($0)))
         }
     }
 
     // A first logon whose agent did not install has no record to read, so its creation fails at the limit.
-    private func firstLogonLate(of id: VirtualMachineID) -> String? {
-        firstLogonReads[id] == nil
-            ? "Windows was not installed in time: the guest agent its first logon installs never answered." : nil
+    private func firstLogonLate(of id: VirtualMachineID) -> CreationFailure? {
+        firstLogonReads[id] == nil ? .firstLogonNeverAnswered : nil
     }
 
     private func endFirstLogonReads(of id: VirtualMachineID) {
         firstLogonReads[id] = nil
         failedFirstLogons[id] = nil
     }
-
-    static let pausedForUpdateReason = "osmatesd stopped it for OSMates' update; the next osmatesd goes on with it."
 }

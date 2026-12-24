@@ -12,7 +12,7 @@ extension VirtualMachineRunner {
             // The guest's grace has started, and a hold would take from it.
             guard !isShuttingDown else { throw ServiceError.workerNotReady(machineName) }
             if let pauseReason, pauseReason != .person {
-                throw ServiceError.machinePaused(machineName, pauseReason.description, reason: pauseReason)
+                throw ServiceError.machinePaused(machineName, .hold(pauseReason), reason: pauseReason)
             }
             if includingMemory {
                 // An engine that cannot save this run's memory, such as a run on the basic display (ADR-0114).
@@ -21,10 +21,10 @@ extension VirtualMachineRunner {
                 }
                 try checkRoomForMemory(in: directory)
                 if let refusal {
-                    throw ServiceError.memoryNotSaved(machineName, reason: "\(refusal)")
+                    throw ServiceError.memoryNotSaved(machineName, reason: .savedMemory(refusal))
                 }
                 if let refusal = await stopGPUForSave() {
-                    throw ServiceError.memoryNotSaved(machineName, reason: "\(refusal)")
+                    throw ServiceError.memoryNotSaved(machineName, reason: .savedMemory(refusal))
                 }
             }
             let wasRunning = pauseReason == nil
@@ -32,7 +32,7 @@ extension VirtualMachineRunner {
             // A request in flight would time out in the hold and read as the guest's own failure.
             let heldCheck = wasRunning && holdReadinessCheck()
             if wasRunning {
-                quiet.hold(Self.takingSnapshot, at: guestNow)
+                quiet.hold(.takingSnapshot, at: guestNow)
                 showSnapshotLater()
             }
             // With memory too: its disks then boot on their own should the memory not load (ADR-0079).
@@ -51,7 +51,7 @@ extension VirtualMachineRunner {
                 }
             }
             isTakingSnapshot = false
-            quiet.hold(pauseReason?.description, at: guestNow)
+            quiet.hold(pauseReason.map { .paused($0) }, at: guestNow)
             agentChanged()
             await endSnapshotNotice()
             if wasRunning {
@@ -104,7 +104,7 @@ extension VirtualMachineRunner {
         guard isTakingSnapshot, state == .running, pauseReason == nil, !isShuttingDown else { return }
         isSnapshotShown = true
         publish { $0.isTakingSnapshot = true }
-        await report(.running, detail: Self.takingSnapshot)
+        await report(.running, detail: FailureReason(Self.takingSnapshot))
     }
 
     private func endSnapshotNotice() async {
@@ -154,7 +154,7 @@ extension VirtualMachineRunner {
         guard let machine, await machine.isRunning else { throw ServiceError.workerNotReady(machineName) }
         guard let reason = pauseReason else { throw ServiceError.notPaused(machineName) }
         let lifts: Set<PauseReason> = endingSleepHold ? [.person, .hostAsleep] : [.person]
-        guard lifts.contains(reason) else { throw ServiceError.notPausedByPerson(machineName, reason.description) }
+        guard lifts.contains(reason) else { throw ServiceError.notPausedByPerson(machineName, reason) }
         if endingSleepHold {
             await releaseSleepHold(of: machine)
         }

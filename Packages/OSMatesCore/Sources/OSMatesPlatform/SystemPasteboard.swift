@@ -32,7 +32,7 @@ public final class SystemPasteboard {
         } else if let tiff = pasteboard.data(forType: .tiff), let size = PasteboardRead.size(of: tiff) {
             guard ClipboardLimits.imageFits(width: size.width, height: size.height) else {
                 let tooLarge = ClipboardError.imageTooLarge(width: size.width, height: size.height)
-                pasted.leftOut.append(ClipboardLeftOut(.image, tooLarge.description))
+                pasted.leftOut.append(ClipboardLeftOut(.image, tooLarge))
                 return PasteboardRead(pasted: pasted)
             }
             return PasteboardRead(pasted: pasted, tiff: tiff)

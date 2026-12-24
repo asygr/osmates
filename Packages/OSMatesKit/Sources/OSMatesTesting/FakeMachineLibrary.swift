@@ -966,7 +966,7 @@ public actor FakeMachineStore: MachineStore {
     }
 
     public func suspension(of id: VirtualMachineID) async throws -> Suspension? {
-        if let reason = unreadableSuspensions[id] { throw ServiceError.storageFailed(reason) }
+        if let reason = unreadableSuspensions[id] { throw ServiceError.storageFailed(FailureReason(reason)) }
         return suspensions[id]
     }
 

@@ -171,7 +171,7 @@ extension VirtualMachineSupervisorTests {
         try await supervisor.report(.stopped, detail: nil, for: id)
         launcher.exit(11)
 
-        await #expect(throws: ServiceError.installationFailed("macOS was stopped before Xcode was set up.")) {
+        await #expect(throws: ServiceError.installationFailed(.creation(.stopped(.xcode)))) {
             try await creation.value
         }
         #expect(xcode.guest.commands.isEmpty)

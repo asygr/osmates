@@ -2,7 +2,7 @@ import Foundation
 import OSMatesDomain
 import OSMatesPresentation
 
-enum MachineSettingsWords {
+public enum MachineSettingsWords {
     // Finder's "ubuntu Info": the Window menu then never lists two windows named after one machine.
     static func title(of machine: String) -> String {
         String(localized: "\(machine) Settings", bundle: .module, comment: "A machine's Settings window, by its name")
@@ -215,16 +215,21 @@ enum MachineSettingsWords {
         }
     }
 
-    static func systemVolume(_ step: DiskGrowthModel.GuestStep, system: GuestOperatingSystem) -> String? {
+    static func systemVolume(
+        _ step: DiskGrowthModel.GuestStep, system: GuestOperatingSystem, in words: Wording = .app
+    ) -> String? {
         switch step {
         case .none: nil
         case .atNextStart: growsAtNextStart(system)
         case .waiting(let reason):
             String(
-                localized: "The system volume didn’t grow yet: \(reason.clause). It tries again at the next start.",
+                localized:
+                    "The system volume didn’t grow yet: \(reason.text(in: words).clause.description). It tries again at the next start.",
                 bundle: .module)
         case .failed(let reason):
-            String(localized: "The system volume didn’t grow: \(reason.clause).", bundle: .module)
+            String(
+                localized: "The system volume didn’t grow: \(reason.text(in: words).clause.description).",
+                bundle: .module)
         }
     }
 
@@ -296,15 +301,15 @@ enum MachineSettingsWords {
         }
     }
 
-    static func display(_ result: DisplayResizeResult) -> String {
+    static func display(_ result: DisplayResizeResult, in words: Wording = .app) -> String {
         let size = CreatorWords.display(result.display)
         return switch result.outcome {
         case .failed(let reason):
-            String(localized: "The display didn’t change to \(size): \(reason)", bundle: .module)
+            String(localized: "The display didn’t change to \(size): \(reason.description(in: words))", bundle: .module)
         case .pending(.noDriver(let reason)):
             String(
                 localized:
-                    "No display driver took \(size) yet (\(reason.clause)). The machine gets it when its driver starts next.",
+                    "No display driver took \(size) yet (\(reason.text(in: words).clause.description)). The machine gets it when its driver starts next.",
                 bundle: .module)
         case .pending(.noAgent):
             String(localized: "The machine changes to \(size) once its OSMates agent answers.", bundle: .module)
