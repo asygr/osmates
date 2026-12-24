@@ -36,9 +36,10 @@ date: 2026-12-24
    WatchConnectivity's application contexts. The person turns each Mac on in Settings > Apple Watch on the iPhone and
    confirms it there. A connected Mac's own list of Watches counts, so a Watch removed on the Mac goes from the iPhone's
    list too. A Watch whose app was installed anew has new keys and starts without a Mac.
-6. **The Watch allows only what the quick Allow gives.** It shows all of the question first: the summary, what it can do,
-   the administrator, folders, paths and addresses. The answers come at the end. Don't Allow is the first and the one a
-   double tap presses. Without a quick Allow it says that an Allow is given on the iPhone or the Mac.
+6. **The Watch allows only what the quick Allow gives**, a machine without shared folders for the session, and only on
+   the wrist and unlocked: its answer key can't be used before. It shows the whole question first: the title and one
+   detail. The answers come at the end. Don't Allow is the first and the one a double tap presses. Without a quick Allow
+   it says that an Allow is given on the iPhone or the Mac.
 7. **The Watch has no iCloud of its own.** The system brings the iPhone's notifications to it. An answer goes over the
    Watch's own connection or not at all, and the page says when it didn't.
 8. **Complications follow the background refresh.** Every 20 minutes at the earliest the Watch app connects for up to 12

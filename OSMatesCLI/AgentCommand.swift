@@ -78,6 +78,7 @@ enum AgentRun {
         let otherBuild = Mutex<Int32?>(nil)
         let toolbox = VirtualMachineToolbox(
             service: service, jobs: service, access: service, recognizer: VisionTextRecognizer(), profile: .full,
+            macName: Host.current().localizedName ?? "this Mac",
             openFile: { path in try HandedFiles.open(URL(filePath: (path as NSString).expandingTildeInPath)) },
             openSource: { path in try HandedFiles.openSource(URL(filePath: (path as NSString).expandingTildeInPath)) },
             otherBuild: { daemon in
@@ -92,7 +93,7 @@ enum AgentRun {
         let folder = home().map { AgentImageFolder(home: $0) }
         let started = SystemProcessMonitor().owner(process) ?? MachineOwner(processIdentifier: process, startedAt: .now)
         let run = AgentToolRun(
-            toolbox: toolbox, call: AuditActor.session(started),
+            toolbox: toolbox, call: AuditActor.session(started), waiting: { printError("osmates: \($0)") },
             saveImage: { data, suffix in
                 guard let folder else { throw HomeUnknown() }
                 return try folder.write(data, extension: suffix)

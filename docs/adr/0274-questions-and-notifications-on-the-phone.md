@@ -31,8 +31,9 @@ date: 2026-12-24
    a connected Mac lists as open can be answered. A closing names a device by its ID alone, so the page says "this
    iPhone", "another device" or "your Mac".
 4. **A notification allows only the quick Allow.** Its Allow needs an unlocked device. A question without a quick Allow has
-   Don't Allow alone, and a tap opens the page, where the confirmation key asks for Face ID, Touch ID or the passcode.
-   The lock screen shows the title and the machine's name, never the summary, which can hold paths and an agent's words.
+   Don't Allow alone, or Keep when it asks to delete a machine, and a tap opens the page, where the confirmation key
+   asks for Face ID, Touch ID or the passcode. The lock screen names the agent, what it wants in the device's language
+   and the machine, never a path, an address or an agent's words.
    An answer from a notification has 25 seconds in all. One that doesn't count leaves a notification that says why.
 5. **The extension has one key.** The sealing key is a CryptoKit key of the Secure Enclave whose wrapped form is a
    keychain item of the app group `group.com.osmates.OSMates`, as HPKE takes no `SecKey`. The TLS, answer and

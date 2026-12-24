@@ -134,12 +134,12 @@ public final class PairedDevicesModel {
 
     // What the app's notification opens: the question's ID and nothing else, so it can't answer anything.
     nonisolated public static func link(to question: UUID) -> URL {
-        URL(string: "\(ApprovalID.scheme)://\(host)/\(question.uuidString)") ?? URL(filePath: "/")
+        URL(string: "\(CloudConsentID.scheme)://\(host)/\(question.uuidString)") ?? URL(filePath: "/")
     }
 
     // Nil for another link.
     nonisolated public static func question(in url: URL) -> UUID? {
-        guard url.scheme == ApprovalID.scheme, url.host() == host, url.pathComponents.count == 2,
+        guard url.scheme == CloudConsentID.scheme, url.host() == host, url.pathComponents.count == 2,
             let id = UUID(uuidString: url.lastPathComponent), url == link(to: id)
         else { return nil }
         return id

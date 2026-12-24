@@ -409,12 +409,6 @@ public struct XPCVirtualMachineService: VirtualMachineService, JobService, Agent
         try await send(.revoke(request), "revoke") { if case .count(let count) = $0 { count } else { nil } }
     }
 
-    public func setClientProfile(_ request: ClientProfileRequest) async throws -> AgentPermissions {
-        try await send(.setClientProfile(request), "setClientProfile") {
-            if case .permissions(let permissions) = $0 { permissions } else { nil }
-        }
-    }
-
     public func approvals(after sequence: UInt64?, waiting wait: Duration) async throws -> [ApprovalRequest] {
         try await send(.approvals(after: sequence, wait: wait), "approvals") {
             if case .approvals(let approvals) = $0 { approvals } else { nil }
@@ -425,13 +419,13 @@ public struct XPCVirtualMachineService: VirtualMachineService, JobService, Agent
         try await perform(.answerApproval(id, answer), "answerApproval")
     }
 
-    public func waitForApproval(_ id: ApprovalID, waiting wait: Duration) async throws -> ApprovalOutcome {
-        try await send(.waitForApproval(id, wait: wait), "waitForApproval") {
-            if case .approvalOutcome(let outcome) = $0 { outcome } else { nil }
+    public func waitForApproval(_ id: ApprovalID, waiting wait: Duration, keepingOpen: Bool) async throws -> Bool {
+        try await send(.waitForApproval(id, wait: wait, keepingOpen: keepingOpen), "waitForApproval") {
+            if case .approvalIsOver(let isOver) = $0 { isOver } else { nil }
         }
     }
 
-    public func machineAccess() async throws -> [MachineAccess] {
+    public func machineAccess() async throws -> [VirtualMachineID: MachineAccess] {
         try await send(.machineAccess, "machineAccess") { if case .access(let access) = $0 { access } else { nil } }
     }
 

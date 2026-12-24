@@ -7,7 +7,7 @@ import OSMatesPresentation
 import SwiftUI
 
 // The Welcome window's scene content with what only the app has: the site's links, New Machine and Collect
-// Diagnostics as sheets on the window, Settings > Account, the question window and the library, which Done and the
+// Diagnostics as sheets on the window, Settings > Account, an agent's question and the library, which Done and the
 // window's close open on the first machine (ADR-0236).
 struct WelcomeWindow: View {
     @Environment(WelcomeWindowModel.self) private var model
@@ -75,11 +75,7 @@ struct WelcomeWindow: View {
                 openWindow(id: OSMatesApp.libraryWindow)
                 select(name)
             },
-            answer: { question in
-                if questions.open(question.link) {
-                    openWindow(id: AgentQuestionWindow.id)
-                }
-            },
+            answer: { questions.show($0.id) },
             finished: { _ in dismissWindow(id: WelcomeWindowModel.windowID) })
     }
 

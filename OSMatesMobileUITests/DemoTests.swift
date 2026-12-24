@@ -62,7 +62,7 @@ final class DemoTests: XCTestCase {
             "creating", "creationStopped", "newMachine", "cloneMachine", "machineBusy", "machineFailed", "snapshots",
             "takeSnapshot", "snapshot", "activity", "machineSettings", "machineSettingsOff", "growDisk",
             "questions", "questionsEmpty", "questionsOffer", "questionsEarlier", "questionsUnreachable",
-            "questionUseMachine", "questionCopyFile", "questionForwardPort", "questionLaterKind", "questionNotSent",
+            "questionUseMachine", "questionFolder", "questionForwardPort", "questionLaterKind", "questionNotSent",
             "questionSent", "questionAllowedElsewhere", "questionNotFound", "screenQuestion", "notificationsOn",
             "notificationsDenied", "notificationsNotInBuild", "notificationsNotTurnedOn", "notificationsMacNotTold",
             "recordings", "recordingsEmpty", "recordingsOff", "recording", "recordingPictures", "recordingLost",

@@ -75,10 +75,10 @@ public final class FakeQuestions: Sendable {
     // By the Mac without an answer, or by another device.
     public func close(
         _ id: String, as reason: Schemas.Closing.ReasonPayload.Known, by device: String? = nil,
-        decision: Schemas.Decision? = nil, replacedBy: String? = nil
+        decision: Schemas.Decision? = nil
     ) {
         let closing = Schemas.Closing(
-            reason: .init(reason), at: now(), by: device, decision: decision, replacedBy: replacedBy)
+            reason: .init(reason), at: now(), by: device, decision: decision)
         let isClosed = state.withLock { state in
             guard let index = state.asked.firstIndex(where: { $0.question.id == id && $0.closing == nil }) else {
                 return false
@@ -159,6 +159,9 @@ public final class FakeQuestions: Sendable {
     func answer(_ answer: Schemas.BrowserAnswer, to id: String, by caller: Caller, isConfirmed: Bool) throws
         -> Schemas.QuestionEntry
     {
+        guard isConfirmed || !answer.decision.isAllowed else {
+            throw ProblemError(409, .notOffered, "This Allow needs a confirmation.")
+        }
         try take(
             answer.decision, to: id, from: caller.id, answerID: nil, isConfirmed: isConfirmed,
             digest: { _, asked in answer.digest == (try Self.digest(of: asked.question)) })
@@ -232,14 +235,14 @@ public final class FakeQuestions: Sendable {
             guard asked.question.offers(decision) else {
                 throw ProblemError(409, .notOffered, "The question doesn’t offer this answer.")
             }
-            guard !decision.isAllowed || isConfirmed || asked.question.quickAllow.map(decision.means) == true else {
+            guard !decision.isAllowed || isConfirmed || asked.question.quickAllow == decision.duration else {
                 throw ProblemError(409, .notOffered, "This Allow needs a confirmation.")
             }
             state.answers += 1
             state.asked[index].answerID = answerID
             state.asked[index].closing = .init(
                 reason: .init(decision.isAllowed ? .allowed : .denied), at: now, by: device,
-                decision: .init(isAllowed: decision.isAllowed, scopes: decision.scopes, duration: decision.duration))
+                decision: .init(isAllowed: decision.isAllowed, duration: decision.duration))
             return true
         }
         if isNew { changed(id) }

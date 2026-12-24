@@ -11,8 +11,8 @@ date: 2026-12-24
   person there or in a signed-in browser answers. A phone must be able to, also when it can't reach the Mac.
 - The [remote protocol](../remote-protocol.md#9-questions-and-answers) has the tokens. Whoever has the person's Apple
   Account can read, write and delete in their iCloud, a removed device too.
-- A question can change while it waits: an agent that needs more adds to it. An Allow must count for what the person
-  read.
+- What a question is about can change while it waits, as when the machine gets a shared folder. An Allow must count for
+  what the person read.
 - `osmates-remoted` reads what comes from the network. `osmatesd` keeps the grants, the Mac's keys and the trail.
 
 ## Decision
@@ -24,7 +24,7 @@ date: 2026-12-24
    forgotten, and an answer must name that token's SHA-256.
 3. **One judge for both ways.** `osmatesd` opens the token with the Mac's sealing key and checks the device, the key,
    the claims, the time and the offer. The helper and iCloud only carry it. An Allow beyond `quickAllow` counts with the
-   confirmation key alone.
+   confirmation key alone, and any Allow of a browser with its passkey.
 4. **The trail's line comes first**, as for each request. An answer whose line can't be written isn't taken, and the one
    in iCloud stays to be read again.
 5. **`osmatesd` owns the container `iCloud.com.osmates.OSMates`.** It has the questions, runs without the app, and has
@@ -58,7 +58,8 @@ date: 2026-12-24
 - The official build needs the iCloud capability in `osmatesd`'s profile and its entitlements, which changes
   [ADR-0260](0260-one-machine-on-several-macs.md)'s point 21, and the record types deployed to CloudKit's production
   environment. Until then devices answer over the network alone, and are told so.
-- What a question says is written on the Mac, in English, once for every client.
+- The Mac's English words are in every question. A device and the page say a kind they know in the person's language, and
+  show the Mac's words for one they don't.
 
 ## Alternatives
 

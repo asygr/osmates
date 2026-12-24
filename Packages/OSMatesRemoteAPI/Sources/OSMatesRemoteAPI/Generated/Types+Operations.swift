@@ -12250,11 +12250,11 @@ public enum Operations {
             }
         }
     }
-    /// Don't Allow, or the short Allow a question may offer
+    /// Don't Allow, or the quick Allow a question may offer
     ///
     /// A device or a Watch sends `application/jose`: the token it would also leave in iCloud, signed with its answer key
     /// (docs/remote-protocol.md). A browser sends JSON. Either one in the other's form is refused with `badToken`. An Allow beyond
-    /// the question's `quickAllow` is refused with `notOffered`. The same answer again is a success.
+    /// the question's `quickAllow`, and any Allow of a browser, is refused with `notOffered`. The same answer again is a success.
     ///
     ///
     /// - Remark: HTTP `POST /v1/questions/{questionId}/answer`.

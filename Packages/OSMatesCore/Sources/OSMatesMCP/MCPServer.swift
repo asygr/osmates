@@ -103,88 +103,30 @@ public struct MCPCallContext: Sendable {
 
     public typealias Progress = @Sendable (_ progress: Double, _ total: Double?, _ message: String?) async -> Void
 
-    // How a client takes a link it asks the person to open: none is ever sent to a client that did not declare URL
-    // elicitation.
-    public enum Elicitation: Sendable {
-        case unsupported
-        // 2026-07-28: an InputRequiredResult whose input request is a URL elicitation.
-        case inputRequest
-        // 2025-11-25: the -32042 error, then notifications/elicitation/complete.
-        case urlError
-    }
-
     // Nil when the client did not ask for progress.
     public var progress: Progress?
     public var tasks: Tasks
-    public var elicitation: Elicitation
-    // A 2026-07-28 retry's state, as the server gave it, and the client's answers to its input requests.
-    public var requestState: String?
-    public var inputResponses: [String: JSONValue]
+    // Where a wait for the person is told, if not with the progress.
+    public var waiting: Progress?
+    // What the client calls itself, a hint of how long it lets a call run.
+    public var clientName: String?
 
     public init(
-        progress: Progress? = nil, tasks: Tasks = .unsupported, elicitation: Elicitation = .unsupported,
-        requestState: String? = nil, inputResponses: [String: JSONValue] = [:]
+        progress: Progress? = nil, tasks: Tasks = .unsupported, waiting: Progress? = nil, clientName: String? = nil
     ) {
         self.progress = progress
         self.tasks = tasks
-        self.elicitation = elicitation
-        self.requestState = requestState
-        self.inputResponses = inputResponses
+        self.waiting = waiting
+        self.clientName = clientName
     }
 }
 
 public enum MCPToolOutcome: Sendable {
     case result(MCPToolResult)
     case task(MCPTask)
-    // The call waits for the person: a link for them to open, or only the state to retry with.
-    case inputRequired(MCPInputRequired)
-    case urlElicitationRequired(MCPURLElicitation)
     // osmatesd is the next build: the call goes, unanswered, to that build's server at the same path (ADR-0093 point
     // 15).
     case handOver
-}
-
-public struct MCPInputRequired: Sendable {
-    public static let key = "approval"
-
-    // Nil asks the client to retry at once, with `requestState` alone.
-    public var url: URL?
-    public var message: String
-    public var requestState: String
-
-    public init(url: URL?, message: String, requestState: String) {
-        self.url = url
-        self.message = message
-        self.requestState = requestState
-    }
-
-    var json: JSONValue {
-        var result: [String: JSONValue] = ["resultType": "input_required", "requestState": .string(requestState)]
-        if let url {
-            result["inputRequests"] = [
-                Self.key: [
-                    "method": "elicitation/create",
-                    "params": ["mode": "url", "url": .string(url.absoluteString), "message": .string(message)],
-                ]
-            ]
-        }
-        return .object(result)
-    }
-}
-
-public struct MCPURLElicitation: Sendable {
-    public var id: String
-    public var url: URL
-    public var message: String
-    // Returns once the person answered or the question ended, for notifications/elicitation/complete.
-    public var completion: @Sendable () async -> Void
-
-    public init(id: String, url: URL, message: String, completion: @escaping @Sendable () async -> Void) {
-        self.id = id
-        self.url = url
-        self.message = message
-        self.completion = completion
-    }
 }
 
 // A long tool call that goes on after its request has been answered.
@@ -393,8 +335,7 @@ public actor MCPServer {
     // declared.
     private var legacyVersion: String?
     private var legacyCapabilities: JSONValue?
-    // Watches for questions a 2025-11-25 client was sent to, which end with the connection.
-    private var completions: [Task<Void, Never>] = []
+    private var legacyClientName: String?
     private var running: [JSONValue: Task<Void, Never>] = [:]
     // Requests cancelled whose tasks have not ended: their ids stay taken until then, so an id has one task at most.
     private var cancelled: Set<JSONValue> = []
@@ -660,9 +601,6 @@ public actor MCPServer {
     // A client that closes its end after its last request still gets each response that comes within the limit.
     public func finish() async {
         subscriptionStream?.cancel()
-        for completion in completions {
-            completion.cancel()
-        }
         for (id, task) in running where listening.contains(id) {
             task.cancel()
         }
@@ -698,9 +636,6 @@ public actor MCPServer {
     // may be what called this.
     public func stop() {
         subscriptionStream?.cancel()
-        for completion in completions {
-            completion.cancel()
-        }
         for (id, task) in running {
             task.cancel()
             cancelled.insert(id)
@@ -758,6 +693,7 @@ public actor MCPServer {
         var version: String
         var isModern: Bool
         var capabilities: JSONValue?
+        var clientName: String?
     }
 
     private func classify(_ method: String, params: JSONValue?) throws -> Request {
@@ -781,14 +717,17 @@ public actor MCPServer {
                     ]
                 )
             }
-            if let client = meta?[Self.clientInfoKey]?["name"]?.stringValue {
+            let client = meta?[Self.clientInfoKey]?["name"]?.stringValue
+            if let client {
                 reportClient(client)
             }
             return Request(
-                version: requested, isModern: Self.modernVersions.contains(requested), capabilities: capabilities)
+                version: requested, isModern: Self.modernVersions.contains(requested), capabilities: capabilities,
+                clientName: client)
         }
         if let legacyVersion {
-            return Request(version: legacyVersion, isModern: false, capabilities: legacyCapabilities)
+            return Request(
+                version: legacyVersion, isModern: false, capabilities: legacyCapabilities, clientName: legacyClientName)
         }
         if method == "server/discover" {
             return Request(version: Self.modernVersions[0], isModern: true, capabilities: nil)
@@ -930,9 +869,7 @@ public actor MCPServer {
             progress = { value, total, message in await created.report(value, total: total, message: message) }
         }
         let context = MCPCallContext(
-            progress: progress, tasks: tasks, elicitation: Self.elicitation(of: request),
-            requestState: request.isModern ? params?["requestState"]?.stringValue : nil,
-            inputResponses: request.isModern ? params?["inputResponses"]?.objectValue ?? [:] : [:])
+            progress: progress, tasks: tasks, clientName: request.clientName)
         let outcome = await toolbox.call(name, arguments: params?["arguments"]?.objectValue ?? [:], context: context)
         // No progress may follow the response.
         reporter?.close()
@@ -952,38 +889,7 @@ public actor MCPServer {
             return task.json(isModern: true).merging(["resultType": "task"])
         case .task(let task):
             return ["task": task.json(isModern: false)]
-        case .inputRequired(let input):
-            return input.json.merging(["_meta": [Self.serverInfoKey: serverInfo]])
-        case .urlElicitationRequired(let elicitation):
-            let send = send
-            completions.append(
-                Task {
-                    await elicitation.completion()
-                    guard !Task.isCancelled else { return }
-                    await send(
-                        [
-                            "jsonrpc": "2.0", "method": "notifications/elicitation/complete",
-                            "params": ["elicitationId": .string(elicitation.id)],
-                        ], .session)
-                })
-            throw JSONRPCError(
-                code: JSONRPCError.urlElicitationRequired, message: "This request waits for the person on the Mac.",
-                data: [
-                    "elicitations": [
-                        [
-                            "mode": "url", "elicitationId": .string(elicitation.id),
-                            "url": .string(elicitation.url.absoluteString), "message": .string(elicitation.message),
-                        ]
-                    ]
-                ])
         }
-    }
-
-    // URL elicitation only for a client that declared it: in a request's _meta (2026-07-28) or at initialize.
-    private static func elicitation(of request: Request) -> MCPCallContext.Elicitation {
-        guard request.capabilities?["elicitation"]?["url"] != nil else { return .unsupported }
-        if request.isModern { return .inputRequest }
-        return request.version == legacyTasksVersion ? .urlError : .unsupported
     }
 
     private static let modernTaskMethods: Set = ["tasks/get", "tasks/update", "tasks/cancel"]
@@ -1091,8 +997,9 @@ public actor MCPServer {
         legacyVersion = version
         legacyCapabilities = params?["capabilities"]
         let client = params?["clientInfo"]?["name"]?.stringValue ?? "unknown"
-        if let name = params?["clientInfo"]?["name"]?.stringValue {
-            reportClient(name)
+        legacyClientName = params?["clientInfo"]?["name"]?.stringValue
+        if let legacyClientName {
+            reportClient(legacyClientName)
         }
         let requested = params?["protocolVersion"]?.stringValue ?? ""
         Self.logger.info(

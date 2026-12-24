@@ -90,14 +90,12 @@ import Testing
 
     static func question(_ id: String = "q1") -> Schemas.Question {
         .init(
-            id: id, kind: .init(.useMachine), title: "Title", summary: [.init(text: "Use “Debian”")],
+            id: id, kind: .init(.machine), title: "Title", summary: "Use “Debian”",
             agent: .init(name: "Codex", identity: .init(.signed)),
-            durations: [.init(duration: .init(.session), title: "For This Session")], risk: .init(.ordinary),
-            quickAllow: .init(isAllowed: true, scopes: [.init(.observe)], duration: .init(.session)),
+            durations: [.init(.session)], risk: .init(.ordinary),
+            quickAllow: .init(.session),
             askedAt: start, expiresAt: start + 600,
-            useMachine: .init(
-                needed: [.init(scope: .init(.observe), title: "See the screen")],
-                offered: [.init(scope: .init(.input), title: "Click and type")]))
+            machine: .init(shares: []))
     }
 
     func envelope(_ id: String = "q1", by key: P256.Signing.PrivateKey? = nil, for device: Device? = nil) throws
@@ -159,41 +157,28 @@ import Testing
 
     @Test func anAnswerArrivesAsItWasGiven() throws {
         let token = try SealedToken.open(
-            answer(.init(isAllowed: true, scopes: [.init(.observe)], duration: .init(.session))), with: macSealing)
+            answer(.init(isAllowed: true, duration: .init(.session))), with: macSealing)
         let claims = try TokenJSON.decode(
             Schemas.AnswerClaims.self,
             from: SignedToken.verify(token, type: TokenType.answer, by: phone.answer.publicKey))
         #expect(claims.iss == phone.id && claims.jti == "a1" && claims.question == "q1" && claims.digest == "d")
-        #expect(claims.decision.isAllowed && claims.decision.scopes == [.init(.observe)])
+        #expect(claims.decision.isAllowed && claims.decision.duration == .init(.session))
     }
 
     @Test func theLengthOfAnAnswerDoesNotTellAllowFromDontAllow() throws {
         let one = try answer(.init(isAllowed: false))
-        let other = try answer(
-            .init(isAllowed: true, scopes: [.init(.observe), .init(.input)], duration: .init(.always)))
+        let other = try answer(.init(isAllowed: true, duration: .init(.always)))
         #expect(one.count == other.count)
     }
 
     @Test(arguments: [
         (Schemas.GivenDecision(isAllowed: false), true),
         (.init(isAllowed: true), false),
-        (.init(isAllowed: true, scopes: [.init(.observe)], duration: .init(.session)), true),
-        (.init(isAllowed: true, scopes: [.init(.observe), .init(.input)], duration: .init(.session)), true),
-        (.init(isAllowed: true, scopes: [.init(.execAdmin)], duration: .init(.session)), false),
-        (.init(isAllowed: true, scopes: [.init(.observe)], duration: .init(.always)), false),
-        (.init(isAllowed: true, scopes: [.init(.observe)]), false),
+        (.init(isAllowed: true, duration: .init(.session)), true),
+        (.init(isAllowed: true, duration: .init(.always)), false),
+        (.init(isAllowed: false, duration: .init(.session)), false),
     ])
     func aQuestionTakesOnlyWhatItOffers(_ decision: Schemas.GivenDecision, _ isOffered: Bool) {
         #expect(Self.question().offers(decision) == isOffered)
-    }
-
-    @Test func oneCopyIsOfferedBesideTheFolder() {
-        var question = Self.question()
-        question.kind = .init(.copyFile)
-        question.useMachine = nil
-        #expect(question.offers(.init(isAllowed: true)))
-        let forSession = Components.Schemas.GivenDecision(isAllowed: true, duration: .init(.session))
-        #expect(question.offers(forSession))
-        #expect(question.offers(.init(isAllowed: true, scopes: [.init(.observe)])) == false)
     }
 }

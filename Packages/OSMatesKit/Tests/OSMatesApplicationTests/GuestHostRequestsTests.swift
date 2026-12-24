@@ -40,8 +40,7 @@ import Testing
     }
 
     func allow() async throws {
-        _ = try await world.person.grant(
-            GrantRequest(client: GuestClient.name, target: .machine("dev"), scopes: [.snapshots], duration: .always))
+        try await world.allowUse(to: GuestClient.name, for: .always)
     }
 
     func ask(_ action: GuestHostAction, worker: Int32 = 7, on machine: MachineConfiguration) async throws
@@ -145,9 +144,7 @@ import Testing
         try await world.store.update(machine)
         #expect(try await ask(.list, on: machine) == .refused(GuestHostWords.notALibraryMachine))
         await #expect(throws: ServiceError.self) {
-            try await world.person.grant(
-                GrantRequest(client: GuestClient.name, target: .machine("dev"), scopes: [.snapshots], duration: .always)
-            )
+            try await allow()
         }
         #expect(audit.calls.isEmpty)
     }

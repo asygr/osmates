@@ -41,9 +41,11 @@ do {
 let daemon = XPCVirtualMachineService(connection: .remoteHelper(build: build.signature))
 let activity = NetworkClientActivity()
 let opener = XPCRemoteSessionOpener(build: build.signature, helper: daemon, cloud: daemon)
+// The computer name macOS already announces on the network, which the other Mac shows.
+let macName = DeviceName.own(
+    SCDynamicStoreCopyComputerName(nil, nil) as String? ?? Host.current().localizedName ?? "Mac")
 let makeServer = MCPEndpoint.sessionServer(
-    version: Bundle.main.releaseVersion, recognizer: VisionTextRecognizer(),
-    questionLinks: ApprovalLinkForm(associatedDomains: AppSignature.associatedDomains(ofApp: launchPath)))
+    version: Bundle.main.releaseVersion, recognizer: VisionTextRecognizer(), macName: macName)
 let endpoint = MCPEndpoint(
     rules: .local, opener: opener, activity: { activity.clientActed() }, makeServer: makeServer)
 // osmatesd keeps each paired Mac's session's lines as they change, so a helper that goes at once still hands it on.
@@ -51,9 +53,6 @@ let deviceSessions = DeviceMCPSessions(
     opener: opener, activity: { activity.clientActed() }, checkpoint: { try? await daemon.handOff([$0]) },
     makeServer: makeServer)
 
-// The computer name macOS already announces on the network, which the other Mac shows.
-let macName = DeviceName.own(
-    SCDynamicStoreCopyComputerName(nil, nil) as String? ?? Host.current().localizedName ?? "Mac")
 // One osmatesd pairs with itself when a Debug build is told so: its dials use a second identity and name
 // (`defaults write com.osmates.OSMates.Remote OSMATES_REMOTE_TEST_OUTGOING_IDENTITY <label>`), compiled out of Release.
 #if DEBUG

@@ -656,9 +656,9 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   in the worker, which hands it to ImageIO's PNG reader alone (`kCGImageSourceAllowableTypes`).
 - Process: `osmates mcp`, the agent's own process; its requests reach `osmatesd` as binary plists over XPC
   ([ADR-0007](adr/0007-ipc-contracts-and-wire-format.md)), where an `AgentGate` holds each to the person's grants,
-  the profile and the lease ([ADR-0077](adr/0077-agent-permissions-approvals-and-leases.md)). The profile,
-  `read-only`, `operator` or `full`, lists 13, 37 or 42 tools, and `osmatesd` holds the session to it, bounded by
-  the profile the person set for the client, whatever reaches it (`ToolOperations.swift`). `osmates agent` runs the same
+  the profile and the lease ([ADR-0077](adr/0077-agent-permissions-approvals-and-leases.md),
+  [ADR-0282](adr/0282-one-yes-for-each-machine.md)). The profile, `read-only`, `operator` or `full`, lists 13, 37 or 42
+  tools, and `osmatesd` holds the session to it, whatever reaches it (`ToolOperations.swift`). `osmates agent` runs the same
   toolbox in its own process; its session is the client process `ClientLocator` finds above it, past macOS and the
   login shells `/etc/shells` lists, held by the same `AgentGate`, and an unidentified caller opens none. A session
   that ended acts on nothing
@@ -673,22 +673,25 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   `~/Library/Caches/com.osmates.OSMates/agent`, a folder of 0700 refused as a link or another user's, each a new 0600
   file opened through no link under a name the command picks; `--image` is base64. `call` passes a tool's paths of
   the Mac as MCP does (`vm_push`, `vm_pull`, `vm_run`, `vm_workspace_push`, `vm_workspace_diff`, `vm_create`,
-  `vm_import`), and `osmatesd` asks the person for each copy outside an allowed folder and for each file to create or
-  import from, as for MCP, so a client rule allowing `osmates agent *` allows asking for them
-  ([ADR-0143](adr/0143-agent-commands-share-mcp-sessions.md)). Before asking anything, `osmatesd` refuses an agent's
+  `vm_import`), and `osmatesd` asks the person for each folder of the Mac a copy, a new machine or an import reads or
+  writes, unless they allowed it, as for MCP, so a client rule allowing `osmates agent *` allows asking for them
+  ([ADR-0143](adr/0143-agent-commands-share-mcp-sessions.md)). An item right in the home folder, a folder above it,
+  `~/Library` or `/Volumes` is asked about alone. Those folders, hidden ones in the home folder and all in `~/Library`
+  but its iCloud Drive and `CloudStorage` folders are allowed only for one call
+  ([ADR-0282](adr/0282-one-yes-for-each-machine.md)). Before asking anything, `osmatesd` refuses an agent's
   path on the Mac whose resolved name starts with `-`, and an agent's pull of a guest item so named.
-- Names: an agent's session names the machines it creates and clones, and `vm_rename` renames one it holds
-  `lifecycle` on. A name is one visible line of at most 64 scalars, checked by `MachineName` in osmatesd, and the trail
-  records who set it. A host name, which ssh and the person's scripts reach machines by, is the person's alone; a
-  command that grants an agent access ahead names the machine by its identifier, never by a name the agent chose
+- Names: an agent's session names the machines it creates and clones, and `vm_rename` renames one it may
+  use. A name is one visible line of at most 64 scalars, checked by `MachineName` in osmatesd, and the trail
+  records who set it. A host name, which ssh and the person's scripts reach machines by, is the person's alone
   ([ADR-0235](adr/0235-machine-names-and-host-names.md)).
 - Network requests: an agent asks for one destination, never a preset or a range of addresses, with a reason, at most
-  500 characters of the model's words, which the Agent Question window shows escaped under "The Agent Says". Only the
+  500 characters of the model's words, which the question shows escaped as the agent's reason. Only the
   person's Allow adds the rule, for that request; an agent can't open a blocked machine, isolate one or read other
   clients' grants in `vm_info` ([ADR-0242](adr/0242-agents-ask-for-refused-destinations.md),
   [ADR-0243](adr/0243-machine-reach-and-isolation.md)).
-- Left: a line is read whole before it is parsed, without a bound, at the cost of the client's own session. A
-  client's rules for its shell match `osmates agent`'s words, not the tool it reaches, so they bound nothing; agents
+- Left: a line is read whole before it is parsed, without a bound, at the cost of the client's own session. A program
+  with the person's own shell can run `osmates agents allow` as it can run any `osmates` command, and is the person;
+  the answers to an agent's calls don't name that command. A client's rules for its shell match `osmates agent`'s words, not the tool it reaches, so they bound nothing; agents
   sharing one client process share its session; a shell outside macOS that `/etc/shells` does not list becomes the
   client, with a session for each command
   ([ADR-0143](adr/0143-agent-commands-share-mcp-sessions.md)). An agent can give a machine a misleading name, such as
@@ -834,9 +837,13 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   never the folder or the content.
 - The remote API's questions: `osmatesd` signs each one for one device, opens the sealed answer itself and takes it only
   from a paired device's own key, for the token it gave that device, within 10 minutes, for something the question
-  offered. The first answer closes it, and the same one again changes nothing. An Allow that reaches past the session or
-  the machine needs the key that Face ID guards, so code in the helper can't give one. What the agent wrote is marked as
-  its words and is in no title. 64 questions wait at most.
+  offered. The first answer closes it, and the same one again changes nothing. A tap without Face ID allows one thing,
+  the use of a machine that shares no folder of the Mac, for the session: it holds nothing of the Mac's, and a snapshot
+  undoes it ([ADR-0282](adr/0282-one-yes-for-each-machine.md)). A notification's Allow needs the unlocked iPhone or
+  iPad, and the Watch's answer key an unlocked Watch. `osmatesd` takes any other Allow only with the key that Face ID
+  guards, so code in the helper can't give one. A browser confirms every Allow with its passkey, whose signature
+  `osmatesd` checks; code in the helper could have the person sign for another request than the one the page shows. What
+  the agent wrote is marked as its words and is in no title. 64 questions wait at most.
 - The questions' copies in iCloud: only in a release, which is signed for the container. A copy is sealed for each
   device that asked for it with the Mac's Apple Account, and names, sizes and times are all iCloud sees. Whoever has the
   account can delete a record, take its name first or fill the zone, which costs notifications or an answer from there:
@@ -1110,15 +1117,15 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   `remoteHandoff`; anything else is refused and recorded by `remote`. The helper's own Mach service,
   `com.osmates.OSMates.Remote`, is advertised in the person's session; it takes only `osmatesd`'s signature, and a
   lookup by another process only starts the helper, which exits 0 when nothing is on ([ADR-0150](adr/0150-local-mcp-over-authenticated-http.md)).
-- Entry points: `OSMatesContracts/AppLink.swift`, `OSMatesContracts/AccountLink.swift`, `OSMatesDomain/Approval.swift`
-  (`ApprovalID.init?(url:)`), `OSMatesDomain/CloudClients.swift` (`CloudConsentID.init?(url:)`),
+- Entry points: `OSMatesContracts/AppLink.swift`, `OSMatesContracts/AccountLink.swift`,
+  `OSMatesDomain/CloudClients.swift` (`CloudConsentID.init?(url:)`),
   `OSMatesPresentation/UpdateModel.swift` (`UpdateModel.isLink`), `OSMatesPlatform/LoopbackListeners.swift`,
   `OSMatesDomain/CrashSummary.swift`, `OSMatesReports/FileReportOutbox.swift`; `LibraryView.open(_:)` and
   `ChosenFiles.opened(_:as:)` in the app for files.
 - Process: the app for links and files; the worker for forwards.
 - A crash costs the app's windows, or one forward.
 - Code execution runs as the person, in the app or the worker.
-- Controls: the app takes only the links a machine window makes, a question's link, a cloud client's approval link,
+- Controls: the app takes only the links a machine window makes, a cloud client's approval link,
   which only brings up the Cloud Client window for an id that waits and answers nothing
   ([ADR-0194](adr/0194-cloud-clients-through-tailscale-funnel.md)), and `osmates://update`, which only opens the
   library with the update's sheet, where the person chooses ([ADR-0111](adr/0111-running-machines-in-menu-bar.md)),
@@ -1402,7 +1409,7 @@ output, events, the trail or a log; a line of output that holds it is left out
 | The messages of a screen's socket: displays, codec records, frames, pointer images, sound, clipboard text, a view's request, input and marks ([ADR-0265](adr/0265-the-screens-messages-are-a-format-of-our-own.md)) | `HostMessage.swift`, `ViewerMessage.swift` and `MessageBytes.swift` of `OSMatesScreenWire`, in `Packages/OSMatesRemoteAPI`; `Browser/app/screen-wire.js` there for a page | a signed-in browser; a paired device, in Debug builds; for a viewer, its Mac, with a guest's pictures, text and sound in the messages | the worker | that view | `screen-messages` |
 | A machine's SSH server and what its programs print, on the phone: SSH's packets, key exchange and channel messages, then the escape sequences ([ADR-0276](adr/0276-terminal-and-files-of-a-machine-on-the-phone.md)) | `OSMatesMobileTerminal/SSHShells.swift` over swift-nio-ssh, `OSMatesMobile/Terminal/ShellView.swift` over SwiftTerm | the guest | the iPhone and iPad app, in its sandbox | the app | none: both are libraries in Swift, and no code of OSMates reads the bytes. The guest can neither read nor set the clipboard, and a link opens only after a question |
 | Another Mac's answers over its remote API: HTTP heads and bodies, the JSON of the document, server-sent events, MCP at `/mcp`, and the lines and frames between `osmates-remoted` and the app ([ADR-0279](adr/0279-a-mac-is-a-client-of-another.md)) | Foundation's URLSession and JSONDecoder, the generated code of `OSMatesRemoteAPI`, swift-openapi-runtime's event reader; `RelayMessages.swift`, `ScreenRelay.swift` and `AgentRelay.swift` of `OSMatesMacClient` | a paired Mac whose key is pinned, in Debug builds | `osmates-remoted`, the app, `osmates` | that connection | none: the bytes go through Foundation's readers into fixed types, bodies are read up to a limit, and between the two programs of OSMates `MacRelayTests` has the frames that are refused |
-| `osmates://` links: a question's, a cloud client's approval, a device's that asks to pair, the update's, the account's and a machine window's | `OSMatesDomain/Approval.swift`, `OSMatesDomain/CloudClients.swift`, `OSMatesPresentation/UpdateModel.swift`, `OSMatesPresentation/PairedDevicesModel.swift`, `OSMatesContracts/AccountLink.swift`, `OSMatesContracts/AppLink.swift`, through `LibraryView.open(_:)` | any local app | `OSMates.app` | its windows | `app-links` |
+| `osmates://` links: a cloud client's approval, a device's that asks to pair, the update's, the account's and a machine window's | `OSMatesDomain/CloudClients.swift`, `OSMatesPresentation/UpdateModel.swift`, `OSMatesPresentation/PairedDevicesModel.swift`, `OSMatesContracts/AccountLink.swift`, `OSMatesContracts/AppLink.swift`, through `LibraryView.open(_:)` | any local app | `OSMates.app` | its windows | `app-links` |
 | The host's frames to the agent | `osmates-agent/src/protocol.rs` (`read_message`, `read_message_within`) | the host, or whatever holds the channel | the agent | its requests in flight | `agent_frame` |
 | A program's DNS query on 127.79.83.53:53, over UDP or TCP: one question of the Internet class without compression, at most an OPT whose options fit it, within 4,096 bytes; the worker's frames on the DNS connection, each answer checked against the query it answers, its names pointing only back, within the size the query's transport takes, and the Mac's search domains as host names ([ADR-0015](adr/0015-linux-machines-from-cloud-images.md), amended) | `osmates-agent/src/dns_wire.rs`, `dns.rs` | any program in the guest; the host, or whatever holds the channel | the agent | the guest's names until the agent starts again | `agent_dns` |
 | The worker's input events on the input connection: whole 8-byte events, each a key, a button, a wheel or an axis the agent's keyboard and tablet have, within their ranges, or `SYN_REPORT`; the connection's end lets go of what it pressed | `osmates-agent/src/input_wire.rs`, `input.rs` | the host, or whatever holds the channel | the agent | the machine's keyboard and pointer until the agent starts again | `agent_input` |

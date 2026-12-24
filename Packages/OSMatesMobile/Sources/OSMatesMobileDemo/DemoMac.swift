@@ -137,7 +137,7 @@ public struct NoPaths: NetworkPaths {
 extension DemoMac {
     // A question as one of the demo's agents asks it.
     public enum Example: Sendable {
-        case useMachine, useAgain, createMachines, copyFile, readFile, deleteMachine, forwardPort, reachAddress
+        case machine, sharingMachine, newMachines, folder, file, forward, destination, usb, deleteMachine
         // Of a kind only a later app knows.
         case laterKind
 
@@ -145,14 +145,15 @@ extension DemoMac {
 
         fileprivate var question: Components.Schemas.Question {
             switch self {
-            case .useMachine: FakeContents.useMachine
-            case .useAgain: FakeContents.useAgain
-            case .createMachines: FakeContents.createMachines
-            case .copyFile: FakeContents.copyFile
-            case .readFile: FakeContents.readFile
+            case .machine: FakeContents.machine
+            case .sharingMachine: FakeContents.sharingMachine
+            case .newMachines: FakeContents.newMachines
+            case .folder: FakeContents.folder
+            case .file: FakeContents.file
+            case .forward: FakeContents.forward
+            case .destination: FakeContents.destination
+            case .usb: FakeContents.usb
             case .deleteMachine: FakeContents.deleteMachine
-            case .forwardPort: FakeContents.forwardPort
-            case .reachAddress: FakeContents.reachAddress
             case .laterKind: FakeContents.laterKind
             }
         }
@@ -169,7 +170,7 @@ extension DemoMac {
     // As when it was answered on the Mac or another device. `duration` is what an Allow is for.
     public func end(
         _ id: String, as reason: QuestionClosing.Reason, by closer: QuestionClosing.Closer,
-        lasting duration: Components.Schemas.GrantDuration.Known? = nil
+        lasting duration: AllowDuration? = nil
     ) {
         let how: Components.Schemas.Closing.ReasonPayload.Known =
             switch reason {
@@ -185,7 +186,7 @@ extension DemoMac {
             case .otherDevice: "another-device"
             case .mac: nil
             }
-        let decision = duration.map { Components.Schemas.Decision(isAllowed: true, duration: .init($0)) }
+        let decision = duration.map { Components.Schemas.Decision(isAllowed: true, duration: .init(text: $0.rawValue)) }
         mac.api.questions.close(id, as: how, by: device, decision: decision)
     }
 

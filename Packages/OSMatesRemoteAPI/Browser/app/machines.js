@@ -3,6 +3,7 @@ import { all, get } from "./api.js";
 import { button, el, problemText, say, sentence, show } from "./dom.js";
 import { follow, latest } from "./events.js";
 import { notifications } from "./notifications.js";
+import { isWaiting, wordsOf } from "./questions.js";
 
 const states = {
   starting: "Starting", waitingToStart: "Waiting to Start", running: "Running", paused: "Paused", stopping: "Stopping",
@@ -10,7 +11,6 @@ const states = {
 };
 export const stateOf = (machine) => machine.stateTitle ?? states[machine.state] ?? machine.state;
 export const offers = (machine, kind) => machine.actions.some((one) => one.kind === kind && one.isAvailable);
-export const isWaiting = (entry) => !entry.closing && Date.parse(entry.question.expiresAt) > Date.now();
 
 // A menu of what the machine can do now.
 export function actionMenu(machine, kinds, run) {
@@ -78,7 +78,7 @@ export async function machines() {
       if (JSON.stringify(waiting) === asked) return;
       asked = JSON.stringify(waiting);
       asks.replaceChildren(...(waiting.length ? [el("h2", { text: "Questions" }), el("ul", {}, ...waiting.map(({ question }) =>
-        el("li", {}, el("div", {}, el("strong", { text: question.title }), el("div", { class: "detail", text: question.agent.name })),
+        el("li", {}, el("strong", { text: wordsOf(question)[0] }),
           el("a", { class: "button primary", href: `/approve/${encodeURIComponent(question.id)}`, text: "Answer" }))))] : []));
     } catch (error) {
       problem.replaceChildren(problemText(error));

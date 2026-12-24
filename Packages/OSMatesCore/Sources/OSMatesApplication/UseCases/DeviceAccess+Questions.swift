@@ -95,7 +95,7 @@ extension DeviceAccess {
             }
             do {
                 try await agents.answer(
-                    answer.approval.id, with: answer.approval.answer(answer.decision), by: answer.device,
+                    answer.approval.id, with: ApprovalAnswer(answer.decision), by: answer.device,
                     digest: answer.digest)
             } catch {
                 await audit.end(ticket, AuditOutcome(.refused, error: "changed"), detail: [:])
@@ -123,11 +123,10 @@ extension DeviceAccess {
     }
 
     private func record(_ answer: QuestionLedger.Answer, by way: RemoteAnswerWay) async throws -> AuditTicket? {
-        var detail = AuditDetail.answer(answer.approval.id, answer.approval.answer(answer.decision))
+        var detail = AuditDetail.answer(answer.approval.id, ApprovalAnswer(answer.decision))
         detail["way"] = AuditValue(way == .cloud ? "icloud" : answer.device.id.isPasskey ? "web" : "api")
         detail["confirmed"] = AuditValue(answer.isConfirmed)
-        var machine: AuditMachine?
-        if case .machine(let id) = answer.approval.subject.target { machine = AuditMachine(id: id) }
+        let machine = answer.approval.subject.machine.map { AuditMachine(id: $0) }
         do {
             return try await audit.begin(
                 AuditCall(op: "answerApproval", machine: machine, detail: detail, mustBeWritten: true),

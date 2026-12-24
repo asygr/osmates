@@ -1,31 +1,5 @@
 import AppKit
-import OSMatesInterface
-import OSMatesPresentation
-import SwiftUI
 
-// The grant editor as a machine's Settings presents it, with the machine fixed; Permissions presents its own
-// (ADR-0107 point 4).
-struct GrantEditorSheet: View {
-    let model: PermissionsModel
-    let fixedTarget: Bool
-    let editor: GrantEditor
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        GrantEditorView(
-            model: model, editor: editor, fixedTarget: fixedTarget, chooseFolder: FolderPanel.choose,
-            chooseProgram: ProgramPanel.choose, done: { dismiss() }
-        )
-    }
-}
-
-// A sheet's item: the editor as it opened.
-struct EditorItem: Identifiable {
-    let id = UUID()
-    let editor: GrantEditor
-}
-
-// Add Folder…'s panel, a window of its own over the sheet.
 @MainActor
 enum FolderPanel {
     static func choose() -> URL? {
@@ -37,8 +11,7 @@ enum FolderPanel {
     }
 }
 
-// Choose Program…'s panel: an app's own executable for an app, any other file as it is; osmatesd reads the signature
-// of what the path names now (ADR-0077 point 2).
+// An app's own executable for an app, any other file as it is.
 @MainActor
 enum ProgramPanel {
     static func choose() -> String? {

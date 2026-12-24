@@ -90,8 +90,7 @@ date: 2026-12-05
    Point 4 leaves one library machine for steps 2 and 3. A reference two running spec-file runs share is refused with
    `ambiguousMachine`, which lists each with its identifier. The app, the worker, Shortcuts, links and paired Macs send
    identifiers. Commands OSMates prints after a creation, a clone or an import, screenshots' and workspace diffs'
-   default files and SSH key comments take the host name. A command that grants an agent access ahead takes the
-   identifier, since an agent may choose a machine's name. Recovery actions and the other commands OSMates prints name
+   default files and SSH key comments take the host name. Recovery actions and the other commands OSMates prints name
    the machine as the words around them do, quoted as a shell reads it when it has a space. Words for people take the
    name.
 8. **Renaming.** `MachineSettingChange.rename(name:hostName:)` changes either or both, in the machine's turn for

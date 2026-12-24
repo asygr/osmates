@@ -321,3 +321,5 @@ Platform facts:
   and the launch gate let the restart go, before the stop. Its stop is forced once it outlasts `stopTimeout` with no
   wait for Windows reported, also when the worker does not take it, and the bound counts again from the end of each
   wait. A machine that failed on its way down boots again for it. The person's and a guest's restarts keep no bound.
+- Amended by [ADR-0282](0282-one-yes-for-each-machine.md) on 2026-12-24: a machine grant allows a
+  machine's programs what scope `snapshots` did.

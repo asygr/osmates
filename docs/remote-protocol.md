@@ -131,7 +131,7 @@ All are P-256. "Enclave" is the Secure Enclave.
 | Mac signing | `osmatesd` | Mac keychain | Signs questions and closings. Its RFC 7638 thumbprint is the Mac's ID |
 | Mac sealing | `osmatesd` | Mac keychain | Opens answers |
 | Device TLS | iPhone, iPad, Watch, Mac | Enclave, after first unlock. On a Mac, its Mac TLS key | Client certificate. Its RFC 7638 thumbprint is the device's ID |
-| Answer | the same | Enclave, after first unlock | Signs Don't Allow and the quick Allow |
+| Answer | the same | Enclave, after first unlock; on a Watch, while it is unlocked | Signs Don't Allow and the quick Allow |
 | Sealing | iPhone, iPad, Watch | Enclave, after first unlock | Opens questions from iCloud. The notification extension gets only this one |
 | Confirmation | iPhone, iPad, Mac | Enclave, only with a passcode set, `userPresence` | Signs only after Face ID, Touch ID, Optic ID or the passcode |
 
@@ -734,32 +734,36 @@ doesn't undo that: the device makes the zone again when notifications are turned
    show" are for that.
 3. The Mac takes the first valid answer. The same answer again is a success. Another gets `questionClosed` with who and
    how.
-4. The Mac's clock alone ends a question, after 10 minutes.
+4. The Mac's clock alone ends a question: after 10 minutes, or 30 seconds after the last call that waited for it ended.
 
 | Answer | Signed with | Operation |
 |---|---|---|
 | Don't Allow | answer key | `answerQuestion` |
-| Allow, exactly `quickAllow` | answer key | `answerQuestion` |
+| Allow for exactly `quickAllow` | a device's answer key | `answerQuestion` |
 | Any other Allow the question offers | confirmation key, which is the proof | `confirmAnswer` |
 
 - The proof in the token is why `confirmAnswer` asks a device for no signature of section 8. That goes for
   `application/jose` from a device and for nothing else. JSON from a device and a token from a browser get `badToken` at
   both operations, before anything reads them. A token at `confirmAnswer` whose signature isn't the confirmation key's
   gets `badToken` too.
-- A browser has no keys. It sends JSON with the entry's `digest`, and at `confirmAnswer` confirms with its passkey as in
-  section 8.
-- The Mac works out `quickAllow` and `risk`. There is none for: a duration other than the session; copying or reading a
-  file on the Mac, deleting, forwarding, reaching an address, creating machines; the scopes `exec_admin`,
-  `host_transfer`, `network`, `usb`, `lifecycle`; a shared folder; and "use again" when it gives back any of these.
+- A browser has no keys. It sends JSON with the entry's `digest`: Don't Allow to `answerQuestion`, and every Allow to
+  `confirmAnswer`, which it confirms with its passkey as in section 8.
+- The Mac works out `quickAllow` and `risk`. Only `machine` without shared folders has a `quickAllow`, and it is
+  `session`: that machine holds nothing of the Mac's, and its snapshot undoes it. No other kind has one, nor has any
+  other duration ([ADR-0282](adr/0282-one-yes-for-each-machine.md)). The Mac refuses an Allow signed with the answer key
+  for anything else.
 - A notification and the Watch offer Allow only with `quickAllow`. For any other question the Watch offers Don't Allow and
   says that an Allow is given on the iPhone or the Mac.
 - What a widget or a complication shows, anybody can see: how many questions wait, the agents' and the machines' names,
   and nothing a question says.
-- A question never changes. When an agent asks for more, it closes as `replaced` and a new one comes.
-- `copyFile` has two Allows. Without a duration it is this one copy. With one, it is every copy in the question's
-  `folder`, in the same direction, for that long. The app names the folder beside the choice.
+- A question is one of eight kinds: `newMachines`, `machine`, `folder`, `file`, `forward`, `destination`, `usb` and
+  `deleteMachine`. All but the first have a member of the same name with what the kind needs. An Allow is for the whole
+  question. It names one of the question's `durations`, the preselected one first: `once`, `session`, `24h`, `always`.
+- A question never changes. When what it is about does, as when the machine gets a shared folder, it closes as
+  `replaced` and a new one comes.
 - Paths, addresses and reasons come from a model. They stay out of `title`, notifications and record names. A
-  notification is made of `title` and the machine's name alone, never of `summary`.
+  notification is made of the kind, the agent's and the machine's name, or of `title` for a kind the app doesn't know,
+  never of `summary`.
 - A browser and a Watch get the whole question, paths and addresses included. Nobody can decide about a copy without
   them. The path and the key of the asking program are in no question.
 
@@ -767,10 +771,10 @@ doesn't undo that: the device makes the zone again when notifications are turned
 
 An app from the App Store may be older than the Mac. It must not take an Allow for something it didn't show.
 
-1. Every scope and every duration comes with the Mac's `title`, so one the app doesn't know still has words.
-2. `summary` says everything an Allow gives, and every client always shows it.
-3. A right that is new gets a new `kind`, a new scope, or a member named in `critical`. This is what `crit` does in RFC
-   7515.
+1. A client says a kind it knows in its own words and language, with every member of it. For any other it shows `title`
+   and `summary`, which say in English everything an Allow gives.
+2. A duration the app doesn't know is left out of the choice.
+3. A right that is new gets a new `kind`, or a member named in `critical`. This is what `crit` does in RFC 7515.
 4. An app that doesn't know the `kind`, or a name in `critical`, offers no Allow: the Mac's words, Don't Allow, and
    "Answer on your Mac". `Question.canBeAllowedHere` says which.
 5. The other way round, the Mac refuses an answer with a claim or a member of `decision` it doesn't know. A later app's

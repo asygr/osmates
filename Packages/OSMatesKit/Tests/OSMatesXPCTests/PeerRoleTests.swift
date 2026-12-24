@@ -468,7 +468,6 @@ import Testing
             .personControl(.end, machine: "dev"), .sshEndpoint(machine: "dev", user: nil, renewHostKey: false),
             .openGuestStream(machine: "dev", port: 22),
             .editSnapshot(machine: "dev", snapshot: "x", SnapshotEdit(isKept: true)),
-            .setClientProfile(ClientProfileRequest(client: "claude-code", profile: .full)),
             .authorizeTPM(machine: "win", .newTPM, recoveryKey: nil),
             .createRecoveryKey(
                 RecoveryRecipient(try #require(RecoveryKey(Data(repeating: 1, count: RecoveryKey.size))))),
@@ -600,7 +599,7 @@ import Testing
         try await supervisor.report(.running, detail: nil, for: machine.id)
         identities.sign(file: Self.claude.executable, as: Self.claude)
         _ = try await PersonAccess(access, machines: supervisor).grant(
-            GrantRequest(client: Self.claude.executable, target: .machine("dev"), scopes: [.input], duration: .day))
+            GrantRequest(client: Self.claude.executable, target: .machine(machine.id), duration: .day))
         let agent = await agentPeer(profile: .operator)
         let person = peer(.commandLine)
         let frame = control.frame
@@ -641,11 +640,11 @@ import Testing
 
     // The app's and the command line's snapshots are the person's; an agent's session's carry its client (ADR-0079).
     @Test func onlyAnAgentsSessionTakesAgentSnapshots() async throws {
-        _ = try await supervisor.createMachine(
+        let machine = try await supervisor.createMachine(
             MachineRequest(name: "dev", image: "debian-13", cpuCount: 2, memorySize: 2 << 30, diskSize: 8 << 30))
         identities.sign(file: Self.claude.executable, as: Self.claude)
         _ = try await PersonAccess(access, machines: supervisor).grant(
-            GrantRequest(client: Self.claude.executable, target: .machine("dev"), scopes: [.snapshots], duration: .day))
+            GrantRequest(client: Self.claude.executable, target: .machine(machine.id), duration: .day))
         let agent = await agentPeer()
 
         for (peer, name, origin): (Peer, String, SnapshotOrigin) in [

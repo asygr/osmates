@@ -11,13 +11,9 @@ extension AgentQuestion {
         _ id: String = "q1", mac: String = "studio", askedAt: Date = .now, lasting: TimeInterval = 600
     ) -> AgentQuestion {
         AgentQuestion(
-            id: id, macID: mac, title: "Allow “Codex” to use “Debian”?", summary: "Use “Debian”",
+            id: id, macID: mac, title: "Let “Codex” use “Debian”?", summary: "Use “Debian”",
             asker: Asker(name: "Codex", identity: .signed(by: "OpenAI")), machineID: "m1", machineName: "Debian",
-            subject: .useMachine(
-                Access(
-                    needed: [QuestionOffer("observe", "See the screen")],
-                    offered: [QuestionOffer("exec_admin", "Run commands as an administrator")])),
-            durations: [QuestionOffer("session", "For This Session"), QuestionOffer("always", "Always")],
+            subject: .machine([]), durations: [.always, .session],
             quickAllow: .session, askedAt: askedAt, expiresAt: askedAt + lasting, token: "token-\(id)")
     }
 
@@ -31,7 +27,7 @@ extension AgentQuestion {
 }
 
 extension QuestionAnswer {
-    public static let session = QuestionAnswer(isAllowed: true, scopes: ["observe"], duration: "session")
+    public static let session = QuestionAnswer.allow(.session)
 }
 
 // Numbers its answers, so that a test sees which one was sent again.

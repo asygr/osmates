@@ -154,8 +154,8 @@ final class AppLinkUITests: UITestCase {
         UITestSupport.expectRecordings(of: name, without: other, in: app)
     }
 
-    // While OSMates is not in front, an agent's question about a machine goes to that machine's thread at the active
-    // level (ADR-0110 point 10), as the app's notice log says.
+    // A question nobody answers for 30 seconds goes to its machine's thread at the active level (ADR-0110 point 10), as
+    // the app's notice log says.
     @MainActor
     func testAQuestionGoesToItsMachinesThread() throws {
         _ = try machine()
@@ -176,7 +176,7 @@ final class AppLinkUITests: UITestCase {
         _ = try session.start("vm_info", ["vm": otherName])
 
         let text = { (try? String(contentsOf: log, encoding: .utf8)) ?? "" }
-        XCTAssertTrue(UITestSupport.waitUntil(timeout: 20) { text().contains("\"thread\":\"machine-\(other)\"") })
+        XCTAssertTrue(UITestSupport.waitUntil(timeout: 60) { text().contains("\"thread\":\"machine-\(other)\"") })
         XCTAssertTrue(text().contains("\"level\":\"active\""), text())
         XCTAssertTrue(text().contains("\"category\":\"approval\""), text())
     }

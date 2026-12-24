@@ -244,8 +244,7 @@ import Testing
         _ = try await supervisor.startMachine(named: "dev")
 
         let stripped = try #require(try await supervisor.checkIn(machine.id, worker: 7, control: control).guestNotice)
-        _ = try await world.person.grant(
-            GrantRequest(client: GuestClient.name, target: .machine("dev"), scopes: [.snapshots], duration: .always))
+        try await world.allowUse(to: GuestClient.name, for: .always)
         let named = try await supervisor.checkIn(machine.id, worker: 7, control: control).guestNotice
 
         #expect(stripped.sequence == 1)

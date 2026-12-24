@@ -139,8 +139,7 @@ import X509
         func question(_ sequence: UInt64, path: String) -> ApprovalRequest {
             ApprovalRequest(
                 sequence: sequence, client: AgentClient(key: "k", kind: .team, name: "agent"),
-                session: .remote(RemoteSessionID()), subject: .hostFile(path: path, purpose: "installs"),
-                createdAt: .now)
+                subject: .file(path: path, access: .from), createdAt: .now)
         }
         let waiting = question(1, path: "/Users/me/first.iso")
         let helper = FakePasskeyHelper()

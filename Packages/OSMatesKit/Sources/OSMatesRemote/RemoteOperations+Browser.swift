@@ -227,15 +227,12 @@ extension Components.Schemas.Authorization {
 }
 
 extension RemoteDecision {
-    // Nil for a scope or a duration this Mac doesn't know.
+    // Nil for a duration this Mac doesn't know.
     init?(_ given: Components.Schemas.GivenDecision) {
-        let scopes = given.scopes?.map { scope in
-            (scope.value2 ?? scope.value1?.rawValue).flatMap { AgentScope(rawValue: $0) }
-        }
         let duration = given.duration.map { duration in
             (duration.value2 ?? duration.value1?.rawValue).flatMap { GrantDuration(rawValue: $0) }
         }
-        guard scopes?.contains(nil) != true, duration != .some(nil) else { return nil }
-        self.init(isAllowed: given.isAllowed, scopes: scopes?.compactMap(\.self), duration: duration ?? nil)
+        guard duration != .some(nil) else { return nil }
+        self.init(isAllowed: given.isAllowed, duration: duration ?? nil)
     }
 }

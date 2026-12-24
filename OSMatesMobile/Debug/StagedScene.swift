@@ -37,8 +37,8 @@
         case activity, activityEmpty, machineSettings, machineSettingsOff, growDisk
         case snapshotsStale, snapshotStale, activityStale, machineSettingsStale
         case questions, questionsEmpty, questionsNoMac, questionsOffer, questionsUnreachable, questionsEarlier
-        case questionUseMachine, questionUseAgain, questionCreateMachines, questionCopyFile, questionReadFile,
-            questionDeleteMachine, questionForwardPort, questionReachAddress, questionLaterKind
+        case questionUseMachine, questionSharingMachine, questionNewMachines, questionFolder, questionFile,
+            questionDeleteMachine, questionForwardPort, questionDestination, questionUSB, questionLaterKind
         case questionConfirming, questionNoPasscode, questionSending, questionSent, questionUnconfirmed,
             questionNotSent, questionRefused, questionOffline, questionNotFound
         case questionAllowed, questionDenied, questionAllowedElsewhere, questionDeniedOnMac, questionWithdrawn,
@@ -463,7 +463,7 @@
             case .screenAsleep: screen?.set(noPicture: NoPicture.displayAsleep.rawValue)
             case .screenOff: api.change(id) { $0.summary.state = .init(.off) }
             case .screenTooMany: screen?.end(.tooManyViewers)
-            case .screenQuestion: Self.mac?.ask(.copyFile)
+            case .screenQuestion: Self.mac?.ask(.folder)
             case .screenGone: api.removeMachine(id)
             default: break
             }

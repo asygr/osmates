@@ -46,27 +46,13 @@ import Testing
     static func subjects() throws -> [ApprovalSubject] {
         let share = SharedFolder(name: "work", folder: URL(filePath: "/Users/me/Work"), readOnly: true)
         return [
-            .grant(
-                GrantQuestion(
-                    target: .machine(machine), machineName: "dev", needed: [.observe, .execAdmin],
-                    offered: Set(AgentScope.allCases), shares: [share], administrator: "me")),
-            .grant(
-                GrantQuestion(target: .newMachines, machineName: nil, needed: [.lifecycle], offered: [.lifecycle])),
-            .copy(
-                CopyQuestion(
-                    direction: .toGuest, machine: machine, machineName: "dev", guestPath: "/tmp/a",
-                    hostPath: "/Users/me/a", folder: "/Users/me")),
-            .hostFile(path: "/Users/me/a.iso", purpose: "is installation media"),
-            .deleteMachine(machine: machine, name: "dev", snapshots: 1),
-            .useAgain(machine: machine, name: "dev"),
+            .machine(machine, name: "dev", shares: [share]), .newMachines, .folder(path: "/Users/me", access: .into),
+            .file(path: "/Users/me/a.iso", access: .from), .deleteMachine(machine, name: "dev", snapshots: 1),
             .forward(
-                ForwardQuestion(
-                    machine: machine, machineName: "dev",
-                    forwards: [PortForward(transport: .udp, hostPort: 8080, guest: .localhost, guestPort: 80)])),
-            .egress(
-                EgressQuestion(
-                    machine: machine, machineName: "dev", rule: try EgressRule("tcp example.com:443"),
-                    reason: "to install")),
+                machine, name: "dev",
+                forwards: [PortForward(transport: .udp, hostPort: 8080, guest: .localhost, guestPort: 80)]),
+            .destination(machine, name: "dev", rule: try EgressRule("tcp example.com:443"), reason: "to install"),
+            .usb(machine, name: "dev", device: USBDeviceKey(vendorID: 1, productID: 2, serial: "3", name: "Key")),
         ]
     }
 
@@ -78,12 +64,7 @@ import Testing
         let asked = try subjects().enumerated().map { index, subject in
             AskedQuestion(
                 ApprovalRequest(
-                    sequence: UInt64(index + 1), client: client, session: .remote(RemoteSessionID()),
-                    transport: .device, subject: subject, createdAt: start),
-                restores: [
-                    RestoredAccess(
-                        scopes: [.observe], folders: [FolderAllowance(path: "/Users/me")], duration: .session)
-                ])
+                    sequence: UInt64(index + 1), client: client, subject: subject, createdAt: start))
         }
         ledger.follow(asked, at: 1, now: start)
         return try ledger.list(for: device, signedBy: keys.signing)
@@ -101,11 +82,10 @@ import Testing
             let read = try Components.Schemas.QuestionEntry(entry)
             #expect(try Self.json(read) == Self.json(entry), "\(entry.question.kind)")
             #expect(read.question.kind.known != nil && read.question.canBeAllowedHere)
-            #expect(read.question.useMachine?.needed.allSatisfy { $0.scope.known != nil } ?? true)
         }
         let closing = RemoteClosing(
             reason: .replaced, at: Self.start, by: "Phone", isByCaller: false,
-            decision: RemoteDecision(isAllowed: true, scopes: [.observe], duration: .always), replacedBy: "apr-2")
+            decision: RemoteDecision(isAllowed: true, duration: .always))
         #expect(try Self.json(Components.Schemas.Closing(closing)) == Self.json(closing))
     }
 

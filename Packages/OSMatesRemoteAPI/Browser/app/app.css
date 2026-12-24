@@ -19,13 +19,11 @@ li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space
 li > :first-child { flex: 1 1 14rem; min-width: 0; }
 .detail { color: var(--quiet); font-size: 0.875rem; }
 .problem { color: var(--bad); }
-.quoted { quotes: "“" "”"; font-style: italic; white-space: pre-wrap; }
 button, .button, select, input { font: inherit; color: inherit; min-height: 2.5rem; border: 1px solid var(--line); border-radius: 10px;
   background: color-mix(in srgb, CanvasText 6%, Canvas); }
 button, .button { display: inline-flex; align-items: center; justify-content: center; padding: 4px 16px; text-decoration: none; cursor: pointer; }
 select { padding: 4px 8px; max-width: 14rem; }
-input:not([type=checkbox], [type=radio]) { width: 100%; padding: 4px 12px; background: Field; color: FieldText; }
-input[type=checkbox], input[type=radio] { min-height: 0; width: 1.1rem; height: 1.1rem; margin: 0; }
+input { width: 100%; padding: 4px 12px; background: Field; color: FieldText; }
 .primary { background: var(--action); border-color: transparent; color: #fff; }
 .destructive { color: var(--bad); }
 [aria-pressed=true] { background: color-mix(in srgb, var(--action) 30%, Canvas); }
@@ -34,11 +32,7 @@ input[type=checkbox], input[type=radio] { min-height: 0; width: 1.1rem; height: 
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 main > .actions, dialog .actions { margin: 20px 0 12px; }
 dialog .actions { justify-content: flex-end; margin-bottom: 0; }
-fieldset { margin: 16px 0; padding: 8px 16px; border: 1px solid var(--line); border-radius: 10px; }
 label + select { margin-inline-start: 8px; }
-fieldset label { display: flex; align-items: center; gap: 8px; min-height: 2.5rem; }
-dt { color: var(--quiet); font-size: 0.875rem; }
-dd { margin: 0 0 8px; overflow-wrap: anywhere; }
 dialog { width: min(420px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: Canvas; color: CanvasText; }
 dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 dialog h2 { margin-top: 0; }

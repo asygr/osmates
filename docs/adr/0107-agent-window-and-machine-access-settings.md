@@ -471,3 +471,6 @@ What the trail and recordings cost:
 - Point 7 and its amendments on `ActivityTableTimingTests` are superseded by
   [ADR-0270](0270-standard-checks-in-place-of-home-made-ones.md) on 2026-12-23: one unit test loads, filters and sorts
   10,000 rows within seconds.
+- Points 4 and 5 are superseded by [ADR-0282](0282-one-yes-for-each-machine.md) on 2026-12-24: a
+  grant is on one target without scopes, `GrantRequest` replaces the client's grants there, and `permissions` returns
+  `made`, the machines each client may use because it made them.

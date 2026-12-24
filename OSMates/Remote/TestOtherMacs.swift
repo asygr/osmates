@@ -40,8 +40,7 @@
             ApprovalRequest(
                 id: ApprovalID(), sequence: 1,
                 client: AgentClient(key: "", kind: .team, name: "claude-code", organization: "Anthropic PBC"),
-                session: .remote(RemoteSessionID()),
-                subject: .deleteMachine(machine: Self.windows, name: "win11", snapshots: 3), createdAt: .now)
+                subject: .deleteMachine(Self.windows, name: "win11", snapshots: 3), createdAt: .now)
         }
     }
 

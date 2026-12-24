@@ -24,9 +24,9 @@
 
         private var asked: DemoMac.Example? {
             switch self {
-            case .questionQuick, .questionNotSent, .questionAllowed, .questionDenied, .questionWithdrawn: .useMachine
+            case .questionQuick, .questionNotSent, .questionAllowed, .questionDenied, .questionWithdrawn: .machine
             case .questionNeedsPhone: .deleteMachine
-            case .questionFile: .copyFile
+            case .questionFile: .file
             case .questionOther: .laterKind
             default: nil
             }
@@ -90,7 +90,7 @@
                 switch self {
                 case .questionAllowed, .questionNotSent:
                     if let allow = question.quickAllow {
-                        await app.library.questions.answer(allow, to: question, reason: "")
+                        await app.library.questions.answer(.allow(allow), to: question, reason: "")
                     }
                 case .questionDenied: await app.library.questions.answer(.deny, to: question, reason: "")
                 case .questionWithdrawn: mac.end(asked.id, as: .withdrawn, by: .mac)

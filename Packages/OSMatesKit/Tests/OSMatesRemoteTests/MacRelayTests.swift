@@ -107,25 +107,52 @@ import Testing
         let machine = VirtualMachineID()
         let asked = ApprovalID()
         func question(
-            _ subject: AgentQuestion.Subject, identity: Asker.Identity = .signed(by: "Example Inc.")
+            _ subject: AgentQuestion.Subject, for durations: [AllowDuration] = [.once],
+            identity: Asker.Identity = .signed(by: "Example Inc.")
         ) -> AgentQuestion {
             AgentQuestion(
-                id: "\(asked)-3", macID: "studio", title: "", summary: "",
+                id: "\(asked)", macID: "studio", title: "", summary: "",
                 asker: Asker(name: "agent", identity: identity), machineID: machine.description, machineName: "dev",
-                subject: subject, askedAt: .now, expiresAt: .now + 60)
+                subject: subject, durations: durations, askedAt: .now, expiresAt: .now + 60)
         }
         let request = try #require(ApprovalRequest(question(.deleteMachine(snapshotCount: 2))))
-        #expect(request.id == asked && request.sequence == 3)
-        #expect(request.subject == .deleteMachine(machine: machine, name: "dev", snapshots: 2))
-        #expect(ApprovalRequest(question(.other)) == nil)
-        #expect(ApprovalRequest(question(.deleteMachine(snapshotCount: 2), identity: .unknown)) == nil)
-        let later = AgentQuestion.Access(needed: [QuestionOffer("later", "Something later")])
-        #expect(ApprovalRequest(question(.useMachine(later))) == nil)
-        let place = AgentQuestion.Destination(address: "2001:db8::/32", transport: "tcp", ports: "443")
-        guard case .egress(let egress) = ApprovalRequest(question(.reachAddress(place)))?.subject else {
-            Issue.record("the address isn't shown")
-            return
+        #expect(request.id == asked && request.durations == [.once])
+        let forward = AgentQuestion.Forward(transport: "udp", macPort: 8080, guestPort: 80)
+        let subjects: [(AgentQuestion.Subject, [AllowDuration], ApprovalSubject)] = [
+            (.newMachines, [.always, .session], .newMachines),
+            (
+                .machine([.init(path: "/Users/me/work", isReadOnly: true)]), [.always, .session],
+                .machine(
+                    machine, name: "dev",
+                    shares: [SharedFolder(name: "work", folder: URL(filePath: "/Users/me/work"), readOnly: true)])
+            ),
+            (.folder(.init(path: "/a", isInto: true)), [.always, .once], .folder(path: "/a", access: .into)),
+            (
+                .folder(.init(path: "/a", isInto: false)), [.once],
+                .folder(path: "/a", access: .from, onlyOnce: true)
+            ),
+            (.file(.init(path: "/a/b", isInto: false)), [.once], .file(path: "/a/b", access: .from)),
+            (
+                .forward([forward]), [.once],
+                .forward(
+                    machine, name: "dev",
+                    forwards: [PortForward(transport: .udp, hostPort: 8080, guest: .localhost, guestPort: 80)])
+            ),
+            (
+                .destination(rule: "tcp [2001:db8::/32]:443", reason: "why"), [.once],
+                .destination(machine, name: "dev", rule: try EgressRule("tcp [2001:db8::/32]:443"), reason: "why")
+            ),
+            (
+                .usb(.init(name: "Key", vendorID: 1, productID: 2)), [.once],
+                .usb(machine, name: "dev", device: USBDeviceKey(vendorID: 1, productID: 2, name: "Key"))
+            ),
+        ]
+        for (theirs, durations, ours) in subjects {
+            #expect(ApprovalRequest(question(theirs, for: durations))?.subject == ours, "\(ours)")
         }
-        #expect(egress.rule.description == "tcp [2001:db8::/32]:443")
+        #expect(ApprovalRequest(question(.other)) == nil)
+        #expect(ApprovalRequest(question(.newMachines)) == nil, "another choice than this Mac would offer")
+        #expect(ApprovalRequest(question(.deleteMachine(snapshotCount: 2), identity: .unknown)) == nil)
+        #expect(ApprovalRequest(question(.destination(rule: "all of it", reason: ""))) == nil)
     }
 }

@@ -71,15 +71,15 @@ In `hermes chat -q` nobody can answer, so `approvals.single_query_mode` decides,
 
 ## Allow Hermes ahead
 
-OSMates asks on the Mac the first time Hermes clones a machine and runs a command in it. Hermes shows up as the Python it runs on. Before an unattended run, allow that Python by the key `osmates agents list` shows for it:
+OSMates asks on the Mac the first time Hermes makes a clone and the first time it uses your machine. Hermes shows up as the Python it runs on. Before an unattended run, allow that Python by the key `osmates agents list` shows for it:
 
 ```sh
 osmates agents list
-osmates agents allow <key> --new-machines --scope lifecycle --for 24h
-osmates agents allow <key> --vm debian --scope observe,lifecycle,exec_admin --for 24h
+osmates agents allow <key> --new-machines --for 24h
+osmates agents allow <key> --vm debian --for 24h
 ```
 
-A clone gets the access Hermes has on its source.
+Hermes uses the clones it makes without another question.
 
 ## Test
 

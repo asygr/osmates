@@ -11,6 +11,8 @@ import Testing
 @testable import OSMatesApplication
 @testable import OSMatesRemote
 
+private typealias RemoteFailure = OSMatesRemoteProtocol.RemoteFailure
+
 // This Mac against what the app was written for, and the parts of it that a fake Mac has no part in.
 @Suite(.timeLimit(.minutes(2))) struct MachineContractTests {
     static func key() -> String { "\"\(UUID().uuidString)\"" }
@@ -99,7 +101,7 @@ import Testing
         let id = try await mac.make("Alpha")
         try await mac.start(id)
         let hold = PauseReason.volumeLow(path: "/disk.img", resumesAt: 6 << 30)
-        try await mac.supervisor.report(.paused, detail: hold.description, pauseReason: hold, for: id)
+        try await mac.supervisor.report(.paused, detail: .hold(hold), pauseReason: hold, for: id)
         let failure = await #expect(throws: RemoteFailure.self) {
             try await RemoteFailure.catching {
                 try await mac.client.resumeMachine(path: .init(machineId: id.description)).ok

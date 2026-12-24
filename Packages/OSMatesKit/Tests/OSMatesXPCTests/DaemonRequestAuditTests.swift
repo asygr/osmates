@@ -87,9 +87,9 @@ import Testing
         .acquireControl(machine: "dev", minutes: nil, wait: .zero), .releaseControl(machine: "dev"),
         .personControl(.pause, machine: "dev"), .undoAgentSession(machine: "dev", expecting: UUID()),
         .approvals(after: nil, wait: .zero), .answerApproval(ApprovalID(), .deny),
-        .waitForApproval(ApprovalID(), wait: .zero), .permissions,
-        .grant(GrantRequest(client: "c", target: .newMachines, scopes: [.observe], duration: .day)),
-        .revoke(RevokeRequest(client: "c")), .setClientProfile(ClientProfileRequest(client: "c", profile: .operator)),
+        .waitForApproval(ApprovalID(), wait: .zero, keepingOpen: false), .permissions,
+        .grant(GrantRequest(client: "c", target: .newMachines, duration: .day)),
+        .revoke(RevokeRequest(client: "c")),
         .bringBackStatus, .auditRecords(AuditQuery()), .auditMachines,
         .verifyAudit, .recordings(machine: nil), .recordingIndex(RecordingIndexQuery(id: RecordingID())),
         .daemonLog(since: Date(timeIntervalSince1970: 0), limit: 1024),
@@ -221,7 +221,7 @@ import Testing
             .startMachine, .restartMachine, .deleteMachine, .createSnapshot, .snapshotCodeSession, .revertSnapshot,
             .deleteSnapshot,
             .editSnapshot, .startJob, .cancelJob, .acquireControl, .releaseControl, .personControl, .undoAgentSession,
-            .answerApproval, .grant, .revoke, .setClientProfile, .setMachineBackups, .startAtLogin,
+            .answerApproval, .grant, .revoke, .setMachineBackups, .startAtLogin,
             .changeRemoteSettings, .createRemoteToken, .revokeRemoteToken, .unpairDevice, .openPairingWindow,
             .typePairingCode, .closePairingWindow, .connectRemoteMac, .rememberRemoteMac, .forgetPairedMac,
             .allowDeviceKey, .renewDeviceKey, .addCredential, .changeCredential, .removeCredential, .grantCredential,
@@ -275,7 +275,7 @@ import Testing
 
     @Test func coversEveryRequest() {
         let names = Set(Self.samples.map { Mirror(reflecting: $0).children.first?.label ?? "\($0)" })
-        #expect(names.count == Self.samples.count && Self.samples.count == 192, "every request but guest, once")
+        #expect(names.count == Self.samples.count && Self.samples.count == 191, "every request but guest, once")
         #expect(Set(Self.guests.map(AuditDetail.guestOp)).count == 24)
     }
 
@@ -551,15 +551,15 @@ import Testing
         #expect(both.detail == ["local": true, "network": false])
     }
 
-    // The Agents window's Save takes the place of the client's grants on the target (ADR-0107 point 4).
-    @Test func recordsAReplacingGrant() throws {
-        let request = GrantRequest(
-            client: "c", target: .machine("dev"), scopes: [.observe], duration: .day, replacing: true)
+    @Test func recordsWhatAGrantGives() throws {
+        let request = GrantRequest(client: "c", target: .machine(Self.id), viewOnly: true, duration: .day)
         let call = try #require(DaemonRequest.grant(request).auditCall(by: .person))
-        #expect(call.detail["replace"] == true)
-        var adding = request
-        adding.replacing = false
-        #expect(try #require(DaemonRequest.grant(adding).auditCall(by: .person)).detail["replace"] == nil)
+        #expect(
+            call.detail == [
+                "client": "c", "target": .texts(["--vm", Self.id.description]), "duration": "24h", "viewOnly": true,
+            ])
+        let revoked = try #require(DaemonRequest.revoke(RevokeRequest(client: "c")).auditCall(by: .person))
+        #expect(revoked.detail["target"] == .texts(["everything"]))
     }
 
     @Test func namesAJobByItsKindAndTheMachine() throws {

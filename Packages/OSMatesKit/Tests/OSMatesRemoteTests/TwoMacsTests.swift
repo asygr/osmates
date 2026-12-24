@@ -162,7 +162,7 @@ import Testing
         let opener = FakeRemoteSessionOpener()
         let agents = MCPEndpoint(
             rules: .devices, opener: opener,
-            makeServer: MCPEndpoint.sessionServer(version: "1.0", recognizer: FakeTextRecognizer()))
+            makeServer: MCPEndpoint.sessionServer(version: "1.0", recognizer: FakeTextRecognizer(), macName: "Studio"))
         let mac = try await Mac(agents: agents)
         let client = try await ClientMac()
         _ = try await Self.pair(client, with: mac)

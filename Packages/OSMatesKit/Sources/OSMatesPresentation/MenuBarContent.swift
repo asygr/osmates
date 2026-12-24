@@ -63,22 +63,16 @@ public struct MenuBarContent: Hashable, Sendable {
         }
     }
 
-    // A question as AgentQuestions orders them and the library's badge counts them: this Mac's by its link, a paired
-    // Mac's by that Mac's.
-    public struct Question: Hashable, Sendable {
-        public var request: ApprovalRequest
-        public var mac: RemoteDeviceID?
-
-        public init(_ request: ApprovalRequest, mac: RemoteDeviceID? = nil) {
-            self.request = request
-            self.mac = mac
-        }
-    }
-
-    // The question the item names and opens, the one the Agent Question window shows first, and how many wait in all.
+    // The question the item names and opens, the one the panel shows first, and how many wait in all.
     public struct Questions: Hashable, Sendable {
         public var first: WaitingQuestion
         public var count: Int
+
+        public init?(_ questions: [WaitingQuestion]) {
+            guard let first = questions.first else { return nil }
+            self.first = first
+            count = questions.count
+        }
     }
 
     public var service: Service
@@ -87,12 +81,12 @@ public struct MenuBarContent: Hashable, Sendable {
     public var questions: Questions?
 
     // Nothing is listed while osmatesd has not answered, cannot be reached or is of another build. `questions` are in
-    // the order the Agent Question window shows them.
+    // the order the panel shows them.
     public init(
         items: [LibraryEntry], isLoaded: Bool, isUnreachable: Bool, isUpdating: Bool, questions: [WaitingQuestion] = [],
         viewers: [VirtualMachineID: [String]] = [:]
     ) {
-        self.questions = questions.first.map { Questions(first: $0, count: questions.count) }
+        self.questions = Questions(questions)
         service =
             if isUpdating {
                 .updating
@@ -111,18 +105,6 @@ public struct MenuBarContent: Hashable, Sendable {
         let ordered = MachineOrder.sorted(items, name: \.name, id: \.id)
         running = ordered.filter(\.isUnderway).map { Row($0, viewers: viewers[$0.id] ?? []) }
         startable = ordered.filter { $0.condition.origin == .library && $0.canStart }
-    }
-
-    // This Mac's questions first, the one its link asked for first, then each paired Mac's, as the library counts them.
-    @MainActor
-    public static func questions(of approvals: ApprovalModel, _ remoteMacs: RemoteMacsModel) -> [Question] {
-        let local = approvals.current.map { current in [current] + approvals.questions.filter { $0.id != current.id } }
-        let remoteFirst = remoteMacs.current.map { Question($0.question, mac: $0.mac.id) }
-        let remote = remoteMacs.macs.flatMap { mac in
-            (remoteMacs.approvals[mac.id]?.questions ?? []).map { Question($0, mac: mac.id) }
-        }
-        return (local ?? []).map { Question($0) } + (remoteFirst.map { [$0] } ?? [])
-            + remote.filter { $0 != remoteFirst }
     }
 
     // The new failure the action left, which the library's alert shows on its machine, selected, with a search that

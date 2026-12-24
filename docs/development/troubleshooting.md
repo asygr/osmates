@@ -70,11 +70,9 @@ use `osmates remote key new` for this: it makes a new key, and every paired Mac 
 
 ## An agent's question does not show
 
-Only the copy of OSMates that `osmatesd` runs from reads its questions, and `osmatesd` opens that copy, beside any
-other copy that runs, when no app follows them. Launch Services hands an `osmates://approval/<id>` link opened by hand to the copy it picks for the scheme,
-which on a Mac with several builds may be another one. A copy of another build hands the link on to the copy `osmatesd`
-runs from ([ADR-0077](../adr/0077-agent-permissions-approvals-and-leases.md) point 7). To see which copy runs the
-service:
+Only the copy of OSMates that `osmatesd` runs from reads its questions. `osmatesd` opens that copy hidden when a question
+comes and no app follows them, beside any other copy that runs, and its panel shows the question
+([ADR-0282](../adr/0282-one-yes-for-each-machine.md) point 10). To see which copy runs the service:
 
 ```sh
 lsof -p "$(pgrep -x osmatesd)" | grep 'Helpers/osmatesd.app/Contents/MacOS/osmatesd'

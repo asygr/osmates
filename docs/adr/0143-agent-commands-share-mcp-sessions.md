@@ -294,3 +294,5 @@ date: 2026-11-02
   the same `SKILL.md` through the MCP skills extension, and its front matter is one `key: <JSON value>` a line.
 - Point 11 is amended by [ADR-0270](0270-standard-checks-in-place-of-home-made-ones.md) on 2026-12-23: the skill has
   no byte budget, and no test holds its wording.
+- Amended by [ADR-0282](0282-one-yes-for-each-machine.md) on 2026-12-24: `osmatesd` keeps no profile per
+  client and `osmates agents profile` is gone, and an `osmates agent` command waits for the person's answer.

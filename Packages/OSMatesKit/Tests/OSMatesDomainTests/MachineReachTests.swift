@@ -138,19 +138,6 @@ import Testing
         }
     }
 
-    // The model's words reach the person escaped, and the question is for that request alone.
-    @Test func theQuestionShowsTheReasonEscaped() throws {
-        let question = EgressQuestion(
-            machine: VirtualMachineID(), machineName: "dev", rule: try EgressRule("example.com"),
-            reason: "need it\u{202E}\u{1B}[2J")
-        #expect(question.shownReason == "need it\\u{202e}\\u{1b}[2J")
-        let subject = ApprovalSubject.egress(question)
-        #expect(subject.isOneOperation)
-        #expect(subject.summary == "let dev reach example.com")
-        #expect(subject.machineName == "dev")
-        #expect(subject.encodedCase == .egress)
-    }
-
     @Test func aRefusalSaysItIsMeant() {
         let block = EgressBlock(destination: "example.com", port: 443, transport: .tcp, reason: .noRule)
         #expect(block.description == "its network access refused tcp example.com:443 on purpose: no rule allows it")

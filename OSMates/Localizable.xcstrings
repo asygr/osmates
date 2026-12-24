@@ -5,32 +5,6 @@
       "comment" : "Words OSMates already wrote",
       "shouldTranslate" : false
     },
-    "%@ asks for permission" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ đang xin quyền"
-          }
-        }
-      }
-    },
-    "%@ asks for permission on “%@”" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ asks for permission on “%2$@”"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ đang xin quyền trên “%2$@”"
-          }
-        }
-      }
-    },
     "%@ could not be created" : {
       "localizations" : {
         "vi" : {
@@ -317,16 +291,6 @@
         }
       }
     },
-    "Agent Question" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Câu hỏi của agent"
-          }
-        }
-      }
-    },
     "Ask a Question…" : {
       "localizations" : {
         "vi" : {
@@ -477,16 +441,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Thiết bị"
-          }
-        }
-      }
-    },
-    "Don’t Allow" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Không cho phép"
           }
         }
       }

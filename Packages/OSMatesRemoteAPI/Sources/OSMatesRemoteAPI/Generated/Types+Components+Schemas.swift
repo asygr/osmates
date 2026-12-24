@@ -5348,72 +5348,13 @@ extension Components {
                 case nextCursor
             }
         }
-        /// What an agent may do with a machine, by the names agents use.
+        /// `once` is for this one act, `session` until the agent's session ends.
         ///
-        /// - Remark: Generated from `#/components/schemas/Scope`.
-        public struct Scope: Codable, Hashable, Sendable {
-            /// - Remark: Generated from `#/components/schemas/Scope/value1`.
-            @frozen public enum Value1Payload: String, Codable, Hashable, Sendable, CaseIterable {
-                case observe = "observe"
-                case input = "input"
-                case execUser = "exec_user"
-                case execAdmin = "exec_admin"
-                case guestFiles = "guest_files"
-                case hostTransfer = "host_transfer"
-                case snapshots = "snapshots"
-                case lifecycle = "lifecycle"
-                case network = "network"
-                case usb = "usb"
-            }
-            /// - Remark: Generated from `#/components/schemas/Scope/value1`.
-            public var value1: Components.Schemas.Scope.Value1Payload?
-            /// - Remark: Generated from `#/components/schemas/Scope/value2`.
-            public var value2: Swift.String?
-            /// Creates a new `Scope`.
-            ///
-            /// - Parameters:
-            ///   - value1:
-            ///   - value2:
-            public init(
-                value1: Components.Schemas.Scope.Value1Payload? = nil,
-                value2: Swift.String? = nil
-            ) {
-                self.value1 = value1
-                self.value2 = value2
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                var errors: [any Swift.Error] = []
-                do {
-                    self.value1 = try decoder.decodeFromSingleValueContainer()
-                } catch {
-                    errors.append(error)
-                }
-                do {
-                    self.value2 = try decoder.decodeFromSingleValueContainer()
-                } catch {
-                    errors.append(error)
-                }
-                try Swift.DecodingError.verifyAtLeastOneSchemaIsNotNil(
-                    [
-                        self.value1,
-                        self.value2
-                    ],
-                    type: Self.self,
-                    codingPath: decoder.codingPath,
-                    errors: errors
-                )
-            }
-            public func encode(to encoder: any Swift.Encoder) throws {
-                try encoder.encodeFirstNonNilValueToSingleValueContainer([
-                    self.value1,
-                    self.value2
-                ])
-            }
-        }
         /// - Remark: Generated from `#/components/schemas/GrantDuration`.
         public struct GrantDuration: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/GrantDuration/value1`.
             @frozen public enum Value1Payload: String, Codable, Hashable, Sendable, CaseIterable {
+                case once = "once"
                 case session = "session"
                 case _24h = "24h"
                 case always = "always"
@@ -5461,58 +5402,6 @@ extension Components {
                     self.value1,
                     self.value2
                 ])
-            }
-        }
-        /// A scope with the Mac's words for it, so a client shows one it doesn't know.
-        ///
-        /// - Remark: Generated from `#/components/schemas/ScopeOffer`.
-        public struct ScopeOffer: Codable, Hashable, Sendable {
-            /// - Remark: Generated from `#/components/schemas/ScopeOffer/scope`.
-            public var scope: Components.Schemas.Scope
-            /// As in Run commands as an administrator.
-            ///
-            /// - Remark: Generated from `#/components/schemas/ScopeOffer/title`.
-            public var title: Swift.String
-            /// Creates a new `ScopeOffer`.
-            ///
-            /// - Parameters:
-            ///   - scope:
-            ///   - title: As in Run commands as an administrator.
-            public init(
-                scope: Components.Schemas.Scope,
-                title: Swift.String
-            ) {
-                self.scope = scope
-                self.title = title
-            }
-            public enum CodingKeys: String, CodingKey {
-                case scope
-                case title
-            }
-        }
-        /// - Remark: Generated from `#/components/schemas/DurationOffer`.
-        public struct DurationOffer: Codable, Hashable, Sendable {
-            /// - Remark: Generated from `#/components/schemas/DurationOffer/duration`.
-            public var duration: Components.Schemas.GrantDuration
-            /// As in For 24 Hours.
-            ///
-            /// - Remark: Generated from `#/components/schemas/DurationOffer/title`.
-            public var title: Swift.String
-            /// Creates a new `DurationOffer`.
-            ///
-            /// - Parameters:
-            ///   - duration:
-            ///   - title: As in For 24 Hours.
-            public init(
-                duration: Components.Schemas.GrantDuration,
-                title: Swift.String
-            ) {
-                self.duration = duration
-                self.title = title
-            }
-            public enum CodingKeys: String, CodingKey {
-                case duration
-                case title
             }
         }
         /// The program that asks. Its path and its key are never here.
@@ -5650,9 +5539,10 @@ extension Components {
                 case isReadOnly
             }
         }
-        /// What a person is asked. A question never changes: when an agent asks for more, the old one closes as `replaced`
-        /// and a new one comes. `kind` names the member that holds its details. A client that doesn't know the kind, or a
-        /// name in `critical`, shows the Mac's words, Don't Allow, and "Answer on your Mac". It always shows `summary`.
+        /// What a person is asked. A question never changes: when its agent asks the same in other words, it closes as
+        /// `replaced` and a new one comes. `kind` names the member that holds its details, except for `newMachines`, which
+        /// has none. A client words the kinds it knows itself, in the person's language. One that doesn't know the kind, or a
+        /// name in `critical`, shows `title`, `summary`, Don't Allow, and "Answer on your Mac".
         ///
         ///
         /// - Remark: Generated from `#/components/schemas/Question`.
@@ -5663,14 +5553,14 @@ extension Components {
             public struct KindPayload: Codable, Hashable, Sendable {
                 /// - Remark: Generated from `#/components/schemas/Question/kind/value1`.
                 @frozen public enum Value1Payload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case useMachine = "useMachine"
-                    case useAgain = "useAgain"
-                    case createMachines = "createMachines"
-                    case copyFile = "copyFile"
-                    case readFile = "readFile"
+                    case newMachines = "newMachines"
+                    case machine = "machine"
+                    case folder = "folder"
+                    case file = "file"
+                    case forward = "forward"
+                    case destination = "destination"
+                    case usb = "usb"
                     case deleteMachine = "deleteMachine"
-                    case forwardPorts = "forwardPorts"
-                    case reachAddress = "reachAddress"
                 }
                 /// - Remark: Generated from `#/components/schemas/Question/kind/value1`.
                 public var value1: Components.Schemas.Question.KindPayload.Value1Payload?
@@ -5719,17 +5609,17 @@ extension Components {
             }
             /// - Remark: Generated from `#/components/schemas/Question/kind`.
             public var kind: Components.Schemas.Question.KindPayload
-            /// The Mac's words. Never a path, an address or the agent's reason.
+            /// The Mac's words, in English. Never a path, an address or the agent's reason.
             ///
             /// - Remark: Generated from `#/components/schemas/Question/title`.
             public var title: Swift.String
-            /// Everything an Allow gives, in words. It may hold paths, addresses and an agent's words, so it stays out of
-            /// notifications.
+            /// Everything an Allow gives, in the Mac's words. It may hold paths, addresses and an agent's words, so it stays
+            /// out of notifications.
             ///
             ///
             /// - Remark: Generated from `#/components/schemas/Question/summary`.
-            public var summary: Components.Schemas.Words
-            /// Members, as in `useMachine.camera`, that change what an Allow gives and came after version 1.0 of this
+            public var summary: Swift.String
+            /// Members, as in `machine.camera`, that change what an Allow gives and came after version 1.0 of this
             /// document. A client that doesn't know one offers no Allow, as RFC 7515 has it for `crit`.
             ///
             ///
@@ -5741,164 +5631,130 @@ extension Components {
             public var machineId: Components.Schemas.Id?
             /// - Remark: Generated from `#/components/schemas/Question/machineName`.
             public var machineName: Swift.String?
-            /// What an Allow may last, shortest first. Without any, it is for this one act. A `copyFile` may have both: a
-            /// Decision without a duration is this one copy, and one with a duration is every copy in `folder`, in the same
-            /// direction.
-            ///
+            /// What an Allow may last, the one to preselect first. Every Allow names one.
             ///
             /// - Remark: Generated from `#/components/schemas/Question/durations`.
-            public var durations: [Components.Schemas.DurationOffer]?
+            public var durations: [Components.Schemas.GrantDuration]
             /// What any Allow takes at least.
             ///
             /// - Remark: Generated from `#/components/schemas/Question/risk`.
             public var risk: Components.Schemas.Risk
-            /// The one Allow that needs no confirmation, exactly. Without it, every Allow does.
+            /// How long the one Allow lasts that a device gives without its confirmation key. Without it, every Allow needs
+            /// one. A browser confirms every Allow.
+            ///
             ///
             /// - Remark: Generated from `#/components/schemas/Question/quickAllow`.
-            public var quickAllow: Components.Schemas.Decision?
+            public var quickAllow: Components.Schemas.GrantDuration?
             /// - Remark: Generated from `#/components/schemas/Question/askedAt`.
             public var askedAt: Components.Schemas.Time
             /// - Remark: Generated from `#/components/schemas/Question/expiresAt`.
             public var expiresAt: Components.Schemas.Time
-            /// - Remark: Generated from `#/components/schemas/Question/useMachine`.
-            public var useMachine: Components.Schemas.Access?
-            /// - Remark: Generated from `#/components/schemas/Question/createMachines`.
-            public var createMachines: Components.Schemas.Access?
-            /// - Remark: Generated from `#/components/schemas/Question/useAgain`.
-            public struct UseAgainPayload: Codable, Hashable, Sendable {
-                /// Every grant an Allow gives back.
+            /// - Remark: Generated from `#/components/schemas/Question/machine`.
+            public struct MachinePayload: Codable, Hashable, Sendable {
+                /// The Mac's folders it reaches.
                 ///
-                /// - Remark: Generated from `#/components/schemas/Question/useAgain/restores`.
-                public var restores: [Components.Schemas.RestoredGrant]
-                /// Creates a new `UseAgainPayload`.
+                /// - Remark: Generated from `#/components/schemas/Question/machine/shares`.
+                public var shares: [Components.Schemas.Share]
+                /// Creates a new `MachinePayload`.
                 ///
                 /// - Parameters:
-                ///   - restores: Every grant an Allow gives back.
-                public init(restores: [Components.Schemas.RestoredGrant]) {
-                    self.restores = restores
+                ///   - shares: The Mac's folders it reaches.
+                public init(shares: [Components.Schemas.Share]) {
+                    self.shares = shares
                 }
                 public enum CodingKeys: String, CodingKey {
-                    case restores
+                    case shares
                 }
             }
-            /// - Remark: Generated from `#/components/schemas/Question/useAgain`.
-            public var useAgain: Components.Schemas.Question.UseAgainPayload?
-            /// - Remark: Generated from `#/components/schemas/Question/copyFile`.
-            public struct CopyFilePayload: Codable, Hashable, Sendable {
-                /// - Remark: Generated from `#/components/schemas/Question/copyFile/direction`.
-                public struct DirectionPayload: Codable, Hashable, Sendable {
-                    /// - Remark: Generated from `#/components/schemas/Question/copyFile/direction/value1`.
-                    @frozen public enum Value1Payload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case toMachine = "toMachine"
-                        case toMac = "toMac"
-                    }
-                    /// - Remark: Generated from `#/components/schemas/Question/copyFile/direction/value1`.
-                    public var value1: Components.Schemas.Question.CopyFilePayload.DirectionPayload.Value1Payload?
-                    /// - Remark: Generated from `#/components/schemas/Question/copyFile/direction/value2`.
-                    public var value2: Swift.String?
-                    /// Creates a new `DirectionPayload`.
-                    ///
-                    /// - Parameters:
-                    ///   - value1:
-                    ///   - value2:
-                    public init(
-                        value1: Components.Schemas.Question.CopyFilePayload.DirectionPayload.Value1Payload? = nil,
-                        value2: Swift.String? = nil
-                    ) {
-                        self.value1 = value1
-                        self.value2 = value2
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        var errors: [any Swift.Error] = []
-                        do {
-                            self.value1 = try decoder.decodeFromSingleValueContainer()
-                        } catch {
-                            errors.append(error)
-                        }
-                        do {
-                            self.value2 = try decoder.decodeFromSingleValueContainer()
-                        } catch {
-                            errors.append(error)
-                        }
-                        try Swift.DecodingError.verifyAtLeastOneSchemaIsNotNil(
-                            [
-                                self.value1,
-                                self.value2
-                            ],
-                            type: Self.self,
-                            codingPath: decoder.codingPath,
-                            errors: errors
-                        )
-                    }
-                    public func encode(to encoder: any Swift.Encoder) throws {
-                        try encoder.encodeFirstNonNilValueToSingleValueContainer([
-                            self.value1,
-                            self.value2
-                        ])
-                    }
-                }
-                /// - Remark: Generated from `#/components/schemas/Question/copyFile/direction`.
-                public var direction: Components.Schemas.Question.CopyFilePayload.DirectionPayload
-                /// - Remark: Generated from `#/components/schemas/Question/copyFile/macPath`.
-                public var macPath: Swift.String
-                /// - Remark: Generated from `#/components/schemas/Question/copyFile/guestPath`.
-                public var guestPath: Swift.String
-                /// The Mac's folder that an Allow with a duration covers. Set when there are durations.
-                ///
-                /// - Remark: Generated from `#/components/schemas/Question/copyFile/folder`.
-                public var folder: Swift.String?
-                /// Creates a new `CopyFilePayload`.
+            /// - Remark: Generated from `#/components/schemas/Question/machine`.
+            public var machine: Components.Schemas.Question.MachinePayload?
+            /// - Remark: Generated from `#/components/schemas/Question/folder`.
+            public var folder: Components.Schemas.MacItem?
+            /// - Remark: Generated from `#/components/schemas/Question/file`.
+            public var file: Components.Schemas.MacItem?
+            /// - Remark: Generated from `#/components/schemas/Question/forward`.
+            public struct ForwardPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/Question/forward/forwards`.
+                public var forwards: [Components.Schemas.PortForward]
+                /// Creates a new `ForwardPayload`.
                 ///
                 /// - Parameters:
-                ///   - direction:
-                ///   - macPath:
-                ///   - guestPath:
-                ///   - folder: The Mac's folder that an Allow with a duration covers. Set when there are durations.
+                ///   - forwards:
+                public init(forwards: [Components.Schemas.PortForward]) {
+                    self.forwards = forwards
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case forwards
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/Question/forward`.
+            public var forward: Components.Schemas.Question.ForwardPayload?
+            /// - Remark: Generated from `#/components/schemas/Question/destination`.
+            public struct DestinationPayload: Codable, Hashable, Sendable {
+                /// As in tcp example.com:443.
+                ///
+                /// - Remark: Generated from `#/components/schemas/Question/destination/rule`.
+                public var rule: Swift.String
+                /// The agent's words.
+                ///
+                /// - Remark: Generated from `#/components/schemas/Question/destination/reason`.
+                public var reason: Swift.String
+                /// Creates a new `DestinationPayload`.
+                ///
+                /// - Parameters:
+                ///   - rule: As in tcp example.com:443.
+                ///   - reason: The agent's words.
                 public init(
-                    direction: Components.Schemas.Question.CopyFilePayload.DirectionPayload,
-                    macPath: Swift.String,
-                    guestPath: Swift.String,
-                    folder: Swift.String? = nil
+                    rule: Swift.String,
+                    reason: Swift.String
                 ) {
-                    self.direction = direction
-                    self.macPath = macPath
-                    self.guestPath = guestPath
-                    self.folder = folder
+                    self.rule = rule
+                    self.reason = reason
                 }
                 public enum CodingKeys: String, CodingKey {
-                    case direction
-                    case macPath
-                    case guestPath
-                    case folder
+                    case rule
+                    case reason
                 }
             }
-            /// - Remark: Generated from `#/components/schemas/Question/copyFile`.
-            public var copyFile: Components.Schemas.Question.CopyFilePayload?
-            /// - Remark: Generated from `#/components/schemas/Question/readFile`.
-            public struct ReadFilePayload: Codable, Hashable, Sendable {
-                /// - Remark: Generated from `#/components/schemas/Question/readFile/path`.
-                public var path: Swift.String
-                /// - Remark: Generated from `#/components/schemas/Question/readFile/purpose`.
-                public var purpose: Components.Schemas.Words
-                /// Creates a new `ReadFilePayload`.
+            /// - Remark: Generated from `#/components/schemas/Question/destination`.
+            public var destination: Components.Schemas.Question.DestinationPayload?
+            /// - Remark: Generated from `#/components/schemas/Question/usb`.
+            public struct UsbPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/Question/usb/name`.
+                public var name: Swift.String
+                /// - Remark: Generated from `#/components/schemas/Question/usb/vendorId`.
+                public var vendorId: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/Question/usb/productId`.
+                public var productId: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/Question/usb/serial`.
+                public var serial: Swift.String?
+                /// Creates a new `UsbPayload`.
                 ///
                 /// - Parameters:
-                ///   - path:
-                ///   - purpose:
+                ///   - name:
+                ///   - vendorId:
+                ///   - productId:
+                ///   - serial:
                 public init(
-                    path: Swift.String,
-                    purpose: Components.Schemas.Words
+                    name: Swift.String,
+                    vendorId: Swift.Int,
+                    productId: Swift.Int,
+                    serial: Swift.String? = nil
                 ) {
-                    self.path = path
-                    self.purpose = purpose
+                    self.name = name
+                    self.vendorId = vendorId
+                    self.productId = productId
+                    self.serial = serial
                 }
                 public enum CodingKeys: String, CodingKey {
-                    case path
-                    case purpose
+                    case name
+                    case vendorId
+                    case productId
+                    case serial
                 }
             }
-            /// - Remark: Generated from `#/components/schemas/Question/readFile`.
-            public var readFile: Components.Schemas.Question.ReadFilePayload?
+            /// - Remark: Generated from `#/components/schemas/Question/usb`.
+            public var usb: Components.Schemas.Question.UsbPayload?
             /// - Remark: Generated from `#/components/schemas/Question/deleteMachine`.
             public struct DeleteMachinePayload: Codable, Hashable, Sendable {
                 /// - Remark: Generated from `#/components/schemas/Question/deleteMachine/snapshotCount`.
@@ -5916,106 +5772,50 @@ extension Components {
             }
             /// - Remark: Generated from `#/components/schemas/Question/deleteMachine`.
             public var deleteMachine: Components.Schemas.Question.DeleteMachinePayload?
-            /// - Remark: Generated from `#/components/schemas/Question/forwardPorts`.
-            public struct ForwardPortsPayload: Codable, Hashable, Sendable {
-                /// - Remark: Generated from `#/components/schemas/Question/forwardPorts/forwards`.
-                public var forwards: [Components.Schemas.PortForward]
-                /// Creates a new `ForwardPortsPayload`.
-                ///
-                /// - Parameters:
-                ///   - forwards:
-                public init(forwards: [Components.Schemas.PortForward]) {
-                    self.forwards = forwards
-                }
-                public enum CodingKeys: String, CodingKey {
-                    case forwards
-                }
-            }
-            /// - Remark: Generated from `#/components/schemas/Question/forwardPorts`.
-            public var forwardPorts: Components.Schemas.Question.ForwardPortsPayload?
-            /// - Remark: Generated from `#/components/schemas/Question/reachAddress`.
-            public struct ReachAddressPayload: Codable, Hashable, Sendable {
-                /// - Remark: Generated from `#/components/schemas/Question/reachAddress/destination`.
-                public var destination: Swift.String
-                /// - Remark: Generated from `#/components/schemas/Question/reachAddress/transport`.
-                public var transport: Swift.String?
-                /// - Remark: Generated from `#/components/schemas/Question/reachAddress/ports`.
-                public var ports: Swift.String?
-                /// - Remark: Generated from `#/components/schemas/Question/reachAddress/reason`.
-                public var reason: Components.Schemas.Words?
-                /// Creates a new `ReachAddressPayload`.
-                ///
-                /// - Parameters:
-                ///   - destination:
-                ///   - transport:
-                ///   - ports:
-                ///   - reason:
-                public init(
-                    destination: Swift.String,
-                    transport: Swift.String? = nil,
-                    ports: Swift.String? = nil,
-                    reason: Components.Schemas.Words? = nil
-                ) {
-                    self.destination = destination
-                    self.transport = transport
-                    self.ports = ports
-                    self.reason = reason
-                }
-                public enum CodingKeys: String, CodingKey {
-                    case destination
-                    case transport
-                    case ports
-                    case reason
-                }
-            }
-            /// - Remark: Generated from `#/components/schemas/Question/reachAddress`.
-            public var reachAddress: Components.Schemas.Question.ReachAddressPayload?
             /// Creates a new `Question`.
             ///
             /// - Parameters:
             ///   - id:
             ///   - kind:
-            ///   - title: The Mac's words. Never a path, an address or the agent's reason.
-            ///   - summary: Everything an Allow gives, in words. It may hold paths, addresses and an agent's words, so it stays out of
-            ///   - critical: Members, as in `useMachine.camera`, that change what an Allow gives and came after version 1.0 of this
+            ///   - title: The Mac's words, in English. Never a path, an address or the agent's reason.
+            ///   - summary: Everything an Allow gives, in the Mac's words. It may hold paths, addresses and an agent's words, so it stays
+            ///   - critical: Members, as in `machine.camera`, that change what an Allow gives and came after version 1.0 of this
             ///   - agent:
             ///   - machineId:
             ///   - machineName:
-            ///   - durations: What an Allow may last, shortest first. Without any, it is for this one act. A `copyFile` may have both: a
+            ///   - durations: What an Allow may last, the one to preselect first. Every Allow names one.
             ///   - risk: What any Allow takes at least.
-            ///   - quickAllow: The one Allow that needs no confirmation, exactly. Without it, every Allow does.
+            ///   - quickAllow: How long the one Allow lasts that a device gives without its confirmation key. Without it, every Allow needs
             ///   - askedAt:
             ///   - expiresAt:
-            ///   - useMachine:
-            ///   - createMachines:
-            ///   - useAgain:
-            ///   - copyFile:
-            ///   - readFile:
+            ///   - machine:
+            ///   - folder:
+            ///   - file:
+            ///   - forward:
+            ///   - destination:
+            ///   - usb:
             ///   - deleteMachine:
-            ///   - forwardPorts:
-            ///   - reachAddress:
             public init(
                 id: Components.Schemas.Id,
                 kind: Components.Schemas.Question.KindPayload,
                 title: Swift.String,
-                summary: Components.Schemas.Words,
+                summary: Swift.String,
                 critical: [Swift.String]? = nil,
                 agent: Components.Schemas.Asker,
                 machineId: Components.Schemas.Id? = nil,
                 machineName: Swift.String? = nil,
-                durations: [Components.Schemas.DurationOffer]? = nil,
+                durations: [Components.Schemas.GrantDuration],
                 risk: Components.Schemas.Risk,
-                quickAllow: Components.Schemas.Decision? = nil,
+                quickAllow: Components.Schemas.GrantDuration? = nil,
                 askedAt: Components.Schemas.Time,
                 expiresAt: Components.Schemas.Time,
-                useMachine: Components.Schemas.Access? = nil,
-                createMachines: Components.Schemas.Access? = nil,
-                useAgain: Components.Schemas.Question.UseAgainPayload? = nil,
-                copyFile: Components.Schemas.Question.CopyFilePayload? = nil,
-                readFile: Components.Schemas.Question.ReadFilePayload? = nil,
-                deleteMachine: Components.Schemas.Question.DeleteMachinePayload? = nil,
-                forwardPorts: Components.Schemas.Question.ForwardPortsPayload? = nil,
-                reachAddress: Components.Schemas.Question.ReachAddressPayload? = nil
+                machine: Components.Schemas.Question.MachinePayload? = nil,
+                folder: Components.Schemas.MacItem? = nil,
+                file: Components.Schemas.MacItem? = nil,
+                forward: Components.Schemas.Question.ForwardPayload? = nil,
+                destination: Components.Schemas.Question.DestinationPayload? = nil,
+                usb: Components.Schemas.Question.UsbPayload? = nil,
+                deleteMachine: Components.Schemas.Question.DeleteMachinePayload? = nil
             ) {
                 self.id = id
                 self.kind = kind
@@ -6030,14 +5830,13 @@ extension Components {
                 self.quickAllow = quickAllow
                 self.askedAt = askedAt
                 self.expiresAt = expiresAt
-                self.useMachine = useMachine
-                self.createMachines = createMachines
-                self.useAgain = useAgain
-                self.copyFile = copyFile
-                self.readFile = readFile
+                self.machine = machine
+                self.folder = folder
+                self.file = file
+                self.forward = forward
+                self.destination = destination
+                self.usb = usb
                 self.deleteMachine = deleteMachine
-                self.forwardPorts = forwardPorts
-                self.reachAddress = reachAddress
             }
             public enum CodingKeys: String, CodingKey {
                 case id
@@ -6053,18 +5852,100 @@ extension Components {
                 case quickAllow
                 case askedAt
                 case expiresAt
-                case useMachine
-                case createMachines
-                case useAgain
-                case copyFile
-                case readFile
+                case machine
+                case folder
+                case file
+                case forward
+                case destination
+                case usb
                 case deleteMachine
-                case forwardPorts
-                case reachAddress
+            }
+        }
+        /// A folder of the Mac with what it holds, or one item. A folder offered only `once` is wide or hidden.
+        ///
+        /// - Remark: Generated from `#/components/schemas/MacItem`.
+        public struct MacItem: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/MacItem/path`.
+            public var path: Swift.String
+            /// `from` copies out of it, `into` writes to it.
+            ///
+            /// - Remark: Generated from `#/components/schemas/MacItem/access`.
+            public struct AccessPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/MacItem/access/value1`.
+                @frozen public enum Value1Payload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case from = "from"
+                    case into = "into"
+                }
+                /// - Remark: Generated from `#/components/schemas/MacItem/access/value1`.
+                public var value1: Components.Schemas.MacItem.AccessPayload.Value1Payload?
+                /// - Remark: Generated from `#/components/schemas/MacItem/access/value2`.
+                public var value2: Swift.String?
+                /// Creates a new `AccessPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                ///   - value2:
+                public init(
+                    value1: Components.Schemas.MacItem.AccessPayload.Value1Payload? = nil,
+                    value2: Swift.String? = nil
+                ) {
+                    self.value1 = value1
+                    self.value2 = value2
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    var errors: [any Swift.Error] = []
+                    do {
+                        self.value1 = try decoder.decodeFromSingleValueContainer()
+                    } catch {
+                        errors.append(error)
+                    }
+                    do {
+                        self.value2 = try decoder.decodeFromSingleValueContainer()
+                    } catch {
+                        errors.append(error)
+                    }
+                    try Swift.DecodingError.verifyAtLeastOneSchemaIsNotNil(
+                        [
+                            self.value1,
+                            self.value2
+                        ],
+                        type: Self.self,
+                        codingPath: decoder.codingPath,
+                        errors: errors
+                    )
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeFirstNonNilValueToSingleValueContainer([
+                        self.value1,
+                        self.value2
+                    ])
+                }
+            }
+            /// `from` copies out of it, `into` writes to it.
+            ///
+            /// - Remark: Generated from `#/components/schemas/MacItem/access`.
+            public var access: Components.Schemas.MacItem.AccessPayload
+            /// Creates a new `MacItem`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - access: `from` copies out of it, `into` writes to it.
+            public init(
+                path: Swift.String,
+                access: Components.Schemas.MacItem.AccessPayload
+            ) {
+                self.path = path
+                self.access = access
+            }
+            public enum CodingKeys: String, CodingKey {
+                case path
+                case access
             }
         }
         /// - Remark: Generated from `#/components/schemas/PortForward`.
         public struct PortForward: Codable, Hashable, Sendable {
+            /// tcp or udp.
+            ///
             /// - Remark: Generated from `#/components/schemas/PortForward/transport`.
             public var transport: Swift.String
             /// - Remark: Generated from `#/components/schemas/PortForward/macPort`.
@@ -6076,7 +5957,7 @@ extension Components {
             /// Creates a new `PortForward`.
             ///
             /// - Parameters:
-            ///   - transport:
+            ///   - transport: tcp or udp.
             ///   - macPort:
             ///   - guestAddress:
             ///   - guestPort:
@@ -6098,110 +5979,26 @@ extension Components {
                 case guestPort
             }
         }
-        /// - Remark: Generated from `#/components/schemas/Access`.
-        public struct Access: Codable, Hashable, Sendable {
-            /// What the agent asks for now.
-            ///
-            /// - Remark: Generated from `#/components/schemas/Access/needed`.
-            public var needed: [Components.Schemas.ScopeOffer]
-            /// What the person may add.
-            ///
-            /// - Remark: Generated from `#/components/schemas/Access/offered`.
-            public var offered: [Components.Schemas.ScopeOffer]
-            /// The administrator's account the agent would act as.
-            ///
-            /// - Remark: Generated from `#/components/schemas/Access/administrator`.
-            public var administrator: Swift.String?
-            /// - Remark: Generated from `#/components/schemas/Access/shares`.
-            public var shares: [Components.Schemas.Share]?
-            /// Creates a new `Access`.
-            ///
-            /// - Parameters:
-            ///   - needed: What the agent asks for now.
-            ///   - offered: What the person may add.
-            ///   - administrator: The administrator's account the agent would act as.
-            ///   - shares:
-            public init(
-                needed: [Components.Schemas.ScopeOffer],
-                offered: [Components.Schemas.ScopeOffer],
-                administrator: Swift.String? = nil,
-                shares: [Components.Schemas.Share]? = nil
-            ) {
-                self.needed = needed
-                self.offered = offered
-                self.administrator = administrator
-                self.shares = shares
-            }
-            public enum CodingKeys: String, CodingKey {
-                case needed
-                case offered
-                case administrator
-                case shares
-            }
-        }
-        /// - Remark: Generated from `#/components/schemas/RestoredGrant`.
-        public struct RestoredGrant: Codable, Hashable, Sendable {
-            /// - Remark: Generated from `#/components/schemas/RestoredGrant/machineName`.
-            public var machineName: Swift.String?
-            /// - Remark: Generated from `#/components/schemas/RestoredGrant/scopes`.
-            public var scopes: [Components.Schemas.ScopeOffer]
-            /// - Remark: Generated from `#/components/schemas/RestoredGrant/shares`.
-            public var shares: [Components.Schemas.Share]?
-            /// - Remark: Generated from `#/components/schemas/RestoredGrant/duration`.
-            public var duration: Components.Schemas.DurationOffer?
-            /// Creates a new `RestoredGrant`.
-            ///
-            /// - Parameters:
-            ///   - machineName:
-            ///   - scopes:
-            ///   - shares:
-            ///   - duration:
-            public init(
-                machineName: Swift.String? = nil,
-                scopes: [Components.Schemas.ScopeOffer],
-                shares: [Components.Schemas.Share]? = nil,
-                duration: Components.Schemas.DurationOffer? = nil
-            ) {
-                self.machineName = machineName
-                self.scopes = scopes
-                self.shares = shares
-                self.duration = duration
-            }
-            public enum CodingKeys: String, CodingKey {
-                case machineName
-                case scopes
-                case shares
-                case duration
-            }
-        }
         /// - Remark: Generated from `#/components/schemas/Decision`.
         public struct Decision: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/Decision/isAllowed`.
             public var isAllowed: Swift.Bool
-            /// With an Allow of access. Left out ones are refused.
-            ///
-            /// - Remark: Generated from `#/components/schemas/Decision/scopes`.
-            public var scopes: [Components.Schemas.Scope]?
             /// - Remark: Generated from `#/components/schemas/Decision/duration`.
             public var duration: Components.Schemas.GrantDuration?
             /// Creates a new `Decision`.
             ///
             /// - Parameters:
             ///   - isAllowed:
-            ///   - scopes: With an Allow of access. Left out ones are refused.
             ///   - duration:
             public init(
                 isAllowed: Swift.Bool,
-                scopes: [Components.Schemas.Scope]? = nil,
                 duration: Components.Schemas.GrantDuration? = nil
             ) {
                 self.isAllowed = isAllowed
-                self.scopes = scopes
                 self.duration = duration
             }
             public enum CodingKeys: String, CodingKey {
                 case isAllowed
-                case scopes
                 case duration
             }
         }
@@ -6213,28 +6010,24 @@ extension Components {
         public struct GivenDecision: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/GivenDecision/isAllowed`.
             public var isAllowed: Swift.Bool
-            /// - Remark: Generated from `#/components/schemas/GivenDecision/scopes`.
-            public var scopes: [Components.Schemas.Scope]?
+            /// With every Allow, and with nothing else.
+            ///
             /// - Remark: Generated from `#/components/schemas/GivenDecision/duration`.
             public var duration: Components.Schemas.GrantDuration?
             /// Creates a new `GivenDecision`.
             ///
             /// - Parameters:
             ///   - isAllowed:
-            ///   - scopes:
-            ///   - duration:
+            ///   - duration: With every Allow, and with nothing else.
             public init(
                 isAllowed: Swift.Bool,
-                scopes: [Components.Schemas.Scope]? = nil,
                 duration: Components.Schemas.GrantDuration? = nil
             ) {
                 self.isAllowed = isAllowed
-                self.scopes = scopes
                 self.duration = duration
             }
             public enum CodingKeys: String, CodingKey {
                 case isAllowed
-                case scopes
                 case duration
             }
             public init(from decoder: any Swift.Decoder) throws {
@@ -6243,17 +6036,12 @@ extension Components {
                     Swift.Bool.self,
                     forKey: .isAllowed
                 )
-                self.scopes = try container.decodeIfPresent(
-                    [Components.Schemas.Scope].self,
-                    forKey: .scopes
-                )
                 self.duration = try container.decodeIfPresent(
                     Components.Schemas.GrantDuration.self,
                     forKey: .duration
                 )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "isAllowed",
-                    "scopes",
                     "duration"
                 ])
             }
@@ -6369,8 +6157,6 @@ extension Components {
             public var isByCaller: Swift.Bool?
             /// - Remark: Generated from `#/components/schemas/Closing/decision`.
             public var decision: Components.Schemas.Decision?
-            /// - Remark: Generated from `#/components/schemas/Closing/replacedBy`.
-            public var replacedBy: Components.Schemas.Id?
             /// Creates a new `Closing`.
             ///
             /// - Parameters:
@@ -6379,21 +6165,18 @@ extension Components {
             ///   - by: The device or browser that answered. Left out for the Mac itself.
             ///   - isByCaller:
             ///   - decision:
-            ///   - replacedBy:
             public init(
                 reason: Components.Schemas.Closing.ReasonPayload,
                 at: Components.Schemas.Time,
                 by: Swift.String? = nil,
                 isByCaller: Swift.Bool? = nil,
-                decision: Components.Schemas.Decision? = nil,
-                replacedBy: Components.Schemas.Id? = nil
+                decision: Components.Schemas.Decision? = nil
             ) {
                 self.reason = reason
                 self.at = at
                 self.by = by
                 self.isByCaller = isByCaller
                 self.decision = decision
-                self.replacedBy = replacedBy
             }
             public enum CodingKeys: String, CodingKey {
                 case reason
@@ -6401,7 +6184,6 @@ extension Components {
                 case by
                 case isByCaller
                 case decision
-                case replacedBy
             }
         }
         /// - Remark: Generated from `#/components/schemas/QuestionEntry`.

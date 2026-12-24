@@ -271,8 +271,7 @@ extension IntegrationTests {
                     .first { $0.hasPrefix(prefix) }, "a question by the agent on \(Self.testName): \(listed)")
             #expect(listed.contains(" on \(Self.testName)"), "\(listed)")
             try environment.run(
-                environment.cli, "agents", "allow", key, "--vm", name, "--scope", "lifecycle,observe,input", "--for",
-                "24h")
+                environment.cli, "agents", "allow", key, "--vm", name, "--for", "24h")
 
             // wait_seconds is at most 30; a longer start goes on as a job, and its agent answers the CLI.
             let started = try session.call("vm_start", ["name": name, "wait_for": "agent", "wait_seconds": 30])

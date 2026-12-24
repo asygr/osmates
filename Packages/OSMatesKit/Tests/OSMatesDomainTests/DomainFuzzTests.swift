@@ -82,7 +82,7 @@ enum DomainFuzzTargets {
         #expect(
             taken == [
                 "claims-deny": .deny,
-                "claims-quick": RemoteDecision(isAllowed: true, scopes: [.observe], duration: .session),
+                "claims-quick": RemoteDecision(isAllowed: true, duration: .session),
             ])
     }
 

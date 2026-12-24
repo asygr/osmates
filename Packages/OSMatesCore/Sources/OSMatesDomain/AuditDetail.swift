@@ -388,16 +388,10 @@ public enum AuditDetail {
         switch answer {
         case .deny:
             return ["question": AuditValue(id.description), "answer": "deny"]
-        case .allow(let duration, let scopes, let folder, _):
-            var detail: Detail = [
-                "question": AuditValue(id.description), "answer": "allow",
-                "scopes": .texts(scopes.sorted().map(\.rawValue)),
-                "duration": AuditValue(duration?.rawValue ?? "once"),
+        case .allow(let duration):
+            return [
+                "question": AuditValue(id.description), "answer": "allow", "duration": AuditValue(duration.rawValue),
             ]
-            if let folder {
-                detail["folder"] = AuditValue(folder)
-            }
-            return detail
         }
     }
 

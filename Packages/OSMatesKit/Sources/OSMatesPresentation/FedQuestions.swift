@@ -17,20 +17,17 @@ final class FedQuestions: AgentAccessService, Sendable {
         self.send = send
     }
 
-    // The newest wording of each. One that left the list ended without a word.
+    // One that left the list ended without a word.
     func show(_ questions: [ApprovalRequest]) {
-        var newest: [ApprovalID: ApprovalRequest] = [:]
-        for question in questions where newest[question.id].map({ $0.sequence < question.sequence }) != false {
-            newest[question.id] = question
-        }
+        let now = Dictionary(questions.map { ($0.id, $0) }) { $1 }
         state.withLock { state in
-            var news = newest.values.filter { state.shown[$0.id] != $0 }
-            for gone in state.shown.values where newest[gone.id] == nil && !gone.state.isFinal {
+            var news = now.values.filter { state.shown[$0.id] != $0 }
+            for gone in state.shown.values where now[gone.id] == nil && !gone.state.isFinal {
                 var ended = gone
                 ended.state = .expired
                 news.append(ended)
             }
-            state.shown = newest
+            state.shown = now
             guard !news.isEmpty else { return }
             state.batches.append(news.sorted { $0.createdAt < $1.createdAt })
         }
@@ -51,11 +48,8 @@ final class FedQuestions: AgentAccessService, Sendable {
     func permissions() async throws -> AgentPermissions { throw RemoteQuestions.notHere }
     func grant(_ request: GrantRequest) async throws -> PermissionGrant { throw RemoteQuestions.notHere }
     func revoke(_ request: RevokeRequest) async throws -> Int { throw RemoteQuestions.notHere }
-    func setClientProfile(_ request: ClientProfileRequest) async throws -> AgentPermissions {
+    func waitForApproval(_ id: ApprovalID, waiting wait: Duration, keepingOpen: Bool) async throws -> Bool {
         throw RemoteQuestions.notHere
     }
-    func waitForApproval(_ id: ApprovalID, waiting wait: Duration) async throws -> ApprovalOutcome {
-        throw RemoteQuestions.notHere
-    }
-    func machineAccess() async throws -> [MachineAccess] { throw RemoteQuestions.notHere }
+    func machineAccess() async throws -> [VirtualMachineID: MachineAccess] { throw RemoteQuestions.notHere }
 }

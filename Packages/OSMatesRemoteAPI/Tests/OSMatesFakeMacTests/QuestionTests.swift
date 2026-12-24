@@ -10,7 +10,7 @@ import Testing
     typealias Schemas = Components.Schemas
     typealias Decision = Schemas.GivenDecision
 
-    static let session = Decision(isAllowed: true, scopes: [.init(.observe)], duration: .init(.session))
+    static let session = Decision(isAllowed: true, duration: .init(.session))
 
     let clock = FakeClock()
     let answering = P256.Signing.PrivateKey()
@@ -20,9 +20,8 @@ import Testing
 
     init() throws {
         var contents = FakeContents()
-        contents.questions[0].quickAllow = .init(
-            isAllowed: true, scopes: [.init(.observe)], duration: .init(.session))
-        contents.questions[0].durations?.append(.init(duration: .init(.always), title: "Always"))
+        contents.questions[0].quickAllow = .init(.session)
+        contents.questions[0].durations.append(.init(.always))
         mac = try FakeMac(
             caller: Caller(
                 id: "phone", kind: .device, confirmationKey: confirmation.publicKey, answerKey: answering.publicKey),
@@ -77,7 +76,7 @@ import Testing
     }
 
     @Test func onlyTheQuickAllowGoesWithoutAConfirmation() async throws {
-        let always = Decision(isAllowed: true, scopes: [.init(.observe)], duration: .init(.always))
+        let always = Decision(isAllowed: true, duration: .init(.always))
         #expect(await problem(try await sealed(always))?.code.known == .notOffered)
         #expect(await problem(try await sealed(always, with: confirmation)) == nil)
     }

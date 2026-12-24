@@ -61,10 +61,10 @@ extension IntegrationTests {
         }
 
         // The person allows the client before its first call, by its program; a client a script runs in an interpreter is
-        // the interpreter (ADR-0077).
+        // the interpreter (ADR-0282).
         func allow(_ programs: [String], on machine: String, in environment: IntegrationEnvironment) throws {
             for name in programs {
-                try environment.allowAgents(on: machine, scopes: [.observe], client: try program(name).path)
+                try environment.allowAgents(on: machine, viewOnly: true, client: try program(name).path)
             }
         }
 
@@ -160,7 +160,7 @@ extension IntegrationTests {
             let claude = try program("claude")
             let name = try libraryMachine("contract-tasks", in: environment)
             defer { environment.remove(name) }
-            try environment.allowAgents(on: name, scopes: [.observe, .execUser, .execAdmin], client: claude.path)
+            try environment.allowAgents(on: name, client: claude.path)
             let boot = try environment.guestOutput(name, "cat", "/proc/sys/kernel/random/boot_id")
             let sent = environment.workDirectory.appending(path: "\(name).requests")
             let received = environment.workDirectory.appending(path: "\(name).responses")
@@ -316,58 +316,36 @@ extension IntegrationTests {
             return max(text, structured)
         }
 
-        static func askingPrompt(_ machine: String) -> String {
-            """
-            Use only the osmates MCP tools. Call vm_exec once for the virtual machine named \(machine), with argv \
-            ["true"]. If it fails, do not call it again: reply with its error text exactly and nothing else.
-            """
-        }
-
-        // `claude -p` serves no elicitation, so the call fails naming `osmates agents allow` (ADR-0077 point 8).
+        // `claude -p` shows nothing, and its call waits for the person all the same (ADR-0282).
         @Test(
             .enabled(if: clients.contains("claude")), .enabled(if: installed("claude"), "claude is not on PATH"),
             .timeLimit(.minutes(10)))
-        func claudeCodePrintModeEndsAtAQuestion() async throws {
+        func claudeCodePrintModeWaitsForThePerson() async throws {
             let environment = try #require(environment)
             let claude = try program("claude")
             let spec = try await startMachine("contract-claude-ask", in: environment)
             defer { environment.stop(spec) }
-            try allow(["claude"], on: spec.name, in: environment)
-            let grants = try self.grants(in: environment)
-            let before = Set(try jobs(in: environment).compactMap { $0["id"] as? String })
+            _ = try? environment.run(environment.cli, "agents", "revoke", claude.path)
+            let arguments = [
+                "-p", Self.prompt(spec.name), "--mcp-config", try claudeConfiguration(), "--strict-mcp-config",
+                "--allowedTools", "mcp__osmates__screen_capture", "--output-format", "json",
+            ]
 
-            let ended = try IntegrationEnvironment.finished(
-                claude,
-                [
-                    "-p", Self.askingPrompt(spec.name), "--mcp-config", try claudeConfiguration(),
-                    "--strict-mcp-config", "--tools", "", "--allowedTools", "mcp__osmates__vm_exec",
-                    "--output-format", "stream-json", "--verbose", "--no-session-persistence",
-                ], input: "", timeout: .seconds(300))
+            let run = Task.detached {
+                try IntegrationEnvironment.finished(claude, arguments, input: "", timeout: .seconds(480))
+            }
+            #expect(
+                try await environment.eventually(timeout: .seconds(120)) {
+                    try !questions(on: spec.name, in: environment).isEmpty
+                }, "its call asks")
+            // Past Claude Code's own first minute on a call.
+            try await Task.sleep(for: .seconds(70))
+            try environment.allowAgents(on: spec.name, client: claude.path)
 
+            let ended = try await run.value
             #expect(ended.worked, "\(ended.errors)")
-            let events = Self.events(in: ended.output)
-            let refusals = Self.results(
-                of: Set(Self.uses(of: "mcp__osmates__vm_exec", in: events).map(\.id)), in: events)
-            #expect(!refusals.isEmpty, "\(ended.output)")
-            for refusal in refusals {
-                #expect(refusal.isError, "\(refusal.text)")
-                #expect(refusal.text.contains("was not opened"), "\(refusal.text)")
-                #expect(
-                    refusal.text.contains("osmates agents allow ") && refusal.text.contains("--vm \(spec.id) --scope "),
-                    "\(refusal.text)")
-            }
-            let answer = try #require(
-                events.last { $0["type"] as? String == "result" }?["result"] as? String, "\(ended.output)")
-            #expect(
-                answer.contains("osmates agents allow ") && answer.contains("--vm \(spec.id) --scope "), "\(answer)")
-            #expect(try self.grants(in: environment) == grants, "the run changed what clients may do")
-            let ran = try jobs(in: environment).filter {
-                !before.contains($0["id"] as? String ?? "") && $0["machine"] as? String == spec.name
-            }
-            #expect(ran.isEmpty, "\(ran)")
-            #expect(
-                try await environment.eventually { try questions(on: spec.name, in: environment).isEmpty },
-                "a question on \(spec.name) outlived the run")
+            check(try result(of: ended.output))
+            #expect(try questions(on: spec.name, in: environment).isEmpty)
         }
 
         // Claude Code loads a server's skills only in an interactive session (ADR-0241), so `claude` runs in a terminal
@@ -557,37 +535,10 @@ extension IntegrationTests {
             }
         }
 
-        // What Claude Code gave the model back for those calls.
-        static func results(of calls: Set<String>, in events: [[String: Any]]) -> [(isError: Bool, text: String)] {
-            events.filter { $0["type"] as? String == "user" }.flatMap(blocks(of:))
-                .filter { $0["type"] as? String == "tool_result" && calls.contains($0["tool_use_id"] as? String ?? "") }
-                .map { block in
-                    let text =
-                        switch block["content"] {
-                        case let text as String: text
-                        case let parts as [[String: Any]]: parts.compactMap { $0["text"] as? String }.joined()
-                        default: ""
-                        }
-                    return (block["is_error"] as? Bool ?? false, text)
-                }
-        }
-
         // The jobs osmatesd keeps, as the person lists them.
         func jobs(in environment: IntegrationEnvironment) throws -> [[String: Any]] {
             let output = try environment.run(environment.cli, "job", "list", "--json")
             return try #require(try JSONSerialization.jsonObject(with: Data(output.utf8)) as? [[String: Any]])
-        }
-
-        // What clients may do, as `osmates agents list` shows it, with each grant's scopes, a set, in one order.
-        func grants(in environment: IntegrationEnvironment) throws -> [String] {
-            let output = try environment.run(environment.cli, "agents", "list", "--json")
-            let permissions = try #require(try JSONSerialization.jsonObject(with: Data(output.utf8)) as? [String: Any])
-            return try ((permissions["grants"] as? [[String: Any]]) ?? []).map { grant in
-                var grant = grant
-                grant["scopes"] = (grant["scopes"] as? [String])?.sorted()
-                return String(
-                    decoding: try JSONSerialization.data(withJSONObject: grant, options: .sortedKeys), as: UTF8.self)
-            }.sorted()
         }
 
         // The open questions about a machine, as `osmates agents list` shows them.
@@ -716,8 +667,7 @@ extension IntegrationTests {
             let environment = try #require(environment)
             let spec = try await startMachine("contract-codex-\(approval.rawValue)", in: environment)
             defer { environment.stop(spec) }
-            try environment.allowAgents(
-                on: spec.name, scopes: [.observe, .lifecycle], client: try program("codex").path)
+            try environment.allowAgents(on: spec.name, client: try program("codex").path)
             let sent = environment.workDirectory.appending(path: "\(spec.name).requests")
             try? FileManager.default.removeItem(at: sent)
             defer { try? FileManager.default.removeItem(at: sent) }
@@ -906,7 +856,7 @@ extension IntegrationTests {
             let logins = try loginFiles()
             let spec = try await startMachine("contract-hermes", in: environment)
             defer { environment.stop(spec) }
-            try environment.allowAgents(on: spec.name, scopes: [.observe], client: try hermesPython())
+            try environment.allowAgents(on: spec.name, viewOnly: true, client: try hermesPython())
             let home = try hermesHome("contract-hermes")
             let hermes = try program("hermes").path
             defer {

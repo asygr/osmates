@@ -191,14 +191,14 @@ import Testing
     }
 
     @Test func aNewMemberOfAQuestionSaysWhetherItWidensAnAllow() throws {
-        let needed = "        needed: {"
+        let path = "        path: {"
         #expect(
-            try breaks(needed, "        camera: { type: boolean }\n" + needed, after: "    Access:\n")
+            try breaks(path, "        camera: { type: boolean }\n" + path, after: "    MacItem:\n")
                 .contains(
-                    "Question.useMachine.camera: an older app shows the question without it, so x-widens has to say "
+                    "Question.folder.camera: an older app shows the question without it, so x-widens has to say "
                         + "if that matters"))
         #expect(
-            try breaks(needed, "        camera: { type: boolean, x-widens: true }\n" + needed, after: "    Access:\n")
+            try breaks(path, "        camera: { type: boolean, x-widens: true }\n" + path, after: "    MacItem:\n")
                 == [])
     }
 }

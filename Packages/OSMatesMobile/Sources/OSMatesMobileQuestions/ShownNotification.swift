@@ -15,7 +15,7 @@ struct ShownNotification: Hashable, Sendable {
         self.id = id
         isQuestion =
             switch QuestionCategory(rawValue: content.categoryIdentifier) {
-            case .quick, .careful: true
+            case .quick, .careful, .deletion: true
             case .unread, .closed, nil: false
             }
         if let reference = QuestionNotification.reference(in: content) {

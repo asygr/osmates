@@ -47,8 +47,7 @@ struct AnsweringDevice {
     let start = RemoteQuestionTests.asked
     var ledger = QuestionLedger()
     var request = ApprovalRequest(
-        sequence: 1, client: RemoteQuestionTests.agent, session: .remote(RemoteSessionID()), transport: .device,
-        subject: RemoteQuestionTests.grant([.observe], offered: [.observe, .input]),
+        sequence: 1, client: RemoteQuestionTests.agent, subject: RemoteQuestionTests.use,
         createdAt: RemoteQuestionTests.asked)
 
     init() { ledger.follow([AskedQuestion(request)], at: 1, now: start) }
@@ -66,9 +65,8 @@ struct AnsweringDevice {
             token, by: way, from: caller?.tls.id, devices: devices, keys: mac, now: start.addingTimeInterval(after))
     }
 
-    mutating func close(_ closing: ApprovalClosing, _ state: ApprovalState) {
-        request.state = state
-        request.closing = closing
+    mutating func close(_ closing: ApprovalClosing) {
+        request.close(closing)
         ledger.follow([AskedQuestion(request)], at: 2, now: start.addingTimeInterval(1))
     }
 
@@ -87,8 +85,7 @@ struct AnsweringDevice {
 
     @Test mutating func theQuickAllowAndANoNeedNoConfirmation() throws {
         let entry = try entry(for: phone)
-        let quick = try #require(entry.question.quickAllow)
-        for decision in [quick, .deny] {
+        for decision in [RemoteDecision(isAllowed: true, duration: .session), .deny] {
             guard case .take(let answer) = try judge(phone.answer(entry, decision, to: mac), from: phone) else {
                 Issue.record("not taken")
                 return
@@ -97,25 +94,47 @@ struct AnsweringDevice {
         }
     }
 
-    @Test mutating func anyOtherAllowNeedsTheConfirmationKey() throws {
-        let entry = try entry(for: phone)
-        let more = RemoteDecision(isAllowed: true, scopes: [.observe, .input], duration: .always)
-        let tapped = try phone.answer(entry, more, to: mac)
-        #expect(throws: QuestionLedger.Refusal.notOffered) { try judge(tapped, from: phone) }
-        #expect(throws: QuestionLedger.Refusal.notOffered) { try judge(tapped, .cloud, from: nil) }
-        #expect(throws: QuestionLedger.Refusal.badToken) { try judge(tapped, .confirmed, from: phone) }
-        let confirmed = try phone.answer(entry, more, confirmed: true, to: mac)
-        #expect(throws: QuestionLedger.Refusal.badToken) { try judge(confirmed, .answer, from: phone) }
-        for (way, caller) in [(RemoteAnswerWay.confirmed, phone as AnsweringDevice?), (.cloud, nil)] {
-            guard case .take(let answer) = try judge(confirmed, way, from: caller) else {
-                Issue.record("not taken")
-                return
+    // Every kind for every length, by the network, iCloud and a browser: only the tap ADR-0282 names is taken.
+    @Test func anyOtherAllowNeedsTheConfirmationKey() throws {
+        let passkey = DeviceReference(id: .passkey(), name: "Laptop", fingerprint: DeviceFingerprint(spki: Data([1])))
+        for subject in try RemoteQuestionTests.subjects() {
+            let request = ApprovalRequest(
+                sequence: 1, client: RemoteQuestionTests.agent, subject: subject, createdAt: start)
+            var ledger = QuestionLedger()
+            ledger.follow([AskedQuestion(request)], at: 1, now: start)
+            let id = request.id.rawValue
+            let entry = try #require(try ledger.entry(id, for: phone.tls.id, signedBy: mac.signing))
+            let shown = try #require(try ledger.entry(id, for: passkey.id, signedBy: mac.signing))
+            for duration in GrantDuration.allCases {
+                let allow = RemoteDecision(isAllowed: true, duration: duration)
+                func verdict(_ way: RemoteAnswerWay, confirmed: Bool) throws -> QuestionLedger.Verdict {
+                    try ledger.judge(
+                        phone.answer(entry, allow, confirmed: confirmed, to: mac), by: way,
+                        from: way == .cloud ? nil : phone.tls.id, devices: devices, keys: mac, now: start)
+                }
+                let isQuick = subject == RemoteQuestionTests.use && duration == .session
+                for way in [RemoteAnswerWay.answer, .cloud] {
+                    let taken = try? verdict(way, confirmed: false)
+                    #expect((taken != nil) == isQuick, "\(subject) for \(duration) by \(way)")
+                }
+                let confirmed = try? verdict(.confirmed, confirmed: true)
+                #expect((confirmed != nil) == request.durations.contains(duration), "\(subject) for \(duration)")
+                #expect(throws: QuestionLedger.Refusal.notOffered, "a browser, \(subject) for \(duration)") {
+                    try ledger.judge(
+                        allow, digest: shown.digest, to: id, from: passkey, isConfirmed: false, now: start)
+                }
             }
-            #expect(answer.isConfirmed)
         }
-        let usb = RemoteDecision(isAllowed: true, scopes: [.usb], duration: .session)
-        #expect(throws: QuestionLedger.Refusal.notOffered) {
-            try judge(phone.answer(entry, usb, confirmed: true, to: mac), .confirmed, from: phone)
+    }
+
+    @Test mutating func eachWayTakesItsOwnKey() throws {
+        let entry = try entry(for: phone)
+        let quick = RemoteDecision(isAllowed: true, duration: .session)
+        #expect(throws: QuestionLedger.Refusal.badToken) {
+            try judge(phone.answer(entry, quick, to: mac), .confirmed, from: phone)
+        }
+        #expect(throws: QuestionLedger.Refusal.badToken) {
+            try judge(phone.answer(entry, quick, confirmed: true, to: mac), .answer, from: phone)
         }
     }
 
@@ -158,21 +177,22 @@ struct AnsweringDevice {
     @Test mutating func anAnswerIsToTheWordsTheDeviceGot() throws {
         let old = try entry(for: phone)
         let answer = try phone.answer(old, .deny, to: mac)
-        request.subject = RemoteQuestionTests.grant([.observe, .network])
-        ledger.follow([AskedQuestion(request)], at: 2, now: start.addingTimeInterval(1))
-        let next = "\(request.id)-2"
+        request.close(ApprovalClosing(reason: .replaced, at: start))
+        let next = ApprovalRequest(
+            sequence: 2, client: request.client, subject: RemoteQuestionTests.sharing, createdAt: start)
+        ledger.follow([AskedQuestion(request), AskedQuestion(next)], at: 2, now: start.addingTimeInterval(1))
         #expect(
             throws: QuestionLedger.Refusal.closed(try #require(ledger.closing(of: old.question.id, for: phone.tls.id)))
         ) { try judge(answer, from: phone) }
-        #expect(try entry(for: phone).closing?.replacedBy == next)
-        let new = try entry(for: phone, next)
+        #expect(try entry(for: phone).closing?.reason == .replaced)
+        let new = try entry(for: phone, next.id.rawValue)
         #expect(new.question.risk == .confirm && new.closing == nil)
         // The new question's name over the old one's words.
         var moved = phone.claims(old, .deny, to: mac)
-        moved.question = next
+        moved.question = next.id.rawValue
         #expect(throws: QuestionLedger.Refusal.changed) { try judge(phone.seal(moved, to: mac), from: phone) }
         let ids = try ledger.list(for: phone.tls.id, signedBy: mac.signing).map(\.question.id)
-        #expect(ids == [next, old.question.id])
+        #expect(ids == [next.id.rawValue, old.question.id])
     }
 
     @Test mutating func theFirstAnswerWinsAndCountsAgain() throws {
@@ -181,8 +201,7 @@ struct AnsweringDevice {
         guard case .take(let taken) = try judge(mine, from: phone) else { return }
         close(
             ApprovalClosing(
-                reason: .denied, at: start, by: phone.paired().reference, decision: .deny, digest: taken.digest),
-            .denied)
+                reason: .denied, at: start, by: phone.paired().reference, decision: .deny, digest: taken.digest))
         #expect(try judge(mine, from: phone) == .taken(request.id.rawValue))
         #expect(try judge(mine, .cloud, from: nil) == .taken(request.id.rawValue))
         let closing = RemoteClosing(reason: .denied, at: start, by: "Phone", isByCaller: false, decision: .deny)
@@ -200,7 +219,7 @@ struct AnsweringDevice {
         #expect(throws: QuestionLedger.Refusal.expired) {
             try judge(answer, from: phone, after: RemoteQuestion.lifetime)
         }
-        close(ApprovalClosing(reason: .expired, at: start), .expired)
+        close(ApprovalClosing(reason: .expired, at: start))
         #expect(throws: QuestionLedger.Refusal.expired) { try judge(answer, from: phone) }
     }
 
@@ -211,7 +230,7 @@ struct AnsweringDevice {
     }
 
     @Test mutating func aClosedQuestionIsKeptForAWhile() throws {
-        close(ApprovalClosing(reason: .withdrawn, at: start), .expired)
+        close(ApprovalClosing(reason: .withdrawn, at: start))
         ledger.follow([], at: 3, now: start.addingTimeInterval(2 * RemoteQuestion.lifetime - 1))
         #expect(ledger.entries.count == 1)
         ledger.follow([], at: 1, now: start.addingTimeInterval(3 * RemoteQuestion.lifetime))
@@ -237,7 +256,7 @@ struct AnsweringDevice {
     }
 
     @Test mutating func aClosingSaysWhoAndHow() throws {
-        close(ApprovalClosing(reason: .allowed, at: start, by: phone.paired().reference), .allowed)
+        close(ApprovalClosing(reason: .allowed, at: start, by: phone.paired().reference))
         let copy = try #require(try ledger.copies(for: devices, signedBy: mac.signing).first)
         #expect(copy.kind == .closing && copy.name == "closing-\(request.id)")
         #expect(try ledger.copies(for: devices, signedBy: mac.signing) == [copy], "signed once")
@@ -261,14 +280,13 @@ struct AnsweringDevice {
         let id = request.id.rawValue
         let entry = try #require(try ledger.entry(id, for: passkey.id, signedBy: mac.signing))
         #expect(entry.token == nil && !entry.digest.isEmpty)
-        let quick = try #require(entry.question.quickAllow)
-        let wider = RemoteDecision(isAllowed: true, scopes: [.observe, .input], duration: quick.duration)
+        let allow = RemoteDecision(isAllowed: true, duration: .session)
         func judge(_ decision: RemoteDecision, _ digest: String, _ isConfirmed: Bool) throws -> QuestionLedger.Verdict {
             try ledger.judge(decision, digest: digest, to: id, from: passkey, isConfirmed: isConfirmed, now: start)
         }
         #expect(throws: QuestionLedger.Refusal.changed) { try judge(.deny, "other words", false) }
-        #expect(throws: QuestionLedger.Refusal.notOffered) { try judge(wider, entry.digest, false) }
-        for (decision, isConfirmed) in [(RemoteDecision.deny, false), (quick, false), (wider, true)] {
+        #expect(throws: QuestionLedger.Refusal.notOffered) { try judge(allow, entry.digest, false) }
+        for (decision, isConfirmed) in [(RemoteDecision.deny, false), (allow, true)] {
             guard case .take(let answer) = try judge(decision, entry.digest, isConfirmed) else {
                 Issue.record("not taken")
                 continue

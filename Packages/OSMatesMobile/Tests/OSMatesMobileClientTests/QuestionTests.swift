@@ -26,8 +26,7 @@ import UserNotifications
     init() async throws {
         keys = try MemoryKeys()
         var contents = FakeContents()
-        contents.questions[0].quickAllow = .init(
-            isAllowed: true, scopes: [.init(.observe)], duration: .init(.session))
+        contents.questions[0].quickAllow = .init(.session)
         server = try await TLSMac(contents: contents)
         let secret = Data(repeating: 7, count: 32)
         server.desk.open(.scan(secret: secret))
@@ -55,8 +54,8 @@ import UserNotifications
     @Test func aQuestionArrivesWithWhatAnAllowGives() async throws {
         let question = try await asked()
         #expect(question.macID == mac.id && question.machineName == "Debian" && question.canBeAllowedHere)
-        #expect(question.access?.needed == [QuestionOffer("observe", "See the screen")])
-        #expect(question.quickAllow == .session && question.durations.map(\.id) == ["session"])
+        #expect(question.subject == .machine([]))
+        #expect(question.quickAllow == .session && question.durations == [.session])
     }
 
     @Test func bothKeysAnswerWhatTheyMay() async throws {
@@ -90,8 +89,8 @@ import UserNotifications
     @Test func aQuestionOfALaterMacCanOnlyBeRefused() async throws {
         questions.ask(
             try serverQuestion("q2") {
-                $0.critical = ["useMachine.camera"]
-                $0.quickAllow = .init(isAllowed: true)
+                $0.critical = ["machine.camera"]
+                $0.quickAllow = .init(.session)
             })
         let later = try await #require(try link.questions().first { $0.id == "q2" })
         #expect(!later.canBeAllowedHere && later.quickAllow == nil && later.summary == "Use “Debian”")
@@ -101,14 +100,15 @@ import UserNotifications
 
     // Nobody can allow what the page doesn't say.
     @Test func aQuestionWithAPartMissingCanOnlyBeRefused() async throws {
-        questions.ask(try serverQuestion("q2") { $0.useMachine = nil })
+        questions.ask(try serverQuestion("q2") { $0.machine = nil })
+        questions.ask(try serverQuestion("q4") { $0.machineName = nil })
         questions.ask(
             try serverQuestion("q3") {
-                $0.kind = .init(.copyFile)
-                $0.copyFile = .init(direction: .init(text: "sideways"), macPath: "/a", guestPath: "/b")
+                $0.kind = .init(.file)
+                $0.file = .init(path: "/a", access: .init(text: "sideways"))
             })
         let read = try await link.questions()
-        for id in ["q2", "q3"] {
+        for id in ["q2", "q3", "q4"] {
             let question = try #require(read.first { $0.id == id })
             #expect(!question.canBeAllowedHere && question.quickAllow == nil)
         }
@@ -185,8 +185,8 @@ import UserNotifications
         try await publish()
         let content = UNMutableNotificationContent()
         let notification = await notification()
-        notification.fill(content) { _ in "" }
-        #expect(content.title == "Allow “Claude Code” to use “Debian”?" && content.body == "Debian")
+        notification.fill(content) { _ in "words" }
+        #expect(content.title == "words" && content.body == "Debian")
         #expect(content.categoryIdentifier == QuestionCategory.quick.rawValue)
         #expect(content.interruptionLevel == .timeSensitive && content.threadIdentifier == mac.id)
         #expect(
@@ -202,6 +202,14 @@ import UserNotifications
         let content = UNMutableNotificationContent()
         await notification("q2").fill(content) { _ in "" }
         #expect(content.categoryIdentifier == QuestionCategory.careful.rawValue)
+        questions.ask(
+            try serverQuestion("q3") {
+                $0.kind = .init(.deleteMachine)
+                $0.deleteMachine = .init(snapshotCount: 0)
+            })
+        try await publish("q3")
+        await notification("q3").fill(content) { _ in "" }
+        #expect(content.categoryIdentifier == QuestionCategory.deletion.rawValue)
     }
 
     @Test func aClosingIsQuiet() async throws {
@@ -250,14 +258,15 @@ import UserNotifications
     func question(_ id: String) -> QuestionReference { QuestionReference(macID: "studio", questionID: id) }
 
     @Test func onlyAnAnswerThatCanBeGivenAgainHasButtons() {
-        let again = LostAnswer.notSent.content(about: .sample(), words: "words")
+        let again = LostAnswer.notSent.content(about: .sample(), title: "title", words: "words")
+        #expect(again.title == "title")
         #expect(again.categoryIdentifier == QuestionCategory.quick.rawValue && again.body == "words")
         for failure in [LostAnswer.gone, .refused, .failed] {
-            let content = failure.content(about: .sample(), words: "words")
+            let content = failure.content(about: .sample(), title: "", words: "words")
             #expect(content.categoryIdentifier == QuestionCategory.unread.rawValue)
             #expect(QuestionNotification.token(in: content) != nil)
         }
-        #expect(QuestionNotification.token(in: LostAnswer.failed.content(about: nil, words: "")) == nil)
+        #expect(QuestionNotification.token(in: LostAnswer.failed.content(about: nil, title: "", words: "")) == nil)
     }
 
     @Test func whatCannotBeShownSaysWhy() async throws {

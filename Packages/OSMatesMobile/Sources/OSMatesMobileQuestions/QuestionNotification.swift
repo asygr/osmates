@@ -11,6 +11,7 @@ public enum QuestionCategory: String, CaseIterable, Sendable {
     case quick = "question.quick"
     // Don't Allow alone. An Allow is given in the app, which a tap opens.
     case careful = "question.careful"
+    case deletion = "question.deletion"
     case closed = "question.closed"
 }
 
@@ -19,8 +20,7 @@ public enum QuestionAction: String, Sendable {
     case allow = "question.allow"
 }
 
-// What a notification of the app says. The lock screen shows it, so a question is its title and the machine's name: the
-// summary can hold paths and an agent's words.
+// What a notification of the app says. A locked screen shows it.
 public enum QuestionNotification: Hashable, Sendable {
     case question(AgentQuestion)
     case closed(QuestionReference, QuestionClosing)
@@ -61,14 +61,15 @@ public enum QuestionNotification: Hashable, Sendable {
         (CKNotification(fromRemoteNotificationDictionary: userInfo) as? CKQueryNotification)?.recordID?.recordName
     }
 
-    // `words` are for everything but a question, whose words are the Mac's.
+    // `words` are the app's: a question's title without a path, an address or a reason, and a line for the others.
     public func fill(_ content: UNMutableNotificationContent, words: (QuestionNotification) -> String) {
         switch self {
         case .question(let question):
-            content.title = question.title
+            content.title = words(self)
             content.body = question.machineName ?? ""
-            content.categoryIdentifier =
-                (question.quickAllow == nil ? QuestionCategory.careful : .quick).rawValue
+            let category: QuestionCategory =
+                question.isDeletion ? .deletion : question.quickAllow == nil ? .careful : .quick
+            content.categoryIdentifier = category.rawValue
             content.interruptionLevel = .timeSensitive
             content.threadIdentifier = question.macID
             content.userInfo[Self.tokenKey] = question.token

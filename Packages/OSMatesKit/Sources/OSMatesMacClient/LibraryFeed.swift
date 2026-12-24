@@ -65,13 +65,9 @@ public struct LibraryFeed: OtherMacsFeed {
 
     public func answer(_ id: ApprovalID, on mac: RemoteDeviceID, with answer: ApprovalAnswer) async throws {
         let snapshot = try await snapshot(mac)
-        guard let question = snapshot.questions.last(where: { $0.closing == nil && $0.approval?.id == id }),
-            let request = ApprovalRequest(question)
+        guard let question = snapshot.questions.last(where: { $0.closing == nil && $0.id == id.rawValue })
         else { throw ServiceError.remoteUnavailable("“\(snapshot.mac.name)” no longer asks this") }
-        if case .allow(_, _, _, let shown?) = answer, shown != request.sequence {
-            throw ServiceError.remoteUnavailable("the question changed since it was shown")
-        }
-        let given = QuestionAnswer(RemoteDecision(answer, to: request.subject))
+        let given = QuestionAnswer(answer)
         let isConfirmed = question.needsConfirmation(given)
         try await catching(snapshot.mac.name) { () async throws(MacFailure) in
             _ = try await library.confirming(reasons.allow(snapshot.mac.name), on: snapshot.id) {

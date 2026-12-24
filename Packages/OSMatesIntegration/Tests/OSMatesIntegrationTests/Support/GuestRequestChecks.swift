@@ -48,7 +48,7 @@ struct GuestRequestChecks {
         #expect(off.output.contains("osmates agents allow guest --vm \(name)"), "\(off.output)")
 
         try environment.run(
-            environment.cli, "agents", "allow", "guest", "--vm", name, "--scope", "snapshots", "--for", "always")
+            environment.cli, "agents", "allow", "guest", "--vm", name, "--for", "always")
         let taken = try run("snapshot --name \(snapshot)")
         #expect(taken.code == 0 && taken.output.contains(snapshot), "\(taken)")
         let record = try #require(try snapshots().first { $0.name == snapshot && $0.origin.kind == .guest })

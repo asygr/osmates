@@ -1,10 +1,8 @@
+import AppKit
 import Foundation
 import OSMatesDomain
 import XCTest
 
-// The Agent Question window: Answer… and a question's link open it, or bring it back from the Dock, the library stays
-// usable while it waits, closing it answers nothing, Escape is Don't Allow and Return allows nothing (ADR-0077 point 7,
-// ADR-0155 point 11).
 final class AgentQuestionUITests: UITestCase {
     private static let helperDomain = "com.osmates.OSMates.Remote"
     private var app: XCUIApplication!
@@ -44,96 +42,107 @@ final class AgentQuestionUITests: UITestCase {
         return (session, try session.start("vm_info", ["vm": other]))
     }
 
+    // The app in front stays in front, and closing the panel answers nothing.
     @MainActor
-    func testAnswerOpensTheWindowAndEscapeIsDontAllow() throws {
+    func testThePanelComesOverTheAppInFrontAndItsCloseAnswersNothing() throws {
+        let name = try machine()
+        let other = try machine()
+        let finder = XCUIApplication(bundleIdentifier: "com.apple.finder")
+        finder.activate()
+        let (session, call) = try ask(on: name, about: other)
+        defer { session.end() }
+        let question = UITestSupport.questionPanel(of: app)
+        XCTAssertTrue(question.waitForExistence(timeout: 20))
+        XCTAssertEqual(NSWorkspace.shared.frontmostApplication?.bundleIdentifier, "com.apple.finder")
+        XCTAssertTrue(UITestSupport.text(of: question.staticTexts["question.title"]).contains(other))
+        try UITestSupport.audit(app)
+        app.dialogs.firstMatch.buttons[XCUIIdentifierCloseWindow].click()
+        XCTAssertTrue(question.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(try UITestSupport.openQuestions().isEmpty)
+
+        let library = UITestSupport.library(of: app)
+        app.activate()
+        XCTAssertTrue(question.waitForExistence(timeout: 10), "it comes back with OSMates")
+        UITestSupport.answer("question.allow", in: question)
+        XCTAssertFalse(try session.reply(to: call, of: "vm_info").isError)
+        XCTAssertTrue(question.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(library.exists)
+        XCTAssertEqual(try UITestSupport.runnerGrants(on: other).map(\.duration), [.day], "it is signed ad hoc")
+    }
+
+    @MainActor
+    func testReturnAllowsNothingAndEscapeIsDontAllow() throws {
         let name = try machine()
         let other = try machine()
         let window = UITestSupport.openAgents(app, section: "permissions")
-        let question = UITestSupport.questionWindow(of: app)
-        // Answer… in Permissions, after the window the question opened is closed.
         let (session, call) = try ask(on: name, about: other)
         defer { session.end() }
-        XCTAssertTrue(question.waitForExistence(timeout: 20), "OSMates is active: the window opens itself")
-        XCTAssertTrue(question.title.contains(other), question.title)
-        question.typeKey("w", modifierFlags: .command)
-        XCTAssertTrue(UITestSupport.waitUntil(timeout: 5) { !question.exists })
-
+        let question = UITestSupport.questionPanel(of: app)
+        XCTAssertTrue(question.waitForExistence(timeout: 20))
         let answer = window.buttons["agents.permissions.answer"].firstMatch
-        XCTAssertTrue(answer.waitForExistence(timeout: 10), "closing it left the question waiting")
+        XCTAssertTrue(answer.waitForExistence(timeout: 10))
         answer.click()
-        XCTAssertTrue(question.waitForExistence(timeout: 10))
-        try UITestSupport.audit(app)
+        XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { question.buttons["question.deny"].isEnabled })
         question.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(question.exists, "Return allows nothing")
         question.typeKey(.escape, modifierFlags: [])
-        let reply = try session.reply(to: call, of: "vm_info")
-        XCTAssertTrue(reply.isError, "Escape is Don't Allow: \(reply.result)")
-        XCTAssertTrue(UITestSupport.waitUntil(timeout: 5) { !question.exists })
-    }
-
-    // A minimized window is not in front: a question that comes while the library is brings the window back at it.
-    @MainActor
-    func testANewQuestionBringsBackAMinimizedWindow() throws {
-        let name = try machine()
-        let first = try machine()
-        let second = try machine()
-        let (session, call) = try ask(on: name, about: first)
-        defer { session.end() }
-        let question = UITestSupport.questionWindow(of: app)
-        XCTAssertTrue(question.waitForExistence(timeout: 20))
-        question.typeKey("m", modifierFlags: .command)
-        XCTAssertTrue(UITestSupport.waitUntil(timeout: 5) { !question.isHittable })
-        UITestSupport.sidebarRow("permissions", in: app).click()
-
-        let (another, asked) = try ask(on: name, about: second)
-        defer { another.end() }
-        XCTAssertTrue(
-            UITestSupport.waitUntil(timeout: 20) { question.isHittable && question.title.contains(second) },
-            question.title)
-        question.buttons["question.deny"].click()
-        XCTAssertTrue(try another.reply(to: asked, of: "vm_info").isError)
-        XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { question.title.contains(first) }, "the first still waits")
-        question.buttons["question.deny"].click()
         XCTAssertTrue(try session.reply(to: call, of: "vm_info").isError)
+        XCTAssertTrue(question.waitForNonExistence(timeout: 5))
     }
 
-    // The library stays usable while a question waits: the person reads Activity, revokes a grant in Permissions, then
-    // answers.
     @MainActor
-    func testAQuestionWaitsWhileThePersonChecksActivityAndRevokes() throws {
+    func testDeletingAsksWithKeepAndDelete() throws {
+        let name = try machine()
+        let session = try UITestSupport.mcpSession(on: name)
+        defer { session.end() }
+        let call = try session.start("vm_delete", ["vm": name])
+        let question = UITestSupport.questionPanel(of: app)
+        XCTAssertTrue(question.waitForExistence(timeout: 20))
+        XCTAssertEqual(question.buttons["question.deny"].label, "Keep")
+        XCTAssertEqual(question.buttons["question.allow"].label, "Delete")
+        XCTAssertFalse(question.descendants(matching: .any)["question.duration"].exists)
+        UITestSupport.answer("question.deny", in: question)
+        XCTAssertTrue(try session.reply(to: call, of: "vm_delete").isError)
+    }
+
+    // The library stays usable while a question waits.
+    @MainActor
+    func testAQuestionWaitsWhileThePersonChecksActivityAndRemoves() throws {
         let name = try machine()
         let other = try machine()
-        let library = UITestSupport.library(of: app)
         let (session, call) = try ask(on: name, about: other)
         defer { session.end() }
-        let question = UITestSupport.questionWindow(of: app)
+        let question = UITestSupport.questionPanel(of: app)
         XCTAssertTrue(question.waitForExistence(timeout: 20))
+        try checkActivityAndRemove(name)
+        XCTAssertTrue(question.exists)
+        XCTAssertFalse(try UITestSupport.openQuestions().isEmpty)
 
+        UITestSupport.answer("question.deny", in: question)
+        XCTAssertTrue(try session.reply(to: call, of: "vm_info").isError)
+        XCTAssertTrue(question.waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
+    private func checkActivityAndRemove(_ name: String) throws {
         UITestSupport.sidebarRow("activity", in: app).click()
         XCTAssertTrue(UITestSupport.activityTable(of: app, timeout: 10).exists)
-        XCTAssertTrue(question.exists, "the question still waits")
-
         UITestSupport.sidebarRow("permissions", in: app).click()
+        let library = UITestSupport.library(of: app)
         let row = library.descendants(matching: .any).matching(
             NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "agents.permissions.row", name)
         ).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.click()
-        library.buttons["agents.permissions.revoke"].click()
+        library.buttons["agents.permissions.remove"].click()
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 10) { (try? UITestSupport.runnerGrants(on: name))?.isEmpty == true })
-        XCTAssertTrue(question.exists)
-        XCTAssertFalse(try UITestSupport.openQuestions().isEmpty)
-
-        question.buttons["question.deny"].click()
-        XCTAssertTrue(try session.reply(to: call, of: "vm_info").isError)
-        XCTAssertTrue(UITestSupport.waitUntil(timeout: 5) { !question.exists })
     }
 
     // A paired Mac's question, through this Mac paired with itself: it waits the same, names that Mac, and is answered
     // through it (ADR-0151 point 7).
     @MainActor
-    func testAPairedMacsQuestionWaitsWhileThePersonChecksActivityAndRevokes() throws {
+    func testAPairedMacsQuestionWaitsWhileThePersonChecksActivityAndRemoves() throws {
         let status = try UITestSupport.osmates("remote", "status")
         try XCTSkipIf(status.contains("This Network is on"), "This Network is on")
         let listed = try UITestSupport.osmates("remote", "devices", "--json")
@@ -157,45 +166,24 @@ final class AgentQuestionUITests: UITestCase {
         let name = try machine()
         let other = try machine()
         try UITestSupport.osmates(
-            "agents", "allow", UITestSupport.runner, "--vm", name, "--scope", "observe", "--for", "24h")
+            "agents", "allow", UITestSupport.runner, "--vm", name, "--for", "24h")
         let (session, call) = try ask(on: name, about: other, mac: mac)
         defer { session.end() }
-        // This Mac is the host too, so its own copy of the question comes first; the paired Mac's link brings that
-        // Mac's forward.
-        var waiting: ApprovalRequest?
-        XCTAssertTrue(
-            UITestSupport.waitUntil(timeout: 20) {
-                waiting = (try? UITestSupport.openQuestions())?.first
-                return waiting != nil
-            })
-        let id = try XCTUnwrap(waiting?.id)
-        let devicesNow =
-            try JSONSerialization.jsonObject(
-                with: Data(UITestSupport.osmates("remote", "devices", "--json").utf8)) as? [String: Any]
-        let macID = try XCTUnwrap(
-            ((devicesNow?["reached"] as? [[String: Any]])?.first?["id"] as? String).flatMap(RemoteDeviceID.init))
-        try UITestSupport.open(RemoteApprovalLink(mac: macID, question: id).url)
-        let question = UITestSupport.questionWindow(of: app)
+        // This Mac is the host too: its own copy of the question comes first, then the paired Mac's.
+        let question = UITestSupport.questionPanel(of: app)
         XCTAssertTrue(question.waitForExistence(timeout: 20))
+        let answers = UITestSupport.openAgents(app, section: "permissions")
+            .buttons.matching(identifier: "agents.permissions.answer")
+        XCTAssertTrue(UITestSupport.waitUntil(timeout: 20) { answers.count == 2 })
+        answers.element(boundBy: 1).click()
         let onMac = question.descendants(matching: .any)["question.mac"].firstMatch
         XCTAssertTrue(onMac.waitForExistence(timeout: 10))
         XCTAssertTrue(UITestSupport.text(of: onMac).contains(mac))
 
-        UITestSupport.sidebarRow("activity", in: app).click()
-        XCTAssertTrue(UITestSupport.activityTable(of: app, timeout: 10).exists)
-        UITestSupport.sidebarRow("permissions", in: app).click()
-        let library = UITestSupport.library(of: app)
-        let row = library.descendants(matching: .any).matching(
-            NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "agents.permissions.row", name)
-        ).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 10))
-        row.click()
-        library.buttons["agents.permissions.revoke"].click()
-        XCTAssertTrue(
-            UITestSupport.waitUntil(timeout: 10) { (try? UITestSupport.runnerGrants(on: name))?.isEmpty == true })
+        try checkActivityAndRemove(name)
         XCTAssertTrue(question.exists, "the paired Mac's question still waits")
 
-        question.buttons["question.deny"].click()
+        UITestSupport.answer("question.deny", in: question)
         XCTAssertTrue(try session.reply(to: call, of: "vm_info").isError)
     }
 }

@@ -84,10 +84,10 @@ private final class Delivery: Sendable {
 }
 
 extension QuestionNotification {
-    // Of a question that needs no answer anymore.
     fileprivate var text: String {
         switch self {
-        case .question, .unread: ""
+        case .question(let question): question.noticeText
+        case .unread: ""
         case .over: String(localized: "This question is over.")
         case .notMine: String(localized: "This question is for another device.")
         case .closed(_, let closing):

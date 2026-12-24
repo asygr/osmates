@@ -84,7 +84,7 @@ private struct QuestionRow: View {
         let questions = app.library.questions
         let status = questions.status(of: question)
         VStack(alignment: .leading) {
-            Text(verbatim: question.title)
+            Text(verbatim: question.titleText)
                 .font(status == .waiting ? .headline : .body)
             Group {
                 Text(verbatim: questions.macName(of: question))
@@ -98,7 +98,7 @@ private struct QuestionRow: View {
             .foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityInputLabels([Text(verbatim: question.title)])
+        .accessibilityInputLabels([Text(verbatim: question.titleText)])
     }
 }
 

@@ -93,3 +93,8 @@ date: 2026-12-08
   second clock adds nothing.
 - Letting scope `network` cover requests: widening would then be the agent's.
 - A question that allows a whole preset or the open mode: the person answers one destination at a time.
+
+## Amendments
+
+- Amended by [ADR-0282](0282-one-yes-for-each-machine.md) on 2026-12-24: a request needs a yes for the
+  machine in place of scope `network`, and the destination is asked about as before.

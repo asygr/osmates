@@ -164,7 +164,7 @@ import Testing
 
         for refused in [
             DaemonRequest.deleteMachine(named: "dev"),
-            .grant(GrantRequest(client: "c", target: .newMachines, scopes: [.observe], duration: .day)),
+            .grant(GrantRequest(client: "c", target: .newMachines, duration: .day)),
             .unpairDevice("Laptop"), .asDevice(Self.laptop.id, .library(includingSpace: false)),
             .stop(VirtualMachineID(), force: true, workspace: .take, discardingMemory: false),
             .stop(VirtualMachineID(), force: false, workspace: .take, discardingMemory: true),

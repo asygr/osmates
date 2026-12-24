@@ -458,3 +458,6 @@ billing) and `api.osmates.com` (devices, the entitlement, prices). These decisio
 - Point 8 is amended by [ADR-0263](0263-the-remote-apis-server.md) on 2026-12-23: `osmates-remoted` links
   swift-openapi-runtime and swift-http-types in every build, so of the three only swift-openapi-urlsession is
   `officialAppOnly`.
+- The amendment of 2026-12-03 on `applinks:osmates.com` is superseded by
+  [ADR-0282](0282-one-yes-for-each-machine.md) on 2026-12-24: questions have no link, so the official app claims the
+  account host's two domains alone, and `make release` no longer reads osmates.com's association file.

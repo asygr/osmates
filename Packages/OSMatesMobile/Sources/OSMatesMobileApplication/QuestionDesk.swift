@@ -209,7 +209,8 @@ public actor QuestionDesk {
     // Nil when the answer is with the Mac or in iCloud.
     private func failure(answering question: AgentQuestion?, isAllowed: Bool) async -> LostAnswer? {
         // A notification has no other Allow, and nobody was asked for a proof.
-        guard let question, let answer = isAllowed ? question.quickAllow : .deny else { return .failed }
+        guard let question, let answer = isAllowed ? question.quickAllow.map(QuestionAnswer.allow) : .deny
+        else { return .failed }
         let failure: LostAnswer?? = await within(Self.notificationLimit, on: clock) {
             do throws(AnswerFailure) {
                 _ = try await self.answer(answer, to: question)

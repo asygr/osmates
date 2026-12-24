@@ -82,12 +82,10 @@ public struct FakeContents: Sendable {
     public init() {}
 
     private static let question = Schemas.Question(
-        id: "q1", kind: .init(.useMachine), title: "Allow “Claude Code” to use “Debian”?",
-        summary: [.init(text: "Use “Debian”")], agent: .init(name: "Claude Code", identity: .init(.signed)),
-        machineId: "m1", machineName: "Debian",
-        durations: [.init(duration: .init(.session), title: "For This Session")],
-        risk: .init(.confirm), askedAt: Date(timeIntervalSince1970: 0), expiresAt: Date(timeIntervalSince1970: 0),
-        useMachine: .init(needed: [.init(scope: .init(.observe), title: "See the screen")], offered: []))
+        id: "q1", kind: .init(.machine), title: "Let “Claude Code” use “Debian”?", summary: "Use “Debian”",
+        agent: .init(name: "Claude Code", identity: .init(.signed)), machineId: "m1", machineName: "Debian",
+        durations: [.init(.session)], risk: .init(.confirm), askedAt: Date(timeIntervalSince1970: 0),
+        expiresAt: Date(timeIntervalSince1970: 0), machine: .init(shares: []))
 
     private static func machine(_ id: String, _ name: String, _ state: Schemas.MachineState.Value1Payload = .running)
         -> Schemas.Machine

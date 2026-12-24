@@ -25,7 +25,8 @@ import Testing
             name: "Studio", spki: DeviceProtocolTests.spki(), service: service, requests: service,
             sessions: DeviceMCPSessions(
                 opener: FakeRemoteSessionOpener(profile: .full),
-                makeServer: MCPEndpoint.sessionServer(version: "1.0", recognizer: FakeTextRecognizer())),
+                makeServer: MCPEndpoint.sessionServer(
+                    version: "1.0", recognizer: FakeTextRecognizer(), macName: "Studio")),
             trust: DeviceTrust())
         return try await DeviceListener(
             port: 0, security: security, host: host, advertises: false,

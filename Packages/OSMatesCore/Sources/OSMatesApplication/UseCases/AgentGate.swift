@@ -36,24 +36,27 @@ public struct AgentGate: Sendable {
     }
 
     // The holder's every call renews its lease; a change takes it when it is free. What reaches the guest of a
-    // suspended machine says how it resumes, and takes no lease (ADR-0064).
-    private func authorize(_ operation: AgentOperation, _ facts: MachineFacts?) async throws {
-        try await access.authorize(operation, for: session, on: facts)
-        guard let id = operation.machine else { return }
-        if operation.reachesGuest {
-            try await supervisor.refuseIfSuspended(id)
-        }
-        if operation.needsControl {
-            _ = try await supervisor.takeControl(of: id, for: holder, takingSnapshot: operation.kind != .delete)
-        } else {
-            await supervisor.renewControl(of: id, by: session.id)
-        }
+    // suspended machine says how it resumes, and takes no lease (ADR-0064). An answer for this call alone is used up
+    // last, so a machine that is paused or held loses none.
+    private func authorize(_ operations: AgentOperation...) async throws {
+        try await authorize(operations)
     }
 
-    private func authorize(_ operations: [AgentOperation], _ facts: [String: MachineFacts]) async throws {
-        for operation in operations {
-            let machine = operation.machine.flatMap { id in facts.values.first { $0.id == id } }
-            try await authorize(operation, machine)
+    private func authorize(_ operations: [AgentOperation]) async throws {
+        while true {
+            let once = try await access.authorize(operations, for: session)
+            for operation in operations {
+                guard let id = operation.machine?.id else { continue }
+                if operation.reachesGuest {
+                    try await supervisor.refuseIfSuspended(id)
+                }
+                if operation.needsControl {
+                    _ = try await supervisor.takeControl(of: id, for: holder, takingSnapshot: operation.kind != .delete)
+                } else {
+                    await supervisor.renewControl(of: id, by: session.id)
+                }
+            }
+            if await access.use(once) { return }
         }
     }
 
@@ -90,7 +93,7 @@ extension AgentGate: VirtualMachineService {
         async throws -> String?
     {
         let facts = try await lookUp(id)
-        try await authorize(.stop(facts), facts)
+        try await authorize(.stop(facts))
         return try await supervisor.stop(id, force: force, workspace: .take, discardingMemory: discardingMemory)
     }
 
@@ -101,7 +104,7 @@ extension AgentGate: VirtualMachineService {
     // A suspend is a stop that keeps the machine's memory (ADR-0064).
     public func suspendMachine(named name: String) async throws -> VirtualMachineStatus {
         let facts = try await lookUp(name)
-        try await authorize(.stop(facts), facts)
+        try await authorize(.stop(facts))
         return try await supervisor.suspendMachine(named: name)
     }
 
@@ -120,14 +123,14 @@ extension AgentGate: VirtualMachineService {
 
     public func info(of machine: String, includingSpace: Bool) async throws -> MachineInfo {
         let facts = try await lookUp(machine)
-        try await authorize(.observe(facts), facts)
+        try await authorize(.observe(facts))
         return try await seen(try await supervisor.info(of: machine, includingSpace: includingSpace), facts)
     }
 
     // What an agent reads of a machine, in vm_info and in a change's answer.
     private func seen(_ info: MachineInfo, _ facts: MachineFacts) async throws -> MachineInfo {
         var info = info
-        info.access = try await access.machineAccess(for: session, on: [facts]).first
+        info.access = try await access.machineAccess(for: session, on: [facts])[facts.id]
         // An agent learns no name of the Mac's sound devices, through any tool or resource (ADR-0099 point 13).
         info.sound = info.sound?.withoutMacDevices
         // Nor the Mac's cameras, which the setting names too (ADR-0198).
@@ -140,8 +143,8 @@ extension AgentGate: VirtualMachineService {
         return info
     }
 
-    // The settings an agent changes are the network access, only to narrow it, with scope network and the lease
-    // (ADR-0086 decision 13), and a machine's name with scope lifecycle; its host name is the person's (ADR-0235).
+    // The settings an agent changes are the network access, only to narrow it (ADR-0086 decision 13), and a machine's name;
+    // its host name is the person's (ADR-0235).
     // A rule it asks for is the person's to add, through a question each time (ADR-0242).
     public func change(_ change: MachineSettingChange, of machine: String) async throws -> MachineInfo {
         switch change {
@@ -149,13 +152,13 @@ extension AgentGate: VirtualMachineService {
             return try await requestEgress(request, of: machine)
         case .egress:
             let facts = try await lookUp(machine)
-            try await authorize(.egress(facts), facts)
+            try await authorize(.egress(facts))
             return try await seen(try await supervisor.change(change, of: machine, narrowingOnly: true), facts)
         case .rename(_, _?):
             throw Self.personOnly("Changing a machine's host name")
         case .rename(_?, nil):
             let facts = try await lookUp(machine)
-            try await authorize(.rename(facts), facts)
+            try await authorize(.rename(facts))
             return try await seen(try await supervisor.change(change, of: machine), facts)
         default:
             throw Self.personOnly("Changing a machine's settings or shares")
@@ -178,12 +181,12 @@ extension AgentGate: VirtualMachineService {
         switch policy.mode {
         case .open,
             .allowlist where policy.rules.contains(request.rule):
-            try await authorize(.egress(facts), facts)
+            try await authorize(.egress(facts))
             return try await seen(try await supervisor.info(of: facts.id.description, includingSpace: false), facts)
         case .blocked:
             throw Self.personOnly("Opening a blocked machine's network")
         case .allowlist:
-            try await authorize(.egress(facts, requesting: request), facts)
+            try await authorize(.egress(facts, requesting: request))
             return try await seen(
                 try await supervisor.change(.egress(.allow([request.rule])), of: facts.id.description), facts)
         }
@@ -191,20 +194,26 @@ extension AgentGate: VirtualMachineService {
 
     public func usbDevices(of machine: String) async throws -> USBDeviceListing {
         let facts = try await lookUp(machine)
-        try await authorize(.observe(facts), facts)
+        try await authorize(.observe(facts))
         return try await supervisor.usbDevices(of: machine)
     }
 
-    // The full profile's, with scope usb and the lease (ADR-0191).
+    // The full profile's alone (ADR-0191). The question names the device as the Mac does.
     public func attachUSB(_ device: USBDeviceSelector, to machine: String) async throws -> USBDeviceChange {
         let facts = try await lookUp(machine)
-        try await authorize(.usb(facts), facts)
-        return try await supervisor.attachUSB(device, to: machine)
+        let matching = try? await supervisor.usbDevices(of: machine).devices.map(\.device).filter(device.matches)
+        var key = USBDeviceKey(vendorID: device.vendorID, productID: device.productID, serial: device.serial)
+        if let found = matching?.first, matching?.count == 1 {
+            key = found.key
+            key.name = found.displayName
+        }
+        try await authorize(.usb(facts, attaching: key))
+        return try await supervisor.attachUSB(USBDeviceSelector(key), to: machine)
     }
 
     public func detachUSB(_ device: USBDeviceSelector, from machine: String) async throws -> USBDeviceChange {
         let facts = try await lookUp(machine)
-        try await authorize(.usb(facts), facts)
+        try await authorize(.usb(facts))
         return try await supervisor.detachUSB(device, from: machine)
     }
 
@@ -235,7 +244,7 @@ extension AgentGate: VirtualMachineService {
 
     private func observe(_ id: VirtualMachineID) async throws {
         let facts = try await lookUp(id)
-        try await authorize(.observe(facts), facts)
+        try await authorize(.observe(facts))
     }
 
     public func perform(_ actions: [InputAction], on id: VirtualMachineID, frame: FrameID?) async throws {
@@ -251,14 +260,14 @@ extension AgentGate: VirtualMachineService {
         -> DisplayResizeResult
     {
         let facts = try await lookUp(machine)
-        try await authorize(.input(facts), facts)
+        try await authorize(.input(facts))
         return try await supervisor.resizeDisplay(
             of: machine, display: display, width: width, height: height, scale: scale)
     }
 
     public func setSeamless(machine: String, on: Bool) async throws -> SeamlessState {
         let facts = try await lookUp(machine)
-        try await authorize(.input(facts), facts)
+        try await authorize(.input(facts))
         return try await supervisor.setSeamless(machine: machine, on: on)
     }
 
@@ -280,7 +289,7 @@ extension AgentGate: VirtualMachineService {
         default:
             break
         }
-        try await authorize(AgentOperation.classify(request, on: facts), facts)
+        try await authorize(AgentOperation.classify(request, on: facts))
         // The session picks the id, and may send the start again before any answer came (ADR-0071).
         if case .startProcess(_, let process, false) = request {
             await access.started(process, on: id, by: session)
@@ -299,7 +308,7 @@ extension AgentGate: VirtualMachineService {
 
     public func signIn(_ machine: String, assumingLocked: Bool) async throws -> Verification {
         let facts = try await lookUp(machine)
-        try await authorize(.input(facts), facts)
+        try await authorize(.input(facts))
         return try await supervisor.signIn(machine, assumingLocked: assumingLocked, origin: .agent)
     }
 
@@ -315,16 +324,16 @@ extension AgentGate: VirtualMachineService {
         throw Self.personOnly("Opening a stream to a guest's port")
     }
 
-    // A listing observes; a change needs scope network and the lease, and the person answers each request that adds
+    // A listing observes; a change needs the lease, and the person answers each request that adds
     // (ADR-0084).
     public func changeForwards(of machine: String, adding: [PortForward], removing: [PortForward.Key]) async throws
         -> [ForwardStatus]
     {
         let facts = try await lookUp(machine)
         if adding.isEmpty && removing.isEmpty {
-            try await authorize(.observe(facts), facts)
+            try await authorize(.observe(facts))
         } else {
-            try await authorize(.forward(facts, adding: adding), facts)
+            try await authorize(.forward(facts, adding: adding))
         }
         return try await supervisor.changeForwards(of: machine, adding: adding, removing: removing)
     }
@@ -359,20 +368,20 @@ extension AgentGate: VirtualMachineService {
     public func inspectInstallationFile(_ file: HandedFile, for template: String) async throws
         -> InstallationFileInfo
     {
-        try await authorize(.makeMachine(.create), nil)
+        try await authorize(.makeMachine(.create))
         return try await supervisor.inspectInstallationFile(file, for: template)
     }
 
     public func inspectDiskImage(_ file: HandedFile) async throws -> DiskImageInfo {
-        try await authorize(.makeMachine(.create), nil)
+        try await authorize(.makeMachine(.create))
         return try await supervisor.inspectDiskImage(file)
     }
 
-    // Another app's machine is read from a host path the person approves each time (ADR-0117).
+    // Another app's machine is read from a folder the person allows (ADR-0117).
     public func surveyImport(_ source: HandedSource) async throws -> ImportSurvey {
-        try await authorize(.makeMachine(.create), nil)
+        try await authorize(.makeMachine(.create))
         if let path = try approvedPath(of: source) {
-            try await authorize(.hostFile(path, for: "is read to import a machine"), nil)
+            try await authorize(.copy(.from, try access.place(of: path, .from)))
         }
         return try await supervisor.surveyImport(source)
     }
@@ -409,7 +418,7 @@ extension AgentGate: VirtualMachineService {
     // The Mac fetches what an agent names, outside any guest's network rule; only a disk image matching its checksum
     // reaches a machine (ADR-0090).
     public func offeredChecksum(for url: URL) async throws -> URL? {
-        try await authorize(.makeMachine(.create), nil)
+        try await authorize(.makeMachine(.create))
         return try await supervisor.offeredChecksum(for: url)
     }
 
@@ -419,7 +428,7 @@ extension AgentGate: VirtualMachineService {
         volume: String?
     ) async throws -> StorageEstimate {
         if imageURL != nil {
-            try await authorize(.makeMachine(.create), nil)
+            try await authorize(.makeMachine(.create))
         }
         return try await supervisor.storageEstimate(
             template: template, diskSize: diskSize, file: file, imageURL: imageURL, image: image, volume: volume)
@@ -438,7 +447,7 @@ extension AgentGate: VirtualMachineService {
         request.source = name
         let source = try await lookUp(name)
         try await refuseWiderEgress(request)
-        try await authorize([.cloneSource(source), .makeMachine(.clone)], [name: source])
+        try await authorize(.makeMachine(.clone, from: source))
         return try await supervisor.cloneMachine(request)
     }
 
@@ -490,13 +499,13 @@ extension AgentGate: VirtualMachineService {
     public func startMachine(named name: String, options: StartOptions) async throws -> VirtualMachineStatus {
         try Self.refuseAgents(options)
         let facts = try await lookUp(name)
-        try await authorize(.start(facts), facts)
+        try await authorize(.start(facts))
         return try await supervisor.startMachine(named: name, options: options)
     }
 
     public func deleteMachine(named name: String) async throws {
         let facts = try await lookUp(name, countingSnapshots: true)
-        try await authorize(.delete(facts, by: session.client.key), facts)
+        try await authorize(.delete(facts, by: session.client.key))
         try await supervisor.deleteMachine(named: name)
     }
 
@@ -504,7 +513,7 @@ extension AgentGate: VirtualMachineService {
         async throws -> SnapshotRecord
     {
         let facts = try await lookUp(machine)
-        try await authorize(.snapshot(facts), facts)
+        try await authorize(.snapshot(facts))
         return try await supervisor.createSnapshot(
             of: machine, named: name, includingMemory: includingMemory, force: force, by: session.client.name)
     }
@@ -516,13 +525,13 @@ extension AgentGate: VirtualMachineService {
 
     public func snapshots(of machine: String, includingReclaimableBytes: Bool) async throws -> [SnapshotDetails] {
         let facts = try await lookUp(machine)
-        try await authorize(.observe(facts), facts)
+        try await authorize(.observe(facts))
         return try await supervisor.snapshots(of: machine, includingReclaimableBytes: includingReclaimableBytes)
     }
 
     public func revert(_ machine: String, to snapshot: String) async throws -> RevertResult {
         let facts = try await lookUp(machine)
-        try await authorize(.revert(facts), facts)
+        try await authorize(.revert(facts))
         // The guest hears an agent reverted it (ADR-0131).
         return try await RevertContext.$by.withValue(.agent) {
             try await supervisor.revert(machine, to: snapshot)
@@ -537,7 +546,7 @@ extension AgentGate: VirtualMachineService {
         if found?.session != nil {
             throw Self.personOnly("Deleting the snapshot an agent's session began with")
         }
-        try await authorize(.snapshot(facts), facts)
+        try await authorize(.snapshot(facts))
         try await supervisor.deleteSnapshot(found?.id.uuidString ?? snapshot, of: machine, force: force)
     }
 
@@ -549,19 +558,19 @@ extension AgentGate: VirtualMachineService {
 
     public func snapshotScreen(_ snapshot: String, of machine: String) async throws -> Data? {
         let facts = try await lookUp(machine)
-        try await authorize(.observe(facts), facts)
+        try await authorize(.observe(facts))
         return try await supervisor.snapshotScreen(snapshot, of: machine)
     }
 
     public func resourceLimits(of machine: String) async throws -> ResourceLimits {
         let facts = try await lookUp(machine)
-        try await authorize(.observe(facts), facts)
+        try await authorize(.observe(facts))
         return try await supervisor.resourceLimits(of: machine)
     }
 
     public func log(_ source: MachineLogSource, of machine: String, limit: Int) async throws -> String {
         let facts = try await lookUp(machine)
-        try await authorize(.observe(facts), facts)
+        try await authorize(.observe(facts))
         return try await supervisor.log(source, of: machine, limit: limit)
     }
 
@@ -571,7 +580,7 @@ extension AgentGate: VirtualMachineService {
     {
         if let machine {
             let facts = try await lookUp(machine)
-            try await authorize(.observe(facts), facts)
+            try await authorize(.observe(facts))
             return try await supervisor.events(after: sequence, of: machine, waiting: wait)
         }
         let deadline = ContinuousClock.now + wait
@@ -583,7 +592,9 @@ extension AgentGate: VirtualMachineService {
             var shown: [VirtualMachineEvent] = []
             for event in events {
                 if observed[event.machine] == nil {
-                    observed[event.machine] = await access.holds(.observe, on: .machine(event.machine), for: session)
+                    let facts = try? await lookUp(event.machine)
+                    let held = try await access.machineAccess(for: session, on: facts.map { [$0] } ?? [])
+                    observed[event.machine] = held[event.machine].map { $0 != .asks } ?? false
                 }
                 if observed[event.machine] == true {
                     shown.append(event)
@@ -598,7 +609,7 @@ extension AgentGate: VirtualMachineService {
 
     public func acquireControl(of machine: String, minutes: Int?, waiting wait: Duration) async throws -> MachineLease {
         let facts = try await lookUp(machine)
-        try await access.authorize(.control(facts), for: session, on: facts)
+        _ = try await access.authorize([.control(facts)], for: session)
         return try await supervisor.takeControl(
             of: facts.id, for: holder, minutes: minutes, waiting: min(wait, .seconds(30)))
     }
@@ -638,7 +649,7 @@ extension AgentGate: JobService {
         do {
             operations = try AgentOperation.classify(
                 request, by: session.client.key, media: try approvedPath(of: media),
-                diffs: supervisor.workspaces()?.diffs.path(percentEncoded: false) ?? ""
+                place: access.place
             ) { name in
                 guard let found = facts[name] else { throw ServiceError.noSuchMachine(name) }
                 return found
@@ -659,7 +670,7 @@ extension AgentGate: JobService {
                 operations.append(.delete(machine, by: session.client.key))
             }
         }
-        try await authorize(operations, facts)
+        try await authorize(operations)
         let status = try await queue.startJob(request, media: media)
         await access.started(status.id, by: session)
         return status
@@ -765,11 +776,12 @@ extension AgentGate: JobService {
         }
     }
 
-    // The session's own jobs, and those of machines its client observes.
+    // The session's own jobs, and those of machines it may look at.
     private func mayRead(_ status: JobStatus) async -> Bool {
         if await access.owns(status.id, by: session) { return true }
         guard let machine = try? await lookUp(status.machine) else { return false }
-        return await access.holds(.observe, on: .machine(machine.id), for: session)
+        let access = try? await access.machineAccess(for: session, on: [machine])[machine.id]
+        return access == .use || access == .viewOnly
     }
 
     public func job(_ id: JobID, waiting wait: Duration) async throws -> JobStatus {
@@ -815,10 +827,6 @@ extension AgentGate: AgentAccessService {
         throw Self.personOnly("Revoking permissions")
     }
 
-    public func setClientProfile(_ request: ClientProfileRequest) async throws -> AgentPermissions {
-        throw Self.personOnly("Setting an agent's profile")
-    }
-
     public func approvals(after sequence: UInt64?, waiting wait: Duration) async throws -> [ApprovalRequest] {
         throw Self.personOnly("Reading the questions for the person")
     }
@@ -827,11 +835,11 @@ extension AgentGate: AgentAccessService {
         throw Self.personOnly("Answering a question for the person")
     }
 
-    public func waitForApproval(_ id: ApprovalID, waiting wait: Duration) async throws -> ApprovalOutcome {
-        try await access.waitForApproval(id, for: session, waiting: wait)
+    public func waitForApproval(_ id: ApprovalID, waiting wait: Duration, keepingOpen: Bool) async throws -> Bool {
+        try await access.waitForApproval(id, for: session, waiting: wait, keepingOpen: keepingOpen)
     }
 
-    public func machineAccess() async throws -> [MachineAccess] {
+    public func machineAccess() async throws -> [VirtualMachineID: MachineAccess] {
         var machines: [MachineFacts] = []
         for status in try await supervisor.virtualMachines() {
             if let machine = try? await lookUp(status.id) {
@@ -848,7 +856,7 @@ extension AgentGate: ClientSessions {
         _ actions: [InputAction], on id: VirtualMachineID, by caller: InputCaller, frame: FrameID?
     ) async throws {
         let facts = try await lookUp(id)
-        try await authorize(.input(facts), facts)
+        try await authorize(.input(facts))
         try await supervisor.perform(actions, on: id, by: caller, origin: .agent, frame: frame)
     }
 

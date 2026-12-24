@@ -26,7 +26,7 @@ import Testing
     init() throws {
         endpoint = MCPEndpoint(
             rules: .devices, opener: opener,
-            makeServer: MCPEndpoint.sessionServer(version: "1.0", recognizer: FakeTextRecognizer()))
+            makeServer: MCPEndpoint.sessionServer(version: "1.0", recognizer: FakeTextRecognizer(), macName: "Studio"))
         api = try RemoteAPI(
             service: calls, operations: RemoteOperations(service: calls), agents: endpoint)
     }
@@ -125,7 +125,7 @@ import Testing
 
         let next = MCPEndpoint(
             rules: .devices, opener: opener,
-            makeServer: MCPEndpoint.sessionServer(version: "1.0", recognizer: FakeTextRecognizer()))
+            makeServer: MCPEndpoint.sessionServer(version: "1.0", recognizer: FakeTextRecognizer(), macName: "Studio"))
         await next.keep(open: [handed.id], detached: [handed], sequence: 1)
         let list = #"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#
         let other = try await send(

@@ -256,16 +256,15 @@ import Testing
     }
 }
 
-// ADR-0151 point 7: a paired Mac's questions count with this Mac's, and the item opens the one the Agent Question
-// window shows first.
+// ADR-0151 point 7: a paired Mac's questions count with this Mac's, and the item opens the one the panel shows
+// first.
 extension MenuBarContentTests {
     static let studio = RemoteDeviceID()
 
     static func question(_ sequence: UInt64) -> ApprovalRequest {
         ApprovalRequest(
             id: ApprovalID(), sequence: sequence, client: AgentClient(key: "k", kind: .team, name: "claude-code"),
-            session: .process(MachineOwner(processIdentifier: 5, startedAt: Date(timeIntervalSince1970: 1))),
-            subject: .useAgain(machine: VirtualMachineID(), name: "dev"), createdAt: .now, state: .pending)
+            subject: .machine(VirtualMachineID(), name: "dev", shares: []), createdAt: .now)
     }
 
     func content(questions: [WaitingQuestion], isUnreachable: Bool = false) -> MenuBarContent {
@@ -283,7 +282,7 @@ extension MenuBarContentTests {
             content(questions: mine.map { .init($0) } + [.init(theirs, mac: Self.studio, macName: "Mac mini")])
                 .questions)
         #expect(questions.count == 3)
-        #expect(questions.first.question.id == mine[0].id && questions.first.link == mine[0].id.url)
+        #expect(questions.first.question.id == mine[0].id)
     }
 
     @Test func aPairedMacsQuestionOpensThroughThatMac() throws {
@@ -291,39 +290,12 @@ extension MenuBarContentTests {
         let questions = try #require(
             content(questions: [.init(theirs, mac: Self.studio, macName: "Mac mini")]).questions)
         #expect(questions.count == 1 && questions.first.macName == "Mac mini")
-        #expect(questions.first.link == RemoteApprovalLink(mac: Self.studio, question: theirs.id).url)
+        #expect(questions.first.id == WaitingQuestion.ID(theirs.id, mac: Self.studio))
     }
 
     // A question waits whether or not osmatesd answers the listing.
     @Test func questionsStayWhileTheServiceIsAway() {
         let content = content(questions: [.init(Self.question(1))], isUnreachable: true)
         #expect(content.service == .unavailable && content.questions?.count == 1)
-    }
-}
-
-@MainActor @Suite(.timeLimit(.minutes(1))) struct MenuBarQuestionsTests {
-    @Test func collectsThisMacsQuestionsThenItsPairedMacs() async throws {
-        let mine = [ApprovalModelTests.question(1), ApprovalModelTests.question(2)]
-        let local = ApprovalModelTests.Questions()
-        local.pending.withLock { $0 = [mine] }
-        let approvals = ApprovalModel(access: local)
-        let following = Task { await approvals.run() }
-        defer { following.cancel() }
-        let channel = FakeLineChannel()
-        let remoteMacs = RemoteMacsModel(
-            devices: FakeRemoteDeviceService(
-                devices: RemoteDevices(thisMac: nil, paired: [], reached: [RemoteMacsModelTests.studio])),
-            connect: { _ in channel },
-            timing: RemoteMacsModel.Timing(devices: .milliseconds(20), retry: .milliseconds(20)))
-        await remoteMacs.reload()
-        let theirs = ApprovalModelTests.question(3)
-        channel.deliver(DeviceFrames.encode(DeviceEvent.questions([theirs])))
-        try await eventually(timeout: .seconds(10)) { remoteMacs.current != nil && approvals.questions.count == 2 }
-
-        let questions = MenuBarContent.questions(of: approvals, remoteMacs)
-        #expect(questions.map(\.request.id) == [mine[0].id, mine[1].id, theirs.id])
-        #expect(questions.map(\.mac) == [nil, nil, RemoteMacsModelTests.studio.id])
-        #expect(approvals.show(mine[1].id))
-        #expect(MenuBarContent.questions(of: approvals, remoteMacs).first?.request.id == mine[1].id)
     }
 }

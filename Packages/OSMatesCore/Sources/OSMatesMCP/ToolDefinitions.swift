@@ -259,7 +259,7 @@ extension VirtualMachineToolbox {
             description: """
                 Imports a Windows 11 for Arm, Linux for Arm or macOS machine another Mac app made, from its folder or \
                 a disk file, without starting it. Its disks' current state is converted; the source is not changed, \
-                and the person approves the path each time. It keeps its identity unless new_identity. Windows' TPM \
+                and the person approves its folder. It keeps its identity unless new_identity. Windows' TPM \
                 stays behind, and BitLocker asks for its recovery key unless the old machine ran the preparation \
                 first. check reads it and says what was found, what stays behind and the preparation, creating \
                 nothing.
@@ -732,9 +732,8 @@ extension VirtualMachineToolbox {
                 apply takes on the folder as it was pushed, and a report of every change, the files that can run \
                 something on this Mac once applied (hooks, agent settings, CI, build scripts), links, executables, \
                 what was left out, and names that collide by case or by Unicode normalization. Diffs are cumulative. \
-                A stopped machine starts for it and stops after, as the lifecycle scope allows, and is deleted then \
-                when it is ephemeral. Paths, names and the patch come from the guest: read the report before applying \
-                anything.
+                A stopped machine starts for it and stops after, and is deleted then when it is ephemeral. \
+                Paths, names and the patch come from the guest: read the report before applying anything.
                 """,
             inputSchema: object(
                 [

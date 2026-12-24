@@ -40,21 +40,14 @@ private struct WatchQuestionBody: View {
                         Image(systemName: status.symbol)
                     }
                 }
-                Text(verbatim: question.title).font(.headline).accessibilityAddTraits(.isHeader)
-                Text(verbatim: question.summary)
-                ForEach(QuestionPart.all(of: question)) { WatchPart(part: $0) }
-                WatchPart(part: QuestionPart(String(localized: "Agent"), askerText))
-                WatchPart(part: QuestionPart(String(localized: "Mac"), macName))
-                if let machine = question.machineName {
-                    WatchPart(part: QuestionPart(String(localized: "Machine"), machine))
-                }
+                Text(verbatim: question.titleText).font(.headline).accessibilityAddTraits(.isHeader)
+                Text(verbatim: question.detailText)
+                WatchPart("Agent", askerText)
+                WatchPart("Mac", macName)
                 if status == .waiting, let left = questions.timeLeft(of: question) {
                     // Seconds aren't drawn while the screen is dimmed.
                     if isDimmed {
-                        WatchPart(
-                            part: QuestionPart(
-                                String(localized: "Answer Until"),
-                                question.expiresAt.formatted(date: .omitted, time: .shortened)))
+                        WatchPart("Answer Until", question.expiresAt.formatted(date: .omitted, time: .shortened))
                     } else {
                         VStack(alignment: .leading) {
                             Text("Time Left").font(.footnote).foregroundStyle(.secondary)
@@ -115,12 +108,10 @@ private struct WatchAnswers: View {
         case .waiting, .sending:
             VStack(alignment: .leading, spacing: 8) {
                 // First, so that a double tap of the fingers never allows anything.
-                button("Don’t Allow", .deny).handGestureShortcut(.primaryAction)
+                button(question.denyText, .deny).handGestureShortcut(.primaryAction)
                 if question.canBeAllowedHere, let allow = question.quickAllow {
-                    button("Allow", allow)
-                    if let duration = question.durations.first(where: { $0.id == allow.duration }) {
-                        Text("Allows it for: \(duration.title)").font(.footnote).foregroundStyle(.secondary)
-                    }
+                    button(question.allowText, .allow(allow))
+                    Text("Allow lasts for this session.").font(.footnote).foregroundStyle(.secondary)
                 } else {
                     Text("To allow this, answer on your iPhone or Mac.")
                         .font(.footnote)
@@ -132,14 +123,14 @@ private struct WatchAnswers: View {
         }
     }
 
-    private func button(_ title: LocalizedStringKey, _ answer: QuestionAnswer) -> some View {
+    private func button(_ title: String, _ answer: QuestionAnswer) -> some View {
         Button {
             give(answer)
         } label: {
             if status == .sending(answer) {
                 ProgressView().accessibilityLabel("Sending your answer…")
             } else {
-                Text(title)
+                Text(verbatim: title)
             }
         }
         .buttonStyle(.bordered)
@@ -147,91 +138,20 @@ private struct WatchAnswers: View {
 }
 
 private struct WatchPart: View {
-    let part: QuestionPart
+    let label: LocalizedStringKey
+    let text: String
 
-    var body: some View {
-        VStack(alignment: .leading) {
-            Text(verbatim: part.label).font(.footnote).foregroundStyle(.secondary)
-            Text(verbatim: part.text)
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-struct QuestionPart: Hashable, Identifiable {
-    var label: String
-    var text: String
-
-    init(_ label: String, _ text: String) {
+    init(_ label: LocalizedStringKey, _ text: String) {
         self.label = label
         self.text = text
     }
 
-    var id: Self { self }
-
-    // What an Allow gives, one part each.
-    static func all(of question: AgentQuestion) -> [QuestionPart] {
-        switch question.subject {
-        case .useMachine(let access), .createMachines(let access):
-            var parts = [QuestionPart(String(localized: "What It Can Do"), access.needed.map(\.title))]
-            if let name = access.administrator { parts.append(.init(String(localized: "Administrator"), name)) }
-            return parts.filter { !$0.text.isEmpty } + folders(access.folders)
-        case .useAgain(let restored):
-            return restored.flatMap { machine in
-                [
-                    QuestionPart(
-                        machine.machineName ?? String(localized: "What It Can Do"),
-                        machine.scopes.map(\.title) + [machine.duration].compactMap(\.self))
-                ] + folders(machine.folders)
-            }
-        case .copyFile(let copy):
-            let (mac, machine) = (copy.macPath, copy.guestPath)
-            return switch copy.isToMac {
-            case true?:
-                [
-                    .init(String(localized: "From the Machine"), machine), .init(String(localized: "To the Mac"), mac),
-                ]
-            case false?:
-                [
-                    .init(String(localized: "From the Mac"), mac), .init(String(localized: "To the Machine"), machine),
-                ]
-            case nil:
-                [
-                    .init(String(localized: "On the Mac"), mac), .init(String(localized: "In the Machine"), machine),
-                ]
-            }
-        case .readFile(let path, let purpose):
-            return [.init(String(localized: "On the Mac"), [path, purpose].filter { !$0.isEmpty })]
-        case .deleteMachine(let count):
-            return [
-                .init(String(localized: "Snapshots"), count.formatted()),
-                .init(String(localized: "Delete Machine"), String(localized: "This can’t be undone.")),
-            ]
-        case .forwardPorts(let forwards):
-            return forwards.flatMap { forward in
-                [
-                    QuestionPart(String(localized: "On the Mac"), "\(forward.transport) \(forward.macPort)"),
-                    QuestionPart(
-                        String(localized: "In the Machine"),
-                        [forward.guestAddress, String(forward.guestPort)].compactMap(\.self).joined(separator: " ")),
-                ]
-            }
-        case .reachAddress(let destination):
-            let port = [destination.transport, destination.ports].compactMap(\.self).joined(separator: " ")
-            return [
-                .init(String(localized: "Address"), [destination.address, port].filter { !$0.isEmpty }),
-                destination.reason.map { .init(String(localized: "The Agent’s Reason"), $0) },
-            ].compactMap(\.self)
-        case .other: return []
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text(label).font(.footnote).foregroundStyle(.secondary)
+            Text(verbatim: text)
         }
-    }
-
-    private init(_ label: String, _ lines: [String]) { self.init(label, lines.joined(separator: "\n")) }
-
-    private static func folders(_ folders: [SharedFolder]) -> [QuestionPart] {
-        folders.map {
-            .init($0.isReadOnly ? String(localized: "Read Only") : String(localized: "Read and Write"), $0.path)
-        }
+        .accessibilityElement(children: .combine)
     }
 }
 

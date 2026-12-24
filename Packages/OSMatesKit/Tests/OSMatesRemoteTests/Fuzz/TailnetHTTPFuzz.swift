@@ -90,7 +90,7 @@ enum TailnetHTTPFuzz {
             "Origin: https://studio.tail1234.ts.net:7332", "Content-Type: application/json", "Content-Length: ",
             "Cookie: __Host-osm=", "Idempotency-Key: ", "If-None-Match: ", #""code":"#, #""ticket":"#,
             #""credential":{"#, #""clientDataJSON":"#, #""authenticatorData":"#, #""publicKey":"#, #""signature":"#,
-            #""name":"#, #""digest":"#, #""decision":{"isAllowed":true"#, #""scopes":["observe"]"#, #""duration":"#,
+            #""name":"#, #""digest":"#, #""decision":{"isAllowed":true"#, #""duration":"#,
             #""endpoint":"#, "https://web.push.apple.com/", #""keys":{"p256dh":"#, #""auth":"#, #""query":"#,
             #""continues":true"#, #""profile":"#, #""operator""#, #""full""#, "response_type=code", "client_id=",
             "redirect_uri=", "code_challenge=", "code_challenge_method=S256", "resource=", "state=",
@@ -355,7 +355,7 @@ enum TailnetHTTPFuzz {
             Origin: https://studio.tail1234.ts.net:7332
             Content-Type: application/json
 
-            {"digest":"\(base64)","decision":{"isAllowed":true,"scopes":["observe"],"duration":"24h"}}
+            {"digest":"\(base64)","decision":{"isAllowed":true,"duration":"24h"}}
             """),
         seed(
             "confirmation", session: true,

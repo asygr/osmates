@@ -654,14 +654,13 @@ its window shown and never shown, and its disk image's modification time around 
 
 ## Agent sessions and library data
 
-Suites that start `osmates mcp` first allow the test runner on their machine with `osmates agents allow <runner>
---for 24h`, on every run: the runner is signed ad hoc, and Xcode changes its code. `IntegrationTests.AgentSafety` also
-opens each question's link, as the notification's click does, answers it in the Agent Question window and presses the
-lease's controls through Accessibility; allow the terminal that runs `make integration` in Privacy & Security > Device
-Control and Data Access, or those tests are off and the window is checked by hand
-([ADR-0077](../adr/0077-agent-permissions-approvals-and-leases.md)). Its pause test
-moves the real pointer and clicks a machine's window through the window server, on whatever is in front there: run it
-only at an otherwise idle Mac. `make contract` allows each client by its program the same way.
+Suites that start `osmates mcp` first allow the test runner on their machine with `osmates agents allow <runner> --for
+24h`, on every run: the runner is signed ad hoc, and Xcode changes its code. `IntegrationTests.AgentSafety` also answers
+questions in their panel and presses the lease's controls through Accessibility; allow the terminal that runs `make
+integration` in Privacy & Security > Device Control and Data Access, or those tests are off and the panel is checked by
+hand ([ADR-0282](../adr/0282-one-yes-for-each-machine.md)). Its pause test moves the real pointer and clicks a machine's
+window through the window server, on whatever is in front there: run it only at an otherwise idle Mac. `make contract`
+allows each client by its program the same way.
 
 `IntegrationTests.AgentCommandLine.windowsElementsClipboardAndSignIn` runs only with `OSMATES_AGENT_CLI_WINDOWS`
 naming a running clone of the Windows base, which keeps the base unchanged
@@ -743,7 +742,7 @@ start `osmates mcp` through `/bin/sh` and `tee`, which keep what each side sends
   has it.
 - Two more `codex exec` runs call `vm_stop`. `codex exec` cancels every call that needs approval, and it needs one for
   a tool marked destructive or open-world. As `osmates mcp install codex` registers the server, the call never reaches
-  OSMates. With `default_tools_approval_mode = "approve"` on the server's entry it does, and the grant you gave in
+  OSMates. With `default_tools_approval_mode = "approve"` on the server's entry it does, and your yes in
   OSMates decides.
 - Hermes Agent runs in a throwaway `HERMES_HOME` with its own `XDG_STATE_HOME`, whose `config.yaml` stops it from using
   your `claude` and `codex` logins before `osmates mcp install hermes` adds the entry. Your Hermes `.env` is linked in,

@@ -53,7 +53,8 @@ enum Composition {
     static let notices = SystemNotices(
         words: NoticeWords(
             allow: String(localized: "Allow"), deny: String(localized: "Don’t Allow"),
-            hidden: String(localized: "An agent asks for your permission"),
+            keep: AgentQuestion.keepText, hidden: String(localized: "An agent asks for your permission"),
+            question: { $0.noticeText },
             lost: { failure, mac in
                 switch failure {
                 case .notSent: String(localized: "“\(mac)” didn’t get your answer. Answer again.")

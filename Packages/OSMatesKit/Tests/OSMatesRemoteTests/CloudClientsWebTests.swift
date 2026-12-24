@@ -54,7 +54,8 @@ import Testing
     ) -> (CloudEndpoint, MCPEndpoint) {
         let mcp = MCPEndpoint(
             rules: .cloud(Self.site), opener: opener,
-            makeServer: MCPEndpoint.sessionServer(version: "1.0.0", recognizer: FakeTextRecognizer()))
+            makeServer: MCPEndpoint.sessionServer(version: "1.0.0", recognizer: FakeTextRecognizer(), macName: "Studio")
+        )
         return (CloudEndpoint(site: Self.site, macName: "Studio", mcp: mcp, service: clients, clock: clock), mcp)
     }
 
@@ -239,7 +240,8 @@ import Testing
         let opener = FakeRemoteSessionOpener(expiresAt: Date.now.addingTimeInterval(60))
         let mcp = MCPEndpoint(
             rules: .cloud(Self.site), opener: opener, now: { now.withLock { $0 } },
-            makeServer: MCPEndpoint.sessionServer(version: "1.0.0", recognizer: FakeTextRecognizer()))
+            makeServer: MCPEndpoint.sessionServer(version: "1.0.0", recognizer: FakeTextRecognizer(), macName: "Studio")
+        )
         let endpoint = CloudEndpoint(site: Self.site, macName: "Studio", mcp: mcp, service: FakeCloudClients())
         let (head, body) = Self.mcp(opener.cloudSecret.text)
         guard case .stream = await endpoint.respond(to: head, body: body, peer: "funnel") else {
@@ -396,7 +398,8 @@ import Testing
             makeMCP: { name in
                 MCPEndpoint(
                     rules: .cloud(name), opener: FakeRemoteSessionOpener(),
-                    makeServer: MCPEndpoint.sessionServer(version: "1.0.0", recognizer: FakeTextRecognizer()))
+                    makeServer: MCPEndpoint.sessionServer(
+                        version: "1.0.0", recognizer: FakeTextRecognizer(), macName: "Studio"))
             },
             listen: { _, _ in
                 listens.count.withLock { $0 += 1 }

@@ -292,7 +292,7 @@ extension VirtualMachineSupervisor {
                 machine, to: target, undoing: session?.clientName, forGuest: answering != nil)
             await answering?(saved.before != nil)
             if let session {
-                await endSession(on: machine.id, because: .undone)
+                await endSession(on: machine.id, of: session.clientKey, because: .undone)
                 if session.isLive {
                     await markSessionEnded(session.session, on: [machine.id])
                 }

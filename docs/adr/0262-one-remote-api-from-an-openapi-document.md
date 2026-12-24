@@ -48,6 +48,9 @@ date: 2026-12-22
    doesn't update with the Mac.
 7. **A confirmation is a signature.** An operation with `x-risk: confirm` answers 401 with a challenge. A device signs
    the request with RFC 9421 and a key that needs Face ID, Touch ID or the passcode; a browser confirms with its passkey.
+   An Allow is confirmed the same way. The one exception is a device's Allow for a machine that shares no folder of the
+   Mac, for the session ([ADR-0282](0282-one-yes-for-each-machine.md)): that machine holds nothing of the Mac's, and
+   its snapshot undoes it. The Mac marks it with `quickAllow` and refuses any other Allow without a confirmation.
 8. **Pairing compares six digits** on both screens, also after a QR code, since a photograph of the code would do.
 9. **HTTP/1.1, Server-Sent Events and WebSocket.** Events name what to read again and hold nothing. A screen and a
    terminal open with a ticket, since a refused upgrade reaches `URLSession` without a reason.

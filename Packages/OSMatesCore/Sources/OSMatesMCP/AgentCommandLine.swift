@@ -294,7 +294,7 @@ public enum AgentCommandLine {
 }
 
 // One tool call of an `osmates agent` command: the toolbox `osmates mcp` runs, in this process, as a client without
-// tasks, progress or URL elicitation, under the call's name for the trail. What it prints is the result: the text, or
+// tasks or progress, under the call's name for the trail. What it prints is the result: the text, or
 // with --json the structured content as one line; a failure ends standard error with MCP's error object (ADR-0143).
 public struct AgentToolRun: Sendable {
     public enum Outcome: Hashable, Sendable {
@@ -319,21 +319,34 @@ public struct AgentToolRun: Sendable {
     // Writes an image, its data and extension, and returns its path.
     let saveImage: @Sendable (Data, String) throws -> String
 
+    // Says once that the call waits for the person.
+    let waiting: @Sendable (String) -> Void
+
     public init(
-        toolbox: any MCPToolbox, call: String, saveImage: @escaping @Sendable (Data, String) throws -> String
+        toolbox: any MCPToolbox, call: String, waiting: @escaping @Sendable (String) -> Void = { _ in },
+        saveImage: @escaping @Sendable (Data, String) throws -> String
     ) {
         self.toolbox = toolbox
         self.call = call
+        self.waiting = waiting
         self.saveImage = saveImage
     }
 
     public func run(_ tool: String, arguments: [String: JSONValue], json: Bool) async -> Output {
+        let said = Mutex(false)
+        let context = MCPCallContext(waiting: { [waiting] _, _, message in
+            let isFirst = said.withLock { said in
+                defer { said = true }
+                return !said
+            }
+            if isFirst, let message { waiting(message) }
+        })
         let answer = await AuditContext.$tool.withValue(AuditToolCall(name: tool, call: call)) {
-            await toolbox.call(tool, arguments: arguments, context: MCPCallContext())
+            await toolbox.call(tool, arguments: arguments, context: context)
         }
         let interrupted = Task.isCancelled
         guard case .result(let result) = answer else {
-            // Tasks, URL elicitation and handovers are never asked for here.
+            // Tasks and handovers are never asked for here.
             let failure = MCPToolResult.failure(
                 Explanation(problem: "\(tool) answered in a way a command cannot print."))
             return Self.render(failure, json: json, interrupted: interrupted, saveImage: saveImage)

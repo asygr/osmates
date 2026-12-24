@@ -61,18 +61,19 @@ struct QuestionWorld: Sendable {
             .serving(DeviceListenerReport(key: .init(P256.Signing.PrivateKey().publicKey), port: 7341)))
     }
 
-    // An agent asks for one scope, and what it asked with.
+    // An agent asks to use the machine, and what it asked with. Sessions of one program would share the question.
     func ask(
-        _ scope: AgentScope = .observe, process: Int32 = 500
-    ) async throws -> (session: AgentSession, dev: MachineFacts, ticket: ApprovalTicket) {
-        let session = try await agents.session(process)
+        ofAnother: Bool = false
+    ) async throws -> (session: AgentSession, dev: MachineFacts, question: ApprovalRequest) {
+        let session =
+            if ofAnother {
+                try await agents.session(501, client: AgentWorld.codex, clientProcess: 301, reportedName: "Codex")
+            } else { try await agents.session() }
         let dev =
             if let known = try? await agents.supervisor.facts(of: "dev") { known } else {
                 try await agents.facts(agents.machine())
             }
-        let operation: AgentOperation = scope == .input ? .input(dev) : .observe(dev)
-        let ticket = try await agents.ticket { try await agents.access.authorize(operation, for: session, on: dev) }
-        return (session, dev, ticket)
+        return (session, dev, try await agents.asked(.observe(dev), by: session))
     }
 
     func entry(for device: Device, _ id: String) async throws -> RemoteQuestionEntry {
@@ -108,9 +109,9 @@ struct QuestionWorld: Sendable {
 
     @Test func aPhonesQuickAllowLetsTheAgentGoOn() async throws {
         try await world.serve()
-        let (session, dev, ticket) = try await world.ask()
-        let entry = try await world.entry(for: world.phone, ticket.id.rawValue)
-        let quick = try #require(entry.question.quickAllow)
+        let (session, dev, question) = try await world.ask()
+        let entry = try await world.entry(for: world.phone, question.id.rawValue)
+        let quick = RemoteDecision(isAllowed: true, duration: try #require(entry.question.quickAllow))
         let token = try world.phone.seal(quick, to: entry, for: mac)
         guard case .question(let closed) = try await world.send(token, to: entry.question.id, from: world.phone) else {
             Issue.record("not answered")
@@ -118,7 +119,7 @@ struct QuestionWorld: Sendable {
         }
         #expect(closed.closing?.reason == .allowed && closed.closing?.isByCaller == true)
         #expect(closed.closing?.decision == quick && closed.closing?.by == "Phone")
-        try await world.agents.access.authorize(.observe(dev), for: session, on: dev)
+        try await world.agents.call(.observe(dev), by: session)
         let line = try #require(world.answers.first)
         #expect(world.answers.count == 1 && line.mustBeWritten && line.detail["way"] == AuditValue("api"))
         #expect(line.detail["confirmed"] == AuditValue(false))
@@ -133,9 +134,9 @@ struct QuestionWorld: Sendable {
 
     @Test func oneAnswerWinsAndTheOthersLearnWhose() async throws {
         try await world.serve()
-        let (_, _, ticket) = try await world.ask()
-        let mine = try await world.entry(for: world.phone, ticket.id.rawValue)
-        let theirs = try await world.entry(for: world.tablet, ticket.id.rawValue)
+        let (_, _, question) = try await world.ask()
+        let mine = try await world.entry(for: world.phone, question.id.rawValue)
+        let theirs = try await world.entry(for: world.tablet, question.id.rawValue)
         _ = try await world.send(
             world.phone.seal(.deny, to: mine, for: mac), to: mine.question.id, from: world.phone)
         let late = try await world.send(
@@ -145,26 +146,26 @@ struct QuestionWorld: Sendable {
             return
         }
         #expect(closing.reason == .denied && closing.by == "Phone" && closing.isByCaller == false)
-        await #expect(throws: ServiceError.invalidInput("Question \(ticket.id) is denied already on \"Phone\".")) {
-            try await world.agents.access.answer(ticket.id, with: .deny)
+        await #expect(throws: ServiceError.invalidInput("Question \(question.id) is denied already on \"Phone\".")) {
+            try await world.agents.access.answer(question.id, with: .deny)
         }
         #expect(world.answers.count == 1)
     }
 
     @Test func theMacsOwnAnswerReachesTheDevices() async throws {
         try await world.serve()
-        let (_, _, ticket) = try await world.ask()
-        let entry = try await world.entry(for: world.phone, ticket.id.rawValue)
-        try await world.agents.access.answer(ticket.id, with: .allow(duration: .day, scopes: [.observe]))
-        let closed = try await world.entry(for: world.phone, ticket.id.rawValue)
+        let (_, _, question) = try await world.ask()
+        let entry = try await world.entry(for: world.phone, question.id.rawValue)
+        try await world.agents.access.answer(question.id, with: .allow(.session))
+        let closed = try await world.entry(for: world.phone, question.id.rawValue)
         #expect(closed.token == entry.token && closed.closing?.by == nil && closed.closing?.isByCaller == nil)
-        #expect(closed.closing?.decision == RemoteDecision(isAllowed: true, scopes: [.observe], duration: .day))
+        #expect(closed.closing?.decision == RemoteDecision(isAllowed: true, duration: .session))
     }
 
     @Test func manyAnswersAtOnceCountOnce() async throws {
         try await world.serve()
-        let (_, _, ticket) = try await world.ask()
-        let id = ticket.id.rawValue
+        let (_, _, question) = try await world.ask()
+        let id = question.id.rawValue
         var tokens: [(String, QuestionWorld.Device)] = []
         for device in [world.phone, world.tablet, world.phone, world.tablet] {
             let entry = try await world.entry(for: device, id)
@@ -181,70 +182,83 @@ struct QuestionWorld: Sendable {
         #expect(taken == 1)
     }
 
-    // An agent that asks for more has asked something else.
-    @Test func moreScopesMakeAnotherQuestion() async throws {
+    // The machine shares a folder since, so a tap for the old question allows nothing.
+    @Test func whatChangedIsAskedAnew() async throws {
         try await world.serve()
-        let (_, _, ticket) = try await world.ask()
-        let old = try await world.entry(for: world.phone, ticket.id.rawValue)
-        let answer = try world.phone.seal(try #require(old.question.quickAllow), to: old, for: mac)
-        let (_, _, same) = try await world.ask(.input)
-        #expect(same.id == ticket.id)
+        let (session, dev, question) = try await world.ask()
+        let old = try await world.entry(for: world.phone, question.id.rawValue)
+        let tap = try world.phone.seal(RemoteDecision(isAllowed: true, duration: .session), to: old, for: mac)
+        var sharing = dev
+        sharing.shares = [SharedFolder(name: "work", folder: URL(filePath: "/Users/me/work"), readOnly: true)]
+        let again = try await world.agents.asked(.observe(sharing), by: session)
         guard
             case .refused(.questionClosed(let closing)) = try await world.send(
-                answer, to: old.question.id, from: world.phone)
+                tap, to: old.question.id, from: world.phone)
         else {
             Issue.record("an Allow of less than was asked")
             return
         }
-        let next = try await world.entry(for: world.phone, try #require(closing.replacedBy))
-        #expect(closing.reason == .replaced && next.question.useMachine?.needed.count == 2)
-        guard
-            case .question = try await world.send(
-                world.phone.seal(try #require(next.question.quickAllow), to: next, for: mac), to: next.question.id,
-                from: world.phone)
-        else {
-            Issue.record("the new question can't be answered")
-            return
-        }
+        let next = try await world.entry(for: world.phone, again.id.rawValue)
+        #expect(closing.reason == .replaced && next.question.machine?.shares.count == 1)
+        #expect(next.question.quickAllow == nil && next.closing == nil)
     }
 
     // A browser at the tailnet name, which needs no listener of the devices.
     @Test func aBrowsersAnswerCountsForItsPasskeyAndItsRequest() async throws {
+        let key = P256.Signing.PrivateKey()
+        let site = try #require(TailnetName("studio.tail1234.ts.net"))
         let passkey = Passkey(
-            name: "Laptop", site: TailnetName("studio.tail1234.ts.net")!, credential: Data(count: 16),
-            publicKey: P256.Signing.PrivateKey().publicKey.derRepresentation, addedAt: .now)
+            name: "Laptop", site: site, credential: Data(count: 16), publicKey: key.publicKey.derRepresentation,
+            addedAt: .now)
+        let browser = UUID()
         world.access.passkeys(are: [passkey])
-        let (session, dev, ticket) = try await world.ask()
-        guard case .question(let entry) = try await world.access.answer(.question(ticket.id.rawValue, for: passkey.id))
+        let (session, dev, question) = try await world.ask()
+        guard
+            case .question(let entry) = try await world.access.answer(.question(question.id.rawValue, for: passkey.id))
         else {
             Issue.record("no question")
             return
         }
-        let quick = try #require(entry.question.quickAllow)
+        let allow = RemoteDecision(isAllowed: true, duration: .session)
         #expect(entry.token == nil)
         func begin(_ operation: String) async throws -> UUID {
             let request = DeviceRequest(
-                device: passkey.id, session: UUID(), address: "100.64.0.9", operation: operation, method: "POST",
-                target: "/v1/questions/\(entry.question.id)/answer", isAudited: true)
-            guard case .admission(.run(let run)) = try await world.access.answer(.begin(request)) else {
+                device: passkey.id, session: browser, address: "100.64.0.9", operation: operation, method: "POST",
+                target: "/v1/questions/\(entry.question.id)/answer",
+                needsConfirmation: operation == "confirmAnswer", isAudited: true)
+            var admission = try await world.access.answer(.begin(request))
+            if case .admission(.confirmWithPasskey(let asked)) = admission {
+                let origin = TailnetListener.origin(site)
+                let client = Data(
+                    #"{"type":"webauthn.get","challenge":"\#(asked.ticket)","origin":"\#(origin)"}"#.utf8)
+                let data = site.rpIDHash + [0x05] + Data(count: 4)
+                let assertion = PasskeyAssertion(
+                    credential: passkey.credential, clientData: client, authenticatorData: data,
+                    signature: try key.signature(for: data + Data(SHA256.hash(data: client))).derRepresentation)
+                let signed = DeviceCall.confirm(assertion, ticket: asked.ticket, by: passkey.id, session: browser)
+                #expect(try await world.access.answer(signed) == .done)
+                admission = try await world.access.answer(.begin(request))
+            }
+            guard case .admission(.run(let run)) = admission else {
                 throw TestFailure(description: "not admitted")
             }
             return run
         }
         func answer(_ run: UUID) async throws -> DeviceReply {
-            try await world.access.answer(.browserAnswer(quick, digest: entry.digest, to: entry.question.id, run: run))
+            try await world.access.answer(.browserAnswer(allow, digest: entry.digest, to: entry.question.id, run: run))
         }
         let elsewhere = try await answer(begin("pauseMachine"))
         guard case .refused(.notAdmitted) = elsewhere else {
             Issue.record("\(elsewhere)")
             return
         }
-        guard case .question(let closed) = try await answer(begin("answerQuestion")) else {
+        #expect(try await answer(begin("answerQuestion")) == .refused(.notOffered), "without the passkey")
+        guard case .question(let closed) = try await answer(begin("confirmAnswer")) else {
             Issue.record("not answered")
             return
         }
         #expect(closed.closing?.reason == .allowed && closed.closing?.isByCaller == true)
-        try await world.agents.access.authorize(.observe(dev), for: session, on: dev)
+        try await world.agents.call(.observe(dev), by: session)
         #expect(world.answers.count == 1 && world.answers.first?.detail["way"] == AuditValue("web"))
 
         world.access.passkeys(are: [])
@@ -259,8 +273,8 @@ struct QuestionWorld: Sendable {
 
     @Test func anAnswerNeedsItsRequestAndTheTrail() async throws {
         try await world.serve()
-        let (_, _, ticket) = try await world.ask()
-        let entry = try await world.entry(for: world.phone, ticket.id.rawValue)
+        let (_, _, question) = try await world.ask()
+        let entry = try await world.entry(for: world.phone, question.id.rawValue)
         let token = try world.phone.seal(.deny, to: entry, for: mac)
         let call = DeviceCall.answer(token, to: entry.question.id, way: .answer, run: UUID())
         #expect(try await world.access.answer(call) == .refused(.notAdmitted))
@@ -268,10 +282,10 @@ struct QuestionWorld: Sendable {
             try await world.send(token, to: "another", from: world.phone) == .refused(.badToken), "the path's question")
         world.audit.refuseAgents("the disk is full")
         await #expect(throws: DeviceRefusalReason.auditUnavailable) { try await world.access.answerFromCloud(token) }
-        #expect(try await world.entry(for: world.phone, ticket.id.rawValue).closing == nil)
+        #expect(try await world.entry(for: world.phone, question.id.rawValue).closing == nil)
     }
 
-    @Test func aQuestionEndsByTheClockAndWithItsAgent() async throws {
+    @Test func aQuestionEndsByTheClockAndWhenNoCallWaits() async throws {
         try await world.serve()
         let (_, _, first) = try await world.ask()
         let entry = try await world.entry(for: world.phone, first.id.rawValue)
@@ -279,147 +293,37 @@ struct QuestionWorld: Sendable {
         world.agents.clock.advance(minutes: 10)
         #expect(try await world.send(token, to: entry.question.id, from: world.phone) == .refused(.questionExpired))
 
-        let (_, _, second) = try await world.ask(process: 501)
+        let (_, _, second) = try await world.ask(ofAnother: true)
         #expect(try await world.entry(for: world.phone, second.id.rawValue).closing == nil)
-        world.agents.processes.exit(501)
-        try await eventually {
-            try await world.entry(for: world.phone, second.id.rawValue).closing?.reason == .withdrawn
-        }
+        world.agents.clock.advance(minutes: 1)
+        #expect(try await world.entry(for: world.phone, second.id.rawValue).closing?.reason == .withdrawn)
     }
 
     @Test func aRemovedDeviceReadsAndAnswersNothing() async throws {
         try await world.serve()
-        let (_, _, ticket) = try await world.ask()
-        let entry = try await world.entry(for: world.phone, ticket.id.rawValue)
+        let (_, _, question) = try await world.ask()
+        let entry = try await world.entry(for: world.phone, question.id.rawValue)
         _ = try await world.access.removePairedDevice(world.phone.id)
         #expect(try await world.access.answer(.questions(for: world.phone.id)) == .refused(.notPaired))
         let token = try world.phone.seal(.deny, to: entry, for: mac)
         #expect(try await world.access.answerFromCloud(token), "read, and worth nothing")
-        #expect(try await world.entry(for: world.tablet, ticket.id.rawValue).closing == nil)
+        #expect(try await world.entry(for: world.tablet, question.id.rawValue).closing == nil)
     }
 
     // Whoever asks without end fills no phone.
     @Test func moreThanThePersonCanAnswerIsRefused() async throws {
         let dev = try await world.agents.facts(world.agents.machine())
-        for process in 0..<Int32(RemoteQuestion.mostPending) {
-            let session = try await world.agents.session(1000 + process)
-            _ = try await world.agents.ticket {
-                try await world.agents.access.authorize(.observe(dev), for: session, on: dev)
-            }
+        let session = try await world.agents.session()
+        func ask(_ number: Int) async throws -> ApprovalRequest {
+            try await world.agents.asked(
+                .delete(MachineFacts(id: VirtualMachineID(), name: "\(dev.name)-\(number)"), by: "me"), by: session)
         }
-        let session = try await world.agents.session(2000)
+        for number in 0..<RemoteQuestion.mostPending { _ = try await ask(number) }
         await #expect {
-            try await world.agents.access.authorize(.observe(dev), for: session, on: dev)
+            _ = try await ask(RemoteQuestion.mostPending)
         } throws: { error in
             if case ServiceError.invalidInput = error { true } else { false }
         }
-    }
-
-    // MARK: - Use again
-
-    // What the phone is told an Allow gives back, once End Session made the agent ask again.
-    func again(
-        _ session: AgentSession, on machine: MachineFacts, creator: String? = nil
-    ) async throws -> RemoteQuestion {
-        let access = world.agents.access
-        try await access.sessionEnded(on: machine.id, holder: session.id, creator: creator)
-        let ticket = try await world.agents.ticket {
-            try await access.authorize(.observe(machine), for: session, on: machine)
-        }
-        let question = try await world.entry(for: world.phone, ticket.id.rawValue).question
-        #expect(question.kind == .useAgain)
-        return question
-    }
-
-    @Test func aLastingGrantIsNoTapToGiveBack() async throws {
-        try await world.serve()
-        let session = try await world.agents.session()
-        let dev = try await world.agents.facts(world.agents.machine())
-        try await world.agents.grant([.observe, .input], on: .machine("dev"), for: .day)
-        let question = try await again(session, on: dev)
-        let restores = try #require(question.useAgain?.restores)
-        #expect(restores.map { Set($0.scopes.map(\.scope)) } == [[.observe, .input]])
-        #expect(restores.first?.duration?.duration == .day && restores.first?.shares == nil)
-        #expect(question.risk == .confirm && question.quickAllow == nil)
-    }
-
-    @Test func aFolderOfTheMacIsNoTapToGiveBack() async throws {
-        try await world.serve()
-        let session = try await world.agents.session()
-        let dev = try await world.agents.facts(world.agents.machine())
-        try await world.agents.grant(
-            [.observe, .hostTransfer], on: .machine("dev"), for: .always,
-            folders: [FolderAllowance(path: "/Users/me/Downloads", readOnly: true)])
-        let question = try await again(session, on: dev)
-        let restores = try #require(question.useAgain?.restores)
-        #expect(restores.map { Set($0.scopes.map(\.scope)) } == [[.observe, .hostTransfer]])
-        #expect(restores.first?.shares == [.init(folder: "/Users/me/Downloads", isReadOnly: true)])
-        #expect(question.risk == .confirm && question.quickAllow == nil)
-    }
-
-    @Test func whatMakingAMachineGaveIsNoTapToGiveBack() async throws {
-        try await world.serve()
-        let session = try await world.agents.session()
-        let made = try await world.agents.facts(
-            world.agents.supervisor.createMachine(
-                MachineRequest(
-                    name: "made", image: "debian-13", cpuCount: 2, memorySize: 2 << 30, diskSize: 8 << 30,
-                    creator: session.client.key)))
-        try await world.agents.grant([.lifecycle], on: .newMachines)
-        let question = try await again(session, on: made, creator: session.client.key)
-        let scopes = Set((question.useAgain?.restores ?? []).flatMap { $0.scopes.map(\.scope) })
-        #expect(scopes == Set(AgentScope.allCases).subtracting([.hostTransfer, .network, .usb]))
-        #expect(question.risk == .confirm && question.quickAllow == nil)
-    }
-
-    @Test func whatACloneLendsIsNoTapToGiveBack() async throws {
-        try await world.serve()
-        let session = try await world.agents.session()
-        _ = try await world.agents.machine()
-        try await world.agents.grant([.observe, .execAdmin], on: .machine("dev"))
-        let clone = try await world.agents.facts(
-            world.agents.supervisor.clone(CloneRequest(source: "dev", name: "run-1", sharesSourceAccess: true)))
-        // Its own grant is what waits for the person here.
-        try await world.agents.grant([.observe], on: .machine("run-1"))
-        let question = try await again(session, on: clone)
-        let restores = try #require(question.useAgain?.restores)
-        #expect(restores.contains { Set($0.scopes.map(\.scope)) == [.observe, .execAdmin] })
-        #expect(question.risk == .confirm && question.quickAllow == nil)
-    }
-
-    // The holder's own grant is gone for good, so what is left to give back is nothing.
-    @Test func nothingToGiveBackIsATap() async throws {
-        try await world.serve()
-        let (session, dev, ticket) = try await world.ask()
-        try await world.agents.access.answer(ticket.id, with: .allow(duration: .session, scopes: [.observe]))
-        let question = try await again(session, on: dev, creator: session.client.key)
-        #expect(question.useAgain?.restores == [] && question.risk == .ordinary)
-        #expect(question.quickAllow == RemoteDecision(isAllowed: true))
-    }
-
-    // An Allow of the words before gave more, or less.
-    @Test func aQuestionToUseAgainFollowsTheNextEndOfASession() async throws {
-        try await world.serve()
-        let access = world.agents.access
-        let first = try await world.agents.session()
-        let dev = try await world.agents.facts(world.agents.machine())
-        let second = try await world.agents.session(501)
-        let asked = try await world.agents.ticket { try await access.authorize(.observe(dev), for: second, on: dev) }
-        try await access.answer(asked.id, with: .allow(duration: .session, scopes: [.observe]))
-        let old = try await again(first, on: dev)
-        #expect(old.useAgain?.restores.count == 1)
-        let entry = try await world.entry(for: world.phone, old.id)
-        let allow = try world.phone.seal(try #require(old.quickAllow), to: entry, for: mac)
-
-        try await access.sessionEnded(on: dev.id, holder: second.id, creator: first.client.key)
-        guard
-            case .refused(.questionClosed(let closing)) = try await world.send(allow, to: old.id, from: world.phone)
-        else {
-            Issue.record("the words before still count")
-            return
-        }
-        let next = try await world.entry(for: world.phone, try #require(closing.replacedBy)).question
-        #expect(closing.reason == .replaced && next.useAgain?.restores == [])
     }
 
     // MARK: - Notifications

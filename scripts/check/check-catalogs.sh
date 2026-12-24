@@ -12,7 +12,7 @@ CATALOGS=(
     OSMatesWorker OSMatesWorker/Localizable.xcstrings
     OSMatesAppLauncher OSMatesAppLauncher/Localizable.xcstrings
     "OSMatesMobile OSMatesMobileShared" OSMatesMobile/Localizable.xcstrings
-    OSMatesMobileNotifications OSMatesMobileNotifications/Localizable.xcstrings
+    "OSMatesMobileNotifications OSMatesMobileShared/QuestionNoticeWords.swift" OSMatesMobileNotifications/Localizable.xcstrings
     "OSMatesMobileWidgets OSMatesMobileGlances" OSMatesMobileWidgets/Localizable.xcstrings
     "OSMatesWatch OSMatesMobileShared" OSMatesWatch/Localizable.xcstrings
     "OSMatesWatchWidgets OSMatesMobileGlances" OSMatesWatchWidgets/Localizable.xcstrings

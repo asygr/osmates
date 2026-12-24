@@ -25,11 +25,11 @@ public struct MachineReach: Codable, Hashable, Sendable {
 
     public struct Agent: Codable, Hashable, Sendable {
         public var client: String
-        public var scopes: [AgentScope]
+        public var viewOnly: Bool
 
-        public init(client: String, scopes: [AgentScope]) {
+        public init(client: String, viewOnly: Bool = false) {
             self.client = client
-            self.scopes = scopes.sorted()
+            self.viewOnly = viewOnly
         }
     }
 

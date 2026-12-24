@@ -136,14 +136,27 @@ import Security
             }
         }
 
+        private static func accessibility(of name: Name) -> CFString {
+            switch name {
+            case .confirmation: return kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly
+            case .answer:
+                #if os(watchOS)
+                    // Off the wrist an Apple Watch locks, and answers nothing.
+                    return kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+                #else
+                    // Don't Allow in a notification works on a locked screen.
+                    return kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+                #endif
+            case .tls: return kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            }
+        }
+
         private static func access(to name: Name) throws(KeyFailure) -> SecAccessControl {
             let isConfirmation = name == .confirmation
             guard
                 let access = SecAccessControlCreateWithFlags(
                     nil,
-                    isConfirmation
-                        ? kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly
-                        : kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+                    accessibility(of: name),
                     isConfirmation ? [.privateKeyUsage, .userPresence] : .privateKeyUsage, nil)
             else { throw .unavailable }
             return access

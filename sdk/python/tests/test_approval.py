@@ -49,32 +49,13 @@ class HostApprovalTests(unittest.TestCase):
         for code, reason in (
             ("controlHeld", "Another agent's session drives the machine."),
             ("approvalRefused", "The person on the Mac did not allow it."),
-            ("approvalExpired", "Nobody answered OSMates' question on the Mac."),
+            ("approvalPending", "Nobody answered OSMates' question on the Mac."),
+            ("notPermitted", "OSMates does not allow this agent to change the machine."),
         ):
-            fake = FakeTransport().answer("control_acquire", failure(code))
+            fake = FakeTransport({"control_acquire": failure(code)})
             gate, _ = approval(fake)
             self.assertFalse(gate.confirm("left_click"), code)
             self.assertEqual(gate.reason, reason)
-
-    def test_nothing_allowed_yet_lets_the_call_ask_the_person(self) -> None:
-        fake = (
-            FakeTransport()
-            .answer("control_acquire", failure("notPermitted"))
-            .answer("vm_info", {"access": {"scopes": ["observe"], "folders": [], "isCreator": False}})
-        )
-        gate, _ = approval(fake)
-        self.assertTrue(gate.confirm("left_click"))
-        self.assertFalse(gate.driving)
-        self.assertEqual(fake.tools(), ["control_acquire", "vm_info"])
-
-    def test_a_refusal_with_a_changing_scope_held_is_the_profile(self) -> None:
-        fake = (
-            FakeTransport()
-            .answer("control_acquire", failure("notPermitted"))
-            .answer("vm_info", {"access": {"scopes": ["observe", "exec_user"]}})
-        )
-        gate, _ = approval(fake)
-        self.assertFalse(gate.confirm("left_click"))
 
     def test_a_lease_failure_takes_the_lease_again(self) -> None:
         fake = FakeTransport().answer("control_acquire", LEASE, LEASE)

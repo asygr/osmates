@@ -132,10 +132,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // While the menu bar extra shows, closing the library keeps OSMates open with its Dock icon (ADR-0111). Closing the
     // welcome opens the library, so the app stays (ADR-0236).
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        if WelcomeWindowModel.handsOver {
+        if WelcomeWindowModel.handsOver || AppLifetime.current?.questions.current != nil {
             return false
         }
         return !(MenuBarPreference().isShown && !OSMatesApp.endsBeforeWindows)
+    }
+
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        guard let questions = AppLifetime.current?.questions.waiting else { return nil }
+        let menu = NSMenu()
+        let item = NSMenuItem(
+            title: MenuBarWords.questions(questions), action: #selector(showQuestion), keyEquivalent: "")
+        item.target = self
+        menu.addItem(item)
+        return menu
+    }
+
+    @objc private func showQuestion() {
+        guard let questions = AppLifetime.current?.questions, let current = questions.current else { return }
+        questions.show(current.id)
     }
 
     private func finish(_ operation: () throws -> Void) {

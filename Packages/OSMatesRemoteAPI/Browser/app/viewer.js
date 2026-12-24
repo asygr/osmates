@@ -4,7 +4,7 @@ import { button, el, problemText, say, sentence, show } from "./dom.js";
 import { follow, latest } from "./events.js";
 import { typing } from "./input-window.js";
 import { KeyRouter, USAGES, isApple, shortcutStyle } from "./keys.js";
-import { actionMenu, isWaiting, offers, stateOf } from "./machines.js";
+import { actionMenu, offers, stateOf } from "./machines.js";
 import { Screen, canShow } from "./screen.js";
 import { needsSignIn, noPicture } from "./screen-words.js";
 import { Sound, canPlay } from "./sound.js";

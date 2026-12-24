@@ -53,7 +53,6 @@ public struct QuestionLedger: Sendable {
 
     // MARK: - What agents ask
 
-    // A question never changes: other words close the old one, and come under another ID.
     // The IDs of the questions that came or closed, each told once.
     @discardableResult
     public mutating func follow(_ asked: [AskedQuestion], at sequence: UInt64, now: Date) -> [String] {
@@ -73,34 +72,16 @@ public struct QuestionLedger: Sendable {
 
     private mutating func follow(_ asked: AskedQuestion, now: Date) {
         let request = asked.request
-        let versions = entries.indices.filter { entries[$0].approval.id == request.id }
-        let open = versions.last { entries[$0].closing == nil }
-        guard request.state == .pending else {
-            guard let open else { return }
-            entries[open].approval = request
-            entries[open].closing = RemoteClosing(request.closing, at: now)
-            entries[open].closedBy = request.closing?.by
-            entries[open].digest = request.closing?.digest
+        guard let index = index(request.id.rawValue) else {
+            if request.closing == nil { entries.append(Entry(approval: request, question: RemoteQuestion(asked))) }
             return
         }
-        guard let open else {
-            // The first came as it was asked, and one that closed stays closed.
-            guard versions.isEmpty else { return }
-            entries.append(
-                Entry(
-                    approval: request,
-                    question: RemoteQuestion(asked, id: request.id.rawValue, askedAt: request.createdAt)))
-            return
-        }
-        let was = entries[open].question
-        let same = RemoteQuestion(asked, id: was.id, askedAt: was.askedAt)
-        guard same != was else {
-            entries[open].approval = request
-            return
-        }
-        let next = RemoteQuestion(asked, id: "\(request.id)-\(versions.count + 1)", askedAt: now)
-        entries[open].closing = RemoteClosing(reason: .replaced, at: now, replacedBy: next.id)
-        entries.append(Entry(approval: request, question: next))
+        guard entries[index].closing == nil else { return }
+        entries[index].approval = request
+        guard let closing = request.closing else { return }
+        entries[index].closing = RemoteClosing(closing)
+        entries[index].closedBy = closing.by
+        entries[index].digest = closing.digest
     }
 
     // MARK: - What devices read
@@ -248,7 +229,9 @@ public struct QuestionLedger: Sendable {
         guard let sent, sent == given.shown else { throw .changed }
         guard entry.question.offers(given.decision) else { throw .notOffered }
         if given.decision.isAllowed, !given.isConfirmed {
-            guard entry.question.quickAllow?.means(given.decision) == true else { throw .notOffered }
+            // A browser's session is no proof that its device was unlocked.
+            guard let quick = entry.question.quickAllow, quick == given.decision.duration, !given.device.id.isPasskey
+            else { throw .notOffered }
         }
         return .take(
             Answer(
@@ -271,17 +254,10 @@ public struct QuestionLedger: Sendable {
 }
 
 extension RemoteClosing {
-    init(_ closing: ApprovalClosing?, at now: Date) {
-        let reason: Reason =
-            switch closing?.reason {
-            case .allowed: .allowed
-            case .denied: .denied
-            case .expired: .expired
-            case .withdrawn, nil: .withdrawn
-            }
+    init(_ closing: ApprovalClosing) {
         self.init(
-            reason: reason, at: closing?.at ?? now, by: closing?.by.map { GuestText.escaped($0.name) },
-            decision: closing?.decision)
+            reason: closing.reason, at: closing.at, by: closing.by.map { GuestText.escaped($0.name) },
+            decision: closing.decision)
     }
 }
 

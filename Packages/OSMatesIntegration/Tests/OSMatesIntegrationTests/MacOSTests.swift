@@ -278,13 +278,11 @@ extension IntegrationTests {
                     try await environment.eventually(timeout: .seconds(60)) {
                         (try? environment.guestOutput(name, options: ["--user", user], "id", "-un")) == user
                     }, "vm exec as \(user) \(round)")
-                try environment.run(
-                    environment.cli, "agents", "allow", IntegrationEnvironment.runner, "--vm", name, "--scope",
-                    "observe", "--for", "24h", "--replace")
+                try environment.allowAgents(on: name, viewOnly: true)
                 let session = try MCPSession(environment: environment, machine: name, allowing: false)
                 let started = ContinuousClock.now
                 let info = MCPSession.text(of: try session.call("vm_info", ["vm": name]))
-                print("macOS: vm_info with observe took \(ContinuousClock.now - started) \(round).")
+                print("macOS: vm_info took \(ContinuousClock.now - started) \(round).")
                 session.close()
                 for line in [
                     "Time zone: <guest-data", "Europe/London", "languages <guest-data", "en-US, en-GB",

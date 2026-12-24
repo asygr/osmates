@@ -28,11 +28,10 @@ public final class UpdateModel {
         public var detail: String
     }
 
-    // What a click on the call to finish opens in this copy of the app: the library with the update's sheet. It shares
-    // the app's scheme with a question's link, under a host of its own (ADR-0111).
+    // What a click on the call to finish opens in this copy of the app: the library with the update's sheet. (ADR-0111)
     public nonisolated static let link: URL = {
         var components = URLComponents()
-        components.scheme = ApprovalID.scheme
+        components.scheme = CloudConsentID.scheme
         components.host = linkHost
         guard let url = components.url else { preconditionFailure("The update's link is made of known parts.") }
         return url
@@ -41,7 +40,7 @@ public final class UpdateModel {
 
     public nonisolated static func isLink(_ url: URL) -> Bool {
         guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return false }
-        return components.scheme?.lowercased() == ApprovalID.scheme && components.host == linkHost
+        return components.scheme?.lowercased() == CloudConsentID.scheme && components.host == linkHost
             && components.path.isEmpty && components.query == nil && components.fragment == nil
             && components.user == nil && components.password == nil && components.port == nil
     }

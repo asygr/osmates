@@ -79,8 +79,8 @@ extension IntegrationTests {
 
         func allow(_ machine: Machine) throws {
             try machine.environment.run(
-                machine.environment.cli, "agents", "allow", "guest", "--vm", machine.name, "--scope", "snapshots",
-                "--for", "always")
+                machine.environment.cli, "agents", "allow", "guest", "--vm", machine.name, "--for",
+                "always")
         }
 
         // ADR-0131: check account access on Debian only, where `vm exec` runs as the account.

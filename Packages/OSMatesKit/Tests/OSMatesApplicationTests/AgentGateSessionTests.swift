@@ -21,7 +21,7 @@ extension AgentGateTests {
         world.control.guest.endless = ["sleep"]
         let machine = try await world.machine()
         try await world.run(machine)
-        try await world.grant([.execAdmin], on: .machine("dev"), for: .always)
+        try await world.allowUse(for: .always)
         let starting = world.gate(try await commandSession(600))
         let next = world.gate(try await commandSession(601))
         let other = world.gate(try await world.session(500, client: AgentWorld.codex, clientProcess: 350))
@@ -41,7 +41,7 @@ extension AgentGateTests {
     @Test func aReadOneCommandGotIsTheNextOnes() async throws {
         let machine = try await world.machine()
         try await world.run(machine)
-        try await world.grant([.observe], on: .machine("dev"), for: .always)
+        try await world.allowUse(for: .always)
         let reading = world.gate(try await commandSession(600))
         let next = world.gate(try await commandSession(601))
         let other = world.gate(try await world.session(500, client: AgentWorld.codex, clientProcess: 350))
@@ -57,8 +57,8 @@ extension AgentGateTests {
 
     @Test func aBoundCloneBelongsToTheSession() async throws {
         _ = try await world.machine()
-        try await world.grant([.lifecycle], on: .machine("dev"))
-        try await world.grant([.lifecycle], on: .newMachines)
+        try await world.allowUse()
+        try await world.grant(.newMachines)
         let session = try await commandSession(600)
 
         let clone = try await world.gate(session).cloneMachine(
@@ -70,8 +70,8 @@ extension AgentGateTests {
 
     @Test func anAgentNamesNoOwnerProcess() async throws {
         _ = try await world.machine()
-        try await world.grant([.lifecycle], on: .machine("dev"))
-        try await world.grant([.lifecycle], on: .newMachines)
+        try await world.allowUse()
+        try await world.grant(.newMachines)
         let gate = world.gate(try await world.session())
 
         await #expect(throws: ServiceError.self) {

@@ -238,7 +238,12 @@ fn chunk(params: &ReadParams) -> Result<(Read, Vec<u8>), Failure> {
         return Err(Refusal::Changed.into());
     }
     let left = read.size.saturating_sub(params.offset);
-    let mut data = vec![0u8; params.length.min(usize::try_from(left).unwrap_or(usize::MAX))];
+    let mut data = vec![
+        0u8;
+        params
+            .length
+            .min(usize::try_from(left).unwrap_or(usize::MAX))
+    ];
     let mut filled = 0;
     while filled < data.len() {
         match crate::files::read_at_again(&file, &mut data[filled..], params.offset + filled as u64)

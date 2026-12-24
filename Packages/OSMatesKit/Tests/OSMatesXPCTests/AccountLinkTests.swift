@@ -10,8 +10,7 @@ extension AppLinkTests {
         #expect(AccountLink.signIn.url.absoluteString == "osmates://account/sign-in")
         for link in AccountLink.allCases {
             #expect(AccountLink(link.url) == link)
-            #expect(
-                AppLink(link.url) == nil && ApprovalID(url: link.url) == nil && CloudConsentID(url: link.url) == nil)
+            #expect(AppLink(link.url) == nil && CloudConsentID(url: link.url) == nil)
         }
         #expect(AccountLink(try #require(URL(string: "OSMATES://account"))) == .settings)
         #expect(AccountLink(try #require(URL(string: "OSMATES://account/sign-in"))) == .signIn)

@@ -339,9 +339,9 @@ final class AccessibilityAuditTests: UITestCase {
         XCTAssertTrue(element("agents.connect.sheet").waitForNonExistence(timeout: 5))
     }
 
-    // An agent allowed on one machine asks about another; the window waits until Escape, which is Don't Allow.
+    // An agent allowed on one machine asks about another; the panel waits for an answer.
     @MainActor
-    func testTheAgentQuestionWindow() throws {
+    func testTheAgentQuestionPanel() throws {
         app.launch()
         let allowed = try machine()
         let other = try machine()
@@ -349,11 +349,11 @@ final class AccessibilityAuditTests: UITestCase {
         let session = try UITestSupport.mcpSession(on: allowed)
         addTeardownBlock { @MainActor in session.end() }
         let call = try session.start("vm_info", ["vm": other])
-        let question = UITestSupport.questionWindow(of: app)
-        XCTAssertTrue(question.waitForExistence(timeout: 20), "OSMates is active: the window opens itself")
+        let question = UITestSupport.questionPanel(of: app)
+        XCTAssertTrue(question.waitForExistence(timeout: 20))
 
-        try UITestSupport.audit(app, window: question, surface: "the Agent Question window")
-        question.typeKey(.escape, modifierFlags: [])
+        try UITestSupport.audit(app, window: question, surface: "the question panel")
+        UITestSupport.answer("question.deny", in: question)
         XCTAssertTrue(try session.reply(to: call, of: "vm_info").isError)
     }
 

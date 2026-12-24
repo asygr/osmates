@@ -100,7 +100,8 @@ import Testing
         timing: RemoteHelper.Timing? = nil
     ) -> RemoteHelper {
         let sessions = DeviceMCPSessions(
-            opener: opener, makeServer: MCPEndpoint.sessionServer(version: "1", recognizer: FakeTextRecognizer()))
+            opener: opener,
+            makeServer: MCPEndpoint.sessionServer(version: "1", recognizer: FakeTextRecognizer(), macName: "Studio"))
         return RemoteHelper(
             daemon: service, hello: RemoteHelperHello(fingerprint: nil), endpoint: FakeRemoteEndpoint(),
             listen: { _ in FakeRemoteListener() },

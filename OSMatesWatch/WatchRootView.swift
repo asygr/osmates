@@ -98,8 +98,7 @@ private struct QuestionRow: View {
 
     var body: some View {
         VStack(alignment: .leading) {
-            Text(verbatim: question.asker.name).font(.headline)
-            Text(verbatim: question.title).lineLimit(3)
+            Text(verbatim: question.titleText).lineLimit(4)
         }
         .privacySensitive()
         .accessibilityElement(children: .combine)

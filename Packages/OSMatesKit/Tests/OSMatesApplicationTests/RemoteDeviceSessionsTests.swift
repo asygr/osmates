@@ -76,10 +76,9 @@ import Testing
         let remote = remote()
         let adHoc = AgentClient(key: "cdhash:00ff", kind: .adHoc, name: "agent")
         let (session, _, _) = try await remote.open(Self.hello(adHoc))
-        #expect(session.client.kind.durations == [.session, .day])
+        #expect(session.client.kind.longest == .day)
         #expect(throws: AgentAccessError.self) {
-            _ = try PermissionGrant.granting(
-                [.observe], to: session.client, on: .newMachines, for: .always, at: .now)
+            _ = try PermissionGrant(to: session.client, on: .newMachines, for: .always)
         }
     }
 
@@ -90,7 +89,7 @@ import Testing
         try await world.run(machine)
         let (session, _, _) = try await remote.open(Self.hello())
         _ = try await world.supervisor.takeControl(of: machine.id, for: LeaseHolder(session), takingSnapshot: false)
-        try await world.grant([.observe], on: .machine("dev"), to: session.client.key, for: .always)
+        try await world.allowUse(to: session.client.key, for: .always)
         #expect(try await world.person.permissions().grants.contains { $0.clientKey == session.client.key })
 
         let gone = try await remote.unpairDevice("Laptop")
@@ -152,7 +151,7 @@ import Testing
         try await world.run(machine)
         let (session, info, attachment) = try await before.open(Self.hello(profile: .operator))
         _ = try await world.supervisor.takeControl(of: machine.id, for: LeaseHolder(session), takingSnapshot: false)
-        try await world.grant([.observe], on: .machine("dev"), to: session.client.key, for: .always)
+        try await world.allowUse(to: session.client.key, for: .always)
         await before.attachmentEnded(attachment)
         let kept = try #require(try await before.helperState(after: nil, waiting: .zero).detached.first)
         #expect(kept.client == Self.claude && kept.profile == .operator)
@@ -271,7 +270,7 @@ import Testing
         try await world.run(machine)
         let (session, _, _) = try await remote.open(Self.hello())
         _ = try await world.supervisor.takeControl(of: machine.id, for: LeaseHolder(session), takingSnapshot: false)
-        try await world.grant([.observe], on: .machine("dev"), to: session.client.key, for: .always)
+        try await world.allowUse(to: session.client.key, for: .always)
 
         let renewing = Task { try await remote.renewDeviceKey() }
         let request = try await keyRequest(remote)
@@ -343,15 +342,12 @@ import Testing
         #expect(store.devices?.paired == [Self.laptop] && store.devices?.reached.map(\.id) == [Self.studio.id])
     }
 
-    @Test func theProfileThisMacSetsForAPairedMacsClientBoundsItsSessions() async throws {
+    @Test func aPairedMacsProfileBoundsItsSessions() async throws {
         let remote = remote()
         let machine = try await world.machine()
         try await world.run(machine)
-        let (session, info, attachment) = try await remote.open(Self.hello(profile: .full))
-        #expect(session.profile == .full)
-        _ = try await world.person.setClientProfile(
-            ClientProfileRequest(client: session.client.key, profile: .readOnly))
-        try await world.grant([.observe, .execAdmin], on: .machine("dev"), to: session.client.key, for: .always)
+        let (session, info, attachment) = try await remote.open(Self.hello(profile: .readOnly))
+        try await world.allowUse(to: session.client.key, for: .always)
         func refusal(_ gate: AgentGate) async -> PermissionDenial.Reason? {
             do {
                 _ = try await gate.guest(
@@ -368,7 +364,7 @@ import Testing
         #expect(await refusal(world.gate(session)) == .profile(.readOnly))
 
         await remote.attachmentEnded(attachment)
-        let (back, _, _) = try await remote.open(Self.hello(profile: .full, resuming: info.id))
+        let (back, _, _) = try await remote.open(Self.hello(profile: .readOnly, resuming: info.id))
         #expect(back.id == session.id && back.client.key == session.client.key)
         _ = try await world.gate(back).info(of: "dev")
         #expect(await refusal(world.gate(back)) == .profile(.readOnly), "taken back, still read only")

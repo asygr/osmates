@@ -63,17 +63,17 @@ private struct QuestionBody: View {
             if status != .waiting {
                 Section {
                     StatusRow(status: status, macName: macName)
-                    if let duration = shown.allowedDuration {
-                        LabeledContent("Allowed For") { Text(verbatim: duration.title) }
+                    if question.durations.count > 1, let duration = shown.allowedDuration {
+                        LabeledContent("Allowed For") { Text(verbatim: duration.text) }
                     }
                 }
             }
             Section {
                 VStack(alignment: .leading) {
-                    Text(verbatim: question.title)
+                    Text(verbatim: question.titleText)
                         .font(.title2.bold())
                         .accessibilityAddTraits(.isHeader)
-                    Text(verbatim: question.summary)
+                    Text(verbatim: question.detailText).textSelection(.enabled)
                 }
             }
             if status == .waiting, !question.canBeAllowedHere {
@@ -83,9 +83,12 @@ private struct QuestionBody: View {
                         systemImage: "arrow.down.circle")
                 }
             }
-            QuestionSubjectSections(question: shown, added: $model.added, isWaiting: status == .waiting)
-            if status == .waiting, question.canBeAllowedHere, !question.durations.isEmpty {
-                DurationSection(question: question, duration: $model.duration)
+            if status == .waiting, question.canBeAllowedHere, question.durations.count > 1 {
+                Section {
+                    Picker("Allow For", selection: $model.duration) {
+                        ForEach(question.durations, id: \.self) { Text(verbatim: $0.text) }
+                    }
+                }
             }
             Section("Who Asks") {
                 AskerRows(
@@ -123,7 +126,7 @@ private struct QuestionBody: View {
 
     private func answer(_ answer: QuestionAnswer) {
         Task {
-            guard await !model.answer(answer, reason: question.title) else { return }
+            guard await !model.answer(answer, reason: question.titleText) else { return }
             if model.failure == .refused(.cannotConfirm) { actions.needsHelp(with: question.macID) }
         }
     }
@@ -178,28 +181,6 @@ private struct AskerRows: View {
         LabeledContent("Asked At") { Text(verbatim: question.askedAt.shortMoment) }
         if let timeLeft {
             LabeledContent("Time Left") { Text(timerInterval: timeLeft).monospacedDigit() }
-        }
-    }
-}
-
-private struct DurationSection: View {
-    let question: AgentQuestion
-    @Binding var duration: String?
-
-    var body: some View {
-        Section {
-            Picker("Allow For", selection: $duration) {
-                if question.offersOnce { Text("This one copy").tag(String?.none) }
-                ForEach(question.durations) { Text(verbatim: $0.title).tag(String?.some($0.id)) }
-            }
-            .pickerStyle(.inline)
-            .labelsHidden()
-        } header: {
-            Text("Allow For")
-        } footer: {
-            if case .copyFile(let copy) = question.subject, let folder = copy.folder, duration != nil {
-                Text("The agent can also copy other files of “\(folder)” without asking.")
-            }
         }
     }
 }

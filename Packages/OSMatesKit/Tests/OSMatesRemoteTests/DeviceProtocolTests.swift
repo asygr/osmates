@@ -37,7 +37,8 @@ import Testing
 
     func sessions() -> DeviceMCPSessions {
         DeviceMCPSessions(
-            opener: opener, makeServer: MCPEndpoint.sessionServer(version: "1.0", recognizer: FakeTextRecognizer()))
+            opener: opener,
+            makeServer: MCPEndpoint.sessionServer(version: "1.0", recognizer: FakeTextRecognizer(), macName: "Studio"))
     }
 
     // The host's and the other Mac's ends, each served as its helper serves it.
@@ -490,8 +491,7 @@ import Testing
         let changes = (1...count).map { sequence in
             ApprovalRequest(
                 sequence: UInt64(sequence), client: AgentClient(key: "k", kind: .team, name: "claude-code"),
-                session: .process(MachineOwner(processIdentifier: 5, startedAt: Date(timeIntervalSince1970: 1))),
-                subject: .useAgain(machine: VirtualMachineID(), name: "dev"), createdAt: .now,
+                subject: .machine(VirtualMachineID(), name: "dev", shares: []), createdAt: .now,
                 state: sequence == 1 ? .pending : .denied)
         }
         requests.ask(changes.shuffled())

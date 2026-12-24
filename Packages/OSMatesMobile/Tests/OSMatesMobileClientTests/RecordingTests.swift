@@ -89,7 +89,7 @@ import Testing
         let answered = try await library.read(mac.id) { link throws(MacFailure) in try await link.send(answer) }
         #expect(answered.closing?.reason == .denied && answered.closing?.by == .thisDevice)
         await #expect(throws: MacFailure.cannotConfirm) {
-            try await signer.sign(QuestionAnswer(isAllowed: true), to: question, of: mac, isConfirmed: true)
+            try await signer.sign(.allow(.once), to: question, of: mac, isConfirmed: true)
         }
 
         try await link.removeWatch(watch.id)

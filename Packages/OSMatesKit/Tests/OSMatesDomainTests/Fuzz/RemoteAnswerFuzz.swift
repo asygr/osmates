@@ -27,9 +27,7 @@ enum RemoteAnswerFuzz {
         let device = AnsweringDevice()
         guard let id = ApprovalID("apr-0123456789ab") else { fatalError("remote-answer: no ID") }
         let request = ApprovalRequest(
-            id: id, sequence: 1, client: RemoteQuestionTests.agent, session: .remote(RemoteSessionID()),
-            transport: .device,
-            subject: RemoteQuestionTests.grant([.observe], offered: [.observe, .input, .usb]),
+            id: id, sequence: 1, client: RemoteQuestionTests.agent, subject: RemoteQuestionTests.use,
             createdAt: RemoteQuestionTests.asked)
         var ledger = QuestionLedger()
         ledger.follow([AskedQuestion(request)], at: 1, now: request.createdAt)
@@ -45,14 +43,14 @@ enum RemoteAnswerFuzz {
         name: "remote-answer", maximumSize: 4096,
         tokens: [
             #""iss":"#, #""aud":"#, #""jti":"#, #""iat":"#, #""question":"#, #""digest":"#, #""decision":"#,
-            #""isAllowed":true"#, #""isAllowed":false"#, #""scopes":["observe"]"#, #""usb""#, #""duration":"session""#,
+            #""isAllowed":true"#, #""isAllowed":false"#, #""duration":"session""#,
             #""duration":"always""#, placeholders.device, placeholders.mac, placeholders.digest, "apr-0123456789ab",
-            "apr-0123456789ab-2", ".", "..", "eyJhbGciOiJIUEtFLTciLCJraWQiOiI", "null", "[\"", "\",\"",
+            ".", "..", "eyJhbGciOiJIUEtFLTciLCJraWQiOiI", "null", "[\"", "\",\"",
         ].map { Array($0.utf8) },
         seeds: [
             seed("claims-deny", 2, claims(#"{"isAllowed":false}"#)),
-            seed("claims-quick", 2, claims(#"{"isAllowed":true,"scopes":["observe"],"duration":"session"}"#)),
-            seed("claims-more", 2, claims(#"{"isAllowed":true,"scopes":["observe","usb"],"duration":"always"}"#)),
+            seed("claims-quick", 2, claims(#"{"isAllowed":true,"duration":"session"}"#)),
+            seed("claims-more", 2, claims(#"{"isAllowed":true,"duration":"always"}"#)),
             seed("claims-unknown", 2, claims(#"{"isAllowed":true,"only":"this"}"#)),
             seed("token", 1, "eyJhbGciOiJFUzI1NiIsImtpZCI6ImEiLCJ0eXAiOiJvc21hdGVzLWFuc3dlcitqd3QifQ.e30.AAAA"),
             seed("sealed", 0, "eyJhbGciOiJIUEtFLTciLCJraWQiOiJhIn0.BAAA..AAAA."),
@@ -104,7 +102,7 @@ enum RemoteAnswerFuzz {
                 now: RemoteQuestionTests.asked)
         else { return nil }
         guard case .take(let answer) = verdict, !answer.isConfirmed,
-            answer.decision == .deny || world.question.quickAllow?.means(answer.decision) == true
+            answer.decision == .deny || answer.decision == RemoteDecision(isAllowed: true, duration: .session)
         else { fatalError("remote-answer: taken without the person's confirmation") }
         return verdict
     }

@@ -442,12 +442,15 @@ struct Machine {
 
 extension GatedHarness {
     // `osmates agent` in this session: the gate holds it to the session's profile, whatever the toolbox lists.
-    var run: AgentToolRun {
+    var run: AgentToolRun { run() }
+
+    func run(waiting: @escaping @Sendable (String) -> Void = { _ in }) -> AgentToolRun {
         AgentToolRun(
             toolbox: VirtualMachineToolbox(
-                service: gate, jobs: gate, access: gate, recognizer: FakeTextRecognizer(), profile: .full,
-                openFile: { _ in throw CancellationError() }, openSource: { _ in throw CancellationError() }),
-            call: "700@700", saveImage: { _, _ in throw CancellationError() })
+                service: gate, jobs: gate, access: waits, recognizer: FakeTextRecognizer(), profile: .full,
+                macName: "Studio", openFile: { _ in throw CancellationError() },
+                openSource: { _ in throw CancellationError() }),
+            call: "700@700", waiting: waiting, saveImage: { _, _ in throw CancellationError() })
     }
 }
 
@@ -507,6 +510,29 @@ extension GatedHarness {
                 "osmates: The image could not be saved: /x is a link; OSMates writes images "
                     + "only into a folder of its own."
             ])
+    }
+
+    // The command waits for the person as a call does, and says so once on standard error.
+    @Test func aCommandWaitsForThePerson() async throws {
+        let harness = try await GatedHarness()
+        let lines = Locked<[String]>([])
+        let polls = Locked(0)
+        let access = harness.access
+        harness.waits.answering { id in
+            guard
+                polls.withLock({ count in
+                    count += 1
+                    return count == 3
+                })
+            else { return }
+            try await access.answer(id, with: .allow(.session))
+        }
+
+        let output = await harness.run(waiting: { line in lines.withLock { $0.append(line) } })
+            .run("vm_info", arguments: ["vm": "dev"], json: true)
+
+        #expect(output.outcome == .succeeded, "\(output.outcome)")
+        #expect(lines.value == ["Waiting for you to allow this in OSMates on “Studio”"])
     }
 
     // Cancelled before its first step: nothing goes to the guest, and the command says it was interrupted.

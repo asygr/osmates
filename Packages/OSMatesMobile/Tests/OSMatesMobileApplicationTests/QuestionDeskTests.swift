@@ -53,8 +53,7 @@ import Testing
 
     @Test func moreThanTheQuickAllowIsConfirmedWithItsWords() async throws {
         let desk = desk(try await library())
-        let always = QuestionAnswer(isAllowed: true, scopes: ["observe"], duration: "always")
-        _ = try await desk.answer(always, to: question, reason: "why")
+        _ = try await desk.answer(.allow(.always), to: question, reason: "why")
         #expect(link.questionAnswers.map(\.isConfirmed) == [true] && signer.reasons == ["why"])
     }
 

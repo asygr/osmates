@@ -26,7 +26,8 @@ date: 2026-12-24
    passkey, session, method, target and body, checks the assertion itself, and lets that request through once. A ticket
    has one try.
 4. **An answer to a question is JSON with the digest** of the question as the page got it. The Mac takes no signature
-   from a browser. It takes the session's word, and a confirmation for all but Don't Allow and the short Allow.
+   from a browser. It takes the session's word for Don't Allow, and the passkey for every Allow. The page has the
+   questions' title, one detail, the durations and two buttons, in its own words for each kind.
 5. **The page is plain ES modules** in `Packages/OSMatesRemoteAPI/Browser/app`: no framework, no bundler, no inline script,
    nothing from another host. SwiftPM embeds the files in the program. The policy names `/app/` alone and asks for
    Trusted Types with one policy, the service worker's address.

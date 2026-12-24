@@ -182,20 +182,17 @@ final class MachineSettingsFixtures {
     }
 
     // An agent that may use the machine.
-    func access(to machine: some ConfiguredMachine) -> FakeAgentAccess {
+    func access(to machine: some ConfiguredMachine) throws -> FakeAgentAccess {
         FakeAgentAccess(
             AgentPermissions(
                 clients: [KnownClient(client: Self.agent, firstSeen: .now, lastSeen: .now)],
-                grants: [
-                    PermissionGrant(
-                        clientKey: Self.agent.key, target: .machine(machine.id), scopes: [.observe, .input, .execUser])
-                ]))
+                grants: [try PermissionGrant(to: Self.agent, on: .machine(machine.id), for: .always)]))
     }
 
     func model(_ machine: some ConfiguredMachine) async throws -> MachineSettingsModel {
         let model = MachineSettingsModel(
             machine: machine.id, service: service, jobs: jobs, recordings: RecordingReader(store: recordings),
-            access: access(to: machine), credentials: supervisor, registration: registration)
+            access: try access(to: machine), credentials: supervisor, registration: registration)
         guard await model.load() else { throw FixtureError.notLoaded(machine.name) }
         await model.agents?.load()
         await model.credentials?.load()

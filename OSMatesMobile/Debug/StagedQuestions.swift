@@ -11,15 +11,16 @@
 
         var asked: DemoMac.Example? {
             switch self {
-            case .questionUseAgain: .useAgain
-            case .questionCreateMachines: .createMachines
-            case .questionCopyFile: .copyFile
-            case .questionReadFile: .readFile
+            case .questionSharingMachine: .sharingMachine
+            case .questionNewMachines: .newMachines
+            case .questionFolder: .folder
+            case .questionFile: .file
+            case .questionDestination: .destination
+            case .questionUSB: .usb
             case .questionDeleteMachine, .questionNoPasscode, .questionConfirming: .deleteMachine
-            case .questionForwardPort: .forwardPort
-            case .questionReachAddress: .reachAddress
+            case .questionForwardPort: .forward
             case .questionLaterKind: .laterKind
-            default: isAboutQuestions && !isOfTheList ? .useMachine : nil
+            default: isAboutQuestions && !isOfTheList ? .machine : nil
             }
         }
 
@@ -45,8 +46,8 @@
         func stageQuestions(_ mac: DemoMac) {
             if self == .questionsEmpty || self == .questionsOffer { mac.askNothing() }
             if self == .questionsEarlier {
-                mac.end(mac.ask(.copyFile), as: .allowed, by: .thisDevice, lasting: ._24h)
-                mac.end(mac.ask(.reachAddress), as: .denied, by: .otherDevice)
+                mac.end(mac.ask(.folder), as: .allowed, by: .thisDevice, lasting: .always)
+                mac.end(mac.ask(.destination), as: .denied, by: .otherDevice)
                 mac.end(mac.ask(.deleteMachine), as: .withdrawn, by: .mac)
             }
             if let asked { mac.ask(asked, lasting: duration) }
@@ -194,9 +195,9 @@
             switch self {
             case .questionAllowed, .questionSending, .questionSent, .questionUnconfirmed, .questionNotSent,
                 .questionRefused:
-                question.quickAllow
+                question.quickAllow.map(QuestionAnswer.allow)
             case .questionDenied: .deny
-            case .questionNoPasscode, .questionConfirming: QuestionAnswer(isAllowed: true)
+            case .questionNoPasscode, .questionConfirming: .allow(.once)
             default: nil
             }
         }

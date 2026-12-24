@@ -11,7 +11,7 @@ import Testing
 
     @Test func aSessionThatTakesEightKeepsTheFiveNewestAndThoseThePersonKept() async throws {
         let machine = try await world.machine()
-        try await world.grant([.snapshots], on: .machine("dev"))
+        try await world.allowUse()
         let persons = try await world.supervisor.createSnapshot(of: "dev", named: "mine", includingMemory: false)
         let gate = world.gate(try await world.session())
 
@@ -36,7 +36,7 @@ import Testing
     // Beside the 6 GiB every snapshot keeps, the disk as it is now: 40 GiB of it on a volume with 44 GiB free.
     @Test func aSnapshotUnderTheFloorIsRefusedWithItsReason() async throws {
         let machine = try await world.machine()
-        try await world.grant([.snapshots], on: .machine("dev"))
+        try await world.allowUse()
         await world.store.setDiskUsage(DiskUsage(size: 64 << 30, allocated: 40 << 30), of: machine.id)
         await world.store.setVolume(LibraryVolume(name: "Macintosh HD", available: 50 << 30, free: 44 << 30))
         let gate = world.gate(try await world.session())

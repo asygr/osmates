@@ -1383,11 +1383,11 @@ paths:
     parameters: [{ $ref: "#/components/parameters/QuestionId" }]
     post:
       operationId: answerQuestion
-      summary: Don't Allow, or the short Allow a question may offer
+      summary: Don't Allow, or the quick Allow a question may offer
       description: |
         A device or a Watch sends `application/jose`: the token it would also leave in iCloud, signed with its answer key
         (docs/remote-protocol.md). A browser sends JSON. Either one in the other's form is refused with `badToken`. An Allow beyond
-        the question's `quickAllow` is refused with `notOffered`. The same answer again is a success.
+        the question's `quickAllow`, and any Allow of a browser, is refused with `notOffered`. The same answer again is a success.
       tags: [questions]
       x-risk: none
       x-callers: [device, watch, browser]
@@ -2957,37 +2957,9 @@ components:
 
     # Questions
 
-    Scope:
-      description: What an agent may do with a machine, by the names agents use.
-      anyOf:
-        - type: string
-          enum:
-            - observe
-            - input
-            - exec_user
-            - exec_admin
-            - guest_files
-            - host_transfer
-            - snapshots
-            - lifecycle
-            - network
-            - usb
-        - type: string
     GrantDuration:
-      anyOf: [{ type: string, enum: [session, 24h, always] }, { type: string }]
-    ScopeOffer:
-      type: object
-      description: A scope with the Mac's words for it, so a client shows one it doesn't know.
-      required: [scope, title]
-      properties:
-        scope: { $ref: "#/components/schemas/Scope" }
-        title: { type: string, description: "As in Run commands as an administrator." }
-    DurationOffer:
-      type: object
-      required: [duration, title]
-      properties:
-        duration: { $ref: "#/components/schemas/GrantDuration" }
-        title: { type: string, description: "As in For 24 Hours." }
+      description: "`once` is for this one act, `session` until the agent's session ends."
+      anyOf: [{ type: string, enum: [once, session, 24h, always] }, { type: string }]
     Asker:
       type: object
       description: The program that asks. Its path and its key are never here.
@@ -3012,27 +2984,28 @@ components:
     Question:
       type: object
       description: |
-        What a person is asked. A question never changes: when an agent asks for more, the old one closes as `replaced`
-        and a new one comes. `kind` names the member that holds its details. A client that doesn't know the kind, or a
-        name in `critical`, shows the Mac's words, Don't Allow, and "Answer on your Mac". It always shows `summary`.
-      required: [id, kind, title, summary, agent, risk, askedAt, expiresAt]
+        What a person is asked. A question never changes: when its agent asks the same in other words, it closes as
+        `replaced` and a new one comes. `kind` names the member that holds its details, except for `newMachines`, which
+        has none. A client words the kinds it knows itself, in the person's language. One that doesn't know the kind, or a
+        name in `critical`, shows `title`, `summary`, Don't Allow, and "Answer on your Mac".
+      required: [id, kind, title, summary, agent, durations, risk, askedAt, expiresAt]
       properties:
         id: { $ref: "#/components/schemas/Id" }
         kind:
           anyOf:
             - type: string
-              enum: [useMachine, useAgain, createMachines, copyFile, readFile, deleteMachine, forwardPorts, reachAddress]
+              enum: [newMachines, machine, folder, file, forward, destination, usb, deleteMachine]
             - type: string
-        title: { type: string, description: "The Mac's words. Never a path, an address or the agent's reason." }
+        title: { type: string, description: "The Mac's words, in English. Never a path, an address or the agent's reason." }
         summary:
+          type: string
           description: |
-            Everything an Allow gives, in words. It may hold paths, addresses and an agent's words, so it stays out of
-            notifications.
-          $ref: "#/components/schemas/Words"
+            Everything an Allow gives, in the Mac's words. It may hold paths, addresses and an agent's words, so it stays
+            out of notifications.
         critical:
           type: array
           description: |
-            Members, as in `useMachine.camera`, that change what an Allow gives and came after version 1.0 of this
+            Members, as in `machine.camera`, that change what an Allow gives and came after version 1.0 of this
             document. A client that doesn't know one offers no Allow, as RFC 7515 has it for `crit`.
           items: { type: string }
         agent: { $ref: "#/components/schemas/Asker" }
@@ -3040,94 +3013,70 @@ components:
         machineName: { type: string }
         durations:
           type: array
-          description: |
-            What an Allow may last, shortest first. Without any, it is for this one act. A `copyFile` may have both: a
-            Decision without a duration is this one copy, and one with a duration is every copy in `folder`, in the same
-            direction.
-          items: { $ref: "#/components/schemas/DurationOffer" }
+          description: What an Allow may last, the one to preselect first. Every Allow names one.
+          items: { $ref: "#/components/schemas/GrantDuration" }
         risk: { $ref: "#/components/schemas/Risk", description: What any Allow takes at least. }
         quickAllow:
-          description: The one Allow that needs no confirmation, exactly. Without it, every Allow does.
-          $ref: "#/components/schemas/Decision"
+          description: |
+            How long the one Allow lasts that a device gives without its confirmation key. Without it, every Allow needs
+            one. A browser confirms every Allow.
+          $ref: "#/components/schemas/GrantDuration"
         askedAt: { $ref: "#/components/schemas/Time" }
         expiresAt: { $ref: "#/components/schemas/Time" }
-        useMachine: { $ref: "#/components/schemas/Access" }
-        createMachines: { $ref: "#/components/schemas/Access" }
-        useAgain:
+        machine:
           type: object
-          required: [restores]
+          required: [shares]
           properties:
-            restores:
-              type: array
-              description: Every grant an Allow gives back.
-              items: { $ref: "#/components/schemas/RestoredGrant" }
-        copyFile:
-          type: object
-          required: [direction, macPath, guestPath]
-          properties:
-            direction:
-              anyOf: [{ type: string, enum: [toMachine, toMac] }, { type: string }]
-            macPath: { type: string }
-            guestPath: { type: string }
-            folder: { type: string, description: The Mac's folder that an Allow with a duration covers. Set when there are durations. }
-        readFile:
-          type: object
-          required: [path, purpose]
-          properties:
-            path: { type: string }
-            purpose: { $ref: "#/components/schemas/Words" }
-        deleteMachine:
-          type: object
-          required: [snapshotCount]
-          properties: { snapshotCount: { type: integer } }
-        forwardPorts:
+            shares: { type: array, description: "The Mac's folders it reaches.", items: { $ref: "#/components/schemas/Share" } }
+        folder: { $ref: "#/components/schemas/MacItem" }
+        file: { $ref: "#/components/schemas/MacItem" }
+        forward:
           type: object
           required: [forwards]
           properties:
             forwards:
               type: array
               items: { $ref: "#/components/schemas/PortForward" }
-        reachAddress:
+        destination:
           type: object
-          required: [destination]
+          required: [rule, reason]
           properties:
-            destination: { type: string }
-            transport: { type: string }
-            ports: { type: string }
-            reason: { $ref: "#/components/schemas/Words" }
+            rule: { type: string, description: "As in tcp example.com:443." }
+            reason: { type: string, description: The agent's words. }
+        usb:
+          type: object
+          required: [name, vendorId, productId]
+          properties:
+            name: { type: string }
+            vendorId: { type: integer }
+            productId: { type: integer }
+            serial: { type: string }
+        deleteMachine:
+          type: object
+          required: [snapshotCount]
+          properties: { snapshotCount: { type: integer } }
+    MacItem:
+      type: object
+      description: A folder of the Mac with what it holds, or one item. A folder offered only `once` is wide or hidden.
+      required: [path, access]
+      properties:
+        path: { type: string }
+        access:
+          description: "`from` copies out of it, `into` writes to it."
+          anyOf: [{ type: string, enum: [from, into] }, { type: string }]
     PortForward:
       type: object
       required: [transport, macPort, guestPort]
       properties:
-        transport: { type: string }
+        transport: { type: string, description: tcp or udp. }
         macPort: { type: integer }
         guestAddress: { type: string }
         guestPort: { type: integer }
-    Access:
-      type: object
-      required: [needed, offered]
-      properties:
-        needed: { type: array, description: What the agent asks for now., items: { $ref: "#/components/schemas/ScopeOffer" } }
-        offered: { type: array, description: What the person may add., items: { $ref: "#/components/schemas/ScopeOffer" } }
-        administrator: { type: string, description: The administrator's account the agent would act as. }
-        shares: { type: array, items: { $ref: "#/components/schemas/Share" } }
-    RestoredGrant:
-      type: object
-      required: [scopes]
-      properties:
-        machineName: { type: string }
-        scopes: { type: array, items: { $ref: "#/components/schemas/ScopeOffer" } }
-        shares: { type: array, items: { $ref: "#/components/schemas/Share" } }
-        duration: { $ref: "#/components/schemas/DurationOffer" }
     Decision:
       type: object
       required: [isAllowed]
       properties:
         isAllowed: { type: boolean }
-        scopes:
-          type: array
-          description: With an Allow of access. Left out ones are refused.
-          items: { $ref: "#/components/schemas/Scope" }
         duration: { $ref: "#/components/schemas/GrantDuration" }
     GivenDecision:
       type: object
@@ -3138,8 +3087,7 @@ components:
       required: [isAllowed]
       properties:
         isAllowed: { type: boolean }
-        scopes: { type: array, items: { $ref: "#/components/schemas/Scope" } }
-        duration: { $ref: "#/components/schemas/GrantDuration" }
+        duration: { $ref: "#/components/schemas/GrantDuration", description: "With every Allow, and with nothing else." }
     BrowserAnswer:
       type: object
       additionalProperties: false
@@ -3160,7 +3108,6 @@ components:
         by: { type: string, description: "The device or browser that answered. Left out for the Mac itself." }
         isByCaller: { type: boolean }
         decision: { $ref: "#/components/schemas/Decision" }
-        replacedBy: { $ref: "#/components/schemas/Id" }
     QuestionEntry:
       type: object
       required: [question, digest]

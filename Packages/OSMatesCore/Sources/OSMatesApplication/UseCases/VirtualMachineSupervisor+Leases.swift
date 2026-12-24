@@ -228,17 +228,18 @@ extension VirtualMachineSupervisor {
         await showControl(on: id)
     }
 
-    // End Session and Undo: the lease ends, the session's snapshots end with it, and every client asks the person
-    // again before it uses the machine.
-    func endSession(on id: VirtualMachineID, because reason: LeaseEnd) async {
+    // End Session and Undo: the lease ends, the session's snapshots end with it, and its client asks the person again
+    // before it uses the machine.
+    func endSession(on id: VirtualMachineID, of client: String? = nil, because reason: LeaseEnd) async {
         let lease = leases.end(id, because: reason)
-        let machine = await library.machine(id: id)
         if let lease {
             append(.controlEnded(holder: lease.holder.displayName, reason: reason), for: id, name: name(of: id))
             await showControl(on: id)
             await markSessionEnded(lease.holder.session, on: [id])
         }
-        try? await access?.sessionEnded(on: id, holder: lease?.holder.session, creator: machine?.creator)
+        if let client = client ?? lease?.holder.clientKey {
+            try? await access?.sessionEnded(on: id, client: client)
+        }
     }
 
     // The book's lease once the reads are done, so a change during them is not undone.

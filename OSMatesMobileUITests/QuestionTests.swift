@@ -17,11 +17,13 @@ final class QuestionTests: XCTestCase {
 
     @MainActor func testAQuestionOpensFromTheListAndIsAllowed() throws {
         let app = launch("questions")
-        let row = text("Allow “Codex” to use “Windows 11”?", in: app)
+        let row = text("Let “Codex” by OpenAI OpCo, LLC use “Windows 11”?", in: app)
         XCTAssertTrue(row.waitForExistence(timeout: 20))
         row.tap()
         let allow = app.buttons["Allow"].firstMatch
         XCTAssertTrue(allow.waitForExistence(timeout: 20))
+        app.buttons["Allow For"].firstMatch.tap()
+        app.buttons["This Session"].firstMatch.tap()
         allow.tap()
         XCTAssertTrue(text("Allowed on this", in: app).waitForExistence(timeout: 20))
         XCTAssertTrue(allow.waitForNonExistence(timeout: 20))
@@ -29,7 +31,7 @@ final class QuestionTests: XCTestCase {
 
     @MainActor func testAQuestionIsRefused() throws {
         let app = launch("questionDeleteMachine")
-        let deny = app.buttons["Don’t Allow"].firstMatch
+        let deny = app.buttons["Keep"].firstMatch
         XCTAssertTrue(deny.waitForExistence(timeout: 20))
         deny.tap()
         XCTAssertTrue(text("Not allowed on this", in: app).waitForExistence(timeout: 20))

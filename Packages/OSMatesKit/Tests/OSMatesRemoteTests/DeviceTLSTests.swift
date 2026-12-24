@@ -50,7 +50,8 @@ import X509
             name: "Studio", spki: studio.spki, service: service, requests: service,
             sessions: DeviceMCPSessions(
                 opener: FakeRemoteSessionOpener(profile: .full),
-                makeServer: MCPEndpoint.sessionServer(version: "1.0", recognizer: FakeTextRecognizer())),
+                makeServer: MCPEndpoint.sessionServer(
+                    version: "1.0", recognizer: FakeTextRecognizer(), macName: "Studio")),
             trust: DeviceTrust(), machinesEvery: .milliseconds(20), questionsWait: .milliseconds(50))
         return try await DeviceListener(
             port: 0, security: .tls(studio), host: host, advertises: false,

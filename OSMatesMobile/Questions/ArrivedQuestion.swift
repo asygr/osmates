@@ -18,7 +18,7 @@ struct ArrivedQuestionView: View {
         .animation(.default, value: questions.arrived)
         .onChange(of: questions.arrived) {
             guard let question = questions.arrived else { return }
-            AccessibilityNotification.Announcement(question.title).post()
+            AccessibilityNotification.Announcement(question.titleText).post()
         }
         .sheet(item: $opened) { question in
             NavigationStack {

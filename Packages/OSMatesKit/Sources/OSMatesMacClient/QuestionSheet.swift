@@ -2,40 +2,29 @@ import Foundation
 import OSMatesDomain
 import OSMatesMobileDomain
 
-extension AgentQuestion {
-    // The Mac's own ID of the question, and which wording of it this is: a change closes one and asks the next.
-    var approval: (id: ApprovalID, version: UInt64)? {
-        let parts = id.split(separator: "-", maxSplits: 2)
-        guard parts.count >= 2, let id = ApprovalID(parts[0...1].joined(separator: "-")) else { return nil }
-        guard parts.count == 3 else { return (id, 1) }
-        return UInt64(parts[2]).map { (id, $0) }
-    }
-}
-
 extension ApprovalRequest {
-    // As the Mac's own question window shows one. Nil for what it can't show in full, which is answered on that Mac.
+    // As the Mac's own panel shows one. Nil for what it can't show in full, which is answered on that Mac.
     init?(_ question: AgentQuestion) {
-        guard question.canBeAllowedHere, let (id, version) = question.approval,
-            let subject = ApprovalSubject(question), let client = AgentClient(question.asker)
+        guard question.canBeAllowedHere, let id = ApprovalID(question.id), let subject = ApprovalSubject(question),
+            let client = AgentClient(question.asker)
         else { return nil }
         self.init(
-            id: id, sequence: version, client: client, session: .remote(RemoteSessionID()), subject: subject,
-            createdAt: question.askedAt, state: ApprovalState(question.closing))
+            id: id, sequence: UInt64(max(0, question.askedAt.timeIntervalSince1970)), client: client,
+            subject: subject, createdAt: question.askedAt)
         expiresAt = question.expiresAt
-        guard
-            durations.map(\.rawValue) == question.durations.map(\.id) || subject.isOneOperation || durations.isEmpty
-                || question.durations.isEmpty
-        else { return nil }
+        if let closing = question.closing { close(ApprovalClosing(reason: .init(closing.reason), at: closing.at)) }
+        guard durations.map(\.rawValue) == question.durations.map(\.rawValue) else { return nil }
     }
 }
 
-extension ApprovalState {
-    init(_ closing: QuestionClosing?) {
-        switch closing?.reason {
-        case nil: self = .pending
+extension ApprovalClosing.Reason {
+    init(_ reason: QuestionClosing.Reason) {
+        switch reason {
         case .allowed: self = .allowed
         case .denied: self = .denied
-        case .expired, .withdrawn, .replaced, .other: self = .expired
+        case .expired: self = .expired
+        case .withdrawn, .other: self = .withdrawn
+        case .replaced: self = .replaced
         }
     }
 }
@@ -68,54 +57,39 @@ extension ApprovalSubject {
             question.machineID.flatMap(VirtualMachineID.init).map { ($0, question.machineName ?? "") }
         }
         switch question.subject {
-        case .createMachines(let access):
-            guard let grant = GrantQuestion(access, of: .newMachines, named: nil) else { return nil }
-            self = .grant(grant)
-        case .useMachine(let access):
-            guard let machine = machine(),
-                let grant = GrantQuestion(access, of: .machine(machine.id), named: machine.name)
-            else { return nil }
-            self = .grant(grant)
-        case .useAgain:
+        case .newMachines: self = .newMachines
+        case .machine(let folders):
             guard let machine = machine() else { return nil }
-            self = .useAgain(machine: machine.id, name: machine.name)
-        case .copyFile(let copy):
-            guard let machine = machine(), let isToMac = copy.isToMac else { return nil }
-            self = .copy(
-                CopyQuestion(
-                    direction: isToMac ? .toMac : .toGuest, machine: machine.id, machineName: machine.name,
-                    guestPath: copy.guestPath, hostPath: copy.macPath, folder: copy.folder))
-        case .readFile(let path, let purpose): self = .hostFile(path: path, purpose: purpose)
-        case .deleteMachine(let count):
-            guard let machine = machine() else { return nil }
-            self = .deleteMachine(machine: machine.id, name: machine.name, snapshots: count)
-        case .forwardPorts(let asked):
+            self = .machine(
+                machine.id, name: machine.name,
+                shares: folders.map {
+                    OSMatesDomain.SharedFolder(
+                        name: URL(filePath: $0.path).lastPathComponent, folder: URL(filePath: $0.path),
+                        readOnly: $0.isReadOnly)
+                })
+        case .folder(let item):
+            self = .folder(
+                path: item.path, access: item.isInto ? .into : .from, onlyOnce: question.durations == [.once])
+        case .file(let item): self = .file(path: item.path, access: item.isInto ? .into : .from)
+        case .forward(let asked):
             let forwards = asked.compactMap(PortForward.init)
             guard let machine = machine(), forwards.count == asked.count else { return nil }
-            self = .forward(ForwardQuestion(machine: machine.id, machineName: machine.name, forwards: forwards))
-        case .reachAddress(let asked):
-            guard let machine = machine(), let rule = EgressRule(asked) else { return nil }
-            self = .egress(
-                EgressQuestion(
-                    machine: machine.id, machineName: machine.name, rule: rule, reason: asked.reason ?? ""))
+            self = .forward(machine.id, name: machine.name, forwards: forwards)
+        case .destination(let rule, let reason):
+            guard let machine = machine(), let rule = try? EgressRule(rule) else { return nil }
+            self = .destination(machine.id, name: machine.name, rule: rule, reason: reason)
+        case .usb(let device):
+            guard let machine = machine(), let vendor = UInt16(exactly: device.vendorID),
+                let product = UInt16(exactly: device.productID)
+            else { return nil }
+            self = .usb(
+                machine.id, name: machine.name,
+                device: USBDeviceKey(vendorID: vendor, productID: product, serial: device.serial, name: device.name))
+        case .deleteMachine(let count):
+            guard let machine = machine() else { return nil }
+            self = .deleteMachine(machine.id, name: machine.name, snapshots: count)
         case .other: return nil
         }
-    }
-}
-
-extension GrantQuestion {
-    // Every scope has to be one this version has words for.
-    init?(_ access: AgentQuestion.Access, of target: PermissionTarget, named name: String?) {
-        let needed = access.needed.compactMap { AgentScope(rawValue: $0.id) }
-        let offered = access.offered.compactMap { AgentScope(rawValue: $0.id) }
-        guard needed.count == access.needed.count, offered.count == access.offered.count else { return nil }
-        self.init(
-            target: target, machineName: name, needed: Set(needed), offered: Set(offered),
-            shares: access.folders.map {
-                OSMatesDomain.SharedFolder(
-                    name: URL(filePath: $0.path).lastPathComponent, folder: URL(filePath: $0.path),
-                    readOnly: $0.isReadOnly)
-            }, administrator: access.administrator)
     }
 }
 
@@ -129,22 +103,15 @@ extension PortForward {
     }
 }
 
-extension EgressRule {
-    // As a rule is written: a transport, the destination and its ports.
-    init?(_ asked: AgentQuestion.Destination) {
-        let place =
-            asked.address == "this Mac"
-            ? "host" : IPRange(asked.address)?.isIPv6 == true ? "[\(asked.address)]" : asked.address
-        let text = (asked.transport.map { "\($0) " } ?? "") + place + (asked.ports.map { ":\($0)" } ?? "")
-        guard let rule = try? EgressRule(text) else { return nil }
-        self = rule
-    }
-}
-
 extension QuestionAnswer {
-    init(_ decision: RemoteDecision) {
-        self.init(
-            isAllowed: decision.isAllowed, scopes: Set((decision.scopes ?? []).map(\.rawValue)),
-            duration: decision.duration?.rawValue)
+    init(_ answer: ApprovalAnswer) {
+        self =
+            switch answer {
+            case .deny: .deny
+            case .allow(.once): .allow(.once)
+            case .allow(.session): .allow(.session)
+            case .allow(.day): .allow(.day)
+            case .allow(.always): .allow(.always)
+            }
     }
 }

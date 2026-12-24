@@ -87,28 +87,28 @@ import Testing
         try await eventually(timeout: .seconds(10)) { model.macs.isEmpty && model.approvals.isEmpty }
     }
 
-    @Test func aQuestionIsAnnouncedAnsweredThereAndTakenAwayWhenItEndsElsewhere() async throws {
-        let announced = Locked<[String]>([])
+    @Test func aQuestionIsAnsweredThereAndTakenAwayWhenItEndsElsewhere() async throws {
         let withdrawn = Locked<[ApprovalID]>([])
         let model = RemoteMacsModel(
             feed: feed,
-            alerts: RemoteMacsModel.Alerts(
-                announce: { _, name, _ in announced.withLock { $0.append(name) } },
-                withdraw: { id in withdrawn.withLock { $0.append(id) } }))
+            alerts: RemoteMacsModel.Alerts(withdraw: { id in withdrawn.withLock { $0.append(id) } }))
+        let questions = AgentQuestions(
+            approvals: ApprovalModel(access: FakeAgentAccess()), remoteMacs: model)
         model.follow()
         let (first, second) = (ApprovalModelTests.question(1), ApprovalModelTests.question(2))
         feed.show(OtherMac(id: Self.studio, name: "Studio", isReachable: true, questions: [first, second]))
-        try await eventually(timeout: .seconds(10)) { announced.withLock { $0 } == ["Studio", "Studio"] }
+        try await eventually(timeout: .seconds(10)) { questions.all.map(\.question) == [first, second] }
+        #expect(questions.current?.macName == "Studio")
 
-        try await model.deny(RemoteApprovalLink(mac: Self.studio, question: first.id))
+        try await questions.answer(WaitingQuestion.ID(first.id, mac: Self.studio), with: .deny)
         #expect(feed.calls.withLock { $0 } == [.answer(first.id, Self.studio, .deny)])
         // A Mac out of reach says nothing about its questions.
         feed.show(OtherMac(id: Self.studio, name: "Studio", isReachable: false))
         try await eventually(timeout: .seconds(10)) { model.macs.first?.reachable == false }
-        #expect(model.current?.question.id == second.id)
+        #expect(questions.current?.question.id == second.id)
         feed.show(OtherMac(id: Self.studio, name: "Studio", isReachable: true))
-        try await eventually(timeout: .seconds(10)) { model.current == nil }
-        try await eventually(timeout: .seconds(10)) { withdrawn.withLock { $0 }.contains(second.id) }
+        try await eventually(timeout: .seconds(10)) { questions.current == nil }
+        #expect(withdrawn.withLock { $0 }.contains(second.id))
     }
 
     @Test func undoAsksAgainAboutANewerSnapshot() async throws {

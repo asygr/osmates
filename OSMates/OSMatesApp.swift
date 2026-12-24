@@ -45,7 +45,6 @@ struct OSMatesApp: App {
     @State private var library: LibraryModel
     @State private var navigation: LibraryNavigation
     @State private var settings = SettingsNavigation()
-    @State private var approvals: ApprovalModel
     @State private var questions: AgentQuestions
     @State private var agentApps: AgentAppsModel
     @State private var permissions: PermissionsModel
@@ -142,8 +141,8 @@ struct OSMatesApp: App {
         let approvals = ApprovalModel(
             access: service,
             alerts: ApprovalModel.Alerts(
-                announce: notifications.approvals.announce, withdraw: notifications.approvals.withdraw))
-        _approvals = State(initialValue: approvals)
+                remind: { notifications.approvals.remind(WaitingQuestion($0)) },
+                withdraw: notifications.approvals.withdraw))
         let notices = Self.notices(service: service, notifications: notifications)
         // From the start, not from a window, which a hidden launch may never show (ADR-0110 point 13).
         if !Self.endsBeforeWindows {
@@ -153,6 +152,11 @@ struct OSMatesApp: App {
             setup: AgentAppsFactory.setup(
                 osmates: Bundle.main.bundleURL.appending(path: "Contents/Helpers/osmates"),
                 canRegister: !Self.launchAgent.isOnReadOnlyVolume))
+        agentApps.whenApplied = { done in
+            if done.action == .connect {
+                Task { await notifications.authorization.ask() }
+            }
+        }
         _agentApps = State(initialValue: agentApps)
         _permissions = State(initialValue: PermissionsModel(access: service))
         _credentials = State(initialValue: CredentialsModel(service: service))
@@ -212,8 +216,7 @@ struct OSMatesApp: App {
         let known: (any KnownMacService)? = Self.knownMacs(otherMacs == nil ? nil : service)
         _knownMacs = State(initialValue: known.map { KnownMacsModel(service: $0) })
         let remoteAlerts = RemoteMacsModel.Alerts(
-            announce: { notifications.approvals.announce($2, on: $0, named: $1) },
-            withdraw: notifications.approvals.withdraw)
+            remind: notifications.approvals.remind, withdraw: notifications.approvals.withdraw)
         let remoteMacs =
             Self.feed(otherMacs).map { RemoteMacsModel(feed: $0, alerts: remoteAlerts) }
             ?? RemoteMacsModel(devices: service, connect: lines, alerts: remoteAlerts)
@@ -221,8 +224,6 @@ struct OSMatesApp: App {
         let questions = AgentQuestions(approvals: approvals, remoteMacs: remoteMacs)
         _questions = State(initialValue: questions)
         notifications.approvals.questions = questions
-        // With the window on screen the new question shows in its count; else its link opens or restores the window.
-        notifications.approvals.isInFront = { NSApp.isActive && questions.isOnScreen }
         let viewers = RemoteViewersModel(service: service)
         _viewers = State(initialValue: viewers)
         if !Self.endsBeforeWindows {
@@ -248,9 +249,8 @@ struct OSMatesApp: App {
                     })
             })
         AppLifetime.current = AppLifetime(
-            library: library, approvals: approvals, update: update, registration: registration,
-            commandLine: commandLine, askToFinishUpdate: { notifications.update.askToFinish() },
-            showWaitingQuestion: { notifications.approvals.appBecameActive() })
+            library: library, questions: questions, update: update, registration: registration,
+            commandLine: commandLine, askToFinishUpdate: { notifications.update.askToFinish() })
     }
 
     private var menuBarExtraShown: Binding<Bool> {
@@ -472,7 +472,6 @@ struct OSMatesApp: App {
                     .environment(requests)
                     .environment(\.daemon, daemon)
                     .environment(\.diagnostics, diagnostics)
-                    .environment(approvals)
                     .environment(questions)
                     .environment(cloudConsents)
                     .environment(pairedDevices)
@@ -529,20 +528,6 @@ struct OSMatesApp: App {
         .defaultPosition(.center)
         .restorationBehavior(.disabled)
         .defaultLaunchBehavior(Self.opensWelcome ? .presented : .suppressed)
-        .handlesExternalEvents(matching: [])
-        .commandsRemoved()
-
-        // A waiting question in a window of its own, so the library stays usable while it waits. Opened by the
-        // question's link, the notification, the menu bar extra or Answer…, never at launch; as tall as what it asks
-        // (ADR-0155 point 11, ADR-0259).
-        Window("Agent Question", id: AgentQuestionWindow.id) {
-            AgentQuestionWindow()
-                .environment(questions)
-        }
-        .windowResizability(.contentSize)
-        .defaultPosition(.center)
-        .restorationBehavior(.disabled)
-        .defaultLaunchBehavior(.suppressed)
         .handlesExternalEvents(matching: [])
         .commandsRemoved()
 

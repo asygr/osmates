@@ -24,9 +24,10 @@ struct AnswerBar: View {
             }
             GlassEffectContainer {
                 layout {
-                    button("Don’t Allow", .deny, isSending: sending?.isAllowed == false)
+                    button(model.question.denyText, .deny, isSending: sending?.isAllowed == false)
                     if model.question.canBeAllowedHere {
-                        button("Allow", model.allow, isSending: sending?.isAllowed == true)
+                        button(
+                            model.question.allowText, .allow(model.duration), isSending: sending?.isAllowed == true)
                     }
                 }
             }
@@ -41,18 +42,21 @@ struct AnswerBar: View {
         .padding()
     }
 
-    private func button(_ title: LocalizedStringKey, _ given: QuestionAnswer, isSending: Bool) -> some View {
-        Button {
+    private func button(_ title: String, _ given: QuestionAnswer, isSending: Bool) -> some View {
+        let deletes = model.question.isDeletion && given.isAllowed
+        return Button(role: deletes ? .destructive : nil) {
             answer(given)
         } label: {
-            Text(title)
+            // Glass doesn't draw the role.
+            Text(verbatim: title)
+                .foregroundStyle(deletes ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
                 .opacity(isSending ? 0 : 1)
                 .overlay { if isSending { ProgressView() } }
                 .frame(maxWidth: .infinity)
         }
         .buttonStyle(.glass)
         .controlSize(.large)
-        .accessibilityLabel(isSending ? Text("Sending your answer…") : Text(title))
+        .accessibilityLabel(isSending ? Text("Sending your answer…") : Text(verbatim: title))
     }
 }
 
@@ -75,13 +79,13 @@ extension QuestionModel {
 }
 
 extension DeviceOwner.Proof {
-    // Under Allow: what comes after the tap.
+    // What comes after a tap on Allow or Delete.
     var text: String {
         switch self {
-        case .faceID: String(localized: "Allow asks for Face ID.")
-        case .touchID: String(localized: "Allow asks for Touch ID.")
-        case .opticID: String(localized: "Allow asks for Optic ID.")
-        case .passcode: String(localized: "Allow asks for your passcode.")
+        case .faceID: String(localized: "You confirm with Face ID.")
+        case .touchID: String(localized: "You confirm with Touch ID.")
+        case .opticID: String(localized: "You confirm with Optic ID.")
+        case .passcode: String(localized: "You confirm with your passcode.")
         }
     }
 }

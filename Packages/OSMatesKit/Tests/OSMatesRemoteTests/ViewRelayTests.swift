@@ -35,7 +35,8 @@ import Testing
             name: "Studio", spki: hostSPKI, service: host, requests: host,
             sessions: DeviceMCPSessions(
                 opener: FakeRemoteSessionOpener(profile: .full),
-                makeServer: MCPEndpoint.sessionServer(version: "1.0", recognizer: FakeTextRecognizer())),
+                makeServer: MCPEndpoint.sessionServer(
+                    version: "1.0", recognizer: FakeTextRecognizer(), macName: "Studio")),
             trust: trust, views: views, viewChannel: { ViewSocket($0) })
         let clientSPKI = clientSPKI
         return try await DeviceListener(

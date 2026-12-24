@@ -11,8 +11,9 @@ are in this conversation, use them instead: two sessions would compete for a mac
 
 ## The session and the person
 
-- OSMates asks the person on the Mac before you use a machine. A command that waits for them exits 75: run it again
-  once they answer. If they refuse, ask them in the conversation.
+- OSMates asks the person on the Mac before you use a machine you did not make, copy from or into a folder of the
+  Mac, forward a port, reach a blocked destination or delete their machine. The command waits for the answer. If it
+  exits 75, nothing ran: run it again to keep waiting. If they refuse, ask them in the conversation.
 - A destination the network refuses is the person's choice: ask with `vm_egress` `request`, never work around it.
 - Your first change takes the machine's lease and a snapshot of its disks. Each call renews the lease; it ends 30
   minutes after the last one, when this program exits, or on `control_release`. When the person takes control,

@@ -398,6 +398,8 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				FailureWords.swift,
+				QuestionNoticeWords.swift,
+				QuestionSentences.swift,
 				QuestionWords.swift,
 			);
 			target = 210000000000000000000001 /* OSMatesMobileWidgets */;
@@ -406,9 +408,22 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				FailureWords.swift,
+				QuestionNoticeWords.swift,
+				QuestionSentences.swift,
 				QuestionWords.swift,
 			);
 			target = 230000000000000000000001 /* OSMatesWatchWidgets */;
+		};
+		0B0000000000000000000035 /* Exceptions for "OSMatesMobileShared" folder in "OSMatesMobileNotifications" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				FailureWords.swift,
+				MachineStateWords.swift,
+				Moments.swift,
+				QuestionSentences.swift,
+				QuestionWords.swift,
+			);
+			target = 180000000000000000000001 /* OSMatesMobileNotifications */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -523,6 +538,7 @@
 			exceptions = (
 				0B0000000000000000000033 /* Exceptions for "OSMatesMobileShared" folder in "OSMatesMobileWidgets" target */,
 				0B0000000000000000000034 /* Exceptions for "OSMatesMobileShared" folder in "OSMatesWatchWidgets" target */,
+				0B0000000000000000000035 /* Exceptions for "OSMatesMobileShared" folder in "OSMatesMobileNotifications" target */,
 			);
 			path = OSMatesMobileShared;
 			sourceTree = "<group>";
@@ -1179,6 +1195,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				0B000000000000000000000D /* OSMatesMobileNotifications */,
+				0B0000000000000000000020 /* OSMatesMobileShared */,
 			);
 			name = OSMatesMobileNotifications;
 			packageProductDependencies = (

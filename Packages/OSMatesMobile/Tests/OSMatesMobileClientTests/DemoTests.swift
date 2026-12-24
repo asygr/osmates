@@ -74,12 +74,9 @@ import Testing
         demo.ask(.laterKind)
         for question in try await link.questions() where question.isWaiting(at: .now) {
             #expect(question.canBeAllowedHere == (question.id != "useCamera"))
-            let allow = question.canBeAllowedHere
+            let given = question.canBeAllowedHere ? QuestionAnswer.allow(try #require(question.durations.first)) : .deny
             let answer = try await demo.signer.sign(
-                QuestionAnswer(
-                    isAllowed: allow, scopes: allow ? Set(question.access?.needed.map(\.id) ?? []) : [],
-                    duration: allow ? question.durations.first?.id : nil),
-                to: question, of: demo.paired, isConfirmed: allow)
+                given, to: question, of: demo.paired, isConfirmed: given.isAllowed)
             #expect(try await link.send(answer).closing?.by == .thisDevice)
         }
         #expect(try await link.questions().count == 3)

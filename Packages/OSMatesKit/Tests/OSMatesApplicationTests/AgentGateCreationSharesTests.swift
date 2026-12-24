@@ -7,7 +7,7 @@ import Testing
 // A new machine's shares are the person's to give, as a machine's later shares are (ADR-0201).
 extension AgentGateTests {
     @Test func refusesAnAgentsNewMachineWithShares() async throws {
-        try await world.grant([.lifecycle], on: .newMachines, for: .always)
+        try await world.grant(.newMachines, for: .always)
         let gate = world.gate(try await world.session())
         let template = try #require(MachineTemplate.named("debian-13"))
         var request = MachineRequest(template: template, name: "shared")

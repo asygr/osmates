@@ -264,7 +264,7 @@ extension MachineLibraryTests {
 extension AgentGateTests {
     @Test func anAgentLearnsNoBundlePath() async throws {
         let machine = try await world.machine()
-        try await world.grant([.observe], on: .machine("dev"))
+        try await world.allowUse()
         let gate = world.gate(try await world.session())
 
         let info = try await gate.info(of: "dev")

@@ -6,8 +6,8 @@ import OSMatesTesting
 import Synchronization
 import Testing
 
-// `osmates agent`'s sessions: the client's process above each command, held as an `osmates mcp` session is, and the
-// profile the person sets for a client (ADR-0143).
+// `osmates agent`'s sessions: the client's process above each command, held as an `osmates mcp` session is
+// (ADR-0143).
 extension AgentAccessTests {
     // Claude Code (300) runs commands through zsh (400).
     func claudeWithShell() throws {
@@ -37,10 +37,8 @@ extension AgentAccessTests {
         access.whenSessionEnds { session in ended.withLock { $0.append(session) } }
         let session = try await world.command(600, parent: 400).session
         let dev = try await world.facts(world.machine())
-        let ticket = try await world.ticket { try await access.authorize(.observe(dev), for: session, on: dev) }
-        try await access.answer(ticket.id, with: .allow(duration: .session, scopes: [.observe]))
-        try await access.authorize(.observe(dev), for: session, on: dev)
-        let pending = try await world.ticket { try await access.authorize(.input(dev), for: session, on: dev) }
+        try await access.answer(world.asked(.observe(dev), by: session).id, with: .allow(.session))
+        try await world.call(.observe(dev), by: session)
 
         world.processes.exit(600)
         #expect(ended.withLock { $0 }.isEmpty, "a command's exit leaves its session")
@@ -49,7 +47,6 @@ extension AgentAccessTests {
 
         #expect(ended.withLock { $0 } == [session])
         #expect(try await access.permissions().grants.isEmpty)
-        #expect(try await access.approvals(after: nil, waiting: .zero).first { $0.id == pending.id }?.state == .expired)
     }
 
     // launchd above the command, as from a LaunchAgent's script or Terminal, which is part of macOS.
@@ -87,100 +84,21 @@ extension AgentAccessTests {
         try claudeWithShell()
         let session = try await world.command(600, parent: 400).session
         let dev = try await world.facts(world.machine())
-        try await world.grant([.observe], on: .machine("dev"))
-        try await access.authorize(.observe(dev), for: session, on: dev)
+        try await world.allowUse()
+        try await world.call(.observe(dev), by: session)
         let asked = world.presenter.openings
 
         world.processes.exit(300)
         try await eventually(timeout: .milliseconds(2500), every: .milliseconds(5)) {
-            await !access.holds(.observe, on: .machine(dev.id), for: session)
+            await access.session(session.id) == nil
         }
 
         await #expect(
             throws: ServiceError.notPermitted(PermissionDenial(operation: "seeing dev", reason: .sessionEnded))
         ) {
-            try await access.authorize(.observe(dev), for: session, on: dev)
+            try await world.call(.observe(dev), by: session)
         }
         #expect(try await access.approvals(after: nil, waiting: .zero).isEmpty && world.presenter.openings == asked)
-    }
-
-    @Test func theClientsProfileBoundsEverySession() async throws {
-        try claudeWithShell()
-        let mcp = try await world.session(500, clientProcess: 300)
-        let command = try await world.command(600, parent: 400).session
-        let dev = try await world.facts(world.machine())
-        try await world.grant([.observe, .input], on: .machine("dev"))
-
-        for session in [mcp, command] {
-            _ = try await world.ticket { try await access.authorize(.makeMachine(.create), for: session, on: nil) }
-        }
-        try await access.setClientProfile(ClientProfileRequest(client: "claude-code", profile: .operator))
-        for session in [mcp, command] {
-            await #expect(
-                throws: ServiceError.notPermitted(
-                    PermissionDenial(operation: "creating machines", reason: .profile(.operator))),
-                "\(session.transport)"
-            ) {
-                try await access.authorize(.makeMachine(.create), for: session, on: nil)
-            }
-            try await access.authorize(.input(dev), for: session, on: dev)
-        }
-        try await access.setClientProfile(ClientProfileRequest(client: "claude-code", profile: .readOnly))
-        for session in [mcp, command] {
-            await #expect(
-                throws: ServiceError.notPermitted(
-                    PermissionDenial(operation: "typing into dev", reason: .profile(.readOnly))), "\(session.transport)"
-            ) {
-                try await access.authorize(.input(dev), for: session, on: dev)
-            }
-        }
-        #expect(world.permissions.book?.clients.first?.profile == .readOnly)
-    }
-
-    @Test func anUnsetProfileBoundsAsFull() async throws {
-        try claudeWithShell()
-        let mcp = try await world.session(500, clientProcess: 300, profile: .operator)
-        let dev = try await world.facts(world.machine())
-        try await world.grant([.input], on: .machine("dev"))
-
-        try await access.authorize(.input(dev), for: mcp, on: dev)
-        await #expect(throws: ServiceError.self) {
-            try await access.authorize(.makeMachine(.create), for: mcp, on: nil)
-        }
-        try await access.setClientProfile(ClientProfileRequest(client: "claude-code", profile: .full))
-        await #expect(throws: ServiceError.self, "the narrower of the hello's and the client's") {
-            try await access.authorize(.makeMachine(.create), for: mcp, on: nil)
-        }
-    }
-
-    @Test func aProfileChangeCountsFromTheNextCall() async throws {
-        try claudeWithShell()
-        let session = try await world.command(600, parent: 400).session
-        let dev = try await world.facts(world.machine())
-        try await world.grant([.input], on: .machine("dev"))
-        try await access.authorize(.input(dev), for: session, on: dev)
-
-        _ = try await world.person.setClientProfile(ClientProfileRequest(client: "claude-code", profile: .readOnly))
-
-        await #expect(throws: ServiceError.self) { try await access.authorize(.input(dev), for: session, on: dev) }
-        let offered = try await world.ticket { try await access.authorize(.observe(dev), for: session, on: dev) }
-        guard case .grant(let grant) = try await world.question(offered).subject else {
-            Issue.record("A grant is asked.")
-            return
-        }
-        #expect(grant.offered == AgentProfile.readOnly.scopes)
-    }
-
-    @Test func aProfileIsThePersonsForAKnownProgram() async throws {
-        await #expect(throws: ServiceError.self) {
-            try await access.setClientProfile(ClientProfileRequest(client: "claude-code", profile: .operator))
-        }
-        await #expect(throws: ServiceError.self) {
-            try await access.setClientProfile(ClientProfileRequest(client: GuestClient.name, profile: .operator))
-        }
-        world.identities.sign(file: AgentWorld.codex.executable, as: AgentWorld.codex)
-        try await access.setClientProfile(ClientProfileRequest(client: AgentWorld.codex.executable, profile: .readOnly))
-        #expect(try await access.permissions().clients.map(\.profile) == [.readOnly], "a path records the program")
     }
 
     // The ids of the element reads a session got, the last 8 a machine, while it lives (ADR-0142).

@@ -12,40 +12,22 @@ import Testing
         key: "identifier \"com.anthropic.claude-code\"", kind: .team, name: "claude-code", organization: "Anthropic PBC"
     )
 
-    func book(sessionGrant: Bool = false) -> PermissionBook {
+    func book(sessionGrant: Bool = false) throws -> PermissionBook {
         let now = Date(timeIntervalSince1970: 2_000_000_000)
         var book = PermissionBook()
         book.saw(client, at: now)
-        book.grants.append(
-            PermissionGrant(
-                clientKey: client.key, target: .machine(VirtualMachineID()), scopes: [.observe, .input],
-                folders: [FolderAllowance(path: "/Users/me/Downloads")], grantedAt: now,
-                expiresAt: now.addingTimeInterval(86_400)))
+        book.grants.append(try PermissionGrant(to: client, on: .machine(VirtualMachineID()), for: .day, at: now))
         if sessionGrant {
+            let session = AgentSessionID.process(MachineOwner(processIdentifier: 5, startedAt: now))
             book.grants.append(
-                PermissionGrant(
-                    clientKey: client.key, target: .newMachines, scopes: [.lifecycle], grantedAt: now,
-                    session: .process(MachineOwner(processIdentifier: 5, startedAt: now))))
+                try PermissionGrant(to: client, on: .newMachines, for: .session, session: session, at: now))
         }
         return book
     }
 
-    // The person's bound on every session of a client (ADR-0143).
-    @Test func keepsAClientsProfile() throws {
-        defer { try? FileManager.default.removeItem(at: folder) }
-        var saved = book()
-        saved.setProfile(.operator, of: client, at: Date(timeIntervalSince1970: 2_000_000_100))
-        try store.save(saved)
-
-        let loaded = try store.load()
-
-        #expect(loaded.profile(of: client.key) == .operator)
-        #expect(book().profile(of: client.key) == nil, "none until the person sets one")
-    }
-
     @Test func roundTrips() throws {
         defer { try? FileManager.default.removeItem(at: folder) }
-        let saved = book()
+        let saved = try book()
         try store.save(saved)
         #expect(try store.load() == saved)
     }
@@ -59,12 +41,12 @@ import Testing
         #expect(try store.load() == PermissionBook())
     }
 
-    @Test func refusesAnotherVersion() throws {
+    @Test func anUnknownFileGrantsNothing() throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         try FileManager.default.createDirectory(
             at: store.file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(#"{"version": 2, "clients": [], "grants": []}"#.utf8).write(to: store.file)
-        #expect(throws: AgentAccessError.unreadableBook("version 2")) { try store.load() }
+        #expect(try store.load() == PermissionBook())
     }
 
     @Test func startsEmpty() throws {
@@ -75,7 +57,7 @@ import Testing
         defer { try? FileManager.default.removeItem(at: folder) }
         try store.save(book(sessionGrant: true))
         let text = try String(contentsOf: store.file, encoding: .utf8)
-        #expect(!text.contains("lifecycle"))
+        #expect(!text.contains("newMachines"))
         #expect(try store.load().grants.count == 1)
     }
 }

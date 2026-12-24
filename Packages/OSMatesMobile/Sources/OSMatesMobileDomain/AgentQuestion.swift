@@ -10,17 +10,14 @@ public struct QuestionReference: Hashable, Sendable, Codable {
     }
 }
 
-// Something with the Mac's words for it. The value is the Mac's, and may be one this version doesn't know.
-public struct QuestionOffer: Hashable, Sendable, Codable, Identifiable {
-    public static let session = "session"
-
-    public var id: String
-    public var title: String
-
-    public init(_ id: String, _ title: String) {
-        self.id = id
-        self.title = title
-    }
+// How long an Allow lasts, by the names the Mac has for it.
+public enum AllowDuration: String, Hashable, Sendable, Codable, CaseIterable {
+    // For what is asked now.
+    case once
+    // Until the agent's session ends.
+    case session
+    case day = "24h"
+    case always
 }
 
 public struct SharedFolder: Hashable, Sendable {
@@ -57,19 +54,11 @@ public struct Asker: Hashable, Sendable {
     }
 }
 
-// What a person answers. Don't Allow names nothing.
-public struct QuestionAnswer: Hashable, Sendable, Codable {
-    public static let deny = QuestionAnswer(isAllowed: false)
+public enum QuestionAnswer: Hashable, Sendable, Codable {
+    case deny
+    case allow(AllowDuration)
 
-    public var isAllowed: Bool
-    public var scopes: Set<String>
-    public var duration: String?
-
-    public init(isAllowed: Bool, scopes: Set<String> = [], duration: String? = nil) {
-        self.isAllowed = isAllowed
-        self.scopes = scopes
-        self.duration = duration
-    }
+    public var isAllowed: Bool { self != .deny }
 }
 
 public struct QuestionClosing: Hashable, Sendable {
@@ -98,74 +87,47 @@ public struct QuestionClosing: Hashable, Sendable {
 public struct AgentQuestion: Hashable, Sendable, Identifiable {
     // What an Allow gives.
     public enum Subject: Hashable, Sendable {
-        case useMachine(Access)
-        case createMachines(Access)
-        case useAgain([Restored])
-        case copyFile(Copy)
-        case readFile(path: String, purpose: String)
+        case newMachines
+        // With the Mac's folders it reaches.
+        case machine([SharedFolder])
+        case folder(MacItem)
+        case file(MacItem)
+        case forward([Forward])
+        // The reason is the agent's words.
+        case destination(rule: String, reason: String)
+        case usb(USBDevice)
         case deleteMachine(snapshotCount: Int)
-        case forwardPorts([Forward])
-        case reachAddress(Destination)
-        // One of a later Mac: the summary is all there is.
+        // One of a later Mac: the Mac's words are all there is.
         case other
+    }
 
-        // Whether a page can show all of it.
-        public var isKnown: Bool {
-            switch self {
-            case .other: false
-            case .copyFile(let copy): copy.isToMac != nil
-            default: true
-            }
+    public struct MacItem: Hashable, Sendable {
+        public var path: String
+        // Written to, not read.
+        public var isInto: Bool
+
+        public init(path: String, isInto: Bool) {
+            self.path = path
+            self.isInto = isInto
+        }
+
+        public var name: String {
+            let name = (path as NSString).lastPathComponent
+            return name.isEmpty ? path : name
         }
     }
 
-    public struct Access: Hashable, Sendable {
-        public var needed: [QuestionOffer]
-        // What the person may add.
-        public var offered: [QuestionOffer]
-        public var administrator: String?
-        public var folders: [SharedFolder]
+    public struct USBDevice: Hashable, Sendable {
+        public var name: String
+        public var vendorID: Int
+        public var productID: Int
+        public var serial: String?
 
-        public init(
-            needed: [QuestionOffer], offered: [QuestionOffer] = [], administrator: String? = nil,
-            folders: [SharedFolder] = []
-        ) {
-            self.needed = needed
-            self.offered = offered
-            self.administrator = administrator
-            self.folders = folders
-        }
-    }
-
-    public struct Restored: Hashable, Sendable {
-        public var machineName: String?
-        public var scopes: [QuestionOffer]
-        public var folders: [SharedFolder]
-        public var duration: String?
-
-        public init(
-            machineName: String?, scopes: [QuestionOffer], folders: [SharedFolder] = [], duration: String? = nil
-        ) {
-            self.machineName = machineName
-            self.scopes = scopes
-            self.folders = folders
-            self.duration = duration
-        }
-    }
-
-    public struct Copy: Hashable, Sendable {
-        // Nil for a direction this version doesn't know.
-        public var isToMac: Bool?
-        public var macPath: String
-        public var guestPath: String
-        // What an Allow with a duration covers.
-        public var folder: String?
-
-        public init(isToMac: Bool?, macPath: String, guestPath: String, folder: String? = nil) {
-            self.isToMac = isToMac
-            self.macPath = macPath
-            self.guestPath = guestPath
-            self.folder = folder
+        public init(name: String, vendorID: Int, productID: Int, serial: String? = nil) {
+            self.name = name
+            self.vendorID = vendorID
+            self.productID = productID
+            self.serial = serial
         }
     }
 
@@ -183,34 +145,21 @@ public struct AgentQuestion: Hashable, Sendable, Identifiable {
         }
     }
 
-    public struct Destination: Hashable, Sendable {
-        public var address: String
-        public var transport: String?
-        public var ports: String?
-        public var reason: String?
-
-        public init(address: String, transport: String? = nil, ports: String? = nil, reason: String? = nil) {
-            self.address = address
-            self.transport = transport
-            self.ports = ports
-            self.reason = reason
-        }
-    }
-
     public var id: String
     public var macID: String
+    // The Mac's words, in English, for a question this version doesn't know.
     public var title: String
-    // Everything an Allow gives, in the Mac's words.
     public var summary: String
     public var asker: Asker
     public var machineID: String?
     public var machineName: String?
     public var subject: Subject
-    public var durations: [QuestionOffer]
+    // The one to preselect first.
+    public var durations: [AllowDuration]
     // False for a question this version can't show in full. It can still be refused here.
     public var canBeAllowedHere: Bool
-    // The one Allow that needs no proof of the person.
-    public var quickAllow: QuestionAnswer?
+    // How long the one Allow lasts that needs no proof of the person.
+    public var quickAllow: AllowDuration?
     public var askedAt: Date
     public var expiresAt: Date
     // As the Mac signed it for this device. An answer names it.
@@ -219,8 +168,9 @@ public struct AgentQuestion: Hashable, Sendable, Identifiable {
 
     public init(
         id: String, macID: String, title: String, summary: String, asker: Asker, machineID: String? = nil,
-        machineName: String? = nil, subject: Subject, durations: [QuestionOffer] = [], canBeAllowedHere: Bool = true,
-        quickAllow: QuestionAnswer? = nil, askedAt: Date, expiresAt: Date, token: String = "",
+        machineName: String? = nil, subject: Subject, durations: [AllowDuration] = [.once],
+        canBeAllowedHere: Bool = true,
+        quickAllow: AllowDuration? = nil, askedAt: Date, expiresAt: Date, token: String = "",
         closing: QuestionClosing? = nil
     ) {
         self.id = id
@@ -245,32 +195,18 @@ public struct AgentQuestion: Hashable, Sendable, Identifiable {
     // By this device's clock, for a question whose Mac can't be asked. A Mac that is connected says it by itself.
     public func isWaiting(at now: Date) -> Bool { closing == nil && now < expiresAt }
 
-    // What an Allow gave, in the Mac's words. Empty for one that has no parts to choose from.
-    public var allowedScopes: [QuestionOffer] {
-        guard let allowed, let access else { return [] }
-        return (access.needed + access.offered).filter { allowed.scopes.contains($0.id) }
+    // How long the Allow is for that somebody gave.
+    public var allowedDuration: AllowDuration? {
+        guard closing?.reason == .allowed, case .allow(let duration) = closing?.decision else { return nil }
+        return duration
     }
 
-    // How long the Allow is for. Nil when it was for one act, or the Mac didn't say.
-    public var allowedDuration: QuestionOffer? {
-        allowed.flatMap { allowed in durations.first { $0.id == allowed.duration } }
+    public var isDeletion: Bool { if case .deleteMachine = subject { true } else { false } }
+
+    public func needsConfirmation(_ answer: QuestionAnswer) -> Bool {
+        guard case .allow(let duration) = answer else { return false }
+        return duration != quickAllow
     }
-
-    private var allowed: QuestionAnswer? { closing?.reason == .allowed ? closing?.decision : nil }
-
-    public var access: Access? {
-        switch subject {
-        case .useMachine(let access), .createMachines(let access): access
-        default: nil
-        }
-    }
-
-    // Of a file, one copy alone is offered beside the durations.
-    public var offersOnce: Bool {
-        if case .copyFile = subject { true } else { durations.isEmpty }
-    }
-
-    public func needsConfirmation(_ answer: QuestionAnswer) -> Bool { answer.isAllowed && answer != quickAllow }
 }
 
 // Signed and sealed once, and the same by every way it takes.

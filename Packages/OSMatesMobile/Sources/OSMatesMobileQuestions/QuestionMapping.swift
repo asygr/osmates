@@ -22,12 +22,14 @@ extension AgentQuestion {
     public init(_ opened: OpenedQuestion, closing: Components.Schemas.Closing? = nil) {
         let question = opened.question
         let subject = Subject(question)
+        let durations = question.durations.compactMap { AllowDuration(rawValue: $0.text) }
         self.init(
-            id: question.id, macID: opened.macID, title: question.title, summary: question.summary.text,
+            id: question.id, macID: opened.macID, title: question.title, summary: question.summary,
             asker: Asker(question.agent), machineID: question.machineId, machineName: question.machineName,
-            subject: subject, durations: (question.durations ?? []).map(QuestionOffer.init),
-            canBeAllowedHere: question.canBeAllowedHere && question.risk.known != nil && subject.isKnown,
-            quickAllow: question.quickAllow.map(QuestionAnswer.init), askedAt: question.askedAt,
+            subject: subject, durations: durations,
+            canBeAllowedHere: question.canBeAllowedHere && question.risk.known != nil && subject != .other
+                && !durations.isEmpty,
+            quickAllow: question.quickAllow.flatMap { AllowDuration(rawValue: $0.text) }, askedAt: question.askedAt,
             expiresAt: question.expiresAt, token: opened.token, closing: closing.map(QuestionClosing.init))
         if !canBeAllowedHere { quickAllow = nil }
     }
@@ -47,7 +49,7 @@ extension QuestionClosing {
         self.init(
             reason, at: closing.at,
             by: closing.by == nil ? .mac : closing.isByCaller == true ? .thisDevice : .otherDevice,
-            decision: closing.decision.map(QuestionAnswer.init))
+            decision: closing.decision.flatMap(QuestionAnswer.init))
     }
 }
 
@@ -55,41 +57,29 @@ extension AgentQuestion.Subject {
     init(_ question: Schemas.Question) {
         let read: Self? =
             switch question.kind.known {
-            case .useMachine: question.useMachine.map { .useMachine(.init($0)) }
-            case .createMachines: question.createMachines.map { .createMachines(.init($0)) }
-            case .useAgain: question.useAgain.map { .useAgain($0.restores.map(AgentQuestion.Restored.init)) }
-            case .copyFile: question.copyFile.map { .copyFile(.init($0)) }
-            case .readFile: question.readFile.map { .readFile(path: $0.path, purpose: $0.purpose.text) }
+            case .newMachines: .newMachines
+            case .machine: question.machine.map { .machine($0.shares.map(SharedFolder.init)) }
+            case .folder: question.folder.flatMap(AgentQuestion.MacItem.init).map { .folder($0) }
+            case .file: question.file.flatMap(AgentQuestion.MacItem.init).map { .file($0) }
+            case .forward: question.forward.map { .forward($0.forwards.map(AgentQuestion.Forward.init)) }
+            case .destination: question.destination.map { .destination(rule: $0.rule, reason: $0.reason) }
+            case .usb:
+                question.usb.map {
+                    .usb(.init(name: $0.name, vendorID: $0.vendorId, productID: $0.productId, serial: $0.serial))
+                }
             case .deleteMachine: question.deleteMachine.map { .deleteMachine(snapshotCount: $0.snapshotCount) }
-            case .forwardPorts: question.forwardPorts.map { .forwardPorts($0.forwards.map(AgentQuestion.Forward.init)) }
-            case .reachAddress: question.reachAddress.map { .reachAddress(.init($0)) }
             case nil: nil
             }
-        self = read ?? .other
+        let namesMachine = ![.newMachines, .folder, .file].contains(question.kind.known)
+        self = namesMachine && question.machineName == nil ? .other : read ?? .other
     }
 }
 
-extension AgentQuestion.Access {
-    init(_ access: Schemas.Access) {
-        self.init(
-            needed: access.needed.map(QuestionOffer.init), offered: access.offered.map(QuestionOffer.init),
-            administrator: access.administrator, folders: (access.shares ?? []).map(SharedFolder.init))
-    }
-}
-
-extension AgentQuestion.Restored {
-    init(_ grant: Schemas.RestoredGrant) {
-        self.init(
-            machineName: grant.machineName, scopes: grant.scopes.map(QuestionOffer.init),
-            folders: (grant.shares ?? []).map(SharedFolder.init), duration: grant.duration?.title)
-    }
-}
-
-extension AgentQuestion.Copy {
-    init(_ copy: Schemas.Question.CopyFilePayload) {
-        self.init(
-            isToMac: copy.direction.known.map { $0 == .toMac }, macPath: copy.macPath, guestPath: copy.guestPath,
-            folder: copy.folder)
+extension AgentQuestion.MacItem {
+    // Nil for an access this version doesn't know.
+    init?(_ item: Schemas.MacItem) {
+        guard let access = item.access.known else { return nil }
+        self.init(path: item.path, isInto: access == .into)
     }
 }
 
@@ -101,21 +91,8 @@ extension AgentQuestion.Forward {
     }
 }
 
-extension AgentQuestion.Destination {
-    init(_ destination: Schemas.Question.ReachAddressPayload) {
-        self.init(
-            address: destination.destination, transport: destination.transport, ports: destination.ports,
-            reason: destination.reason?.text)
-    }
-}
-
 extension SharedFolder {
     init(_ share: Schemas.Share) { self.init(path: share.folder, isReadOnly: share.isReadOnly) }
-}
-
-extension QuestionOffer {
-    init(_ offer: Schemas.ScopeOffer) { self.init(offer.scope.text, offer.title) }
-    init(_ offer: Schemas.DurationOffer) { self.init(offer.duration.text, offer.title) }
 }
 
 extension Asker {
@@ -136,22 +113,22 @@ extension Asker {
 }
 
 extension QuestionAnswer {
-    init(_ decision: Schemas.Decision) {
-        self.init(
-            isAllowed: decision.isAllowed, scopes: Set((decision.scopes ?? []).map(\.text)),
-            duration: decision.duration?.text)
+    // Nil for a duration this version doesn't know.
+    init?(_ decision: Schemas.Decision) {
+        guard decision.isAllowed else {
+            self = .deny
+            return
+        }
+        guard let duration = decision.duration.flatMap({ AllowDuration(rawValue: $0.text) }) else { return nil }
+        self = .allow(duration)
     }
 }
 
 extension Schemas.GivenDecision {
     init(_ answer: QuestionAnswer) {
-        self.init(
-            isAllowed: answer.isAllowed,
-            scopes: answer.scopes.isEmpty ? nil : answer.scopes.sorted().map { .init(text: $0) },
-            duration: answer.duration.map { .init(text: $0) })
+        switch answer {
+        case .deny: self.init(isAllowed: false)
+        case .allow(let duration): self.init(isAllowed: true, duration: .init(text: duration.rawValue))
+        }
     }
-}
-
-extension Schemas.Words {
-    var text: String { map(\.text).joined() }
 }

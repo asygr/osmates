@@ -8,24 +8,9 @@ public struct RemoteQuestion: Codable, Hashable, Sendable {
     // The agent whose question would be one more is refused.
     public static let mostPending = 64
 
-    public enum Kind: String, Codable, Hashable, Sendable, CaseIterable {
-        case useMachine, useAgain, createMachines, copyFile, readFile, deleteMachine, forwardPorts, reachAddress
-    }
+    public typealias Kind = ApprovalSubject.EncodedCase
 
     public enum Risk: String, Codable, Hashable, Sendable { case ordinary, confirm }
-
-    // A part of a sentence, and whose words it is when OSMates didn't write it.
-    public struct Part: Codable, Hashable, Sendable {
-        public enum Source: String, Codable, Hashable, Sendable { case guest, agent }
-
-        public var text: String
-        public var quotes: Source?
-
-        public init(_ text: String, quotes: Source? = nil) {
-            self.text = text
-            self.quotes = quotes
-        }
-    }
 
     public struct Asker: Codable, Hashable, Sendable {
         public var name: String
@@ -36,59 +21,17 @@ public struct RemoteQuestion: Codable, Hashable, Sendable {
         public var device: String?
     }
 
-    public struct ScopeOffer: Codable, Hashable, Sendable {
-        public var scope: AgentScope
-        public var title: String
-    }
-
-    public struct DurationOffer: Codable, Hashable, Sendable {
-        public var duration: GrantDuration
-        public var title: String
-
-        init(_ duration: GrantDuration) {
-            self.duration = duration
-            title = duration.title
-        }
-    }
-
     public struct Share: Codable, Hashable, Sendable {
         public var folder: String
         public var isReadOnly: Bool
     }
 
-    public struct Access: Codable, Hashable, Sendable {
-        public var needed: [ScopeOffer]
-        public var offered: [ScopeOffer]
-        public var administrator: String?
-        public var shares: [Share]?
-    }
+    public struct Machine: Codable, Hashable, Sendable { public var shares: [Share] }
 
-    public struct Restoring: Codable, Hashable, Sendable {
-        public struct Grant: Codable, Hashable, Sendable {
-            public var machineName: String?
-            public var scopes: [ScopeOffer]
-            public var shares: [Share]?
-            public var duration: DurationOffer?
-        }
-
-        public var restores: [Grant]
-    }
-
-    public struct Copying: Codable, Hashable, Sendable {
-        public enum Direction: String, Codable, Hashable, Sendable { case toMachine, toMac }
-
-        public var direction: Direction
-        public var macPath: String
-        public var guestPath: String
-        public var folder: String?
-    }
-
-    public struct Reading: Codable, Hashable, Sendable {
+    public struct Place: Codable, Hashable, Sendable {
         public var path: String
-        public var purpose: [Part]
+        public var access: FolderAccess
     }
-
-    public struct Deleting: Codable, Hashable, Sendable { public var snapshotCount: Int }
 
     public struct Forwarding: Codable, Hashable, Sendable {
         public struct Forward: Codable, Hashable, Sendable {
@@ -102,82 +45,81 @@ public struct RemoteQuestion: Codable, Hashable, Sendable {
     }
 
     public struct Reaching: Codable, Hashable, Sendable {
-        public var destination: String
-        public var transport: String?
-        public var ports: String?
-        public var reason: [Part]?
+        public var rule: String
+        public var reason: String
     }
+
+    public struct Device: Codable, Hashable, Sendable {
+        public var name: String
+        public var vendorId: Int
+        public var productId: Int
+        public var serial: String?
+    }
+
+    public struct Deleting: Codable, Hashable, Sendable { public var snapshotCount: Int }
 
     public var id: String
     public var kind: Kind
     // Never a path, an address or the agent's reason: a notification shows it.
     public var title: String
-    public var summary: [Part]
+    public var summary: String
     public var agent: Asker
     public var machineId: String?
     public var machineName: String?
-    public var durations: [DurationOffer]?
+    // The preselected one first.
+    public var durations: [GrantDuration]
     public var risk: Risk
-    public var quickAllow: RemoteDecision?
+    public var quickAllow: GrantDuration?
     public var askedAt: Date
     public var expiresAt: Date
-    public var useMachine: Access?
-    public var createMachines: Access?
-    public var useAgain: Restoring?
-    public var copyFile: Copying?
-    public var readFile: Reading?
+    public var machine: Machine?
+    public var folder: Place?
+    public var file: Place?
+    public var forward: Forwarding?
+    public var destination: Reaching?
+    public var usb: Device?
     public var deleteMachine: Deleting?
-    public var forwardPorts: Forwarding?
-    public var reachAddress: Reaching?
 }
 
 // What a person answers. A member this version doesn't know refuses the answer: it may narrow an Allow.
 public struct RemoteDecision: Codable, Hashable, Sendable {
     public var isAllowed: Bool
-    public var scopes: [AgentScope]?
+    // With every Allow, and with nothing else.
     public var duration: GrantDuration?
 
     public static let deny = RemoteDecision(isAllowed: false)
 
-    public init(isAllowed: Bool, scopes: [AgentScope]? = nil, duration: GrantDuration? = nil) {
+    public init(isAllowed: Bool, duration: GrantDuration? = nil) {
         self.isAllowed = isAllowed
-        self.scopes = scopes
         self.duration = duration
     }
 
-    // What the person at the Mac, or a client of today's, answered to the question.
-    public init(_ answer: ApprovalAnswer, to subject: ApprovalSubject) {
-        guard case .allow(let duration, let scopes, let folder, _) = answer else {
-            self = .deny
-            return
-        }
-        switch subject {
-        case .grant: self.init(isAllowed: true, scopes: scopes.sorted(), duration: duration ?? .session)
-        case .copy: self.init(isAllowed: true, duration: folder == nil ? nil : duration ?? .session)
-        case .hostFile, .deleteMachine, .useAgain, .forward, .egress: self.init(isAllowed: true)
+    public init(_ answer: ApprovalAnswer) {
+        switch answer {
+        case .deny: self = .deny
+        case .allow(let duration): self.init(isAllowed: true, duration: duration)
         }
     }
 
-    // The order of scopes, and an empty list or none, say nothing.
-    func means(_ other: RemoteDecision) -> Bool {
-        isAllowed == other.isAllowed && duration == other.duration
-            && Set(scopes ?? []) == Set(other.scopes ?? [])
-    }
-
-    enum CodingKeys: String, CodingKey, CaseIterable { case isAllowed, scopes, duration }
+    enum CodingKeys: String, CodingKey, CaseIterable { case isAllowed, duration }
 
     public init(from decoder: any Decoder) throws {
         try decoder.refuseMembers(but: CodingKeys.self)
         let container = try decoder.container(keyedBy: CodingKeys.self)
         isAllowed = try container.decode(Bool.self, forKey: .isAllowed)
-        scopes = try container.decodeIfPresent([AgentScope].self, forKey: .scopes)
         duration = try container.decodeIfPresent(GrantDuration.self, forKey: .duration)
+    }
+}
+
+extension ApprovalAnswer {
+    public init(_ decision: RemoteDecision) {
+        self = decision.duration.flatMap { decision.isAllowed ? .allow($0) : nil } ?? .deny
     }
 }
 
 // How a question ended, as one device is told.
 public struct RemoteClosing: Codable, Hashable, Sendable {
-    public enum Reason: String, Codable, Hashable, Sendable { case allowed, denied, expired, withdrawn, replaced }
+    public typealias Reason = ApprovalClosing.Reason
 
     public var reason: Reason
     public var at: Date
@@ -185,18 +127,15 @@ public struct RemoteClosing: Codable, Hashable, Sendable {
     public var by: String?
     public var isByCaller: Bool?
     public var decision: RemoteDecision?
-    public var replacedBy: String?
 
     public init(
-        reason: Reason, at: Date, by: String? = nil, isByCaller: Bool? = nil, decision: RemoteDecision? = nil,
-        replacedBy: String? = nil
+        reason: Reason, at: Date, by: String? = nil, isByCaller: Bool? = nil, decision: RemoteDecision? = nil
     ) {
         self.reason = reason
         self.at = at.wholeSeconds
         self.by = by
         self.isByCaller = isByCaller
         self.decision = decision
-        self.replacedBy = replacedBy
     }
 }
 

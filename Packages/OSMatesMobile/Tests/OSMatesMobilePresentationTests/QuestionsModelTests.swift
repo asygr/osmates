@@ -103,12 +103,10 @@ import Testing
     }
 
     @Test func whatWasAllowedElsewhereIsSaid() {
-        let always = QuestionAnswer(isAllowed: true, scopes: ["observe", "exec_admin"], duration: "always")
-        let allowed = question.closed(.allowed, by: .otherDevice, decision: always)
-        #expect(allowed.allowedDuration?.title == "Always")
-        #expect(allowed.allowedScopes.map(\.id) == ["observe", "exec_admin"])
+        let allowed = question.closed(.allowed, by: .otherDevice, decision: .allow(.always))
+        #expect(allowed.allowedDuration == .always)
         let denied = question.closed(.denied, by: .otherDevice, decision: .deny)
-        #expect(denied.allowedDuration == nil && denied.allowedScopes.isEmpty)
+        #expect(denied.allowedDuration == nil)
     }
 
     // MARK: - Notifications
@@ -153,11 +151,8 @@ import Testing
 
     @Test func theQuickAllowNeedsNoConfirmationAndMoreDoes() async throws {
         let model = QuestionModel(question, in: try await library().questions)
-        #expect(model.allow == .session && !model.needsConfirmation)
-        model.added = ["exec_admin"]
-        #expect(model.needsConfirmation && model.allow.scopes == ["observe", "exec_admin"])
-        model.added = []
-        model.duration = "always"
-        #expect(model.needsConfirmation)
+        #expect(model.duration == .always && model.needsConfirmation)
+        model.duration = .session
+        #expect(!model.needsConfirmation)
     }
 }

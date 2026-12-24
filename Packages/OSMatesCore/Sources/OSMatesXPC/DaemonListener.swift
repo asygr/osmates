@@ -1143,16 +1143,15 @@ struct Router: Sendable {
             case .answerApproval(let id, let answer):
                 try await access.answer(id, with: answer)
                 return (.done, nil)
-            case .waitForApproval(let id, let wait):
-                return (.approvalOutcome(try await access.waitForApproval(id, waiting: wait)), nil)
+            case .waitForApproval(let id, let wait, let keepingOpen):
+                let isOver = try await access.waitForApproval(id, waiting: wait, keepingOpen: keepingOpen)
+                return (.approvalIsOver(isOver), nil)
             case .permissions:
                 return (.permissions(try await access.permissions()), nil)
             case .grant(let request):
                 return (.grant(try await access.grant(request)), nil)
             case .revoke(let request):
                 return (.count(try await access.revoke(request)), nil)
-            case .setClientProfile(let request):
-                return (.permissions(try await access.setClientProfile(request)), nil)
             case .bringBackStatus:
                 return (.bringBack(await host.bringBackStatus()), nil)
             case .auditRecords(let query):

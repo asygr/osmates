@@ -507,3 +507,5 @@ Note of 2026-11-08 (accessibility and keyboard):
   window. The accessibility and keyboard checks of point 18 stay.
 - Points 16 and 18 are amended by [ADR-0270](0270-standard-checks-in-place-of-home-made-ones.md) on 2026-12-23: no
   check enforces the visual rules, and the code conventions keep the ones the Human Interface Guidelines leave open.
+- The Agent Question window, the grant editor's scopes and the Access Limit are superseded by
+  [ADR-0282](0282-one-yes-for-each-machine.md) on 2026-12-24: a question shows in a panel over the app in front.

@@ -30,7 +30,6 @@ export {
     type ComputerOptions,
 } from './computer.ts';
 export {
-    ApprovalExpiredError,
     ApprovalPendingError,
     ApprovalRefusedError,
     CODE_ERRORS,

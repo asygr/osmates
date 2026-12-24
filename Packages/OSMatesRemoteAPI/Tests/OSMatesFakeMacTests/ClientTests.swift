@@ -301,15 +301,15 @@ private struct NotTheAnswer: Error {}
     @Test func aQuestionOfALaterKindKeepsTheMacsWords() async throws {
         let json = """
             {"question": {"id": "q9", "kind": "printFile", "title": "Allow “Codex” to print?", "risk": "confirm",
-              "summary": [{"text": "Print "}, {"text": "a.pdf", "quotes": "printer"}], "printFile": {"pages": 3},
-              "agent": {"name": "Codex", "identity": "notarized"}, "durations": [{"duration": "week", "title": "For a Week"}],
+              "summary": "Print a.pdf", "printFile": {"pages": 3},
+              "agent": {"name": "Codex", "identity": "notarized"}, "durations": ["week"],
               "askedAt": "2026-12-22T10:00:00Z", "expiresAt": "2026-12-22T10:10:00Z"}, "digest": "x"}
             """
         let client = Client(serverURL: URL(string: "https://mac.local")!, transport: Canned(json: json))
         let question = try await client.getQuestion(path: .init(questionId: "q9")).ok.body.json.question
         #expect(question.kind.value1 == nil && question.kind.value2 == "printFile")
-        #expect(question.summary.map(\.text).joined() == "Print a.pdf")
-        #expect(question.durations?.first?.duration.text == "week" && question.durations?.first?.title == "For a Week")
+        #expect(question.summary == "Print a.pdf")
+        #expect(question.durations.map(\.text) == ["week"])
         #expect(!question.canBeAllowedHere)
     }
 
@@ -544,8 +544,7 @@ private struct NotTheAnswer: Error {}
         return nil
     }
 
-    static let observing = Components.Schemas.GivenDecision(
-        isAllowed: true, scopes: [.init(.observe)], duration: .init(.session))
+    static let session = Components.Schemas.GivenDecision(isAllowed: true, duration: .init(.session))
 
     func sealed(
         _ decision: Components.Schemas.GivenDecision, on mac: FakeMac, by device: String,
@@ -570,7 +569,7 @@ private struct NotTheAnswer: Error {}
         let client = mac.client([ProblemMiddleware()])
         #expect(await confirm(client, json) == "badToken")
         #expect(await confirm(client, token) == "badToken")
-        let unconfirmed = try await sealed(Self.observing, on: mac, by: "phone", with: answering)
+        let unconfirmed = try await sealed(Self.session, on: mac, by: "phone", with: answering)
         #expect(await confirm(client, unconfirmed) == "badToken")
         #expect(
             await code {
@@ -579,7 +578,7 @@ private struct NotTheAnswer: Error {}
                 ).ok
             } == "badToken")
         #expect(mac.api.questions.answerCount == 0)
-        let confirmed = try await sealed(Self.observing, on: mac, by: "phone", with: confirmation)
+        let confirmed = try await sealed(Self.session, on: mac, by: "phone", with: confirmation)
         #expect(await confirm(client, confirmed) == nil)
         #expect(mac.api.questions.answerCount == 1)
 
@@ -604,7 +603,7 @@ private struct NotTheAnswer: Error {}
             await code { try await answer(.json(.init(digest: "d", decision: .init(isAllowed: false)))) }
                 == "questionChanged")
         let digest = try await client.getQuestion(path: .init(questionId: "q1")).ok.body.json.digest
-        #expect(await code { try await answer(.json(.init(digest: digest, decision: Self.observing))) } == "notOffered")
+        #expect(await code { try await answer(.json(.init(digest: digest, decision: Self.session))) } == "notOffered")
         #expect(mac.api.questions.answerCount == 0)
         let entry = try await answer(.json(.init(digest: digest, decision: .init(isAllowed: false))))
         #expect(entry.closing?.reason.known == .denied && entry.closing?.by == "session")
@@ -618,7 +617,7 @@ private struct NotTheAnswer: Error {}
             try await RemoteFailure.catching {
                 _ = try await client.confirmAnswer(
                     path: .init(questionId: "q1"),
-                    body: .json(.init(digest: digest, decision: Self.observing))
+                    body: .json(.init(digest: digest, decision: Self.session))
                 ).ok
             }
         }
@@ -704,25 +703,23 @@ private struct NotTheAnswer: Error {}
     }
 
     @Test func aReadValueEqualsOneBuiltHere() throws {
-        typealias Scope = Components.Schemas.Scope
-        let read = try JSONDecoder().decode([Scope].self, from: Data(#"["observe", "gpu_admin"]"#.utf8))
-        #expect(read[0] == Scope(.observe) && Set(read).contains(Scope(.observe)))
-        #expect(read[1] == Scope(text: "gpu_admin") && read[1].known == nil && read[1].text == "gpu_admin")
-        #expect(Scope(text: "observe") == Scope(.observe))
+        typealias Kind = Components.Schemas.GrantDuration
+        let read = try JSONDecoder().decode([Kind].self, from: Data(#"["session", "week"]"#.utf8))
+        #expect(read[0] == Kind(.session) && Set(read).contains(Kind(.session)))
+        #expect(read[1] == Kind(text: "week") && read[1].known == nil && read[1].text == "week")
+        #expect(Kind(text: "session") == Kind(.session))
     }
 
     @Test func aQuestionWithAMemberThisAppCannotShow() throws {
         func canBeAllowed(_ more: String) throws -> Bool {
             let json = """
-                {"id": "q1", "kind": "useMachine", "title": "Allow?", "summary": [], "risk": "confirm",
+                {"id": "q1", "kind": "machine", "title": "Allow?", "summary": "", "durations": ["session"], "risk": "confirm",
                   "agent": {"name": "Codex", "identity": "signed"}, "askedAt": 1, "expiresAt": 2\(more),
-                  "useMachine": {"needed": [{"scope": "gpu_admin", "title": "Change the graphics driver"}], "offered": []}}
+                  "machine": {"shares": []}}
                 """
-            let question = try JSONDecoder().decode(Components.Schemas.Question.self, from: Data(json.utf8))
-            #expect(question.useMachine?.needed.first?.title == "Change the graphics driver")
-            return question.canBeAllowedHere
+            return try JSONDecoder().decode(Components.Schemas.Question.self, from: Data(json.utf8)).canBeAllowedHere
         }
         #expect(try canBeAllowed(""))
-        #expect(try !canBeAllowed(#", "critical": ["useMachine.camera"]"#))
+        #expect(try !canBeAllowed(#", "critical": ["machine.camera"]"#))
     }
 }

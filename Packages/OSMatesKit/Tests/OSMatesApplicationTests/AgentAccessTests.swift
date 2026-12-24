@@ -7,698 +7,660 @@ import Testing
 
 @Suite(.timeLimit(.minutes(1))) struct AgentAccessTests {
     let world = AgentWorld()
+    static let downloads = PermissionTarget.folder(path: "/Users/me/Downloads", access: .into)
 
     var access: AgentAccess { world.access }
 
-    @Test func aNewClientCanDoNothing() async throws {
+    func secondSession() async throws -> AgentSession {
+        try await world.session(501, clientProcess: 301)
+    }
+
+    // MARK: - The machine question
+
+    @Test func theFirstUseOfAMachineAsksOnceForAllOfIt() async throws {
         let session = try await world.session()
         let dev = try await world.facts(world.machine())
 
-        let ticket = try await world.ticket { try await access.authorize(.observe(dev), for: session, on: dev) }
+        let question = try await world.asked(.observe(dev), by: session)
 
-        #expect(ticket.url.absoluteString == "osmates://approval/\(ticket.id)")
+        #expect(question.subject == .machine(dev.id, name: "dev", shares: []))
+        #expect(question.durations == [.always, .session])
+        #expect(question.title(in: .english) == "Let “claude-code” by Anthropic PBC use “dev”?")
         #expect(world.presenter.openings == 1, "no app waits for questions, so osmatesd opens it")
-        let question = try await world.question(ticket)
-        #expect(question.client.displayName == "“claude-code” by Anthropic PBC")
-        #expect(question.client.reportedName == "Claude Code")
+        try await access.answer(question.id, with: .allow(.always))
+        for operation in [
+            AgentOperation.input(dev), .execute(dev), .snapshot(dev), .revert(dev), .start(dev), .stop(dev),
+            .writeFiles(dev), .control(dev), .growDisk(dev), .rename(dev),
+        ] {
+            try await world.call(operation, by: session)
+        }
+        #expect(world.permissions.book?.grants.map(\.target) == [.machine(dev.id)])
     }
 
-    @Test func aMissingScopeAsksOncePerSessionAndLaterScopesJoin() async throws {
+    @Test func aSessionsYesEndsWithItAndIsNeverStored() async throws {
         let session = try await world.session()
         let dev = try await world.facts(world.machine())
+        try await access.answer(world.asked(.input(dev), by: session).id, with: .allow(.session))
+        try await world.call(.input(dev), by: session)
+        #expect(world.permissions.book?.grants.isEmpty == true)
 
-        let first = try await world.ticket { try await access.authorize(.observe(dev), for: session, on: dev) }
-        let second = try await world.ticket { try await access.authorize(.input(dev), for: session, on: dev) }
+        await access.endSession(session.id)
 
-        #expect(first.id == second.id)
-        guard case .grant(let grant) = try await world.question(first).subject else {
-            Issue.record("A grant is asked.")
-            return
-        }
-        #expect(grant.needed == [.observe, .input] && grant.administrator == "me")
-        #expect(grant.offered == AgentProfile.full.scopes)
+        _ = try await world.asked(.input(dev), by: secondSession())
     }
 
-    // The app has shown the question: what joins comes to it again, and an Allow of what it showed is not taken.
-    @Test func aScopeThatJoinsReachesAnAppThatShowedTheQuestion() async throws {
-        let session = try await world.session()
+    @Test func aDaysYesEndsAfterADay() async throws {
+        let session = try await world.session(client: FakeCodeIdentity.adHoc("/tmp/tool"))
         let dev = try await world.facts(world.machine())
-        let ticket = try await world.ticket { try await access.authorize(.observe(dev), for: session, on: dev) }
-        let shown = try #require(try await access.approvals(after: nil, waiting: .zero).first)
+        let question = try await world.asked(.observe(dev), by: session)
+        #expect(question.durations == [.day, .session])
+        await #expect(throws: ServiceError.self) { try await access.answer(question.id, with: .allow(.always)) }
 
-        _ = try await world.ticket { try await access.authorize(.input(dev), for: session, on: dev) }
+        try await access.answer(question.id, with: .allow(.day))
 
-        let joined = try #require(try await access.approvals(after: shown.sequence, waiting: .zero).first)
-        guard case .grant(let grant) = joined.subject else {
-            Issue.record("A grant is asked.")
-            return
-        }
-        #expect(joined.id == ticket.id && grant.needed == [.observe, .input])
-        await #expect(throws: ServiceError.self) {
-            try await access.answer(
-                ticket.id, with: .allow(duration: .day, scopes: [.observe], shown: shown.sequence))
-        }
-        try await access.answer(
-            ticket.id, with: .allow(duration: .day, scopes: [.observe, .input], shown: joined.sequence))
-        try await access.authorize(.input(dev), for: session, on: dev)
-    }
-
-    @Test func allowingGrantsForTheChosenTime() async throws {
-        let session = try await world.session()
-        let dev = try await world.facts(world.machine())
-        let ticket = try await world.ticket { try await access.authorize(.observe(dev), for: session, on: dev) }
-
-        try await access.answer(ticket.id, with: .allow(duration: .day, scopes: [.observe]))
-
-        try await access.authorize(.observe(dev), for: session, on: dev)
-        let stored = try #require(world.permissions.book?.grants.first)
-        #expect(stored.scopes == [.observe] && stored.expiresAt == world.clock.now.addingTimeInterval(24 * 60 * 60))
-        world.clock.advance(minutes: 24 * 60)
-        await #expect(throws: ServiceError.self) { try await access.authorize(.observe(dev), for: session, on: dev) }
-    }
-
-    @Test func forThisSessionLastsUntilTheProcessExits() async throws {
-        let session = try await world.session()
-        let dev = try await world.facts(world.machine())
-        let ticket = try await world.ticket { try await access.authorize(.input(dev), for: session, on: dev) }
-        try await access.answer(ticket.id, with: .allow(duration: .session, scopes: [.input]))
-        try await access.authorize(.input(dev), for: session, on: dev)
-        #expect(world.permissions.book?.grants.isEmpty == true, "a session's grant is never stored")
-
-        world.processes.exit(500)
-        try await Task.sleep(for: .milliseconds(20))
-        let next = try await world.session(501)
-
-        _ = try await world.ticket { try await access.authorize(.input(dev), for: next, on: dev) }
-    }
-
-    @Test func alwaysIsRefusedForAnUnverifiedClient() async throws {
-        let session = try await world.session(client: FakeCodeIdentity.adHoc("/tmp/swiftpm-testing-helper"))
-        let dev = try await world.facts(world.machine())
-        let ticket = try await world.ticket { try await access.authorize(.observe(dev), for: session, on: dev) }
-        #expect(try await world.question(ticket).durations == [.session, .day])
-
-        await #expect(throws: ServiceError.self) {
-            try await access.answer(ticket.id, with: .allow(duration: .always, scopes: [.observe]))
-        }
-    }
-
-    @Test func anUnidentifiedClientGetsOnlyTheSession() async throws {
-        let session = try await world.session(client: nil)
-        #expect(session.client.kind == .unidentified)
-        let dev = try await world.facts(world.machine())
-        let ticket = try await world.ticket { try await access.authorize(.observe(dev), for: session, on: dev) }
-        #expect(try await world.question(ticket).durations == [.session])
-        #expect(world.permissions.book?.clients.isEmpty == true)
-    }
-
-    @Test func aRefusalIsNotAskedAgainForTenMinutes() async throws {
-        let session = try await world.session()
-        let dev = try await world.facts(world.machine())
-        let ticket = try await world.ticket { try await access.authorize(.observe(dev), for: session, on: dev) }
-
-        try await access.answer(ticket.id, with: .deny)
-
-        let until = world.clock.now.addingTimeInterval(10 * 60)
-        world.clock.advance(minutes: 9)
-        await #expect(throws: ServiceError.approvalRefused("use dev (observe)", until: until)) {
-            try await access.authorize(.observe(dev), for: session, on: dev)
-        }
+        world.clock.advance(minutes: 24 * 60 - 1)
+        try await world.call(.observe(dev), by: session)
         world.clock.advance(minutes: 1)
-        let again = try await world.ticket { try await access.authorize(.observe(dev), for: session, on: dev) }
-        #expect(again.id != ticket.id)
+        _ = try await world.asked(.observe(dev), by: session)
     }
 
-    // The person unticked a scope the call needed: that scope counts as refused, and the others are allowed.
-    @Test func aScopeLeftOutCountsAsRefused() async throws {
+    @Test func anUnidentifiedProgramGetsTheSessionOrOnce() async throws {
+        let session = try await world.session(client: nil)
+        let dev = try await world.facts(world.machine())
+        let machine = try await world.asked(.observe(dev), by: session)
+        #expect(machine.durations == [.session])
+        try await access.answer(machine.id, with: .allow(.session))
+        let copy = try await world.asked(.copy("/Users/me/Downloads", .into, on: dev), by: session)
+        #expect(copy.durations == [.session, .once])
+
+        let permissions = try await world.person.permissions()
+        #expect(permissions.clients.map(\.client.key) == [session.client.key])
+        #expect(try await world.person.revoke(RevokeRequest(client: session.client.key)) == 1)
+        _ = try await world.asked(.observe(dev), by: session)
+    }
+
+    @Test func theYesNamesTheSharedFoldersAndANewOneAsksAgain() async throws {
+        let session = try await world.session()
+        var dev = try await world.facts(world.machine())
+        let code = SharedFolder(name: "Code", folder: URL(filePath: "/Users/me/Code"), readOnly: true)
+        dev.shares = [code]
+        let question = try await world.asked(.input(dev), by: session)
+        #expect(question.detail(in: .english).contains("/Users/me/Code (read-only)"))
+        try await access.answer(question.id, with: .allow(.always))
+        try await world.call(.input(dev), by: session)
+
+        dev.shares = [SharedFolder(name: "Code", folder: code.folder)]
+        _ = try await world.asked(.input(dev), by: session)
+        dev.shares = [code, SharedFolder(name: "Out", folder: URL(filePath: "/Users/me/Out"))]
+        let wider = try await world.asked(.input(dev), by: session)
+        try await access.answer(wider.id, with: .allow(.always))
+
+        try await world.call(.input(dev), by: session)
+        dev.shares = []
+        try await world.call(.input(dev), by: session)
+    }
+
+    // MARK: - Machines the agent makes
+
+    @Test func theMachineMadeYesterdayIsUsedTodayWithoutAQuestion() async throws {
+        let session = try await world.session()
+        let question = try await world.asked(.makeMachine(.create), by: session)
+        #expect(question.title(in: .english) == "Let “claude-code” by Anthropic PBC make virtual machines?")
+        try await access.answer(question.id, with: .allow(.always))
+        let made = try await world.made(by: session)
+        await access.endSession(session.id)
+        world.clock.advance(minutes: 24 * 60)
+
+        let next = try await secondSession()
+
+        try await world.call(.input(made), .delete(made, by: next.client.key), by: next)
+        #expect(
+            try await world.person.permissions().made == [MadeMachine(machine: made.id, client: next.client.key)])
+        #expect(try await access.permissions().questions.isEmpty)
+    }
+
+    @Test func aCloneIsItsMakersWithoutItsSourcesYes() async throws {
         let session = try await world.session()
         let dev = try await world.facts(world.machine())
-        _ = try await world.ticket { try await access.authorize(.observe(dev), for: session, on: dev) }
-        let ticket = try await world.ticket { try await access.authorize(.input(dev), for: session, on: dev) }
+        try await world.grant(.newMachines)
+        #expect(try await world.asked(.makeMachine(.clone, from: dev), by: session).subject.machine == dev.id)
+        try await world.grant(.machine(dev.id))
+        try await world.call(.makeMachine(.clone, from: dev), by: session)
+        let clone = try await world.facts(
+            world.supervisor.clone(CloneRequest(source: "dev", name: "copy", creator: session.client.key)))
 
-        try await access.answer(ticket.id, with: .allow(duration: .day, scopes: [.observe]))
+        _ = try await world.person.revoke(RevokeRequest(client: "claude-code", target: .machine(dev.id)))
 
-        try await access.authorize(.observe(dev), for: session, on: dev)
-        do {
-            try await access.authorize(.input(dev), for: session, on: dev)
-            Issue.record("A scope the person left out is given.")
-        } catch ServiceError.approvalRefused {
-        }
+        try await world.call(.input(clone), by: session)
+        _ = try await world.asked(.input(dev), by: session)
     }
 
-    // A decline in the client only means the link was not opened: the question stays, with no refusal.
-    @Test func aClientDeclineLeavesTheQuestionOpen() async throws {
+    @Test func withoutLeaveToMakeMachinesWhatItMadeAsks() async throws {
         let session = try await world.session()
-        let dev = try await world.facts(world.machine())
-        let ticket = try await world.ticket { try await access.authorize(.observe(dev), for: session, on: dev) }
+        let made = try await world.made(by: session)
+        try await world.grant(.newMachines)
+        try await world.call(.input(made), by: session)
 
-        let outcome = try await access.waitForApproval(ticket.id, for: session, waiting: .milliseconds(30))
+        _ = try await world.person.revoke(RevokeRequest(client: "claude-code", target: .newMachines))
 
-        guard case .pending = outcome else {
-            Issue.record("The question stays open.")
-            return
-        }
-        let again = try await world.ticket { try await access.authorize(.observe(dev), for: session, on: dev) }
-        #expect(again.id == ticket.id)
+        _ = try await world.asked(.input(made), by: session)
+        #expect(try await world.person.permissions().made.isEmpty)
     }
 
-    @Test func theProfileCapsGrants() async throws {
-        let session = try await world.session(profile: .readOnly)
-        let machine = try await world.machine()
-        let dev = try await world.facts(machine)
-        try await world.grant([.observe, .input, .execAdmin], on: .machine("dev"))
-
-        try await access.authorize(.observe(dev), for: session, on: dev)
-        await #expect(
-            throws: ServiceError.notPermitted(
-                PermissionDenial(operation: "typing into dev", reason: .profile(.readOnly)))
-        ) {
-            try await access.authorize(.input(dev), for: session, on: dev)
-        }
-    }
-
-    @Test func theCreatorHasEveryScopeButHostTransfer() async throws {
+    @Test func aFolderSharedWithAMadeMachineAsks() async throws {
         let session = try await world.session()
-        let made = try await world.supervisor.createMachine(
-            MachineRequest(
-                name: "made", image: "debian-13", cpuCount: 2, memorySize: 2 << 30, diskSize: 8 << 30,
-                creator: session.client.key))
-        let facts = try await world.facts(made)
-        _ = try await world.ticket { try await access.authorize(.input(facts), for: session, on: facts) }
+        var made = try await world.made(by: session)
+        try await world.grant(.newMachines)
+        made.shares = [SharedFolder(name: "Code", folder: URL(filePath: "/Users/me/Code"))]
 
-        try await world.grant([.lifecycle], on: .newMachines)
-
-        for operation in [AgentOperation.input(facts), .snapshot(facts), .delete(facts, by: session.client.key)] {
-            try await access.authorize(operation, for: session, on: facts)
-        }
-        _ = try await world.ticket {
-            try await access.authorize(
-                .copy(.toMac, on: facts, host: "/Users/me/Downloads/a.txt", guest: "/tmp/a.txt"), for: session,
-                on: facts)
-        }
-    }
-
-    @Test func aCloneHasTheSourcesScopesNow() async throws {
-        let session = try await world.session()
-        _ = try await world.machine()
-        try await world.grant([.observe, .input], on: .machine("dev"))
-        let clone = try await world.supervisor.clone(
-            CloneRequest(source: "dev", name: "copy", creator: session.client.key))
-        let facts = try await world.facts(clone)
-
-        try await access.authorize(.input(facts), for: session, on: facts)
-
-        _ = try await world.person.revoke(RevokeRequest(client: "claude-code", target: .machine("dev")))
-        _ = try await world.ticket { try await access.authorize(.input(facts), for: session, on: facts) }
+        _ = try await world.asked(.input(made), by: session)
     }
 
     // A trajectory run's clone lends every client what it holds on the source, as it holds it now (ADR-0203).
     @Test func aRunsCloneLendsTheSourcesAccess() async throws {
         let session = try await world.session()
-        _ = try await world.machine()
+        let dev = try await world.facts(world.machine())
         let plain = try await world.facts(world.supervisor.clone(CloneRequest(source: "dev", name: "plain")))
         let lent = try await world.facts(
             world.supervisor.clone(CloneRequest(source: "dev", name: "run-1", sharesSourceAccess: true)))
-        #expect(lent.sharesOriginAccess && !plain.sharesOriginAccess)
-        _ = try await world.ticket { try await access.authorize(.input(lent), for: session, on: lent) }
+        _ = try await world.asked(.input(lent), by: session)
 
-        try await world.grant([.observe, .input], on: .machine("dev"))
-        try await access.authorize(.input(lent), for: session, on: lent)
-        _ = try await world.ticket { try await access.authorize(.input(plain), for: session, on: plain) }
-        #expect(try await access.permissions(machines: [lent]).creatorAccess.isEmpty)
+        try await world.grant(.machine(dev.id))
 
-        _ = try await world.person.revoke(RevokeRequest(client: "claude-code", target: .machine("dev")))
-        _ = try await world.ticket { try await access.authorize(.input(lent), for: session, on: lent) }
+        try await world.call(.input(lent), by: session)
+        _ = try await world.asked(.input(plain), by: session)
+        try await world.grant(.machine(dev.id), viewOnly: true)
+        await #expect(throws: ServiceError.self) { try await world.call(.input(lent), by: session) }
     }
 
-    @Test func revokingEndsAccessAtOnce() async throws {
+    // MARK: - Folders and one-time answers
+
+    @Test func aFoldersYesIsForEveryMachineAndOneWay() async throws {
         let session = try await world.session()
         let dev = try await world.facts(world.machine())
-        try await world.grant([.observe, .input], on: .machine("dev"), for: .always)
-        try await access.authorize(.input(dev), for: session, on: dev)
+        let other = try await world.facts(world.machine("other"))
+        try await world.grant(.machine(dev.id))
+        try await world.grant(.machine(other.id))
+        let question = try await world.asked(.copy("/Users/me/Downloads", .into, on: dev), by: session)
+        #expect(question.durations == [.always, .once])
+        #expect(
+            question.title(in: .english) == "Let “claude-code” by Anthropic PBC copy files into “Downloads”?")
 
-        #expect(try await world.person.revoke(RevokeRequest(client: "claude-code", scopes: [.input])) == 1)
+        try await access.answer(question.id, with: .allow(.always))
 
-        try await access.authorize(.observe(dev), for: session, on: dev)
-        _ = try await world.ticket { try await access.authorize(.input(dev), for: session, on: dev) }
+        try await world.call(.copy("/Users/me/Downloads", .into, on: dev), by: session)
+        try await world.call(.copy("/Users/me/Downloads/later", .into, on: other), by: session)
+        _ = try await world.asked(.copy("/Users/me/Downloads", .from, on: dev), by: session)
+        _ = try await world.asked(.copy("/Users/me/Documents", .into, on: dev), by: session)
     }
 
-    // Folders go with copies: copies allowed again reach only their own folders, and what else the grant gave stays.
-    @Test func revokingCopiesTakesTheirFolders() async throws {
+    @Test func copiesOfOneCallNeedOneAnswerForEachFolder() async throws {
         let session = try await world.session()
         let dev = try await world.facts(world.machine())
-        try await world.grant(
-            [.observe, .hostTransfer], on: .machine("dev"), for: .always,
-            folders: [FolderAllowance(path: "/Users/me/Downloads", readOnly: false)])
+        try await world.grant(.machine(dev.id))
+        let into = AgentOperation.copy("/Users/me/Downloads", .into, on: dev)
+        let from = AgentOperation.copy("/Users/me/Documents", .from, on: dev)
+        let call = [into, into, from, into, from]
 
-        _ = try await world.person.revoke(
-            RevokeRequest(client: "claude-code", target: .machine("dev"), scopes: [.hostTransfer]))
-        #expect(try await access.permissions().grants.map(\.folders) == [[]])
-        try await world.grant(
-            [.hostTransfer], on: .machine("dev"),
-            folders: [FolderAllowance(path: "/Users/me/Documents", readOnly: false)])
+        let first = try await world.question(
+            world.ticket { _ = try await access.authorize(call, for: session) })
+        try await access.answer(first.id, with: .allow(.once))
+        let second = try await world.question(
+            world.ticket { _ = try await access.authorize(call, for: session) })
+        #expect(second.subject == .folder(path: "/Users/me/Documents", access: .from))
+        try await access.answer(second.id, with: .allow(.once))
 
-        try await access.authorize(.observe(dev), for: session, on: dev)
-        try await access.authorize(
-            .copy(.toMac, on: dev, host: "/Users/me/Documents/a.txt", guest: "/tmp/a"), for: session, on: dev)
-        _ = try await world.ticket {
-            try await access.authorize(
-                .copy(.toMac, on: dev, host: "/Users/me/Downloads/b.txt", guest: "/tmp/b"), for: session, on: dev)
+        let once = try await access.authorize(call, for: session)
+        #expect(once.count == 2)
+        #expect(await access.use(once))
+        #expect(await !access.use(once), "an answer for one call is used once")
+        _ = try await world.asked(into, by: session)
+    }
+
+    // One press must not open the home folder, whatever is copied (ADR-0282 point 1).
+    @Test(arguments: [
+        "/Users/me/notes.txt", "/Users/me/new/deep.txt", "/Users/me/.zshrc", "/Users/me/Library/notes.txt",
+        "/nowhere/x", "/Volumes/None/x",
+    ]) func anItemOfAWideFolderIsAskedAboutAloneForThisTime(_ path: String) async throws {
+        let session = try await world.session()
+        world.files.addFolder("/")
+        world.files.addFolder("/Volumes")
+        world.files.addFolder("/Users/me/Library")
+        for access in FolderAccess.allCases {
+            let question = try await world.asked(.copy(access, world.access.place(of: path, access)), by: session)
+            #expect(question.subject == .file(path: path, access: access))
+            #expect(question.durations == [.once] && question.detail(in: .english) == path)
+            await #expect(throws: ServiceError.self) {
+                try await world.access.answer(question.id, with: .allow(.always))
+            }
         }
     }
 
-    @Test func aCopyAsksEachTime() async throws {
+    @Test(arguments: [
+        "/", "/Users", "/Users/me", "/Users/me/Library", "/Volumes", "/Users/me/.ssh", "/Users/me/.config/app",
+        "/Users/me/site/.git", "/Users/me/Library/LaunchAgents", "/Users/me/Library/Application Support/x",
+        "/Users/me/Library/CloudStorage/x/.ssh",
+    ]) func aWideOrHiddenFolderIsAllowedForThisTimeOnly(_ path: String) async throws {
         let session = try await world.session()
-        let dev = try await world.facts(world.machine())
-        try await world.grant([.hostTransfer], on: .machine("dev"))
-        let pull = AgentOperation.copy(.toMac, on: dev, host: "/Users/me/Downloads/new.txt", guest: "/tmp/a")
-
-        let ticket = try await world.ticket { try await access.authorize(pull, for: session, on: dev) }
-
-        guard case .copy(let copy) = try await world.question(ticket).subject else {
-            Issue.record("The copy is asked.")
-            return
-        }
-        #expect(copy.folder == "/Users/me/Downloads" && copy.hostPath == "/Users/me/Downloads/new.txt")
+        world.files.addFolder(path)
+        let question = try await world.asked(.copy(.from, world.access.place(of: path, .from)), by: session)
+        #expect(question.subject == .folder(path: path, access: .from, onlyOnce: true))
+        #expect(question.durations == [.once])
     }
 
-    @Test func thisCopyOnlyIsUsedOnce() async throws {
+    @Test(arguments: ["Mobile Documents", "Mobile Documents/com~apple~CloudDocs/Work", "CloudStorage/x"])
+    func aFolderOfACloudInLibraryIsAllowedForGood(_ folder: String) async throws {
         let session = try await world.session()
-        let dev = try await world.facts(world.machine())
-        try await world.grant([.hostTransfer], on: .machine("dev"))
-        let pull = AgentOperation.copy(.toMac, on: dev, host: "/Users/me/Downloads/new.txt", guest: "/tmp/a")
-        let ticket = try await world.ticket { try await access.authorize(pull, for: session, on: dev) }
-
-        try await access.answer(ticket.id, with: .allow(duration: nil))
-
-        try await access.authorize(pull, for: session, on: dev)
-        let next = try await world.ticket { try await access.authorize(pull, for: session, on: dev) }
-        #expect(next.id != ticket.id)
+        let path = "/Users/me/Library/" + folder
+        world.files.addFolder(path)
+        let question = try await world.asked(.copy(.from, world.access.place(of: path, .from)), by: session)
+        #expect(question.subject == .folder(path: path, access: .from))
+        #expect(question.durations == [.always, .once])
     }
 
-    @Test func anAllowedFolderCoversCopiesInsideOnly() async throws {
-        let session = try await world.session()
-        let dev = try await world.facts(world.machine())
-        let pull = AgentOperation.copy(.toMac, on: dev, host: "/Users/me/Downloads/new.txt", guest: "/tmp/a")
-        let ticket = try await world.ticket { try await access.authorize(pull, for: session, on: dev) }
-
-        try await access.answer(ticket.id, with: .allow(duration: .day, folder: "/Users/me/Downloads"))
-
-        try await access.authorize(
-            .copy(.toMac, on: dev, host: "/Users/me/Downloads/later/other.txt", guest: "/tmp/b"), for: session,
-            on: dev)
-        _ = try await world.ticket {
-            try await access.authorize(
-                .copy(.toMac, on: dev, host: "/Users/me/Documents/x.txt", guest: "/tmp/c"), for: session, on: dev)
-        }
-        // A folder allowed from the guest's side only lets copies leave the Mac.
-        try await world.grant(
-            [.hostTransfer], on: .machine("dev"),
-            folders: [FolderAllowance(path: "/Users/me/Documents", readOnly: true)])
-        _ = try await world.ticket {
-            try await access.authorize(
-                .copy(.toMac, on: dev, host: "/Users/me/Documents/y.txt", guest: "/tmp/d"), for: session, on: dev)
-        }
+    @Test func aFileInLaunchAgentsAsksForItsFolderOnce() throws {
+        let folder = "/Users/me/Library/LaunchAgents"
+        world.files.addFolder(folder)
+        #expect(
+            try world.access.place(of: folder + "/x.plist", .into)
+                == .folder(path: folder, access: .into, onlyOnce: true))
     }
 
-    @Test func sharesJoinTheGrantQuestion() async throws {
-        let session = try await world.session()
-        var dev = try await world.facts(world.machine())
-        dev.shares = [SharedFolder(name: "Projects", folder: URL(filePath: "/Users/me/Projects"))]
-        try await world.grant([.input], on: .machine("dev"))
-
-        let ticket = try await world.ticket { try await access.authorize(.input(dev), for: session, on: dev) }
-
-        guard case .grant(let grant) = try await world.question(ticket).subject else {
-            Issue.record("The shares are asked about.")
-            return
-        }
-        #expect(grant.needed == [.hostTransfer] && grant.shares == dev.shares)
-        try await access.answer(ticket.id, with: .allow(duration: .day, scopes: [.hostTransfer]))
-        try await access.authorize(.input(dev), for: session, on: dev)
+    // The same folders by the data volume's own paths, which realpath leaves as they are.
+    @Test func aWideFolderIsWideByItsOtherPath() async throws {
+        world.files.firmlink("/Users", to: "/System/Volumes/Data/Users")
+        let data = "/System/Volumes/Data/Users/me"
+        world.files.addFolder(data)
+        world.files.addFolder(data + "/.ssh")
+        #expect(
+            try world.access.place(of: data + "/a.txt", .into) == .file(path: data + "/a.txt", access: .into))
+        #expect(
+            try world.access.place(of: data + "/.ssh/id", .from)
+                == .folder(path: data + "/.ssh", access: .from, onlyOnce: true))
     }
 
-    @Test func aSessionSeesOnlyItsQuestions() async throws {
+    @Test func aYesForOneItemIsForNoOther() async throws {
         let session = try await world.session()
-        let other = try await world.session(501, client: AgentWorld.codex, clientProcess: 301)
-        let dev = try await world.facts(world.machine())
-        let ticket = try await world.ticket { try await access.authorize(.observe(dev), for: session, on: dev) }
+        let place = { (path: String) in try world.access.place(of: path, .into) }
+        let one = AgentOperation.copy(.into, try place("/Users/me/a"))
+        let inside = AgentOperation.copy(.into, try place("/Users/me/a/b"))
+        let other = AgentOperation.copy(.into, try place("/Users/me/b"))
+        let from = AgentOperation.copy(.from, try world.access.place(of: "/Users/me/a", .from))
+        try await world.access.answer(world.asked(one, by: session).id, with: .allow(.once))
 
-        await #expect(throws: ServiceError.invalidInput("Question \(ticket.id) is another session's.")) {
-            try await access.waitForApproval(ticket.id, for: other, waiting: .zero)
+        for another in [inside, other, from] {
+            let asked = try await world.asked(one, another, by: session)
+            #expect(asked.subject == another.needs[0], "in the same call")
         }
+        try await world.call(one, by: session)
+
+        _ = try await world.asked(one, by: session)
     }
 
-    @Test func questionsExpire() async throws {
+    @Test func aGrantOnPurposeForAWideFolderCoversWhatIsInIt() async throws {
+        let session = try await world.session()
+        world.files.addFolder("/Users/me/.ssh")
+        try await world.grant(.folder(path: "/Users/me", access: .from), for: .always)
+
+        for path in ["/Users/me", "/Users/me/notes.txt", "/Users/me/.ssh/config", "/Users/me/Downloads/a"] {
+            try await world.call(.copy(.from, world.access.place(of: path, .from)), by: session)
+        }
+        _ = try await world.asked(.copy(.into, world.access.place(of: "/Users/me/x", .into)), by: session)
+    }
+
+    @Test func anAnswerForOneCallDoesNotWaitForever() async throws {
         let session = try await world.session()
         let dev = try await world.facts(world.machine())
-        let ticket = try await world.ticket { try await access.authorize(.observe(dev), for: session, on: dev) }
+        try await access.answer(
+            world.asked(.delete(dev, by: session.client.key), by: session).id, with: .allow(.once))
 
         world.clock.advance(minutes: 10)
 
-        #expect(try await access.waitForApproval(ticket.id, for: session, waiting: .zero) == .expired)
-        await #expect(throws: ServiceError.approvalExpired("use dev (observe)")) {
-            try await access.authorize(.observe(dev), for: session, on: dev)
-        }
-        let again = try await world.ticket { try await access.authorize(.observe(dev), for: session, on: dev) }
-        #expect(again.id != ticket.id)
+        _ = try await world.asked(.delete(dev, by: session.client.key), by: session)
     }
 
-    @Test func deletingAMachineDropsItsGrants() async throws {
-        let machine = try await world.machine()
-        try await world.grant([.observe], on: .machine("dev"), for: .always)
+    @Test func forwardsDestinationsDevicesAndDeletesAskEachTime() async throws {
+        let session = try await world.session()
+        let dev = try await world.facts(world.machine())
+        try await world.grant(.machine(dev.id), for: .always)
+        let web = PortForward(hostPort: 8080, guestPort: 80)
+        let rule = try EgressRule("example.com")
+        let mouse = USBDeviceKey(vendorID: 0x046D, productID: 0xC52B, serial: "1", name: "Receiver")
+
+        for (operation, title) in [
+            (AgentOperation.forward(dev, adding: [web]), "forward port 8080 of this Mac to “dev”?"),
+            (.egress(dev, requesting: EgressRequest(rule: rule, reason: "packages")), "connect “dev” to example.com?"),
+            (.usb(dev, attaching: mouse), "attach “Receiver” to “dev”?"),
+            (.delete(dev, by: session.client.key), "Delete “dev”?"),
+        ] {
+            let question = try await world.asked(operation, by: session)
+            #expect(question.title(in: .english).hasSuffix(title) && question.durations == [.once])
+            try await access.answer(question.id, with: .allow(.once))
+            try await world.call(operation, by: session)
+            _ = try await world.asked(operation, by: session)
+        }
+    }
+
+    // MARK: - Shared questions
+
+    @Test func twoSessionsShareAQuestionAndItsAnswer() async throws {
+        let first = try await world.session()
+        let second = try await secondSession()
+        let dev = try await world.facts(world.machine())
+        let delete = AgentOperation.delete(dev, by: first.client.key)
+        let asked = try await world.asked(delete, by: first)
+        #expect(try await world.asked(delete, by: second).id == asked.id)
+        #expect(try await access.permissions().questions.count == 1)
+
+        try await access.answer(asked.id, with: .allow(.once))
+
+        for session in [first, second] {
+            #expect(try await world.isOver(asked, for: session))
+            try await world.call(delete, by: session)
+        }
+    }
+
+    @Test func anotherClientsQuestionIsItsOwn() async throws {
+        let session = try await world.session()
+        let codex = try await world.session(501, client: AgentWorld.codex, clientProcess: 301)
+        let dev = try await world.facts(world.machine())
+        let asked = try await world.asked(.observe(dev), by: session)
+
+        await #expect(throws: ServiceError.self) { _ = try await world.isOver(asked, for: codex) }
+        #expect(try await world.asked(.observe(dev), by: codex).id != asked.id)
+        try await access.answer(asked.id, with: .deny)
+        #expect(try await access.permissions().questions.count == 1)
+    }
+
+    @Test func aQuestionThatChangedIsAskedAnew() async throws {
+        let session = try await world.session()
+        var dev = try await world.facts(world.machine())
+        let asked = try await world.asked(.observe(dev), by: session)
+
+        dev.name = "work"
+        let renamed = try await world.asked(.observe(dev), by: session)
+
+        #expect(renamed.id != asked.id)
+        await #expect(throws: ServiceError.self) { try await access.answer(asked.id, with: .allow(.always)) }
+        #expect(try await access.permissions().questions.map(\.id) == [renamed.id])
+    }
+
+    // MARK: - Don't Allow, expiry and cancellation
+
+    @Test func dontAllowHoldsForTenMinutesForThatAlone() async throws {
+        let session = try await world.session()
+        let dev = try await world.facts(world.machine())
+        try await world.grant(.machine(dev.id))
+        let copy = AgentOperation.copy("/Users/me/Downloads", .into, on: dev)
+        let asked = try await world.asked(copy, by: session)
+
+        try await access.answer(asked.id, with: .deny)
+
+        let until = world.clock.now.addingTimeInterval(10 * 60)
+        await #expect(throws: ServiceError.approvalRefused(asked.title(in: .english), until: until)) {
+            try await world.call(copy, by: session)
+        }
+        try await world.call(.input(dev), by: session)
+        _ = try await world.asked(.copy("/Users/me/Documents", .into, on: dev), by: session)
+        world.clock.advance(minutes: 10)
+        #expect(try await world.asked(copy, by: session).id != asked.id)
+    }
+
+    @Test func aCallThatWouldBeRefusedAsksNothingElse() async throws {
+        let session = try await world.session()
+        let dev = try await world.facts(world.machine())
+        let copy = AgentOperation.copy("/Users/me/Downloads", .into)
+        try await access.answer(world.asked(copy, by: session).id, with: .deny)
+
+        await #expect(throws: ServiceError.self) { try await world.call(.input(dev), copy, by: session) }
+
+        #expect(try await access.permissions().questions.isEmpty)
+    }
+
+    @Test func anExpiredQuestionIsAskedAgainByTheNextCall() async throws {
+        let session = try await world.session()
+        let dev = try await world.facts(world.machine())
+        let asked = try await world.asked(.observe(dev), by: session)
+        #expect(try await !world.isOver(asked, for: session))
+
+        world.clock.advance(minutes: 10)
+
+        #expect(try await world.isOver(asked, for: session))
+        #expect(try await world.asked(.observe(dev), by: session).id != asked.id)
+    }
+
+    @Test func aQuestionNothingWaitsForClosesAfterThirtySeconds() async throws {
+        let session = try await world.session()
+        let dev = try await world.facts(world.machine())
+        let asked = try await world.asked(.observe(dev), by: session)
+        world.clock.advance(minutes: 0.4)
+        _ = try await access.waitForApproval(asked.id, for: session, waiting: .zero, keepingOpen: false)
+        world.clock.advance(minutes: 0.4)
+        #expect(try await access.permissions().questions.map(\.id) == [asked.id])
+
+        world.clock.advance(minutes: 0.1)
+
+        #expect(try await access.permissions().questions.isEmpty)
+        await #expect(throws: ServiceError.self) { try await access.answer(asked.id, with: .allow(.always)) }
+    }
+
+    @Test func theLastWaitKeepsTheQuestionOpen() async throws {
+        let session = try await world.session()
+        let dev = try await world.facts(world.machine())
+        let asked = try await world.asked(.observe(dev), by: session)
+        #expect(try await !world.isOver(asked, for: session))
+
+        world.clock.advance(minutes: 9)
+
+        #expect(try await world.asked(.observe(dev), by: session).id == asked.id)
+    }
+
+    @Test func aQuestionOutlivesItsLastSessionByThirtySeconds() async throws {
+        let session = try await world.session()
+        let dev = try await world.facts(world.machine())
+        let asked = try await world.asked(.observe(dev), by: session)
+        #expect(try await !world.isOver(asked, for: session))
+
+        await access.endSession(session.id)
+
+        #expect(try await access.permissions().questions.map(\.id) == [asked.id])
+        world.clock.advance(minutes: 0.5)
+        #expect(try await access.permissions().questions.isEmpty)
+    }
+
+    @Test func oneAnswerWins() async throws {
+        let session = try await world.session()
+        let dev = try await world.facts(world.machine())
+        let asked = try await world.asked(.observe(dev), by: session)
+
+        let answered = await withTaskGroup(of: Bool.self) { group in
+            for answer in [ApprovalAnswer.deny, .allow(.always), .deny, .allow(.session)] {
+                group.addTask { (try? await access.answer(asked.id, with: answer)) != nil }
+            }
+            return await group.reduce(into: 0) { $0 += $1 ? 1 : 0 }
+        }
+
+        #expect(answered == 1)
+    }
+
+    // MARK: - End Session and Undo
+
+    @Test func endingASessionTakesThatClientsYesForThatMachine() async throws {
+        let session = try await world.session()
+        let codex = try await world.session(501, client: AgentWorld.codex, clientProcess: 301)
+        let made = try await world.made(by: session)
+        let dev = try await world.facts(world.machine())
+        try await world.grant(.newMachines)
+        for machine in [made.id, dev.id] {
+            try await world.grant(.machine(machine), for: .always)
+            try await world.grant(.machine(machine), to: AgentWorld.codex.executable, for: .always)
+        }
+
+        try await access.sessionEnded(on: made.id, client: session.client.key)
+
+        let question = try await world.asked(.input(made), by: session)
+        #expect(question.subject == .machine(made.id, name: "made", shares: []))
+        try await world.call(.input(made), by: codex)
+        try await world.call(.input(dev), by: session)
+        try await access.answer(question.id, with: .allow(.always))
+        try await world.call(.input(made), by: session)
+    }
+
+    // MARK: - View Only
+
+    @Test func viewOnlyLooksAndNeverAsks() async throws {
+        let session = try await world.session()
+        let made = try await world.made(by: session)
+        try await world.grant(.newMachines)
+
+        try await world.grant(.machine(made.id), viewOnly: true, for: .always)
+
+        try await world.call(.observe(made), .readFiles(made), by: session)
+        for operation in [AgentOperation.input(made), .control(made), .delete(made, by: session.client.key)] {
+            do {
+                try await world.call(operation, by: session)
+                Issue.record("\(operation.kind) changes a machine set to View Only.")
+            } catch ServiceError.notPermitted(let denial) {
+                #expect(denial.reason == .viewOnly)
+            }
+        }
+        #expect(try await access.permissions().questions.isEmpty)
+        #expect(await access.agents(reaching: made).map(\.viewOnly) == [true])
+
+        try await world.grant(.machine(made.id), for: .always)
+        try await world.call(.input(made), by: session)
+    }
+
+    // MARK: - The person's grants
+
+    @Test func aGrantAnswersTheQuestionsItCovers() async throws {
+        let session = try await world.session()
+        let dev = try await world.facts(world.machine())
+        let made = try await world.made(by: session)
+        let machine = try await world.asked(.input(dev), by: session)
+        let mine = try await world.asked(.input(made), by: session)
+        let folder = try await world.asked(.copy("/Users/me/Downloads/new", .into), by: session)
+        let delete = try await world.asked(.delete(dev, by: session.client.key), by: session)
+
+        try await world.grant(.machine(dev.id))
+        #expect(try await world.isOver(machine, for: session))
+        #expect(try await !world.isOver(mine, for: session))
+        try await world.grant(.newMachines)
+        #expect(try await world.isOver(mine, for: session))
+        try await world.grant(Self.downloads)
+        #expect(try await world.isOver(folder, for: session))
+        #expect(try await access.permissions().questions.map(\.id) == [delete.id])
+    }
+
+    @Test func everythingAQuestionAsksCanBeAllowedAhead() async throws {
+        let session = try await world.session()
+        let dev = try await world.facts(world.machine())
+        let web = PortForward(hostPort: 8080, guestPort: 80)
+        let rule = try EgressRule("example.com")
+        let receiver = USBDeviceKey(vendorID: 0x046D, productID: 0xC52B, serial: "1", name: "Receiver")
+        for target: PermissionTarget in [
+            .newMachines, .machine(dev.id), Self.downloads, .forward(dev.id, web), .destination(dev.id, rule),
+            .usb(dev.id, USBDeviceSelector(vendorID: 0x046D, productID: 0xC52B)), .deletion(dev.id),
+        ] {
+            try await world.grant(target)
+        }
+
+        for _ in 1...2 {
+            try await world.call(
+                .makeMachine(.clone, from: dev), .copy("/Users/me/Downloads", .into, on: dev),
+                .forward(dev, adding: [web]), .egress(dev, requesting: EgressRequest(rule: rule, reason: "packages")),
+                .usb(dev, attaching: receiver), .delete(dev, by: session.client.key), by: session)
+        }
+    }
+
+    @Test func aGrantTakesThePlaceOfTheClientsOnItsTarget() async throws {
+        let session = try await world.session()
+        let dev = try await world.facts(world.machine())
+        let asked = try await world.asked(.input(dev), by: session)
+        try await access.answer(asked.id, with: .allow(.session))
+        try await world.grant(.machine(dev.id), to: AgentWorld.codex.executable, for: .always)
+
+        try await world.grant(.machine(dev.id), viewOnly: true)
+        try await world.grant(.machine(dev.id), for: .always)
+
+        let claude = try await access.permissions().grants.filter { $0.clientKey == session.client.key }
+        #expect(claude.map(\.duration) == [.always] && claude.map(\.viewOnly) == [false])
+        #expect(try await access.permissions().grants.count == 2)
+    }
+
+    @Test func aGrantEndsARefusal() async throws {
+        let session = try await world.session()
+        let dev = try await world.facts(world.machine())
+        try await access.answer(world.asked(.input(dev), by: session).id, with: .deny)
+
+        try await world.grant(.machine(dev.id))
+
+        try await world.call(.input(dev), by: session)
+    }
+
+    @Test func aFolderThatIsNotThereIsNotAllowed() async throws {
+        _ = try await world.session()
+        await #expect(throws: ServiceError.self) {
+            try await world.grant(.folder(path: "/Users/me/Downloads/none", access: .into))
+        }
+    }
+
+    // An ad hoc program gets a new key with each build and keeps its name.
+    @Test func aNameTwoBuildsShare() async throws {
+        let node = "/opt/homebrew/bin/node"
+        world.identities.sign(file: node, as: FakeCodeIdentity.adHoc(node, hash: String(repeating: "1", count: 40)))
+        try await world.grant(.newMachines, to: node)
+        let current = FakeCodeIdentity.adHoc(node, hash: String(repeating: "2", count: 40))
+        world.identities.sign(file: node, as: current)
+
+        #expect(try await world.grant(.newMachines, to: node).clientKey == AgentClient(signature: current).key)
+        await #expect(throws: ServiceError.self) { try await world.grant(.newMachines, to: "node") }
+        #expect(try await world.person.revoke(RevokeRequest(client: "node")) == 2)
+    }
+
+    @Test func deletingAMachineDropsWhatWasAllowedOnIt() async throws {
+        let session = try await world.session()
+        let dev = try await world.facts(world.machine())
+        try await world.grant(.machine(dev.id), for: .always)
+        try await world.grant(.deletion(dev.id), for: .always)
+        let asked = try await world.asked(
+            .forward(dev, adding: [PortForward(hostPort: 8080, guestPort: 80)]), by: session)
 
         try await world.supervisor.deleteMachine(named: "dev")
 
         #expect(world.permissions.book?.grants.isEmpty == true)
-        _ = machine
+        #expect(try await world.isOver(asked, for: session))
     }
 
-    @Test func endingASessionNeedsConfirmation() async throws {
+    // The book's write fails: the stored grants and the session's stay as they were.
+    @Test func aFailedWriteChangesNothing() async throws {
         let session = try await world.session()
         let dev = try await world.facts(world.machine())
-        try await world.grant([.observe, .input], on: .machine("dev"), for: .always)
+        try await access.answer(world.asked(.input(dev), by: session).id, with: .allow(.session))
+        let before = try await access.permissions().grants
+        world.permissions.fail("The volume is full.")
 
-        try await access.sessionEnded(on: dev.id, holder: session.id, creator: nil)
+        await #expect(throws: ServiceError.self) { try await world.grant(.machine(dev.id), viewOnly: true) }
 
-        let ticket = try await world.ticket { try await access.authorize(.observe(dev), for: session, on: dev) }
-        #expect(try await world.question(ticket).subject == .useAgain(machine: dev.id, name: "dev"))
-        try await access.answer(ticket.id, with: .allow(duration: nil))
-        try await access.authorize(.input(dev), for: session, on: dev)
+        world.permissions.fail(nil)
+        #expect(try await access.permissions().grants == before)
+        try await world.call(.input(dev), by: session)
     }
 
-    // `osmates agents allow` answers the question it covers, after End Session too, and leaves a wider one open.
-    @Test func aGrantFromTheCommandLineAnswersWhatItCovers() async throws {
-        let session = try await world.session()
+    // MARK: - Limits of the session
+
+    @Test func theProfileBoundsWhatThePersonAllowed() async throws {
+        let session = try await world.session(profile: .readOnly)
         let dev = try await world.facts(world.machine())
+        try await world.grant(.machine(dev.id))
 
-        let asked = try await world.ticket { try await access.authorize(.input(dev), for: session, on: dev) }
-        try await world.grant([.input], on: .machine("dev"))
-        #expect(try await access.waitForApproval(asked.id, for: session, waiting: .zero) == .allowed)
-        #expect(try await access.permissions().questions.isEmpty)
-
-        try await access.sessionEnded(on: dev.id, holder: session.id, creator: nil)
-        let again = try await world.ticket { try await access.authorize(.input(dev), for: session, on: dev) }
-        try await world.grant([.observe], on: .machine("dev"))
-        #expect(try await access.waitForApproval(again.id, for: session, waiting: .zero) == .allowed)
-        try await access.authorize(.input(dev), for: session, on: dev)
-
-        let wider = try await world.ticket { try await access.authorize(.snapshot(dev), for: session, on: dev) }
-        try await world.grant([.observe], on: .machine("dev"))
-        #expect(try await access.waitForApproval(wider.id, for: session, waiting: .zero) == .pending(wider))
-    }
-
-    // An MCP client waits for the answer before it calls again, so a copy the folder now covers has to be answered.
-    @Test func aFolderAllowedFromTheCommandLineAnswersTheCopiesInIt() async throws {
-        let session = try await world.session()
-        let dev = try await world.facts(world.machine())
-        let pull = { (host: String) in AgentOperation.copy(.toMac, on: dev, host: host, guest: "/tmp/a") }
-        let inside = try await world.ticket {
-            try await access.authorize(pull("/Users/me/Downloads/new.txt"), for: session, on: dev)
+        try await world.call(.observe(dev), by: session)
+        await #expect(
+            throws: ServiceError.notPermitted(
+                PermissionDenial(operation: "typing into dev", reason: .profile(.readOnly)))
+        ) {
+            try await world.call(.input(dev), by: session)
         }
-        let outside = try await world.ticket {
-            try await access.authorize(pull("/Users/me/Documents/x.txt"), for: session, on: dev)
-        }
-
-        try await world.grant(
-            [.hostTransfer], on: .machine("dev"),
-            folders: [FolderAllowance(path: "/Users/me/Downloads", readOnly: false)])
-
-        #expect(try await access.waitForApproval(inside.id, for: session, waiting: .zero) == .allowed)
-        #expect(try await access.waitForApproval(outside.id, for: session, waiting: .zero) == .pending(outside))
-        try await access.authorize(pull("/Users/me/Downloads/new.txt"), for: session, on: dev)
-    }
-
-    @Test func aReadOnlyFolderAnswersOnlyTheCopiesOutOfIt() async throws {
-        let session = try await world.session()
-        let dev = try await world.facts(world.machine())
-        world.files[file: "/Users/me/Documents/notes.txt"] = Data("notes".utf8)
-        let pull = AgentOperation.copy(.toMac, on: dev, host: "/Users/me/Documents/y.txt", guest: "/tmp/y.txt")
-        let push = AgentOperation.copy(
-            .toGuest, on: dev, host: "/Users/me/Documents/notes.txt", guest: "/tmp/notes.txt")
-        let into = try await world.ticket { try await access.authorize(pull, for: session, on: dev) }
-        let outOf = try await world.ticket { try await access.authorize(push, for: session, on: dev) }
-
-        try await world.grant(
-            [.hostTransfer], on: .machine("dev"),
-            folders: [FolderAllowance(path: "/Users/me/Documents", readOnly: true)])
-
-        #expect(try await access.waitForApproval(into.id, for: session, waiting: .zero) == .pending(into))
-        #expect(try await access.waitForApproval(outOf.id, for: session, waiting: .zero) == .allowed)
-    }
-
-    // What answers a question is what the client holds after the grant, not the grant alone.
-    @Test func twoGrantsThatEachCoverPartOfAQuestionAnswerIt() async throws {
-        let session = try await world.session()
-        let dev = try await world.facts(world.machine())
-        _ = try await world.ticket { try await access.authorize(.observe(dev), for: session, on: dev) }
-        let asked = try await world.ticket { try await access.authorize(.input(dev), for: session, on: dev) }
-
-        try await world.grant([.observe], on: .machine("dev"))
-        #expect(try await access.waitForApproval(asked.id, for: session, waiting: .zero) == .pending(asked))
-        try await world.grant([.input], on: .machine("dev"))
-
-        #expect(try await access.waitForApproval(asked.id, for: session, waiting: .zero) == .allowed)
-    }
-
-    @Test func aSharesQuestionIsAnsweredOnlyWithItsFolder() async throws {
-        let session = try await world.session()
-        var dev = try await world.facts(world.machine())
-        dev.shares = [SharedFolder(name: "Projects", folder: URL(filePath: "/Users/me/Projects"))]
-        try await world.grant([.input], on: .machine("dev"))
-        let ticket = try await world.ticket { try await access.authorize(.input(dev), for: session, on: dev) }
-
-        try await world.grant([.hostTransfer], on: .machine("dev"))
-        #expect(try await access.waitForApproval(ticket.id, for: session, waiting: .zero) == .pending(ticket))
-        try await world.grant(
-            [.hostTransfer], on: .machine("dev"),
-            folders: [FolderAllowance(path: "/Users/me/Projects", readOnly: false)])
-
-        #expect(try await access.waitForApproval(ticket.id, for: session, waiting: .zero) == .allowed)
-        try await access.authorize(.input(dev), for: session, on: dev)
-    }
-
-    @Test func aGrantAnswersTheQuestionsOnTheMachinesTheClientMadeFromIt() async throws {
-        let session = try await world.session()
-        _ = try await world.machine()
-        let made = try await world.facts(
-            world.supervisor.createMachine(
-                MachineRequest(
-                    name: "made", image: "debian-13", cpuCount: 2, memorySize: 2 << 30, diskSize: 8 << 30,
-                    creator: session.client.key)))
-        let clone = try await world.facts(
-            world.supervisor.clone(CloneRequest(source: "dev", name: "copy", creator: session.client.key)))
-        let onMade = try await world.ticket { try await access.authorize(.input(made), for: session, on: made) }
-        let onClone = try await world.ticket { try await access.authorize(.input(clone), for: session, on: clone) }
-
-        try await world.grant([.lifecycle], on: .newMachines)
-        #expect(try await access.waitForApproval(onMade.id, for: session, waiting: .zero) == .allowed)
-        #expect(try await access.waitForApproval(onClone.id, for: session, waiting: .zero) == .pending(onClone))
-        try await world.grant([.input], on: .machine("dev"))
-
-        #expect(try await access.waitForApproval(onClone.id, for: session, waiting: .zero) == .allowed)
-        try await access.authorize(.input(clone), for: session, on: clone)
-    }
-
-    // After End Session only the person's answer on that machine, or a grant on it, lets the client use it again.
-    @Test func aGrantElsewhereLeavesAMachineThatWaitsForThePerson() async throws {
-        let session = try await world.session()
-        _ = try await world.machine()
-        let clone = try await world.facts(
-            world.supervisor.clone(CloneRequest(source: "dev", name: "copy", creator: session.client.key)))
-        let asked = try await world.ticket { try await access.authorize(.input(clone), for: session, on: clone) }
-        try await access.sessionEnded(on: clone.id, holder: session.id, creator: session.client.key)
-
-        try await world.grant([.input], on: .machine("dev"))
-
-        #expect(try await access.waitForApproval(asked.id, for: session, waiting: .zero) == .pending(asked))
-        let again = try await world.ticket { try await access.authorize(.input(clone), for: session, on: clone) }
-        #expect(try await world.question(again).subject == .useAgain(machine: clone.id, name: "copy"))
-    }
-
-    // A forward asks the person each time, whatever the client holds (ADR-0084).
-    @Test func aGrantLeavesAForwardQuestionOpen() async throws {
-        let session = try await world.session()
-        let dev = try await world.facts(world.machine())
-        let web = PortForward(hostPort: 8080, guestPort: 80)
-        try await world.grant([.network], on: .machine("dev"))
-        let asked = try await world.ticket {
-            try await access.authorize(.forward(dev, adding: [web]), for: session, on: dev)
-        }
-        #expect(
-            try await world.question(asked).subject
-                == .forward(ForwardQuestion(machine: dev.id, machineName: "dev", forwards: [web])))
-
-        try await world.grant([.network], on: .machine("dev"), for: .always)
-
-        #expect(try await access.waitForApproval(asked.id, for: session, waiting: .zero) == .pending(asked))
-    }
-
-    // A scope that joins a question while the grant's check of it waits leaves it open for the person.
-    @Test func aQuestionThatGrowsWhileAGrantChecksItStaysOpen() async throws {
-        let session = try await world.session()
-        let dev = try await world.facts(world.machine())
-        let asked = try await world.ticket { try await access.authorize(.observe(dev), for: session, on: dev) }
-        await world.store.holdListings()
-        let granting = Task {
-            try await access.grant(
-                GrantRequest(client: session.client.key, target: .machine("dev"), scopes: [.observe], duration: .day),
-                on: .machine(dev.id))
-        }
-        try await eventually(every: .milliseconds(5)) { await world.store.waitingListings > 0 }
-
-        let joined = try await world.ticket { try await access.authorize(.input(dev), for: session, on: dev) }
-        await world.store.releaseListings()
-        _ = try await granting.value
-
-        #expect(joined.id == asked.id)
-        #expect(try await access.waitForApproval(asked.id, for: session, waiting: .zero) == .pending(joined))
-    }
-
-    // Allow grants only what is ticked: with nothing ticked it is refused, and the question waits for an answer.
-    @Test func allowingNothingIsRefused() async throws {
-        let session = try await world.session()
-        let dev = try await world.facts(world.machine())
-        let run = AgentOperation.execute(GuestProcessRequest(["id"]), on: dev)
-        let ticket = try await world.ticket { try await access.authorize(run, for: session, on: dev) }
-
-        await #expect(throws: ServiceError.self) {
-            try await access.answer(ticket.id, with: .allow(duration: .day, scopes: []))
-        }
-
-        #expect(try await access.waitForApproval(ticket.id, for: session, waiting: .zero) == .pending(ticket))
-        #expect(world.permissions.book?.grants.isEmpty ?? true)
-    }
-
-    // A machine's shares need host_transfer for everything that reaches the guest, so leaving it out holds for every
-    // such call, not only the one asked.
-    @Test func aRefusedShareHoldsForTenMinutes() async throws {
-        let session = try await world.session()
-        var dev = try await world.facts(world.machine())
-        dev.shares = [SharedFolder(name: "Projects", folder: URL(filePath: "/Users/me/Projects"))]
-        let ticket = try await world.ticket { try await access.authorize(.input(dev), for: session, on: dev) }
-
-        try await access.answer(ticket.id, with: .allow(duration: .day, scopes: [.input]))
-
-        for operation in [AgentOperation.input(dev), .readFiles(dev)] {
-            do {
-                try await access.authorize(operation, for: session, on: dev)
-                Issue.record("\(operation.kind) goes through without the shares.")
-            } catch ServiceError.approvalRefused {
-            }
-        }
-        #expect(try await access.permissions().questions.isEmpty)
-    }
-
-    // The refusal holds every question of the client on the machine, so Don't Allow answers them all.
-    @Test func dontAllowAnswersTheClientsOtherQuestionsOnTheMachine() async throws {
-        let session = try await world.session()
-        let dev = try await world.facts(world.machine())
-        try await world.grant([.hostTransfer], on: .machine("dev"))
-        let pull = { (name: String) in
-            AgentOperation.copy(.toMac, on: dev, host: "/Users/me/Downloads/\(name)", guest: "/tmp/\(name)")
-        }
-        let first = try await world.ticket { try await access.authorize(pull("a.txt"), for: session, on: dev) }
-        let second = try await world.ticket { try await access.authorize(pull("b.txt"), for: session, on: dev) }
-        #expect(first.id != second.id)
-
-        try await access.answer(first.id, with: .deny)
-
-        #expect(try await access.waitForApproval(second.id, for: session, waiting: .zero) == .denied)
-        #expect(try await access.permissions().questions.isEmpty)
-    }
-
-    // An unidentified program is never kept, yet its session's grants show under it and can be revoked.
-    @Test func anUnidentifiedClientsGrantsShowAndCanBeRevoked() async throws {
-        let session = try await world.session(client: nil)
-        let dev = try await world.facts(world.machine())
-        let ticket = try await world.ticket { try await access.authorize(.observe(dev), for: session, on: dev) }
-        try await access.answer(ticket.id, with: .allow(duration: .session, scopes: [.observe]))
-
-        let permissions = try await world.person.permissions()
-        #expect(permissions.clients.map(\.client.key) == [session.client.key])
-        #expect(permissions.grants.map(\.clientKey) == [session.client.key])
-
-        #expect(try await world.person.revoke(RevokeRequest(client: session.client.key)) == 1)
-        _ = try await world.ticket { try await access.authorize(.observe(dev), for: session, on: dev) }
-    }
-
-    // An ad hoc program gets a new key with each build and keeps its name: its path names the build there now, a grant
-    // by the name two builds share is refused, and a revocation by it takes both.
-    @Test func aNameTwoBuildsShare() async throws {
-        let node = "/opt/homebrew/bin/node"
-        let newMachines = { (client: String) in
-            GrantRequest(client: client, target: .newMachines, scopes: [.lifecycle], duration: .day)
-        }
-        world.identities.sign(file: node, as: FakeCodeIdentity.adHoc(node, hash: String(repeating: "1", count: 40)))
-        _ = try await world.person.grant(newMachines(node))
-        let current = FakeCodeIdentity.adHoc(node, hash: String(repeating: "2", count: 40))
-        world.identities.sign(file: node, as: current)
-
-        #expect(try await world.person.grant(newMachines(node)).clientKey == AgentClient(signature: current).key)
-        await #expect(throws: ServiceError.self) { _ = try await world.person.grant(newMachines("node")) }
-        #expect(try await world.person.revoke(RevokeRequest(client: "node")) == 2)
-    }
-
-    // What a question says to grant names the program that asked by its key, so it allows that build though the file
-    // at its path was replaced or removed since (ADR-0077 point 8). A grant by the path would name another build, or
-    // fail.
-    @Test(arguments: [true, false]) func allowingAheadNamesTheBuildThatAsked(_ replaced: Bool) async throws {
-        let node = "/opt/homebrew/bin/node"
-        let session = try await world.session(
-            client: FakeCodeIdentity.adHoc(node, hash: String(repeating: "1", count: 40)))
-        let dev = try await world.facts(world.machine())
-        let ticket = try await world.ticket { try await access.authorize(.observe(dev), for: session, on: dev) }
-        if replaced {
-            world.identities.sign(file: node, as: FakeCodeIdentity.adHoc(node, hash: String(repeating: "2", count: 40)))
-            let byPath = try await world.person.grant(
-                GrantRequest(client: node, target: .machine("dev"), scopes: [.input], duration: .day))
-            #expect(byPath.clientKey != session.client.key)
-        } else {
-            await #expect(throws: ServiceError.self) {
-                _ = try await world.person.grant(
-                    GrantRequest(client: node, target: .machine("dev"), scopes: [.input], duration: .day))
-            }
-        }
-
-        let requests = GrantRequest.allowing(try #require(ticket.allowAhead))
-        for request in requests {
-            #expect(try await world.person.grant(request).clientKey == session.client.key)
-        }
-
-        #expect(try await access.waitForApproval(ticket.id, for: session, waiting: .zero) == .allowed)
-        try await access.authorize(.observe(dev), for: session, on: dev)
-    }
-
-    // The grants keep each share's mode: copies into a read-only share still ask.
-    @Test func allowingAheadKeepsEachSharesMode() async throws {
-        let session = try await world.session()
-        var dev = try await world.facts(world.machine())
-        world.files.addFolder("/Users/me/Code")
-        world.files.addFolder("/Users/me/Out")
-        dev.shares = [
-            SharedFolder(name: "Code", folder: URL(filePath: "/Users/me/Code"), readOnly: true),
-            SharedFolder(name: "Out", folder: URL(filePath: "/Users/me/Out")),
-        ]
-        let ticket = try await world.ticket { try await access.authorize(.input(dev), for: session, on: dev) }
-
-        for request in GrantRequest.allowing(try #require(ticket.allowAhead)) {
-            _ = try await world.person.grant(request)
-        }
-
-        #expect(try await access.waitForApproval(ticket.id, for: session, waiting: .zero) == .allowed)
-        try await access.authorize(.input(dev), for: session, on: dev)
-        try await access.authorize(
-            .copy(.toMac, on: dev, host: "/Users/me/Out/a.txt", guest: "/tmp/a"), for: session, on: dev)
-        let into = try await world.ticket {
-            try await access.authorize(
-                .copy(.toMac, on: dev, host: "/Users/me/Code/a.txt", guest: "/tmp/a"), for: session, on: dev)
-        }
-        guard case .copy(let copy) = try await world.question(into).subject else {
-            Issue.record("A copy into the read-only share is asked.")
-            return
-        }
-        #expect(copy.folder == "/Users/me/Code")
     }
 
     // The command-line tool's service holds the sender to the tool, and osmatesd holds the hello's process to it too
@@ -714,121 +676,25 @@ import Testing
         }
     }
 
-    // MARK: - Replacing a client's grants on a target, and what a creator may do (ADR-0107 points 4 and 5)
+    // MARK: - The app
 
-    // As the Agents window sends it: the client by its key.
-    func replace(_ scopes: Set<AgentScope>, on target: GrantRequest.Target, for duration: GrantDuration = .always)
-        async throws
-    {
-        let claude = try #require(try await access.permissions().clients.first { $0.client.name == "claude-code" })
-        _ = try await world.person.grant(
-            GrantRequest(
-                client: claude.client.key, target: target, scopes: scopes, duration: duration, replacing: true))
-    }
-
-    @Test func aReplacingGrantTakesThePlaceOfTheClientsGrantsOnItsTarget() async throws {
-        let session = try await world.session()
+    @Test func anAppThatQuitIsOpenedAgainWhileACallWaits() async throws {
+        _ = try await world.session()
         let dev = try await world.facts(world.machine())
-        _ = try await world.machine("other")
-        try await world.grant([.observe], on: .machine("dev"), for: .always)
-        try await world.grant([.input], on: .machine("dev"), for: .day)
-        let ticket = try await world.ticket { try await access.authorize(.snapshot(dev), for: session, on: dev) }
-        try await access.answer(ticket.id, with: .allow(duration: .session, scopes: [.snapshots]))
-        try await world.grant([.observe], on: .machine("other"), for: .always)
-        try await world.grant([.observe], on: .machine("dev"), to: AgentWorld.codex.executable, for: .always)
-        let saves = world.permissions.saves
+        let access = AgentAccess(
+            store: world.permissions, identities: world.identities, processes: world.processes,
+            presenter: world.presenter, files: world.files, library: world.library,
+            commandLineIdentifier: FakeCodeIdentity.commandLineIdentifier,
+            timing: AgentAccess.Timing(appWaiting: .zero, poll: .milliseconds(1)))
+        let opened = try await access.openSession(
+            AgentSessionHello(processIdentifier: 500, kind: .mcp(profile: .full, reportedName: nil))
+        ).session
+        let ticket = try await world.ticket { _ = try await access.authorize([.observe(dev)], for: opened) }
+        _ = try await access.approvals(after: nil, waiting: .zero)
+        let openings = world.presenter.openings
 
-        try await replace([.execUser], on: .machine("dev"))
+        _ = try await access.waitForApproval(ticket.id, for: opened, waiting: .milliseconds(20), keepingOpen: false)
 
-        #expect(world.permissions.saves == saves + 1, "Permissions.json is written once")
-        let grants = try await access.permissions().grants
-        let claude = try #require(world.permissions.book?.clients.first { $0.client.name == "claude-code" }).client
-        let onDev = grants.filter { $0.clientKey == claude.key && $0.target == .machine(dev.id) }
-        #expect(onDev.map(\.scopes) == [[.execUser]] && onDev.first?.duration == .always)
-        #expect(grants.contains { $0.clientKey == claude.key && $0.target != .machine(dev.id) })
-        #expect(grants.contains { $0.clientKey != claude.key && $0.target == .machine(dev.id) })
-        _ = try await world.ticket { try await access.authorize(.snapshot(dev), for: session, on: dev) }
-        _ = try await world.ticket { try await access.authorize(.input(dev), for: session, on: dev) }
-    }
-
-    @Test func aReplacingGrantClearsTheConfirmationWait() async throws {
-        let session = try await world.session()
-        let dev = try await world.facts(world.machine())
-        try await world.grant([.observe, .input], on: .machine("dev"), for: .always)
-        try await access.sessionEnded(on: dev.id, holder: session.id, creator: nil)
-
-        try await replace([.observe], on: .machine("dev"))
-
-        try await access.authorize(.observe(dev), for: session, on: dev)
-        #expect(try await access.permissions().grants.allSatisfy { !$0.needsConfirmation })
-    }
-
-    @Test func aReplacingGrantAnswersTheQuestionsItCovers() async throws {
-        let session = try await world.session()
-        let dev = try await world.facts(world.machine())
-        let asked = try await world.ticket { try await access.authorize(.input(dev), for: session, on: dev) }
-
-        try await replace([.input], on: .machine("dev"))
-
-        #expect(try await access.waitForApproval(asked.id, for: session, waiting: .zero) == .allowed)
-        #expect(try await access.permissions().questions.isEmpty)
-    }
-
-    @Test func aGrantWithoutReplacingStillAdds() async throws {
-        _ = try await world.machine()
-        try await world.grant([.observe], on: .machine("dev"), for: .always)
-        try await world.grant([.input], on: .machine("dev"), for: .day)
-        #expect(Set(world.permissions.book?.grants.map(\.scopes) ?? []) == [[.observe], [.input]])
-    }
-
-    // The book's write fails: the stored grants and the session's stay as they were.
-    @Test func aFailedWriteChangesNothing() async throws {
-        let session = try await world.session()
-        let dev = try await world.facts(world.machine())
-        try await world.grant([.observe], on: .machine("dev"), for: .always)
-        let ticket = try await world.ticket { try await access.authorize(.input(dev), for: session, on: dev) }
-        try await access.answer(ticket.id, with: .allow(duration: .session, scopes: [.input]))
-        let before = try await access.permissions().grants
-        world.permissions.fail("The volume is full.")
-
-        await #expect(throws: ServiceError.self) { try await replace([.snapshots], on: .machine("dev")) }
-
-        world.permissions.fail(nil)
-        #expect(try await access.permissions().grants == before)
-        try await access.authorize(.input(dev), for: session, on: dev)
-    }
-
-    @Test func creatorAccessOfAnOriginalFollowsLifecycleOnNewMachines() async throws {
-        let session = try await world.session()
-        let made = try await world.supervisor.createMachine(
-            MachineRequest(
-                name: "made", image: "debian-13", cpuCount: 2, memorySize: 2 << 30, diskSize: 8 << 30,
-                creator: session.client.key))
-        let facts = try await world.facts(made)
-        #expect(try await access.permissions(machines: [facts]).creatorAccess.map(\.scopes) == [[]])
-
-        try await world.grant([.lifecycle], on: .newMachines)
-
-        let access = try await world.person.permissions().creatorAccess
-        #expect(
-            access == [
-                CreatorAccess(
-                    machine: made.id, client: session.client.key,
-                    scopes: Set(AgentScope.allCases).subtracting([.hostTransfer, .network, .usb]))
-            ])
-    }
-
-    @Test func creatorAccessOfACloneIsWhatItMayDoOnTheOrigin() async throws {
-        let session = try await world.session()
-        let dev = try await world.machine()
-        try await world.grant([.observe, .input], on: .machine("dev"))
-        let clone = try await world.supervisor.clone(
-            CloneRequest(source: "dev", name: "copy", creator: session.client.key))
-
-        let made = try #require(try await world.person.permissions().creatorAccess.first { $0.machine == clone.id })
-        #expect(made.scopes == [.observe, .input] && made.origin == dev.id && made.client == session.client.key)
-
-        _ = try await world.person.revoke(RevokeRequest(client: "claude-code", target: .machine("dev")))
-        #expect(try await world.person.permissions().creatorAccess.first { $0.machine == clone.id }?.scopes == [])
+        #expect(world.presenter.openings > openings)
     }
 }

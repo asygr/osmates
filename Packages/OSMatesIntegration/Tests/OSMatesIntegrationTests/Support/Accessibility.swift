@@ -83,6 +83,10 @@ enum Accessibility {
         AXUIElementPerformAction(element, kAXPressAction as CFString) == .success
     }
 
+    static func isEnabled(_ element: AXUIElement) -> Bool {
+        attribute(element, kAXEnabledAttribute) ?? false
+    }
+
     static func title(of element: AXUIElement) -> String? {
         attribute(element, kAXTitleAttribute) ?? attribute(element, kAXDescriptionAttribute)
     }
