@@ -382,22 +382,19 @@ import Testing
     }
 
     // Windows would renew the address it held, which the filter of the new run refuses.
-    @Test func aRestoredWindowsAsksForItsAddressFromTheStart() async throws {
+    @Test(arguments: [true, false]) func onlyARestoredWindowsAsksForItsAddressFromTheStart(windows: Bool) async throws {
+        var spec = spec
+        spec.savedState = .snapshot(URL(filePath: "/tmp/snapshot", directoryHint: .isDirectory))
+        spec.savedNetworkPath = .direct
+        let world = RunnerWorld(spec: spec, windows: windows) { $0.linkBackAfter = .milliseconds(50) }
+        let (machine, run) = try await world.run()
+        try await eventually { networks(world.coordinator) == [.connected] }
         let ipconfig = WindowsGuestTool.ipconfig.path
-        for (system, asked) in [
-            (GuestOperatingSystem.windows, ["start \(ipconfig) /release", "start \(ipconfig) /renew"]), (.linux, []),
-        ] {
-            var spec = spec
-            spec.guestSystem = system
-            spec.savedState = .snapshot(URL(filePath: "/tmp/snapshot", directoryHint: .isDirectory))
-            spec.savedNetworkPath = .direct
-            let (_, _, run, coordinator) = try await running(spec)
-            let machine = try #require(engine.machines.last)
-            try await eventually { networks(coordinator) == [.connected] }
-            #expect(machine.guest.journal.filter { $0.contains("ipconfig") } == asked)
-            machine.finish(with: .stopped)
-            await run.value
-        }
+        #expect(
+            machine.guest.journal.filter { $0.contains("ipconfig") }
+                == (windows ? ["start \(ipconfig) /release", "start \(ipconfig) /renew"] : []))
+        machine.finish(with: .stopped)
+        await run.value
     }
 
     @Test func aRestoredGuestStillIsolatedAfterTheAddressWindowIsRecorded() async throws {
