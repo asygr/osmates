@@ -20727,12 +20727,12 @@
         }
       }
     },
-    "It can see the screen, type, run programs, change files inside, and start or stop it. It also reaches the folders of this Mac the machine shares: %@." : {
+    "It can see the screen, type, run programs, change files inside, and start or stop it. It also reaches the folders of your Mac the machine shares: %@." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chương trình này có thể xem màn hình, gõ phím, chạy chương trình, thay đổi các tệp bên trong và khởi động hoặc dừng máy ảo. Chương trình này cũng truy cập được các thư mục của máy Mac này mà máy ảo dùng chung: %@."
+            "value" : "Chương trình này có thể xem màn hình, gõ phím, chạy chương trình, thay đổi các tệp bên trong và khởi động hoặc dừng máy ảo. Chương trình này cũng truy cập được các thư mục của máy Mac mà máy ảo dùng chung: %@."
           }
         }
       }
@@ -23443,50 +23443,50 @@
         }
       }
     },
-    "Let %@ copy “%@” from this Mac?" : {
+    "Let %@ copy “%@” from your Mac?" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Let %1$@ copy “%2$@” from this Mac?"
+            "value" : "Let %1$@ copy “%2$@” from your Mac?"
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cho phép %1$@ sao chép “%2$@” từ máy Mac này?"
+            "value" : "Cho phép %1$@ sao chép “%2$@” từ máy Mac?"
           }
         }
       }
     },
-    "Let %@ forward %lld ports of this Mac to “%@”?" : {
+    "Let %@ forward %lld ports of your Mac to “%@”?" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Let %1$@ forward %2$lld ports of this Mac to “%3$@”?"
+            "value" : "Let %1$@ forward %2$lld ports of your Mac to “%3$@”?"
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cho phép %1$@ chuyển tiếp %2$lld cổng của máy Mac này đến “%3$@”?"
+            "value" : "Cho phép %1$@ chuyển tiếp %2$lld cổng của máy Mac đến “%3$@”?"
           }
         }
       }
     },
-    "Let %@ forward port %@ of this Mac to “%@”?" : {
+    "Let %@ forward port %@ of your Mac to “%@”?" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Let %1$@ forward port %2$@ of this Mac to “%3$@”?"
+            "value" : "Let %1$@ forward port %2$@ of your Mac to “%3$@”?"
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cho phép %1$@ chuyển tiếp cổng %2$@ của máy Mac này đến “%3$@”?"
+            "value" : "Cho phép %1$@ chuyển tiếp cổng %2$@ của máy Mac đến “%3$@”?"
           }
         }
       }
@@ -23517,18 +23517,18 @@
         }
       }
     },
-    "Let %@ write “%@” on this Mac?" : {
+    "Let %@ write “%@” on your Mac?" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Let %1$@ write “%2$@” on this Mac?"
+            "value" : "Let %1$@ write “%2$@” on your Mac?"
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cho phép %1$@ ghi “%2$@” vào máy Mac này?"
+            "value" : "Cho phép %1$@ ghi “%2$@” vào máy Mac?"
           }
         }
       }
@@ -30923,12 +30923,12 @@
         }
       }
     },
-    "Programs on this Mac will reach the machine there: %@." : {
+    "Programs on your Mac will reach the machine there: %@." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Các chương trình trên máy Mac này sẽ truy cập máy ảo tại đó: %@."
+            "value" : "Các chương trình trên máy Mac sẽ truy cập máy ảo tại đó: %@."
           }
         }
       }
@@ -43097,16 +43097,6 @@
         }
       }
     },
-    "This Mac can’t use the device until it is detached." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Máy Mac này không thể dùng thiết bị cho đến khi thiết bị được tháo ra."
-          }
-        }
-      }
-    },
     "This Mac connects to it at %@" : {
       "localizations" : {
         "vi" : {
@@ -49008,6 +48998,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Các agent đã sẵn sàng"
+          }
+        }
+      }
+    },
+    "Your Mac can’t use the device until it is detached." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac không thể dùng thiết bị cho đến khi thiết bị được tháo ra."
           }
         }
       }

@@ -79,9 +79,9 @@ extension ApprovalSubject {
         case .newMachines, .machine, .deleteMachine: title(for: client, in: .english)
         case .folder(_, .from, _): "Let \(agent) copy files from a folder of this Mac?"
         case .folder(_, .into, _): "Let \(agent) copy files into a folder of this Mac?"
-        case .file(_, .from): "Let \(agent) copy a file from this Mac?"
-        case .file(_, .into): "Let \(agent) write a file on this Mac?"
-        case .forward: "Let \(agent) forward ports of this Mac to \(machine)?"
+        case .file(_, .from): "Let \(agent) copy a file from your Mac?"
+        case .file(_, .into): "Let \(agent) write a file on your Mac?"
+        case .forward: "Let \(agent) forward ports of your Mac to \(machine)?"
         case .destination: "Let \(agent) connect \(machine) to a blocked address?"
         case .usb: "Let \(agent) attach a USB device to \(machine)?"
         }

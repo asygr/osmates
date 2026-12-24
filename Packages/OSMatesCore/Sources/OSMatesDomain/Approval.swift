@@ -93,14 +93,14 @@ public enum ApprovalSubject: Codable, Hashable, Sendable {
         case .folder(let path, .into, _):
             return words("Let \(agent) copy files into “\(Self.shownName(path))”?")
         case .file(let path, .from):
-            return words("Let \(agent) copy “\(Self.shownName(path))” from this Mac?")
+            return words("Let \(agent) copy “\(Self.shownName(path))” from your Mac?")
         case .file(let path, .into):
-            return words("Let \(agent) write “\(Self.shownName(path))” on this Mac?")
+            return words("Let \(agent) write “\(Self.shownName(path))” on your Mac?")
         case .forward(_, let name, let forwards):
             guard let forward = forwards.first, forwards.count == 1 else {
-                return words("Let \(agent) forward \(forwards.count) ports of this Mac to “\(name)”?")
+                return words("Let \(agent) forward \(forwards.count) ports of your Mac to “\(name)”?")
             }
-            return words("Let \(agent) forward port \(String(forward.hostPort)) of this Mac to “\(name)”?")
+            return words("Let \(agent) forward port \(String(forward.hostPort)) of your Mac to “\(name)”?")
         case .destination(_, let name, let rule, _):
             return words("Let \(agent) connect “\(name)” to \(rule.description)?")
         case .usb(_, let name, let device):
@@ -124,7 +124,7 @@ public enum ApprovalSubject: Codable, Hashable, Sendable {
             return words(
                 """
                 It can see the screen, type, run programs, change files inside, and start or stop it. It also reaches \
-                the folders of this Mac the machine shares: \(folders).
+                the folders of your Mac the machine shares: \(folders).
                 """)
         case .folder(let path, _, onlyOnce: true), .file(let path, _): return GuestText.inlineEscaped(path)
         case .folder(let path, _, _):
@@ -137,9 +137,9 @@ public enum ApprovalSubject: Codable, Hashable, Sendable {
                         forward.guest == .localhost ? "\(forward.guestPort)" : forward.guest.endpoint(forward.guestPort)
                     return "\(forward.hostPort)\(transport)\u{A0}→\u{A0}\(guest)"
                 })
-            return words("Programs on this Mac will reach the machine there: \(list).")
+            return words("Programs on your Mac will reach the machine there: \(list).")
         case .destination(_, _, _, let reason): return words("Its reason: “\(Self.shownReason(reason))”")
-        case .usb: return words("This Mac can’t use the device until it is detached.")
+        case .usb: return words("Your Mac can’t use the device until it is detached.")
         case .deleteMachine(_, _, let snapshots):
             let agent = client.displayName(in: words)
             guard snapshots > 0 else {
