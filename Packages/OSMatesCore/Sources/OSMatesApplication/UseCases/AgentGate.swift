@@ -94,6 +94,10 @@ extension AgentGate: VirtualMachineService {
         return try await supervisor.stop(id, force: force, workspace: .take, discardingMemory: discardingMemory)
     }
 
+    public func requestShutDown(_ id: VirtualMachineID) async throws -> String? {
+        throw Self.personOnly("Asking a machine to shut down without a time limit; an agent stops it")
+    }
+
     // A suspend is a stop that keeps the machine's memory (ADR-0064).
     public func suspendMachine(named name: String) async throws -> VirtualMachineStatus {
         let facts = try await lookUp(name)

@@ -216,6 +216,18 @@ struct MachineNotices: View {
         if let detail = pauseDetail {
             Notice(symbol: "pause.circle", text: detail)
         }
+        if entry.condition.isShutDownUnanswered {
+            Notice(
+                warning: Self.warning, title: OverviewWords.didNotShutDown(entry.name),
+                text: OverviewWords.didNotShutDownDetail(entry.shutDownObstacle), identifier: "overview.didNotShutDown"
+            ) {
+                if facts.actions.allows(.forceStop) {
+                    MachineActionButton(
+                        item: facts.actions.item(.forceStop), entry: entry,
+                        identifier: "overview.didNotShutDown.forceStop")
+                }
+            }
+        }
         if let failure = facts.failure {
             ExplanationView(failure)
                 .accessibilityIdentifier("overview.failure")

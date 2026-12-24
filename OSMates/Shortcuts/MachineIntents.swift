@@ -54,7 +54,7 @@ enum StartReadiness: String, AppEnum {
 struct ShutDownMachineIntent: AppIntent {
     static let title: LocalizedStringResource = "Shut Down Machine"
     static let description = IntentDescription(
-        "Asks a machine to shut down, as OSMates does. A machine still running 30 seconds later is turned off, unless Windows is installing updates."
+        "Asks a machine to shut down, as OSMates does. A machine that doesn’t shut down stays on, and OSMates says so."
     )
     static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
     @available(macOS 27.0, *)

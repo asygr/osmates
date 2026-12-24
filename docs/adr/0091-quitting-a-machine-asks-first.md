@@ -66,18 +66,19 @@ date: 2026-10-27
    - nothing runs (stopped, failed, suspended): the worker quits;
    - a suspend is under way: the quit joins it, and is refused if it fails;
    - a stop is under way, a wait for Windows included: the quit joins it, and the worker quits once the guest is off;
-   - the machine starts, runs or is paused: a stop that would cut power always asks the shut-down question; Shut
-     Down shuts it down; Suspend suspends it when it can and otherwise asks the shut-down question; Ask asks the
-     suspend question when it can suspend and otherwise the shut-down one.
+   - the machine starts, runs or is paused: one the host holds where its guest cannot answer always asks the
+     force-stop question; Shut Down asks the guest to shut down (point 10); Suspend suspends it when it can and
+     otherwise asks the shut-down question; Ask asks the suspend question when it can suspend and otherwise the
+     shut-down one.
 
    For a Linux guest whose saved memory needs its USB driver, the refusal asks the guest's agent first, within its
    heartbeat timeout; until the agent answered, the machine cannot suspend (ADR-0079 point 13). So the refusal is read
-   only for a plan that uses it: a quit that joins a suspend or a stop, and Shut Down on a machine whose stop would not
-   cut power, ask the agent nothing, and the report is read again once the refusal came.
+   only for a plan that uses it: a quit that joins a suspend or a stop, and Shut Down on a machine whose guest can
+   answer, ask the agent nothing, and the report is read again once the refusal came.
 6. **macOS's quit** never asks, and its plan reads no refusal, so its reply is known at once. With Shut Down the
-   machine shuts down; otherwise it suspends, and shuts down when it cannot or the save fails, as ADR-0064
-   does; a stop under way is joined. A stop that waits for Windows refuses the quit, which cancels that logout, and
-   the worker quits once the guest powered off (ADR-0060).
+   machine shuts down as at `vm stop`, with its time limit; otherwise it suspends, and shuts down when it cannot or
+   the save fails, as ADR-0064 does; a stop under way is joined. A stop that waits for Windows refuses the quit, which
+   cancels that logout, and the worker quits once the guest powered off (ADR-0060).
 7. **Replies.** A person's quit is answered `.terminateCancel` at once; the question and the chosen action follow, and
    the worker ends itself once its machine ended. A shutdown of a machine not made yet keeps it from starting, and
    one of a macOS installation ends the installer, as osmatesd's stop does. macOS's quit is answered `.terminateNow`
@@ -85,18 +86,27 @@ date: 2026-10-27
    the machine ended, or refused when its stop comes to wait for Windows. Every path that ends the worker replies to
    that quit when it is pending.
 8. **The suspend question.** "Suspend or shut down “<name>”?". The text says that quitting turns the machine off, that
-   Suspend saves its memory, up to its size, on this Mac and Start resumes it where it was, that Shut Down can close
-   its apps without saving, and that closing the window keeps it running. Buttons: Suspend (Return), Shut Down
-   (destructive, no key), Cancel (Escape), and "Do not ask again", which with Suspend or Shut Down stores that choice.
+   Suspend saves its memory, up to its size, on this Mac and Start resumes it where it was, that Shut Down asks its
+   system, which may ask about unsaved work first, and that closing the window keeps it running. Buttons: Suspend
+   (Return), Shut Down (destructive, no key), Cancel (Escape), and "Do not ask again", which with Suspend or Shut Down
+   stores that choice.
 9. **The shut-down question.** For a machine that cannot suspend now: "Shut down “<name>”?", with the reason in the
    window's words: a temporary machine; an installation, which ends with it; a spec file without a place; the
    framework's reason; still starting; paused, and why; a Linux guest whose saved memory would not load, in the words
-   of a snapshot's refusal (ADR-0079 point 13). When the stop cuts power the text says so and the alert has
-   the critical style, as the loss is one the person did not ask for; Force Stop's question, whose loss is the one
-   asked for, keeps the default style (ADR-0048). Buttons: Shut Down (destructive) and Cancel, with no default button
-   and no checkbox, so that a choice for machines that can suspend is never made from one that cannot.
+   of a snapshot's refusal (ADR-0079 point 13). Buttons: Shut Down (destructive) and Cancel, with no default button
+   and no checkbox, so that a choice for machines that can suspend is never made from one that cannot. A machine the
+   host holds for a full volume or an unsaved TPM state cannot answer, so its question is "Force stop “<name>”?", with
+   Force Stop in place of Shut Down, a text that says it stops as at a power cut, and the critical style, as the loss is
+   one the person did not ask for; the window's own Force Stop keeps the default style (ADR-0048).
 10. **After the answer.** A suspend the person chose, in the question or through the setting, that fails keeps the
-    worker: the machine runs on, or stays paused, and an alert gives the reason. Cancel stores nothing.
+    worker: the machine runs on, or stays paused, and an alert gives the reason. Cancel stores nothing. A Shut Down
+    the person chose asks the guest as the window's does, and the worker waits for it
+    ([ADR-0271](0271-a-persons-shut-down-only-asks.md)). Once the guest did not shut down, or the host holds it where
+    it cannot answer, "“<name>” did not shut down" asks with Keep Waiting (Return), Force Stop (destructive, no key)
+    and Cancel (Escape). A machine without a window asks 10 seconds after the request, as nothing else shows that it
+    waits. Keep Waiting presses nothing again; Cancel ends the wait and turns nothing off, and a guest that is shutting
+    down already still does. A Shut Down the host's hold refuses, as when the volume has too little room left for it,
+    asks point 9's force-stop question.
 11. **Showing the question.** A machine with a window asks in a sheet on it, queued behind a sheet already shown; one
     without a window, as a headless machine, asks in an app-modal alert, begun outside a main-queue block. Neither
     window holds back macOS's quit: each sets `preventsApplicationTerminationWhenModal` to false, so that a logout
@@ -105,22 +115,23 @@ date: 2026-10-27
     inactive worker bounces the Dock icon once; an alert in an inactive worker bounces it until the worker is
     activated, as AppKit does for a modal panel, and stays behind the active app. The sheet takes the window's key
     status, so capture ends, and comes back after Cancel unless the person had released.
-12. **One quit at a time.** A person's quit while a question shows brings it forward; one while the person's action
-    runs adds nothing. macOS's quit while a question shows closes it and runs macOS's plan; while the person's action
-    runs it joins that action. A quit while macOS's quit is pending is refused, and the pending one gets its reply. A
-    machine that ends while the question shows, by `vm stop`, an agent's `vm_suspend`, the guest or a forced stop,
-    closes the question, and the worker quits once a closed alert's modal loop has ended. The alert that says a
-    chosen suspend failed closes when the worker ends.
+12. **One quit at a time.** A person's quit while a question shows brings it forward; one while the worker waits for a
+    guest it asked shows point 10's question, titled "“<name>” is still on"; one while another action of the person's
+    runs adds nothing. macOS's quit while a question shows or a guest is waited for closes the question and runs
+    macOS's plan; while another action of the person's runs it joins that action. A quit while macOS's quit is pending
+    is refused, and the pending one gets its reply. A machine that ends while the question shows, by `vm stop`, an
+    agent's `vm_suspend`, the guest or a forced stop, closes the question, and the worker quits once a closed alert's
+    modal loop has ended. The alert that says a chosen suspend failed closes when the worker ends.
 13. **Time.** A save longer than loginwindow's 45 seconds cancels that logout; the save finishes, the worker quits,
     and the next logout goes through.
 14. **Sudden termination** stays off in the worker, so macOS always sends the quit that saves.
 15. **The close button** keeps ADR-0048 point 2: it hides a running machine's window and asks nothing. A stopped or
     suspended window's close quits the worker.
 16. **Layers.** `QuitChoice`, `QuitPolicy` and `QuitPreference` in `OSMatesPresentation`; `SuspendRefusal`, with
-    ADR-0079's `SavedMemoryRefusal` as `memoryRefused`, `QuitWay` (`suspend`, `shutDown`, `suspendElseShutDown`) and
-    `VirtualMachineRunner.quit(_:)` in `OSMatesApplication`; `QuitEvent` in `OSMatesPlatform`; the alert and its
-    text in the worker; the picker in the app. The strings are in the two String Catalogs, in English until localization; the
-    checkbox's title is AppKit's.
+    ADR-0079's `SavedMemoryRefusal` as `memoryRefused`, `QuitWay` (`suspend`, `shutDown`, `forceStop`, and macOS's
+    `stop` and `suspendElseStop`) and `VirtualMachineRunner.quit(_:)` in `OSMatesApplication`; `QuitEvent` in
+    `OSMatesPlatform`; the alert and its text in the worker; the picker in the app. The strings are in the two String
+    Catalogs, in English until localization; the checkbox's title is AppKit's.
 17. **Accessibility.** The alert is AppKit's: VoiceOver reads its title, text, buttons and checkbox, and Return,
     Escape and Tab work with Full Keyboard Access. The picker has its label and the identifier `settings.quitChoice`.
 
@@ -128,8 +139,8 @@ date: 2026-10-27
 
 - ⌘Q in a machine's window, once released, asks before the machine turns off; while the guest holds the keyboard it
   stays the guest's.
-- A person who chose Suspend or Shut Down quits without a question, unless the machine cannot suspend, or its stop
-  would cut power.
+- A person who chose Suspend or Shut Down quits without a question, unless the machine cannot suspend, its guest cannot
+  answer, or its guest does not shut down.
 - An agent or a script that quits a worker as the Dock does leaves a question under Ask, without taking the focus; a
   machine without a window then bounces its Dock icon until the question is answered or the machine ends. `vm stop`
   and `vm_suspend` are its ways. Tests set `QuitChoice` and put the person's back.
@@ -174,3 +185,5 @@ date: 2026-10-27
 - Points 8 and 10 are amended by [ADR-0155](0155-library-window-and-shared-engine.md) (2026-11-07): "Do not ask again" stores the choice only once the
   quit it chose ended the machine; a suspend or a shutdown that fails leaves the machine running and the
   setting as it was, so the next quit asks again. Point 3's pane is Settings > General > Machines.
+- Points 5, 8, 9, 10, 12 and 16 are amended by [ADR-0271](0271-a-persons-shut-down-only-asks.md): Shut Down asks the
+  guest and waits, the person ends the wait or forces the stop, and only macOS's quit has a time limit.

@@ -239,6 +239,8 @@ extension MachineCondition {
             hasDiscDrive: entry.configuration != nil, hasDisc: entry.disc != nil,
             isCompacting: entry.compaction != nil, isExporting: entry.export != nil, isMoving: entry.move != nil,
             isInstallationPaused: entry.installationPause != nil, shutdownWait: entry.shutdownWait,
+            isShutDownRequested: entry.shutDownRequest == .asked,
+            isShutDownUnanswered: entry.shutDownRequest == .unanswered,
             network: entry.network, usesMicrophone: entry.microphone?.reachesGuest == true, volume: entry.volume,
             roaming: RoamingPlace(entry.configuration?.roaming, status: entry.configuration?.roamingStatus),
             isRoamJobRunning: entry.roam != nil)
@@ -275,6 +277,8 @@ extension MachineCondition {
     public init(_ machine: RemoteMachine) {
         self.init(
             phase: Phase(machine.state), origin: nil, system: machine.system,
-            agent: machine.control.map { Agent(name: $0.name, isPaused: $0.isPaused) })
+            agent: machine.control.map { Agent(name: $0.name, isPaused: $0.isPaused) },
+            isShutDownRequested: machine.shutDownRequest == .asked,
+            isShutDownUnanswered: machine.shutDownRequest == .unanswered)
     }
 }

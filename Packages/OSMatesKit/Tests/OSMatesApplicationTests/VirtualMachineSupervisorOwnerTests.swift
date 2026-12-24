@@ -123,12 +123,12 @@ extension VirtualMachineSupervisorTests {
             await successor.resume()
         }
 
-        try await eventually { foreign.received == [.shutDown] }
+        try await eventually { foreign.received == [.stop] }
         bundleLock.setHolder(Int32?.none, at: lock)
         await successor.announce(Self.foreign(clone, state: .stopped), control: foreign)
         _ = try await successor.virtualMachines()
         try await eventually { await store.configurations[clone.id] == nil }
-        #expect(foreign.received == [.shutDown])
+        #expect(foreign.received == [.stop])
     }
 
     // Its run ended with the osmatesd that ran it.

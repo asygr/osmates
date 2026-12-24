@@ -190,7 +190,23 @@ extension MachineSettingsModelTests {
 
         await model.shutDown()
 
-        #expect(control.stopCount == 1 && model.error(of: .shutDown) == nil)
+        #expect(control.shutDownRequestCount == 1 && control.stopCount == 0 && model.error(of: .shutDown) == nil)
+    }
+
+    // A guest that declines leaves the hardware waiting, and Force Stop is the person's (ADR-0271).
+    @Test func offersForceStopWhereTheGuestDeclined() async throws {
+        let machine = try await machine()
+        try await run(machine)
+        let model = try await model(machine)
+
+        try await supervisor.report(.running, detail: nil, shutDownRequest: .unanswered, for: machine.id)
+        _ = await model.load()
+        #expect(model.condition?.isShutDownUnanswered == true && !model.isHardwareEditable)
+        #expect(control.powerOffCount == 0)
+
+        await model.forceStop()
+
+        #expect(control.powerOffCount == 1 && model.error(of: .shutDown) == nil)
     }
 
     // osmatesd went away after the load: the panes keep what it last gave and take no change until it answers.

@@ -114,7 +114,7 @@ extension VirtualMachineRunner {
         isSnapshotShown = false
         publish { $0.isTakingSnapshot = false }
         if state == .running, pauseReason == nil {
-            await report(.running, detail: shutDownRequest == nil ? nil : Self.shutDownRequested)
+            await report(.running, detail: shutDownDetail)
         }
     }
 

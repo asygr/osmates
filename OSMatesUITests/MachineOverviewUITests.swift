@@ -202,10 +202,11 @@ final class MachineOverviewUITests: UITestCase {
         XCTAssertEqual(toggle.value as? Int, 0)
     }
 
+    // Shut Down only asks, which a system still starting can ignore.
     @MainActor
     func testShutDownLeavesAStoppedScreen() throws {
         let name = try machine(display: true)
-        try UITestSupport.osmates("vm", "start", name)
+        try UITestSupport.osmates("vm", "start", name, "--wait", "agent")
         select(name)
         XCTAssertTrue(app.images["Screen of \(name)"].firstMatch.waitForExistence(timeout: 60))
 

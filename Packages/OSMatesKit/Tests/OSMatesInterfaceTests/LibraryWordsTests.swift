@@ -22,6 +22,16 @@ import Testing
         #expect(LibraryWords.status(of: try entry("Fedora")).hasSuffix("34%"))
     }
 
+    // ADR-0271: the row says what became of a Shut Down instead of Running, once.
+    @Test func aRowSaysWhatBecameOfAShutDown() throws {
+        var ubuntu = try entry("Ubuntu")
+        ubuntu.shutDownRequest = .asked
+        #expect(LibraryWords.status(of: ubuntu) == "Shutting Down")
+        ubuntu.shutDownRequest = .unanswered
+        #expect(LibraryWords.status(of: ubuntu) == "Did Not Shut Down")
+        #expect(LibraryWords.accessibilityStatus(of: ubuntu) == "Did Not Shut Down, Claude Code is using it")
+    }
+
     // The search matches "Unknown system", the word of a machine osmatesd does not describe.
     @Test func theSearchMatchesTheRowsWords() throws {
         let words = LibraryWords.rowWords

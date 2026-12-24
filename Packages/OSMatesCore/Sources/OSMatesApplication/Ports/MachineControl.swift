@@ -76,6 +76,9 @@ public protocol MachineControl: Sendable {
     // Turns the machine off at once without asking the guest, also while a stop waits for Windows, and ends a macOS
     // installation; the worker then ends (ADR-0060, ADR-0063).
     func powerOff() async throws
+    // The person's Shut Down, as the machine's window asks for it: the guest may decline, and nothing turns the machine
+    // off. Returns once the guest was asked (ADR-0048 point 15).
+    func requestShutDown() async throws
     // osmatesd's stop: the guest is asked to shut down, and the worker ends with the machine. Returns once the stop
     // began. A worker asked to quit asks first or follows the Quit setting instead (ADR-0091).
     func stop() async throws

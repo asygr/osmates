@@ -6,11 +6,18 @@ import Synchronization
 // osmatesd's side of an update as a test scripts it: its identity, what a message of another build makes of it, and the
 // announcements of workers of another build (ADR-0093).
 public final class FakeUpdateHost: UpdateHost {
+    public struct Drain: Sendable {
+        public let choices: [String: UpdateChoice]
+        public let application: String
+        public let unattended: Bool
+        public let caller: String
+    }
+
     private struct State {
         var identity: ServiceIdentity
         var plan = UpdatePlan(phase: .serving, room: 1 << 40, items: [])
         var announcements: [ForeignWorker] = []
-        var drains: [(choices: [String: UpdateChoice], application: String, caller: String)] = []
+        var drains: [Drain] = []
     }
 
     private let state: Mutex<State>
@@ -25,9 +32,7 @@ public final class FakeUpdateHost: UpdateHost {
 
     public var announcements: [ForeignWorker] { state.withLock { $0.announcements } }
 
-    public var drains: [(choices: [String: UpdateChoice], application: String, caller: String)] {
-        state.withLock { $0.drains }
-    }
+    public var drains: [Drain] { state.withLock { $0.drains } }
 
     public func identity() async -> ServiceIdentity {
         state.withLock { $0.identity }
@@ -37,11 +42,12 @@ public final class FakeUpdateHost: UpdateHost {
         state.withLock { $0.plan }
     }
 
-    public func drain(_ choices: [String: UpdateChoice], application: String, caller: String) async throws
-        -> UpdatePlan
-    {
+    public func drain(
+        _ choices: [String: UpdateChoice], application: String, unattended: Bool, caller: String
+    ) async throws -> UpdatePlan {
         state.withLock { state in
-            state.drains.append((choices, application, caller))
+            state.drains.append(
+                Drain(choices: choices, application: application, unattended: unattended, caller: caller))
             return state.plan
         }
     }

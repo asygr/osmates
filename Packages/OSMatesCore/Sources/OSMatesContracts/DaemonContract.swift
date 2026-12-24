@@ -76,6 +76,8 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
     // An ephemeral machine with a workspace takes its diff first unless `workspace` says otherwise (ADR-0082). A
     // suspended machine stops only with its memory discarded (ADR-0064).
     case stop(VirtualMachineID, force: Bool, workspace: WorkspaceAtStop, discardingMemory: Bool)
+    // The person's Shut Down, which only asks the guest (ADR-0271).
+    case requestShutDown(VirtualMachineID)
     case suspendMachine(named: String)
     case pause(VirtualMachineID)
     case resume(VirtualMachineID)
@@ -412,7 +414,7 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
             [.person]
         case .openAgentSession:
             [.person]
-        case .start, .pause, .resume, .remountShares, .setPassword, .restartMachine, .isolate:
+        case .start, .requestShutDown, .pause, .resume, .remountShares, .setPassword, .restartMachine, .isolate:
             [.app, .person, .worker]
         // A paired Mac's window's; osmatesd serves a passkey none of them (ADR-0151 point 1, ADR-0174).
         case .personControl, .undoAgentSession:
@@ -632,7 +634,9 @@ public enum WorkerRequest: Codable, Equatable, Sendable {
     case resume
     // A forced stop, and a creation's end, turn the machine off at once (ADR-0060, ADR-0063).
     case powerOff
-    // osmatesd's stop asks the guest to shut down; a suspend saves the machine and turns it off (ADR-0064).
+    // The person's Shut Down asks the guest as the window does (ADR-0271); osmatesd's stop has a time limit; a suspend
+    // saves the machine and turns it off (ADR-0064).
+    case requestShutDown
     case stop
     case suspend
     // Whether the machine can suspend now, for an update's plan (ADR-0093 point 6).

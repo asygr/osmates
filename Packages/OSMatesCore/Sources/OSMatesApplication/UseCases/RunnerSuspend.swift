@@ -1,12 +1,16 @@
 import Foundation
 import OSMatesDomain
 
-// How a worker's quit ends its machine: the person's Suspend or Shut Down, or macOS's suspend that falls back to a
-// shutdown (ADR-0091).
+// How a worker's quit ends its machine: the person's Suspend, Shut Down or Force Stop, or macOS's quit, which has a time
+// limit (ADR-0091).
 public enum QuitWay: Hashable, Sendable {
     case suspend
+    // The guest is asked and may decline; the worker waits for it (ADR-0271).
     case shutDown
-    case suspendElseShutDown
+    case forceStop
+    // `vm stop`'s: asked, then turned off (ADR-0049).
+    case stop
+    case suspendElseStop
 }
 
 // A suspend saves the machine's memory and devices to its bundle's `suspended/` and turns it off; `vm start` resumes
@@ -99,8 +103,9 @@ extension VirtualMachineRunner {
     }
 
     // Returns once the machine ended, so that osmatesd hears of it before the worker exits. A suspend the person chose
-    // that fails throws and keeps the machine; macOS's quit shuts it down instead (ADR-0091). A hold for the Mac's sleep
-    // goes first: only a full wake shows the Quit (ADR-0109).
+    // that fails throws and keeps the machine; macOS's quit stops it instead (ADR-0091). A shutdown the guest declines
+    // waits on, until the machine ends or the caller's task is cancelled, which keeps the machine. A hold for the Mac's
+    // sleep goes first: only a full wake shows the Quit (ADR-0109).
     public func quit(_ way: QuitWay) async throws {
         await liftSleepHold()
         switch way {
@@ -108,9 +113,15 @@ extension VirtualMachineRunner {
             _ = try await suspend(keepingWindow: false)
             await waitForRunEnd()
         case .shutDown:
+            try await askAndWait()
+        case .forceStop:
+            endsWorker = true
+            await forceStop()
+            await waitForRunEnd()
+        case .stop:
             endsWorker = true
             await shutDown()
-        case .suspendElseShutDown:
+        case .suspendElseStop:
             endsWorker = true
             if let refusal = await suspendRefusal(), suspending == nil {
                 log("The quit shuts the machine down: it cannot be suspended, because \(refusal).")
@@ -123,6 +134,35 @@ extension VirtualMachineRunner {
                 log("The quit shuts the machine down: \(error)")
                 await shutDown()
             }
+        }
+    }
+
+    // A machine not made yet has no guest to ask, and an installation has no work to lose: both end as at a stop.
+    private func askAndWait() async throws {
+        if machine == nil || installation != nil {
+            endsWorker = true
+            return await shutDown()
+        }
+        if await suspendEnded() { return }
+        let endedWorker = endsWorker
+        endsWorker = true
+        do {
+            while state == .starting, !hasLetGo {
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            if !hasLetGo, !isShuttingDown {
+                try await requestShutDown()
+            }
+            isAboutToAsk = false
+            while !runEnded {
+                try await Task.sleep(for: .milliseconds(100))
+            }
+        } catch {
+            isAboutToAsk = false
+            if !isShuttingDown, !hasLetGo {
+                endsWorker = endedWorker
+            }
+            throw error
         }
     }
 
