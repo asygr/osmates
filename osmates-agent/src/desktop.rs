@@ -191,7 +191,8 @@ fn is_name(name: &str) -> bool {
 
 #[cfg(target_os = "linux")]
 pub use platform::{
-    account_and_environment, display_manager_enabled, run_as, run_within, screen, session,
+    account_and_environment, compositor_locks, display_manager_enabled, run_as, run_within, screen,
+    session,
 };
 
 #[cfg(target_os = "linux")]
@@ -205,6 +206,13 @@ pub fn is_hyprland(screen: &Screen, environment: &BTreeMap<String, String>) -> b
         && environment
             .get("HYPRLAND_INSTANCE_SIGNATURE")
             .is_some_and(|value| !value.is_empty())
+}
+
+// What `hyprctl -j locked` prints.
+#[cfg(any(target_os = "linux", all(test, unix)))]
+fn hyprland_locks(answer: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(answer)
+        .is_ok_and(|answer| answer["locked"] == serde_json::Value::Bool(true))
 }
 
 #[cfg(any(target_os = "linux", all(test, unix)))]
@@ -271,7 +279,35 @@ mod platform {
             deadline,
         )
         .unwrap_or_default();
-        Ok(at_screen_of(&properties))
+        let mut at_screen = at_screen_of(&properties);
+        if let AtScreen::User(screen) = &mut at_screen {
+            screen.locked = screen.locked || compositor_locks(screen, deadline);
+        }
+        Ok(at_screen)
+    }
+
+    // Omarchy's lock screen tells logind nothing; Hyprland knows of every lock.
+    pub fn compositor_locks(screen: &Screen, deadline: Instant) -> bool {
+        if screen.session_type != SessionType::Wayland {
+            return false;
+        }
+        let Ok(Some(account)) = Account::named(&screen.user) else {
+            return false;
+        };
+        let runtime = runtime_directory(&account);
+        if !Path::new(&runtime).join("hypr").is_dir() {
+            return false;
+        }
+        let exists = |path: &str| Path::new(path).exists();
+        let mut environment = environment(screen, &account, None, &exists, &BTreeMap::new());
+        environment.insert("XDG_RUNTIME_DIR".into(), runtime);
+        run_as(
+            &account,
+            &environment,
+            &["hyprctl", "-i", "0", "-j", "locked"],
+            (Instant::now() + MANAGER_WAIT).min(deadline),
+        )
+        .is_ok_and(|answer| hyprland_locks(&answer))
     }
 
     fn command_exists(program: &str) -> bool {
@@ -426,6 +462,14 @@ mod tests {
             gid: 1000,
             home: "/home/me".into(),
             shell: "/bin/bash".into(),
+        }
+    }
+
+    #[test]
+    fn hyprland_says_whether_it_locks() {
+        assert!(hyprland_locks("\n{\n    \"locked\": true\n}\n"));
+        for other in ["{\"locked\": false}", "{}", "unknown request", ""] {
+            assert!(!hyprland_locks(other), "{other}");
         }
     }
 
