@@ -7,7 +7,6 @@ import UniformTypeIdentifiers
 struct TransferRow: View {
     let transfer: FileTransfers.Transfer
     let transfers: FileTransfers
-    let machine: String
     let mac: PairedMac?
 
     var body: some View {
@@ -16,7 +15,7 @@ struct TransferRow: View {
                 VStack(alignment: .leading) {
                     Text(verbatim: transfer.name).lineLimit(2).truncationMode(.middle)
                     if transfer.state == .running { ProgressView(value: transfer.progress.fraction) }
-                    Text(verbatim: transfer.status(machine: machine, mac: mac))
+                    Text(verbatim: transfer.status(mac: mac))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()

@@ -76,7 +76,7 @@ private struct TerminalContent: View {
                 presenting: model.refusal
             ) { _ in
             } message: { failure in
-                Text(verbatim: ProblemWords(failure, machine: machine, mac: mac).detail)
+                Text(verbatim: failure.text(mac: mac))
             }
     }
 
@@ -109,14 +109,14 @@ private struct TerminalContent: View {
         }
     }
 
-    private func words(_ ending: TerminalModel.Ending) -> ProblemWords {
+    private func words(_ ending: TerminalModel.Ending) -> PageWords {
         ending.words(machine: machine, mac: mac)
     }
 }
 
 // Under what the shell printed, which stays to be read and copied.
 private struct EndedBar: View {
-    let words: ProblemWords
+    let words: PageWords
     let canRetry: Bool
     let again: () -> Void
 

@@ -109,14 +109,16 @@ with system controls and public APIs, in the design language of the newest macOS
 ### Strings and translations
 
 OSMates is written in English and translated into Vietnamese in String Catalogs: the app's, the worker's, the
-launcher's and `OSMatesInterface`'s, which holds most of the text. `InfoPlist.xcstrings` of the app and the worker
-translates the permission questions and file kinds of their Info.plist, and `AppShortcuts.xcstrings` the phrases for
-Siri.
+launcher's and `OSMatesInterface`'s, which holds most of the text, and one for each of the iPhone, iPad and Apple Watch
+apps and their extensions. `InfoPlist.xcstrings` of the app, the worker and the iPhone and iPad app translates the
+permission questions and file kinds of their Info.plist, and `AppShortcuts.xcstrings` the phrases for Siri.
 
-osmatesd sends the cause of a failure, a notice or a pause, and the app words it with `Explanation.shown` or
+osmatesd sends the cause of a failure, a notice or a pause, and the Mac app words it with `Explanation.shown` or
 `description(in: .app)` ([ADR-0275](../adr/0275-failures-carry-their-cause.md)). The sentence is beside its case in
 `OSMatesDomain`, as `words("…")` of the `Wording` the function takes, and its translation in `OSMatesInterface`'s
 catalog. Without a wording it is English in a fixed format, for logs, the audit trail, MCP, JSON and the command line.
+The iPhone, iPad and Apple Watch apps get a code and word it in `OSMatesMobileShared/FailureWords.swift`, which doesn't
+compile while a code of the remote API has no words.
 
 macOS picks the language, and OSMates has no setting for it. A package's text follows the languages of the app that
 shows it, so the app, the worker and the launcher each list theirs as `CFBundleLocalizations`. The worker and the

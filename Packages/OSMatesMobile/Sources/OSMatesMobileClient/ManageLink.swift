@@ -75,7 +75,6 @@ extension RemoteMacLink {
             }
             list.snapshots += page.items.map(MachineSnapshot.init)
             list.savesFirst = SavedFirst(page.savesFirst)
-            list.savesFirstProblem = page.savesFirstProblem.map(MacProblem.init)
             list.turnsOff = page.turnsOff
             cursor = page.nextCursor
             if cursor == nil { break }

@@ -2,28 +2,106 @@
   "sourceLanguage" : "en",
   "strings" : {
     "%@ is paused" : {
-      "comment" : "An agent, while a person uses its machine"
+      "comment" : "An agent, while a person uses its machine",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ đang tạm dừng"
+          }
+        }
+      }
     },
     "%@ is using it" : {
-      "comment" : "An agent and a machine"
+      "comment" : "An agent and a machine",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ đang dùng"
+          }
+        }
+      }
+    },
+    "A Mac runs at most two macOS machines at once. Shut one down, then try again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac chạy tối đa hai máy ảo macOS cùng lúc. Hãy tắt một máy ảo rồi thử lại."
+          }
+        }
+      }
+    },
+    "A TPM can’t be copied, so the copy needs a new one." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể sao chép TPM nên bản sao cần TPM mới."
+          }
+        }
+      }
     },
     "Add a Mac" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thêm máy Mac"
+          }
+        }
+      }
     },
     "Address" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Địa chỉ"
+          }
+        }
+      }
     },
     "Administrator" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quản trị viên"
+          }
+        }
+      }
     },
     "Agent" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent"
+          }
+        }
+      }
     },
     "Allow" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép"
+          }
+        }
+      }
     },
     "Allowed on another device at %@" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã cho phép trên thiết bị khác lúc %@"
+          }
+        }
+      }
     },
     "Allowed on this %@ at %@" : {
       "localizations" : {
@@ -32,101 +110,394 @@
             "state" : "new",
             "value" : "Allowed on this %1$@ at %2$@"
           }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã cho phép trên %1$@ này lúc %2$@"
+          }
         }
       }
     },
     "Allowed on your Mac at %@" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã cho phép trên máy Mac lúc %@"
+          }
+        }
+      }
     },
     "Allows it for: %@" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép trong: %@"
+          }
+        }
+      }
+    },
+    "An agent uses this machine. Take control, then try again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Một agent đang dùng máy ảo này. Hãy giành quyền điều khiển rồi thử lại."
+          }
+        }
+      }
+    },
+    "Another device is asking, or this one asked too often. Try again in a minute." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Một thiết bị khác đang yêu cầu, hoặc thiết bị này yêu cầu quá nhiều lần. Hãy thử lại sau một phút."
+          }
+        }
+      }
     },
     "Another device uses these keys. Remove it on your Mac, then try again." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Một thiết bị khác đang dùng các khóa này. Hãy xóa thiết bị đó trên máy Mac rồi thử lại."
+          }
+        }
+      }
+    },
+    "Another snapshot has this name. Choose another name." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Một snapshot khác đã có tên này. Hãy chọn tên khác."
+          }
+        }
+      }
     },
     "Answer Until" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trả lời trước"
+          }
+        }
+      }
     },
     "Apple Watch Is Locked" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watch đang khóa"
+          }
+        }
+      }
     },
     "Calls itself “%@”" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tự xưng là “%@”"
+          }
+        }
+      }
     },
     "Can’t be reached" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể kết nối"
+          }
+        }
+      }
     },
     "Can’t Read Your Macs" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể đọc các máy Mac"
+          }
+        }
+      }
     },
     "Can’t use this %@’s keys" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không dùng được khóa của %@ này"
+          }
+        }
+      }
+    },
+    "Close this machine’s screen on another device, then try again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đóng màn hình của máy ảo này trên thiết bị khác rồi thử lại."
+          }
+        }
+      }
     },
     "Closed on your Mac at %@" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã đóng trên máy Mac lúc %@"
+          }
+        }
+      }
     },
     "Connecting…" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang kết nối…"
+          }
+        }
+      }
     },
     "Delete Machine" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xóa máy ảo"
+          }
+        }
+      }
     },
     "Demo Mac" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac demo"
+          }
+        }
+      }
     },
     "Don’t Allow" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không cho phép"
+          }
+        }
+      }
     },
     "Failed" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thất bại"
+          }
+        }
+      }
     },
     "Free up some space on your Apple Watch, then open OSMates again." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giải phóng dung lượng trên Apple Watch rồi mở lại OSMates."
+          }
+        }
+      }
     },
     "From the Mac" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Từ máy Mac"
+          }
+        }
+      }
     },
     "From the Machine" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Từ máy ảo"
+          }
+        }
+      }
     },
     "In the Machine" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trong máy ảo"
+          }
+        }
+      }
     },
     "It isn’t on your Mac anymore." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không còn trên máy Mac của bạn."
+          }
+        }
+      }
+    },
+    "It was moved, renamed or deleted in the machine." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mục này đã bị di chuyển, đổi tên hoặc xóa trong máy ảo."
+          }
+        }
+      }
     },
     "Last updated %@" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cập nhật lần cuối %@"
+          }
+        }
+      }
     },
     "Leave Demo" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thoát bản demo"
+          }
+        }
+      }
     },
     "Local Network is off" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mạng cục bộ đang tắt"
+          }
+        }
+      }
     },
     "Mac" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac"
+          }
+        }
+      }
     },
     "Machine" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo"
+          }
+        }
+      }
     },
     "May have removed this %@" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Có thể đã xóa %@ này"
+          }
+        }
+      }
     },
     "Needs an update of OSMates" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cần cập nhật OSMates"
+          }
+        }
+      }
+    },
+    "No agent uses this machine now." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiện không có agent nào dùng máy ảo này."
+          }
+        }
+      }
     },
     "No Machines" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không có máy ảo"
+          }
+        }
+      }
     },
     "No network" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không có mạng"
+          }
+        }
+      }
     },
     "Nobody answered in time" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không ai trả lời kịp"
+          }
+        }
+      }
+    },
+    "Nobody is signed in to the machine. Sign in, then try again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không có ai đăng nhập vào máy ảo. Hãy đăng nhập rồi thử lại."
+          }
+        }
+      }
     },
     "Not allowed on another device at %@" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không cho phép trên thiết bị khác lúc %@"
+          }
+        }
+      }
     },
     "Not allowed on this %@ at %@" : {
       "localizations" : {
@@ -135,197 +506,1315 @@
             "state" : "new",
             "value" : "Not allowed on this %1$@ at %2$@"
           }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không cho phép trên %1$@ này lúc %2$@"
+          }
         }
       }
     },
     "Not allowed on your Mac at %@" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không cho phép trên máy Mac lúc %@"
+          }
+        }
+      }
     },
     "Not on your Mac anymore" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không còn trên máy Mac"
+          }
+        }
+      }
     },
     "Not signed, so the name isn’t proven" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không có chữ ký nên tên chưa được xác minh"
+          }
+        }
+      }
     },
     "Off" : {
-      "comment" : "The state of a machine"
+      "comment" : "The state of a machine",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã tắt"
+          }
+        }
+      }
     },
     "Offline" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ngoại tuyến"
+          }
+        }
+      }
     },
     "On the Mac" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trên máy Mac"
+          }
+        }
+      }
     },
     "On your iPhone, open OSMates, then Settings > Apple Watch, and turn on your Mac." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trên iPhone, mở OSMates, vào Cài đặt > Apple Watch rồi bật máy Mac."
+          }
+        }
+      }
+    },
+    "Only what is in the account’s home folder opens here." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ mở được nội dung trong thư mục chính của tài khoản."
+          }
+        }
+      }
+    },
+    "OSMates Agent doesn’t run in the machine. Wait a moment, or install it there." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSMates Agent không chạy trong máy ảo. Hãy chờ giây lát hoặc cài đặt trong máy ảo."
+          }
+        }
+      }
     },
     "OSMates Can’t Open Its Folder" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSMates không thể mở thư mục của mình"
+          }
+        }
+      }
     },
     "OSMates Can’t Use Its Keys" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSMates không dùng được khóa"
+          }
+        }
+      }
+    },
+    "OSMates doesn’t have the machine’s password. Sign in on its screen." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSMates không có mật khẩu của máy ảo. Hãy đăng nhập trên màn hình của máy ảo."
+          }
+        }
+      }
+    },
+    "OSMates has to finish an update. Open it on your Mac, then try again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSMates cần hoàn tất bản cập nhật. Hãy mở OSMates trên máy Mac rồi thử lại."
+          }
+        }
+      }
+    },
+    "OSMates paused this machine by itself. It goes on once your Mac can run it." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSMates đã tự tạm dừng máy ảo này. Máy ảo sẽ tiếp tục khi máy Mac chạy được."
+          }
+        }
+      }
     },
     "Paused" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã tạm dừng"
+          }
+        }
+      }
     },
     "Question" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Câu hỏi"
+          }
+        }
+      }
     },
     "Question Not Found" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không tìm thấy câu hỏi"
+          }
+        }
+      }
     },
     "Questions" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Câu hỏi"
+          }
+        }
+      }
     },
     "Read and Write" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đọc và ghi"
+          }
+        }
+      }
     },
     "Read Only" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ đọc"
+          }
+        }
+      }
+    },
+    "Remote access is off on your Mac. Turn it on in OSMates > Settings > Remote." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Truy cập từ xa đang tắt trên máy Mac. Hãy bật trong OSMates > Cài đặt > Từ xa."
+          }
+        }
+      }
     },
     "Removed this %@" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã xóa %@ này"
+          }
+        }
+      }
     },
     "Replaced by a newer question" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã thay bằng câu hỏi mới hơn"
+          }
+        }
+      }
     },
     "Restart your Apple Watch, then open OSMates again." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khởi động lại Apple Watch rồi mở lại OSMates."
+          }
+        }
+      }
     },
     "Running" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang chạy"
+          }
+        }
+      }
     },
     "Runs in a virtual machine" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chạy trong máy ảo"
+          }
+        }
+      }
     },
     "Runs on another computer" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chạy trên máy tính khác"
+          }
+        }
+      }
     },
     "Sending your answer…" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang gửi câu trả lời…"
+          }
+        }
+      }
     },
     "Sent, waiting for your Mac" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã gửi, đang chờ máy Mac"
+          }
+        }
+      }
+    },
+    "Shut the machine down to change this." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tắt máy ảo để thay đổi mục này."
+          }
+        }
+      }
     },
     "Shutting Down" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang tắt"
+          }
+        }
+      }
     },
     "Signed by %@" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Do %@ ký"
+          }
+        }
+      }
     },
     "Signed by Apple" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Do Apple ký"
+          }
+        }
+      }
     },
     "Signed by its developer" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Do nhà phát triển ký"
+          }
+        }
+      }
     },
     "Snapshots" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snapshot"
+          }
+        }
+      }
+    },
+    "Something went wrong on your Mac." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã xảy ra lỗi trên máy Mac."
+          }
+        }
+      }
+    },
+    "Something went wrong with the snapshot." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã xảy ra lỗi với snapshot."
+          }
+        }
+      }
+    },
+    "SSH is off. Turn it on in the machine’s settings on your Mac." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SSH đang tắt. Hãy bật trong cài đặt của máy ảo trên máy Mac."
+          }
+        }
+      }
     },
     "Starting" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang khởi động"
+          }
+        }
+      }
     },
     "Suspended" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang ngủ đông"
+          }
+        }
+      }
+    },
+    "The account signed in to the machine isn’t allowed to do this." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tài khoản đang đăng nhập vào máy ảo không được phép làm việc này."
+          }
+        }
+      }
     },
     "The agent asked again. Answer the newer question." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent đã hỏi lại. Hãy trả lời câu hỏi mới hơn."
+          }
+        }
+      }
     },
     "The agent doesn’t need it anymore" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent không cần nữa"
+          }
+        }
+      }
     },
     "The agent got no permission. It can ask again." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent chưa được cấp quyền. Agent có thể hỏi lại."
+          }
+        }
+      }
     },
     "The agent may have asked again in other words." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Có thể agent đã hỏi lại theo cách khác."
+          }
+        }
+      }
     },
     "The Agent’s Reason" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lý do của agent"
+          }
+        }
+      }
+    },
+    "The edition of OSMates on your Mac doesn’t include this." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gói OSMates trên máy Mac không có tính năng này."
+          }
+        }
+      }
+    },
+    "The machine can’t be moved now." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiện không thể di chuyển máy ảo."
+          }
+        }
+      }
+    },
+    "The machine can’t be suspended now. Shut it down instead." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo hiện không thể ngủ đông. Hãy tắt máy."
+          }
+        }
+      }
+    },
+    "The machine doesn’t answer. Look at it on your Mac." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo không phản hồi. Hãy xem máy ảo trên máy Mac."
+          }
+        }
+      }
+    },
+    "The machine doesn’t share its clipboard. Its settings on your Mac turn that on." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo không chia sẻ bảng nhớ tạm. Hãy bật trong cài đặt của máy ảo trên máy Mac."
+          }
+        }
+      }
+    },
+    "The machine is busy. Try again when it’s done." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo đang bận. Hãy thử lại khi xong."
+          }
+        }
+      }
+    },
+    "The machine is in use somewhere else, such as on another Mac." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo đang được dùng ở nơi khác, chẳng hạn trên máy Mac khác."
+          }
+        }
+      }
+    },
+    "The machine is off. Start it, then try again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo đã tắt. Hãy khởi động rồi thử lại."
+          }
+        }
+      }
+    },
+    "The machine is paused. Try again once it runs." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo đang tạm dừng. Hãy thử lại khi máy ảo chạy."
+          }
+        }
+      }
+    },
+    "The machine is running. Shut it down first." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo đang chạy. Hãy tắt máy ảo trước."
+          }
+        }
+      }
+    },
+    "The machine is suspended. Start it, then try again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo đang ngủ đông. Hãy khởi động rồi thử lại."
+          }
+        }
+      }
+    },
+    "The machine isn’t between two Macs." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo không ở giữa hai máy Mac."
+          }
+        }
+      }
+    },
+    "The machine isn’t paused." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo không tạm dừng."
+          }
+        }
+      }
+    },
+    "The machine shows other SSH keys than before." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo có khóa SSH khác với trước đây."
+          }
+        }
+      }
+    },
+    "The machine’s disk is in many pieces, so Windows may stop answering for a while." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ổ đĩa của máy ảo bị phân mảnh nhiều nên Windows có thể không phản hồi trong một lúc."
+          }
+        }
+      }
+    },
+    "The machine’s drive isn’t connected. Connect it to your Mac, then try again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ổ đĩa chứa máy ảo chưa được kết nối. Hãy kết nối với máy Mac rồi thử lại."
+          }
+        }
+      }
+    },
+    "The machine’s memory couldn’t be saved. Leave the memory out." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể lưu bộ nhớ của máy ảo. Hãy tạo mà không bao gồm bộ nhớ."
+          }
+        }
+      }
+    },
+    "The machine’s saved memory can’t be used. Start it from its disk." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không dùng được bộ nhớ đã lưu của máy ảo. Hãy khởi động từ ổ đĩa."
+          }
+        }
+      }
+    },
+    "The question changed. Read it again, then answer." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Câu hỏi đã thay đổi. Hãy đọc lại rồi trả lời."
+          }
+        }
+      }
     },
     "The time to answer is up" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã hết thời gian trả lời"
+          }
+        }
+      }
+    },
+    "The time to answer is up." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã hết thời gian trả lời."
+          }
+        }
+      }
+    },
+    "There is no agent’s session to undo." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không có phiên nào của agent để hoàn tác."
+          }
+        }
+      }
+    },
+    "There is no picture of this screen." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không có ảnh của màn hình này."
+          }
+        }
+      }
+    },
+    "There is no text on the machine’s clipboard." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không có văn bản trên bảng nhớ tạm của máy ảo."
+          }
+        }
+      }
+    },
+    "There isn’t enough free space. Free some up on your Mac or in the machine." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không đủ dung lượng trống. Hãy giải phóng dung lượng trên máy Mac hoặc trong máy ảo."
+          }
+        }
+      }
+    },
+    "This answer isn’t offered anymore. Read the question again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không còn chọn được câu trả lời này. Hãy đọc lại câu hỏi."
+          }
+        }
+      }
     },
     "This app needs an update" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ứng dụng này cần cập nhật"
+          }
+        }
+      }
+    },
+    "This app needs an update to do this." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ứng dụng này cần cập nhật để làm việc này."
+          }
+        }
+      }
+    },
+    "This can’t be stopped anymore." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể dừng việc này nữa."
+          }
+        }
+      }
     },
     "This can’t be undone." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bạn không thể hoàn tác tác vụ này."
+          }
+        }
+      }
+    },
+    "This changed on your Mac. Look at it again, then try again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mục này đã thay đổi trên máy Mac. Hãy xem lại rồi thử lại."
+          }
+        }
+      }
+    },
+    "This code isn’t valid anymore. Show a new one on your Mac, then scan it." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mã này không còn hiệu lực. Hãy hiển thị mã mới trên máy Mac rồi quét."
+          }
+        }
+      }
+    },
+    "This is a template. Clone it to get a machine that runs." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đây là mẫu. Hãy nhân bản để có máy ảo chạy được."
+          }
+        }
+      }
+    },
+    "This is too large for your Mac. Send something smaller." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nội dung này quá lớn đối với máy Mac. Hãy gửi nội dung nhỏ hơn."
+          }
+        }
+      }
+    },
+    "This isn’t allowed from this device." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thiết bị này không được phép làm việc này."
+          }
+        }
+      }
+    },
+    "This machine has no screen." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo này không có màn hình."
+          }
+        }
+      }
     },
     "This machine isn’t on your Mac anymore." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo này không còn trên máy Mac của bạn."
+          }
+        }
+      }
+    },
+    "This machine’s disk can’t be made larger." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể tăng kích cỡ ổ đĩa của máy ảo này."
+          }
+        }
+      }
+    },
+    "This needs an installation file. Choose it in OSMates on your Mac." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cần có tệp cài đặt. Hãy chọn tệp trong OSMates trên máy Mac."
+          }
+        }
+      }
+    },
+    "This question is over." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Câu hỏi này đã kết thúc."
+          }
+        }
+      }
     },
     "This question isn’t on “%@” anymore." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Câu hỏi này không còn trên “%@”."
+          }
+        }
+      }
     },
     "This recording isn’t on your Mac anymore." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bản ghi này không còn trên máy Mac của bạn."
+          }
+        }
+      }
+    },
+    "This snapshot isn’t on your Mac anymore." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snapshot này không còn trên máy Mac của bạn."
+          }
+        }
+      }
     },
     "Time Left" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thời gian còn lại"
+          }
+        }
+      }
     },
     "To allow this, answer on your iPhone or Mac." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Để cho phép, hãy trả lời trên iPhone hoặc máy Mac."
+          }
+        }
+      }
     },
     "To see how the question ended, look at “%@”." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Để biết kết quả của câu hỏi, hãy xem trên “%@”."
+          }
+        }
+      }
     },
     "To the Mac" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vào máy Mac"
+          }
+        }
+      }
     },
     "To the Machine" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vào máy ảo"
+          }
+        }
+      }
+    },
+    "Too many requests were sent. Try again in a minute." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã gửi quá nhiều yêu cầu. Hãy thử lại sau một phút."
+          }
+        }
+      }
+    },
+    "Too many terminals are open. Close one, then try again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang mở quá nhiều terminal. Hãy đóng bớt rồi thử lại."
+          }
+        }
+      }
     },
     "Try Again" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thử lại"
+          }
+        }
+      }
     },
     "Try the Demo" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dùng thử bản demo"
+          }
+        }
+      }
     },
     "Unlock it, then open OSMates again." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở khóa rồi mở lại OSMates."
+          }
+        }
+      }
     },
     "Unlock your Apple Watch, then open OSMates again." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở khóa Apple Watch rồi mở lại OSMates."
+          }
+        }
+      }
     },
-    "Update OSMates on your Mac to see this." : {
-
+    "Update OSMates on your Mac to use this." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cập nhật OSMates trên máy Mac để dùng tính năng này."
+          }
+        }
+      }
     },
     "Waiting to Start" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang chờ khởi động"
+          }
+        }
+      }
     },
     "What It Can Do" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent có thể làm gì"
+          }
+        }
+      }
     },
     "Your Mac can’t answer this now. Try again in a minute." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac hiện không thể trả lời. Hãy thử lại sau một phút."
+          }
+        }
+      }
+    },
+    "Your Mac can’t do this now. Try again later." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac hiện không thể làm việc này. Hãy thử lại sau."
+          }
+        }
+      }
+    },
+    "Your Mac can’t get this system now. Try again later." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac hiện không tải được hệ thống này. Hãy thử lại sau."
+          }
+        }
+      }
+    },
+    "Your Mac can’t send notifications now." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac hiện không thể gửi thông báo."
+          }
+        }
+      }
     },
     "Your Mac can’t tell which program this is" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac không xác định được đây là chương trình nào"
+          }
+        }
+      }
+    },
+    "Your Mac can’t use this. Change it, then try again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac không dùng được nội dung này. Hãy thay đổi rồi thử lại."
+          }
+        }
+      }
+    },
+    "Your Mac couldn’t confirm that it’s you. Try again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac không xác nhận được đó là bạn. Hãy thử lại."
+          }
+        }
+      }
+    },
+    "Your Mac couldn’t make the machine." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac không tạo được máy ảo."
+          }
+        }
+      }
     },
     "Your Mac didn’t say whether your answer came in time" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac không cho biết câu trả lời có đến kịp không"
+          }
+        }
+      }
     },
     "Your Mac doesn’t have this picture or video anymore." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac không còn ảnh hoặc video này."
+          }
+        }
+      }
+    },
+    "Your Mac doesn’t know this device anymore. Add the Mac again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac không còn nhận ra thiết bị này. Hãy thêm lại máy Mac."
+          }
+        }
+      }
+    },
+    "Your Mac doesn’t know this work anymore. It may be done." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac không còn theo dõi việc này. Có thể việc đã xong."
+          }
+        }
+      }
+    },
+    "Your Mac doesn’t offer this system anymore." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac không còn cung cấp hệ thống này."
+          }
+        }
+      }
+    },
+    "Your Mac doesn’t take machines from this device." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac không nhận máy ảo từ thiết bị này."
+          }
+        }
+      }
+    },
+    "Your Mac has a machine with this name. Choose another name." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac đã có máy ảo mang tên này. Hãy chọn tên khác."
+          }
+        }
+      }
+    },
+    "Your Mac is making a machine with this name. Choose another name." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac đang tạo máy ảo mang tên này. Hãy chọn tên khác."
+          }
+        }
+      }
+    },
+    "Your Mac is still making this machine. Delete the machine to stop it." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac vẫn đang tạo máy ảo này. Để dừng, hãy xóa máy ảo."
+          }
+        }
+      }
+    },
+    "Your Mac is still working on this." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac vẫn đang làm việc này."
+          }
+        }
+      }
+    },
+    "Your Mac isn’t making this machine anymore." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac không còn tạo máy ảo này."
+          }
+        }
+      }
+    },
+    "Your Mac isn’t paired with that Mac anymore." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac không còn ghép đôi với máy kia."
+          }
+        }
+      }
     },
     "Your Mac knows this device as something other than an iPhone." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac nhận thiết bị này không phải là iPhone."
+          }
+        }
+      }
+    },
+    "Your organization doesn’t allow this on your Mac." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tổ chức của bạn không cho phép việc này trên máy Mac."
+          }
+        }
+      }
     },
     "“%@” can’t be reached now. It gets your answer from iCloud." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiện không thể kết nối với “%@”. Máy sẽ nhận câu trả lời của bạn từ iCloud."
+          }
+        }
+      }
     },
     "“%@” can’t be used now." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiện không thể dùng “%@”."
+          }
+        }
+      }
     },
     "“%@” didn’t answer." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” không trả lời."
+          }
+        }
+      }
     },
     "“%@” didn’t get your answer. Check the connection, then answer again." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” chưa nhận được câu trả lời của bạn. Hãy kiểm tra kết nối rồi trả lời lại."
+          }
+        }
+      }
     },
     "“%@” hasn’t said yet how the question ended." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” chưa cho biết kết quả của câu hỏi."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

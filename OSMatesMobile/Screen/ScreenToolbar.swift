@@ -75,16 +75,26 @@ struct ScreenToolbar: ToolbarContent {
 }
 
 struct ControlButton: View {
+    // Keys of their own, as the bar has room for a short word only.
+    private static let take = LocalizedStringResource(
+        "control.take.short", defaultValue: "Take Control",
+        comment: "A button beside the machine’s name; keep it short")
+    private static let giveBack = LocalizedStringResource(
+        "control.return.short", defaultValue: "Return Control",
+        comment: "A button beside the machine’s name; keep it short")
+
     let model: ScreenModel
 
     var body: some View {
         if model.canTakeControl {
-            Button("Take Control") { Task { await model.takeControl() } }
+            Button(Self.take) { Task { await model.takeControl() } }
                 .buttonStyle(.glassProminent)
                 .disabled(model.isChangingControl)
+                .accessibilityLabel("Take Control")
         } else if model.canReturnControl {
-            Button("Return Control") { Task { await model.returnControl() } }
+            Button(Self.giveBack) { Task { await model.returnControl() } }
                 .disabled(model.isChangingControl)
+                .accessibilityLabel("Return Control")
         }
     }
 }

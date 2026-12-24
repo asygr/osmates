@@ -66,9 +66,11 @@ final class GuestTests: XCTestCase {
 
     @MainActor func testEachStateOfAFolderSaysWhatToDo() throws {
         for (scene, title) in [
-            ("filesEmpty", "Empty Folder"), ("filesGone", "Not There Anymore"), ("filesFailed", "That Didn’t Work"),
-            ("filesNoAgent", "OSMates Agent Isn’t Running"), ("filesNotSignedIn", "Nobody Is Signed In"),
-            ("filesMachineOff", "The Machine Is Off"),
+            ("filesEmpty", "Empty Folder"), ("filesGone", "It was moved, renamed or deleted in the machine."),
+            ("filesFailed", "Can’t Show the Files"),
+            ("filesNoAgent", "OSMates Agent doesn’t run in the machine. Wait a moment, or install it there."),
+            ("filesNotSignedIn", "Nobody is signed in to the machine. Sign in, then try again."),
+            ("filesMachineOff", "The machine is off. Start it, then try again."),
         ] {
             let app = launch(scene)
             XCTAssertTrue(app.staticTexts[title].firstMatch.waitForExistence(timeout: 20), scene)
@@ -107,7 +109,7 @@ final class GuestTests: XCTestCase {
     @MainActor func testEachStateOfATerminalSaysWhatToDo() throws {
         for (scene, title) in [
             ("terminalConnecting", "Connecting…"), ("terminalFailed", "No Shell Opened"),
-            ("terminalNoAgent", "OSMates Agent Isn’t Running"), ("terminalSSHOff", "SSH Is Off"),
+            ("terminalNoAgent", "OSMates Agent doesn’t run"), ("terminalSSHOff", "SSH is off."),
             ("terminalMachineOff", "The Machine Is Off"), ("terminalNewKeys", "The Machine Has New SSH Keys"),
             ("terminalLost", "Disconnected"),
         ] {

@@ -1,6 +1,6 @@
 import Foundation
 
-// A refusal in the Mac's words.
+// A refusal. The apps word it by its code, as the Mac's words are English.
 public struct MacProblem: Hashable, Sendable, Codable {
     public static let noSuchMachine = "noSuchMachine"
     public static let machineNotRunning = "machineNotRunning"

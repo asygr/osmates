@@ -53,9 +53,10 @@ date: 2026-12-24
     that asks the Mac for ranges of 1 to 8 MiB, since each is a line in the audit trail. A session has a video for each
     time the agent had the machine. The player goes to the one that shows the chosen step, and on to the next at a
     video's end. A step no video shows has its picture instead.
-12. **The app words what it knows by its code.** A problem's code picks the app's own sentence. Only an unknown one shows
-    the Mac's words, since a person has to know that something failed. Why a recording ended is a code alone, and the app
-    says nothing for one it doesn't know.
+12. **The app words what it knows by its code.** A problem's code picks the app's own sentence, and the app doesn't
+    compile while a code of the contract has none. A code of a newer Mac, and one that stands for many causes such as
+    `internalError`, show the Mac's English under it, since nothing else says what is wrong. Why a recording ended is a
+    code alone, and the app says nothing for one it doesn't know.
 13. **The app group goes with the signing.** `OSMATES_MOBILE_ICLOUD` fills in the group's name in the entitlements and in
     `Info.plist`. Without it widgets and complications say that OSMates has to be opened.
 

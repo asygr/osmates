@@ -49,18 +49,12 @@ public enum SavedFirst: Hashable, Sendable {
 public struct SnapshotList: Hashable, Sendable {
     public var snapshots: [MachineSnapshot]
     public var savesFirst: SavedFirst
-    // Why nothing would be saved.
-    public var savesFirstProblem: MacProblem?
     // The machine runs, and a revert turns it off without shutting down.
     public var turnsOff: Bool
 
-    public init(
-        _ snapshots: [MachineSnapshot], savesFirst: SavedFirst = .disk, savesFirstProblem: MacProblem? = nil,
-        turnsOff: Bool = false
-    ) {
+    public init(_ snapshots: [MachineSnapshot], savesFirst: SavedFirst = .disk, turnsOff: Bool = false) {
         self.snapshots = snapshots
         self.savesFirst = savesFirst
-        self.savesFirstProblem = savesFirstProblem
         self.turnsOff = turnsOff
     }
 }

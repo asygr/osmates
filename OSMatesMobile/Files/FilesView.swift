@@ -32,8 +32,7 @@ struct FilesView: View {
             if !transfers.isEmpty {
                 Section("Transfers") {
                     ForEach(transfers) { transfer in
-                        TransferRow(
-                            transfer: transfer, transfers: library.transfers, machine: machine?.name ?? "", mac: mac)
+                        TransferRow(transfer: transfer, transfers: library.transfers, mac: mac)
                     }
                 }
             }
@@ -92,7 +91,7 @@ struct FilesView: View {
         case .shown(let files) where files.isEmpty && transfers.isEmpty:
             ContentUnavailableView("Empty Folder", systemImage: "folder")
         case .failed(let failure) where transfers.isEmpty:
-            ProblemView(words: ProblemWords(failure, machine: machine?.name ?? "", mac: mac)) {
+            ProblemView(words: PageWords("Can’t Show the Files", failure.text(mac: mac))) {
                 if model.place.names.isEmpty, model.place.folder != .home, failure.isRefusal(MacProblem.noSuchFile) {
                     Button("Go to Home") { go(to: .home) }
                 } else {

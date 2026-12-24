@@ -104,7 +104,7 @@ struct CoverWords {
         case .inputLost: String(localized: "Your last input may not have reached the machine")
         case .copied: String(localized: "Copied from the machine")
         case .pasted: String(localized: "On the machine’s clipboard. Paste it there.")
-        case .failed(.refused(let problem)): problem.title
+        case .failed(.refused(let problem)): problem.words
         case .failed: String(localized: "Your Mac didn’t answer")
         }
     }

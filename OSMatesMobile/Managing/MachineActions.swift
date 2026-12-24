@@ -2,7 +2,7 @@ import OSMatesMobileDomain
 import OSMatesMobilePresentation
 import SwiftUI
 
-// One thing the Mac offers for a machine. What it can't do now says why, in the Mac's words.
+// One thing the Mac offers for a machine. What it can't do now says why.
 struct ActionButton: View {
     enum Place { case menu, row }
 
@@ -23,7 +23,7 @@ struct ActionButton: View {
             case .menu:
                 Text(verbatim: action.title)
                 // A second text of a menu's item stands small under the first.
-                if !action.isAvailable, let problem = action.problem { Text(verbatim: problem.title) }
+                if !action.isAvailable, let problem = action.problem { Text(verbatim: problem.words) }
                 Image(systemName: action.symbol)
             }
         }

@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 extension HomeFolder {
     var title: LocalizedStringResource {
         switch self {
-        case .home: "Home"
+        case .home: LocalizedStringResource("home.folder", defaultValue: "Home", comment: "The account’s folder")
         case .downloads: "Downloads"
         case .documents: "Documents"
         case .desktop: "Desktop"
@@ -63,7 +63,7 @@ extension Date {
 
 @MainActor extension FileTransfers.Transfer {
     // Under its name. `mac` is nil once it is gone.
-    func status(machine: String, mac: PairedMac?) -> String {
+    func status(mac: PairedMac?) -> String {
         switch state {
         case .waiting: String(localized: "Waiting", comment: "A file that is sent after another one")
         case .running:
@@ -76,22 +76,17 @@ extension Date {
             case (.fromMachine, nil): String(localized: "Downloading")
             }
         case .arrived: String(localized: "On this \(Device.name) until you remove it")
-        case .failed(let failure): failure.text(machine: machine, mac: mac)
+        case .failed(let failure): failure.text(mac: mac)
         }
     }
 }
 
 @MainActor extension TransferFailure {
-    func text(machine: String, mac: PairedMac?) -> String {
+    func text(mac: PairedMac?) -> String {
         switch self {
         case .noSpace: String(localized: "This \(Device.name) is full.")
         case .fileUnavailable: String(localized: "The file can’t be read on this \(Device.name).")
-        case .mac(let failure): ProblemWords(failure, machine: machine, mac: mac).sentence
+        case .mac(let failure): failure.text(mac: mac)
         }
     }
-}
-
-extension ProblemWords {
-    // In one line of a row.
-    fileprivate var sentence: String { "\(String(localized: title)). \(detail)" }
 }

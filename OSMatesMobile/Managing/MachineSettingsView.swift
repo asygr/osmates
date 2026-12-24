@@ -143,13 +143,12 @@ struct MachineSettingsView: View {
         }
     }
 
-    // The Mac's words, once.
     @ViewBuilder private func why(_ problems: [MacProblem]) -> some View {
-        if let problem = problems.first { Text(verbatim: problem.title) }
+        if let problem = problems.first { Text(verbatim: problem.words) }
     }
 
     @ViewBuilder private func shutDown(_ problems: [MacProblem]) -> some View {
-        if problems.contains(where: { $0.code == MacProblem.settingNeedsMachineOff }), let machine,
+        if problems.contains(where: { $0.known == .settingNeedsMachineOff }), let machine,
             let action = machine.action(.shutDown), action.isAvailable
         {
             Section {

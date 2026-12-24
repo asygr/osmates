@@ -255,7 +255,7 @@ struct SnapshotView: View {
                         !action.isAvailable || !isCurrent
                             || app.library.isSending(to: machine.id, on: reference.macID))
                 } footer: {
-                    if let problem = action.problem { Text(verbatim: problem.title) }
+                    if let problem = action.problem { Text(verbatim: problem.words) }
                 }
             }
             Section {

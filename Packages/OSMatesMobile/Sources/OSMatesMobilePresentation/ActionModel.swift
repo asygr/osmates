@@ -31,12 +31,12 @@ public final class ActionModel {
             case forceStop(ForceStopWarning?)
             case delete(snapshotCount: Int)
             case undoSession(SessionUndo)
-            case revert(MachineSnapshot, savesFirst: SavedFirst, problem: MacProblem?, turnsOff: Bool)
+            case revert(MachineSnapshot, savesFirst: SavedFirst, turnsOff: Bool)
             case deleteSnapshot(MachineSnapshot)
             case deleteCreation(isRunning: Bool)
             case newTPM
-            // The Mac says what stands still, and for how long.
-            case stall(MacProblem)
+            // Windows may stop answering while the Mac does it.
+            case stall
         }
 
         public var topic: Topic
@@ -139,7 +139,7 @@ public final class ActionModel {
         let order = MachineOrder.revert(snapshotID: snapshot.id, savesFirst: list.savesFirst)
         await ask(
             .revert(
-                snapshot, savesFirst: list.savesFirst, problem: list.savesFirstProblem, turnsOff: list.turnsOff),
+                snapshot, savesFirst: list.savesFirst, turnsOff: list.turnsOff),
             if: action.needsConfirmation, Request(.machine(machine.id, order), on: macID, name: machine.name))
     }
 
@@ -222,14 +222,14 @@ extension ActionModel.Request {
             return (.newTPM, .machine(id, .clone(clone)))
         case (MacProblem.diskFragmented, .clone(var clone)) where !clone.acceptsStall:
             clone.acceptsStall = true
-            return (.stall(problem), .machine(id, .clone(clone)))
+            return (.stall, .machine(id, .clone(clone)))
         case (MacProblem.diskFragmented, .takeSnapshot(let name, let includesMemory, acceptsStall: false)):
             return (
-                .stall(problem),
+                .stall,
                 .machine(id, .takeSnapshot(name: name, includesMemory: includesMemory, acceptsStall: true))
             )
         case (MacProblem.diskFragmented, .deleteSnapshot(let snapshot, acceptsStall: false)):
-            return (.stall(problem), .machine(id, .deleteSnapshot(snapshot, acceptsStall: true)))
+            return (.stall, .machine(id, .deleteSnapshot(snapshot, acceptsStall: true)))
         default: return nil
         }
     }

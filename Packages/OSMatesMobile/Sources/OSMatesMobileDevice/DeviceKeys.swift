@@ -24,11 +24,12 @@ public struct DeviceKeySet: Sendable {
 }
 
 extension WatchIntroduction {
-    public init(name: String, model: String?, keys: DeviceKeySet) {
+    public init(name: String, model: String?, keys: DeviceKeySet) throws(KeyFailure) {
+        guard let sealing = keys.sealing else { throw .unavailable }
         self.init(
             id: keys.tls.publicKey.thumbprint, name: name, model: model,
             tlsKey: keys.tls.publicKey.x963Representation, answerKey: keys.answer.x963Representation,
-            sealingKey: keys.sealing.x963Representation)
+            sealingKey: sealing.x963Representation)
     }
 }
 

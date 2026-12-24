@@ -4,6 +4,7 @@ import OSMatesMobileApplication
 import OSMatesMobileDemo
 import OSMatesMobileDevice
 import OSMatesMobileDomain
+import OSMatesMobileKeys
 import OSMatesMobileQuestions
 import OSMatesMobileTesting
 import OSMatesRemoteProtocol
@@ -66,7 +67,7 @@ import Testing
 
         let link = try await MacConnector(keys: phoneKeys, agent: agent).connect(to: mac).link
         defer { link.close() }
-        let watch = WatchIntroduction(
+        let watch = try WatchIntroduction(
             name: "Apple Watch", model: "Watch7,1", keys: try await watchKeys.forPairing(isFirst: true))
         try await link.addWatch(watch, key: OrderKey())
         #expect(try await link.watches() == [PairedWatch(id: watch.id, name: "Apple Watch")])

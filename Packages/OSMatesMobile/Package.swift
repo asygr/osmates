@@ -73,8 +73,9 @@ let package = Package(
             name: "OSMatesMobileDemo",
             dependencies: [
                 "OSMatesMobileApplication", "OSMatesMobileClient", "OSMatesMobileDevice", "OSMatesMobileDomain",
-                "OSMatesMobileQuestions", "OSMatesMobileTerminal", .product(name: "NIOCore", package: "swift-nio"),
-                .product(name: "NIOSSH", package: "swift-nio-ssh"), api, fakeMac, remoteProtocol, runtime, screenViewer,
+                "OSMatesMobileKeys", "OSMatesMobileQuestions", "OSMatesMobileTerminal",
+                .product(name: "NIOCore", package: "swift-nio"), .product(name: "NIOSSH", package: "swift-nio-ssh"),
+                api, fakeMac, remoteProtocol, runtime, screenViewer,
             ],
             resources: [.process("Resources")]),
         .target(

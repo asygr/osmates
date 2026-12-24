@@ -49,7 +49,7 @@ import UIKit
         case .macTooOld: String(localized: "Update OSMates on Your Mac")
         case .appTooOld: String(localized: "Update OSMates on This \(Device.name)")
         case .keys, .cannotConfirm: String(localized: "This \(Device.name)’s Keys Can’t Be Used")
-        case .refused(let problem): problem.title
+        case .refused: String(localized: "Your Mac Can’t Be Added")
         case .unreachable, .otherComputer, .endedAfterKey, .maybeRemoved, .removed:
             mac.map { String(localized: "Can’t Reach “\($0)”") } ?? String(localized: "Can’t Reach Your Mac")
         }
@@ -64,7 +64,7 @@ import UIKit
         case .keys(.lost):
             String(localized: "Your Macs know keys that are gone. Remove your Macs in Settings, then add them again.")
         case .keys, .cannotConfirm: String(localized: "Restart this \(Device.name), then try again.")
-        case .refused(let problem): problem.detail ?? String(localized: "Try again in a minute.")
+        case .refused(let problem): problem.text
         case .otherComputer:
             String(localized: "Another computer answered at its address. Show a new code on your Mac and scan that.")
         case .unreachable, .endedAfterKey, .maybeRemoved, .removed:

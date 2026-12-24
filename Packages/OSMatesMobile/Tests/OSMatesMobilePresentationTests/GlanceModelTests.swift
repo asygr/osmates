@@ -24,10 +24,11 @@ import Testing
     func app(watch: FakeWatchLink? = nil, demo: QuestionDesk? = nil) async throws -> AppModel {
         let desk = desk()
         let app = AppModel(
-            desk: desk, service: FakePairing(),
+            desk: desk, shells: FakeShells(), service: FakePairing(),
             device: DeviceDescription(name: "iPhone", kind: .iPhone, model: ""), hasPasscode: { true },
             glances: GlanceKeeper(store: glances) {},
-            watch: watch.map { WatchPairing(link: $0, library: desk.library) }, makeDemo: { demo ?? desk })
+            watch: watch.map { WatchPairing(link: $0, library: desk.library) },
+            makeDemo: { (demo ?? desk, FakeShells()) })
         connector.answer(link)
         app.start()
         link.send(.caughtUp)

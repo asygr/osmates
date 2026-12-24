@@ -31,12 +31,12 @@ public enum TerminalKey: Sendable {
 #if !os(macOS)
     // The keychain holds the enclave's own wrapped form of the key, which opens on this device only, while it is
     // unlocked.
-    enum TerminalKeyItem {
+    public enum TerminalKeyItem {
         private static var query: [CFString: Any] {
             [kSecClass: kSecClassGenericPassword, kSecAttrService: "com.osmates.device", kSecAttrAccount: "terminal"]
         }
 
-        static func key() throws(KeyFailure) -> TerminalKey {
+        public static func key() throws(KeyFailure) -> TerminalKey {
             var found: CFTypeRef?
             let query = query.merging([kSecReturnData: true, kSecMatchLimit: kSecMatchLimitOne]) { $1 }
             switch SecItemCopyMatching(query as CFDictionary, &found) {
