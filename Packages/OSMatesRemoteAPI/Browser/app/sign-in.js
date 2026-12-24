@@ -15,7 +15,7 @@ export function signIn() {
     show("Sign In",
       el("h1", { text: "Sign In" }), el("p", { text: `Use your passkey for ${location.hostname}.` }),
       el("div", { class: "actions" }, button("Sign In with Passkey", doing(work, problem), { class: "primary" })), problem,
-      el("p", { class: "detail", text: "No passkey yet? On your Mac, open OSMates > Settings > Remote and add a browser." }));
+      el("p", { class: "detail", text: "No passkey yet? On your Mac, open OSMates > Settings > Remote and click Add a Passkey." }));
   });
 }
 
