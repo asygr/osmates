@@ -108,24 +108,46 @@ extension DeviceRefusal {
     // For a connection without a screen: osmatesd's log, a move's state and the command line.
     init(_ failure: MacFailure, mac: String) {
         self.init(
-            code: ServiceError.EncodedCase.remoteUnavailable.rawValue, message: failure.reason(mac))
+            code: ServiceError.EncodedCase.remoteUnavailable.rawValue, message: failure.reason(mac).description)
     }
 }
 
 extension MacFailure {
-    public func reason(_ mac: String) -> String {
+    public func reason(_ mac: String) -> FailureReason { .remote(.otherMac(other, name: mac)) }
+
+    fileprivate var other: OtherMacFailure {
         switch self {
-        case .noNetwork: "this Mac has no network"
-        case .unreachable: "\(mac) didn't answer"
-        case .localNetworkDenied: "macOS keeps OSMates from the local network: see System Settings > Privacy & Security"
-        case .otherComputer: "another computer answers at \(mac)'s address"
-        case .endedAfterKey: "\(mac) ended the connection"
-        case .maybeRemoved, .removed: "\(mac) no longer knows this Mac: pair the two again"
-        case .appTooOld: "\(mac) has a newer OSMates: update this Mac's"
-        case .macTooOld: "\(mac) has an older OSMates: update it there"
-        case .cannotConfirm: "\(mac) needs a confirmation this Mac can't give"
-        case .keys: "this Mac's keys don't work"
-        case .refused(let problem): [problem.title, problem.detail].compactMap(\.self).joined(separator: " ")
+        case .noNetwork: .noNetwork
+        case .unreachable: .unreachable
+        case .localNetworkDenied: .localNetworkDenied
+        case .otherComputer: .otherComputer
+        case .endedAfterKey: .endedConnection
+        case .maybeRemoved, .removed: .notKnownThere
+        case .appTooOld: .tooNew
+        case .macTooOld: .tooOld
+        case .cannotConfirm: .cannotConfirm
+        case .keys: .keysNotWorking
+        case .refused(let problem):
+            .refused([problem.title, problem.detail].compactMap(\.self).joined(separator: " "))
+        }
+    }
+}
+
+extension PairingFailure {
+    // Why, for the person at this Mac.
+    public func reason(_ mac: String) -> FailureReason { .remote(.otherMac(other, name: mac)) }
+
+    private var other: OtherMacFailure {
+        switch self {
+        case .refused: .pairingRefused
+        case .expired: .pairingExpired
+        case .closed: .pairingClosed
+        case .busy: .pairingBusy
+        case .otherDigits: .otherDigits
+        case .notSaved: .pairingNotSaved
+        case .notAnAddress: .notAnAddress
+        case .notAPairingCode, .codeOutOfDate: .codeOutOfDate
+        case .mac(let failure): failure.other
         }
     }
 }

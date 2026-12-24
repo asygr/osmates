@@ -31,7 +31,8 @@
             return OtherMac(
                 id: Self.id, name: "Mac Studio", isReachable: self != .unreachable,
                 machines: self == .empty ? [] : machines,
-                problem: self == .unreachable ? "This Mac can’t reach “Mac Studio”." : nil,
+                problem: self == .unreachable
+                    ? Explanation(.reason(.remote(.otherMac(.unreachable, name: "Mac Studio")))) : nil,
                 questions: self == .question ? [question] : [])
         }
 

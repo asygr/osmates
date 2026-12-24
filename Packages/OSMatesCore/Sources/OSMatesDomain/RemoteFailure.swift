@@ -31,6 +31,7 @@ public indirect enum RemoteFailure: Codable, Hashable, Sendable, Worded {
     case pairingEndedBeforeCode(host: String)
     case pairingNotKept
     case pairingNotSaved(FailureReason)
+    case otherMac(OtherMacFailure, name: String)
 
     public func description(in words: Wording) -> String {
         switch self {
@@ -96,6 +97,8 @@ public indirect enum RemoteFailure: Codable, Hashable, Sendable, Worded {
             words("The pairing wasn't kept.")
         case .pairingNotSaved(let reason):
             words("osmatesd didn't keep the pairing: \(words.reason(reason))")
+        case .otherMac(let failure, let name):
+            failure.description(of: name, in: words)
         }
     }
 }

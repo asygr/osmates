@@ -378,23 +378,7 @@ private enum VirtualMachineSSHFiles {
     static let hostKey = "/etc/ssh/ssh_host_ed25519_key.pub"
 }
 
-@Suite struct ByteRangeTests {
-    @Test(
-        arguments: [
-            ("bytes=0-4", 0..<5), ("bytes=5-", 5..<10), ("bytes=-3", 7..<10), ("bytes=2-99", 2..<10),
-            ("bytes=-99", 0..<10), ("bytes=5-2", nil), ("bytes=0-1,3-4", nil), ("items=0-1", nil), ("bytes=-", nil),
-            ("bytes=99999999999999999999-", nil),
-        ] as [(String, Range<UInt64>?)])
-    func readsOneRange(_ field: String, _ expected: Range<UInt64>?) throws {
-        #expect(try ByteRange.asked(field, ifRange: nil, tag: "\"a\"", size: 10) == expected)
-    }
-
-    @Test(arguments: ["bytes=10-", "bytes=10-12", "bytes=-0"]) func refusesARangePastTheEnd(_ field: String) {
-        #expect(throws: ProblemError.self) {
-            try ByteRange.asked(field, ifRange: nil, tag: "\"a\"", size: 10)
-        }
-    }
-
+@Suite struct DispositionTests {
     @Test func aGuestsNameStaysInItsField() {
         let name = RemoteOperations.disposition("a\"; b\r\nX: ệ.txt")
         #expect(name == "attachment; filename*=UTF-8''a%22%3B%20b%0D%0AX%3A%20%E1%BB%87.txt")

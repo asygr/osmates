@@ -257,13 +257,6 @@
             }
         }
 
-        private struct NoShells: ShellOpening {
-            func publicKey() async throws(KeyFailure) -> String { throw .unavailable }
-            func open(_ route: TerminalRoute, size: TerminalSize) async throws(ShellFailure) -> any Shell {
-                throw .failed
-            }
-        }
-
         private struct UnreadableStore: MacStore {
             func load() async throws -> [PairedMac] { throw CocoaError(.fileReadCorruptFile) }
             func save(_ macs: [PairedMac]) async throws {}

@@ -58,6 +58,7 @@ private struct ShownKeys: OSMatesMobileDevice.DeviceKeys {
     func confirmationKey() async throws(KeyFailure) -> SigningKey? { nil }
     func answerKey() async throws(KeyFailure) -> SigningKey { throw .unavailable }
     func sealingKey() async throws(KeyFailure) -> any SealingKey { throw .unavailable }
+    func terminalKey() async throws(KeyFailure) -> TerminalKey { throw .unavailable }
     func forPairing(isFirst: Bool) async throws(KeyFailure) -> DeviceKeySet { set }
 }
 

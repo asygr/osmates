@@ -78,9 +78,11 @@ import Testing
         try await eventually(timeout: .seconds(10)) { model.macs.first?.machines == [machine] }
         // Out of reach, what is known of it stays.
         feed.show(
-            OtherMac(id: Self.studio, name: "Studio", isReachable: false, machines: [machine], problem: "No answer."))
+            OtherMac(
+                id: Self.studio, name: "Studio", isReachable: false, machines: [machine],
+                problem: Explanation(problem: "No answer.")))
         try await eventually(timeout: .seconds(10)) { model.macs.first?.reachable == false }
-        #expect(model.macs.first?.machines == [machine] && model.macs.first?.problem == "No answer.")
+        #expect(model.macs.first?.machines == [machine] && model.macs.first?.problem?.problem == "No answer.")
         feed.show()
         try await eventually(timeout: .seconds(10)) { model.macs.isEmpty && model.approvals.isEmpty }
     }

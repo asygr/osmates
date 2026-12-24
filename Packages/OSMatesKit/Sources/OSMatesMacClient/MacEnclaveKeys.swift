@@ -23,6 +23,7 @@ public struct MacEnclaveKeys: OSMatesMobileDevice.DeviceKeys {
 
     public func tls() async throws(KeyFailure) -> TLSIdentity { throw .unavailable }
     public func sealingKey() async throws(KeyFailure) -> any SealingKey { throw .unavailable }
+    public func terminalKey() async throws(KeyFailure) -> TerminalKey { throw .unavailable }
     public func forPairing(isFirst: Bool) async throws(KeyFailure) -> DeviceKeySet { throw .unavailable }
 
     public func answerKey() async throws(KeyFailure) -> SigningKey {

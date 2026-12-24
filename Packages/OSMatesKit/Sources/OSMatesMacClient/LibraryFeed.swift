@@ -197,15 +197,8 @@ extension OtherMac {
         self.init(
             id: id, name: snapshot.mac.name, isReachable: snapshot.state.isConnected && snapshot.isCurrent,
             machines: (snapshot.machines ?? []).compactMap(RemoteMachine.init),
-            problem: snapshot.state.failure.map { $0.reason(snapshot.mac.name).sentence },
+            problem: snapshot.state.failure.map { Explanation(.reason($0.reason(snapshot.mac.name))) },
             questions: snapshot.questions.compactMap(ApprovalRequest.init))
-    }
-}
-
-extension String {
-    fileprivate var sentence: String {
-        let start = prefix(1).uppercased() + dropFirst()
-        return last.map { ".!?”".contains($0) } == true ? start : start + "."
     }
 }
 

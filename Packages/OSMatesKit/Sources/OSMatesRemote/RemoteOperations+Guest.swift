@@ -94,7 +94,8 @@ extension RemoteOperations {
         let disposition = Self.disposition(file.name)
         let range: Range<UInt64>?
         do {
-            range = try ByteRange.asked(input.headers.range, ifRange: input.headers.ifRange, tag: tag, size: file.size)
+            range = try ByteRange.bytes(
+                of: input.headers.range, ifRange: input.headers.ifRange, tag: tag, size: file.size)
         } catch {
             _ = try? await transfer(.close(file.id))
             throw error
@@ -185,32 +186,6 @@ extension Components.Schemas.File {
         self.init(
             name: file.name, kind: .init(text: file.kind.rawValue), sizeBytes: file.size.map { .init(clamping: $0) },
             modifiedAt: file.modified)
-    }
-}
-
-// One range of RFC 9110 section 14.
-enum ByteRange {
-    // Nil for the whole file: without one, for a file that isn't `ifRange` any more, and for units or lists this Mac
-    // doesn't know.
-    static func asked(_ field: String?, ifRange: String?, tag: String, size: UInt64) throws -> Range<UInt64>? {
-        guard let field, ifRange == nil || ifRange == tag, let match = field.wholeMatch(of: /bytes=(\d*)-(\d*)/)
-        else { return nil }
-        let bounds = (UInt64(match.1), UInt64(match.2))
-        guard match.1.isEmpty == (bounds.0 == nil), match.2.isEmpty == (bounds.1 == nil) else { return nil }
-        let range: Range<UInt64>
-        switch bounds {
-        case (nil, nil): return nil
-        case (let first?, nil): range = min(first, size)..<size
-        case (nil, let last?): range = size - min(last, size)..<size
-        case (let first?, let last?):
-            guard first <= last else { return nil }
-            range = min(first, size)..<(last < size ? last + 1 : size)
-        }
-        guard !range.isEmpty else {
-            throw ProblemError(
-                416, .invalidRequest, "The file has \(size) bytes.", fields: [(.contentRange, "bytes */\(size)")])
-        }
-        return range
     }
 }
 

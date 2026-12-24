@@ -26,7 +26,7 @@ public final class WatchAppModel {
         introduce: @escaping () async throws(KeyFailure) -> WatchIntroduction,
         makeDemo: @escaping () throws -> QuestionDesk
     ) {
-        own = LibraryModel(desk: desk)
+        own = LibraryModel(desk: desk, shells: NoShells())
         self.phone = phone
         self.introduce = introduce
         self.glances = glances
@@ -76,7 +76,7 @@ public final class WatchAppModel {
 
     public func startDemo() {
         guard demo == nil, let desk = try? makeDemo() else { return }
-        let model = LibraryModel(desk: desk)
+        let model = LibraryModel(desk: desk, shells: NoShells())
         model.changed = { [weak self] in self?.showGlance() }
         demo = model
         model.start()
@@ -114,5 +114,15 @@ extension LibraryModel {
     // Every Mac said what it has, or that it can't be reached.
     fileprivate var isSettled: Bool {
         contents != .loading && macs.allSatisfy { $0.isCurrent || $0.state.failure != nil }
+    }
+}
+
+// The Watch has no terminal.
+public struct NoShells: ShellOpening {
+    public init() {}
+
+    public func publicKey() async throws(KeyFailure) -> String { throw .unavailable }
+    public func open(_ route: TerminalRoute, size: TerminalSize) async throws(ShellFailure) -> any Shell {
+        throw .failed
     }
 }

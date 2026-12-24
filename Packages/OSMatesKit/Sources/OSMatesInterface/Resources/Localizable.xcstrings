@@ -1133,6 +1133,16 @@
         }
       }
     },
+    "%@ didn't answer" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” không trả lời"
+          }
+        }
+      }
+    },
     "%@ didn’t start at login" : {
       "localizations" : {
         "vi" : {
@@ -1298,6 +1308,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ được tải về khi “%2$@” chưa được gắn đang nằm trên ổ đĩa khởi động của bạn."
+          }
+        }
+      }
+    },
+    "%@ ended the connection" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” đã ngắt kết nối"
           }
         }
       }
@@ -1744,6 +1764,16 @@
         }
       }
     },
+    "%@ has a newer OSMates: update this Mac's" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” có OSMates mới hơn: hãy cập nhật OSMates trên máy Mac này"
+          }
+        }
+      }
+    },
     "%@ has an empty label" : {
       "comment" : "What is wrong with a host name in an allowlist, after a colon",
       "localizations" : {
@@ -1751,6 +1781,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ có một nhãn trống"
+          }
+        }
+      }
+    },
+    "%@ has an older OSMates: update it there" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” có OSMates cũ hơn: hãy cập nhật trên máy đó"
           }
         }
       }
@@ -4249,12 +4289,32 @@
         }
       }
     },
+    "%@ needs a confirmation this Mac can't give" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” cần một xác nhận mà máy Mac này không thực hiện được"
+          }
+        }
+      }
+    },
     "%@ needs an IPSW of macOS 27 or later, whose first boot makes the account and installs the guest agent that sets Xcode up." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ cần IPSW của macOS 27 trở lên, vì lần khởi động đầu tiên sẽ tạo tài khoản và cài đặt phần mềm hỗ trợ để thiết lập Xcode."
+          }
+        }
+      }
+    },
+    "%@ no longer knows this Mac: pair the two again" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” không còn nhận ra máy Mac này: hãy ghép đôi lại hai máy"
           }
         }
       }
@@ -14263,22 +14323,22 @@
         }
       }
     },
-    "Choose its name in the store both Macs use for roaming." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chọn tên của máy đó trong kho lưu trữ mà cả hai máy Mac dùng cho Dùng trên nhiều máy Mac."
-          }
-        }
-      }
-    },
     "Choose it as a %@ network, or give this network another name." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chọn mạng đó làm mạng %@ hoặc đặt tên khác cho mạng này."
+          }
+        }
+      }
+    },
+    "Choose its name in the store both Macs use for roaming." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn tên của máy đó trong kho lưu trữ mà cả hai máy Mac dùng cho Dùng trên nhiều máy Mac."
           }
         }
       }
@@ -21961,22 +22021,22 @@
         }
       }
     },
-    "Its connections and its agents’ sessions here end now, with their hold on machines. Pair again to connect." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Các kết nối và phiên agent của máy đó tại đây kết thúc ngay và không còn giữ máy ảo nào. Ghép đôi lại để kết nối."
-          }
-        }
-      }
-    },
     "Its clusters are compressed with zstd, which macOS cannot decode: convert it with qemu-img convert -O qcow2 -c -o compression_type=zlib <file> new.qcow2, or -O raw, first." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Các cluster được nén bằng zstd, macOS không giải nén được: hãy chuyển đổi bằng qemu-img convert -O qcow2 -c -o compression_type=zlib <file> new.qcow2, hoặc -O raw, trước."
+          }
+        }
+      }
+    },
+    "Its connections and its agents’ sessions here end now, with their hold on machines. Pair again to connect." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Các kết nối và phiên agent của máy đó tại đây kết thúc ngay và không còn giữ máy ảo nào. Ghép đôi lại để kết nối."
           }
         }
       }
@@ -27964,6 +28024,16 @@
         }
       }
     },
+    "OSMates couldn't keep the pairing" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSMates không thể lưu ghép đôi"
+          }
+        }
+      }
+    },
     "OSMates couldn't reach the account service. This Mac keeps what the account last said until it runs out." : {
       "localizations" : {
         "vi" : {
@@ -29658,6 +29728,16 @@
         }
       }
     },
+    "Open the screen on another device" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở màn hình trên thiết bị khác"
+          }
+        }
+      }
+    },
     "Open the view again to ask again." : {
       "localizations" : {
         "vi" : {
@@ -29684,16 +29764,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mở “%@”"
-          }
-        }
-      }
-    },
-    "Open the screen on another device" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mở màn hình trên thiết bị khác"
           }
         }
       }
@@ -36982,16 +37052,6 @@
         }
       }
     },
-    "Start pairing an iPhone or iPad" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bắt đầu ghép đôi iPhone hoặc iPad"
-          }
-        }
-      }
-    },
     "Start roaming a machine" : {
       "localizations" : {
         "vi" : {
@@ -38628,16 +38688,6 @@
         }
       }
     },
-    "The Mac wasn’t unpaired." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Không thể hủy ghép đôi máy Mac."
-          }
-        }
-      }
-    },
     "The Mac reaches the internet through %@, a tunnel such as a VPN." : {
       "localizations" : {
         "vi" : {
@@ -38654,6 +38704,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Máy Mac truy cập internet qua %@."
+          }
+        }
+      }
+    },
+    "The Mac wasn’t unpaired." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể hủy ghép đôi máy Mac."
           }
         }
       }
@@ -39448,16 +39508,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quá trình thiết lập desktop bị dừng trước khi hoàn tất."
-          }
-        }
-      }
-    },
-    "The device couldn’t be removed." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Không thể xóa thiết bị."
           }
         }
       }
@@ -41928,16 +41978,6 @@
         }
       }
     },
-    "The other Mac asks to allow this one. Continue only if both show this number." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Máy Mac kia hỏi có cho phép máy này không. Chỉ tiếp tục nếu cả hai máy cùng hiển thị số này."
-          }
-        }
-      }
-    },
     "The newest roster of %@, in place of the ones this Mac verified from %llu on, names a Mac that this Mac removed, or one that Mac let in." : {
       "localizations" : {
         "en" : {
@@ -41960,6 +42000,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ứng dụng chính thức từ osmates.com đăng nhập được."
+          }
+        }
+      }
+    },
+    "The other Mac asks to allow this one. Continue only if both show this number." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac kia hỏi có cho phép máy này không. Chỉ tiếp tục nếu cả hai máy cùng hiển thị số này."
           }
         }
       }
@@ -50390,6 +50440,16 @@
         }
       }
     },
+    "another computer answers at %@'s address" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "một máy tính khác trả lời tại địa chỉ của “%@”"
+          }
+        }
+      }
+    },
     "another machine or app is using it: detach it there, or quit that app, first" : {
       "comment" : "Why a USB device did not go into a machine, after “dev does not take Key:”",
       "localizations" : {
@@ -52113,6 +52173,16 @@
         }
       }
     },
+    "it is pairing with another device: try again in a moment" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "máy đó đang ghép đôi với thiết bị khác: hãy thử lại sau giây lát"
+          }
+        }
+      }
+    },
     "it is paused: %@" : {
       "comment" : "Why a machine cannot be suspended, after “dev cannot be suspended:”",
       "localizations" : {
@@ -53433,6 +53503,16 @@
         }
       }
     },
+    "macOS keeps OSMates from the local network: see System Settings > Privacy & Security" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS không cho OSMates dùng mạng cục bộ: xem Cài đặt hệ thống > Quyền riêng tư & Bảo mật"
+          }
+        }
+      }
+    },
     "macOS keeps OSMates’ background service off until you allow it. In Login Items & Extensions, turn on OSMates under App Background Activity, then come back to this window." : {
       "localizations" : {
         "vi" : {
@@ -54201,6 +54281,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ghép đôi"
+          }
+        }
+      }
+    },
+    "pairing isn't open there: choose Pair a Mac on it, in Settings > Remote" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "máy đó chưa mở ghép đôi: hãy chọn Ghép đôi máy Mac trên máy đó, trong Cài đặt > Từ xa"
           }
         }
       }
@@ -55352,6 +55442,16 @@
         }
       }
     },
+    "that isn't a name or an address" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "đó không phải là tên hoặc địa chỉ"
+          }
+        }
+      }
+    },
     "the Anthropic, OpenAI and Gemini APIs" : {
       "comment" : "What an allowlist preset holds",
       "localizations" : {
@@ -55580,6 +55680,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "bảng nhớ tạm giữa máy ảo và máy Mac này"
+          }
+        }
+      }
+    },
+    "the code doesn't work any more" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mã không còn dùng được"
           }
         }
       }
@@ -56043,6 +56153,16 @@
         }
       }
     },
+    "the numbers were not the same" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hai số không trùng khớp"
+          }
+        }
+      }
+    },
     "the other Mac can't be reached now" : {
       "comment" : "After “Remote is unavailable:”",
       "localizations" : {
@@ -56050,6 +56170,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "hiện không thể kết nối với máy Mac kia"
+          }
+        }
+      }
+    },
+    "the other Mac chose Don't Allow" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "máy Mac kia đã chọn Không cho phép"
           }
         }
       }
@@ -56083,6 +56213,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "máy Mac kia không đăng nhập được vào máy ảo"
+          }
+        }
+      }
+    },
+    "the pairing ended before the other Mac answered" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "quá trình ghép đôi kết thúc trước khi máy Mac kia trả lời"
           }
         }
       }
@@ -56413,6 +56553,16 @@
         }
       }
     },
+    "this Mac has no network" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "máy Mac này không có mạng"
+          }
+        }
+      }
+    },
     "this Mac holds none of its rosters" : {
       "comment" : "Why a roaming store can’t be used, after a colon, as in “Backup can’t be used: …”",
       "localizations" : {
@@ -56497,6 +56647,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "khóa thiết bị của máy Mac này cần bạn cho phép sau bản cập nhật"
+          }
+        }
+      }
+    },
+    "this Mac's keys don't work" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "khóa của máy Mac này không dùng được"
           }
         }
       }

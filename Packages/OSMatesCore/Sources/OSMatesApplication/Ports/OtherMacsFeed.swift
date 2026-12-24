@@ -7,13 +7,13 @@ public struct OtherMac: Hashable, Sendable, Identifiable {
     public var name: String
     public var isReachable: Bool
     public var machines: [RemoteMachine]
-    public var problem: String?
+    public var problem: Explanation?
     // Those this version can show in full, open ones and those that ended lately.
     public var questions: [ApprovalRequest]
 
     public init(
-        id: RemoteDeviceID, name: String, isReachable: Bool, machines: [RemoteMachine] = [], problem: String? = nil,
-        questions: [ApprovalRequest] = []
+        id: RemoteDeviceID, name: String, isReachable: Bool, machines: [RemoteMachine] = [],
+        problem: Explanation? = nil, questions: [ApprovalRequest] = []
     ) {
         self.id = id
         self.name = name

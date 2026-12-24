@@ -105,20 +105,3 @@ private struct KeptPairing: OtherMacPairing {
         }
     }
 }
-
-extension PairingFailure {
-    // Why, for the person at this Mac.
-    public func reason(_ mac: String) -> String {
-        switch self {
-        case .refused: "the other Mac chose Don't Allow"
-        case .expired: "the pairing ended before the other Mac answered"
-        case .closed: "pairing isn't open there; choose Pair a Mac on it, in Settings > Remote"
-        case .busy: "it is pairing with another device; try again in a moment"
-        case .otherDigits: "the numbers were not the same"
-        case .notSaved: "OSMates couldn't keep the pairing"
-        case .notAnAddress: "that isn't a name or an address"
-        case .notAPairingCode, .codeOutOfDate: "the code doesn't work any more"
-        case .mac(let failure): failure.reason(mac)
-        }
-    }
-}

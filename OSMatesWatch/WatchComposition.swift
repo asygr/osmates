@@ -35,7 +35,7 @@ enum WatchComposition {
             WatchAppModel(
                 desk: desk, phone: PhoneSession(), glances: glances,
                 introduce: { () async throws(KeyFailure) in
-                    WatchIntroduction(
+                    try WatchIntroduction(
                         name: WKInterfaceDevice.current().name, model: model,
                         keys: try await keys.forPairing(isFirst: false))
                 },
