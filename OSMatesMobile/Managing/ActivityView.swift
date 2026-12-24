@@ -157,6 +157,11 @@ extension ActivityStep.Action {
         case .endSession: "stop"
         case .takeControl, .returnControl: "hand.raised"
         case .ask, .answer: "questionmark.bubble"
+        case .create: "plus"
+        case .clone: "plus.square.on.square"
+        case .delete: "trash"
+        case .move: "arrow.right"
+        case .signIn: "person"
         case .other: "circle"
         }
     }
