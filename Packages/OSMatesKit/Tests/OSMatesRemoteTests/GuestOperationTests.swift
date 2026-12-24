@@ -116,6 +116,16 @@ import Testing
         #expect(await code { try await world.files(cursor: "?") } == .invalidRequest)
     }
 
+    @Test func theLongestNameHasANextPage() async throws {
+        let world = try await World()
+        let long = String(repeating: "a", count: HomeFile.maximumName)
+        world.guest.home.files = ["downloads/\(long)": Data(), "downloads/b.txt": Data()]
+        let first = try await world.files(limit: 1)
+        #expect(first.items.map(\.name) == [long])
+        let next = try #require(first.nextCursor)
+        #expect(try await world.files(limit: 1, cursor: next).items.map(\.name) == ["b.txt"])
+    }
+
     @Test func aFileGoesThereAndComesBack() async throws {
         let world = try await World()
         let data = Data((0..<1_000_000).map { UInt8(truncatingIfNeeded: $0 / 251) })
@@ -153,7 +163,7 @@ import Testing
 
     @Test(arguments: [
         (HomeFileRefusal.denied, Schemas.ProblemCode.Value1Payload.guestRefused), (.noSpace, .insufficientSpace),
-        (.notSignedIn, .guestNotSignedIn), (.outsideHome, .outsideHome), (.noSuchFile, .guestRefused),
+        (.notSignedIn, .guestNotSignedIn), (.outsideHome, .outsideHome), (.noSuchFile, .noSuchFile),
     ])
     func aRefusedUploadSaysWhy(
         _ refusal: HomeFileRefusal, _ expected: Schemas.ProblemCode.Value1Payload

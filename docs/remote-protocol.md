@@ -607,7 +607,7 @@ work starts.
   folder, and lists a link that leads out as `link`.
 - Hidden files and names that aren't Unicode aren't listed. Folders come first. A page can be shorter than its limit.
 - A name that is taken gets a number before its extension, and the answer has the name the file got.
-- A folder or file that isn't there is `noSuchFile`, but `guestRefused` for an upload's folder.
+- A folder or file that isn't there is `noSuchFile`, an upload's folder too.
 - `Range` and `If-Range` for downloads and a recording's pictures and videos, one range at a time. A download's ETag
   changes with the file's size and time.
 
@@ -842,7 +842,8 @@ Nothing is compared for meaning. A field that keeps its name and type and says s
 | A message to `/mcp` | 16 MiB, and 120 s from its header fields | 413, closed |
 | Header fields | 16 KiB | 431, closed |
 | Clipboard | 16 MiB of text | 413 |
-| Upload | the guest's free space, 60 s without a byte | 409, closed |
+| Upload | the guest's free space | 409 `insufficientSpace` |
+| Upload without a byte | 60 s | 409 `uploadStopped`, closed |
 | `wait` | 30 s | 400 |
 | Page | 200 items | 400 |
 | Event streams of one device | 2 | the oldest ends |

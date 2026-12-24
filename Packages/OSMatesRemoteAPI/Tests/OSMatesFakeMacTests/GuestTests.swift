@@ -60,9 +60,9 @@ import Testing
 
     @Test func aNameThatIsTakenGetsANumber() async throws {
         let mac = try mac()
-        func send() async throws -> String {
+        func send(to path: String = "a") async throws -> String {
             try await mac.client([ProblemMiddleware()]).uploadFile(
-                path: .init(machineId: "m1"), query: .init(folder: home, path: "a", name: "c.txt"),
+                path: .init(machineId: "m1"), query: .init(folder: home, path: path, name: "c.txt"),
                 headers: .init(idempotencyKey: key()), body: .binary(HTTPBody("new"))
             ).created.body.json.name
         }
@@ -70,6 +70,7 @@ import Testing
         #expect(try await send() == "c 2.txt")
         #expect(try await send() == "c 3.txt")
         #expect(mac.api.file("a/c 3.txt", in: "home", of: "m1") == Data("new".utf8))
+        #expect(await problem { try await send(to: "nowhere") }?.code.known == .noSuchFile)
     }
 
     @Test func aMachineWithoutItsAgentHasNoFiles() async throws {

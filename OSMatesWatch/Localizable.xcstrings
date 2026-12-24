@@ -1318,6 +1318,16 @@
         }
       }
     },
+    "The file stopped on its way, so the machine didn’t get it. Send it again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp bị dừng giữa chừng nên máy ảo chưa nhận được. Hãy gửi lại."
+          }
+        }
+      }
+    },
     "The machine can’t be moved now." : {
       "localizations" : {
         "vi" : {

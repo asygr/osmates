@@ -390,5 +390,7 @@ Tools on this platform:
   `OSMatesRemoteTests` has `screen-messages`, the screen's messages at both ends and what typed text becomes.
 - Point 7 is amended by [ADR-0273](0273-questions-on-a-persons-devices.md) on 2026-12-24: `OSMatesDomainTests` has
   `remote-answer`, a device's sealed answer and a record from iCloud, and `remote-api-http` reads questions and `/mcp`.
+- Point 7 is amended by [ADR-0279](0279-a-mac-is-a-client-of-another.md) on 2026-12-24: `OSMatesRemoteTests` has
+  `relay-messages`, the lines and frames between `osmates-remoted` and the app.
 - Point 2 is amended by [ADR-0270](0270-standard-checks-in-place-of-home-made-ones.md) on 2026-12-23:
   `ThreatModelTests` checks the fuzz coverage alone, not the headings.

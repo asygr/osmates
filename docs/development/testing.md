@@ -602,7 +602,8 @@ Xcode's clang into `.build/fuzz/libfuzzer`, with the package in `.build/fuzz/swi
 there, `libFuzzer.dylib`, which the test bundle and `libOSMatesCore.dylib` both link: one copy registers the coverage of
 the shared modules and of the rest, and libFuzzer's `INFO: Loaded N modules` counts both
 ([ADR-0220](../adr/0220-shared-framework-and-arm64e-helpers.md)).
-Each input has a 10-second limit enforced by the harness's watchdog. An allocation over 512 MiB is a finding.
+Each input has a 10-second limit enforced by the harness's watchdog. An allocation over 512 MiB is a finding, and so
+is a target's process that takes more than 2 GiB.
 
 A finding fails its target's test case with the input and the end of the child's standard error attached.
 Inputs of 4 KiB or less also appear as base64 in the test issue. Under `make fuzz`, a copy and its standard error

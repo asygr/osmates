@@ -3,4 +3,4 @@ Host: studio.tail1234.ts.net:7332
 Origin: https://studio.tail1234.ts.net:7332
 Content-Type: application/json
 
-{"digest":"AAECAwQFBgcICQoLDA0ODw","decision":{"isAllowed":true,"scopes":["observe"],"duration":"24h"}}
+{"digest":"AAECAwQFBgcICQoLDA0ODw","decision":{"isAllowed":true,"duration":"24h"}}

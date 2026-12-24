@@ -7744,7 +7744,7 @@ fileprivate extension UniversalServer where APIHandler: APIProtocol {
     /// Writes a new file in the machine
     ///
     /// The body is the file. An existing name gets a number, as Finder does it, and the answer says the name used.
-    /// Resuming is draft-ietf-httpbis-resumable-upload, done below this document by the libraries of both sides.
+    /// An upload that broke starts again with the same key.
     ///
     ///
     /// - Remark: HTTP `POST /v1/machines/{machineId}/files`.

@@ -55,6 +55,7 @@ enum TailnetHTTPFuzz {
     // What the request reached, for the seeds' own test.
     struct Reached {
         var status = 0
+        var calls: [DeviceCall]
         var requests: [DeviceRequest]
         var helper: FakePasskeyHelper
         var clients: FakeCloudClients
@@ -142,7 +143,8 @@ enum TailnetHTTPFuzz {
         check(response, answer.data)
 
         let reached = Reached(
-            status: response.status.code, requests: daemon.requests, helper: helper, clients: clients)
+            status: response.status.code, calls: daemon.calls.withLock(\.self), requests: daemon.requests,
+            helper: helper, clients: clients)
         let cookies = response.headers[values: .setCookie]
         guard helper.registrations.isEmpty, helper.signIns.isEmpty else {
             fatalError("tailnet-http: a passkey was added or signed in without its authenticator's signature")

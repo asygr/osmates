@@ -99,11 +99,16 @@ final class SSHShell: Shell {
         }
         state.withLock { $0.bridge = bridge.channel }
         let carrying = Task { [socket, weak self] in
-            do {
-                try await bridge.run(receive: { try await socket.receive() }, send: { socket.send($0) })
-            } catch {
-                self?.end(ShellEnd((error as? ChannelEnd)?.code))
-            }
+            try? await bridge.run(
+                receive: { [weak self] in
+                    do {
+                        return try await socket.receive()
+                    } catch {
+                        // Before the bridge closes, whose end says only that the connection is lost.
+                        self?.note(ShellEnd((error as? ChannelEnd)?.code))
+                        throw error
+                    }
+                }, send: { socket.send($0) })
             socket.close(.done)
         }
         let timer = Task { [weak self] in
@@ -225,8 +230,13 @@ final class SSHShell: Shell {
         print.yield(data)
     }
 
+    // Why the shell is about to end. What the machine printed before is still on its way.
+    private func note(_ end: ShellEnd?) {
+        state.withLock { $0.end = $0.end ?? end }
+    }
+
     fileprivate func end(_ end: ShellEnd) {
-        state.withLock { state in if state.end == nil { state.end = end } }
+        note(end)
         print.finish()
     }
 
@@ -234,13 +244,13 @@ final class SSHShell: Shell {
 }
 
 extension ShellEnd {
-    fileprivate init(_ code: ScreenClose?) {
-        self =
-            switch code {
-            case .machineStopped: .machineStopped
-            case .deviceRemoved: .deviceRemoved
-            default: .lost
-            }
+    // Nil where the shell's own end can say more.
+    fileprivate init?(_ code: ScreenClose?) {
+        switch code {
+        case .machineStopped: self = .machineStopped
+        case .deviceRemoved: self = .deviceRemoved
+        default: return nil
+        }
     }
 }
 

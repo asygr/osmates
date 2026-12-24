@@ -90,11 +90,8 @@ extension FakeAPI {
         let place = try FakePath(input.path.machineId, input.query.folder, input.query.path)
         try reach(place.machine)
         try await go(on: 0)
-        let files = state.withLock { $0.contents.files[place.machine]?[place.folder] ?? [:] }
+        let files = try files(in: place)
         let path = place.names.joined(separator: "/")
-        guard path.isEmpty || files[path]?.isFolder == true else {
-            throw ProblemError(404, .noSuchFile, "There is no such folder.")
-        }
         let prefix = path.isEmpty ? "" : path + "/"
         let items = files.compactMap { key, file -> Schemas.File? in
             guard key.hasPrefix(prefix) else { return nil }
@@ -108,10 +105,20 @@ extension FakeAPI {
         return .ok(.init(body: .json(.init(items: page, nextCursor: next))))
     }
 
+    // What the machine has below one of its folders, once `place` is a folder there.
+    private func files(in place: FakePath) throws -> [String: FakeFile] {
+        let files = state.withLock { $0.contents.files[place.machine]?[place.folder] ?? [:] }
+        guard place.names.isEmpty || files[place.names.joined(separator: "/")]?.isFolder == true else {
+            throw ProblemError(404, .noSuchFile, "There is no such folder.")
+        }
+        return files
+    }
+
     public func uploadFile(_ input: Operations.UploadFile.Input) async throws -> Operations.UploadFile.Output {
         guard case .binary(let body) = input.body else { throw ProblemError(400, .invalidRequest, "No file.") }
         let place = try FakePath(input.path.machineId, input.query.folder, input.query.path)
         try reach(place.machine)
+        _ = try files(in: place)
         var data = Data()
         for try await chunk in body {
             data += chunk

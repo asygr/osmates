@@ -518,6 +518,7 @@ extension Components {
                 case guestRefused = "guestRefused"
                 case noSuchFile = "noSuchFile"
                 case outsideHome = "outsideHome"
+                case uploadStopped = "uploadStopped"
                 case noSuchSnapshot = "noSuchSnapshot"
                 case snapshotNameInUse = "snapshotNameInUse"
                 case snapshotFailed = "snapshotFailed"

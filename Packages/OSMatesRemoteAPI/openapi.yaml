@@ -1195,7 +1195,7 @@ paths:
       tags: [terminal]
       x-risk: confirm
       x-callers: [device]
-      x-problems: [changedSinceShown]
+      x-problems: [machineNotRunning, sshOff, guestUnavailable, changedSinceShown]
       parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       requestBody:
         required: true
@@ -1226,7 +1226,7 @@ paths:
       x-risk: none
       x-callers: [device, browser]
       x-audited: false
-      x-problems: [guestUnavailable, guestNotSignedIn, noSuchFile, outsideHome]
+      x-problems: [guestUnavailable, guestNotSignedIn, guestRefused, noSuchFile, outsideHome]
       parameters:
         - { $ref: "#/components/parameters/Folder" }
         - { $ref: "#/components/parameters/FilePath" }
@@ -1242,11 +1242,12 @@ paths:
       summary: Writes a new file in the machine
       description: |
         The body is the file. An existing name gets a number, as Finder does it, and the answer says the name used.
-        Resuming is draft-ietf-httpbis-resumable-upload, done below this document by the libraries of both sides.
+        An upload that broke starts again with the same key.
       tags: [files]
       x-risk: none
       x-callers: [device, browser]
-      x-problems: [guestUnavailable, guestNotSignedIn, guestRefused, insufficientSpace, outsideHome]
+      x-problems:
+        [guestUnavailable, guestNotSignedIn, guestRefused, noSuchFile, outsideHome, insufficientSpace, uploadStopped]
       parameters:
         - { $ref: "#/components/parameters/IdempotencyKey" }
         - { $ref: "#/components/parameters/Folder" }
@@ -1273,7 +1274,7 @@ paths:
       x-risk: none
       x-callers: [device, browser]
       x-audited: true
-      x-problems: [guestUnavailable, guestNotSignedIn, noSuchFile, outsideHome, guestRefused]
+      x-problems: [guestUnavailable, guestNotSignedIn, guestRefused, noSuchFile, outsideHome]
       parameters:
         - { $ref: "#/components/parameters/Folder" }
         - name: path
@@ -1718,7 +1719,7 @@ components:
       name: cursor
       in: query
       description: The `nextCursor` of the page before.
-      schema: { type: string, maxLength: 512 }
+      schema: { type: string, maxLength: 2048 }
     Wait:
       name: wait
       in: query
@@ -2013,6 +2014,7 @@ components:
             - guestRefused
             - noSuchFile
             - outsideHome
+            - uploadStopped
             # Snapshots and settings
             - noSuchSnapshot
             - snapshotNameInUse

@@ -361,6 +361,27 @@ import X509
         }
     }
 
+    // Reads an upload until it stops.
+    struct Stopping: UnimplementedOperations {
+        func uploadFile(_ input: Operations.UploadFile.Input) async throws -> Operations.UploadFile.Output {
+            if case .binary(let body) = input.body {
+                for try await _ in body.failing(after: .milliseconds(200)) {}
+            }
+            throw Unimplemented(operation: "uploadFile")
+        }
+    }
+
+    @Test func anUploadThatStopsIsToldSoAndEnds() async throws {
+        let listener = try await listen(
+            state(paired: [phone]), service: FixedCalls(admission: .run(UUID())), operations: Stopping())
+        let client = RemoteAPIClient(listener.port, as: phone)
+        client.send(Self.upload(1000) + "a")
+        let answer = try #require(try await client.answer())
+        #expect(answer.status == 409 && answer.problem == "uploadStopped" && answer.fields["connection"] == "close")
+        try await client.end()
+        await listener.close()
+    }
+
     @Test func anUploadHasTheTimeItsBytesTake() async throws {
         var limits = RemoteAPIListener.Limits()
         limits.connection.firstRequest = .seconds(1)

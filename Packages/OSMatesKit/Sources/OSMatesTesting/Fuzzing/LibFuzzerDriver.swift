@@ -14,6 +14,8 @@ enum LibFuzzerDriver {
 
     private static let session = Mutex<FuzzSession?>(nil)
     static let mallocLimitMB = 512
+    // AddressSanitizer's own limit does nothing on macOS.
+    static let memoryLimitMB = 2048
 
     static func run(_ session: FuzzSession) -> Never {
         let campaign = session.campaign
@@ -29,7 +31,7 @@ enum LibFuzzerDriver {
         // another one here; the session's watchdog stops a slow input instead.
         var arguments = [
             target.name, "-max_total_time=\(campaign.seconds ?? 60)", "-timeout=0", "-malloc_limit_mb=\(mallocLimitMB)",
-            "-max_len=\(target.maximumSize)",
+            "-rss_limit_mb=\(memoryLimitMB)", "-max_len=\(target.maximumSize)",
             "-seed=\(campaign.seed % UInt64(UInt32.max) + 1)", "-artifact_prefix=\(campaign.work)/",
             "-print_final_stats=1",
         ]

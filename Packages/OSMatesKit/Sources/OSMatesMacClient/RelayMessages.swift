@@ -47,7 +47,7 @@ struct RelayRequest: Codable, Hashable, Sendable {
 
     // Nil for what osmates-remoted doesn't send.
     var request: HTTPRequest? {
-        guard let method = HTTPRequest.Method(method), path.hasPrefix(Self.prefix), !path.contains("/../") else {
+        guard let method = HTTPRequest.Method(method), path.hasPrefix(Self.prefix), staysBelow else {
             return nil
         }
         let headers = HTTPFields(fields)
@@ -56,9 +56,24 @@ struct RelayRequest: Codable, Hashable, Sendable {
     }
 }
 
+extension RelayRequest {
+    // However the dots are written, a URL is free to resolve them.
+    private var staysBelow: Bool {
+        !path.prefix { $0 != "?" }.split(separator: "/").contains { [".", ".."].contains($0.removingPercentEncoding) }
+    }
+}
+
 extension [RelayField] {
     init(_ fields: HTTPFields) {
         self = fields.map { RelayField(name: $0.name.rawName, value: $0.value) }
+    }
+}
+
+extension HTTPResponse {
+    // Nil for a status that is none, which would end the app.
+    init?(status: Int, fields: [RelayField]) {
+        guard (100...999).contains(status) else { return nil }
+        self.init(status: .init(code: status), headerFields: HTTPFields(fields))
     }
 }
 
