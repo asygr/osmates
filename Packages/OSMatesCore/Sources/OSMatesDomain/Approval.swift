@@ -135,7 +135,7 @@ public enum ApprovalSubject: Codable, Hashable, Sendable {
                     let transport = forward.transport == .udp ? " (udp)" : ""
                     let guest =
                         forward.guest == .localhost ? "\(forward.guestPort)" : forward.guest.endpoint(forward.guestPort)
-                    return "\(forward.hostPort)\(transport) → \(guest)"
+                    return "\(forward.hostPort)\(transport)\u{A0}→\u{A0}\(guest)"
                 })
             return words("Programs on this Mac will reach the machine there: \(list).")
         case .destination(_, _, _, let reason):
