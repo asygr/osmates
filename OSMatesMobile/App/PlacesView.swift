@@ -108,6 +108,9 @@ struct PageStack<Root: View>: View {
                     case .snapshots(let machine): SnapshotsView(machine, in: app.library)
                     case .snapshot(let machine, let id): SnapshotView(machine, id: id, in: app.library)
                     case .activity(let machine): ActivityView(machine, in: app.library)
+                    case .terminal(let machine): TerminalPage(reference: machine).id(machine)
+                    case .files(let machine, let place):
+                        FilesView(machine, in: place, library: app.library).id(route)
                     case .machineSettings(let machine): MachineSettingsView(machine, in: app.library)
                     case .recordings(let machine): RecordingsView(machine, in: app.library)
                     case .recording(let recording, let machine):

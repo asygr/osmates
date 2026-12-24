@@ -122,11 +122,35 @@ public struct OrganizationImage: Codable, Hashable, Sendable, Identifiable {
 // A repository that could not be listed, and why.
 public struct ImageRepositoryProblem: Codable, Hashable, Sendable {
     public var repository: String
-    public var problem: String
+    public var problem: FailureReason
 
-    public init(repository: String, problem: String) {
+    public init(repository: String, problem: FailureReason) {
         self.repository = repository
         self.problem = problem
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case repository, problem
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            repository: try container.decode(String.self, forKey: .repository),
+            problem: PublishedJSON.reads(decoder)
+                ? FailureReason(try container.decode(String.self, forKey: .problem))
+                : try container.decode(FailureReason.self, forKey: .problem))
+    }
+
+    // The API's JSON has the reason in English, without its cause (ADR-0275).
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(repository, forKey: .repository)
+        if PublishedJSON.writes(encoder) {
+            try container.encode(problem.description, forKey: .problem)
+        } else {
+            try container.encode(problem, forKey: .problem)
+        }
     }
 }
 

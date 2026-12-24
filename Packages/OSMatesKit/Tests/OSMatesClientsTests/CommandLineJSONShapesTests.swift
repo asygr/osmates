@@ -18,7 +18,7 @@ import Testing
         return MachineInfo(
             status: VirtualMachineStatus(
                 id: machine.id, name: "dev", state: .failed, pauseReason: .hostAsleep, failure: failure),
-            configuration: machine, agent: GuestAgentStatus(problem: "The agent said \(guest: "<x>")"))
+            configuration: machine, agent: GuestAgentStatus(problem: .text("The agent said \(guest: "<x>")")))
     }()
 
     static func object(_ value: some Encodable) throws -> [String: Any] {

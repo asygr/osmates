@@ -313,14 +313,14 @@ import Testing
 
         let read = try await client(fake).get("chunks/1", limit: 99)
 
-        #expect(read == .withheld(etag: FakeS3.etag(of: body), reason: "is larger than 99 bytes"))
+        #expect(read == .withheld(etag: FakeS3.etag(of: body), reason: .tooLarge(limit: 99)))
         #expect(fake.requests.count == 1)
     }
 
     // S3 refuses the GET of an object in an archive storage class, and URLSession fails one whose Content-Encoding
     // isn't its bytes': the listing gives the ETag.
-    @Test(arguments: [(FakeS3.Storage.archived, "is archived"), (.undecodable, "doesn't decode")])
-    func anObjectWithNoBytesToGiveLeavesItsETag(storage: FakeS3.Storage, reason: String) async throws {
+    @Test(arguments: [(FakeS3.Storage.archived, WithheldObject.archived), (.undecodable, .undecodable)])
+    func anObjectWithNoBytesToGiveLeavesItsETag(storage: FakeS3.Storage, reason: WithheldObject) async throws {
         let fake = FakeS3()
         let body = Data("{}".utf8)
         fake.put(body, at: "chunks/1", as: storage)

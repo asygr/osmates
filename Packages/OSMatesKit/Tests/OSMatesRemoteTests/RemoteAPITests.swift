@@ -85,13 +85,14 @@ import Testing
             for device in [
                 nil, Self.phone, Self.device(Self.key, kind: .appleWatch), Self.device(Self.key, kind: .mac),
             ] {
-                let kind = RemoteCaller(key: Self.key, device: device, address: "").kind
+                let caller = RemoteCaller(key: Self.key, device: device, address: "")
+                let kind = caller.kind
                 time.withLock { $0 += .seconds(1) }
                 let (status, code) = try await Self.respond(api, operation.method, operation.path, as: device)
                 let name = "\(operation.id) \(kind): \(status) \(code ?? "")"
-                if !rule.allows(kind) {
+                if !rule.allows(kind) || !caller.reaches(rule) {
                     #expect(
-                        device == nil
+                        device == nil && caller.reaches(rule)
                             ? status == 401 && code == "deviceNotPaired"
                             : status == 404 && code == "callerNotAllowed",
                         "\(name)")

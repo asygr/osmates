@@ -6,6 +6,7 @@ struct RootView: View {
     private let app: AppModel
     @State private var navigation = Navigation()
     @State private var actions: ActionModel
+    @State private var terminals = TerminalShelf()
     @Environment(\.scenePhase) private var scenePhase
     @SceneStorage("tab") private var savedTab = AppTab.machines
     @SceneStorage("machine") private var savedMachine = ""
@@ -21,6 +22,7 @@ struct RootView: View {
             .orders(actions)
             .environment(navigation)
             .environment(actions)
+            .environment(terminals)
             .focusedSceneValue(\.actions, actions)
             .focusedSceneValue(\.navigation, navigation)
             .focusedSceneValue(\.app, app)
@@ -31,8 +33,14 @@ struct RootView: View {
                 NavigationStack { ScreenPage(reference: machine, place: .cover) }
                     .environment(navigation)
             }
-            .onChange(of: app.isDemo) { navigation.leaveMacs() }
-            .onChange(of: app.library.macIDs) { navigation.leaveMachine(ofMacsBut: app.library.macIDs) }
+            .onChange(of: app.isDemo) {
+                navigation.leaveMacs()
+                terminals.closeAll()
+            }
+            .onChange(of: app.library.macIDs) {
+                navigation.leaveMachine(ofMacsBut: app.library.macIDs)
+                terminals.close(ofMacsBut: app.library.macIDs)
+            }
             .onChange(of: navigation.tab) { savedTab = navigation.tab }
             .onChange(of: navigation.machine) {
                 guard !app.isDemo else { return }

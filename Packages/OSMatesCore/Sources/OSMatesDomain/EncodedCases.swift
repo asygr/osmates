@@ -29,11 +29,13 @@ public struct CaseKey: CodingKey, Hashable, Sendable {
 // name, as a raw enum's case is; a case with values is an object whose one key, the name, holds them by label.
 public struct CaseDecoder<Case: RawRepresentable & CaseIterable> where Case.RawValue == String {
     public let name: Case
+    private let isPublished: Bool
     private let values: KeyedDecodingContainer<CaseKey>?
     private let codingPath: [any CodingKey]
 
     public init(_ decoder: any Decoder) throws {
         codingPath = decoder.codingPath
+        isPublished = PublishedJSON.reads(decoder)
         if let container = try? decoder.container(keyedBy: CaseKey.self), let key = container.allKeys.first {
             guard container.allKeys.count == 1, let name = Case(rawValue: key.stringValue) else {
                 throw DecodingError.dataCorrupted(
@@ -67,6 +69,11 @@ public struct CaseDecoder<Case: RawRepresentable & CaseIterable> where Case.RawV
         try container().decode(T.self, forKey: CaseKey(label))
     }
 
+    // The published JSON has a reason's English alone.
+    func reason(_ label: String) throws -> FailureReason {
+        isPublished ? FailureReason(try value(label) as String) : try value(label)
+    }
+
     public func optional<T: Decodable>(_ label: String) throws -> T? {
         try container().decodeIfPresent(T.self, forKey: CaseKey(label))
     }
@@ -80,14 +87,21 @@ public enum CaseEncoder {
 
     public static func values(_ name: some RawRepresentable<String>, to encoder: any Encoder) -> Values {
         var container = encoder.container(keyedBy: CaseKey.self)
-        return Values(container: container.nestedContainer(keyedBy: CaseKey.self, forKey: CaseKey(name.rawValue)))
+        return Values(
+            container: container.nestedContainer(keyedBy: CaseKey.self, forKey: CaseKey(name.rawValue)),
+            isPublished: PublishedJSON.writes(encoder))
     }
 
     public struct Values {
         var container: KeyedEncodingContainer<CaseKey>
+        var isPublished: Bool
 
         public mutating func encode(_ value: some Encodable, _ label: String) throws {
             try container.encode(value, forKey: CaseKey(label))
+        }
+
+        mutating func encode(reason: FailureReason, _ label: String) throws {
+            if isPublished { try encode(reason.description, label) } else { try encode(reason, label) }
         }
 
         public mutating func encodeIfPresent(_ value: (some Encodable)?, _ label: String) throws {

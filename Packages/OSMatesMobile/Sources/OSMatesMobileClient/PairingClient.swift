@@ -87,7 +87,7 @@ struct RemotePairing: PairingConversation {
         var request = Schemas.PairingRequest(
             method: .scan, device: .init(device),
             keys: .init(
-                answer: .init(keys.answer), sealing: .init(keys.sealing),
+                answer: .init(keys.answer), sealing: keys.sealing.map { .init($0) },
                 confirmation: keys.confirmation.map { .init($0) }))
         let secret: Data
         switch target {

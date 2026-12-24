@@ -35,6 +35,10 @@ extension MachineAction.Kind {
             case .changeNetwork: .changeNetwork
             case .growDisk: .growDisk
             case .delete: .delete
+            case .openTerminal: .openTerminal
+            case .acceptHostKeys: .acceptHostKeys
+            case .sendFiles: .sendFiles
+            case .getFiles: .getFiles
             default: .other(kind.text)
             }
     }
@@ -47,6 +51,8 @@ extension MacCapability {
         case .cloneMachines: self = .cloneMachines
         case .snapshots: self = .snapshots
         case .settings: self = .settings
+        case .files: self = .files
+        case .terminal: self = .terminal
         case .recordings: self = .recordings
         default: return nil
         }

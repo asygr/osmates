@@ -30,7 +30,7 @@ extension VirtualMachineRunnerTests {
 
     func isUnavailable(_ error: any Error, saying text: String) -> Bool {
         guard case .guestAgentUnavailable(let reason) = error as? ServiceError else { return false }
-        return reason.contains(text)
+        return reason.description.contains(text)
     }
 
     // A refused agent's connection stays open and idle, and the worker connects again only once it has closed.

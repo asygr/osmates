@@ -5,6 +5,7 @@ public struct MachineAction: Hashable, Sendable {
         case endSession, undoSession
         case takeSnapshot, takeSnapshotWithoutMemory, revert, deleteSnapshot
         case clone, rename, changeSettings, changeNetwork, growDisk, delete
+        case openTerminal, acceptHostKeys, sendFiles, getFiles
         // One this version has no button for.
         case other(String)
     }
@@ -31,5 +32,5 @@ extension MachineSummary {
 }
 
 public enum MacCapability: Hashable, Sendable {
-    case createMachines, cloneMachines, snapshots, settings, recordings
+    case createMachines, cloneMachines, snapshots, settings, files, terminal, recordings
 }

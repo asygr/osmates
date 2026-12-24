@@ -47,7 +47,7 @@ extension LibraryModelTests {
 
         try await observing { item(model, "dev")?.export?.fraction == 0.5 }
         let exporting = try #require(item(model, "dev"))
-        #expect(!exporting.canExport && exporting.export?.message.contains("Exporting the disk") == true)
+        #expect(!exporting.canExport && exporting.export?.activity != nil)
         await model.cancelExport(exporting)
         #expect(await export.value == false)
         #expect(model.failure == nil, "a cancel is no failure")

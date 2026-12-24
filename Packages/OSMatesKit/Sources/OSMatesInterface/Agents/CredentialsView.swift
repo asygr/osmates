@@ -52,7 +52,7 @@ public struct CredentialsView: View {
                     Button(action.title()) { perform(action) }
                 }
             } message: { failure in
-                Text(verbatim: failure.recoverySuggestion ?? "")
+                Text(verbatim: failure.shownSuggestion)
             }
             .confirmationDialog(
                 removing.map(CredentialWords.removeQuestion) ?? "",

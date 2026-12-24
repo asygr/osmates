@@ -116,6 +116,23 @@ public final class FakeLink: MacLink {
         var recordingSteps: [RecordingStep] = []
         var media: [String: Data] = [:]
         var watches: [PairedWatch] = []
+        // By folder and path.
+        var files: [MachinePlace: [MachineFile]] = [:]
+        var uploads: [SentFile] = []
+        var transferAnswers: [Result<Void, TransferFailure>] = []
+        var transferHold: AsyncStream<Void>?
+        var transferEnd: AsyncStream<Void>.Continuation?
+        var continued: [String?] = []
+        var routes: [Result<TerminalRoute, MacFailure>] = []
+        var acceptedKeys: [[String]] = []
+        var acceptFailures: [MacFailure] = []
+    }
+
+    public struct SentFile: Hashable, Sendable {
+        public var name: String
+        public var place: MachinePlace
+        public var data: Data
+        public var key: OrderKey
     }
 
     public struct SentOrder: Hashable, Sendable {
@@ -254,6 +271,99 @@ public final class FakeLink: MacLink {
         try check()
         state.withLock { $0.clipboard = text }
     }
+
+    // MARK: - Files and terminals
+
+    public func set(files: [MachineFile], in place: MachinePlace) { state.withLock { $0.files[place] = files } }
+    // For the next transfers, one after the other. Without one a transfer succeeds.
+    public func answerTransfers(_ answers: Result<Void, TransferFailure>...) {
+        state.withLock { $0.transferAnswers += answers }
+    }
+    // The next transfer gets halfway and stays there until `letTransfersGo`.
+    public func holdNextTransfer() {
+        let (hold, end) = AsyncStream.makeStream(of: Void.self)
+        state.withLock { ($0.transferHold, $0.transferEnd) = (hold, end) }
+    }
+    public func letTransfersGo() { state.withLock { $0.transferEnd }?.finish() }
+    public var uploads: [SentFile] { state.withLock { $0.uploads } }
+    // The version each download went on with.
+    public var continued: [String?] { state.withLock { $0.continued } }
+    public func answerTerminals(_ routes: Result<TerminalRoute, MacFailure>...) {
+        state.withLock { $0.routes += routes }
+    }
+    public var acceptedKeys: [[String]] { state.withLock { $0.acceptedKeys } }
+    public func refuseHostKeys(_ failures: MacFailure...) { state.withLock { $0.acceptFailures += failures } }
+
+    // Two files a page.
+    public func files(
+        in place: MachinePlace, of machineID: String, after cursor: String?
+    ) async throws(MacFailure) -> MachineFilePage {
+        try check()
+        guard let files = state.withLock({ $0.files[place] }) else {
+            throw .refused(MacProblem(code: MacProblem.noSuchFile, title: "There is no such folder."))
+        }
+        let start = cursor.flatMap { cursor in files.firstIndex { $0.name == cursor } }.map { $0 + 1 } ?? 0
+        let page = Array(files.dropFirst(start).prefix(2))
+        return MachineFilePage(page, next: page.last == files.last ? nil : page.last?.name)
+    }
+
+    private func transfer(
+        of count: Int64, _ progress: @Sendable (TransferProgress) -> Void
+    ) async throws(TransferFailure) {
+        do throws(MacFailure) { try check() } catch { throw .mac(error) }
+        let hold = state.withLock { state in
+            defer { state.transferHold = nil }
+            return state.transferHold
+        }
+        progress(TransferProgress(bytes: count / 2, total: count, tag: "v1"))
+        if let hold { for await _ in hold {} }
+        guard !Task.isCancelled else { throw .mac(.unreachable) }
+        let answer = state.withLock { $0.transferAnswers.isEmpty ? .success(()) : $0.transferAnswers.removeFirst() }
+        try answer.get()
+        progress(TransferProgress(bytes: count, total: count, tag: "v1"))
+    }
+
+    public func upload(
+        _ file: URL, named name: String, to place: MachinePlace, of machineID: String, key: OrderKey,
+        progress: @escaping @Sendable (TransferProgress) -> Void
+    ) async throws(TransferFailure) -> MachineFile {
+        guard let data = try? Data(contentsOf: file) else { throw .fileUnavailable }
+        state.withLock { $0.uploads.append(SentFile(name: name, place: place, data: data, key: key)) }
+        try await transfer(of: Int64(data.count), progress)
+        return MachineFile(name: name, kind: .file, sizeBytes: Int64(data.count))
+    }
+
+    public func download(
+        _ place: MachinePlace, of machineID: String, to file: URL, continuing tag: String?,
+        progress: @escaping @Sendable (TransferProgress) -> Void
+    ) async throws(TransferFailure) {
+        state.withLock { $0.continued.append(tag) }
+        let data = Data(place.path.utf8)
+        try await transfer(of: Int64(data.count), progress)
+        guard (try? data.write(to: file)) != nil else { throw .fileUnavailable }
+    }
+
+    public func openTerminal(
+        of machineID: String, for publicKey: String
+    ) async throws(MacFailure) -> TerminalRoute {
+        try check()
+        let route = state.withLock { $0.routes.isEmpty ? nil : $0.routes.removeFirst() }
+        guard let route else { return TerminalRoute(socket: NoChannel(), userName: "osmates", hostKeys: []) }
+        return try route.get()
+    }
+
+    public func acceptHostKeys(
+        _ fingerprints: [String], of machineID: String, key: OrderKey
+    ) async throws(MacFailure) {
+        try check()
+        let failure = state.withLock { state in
+            state.acceptedKeys.append(fingerprints)
+            return state.acceptFailures.isEmpty ? nil : state.acceptFailures.removeFirst()
+        }
+        if let failure { throw failure }
+    }
+
+    // MARK: -
 
     public func jobs() async throws(MacFailure) -> [MacJob] {
         try check()

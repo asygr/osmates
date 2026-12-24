@@ -1245,11 +1245,13 @@ extension APIProtocol {
     /// - Remark: Generated from `#/paths//v1/machines/{machineId}/sign-in/post(signIn)`.
     public func signIn(
         path: Operations.SignIn.Input.Path,
-        headers: Operations.SignIn.Input.Headers
+        headers: Operations.SignIn.Input.Headers,
+        body: Operations.SignIn.Input.Body? = nil
     ) async throws -> Operations.SignIn.Output {
         try await signIn(Operations.SignIn.Input(
             path: path,
-            headers: headers
+            headers: headers,
+            body: body
         ))
     }
     /// The machine's snapshots

@@ -247,7 +247,7 @@ import Testing
             Issue.record("a silent host paired")
             return
         }
-        #expect(message.contains("didn't answer in time"))
+        #expect(message.description.contains("didn't answer in time"))
         await dialed.value
         #expect(hostEnd.closedWith == nil)
     }

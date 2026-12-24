@@ -4,8 +4,10 @@ import OSMatesMobileClient
 import OSMatesMobileDemo
 import OSMatesMobileDevice
 import OSMatesMobileDomain
+import OSMatesMobileKeys
 import OSMatesMobilePresentation
 import OSMatesMobileQuestions
+import OSMatesMobileTerminal
 import UIKit
 import WidgetKit
 
@@ -32,8 +34,9 @@ enum Composition {
             notices: notices)
         return .ready(
             AppModel(
-                desk: desk, service: PairingClient(keys: keys, agent: agent), device: device,
-                hasPasscode: { DeviceOwner.hasPasscode }, glances: features.appGroup.map { _ in glances(in: folder) },
+                desk: desk, shells: SSHShells(keys: keys), service: PairingClient(keys: keys, agent: agent),
+                device: device, hasPasscode: { DeviceOwner.hasPasscode },
+                glances: features.appGroup.map { _ in glances(in: folder) },
                 watch: WatchPairing(link: WatchSession(), library: library), makeDemo: { try demo(agent: agent) }))
     }
 
@@ -66,11 +69,12 @@ enum Composition {
         try await DeviceOwner.confirm(reason)
     }
 
-    static func demo(agent: UserAgent) throws -> QuestionDesk {
+    static func demo(agent: UserAgent) throws -> (QuestionDesk, any ShellOpening) {
         let mac = try DemoMac(name: String(localized: "Demo Mac"), agent: agent, confirm: confirmForDemo)
-        return QuestionDesk(
+        let desk = QuestionDesk(
             library: MacLibrary(store: DemoStore([mac.paired]), connector: mac, paths: NoPaths()), signer: mac.signer,
             cloud: NoCloud(), store: DemoQuestionStore(), notices: NoNotices())
+        return (desk, mac.shells)
     }
 
     private static var agent: UserAgent {

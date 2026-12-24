@@ -95,7 +95,9 @@ import Testing
                 }
             }
         }
-        await #expect(throws: ServiceError.sshUnavailable("No account nobody in dev.")) {
+        let refusal = ServiceError.sshUnavailable(.ssh(.noAccount(user: "nobody", machine: "dev")))
+        #expect(refusal.description == "No account nobody in dev.")
+        await #expect(throws: refusal) {
             _ = try await guest.access(.linux).authorize(Self.line, as: "nobody")
         }
     }
@@ -106,7 +108,7 @@ import Testing
             _ = try await guest.access(.linux).authorize(Self.line, as: "me")
         } throws: { error in
             guard case ServiceError.sshUnavailable(let reason) = error else { return false }
-            return reason.contains("authorized_keys") && reason.contains("exited with 1")
+            return reason.description.contains("authorized_keys") && reason.description.contains("exited with 1")
         }
     }
 
@@ -116,7 +118,7 @@ import Testing
             _ = try await guest.access(.linux).hostKeys(toPin: false)
         } throws: { error in
             guard case ServiceError.sshUnavailable(let reason) = error else { return false }
-            return reason.contains("openssh-server")
+            return reason.description.contains("openssh-server")
         }
 
         // The key comes once the guest has been asked for it once, within a wait no load outlasts.
@@ -206,6 +208,33 @@ import Testing
         #expect(try String(contentsOf: keys, encoding: .utf8) == "ssh-rsa AAAA x\n\(Self.line)\n")
     }
 
+    // Only whole comments: a line that ends in the same letters stays, and so does the file's mode.
+    @Test func theUnixScriptTakesOutTheLinesOfOneComment() async throws {
+        let home = FileManager.default.temporaryDirectory.appending(path: "osmates-ssh-script-\(UUID().uuidString)")
+        let keys = home.appending(path: ".ssh/authorized_keys")
+        defer { try? FileManager.default.removeItem(at: home) }
+        let agent = FakeGuestAgent { await Self.run($0, home: home) }
+        let control = FakeMachineControl(guest: agent)
+        let access = SSHAccess(
+            machine: "dev", system: .linux, timing: Self.timing, guest: { try await control.guest($0) },
+            run: { try await agent.run($0) })
+
+        try await access.removeKeys(commented: "phone-1", of: "me")
+        #expect(!FileManager.default.fileExists(atPath: keys.path), "nothing is made where nothing is")
+
+        try FileManager.default.createDirectory(
+            at: keys.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let kept = "# phone-1 is mine\nssh-rsa AAAA phone-10\nssh-rsa AAAB aphone-1\n\n\(Self.line)\n"
+        try Data(("ecdsa-sha2-nistp256 AAAC phone-1\n" + kept + "ecdsa-sha2-nistp256 AAAD phone-1\n").utf8)
+            .write(to: keys)
+        try FileManager.default.setAttributes([.posixPermissions: 0o640], ofItemAtPath: keys.path)
+        try await access.removeKeys(commented: "phone-1", of: "me")
+        #expect(try String(contentsOf: keys, encoding: .utf8) == kept)
+        let mode = try FileManager.default.attributesOfItem(atPath: keys.path)[.posixPermissions] as? Int
+        #expect(mode == 0o640)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: home.path + "/.ssh") == ["authorized_keys"])
+    }
+
     static func run(_ command: GuestCommand, home: URL) async -> GuestCommandResult {
         do {
             let ran = try await HostTool.run(
@@ -228,8 +257,9 @@ import Testing
                 _ = try await guest.access(.windows).authorize(Self.line, as: "me")
             } throws: { error in
                 guard case ServiceError.sshUnavailable(let reason) = error else { return false }
-                return reason.contains("in an administrator PowerShell in dev, run: ") && reason.contains(command)
-                    && reason.hasSuffix("; Set-NetFirewallRule -Name OpenSSH-Server-In-TCP -Profile Any.")
+                return reason.description.contains("in an administrator PowerShell in dev, run: ")
+                    && reason.description.contains(command)
+                    && reason.description.hasSuffix("; Set-NetFirewallRule -Name OpenSSH-Server-In-TCP -Profile Any.")
             }
         }
     }
@@ -243,8 +273,10 @@ import Testing
         let guest = Guest(stdout: "", stderr: stderr, exitCode: 1)
         await #expect(
             throws: ServiceError.sshUnavailable(
-                "The guest agent could not add OSMates' key to administrators_authorized_keys in dev: the command "
-                    + "exited with 1: Add-Content : Access is denied.")
+                .ssh(
+                    .stepFailed(
+                        .addAdministratorsKey, machine: "dev", .exited(1),
+                        said: "Add-Content : Access is denied.")))
         ) {
             _ = try await guest.access(.windows).authorize(Self.line, as: "me")
         }

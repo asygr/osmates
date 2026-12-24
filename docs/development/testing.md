@@ -91,8 +91,9 @@ without a Metal device.
    gives.
 2. The tests of `Packages/OSMatesRemoteAPI/Tools`, which break each rule once, and of `Packages/OSMatesRemoteAPI`, whose
    client talks to the fake Mac in one process.
-3. `scripts/test/test-screen-wire.sh`: the browser's reader and writer of the screen's messages against
-   `Vectors/screen.txt`, which the Swift tests read too. Skipped without Node, which fails in CI.
+3. `scripts/test/test-browser-page.sh`: the page's scripts under Node's own test runner, among them the reader and writer
+   of the screen's messages against `Vectors/screen.txt`, which the Swift tests read too. Skipped without Node, which
+   fails in CI.
 4. `scripts/test/test-check-breaking.py`: `scripts/check/check-breaking.sh` passes harmless changes to the document and
    refuses breaking ones. It fetches oasdiff at the version and digest of `scripts/check/fetch-oasdiff.sh`.
 

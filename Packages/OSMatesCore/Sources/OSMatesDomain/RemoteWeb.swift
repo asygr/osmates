@@ -98,13 +98,15 @@ public enum TailnetProblem: Error, Codable, Hashable, Sendable {
     // A `tailscale` command failed in a way no case above names: the command, how it ended and what it said.
     case commandFailed(String)
 
-    public var reason: String {
+    public var reason: String { reason(in: .english) }
+
+    public func reason(in words: Wording) -> String {
         switch self {
-        case .noTailscale: "Tailscale isn't installed on this Mac"
-        case .notConnected: "this Mac isn't connected to a tailnet"
-        case .httpsOff(let name): "the tailnet doesn't issue HTTPS certificates for \(name)"
-        case .certificate(let said): "Tailscale didn't give a certificate: \(said)"
-        case .cannotListen(let said): "port \(TailnetListener.port) can't be used: \(said)"
+        case .noTailscale: words("Tailscale isn't installed on this Mac")
+        case .notConnected: words("this Mac isn't connected to a tailnet")
+        case .httpsOff(let name): words("the tailnet doesn't issue HTTPS certificates for \(name.description)")
+        case .certificate(let said): words("Tailscale didn't give a certificate: \(said)")
+        case .cannotListen(let said): words("port \(String(TailnetListener.port)) can't be used: \(said)")
         case .commandFailed(let failure): failure
         }
     }
@@ -195,7 +197,7 @@ public struct PasskeyListing: Codable, Hashable, Sendable, Identifiable {
 }
 
 // A browser's Push API subscription: where to send, and the keys RFC 8291 encrypts to.
-public struct PushSubscription: Codable, Hashable, Sendable {
+public struct PushSubscription: Codable, Hashable, Sendable, Identifiable {
     public var endpoint: String
     // The browser's P-256 point, uncompressed.
     public var p256dh: Data
@@ -227,6 +229,9 @@ public struct PushSubscription: Codable, Hashable, Sendable {
     }
 
     public var url: URL? { URL(string: endpoint) }
+
+    // The same endpoint again has the same one, and it says nothing of the endpoint, which is a secret of the browser's.
+    public var id: String { Base64URL.encode(Data(SHA256.hash(data: Data(endpoint.utf8)))) }
 }
 
 // Settings > Remote > Add a Passkey…: a link that works once within 10 minutes; osmatesd keeps only its digest.
@@ -288,26 +293,6 @@ public struct TailnetPasskey: Codable, Hashable, Sendable {
         publicKey = passkey.publicKey
         signCount = passkey.signCount
         subscriptions = passkey.subscriptions
-    }
-}
-
-// A question as the browser shows it: what the app's sheet says, never the asking program's path or key.
-public struct WebQuestion: Codable, Hashable, Sendable {
-    public var id: ApprovalID
-    public var summary: String
-    public var client: String
-    public var machine: String?
-    // For This Session, For 24 Hours or Always, when the question offers them; Allow alone otherwise.
-    public var durations: [GrantDuration]
-    public var expiresAt: Date
-
-    public init(_ question: ApprovalRequest) {
-        id = question.id
-        summary = GuestText.printable(question.subject.summary)
-        client = GuestText.printable(question.client.name)
-        machine = question.subject.machineName.map(GuestText.printable)
-        durations = question.durations
-        expiresAt = question.expiresAt
     }
 }
 

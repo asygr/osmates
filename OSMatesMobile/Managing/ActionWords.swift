@@ -27,6 +27,10 @@ extension MachineAction {
         case .takeSnapshot, .takeSnapshotWithoutMemory: String(localized: "Take Snapshot…")
         case .growDisk: String(localized: "Make Disk Larger…")
         case .changeSettings, .changeNetwork: String(localized: "Settings")
+        case .openTerminal: String(localized: "Terminal")
+        case .acceptHostKeys: String(localized: "Accept New Keys")
+        case .sendFiles: String(localized: "Send Files")
+        case .getFiles: String(localized: "Files")
         case .other(let word): word
         }
     }
@@ -45,6 +49,9 @@ extension MachineAction {
         case .clone: "plus.square.on.square"
         case .rename: "pencil"
         case .changeSettings, .changeNetwork: "gear"
+        case .openTerminal: "terminal"
+        case .acceptHostKeys: "key"
+        case .sendFiles, .getFiles: "folder"
         case .delete, .deleteSnapshot: "trash"
         case .other: "questionmark.circle"
         }
@@ -204,6 +211,7 @@ extension ActionModel.Request {
             case .revert: String(localized: "“\(name)” Wasn’t Reverted")
             case .deleteSnapshot: String(localized: "The Snapshot Wasn’t Deleted")
             case .growDisk: String(localized: "The Disk Wasn’t Changed")
+            case .signIn: String(localized: "“\(name)” Wasn’t Signed In")
             }
         }
     }
@@ -218,6 +226,7 @@ extension MachineOrder {
         case .undoSession:
             String(localized: "Undo the agent’s session on “\(name)”", comment: "Confirmed with Touch ID")
         case .revert: String(localized: "Revert “\(name)”", comment: "Confirmed with Touch ID")
+        case .signIn: String(localized: "Sign in to “\(name)”", comment: "Confirmed with Touch ID")
         case .deleteSnapshot:
             String(localized: "Delete a snapshot of “\(name)”", comment: "Confirmed with Touch ID")
         default: String(localized: "Change “\(name)”", comment: "Confirmed with Touch ID")

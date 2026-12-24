@@ -404,7 +404,7 @@ final class VirtualizationWindowUITests: TestGuestWindowUITestCase {
         toolbarButton("Pause").click()
 
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { self.status?.state == .paused })
-        XCTAssertEqual(status?.detail, PauseReason.person.description)
+        XCTAssertEqual(status?.detail?.description, PauseReason.person.description)
         XCTAssertTrue(page.waitForExistence(timeout: 5))
         XCTAssertTrue(page.staticTexts["“\(machineName)” Is Paused"].exists)
         XCTAssertFalse(display.exists, "the page is in the display's place")
@@ -498,7 +498,7 @@ final class VirtualizationHostSleepWindowUITests: TestGuestWindowUITestCase {
             ["write", Self.feigned.domain, Self.feigned.key, "-dict-add", spec.id.description, "asleep"])
 
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { self.status?.state == .paused })
-        XCTAssertEqual(status?.detail, PauseReason.hostAsleep.description)
+        XCTAssertEqual(status?.detail?.description, PauseReason.hostAsleep.description)
         XCTAssertTrue(showsSubtitle("Paused: the Mac is asleep"))
         XCTAssertTrue(
             page.staticTexts["“\(machineName)” is paused. It continues by itself once the Mac is awake."]

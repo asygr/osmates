@@ -27,53 +27,93 @@ public enum WindowsMediaProblem: Codable, Hashable, Sendable {
     case setupDidNotStart(String)
 
     // Without a creation, the file was refused before anything was recorded, and there is nothing to resume.
-    public func explanation(file: String, creation: String?) -> Explanation {
+    public func explanation(file: String, creation: String?, in words: Wording = .english) -> Explanation {
         let problem =
             switch self {
             case .notUDF:
-                "\(file) is not Microsoft's ISO image of Windows: it has no UDF volume."
+                words("\(file) is not Microsoft's ISO image of Windows: it has no UDF volume.")
             case .damagedVolume(let problem):
-                "\(file) cannot be read as Microsoft's ISO image of Windows: \(problem.words)."
+                words("\(file) cannot be read as Microsoft's ISO image of Windows: \(problem.words(in: words)).")
             case .noWindowsImage:
-                "\(file) is not Microsoft's ISO image of Windows: it has no sources\\install.wim or install.esd."
+                words(
+                    """
+                    \(file) is not Microsoft's ISO image of Windows: it has no sources\\install.wim or install.esd.
+                    """)
             case .splitImage:
-                "\(file) holds Windows split into several files (install.swm), which OSMates does not read: it reads "
-                    + "one install.wim or install.esd."
+                words(
+                    """
+                    \(file) holds Windows split into several files (install.swm), which OSMates does not read: it \
+                    reads one install.wim or install.esd.
+                    """)
             case .unreadableImageList(let problem):
-                "\(file) cannot be read as Microsoft's ISO image of Windows: \(problem.words)."
+                words("\(file) cannot be read as Microsoft's ISO image of Windows: \(problem.words(in: words)).")
             case .architecture(let architecture, true):
-                "\(file) is Windows 11 Enterprise's evaluation for \(Self.processor(architecture)) PCs; Microsoft "
-                    + "publishes the evaluation for x64 only, and a Mac runs Windows for Arm."
+                words(
+                    """
+                    \(file) is Windows 11 Enterprise's evaluation for \(Self.processor(architecture)) PCs; \
+                    Microsoft publishes the evaluation for x64 only, and a Mac runs Windows for Arm.
+                    """)
             case .architecture(let architecture, false):
-                "\(file) is Windows for \(Self.processor(architecture)) PCs; a Mac runs Windows for Arm."
+                words("\(file) is Windows for \(Self.processor(architecture)) PCs; a Mac runs Windows for Arm.")
             case .build(let build):
-                "\(file) holds Windows of build \(build), older than build \(WindowsInstallation.minimumBuild) "
-                    + "(Windows 11 24H2), the oldest OSMates installs."
+                words(
+                    """
+                    \(file) holds Windows of build \(build), older than build \
+                    \(WindowsInstallation.minimumBuild) (Windows 11 24H2), the oldest OSMates installs.
+                    """)
             case .noClientEdition:
-                "\(file) holds no edition of Windows 11 OSMates installs: Home, Pro, Pro for Workstations, Education "
-                    + "or Enterprise."
+                words(
+                    """
+                    \(file) holds no edition of Windows 11 OSMates installs: Home, Pro, Pro for Workstations, \
+                    Education or Enterprise.
+                    """)
             case .windowsServer(WindowsImage.arm64, _):
-                "\(file) is Windows Server for Arm. OSMates installs Windows Server once Microsoft publishes it for "
-                    + "Arm, and Windows 11 until then."
-            case .windowsServer(let architecture, let evaluation):
-                "\(file) is Windows Server\(evaluation ? "'s evaluation" : "") for \(Self.processor(architecture)) "
-                    + "PCs. Microsoft publishes Windows Server for x64 only, and a Mac runs Windows for Arm."
+                words(
+                    """
+                    \(file) is Windows Server for Arm. OSMates installs Windows Server once Microsoft publishes it \
+                    for Arm, and Windows 11 until then.
+                    """)
+            case .windowsServer(let architecture, evaluation: true):
+                words(
+                    """
+                    \(file) is Windows Server's evaluation for \(Self.processor(architecture)) PCs. Microsoft publishes \
+                    Windows Server for x64 only, and a Mac runs Windows for Arm.
+                    """)
+            case .windowsServer(let architecture, evaluation: false):
+                words(
+                    """
+                    \(file) is Windows Server for \(Self.processor(architecture)) PCs. Microsoft publishes Windows Server \
+                    for x64 only, and a Mac runs Windows for Arm.
+                    """)
             case .lacksEdition(let edition, let language):
-                "\(file) holds no \(WindowsEdition.name(of: edition)) image in \(language), which this creation installs."
+                words(
+                    """
+                    \(file) holds no \(WindowsEdition.name(of: edition)) image in \(language), which this creation \
+                    installs.
+                    """)
             case .missingSetupFile(let path):
-                "\(file) is not Microsoft's ISO image of Windows 11 for Arm: it has no \(path), which Setup starts from."
+                words(
+                    """
+                    \(file) is not Microsoft's ISO image of Windows 11 for Arm: it has no \(path), which Setup \
+                    starts from.
+                    """)
             case .setupDidNotStart(let status) where status.isEmpty:
-                "The firmware could not start Windows Setup from \(file). An ISO for x64 PCs fails this way."
+                words("The firmware could not start Windows Setup from \(file). An ISO for x64 PCs fails this way.")
             case .setupDidNotStart(let status):
-                "The firmware could not start Windows Setup from \(file) (\(status)). An ISO for x64 PCs fails this way."
+                words(
+                    """
+                    The firmware could not start Windows Setup from \(file) (\(status)). An ISO for x64 PCs fails \
+                    this way.
+                    """)
             }
         guard let creation else {
-            return Explanation(
-                problem: problem, suggestion: "Download Windows 11 (multi-edition ISO for Arm64) from Microsoft.",
+            return words.explanation(
+                stating: HostText(host: problem),
+                suggestion: "Download Windows 11 (multi-edition ISO for Arm64) from Microsoft.",
                 actions: [.openPage(.windowsArm64Download)], kind: .wrongInput)
         }
-        return Explanation(
-            problem: problem,
+        return words.explanation(
+            stating: HostText(host: problem),
             suggestion: "Download Windows 11 (multi-edition ISO for Arm64) from Microsoft, then resume with it.",
             actions: [.openPage(.windowsArm64Download), .resumeCreation(name: creation, file: .iso)], kind: .wrongInput)
     }

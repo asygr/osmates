@@ -1,5 +1,6 @@
 import Foundation
 import OSMatesApplication
+import OSMatesDomain
 import OSMatesStorage
 import OSMatesTesting
 import ServiceManagement

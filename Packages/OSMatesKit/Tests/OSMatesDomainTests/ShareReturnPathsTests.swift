@@ -164,7 +164,7 @@ import Testing
         #expect(notice.title == "deb changed files this Mac can run")
         #expect(
             notice.body
-                == ".git/hooks/pre-commit, .git/config and .vscode/tasks.json changed in shared folder repo. Check them "
+                == ".git/hooks/pre-commit, .git/config, and .vscode/tasks.json changed in shared folder repo. Check them "
                 + "before git or an editor on this Mac runs them.")
         #expect(notice.category == Notice.returnPathsCategory && notice.thread == "machine-\(id)")
         #expect(notice.id.rawValue == "paths-1000-7" && !notice.isWithdrawable && notice.actions.isEmpty)
@@ -176,7 +176,7 @@ import Testing
             subject: .returnPathsChanged(machine: id, name: "deb", changes: two, count: 9))
         #expect(
             more.body
-                == "repo/.git/hooks/pre-commit, docs/.git/config, repo/.vscode/tasks.json and 6 more changed in its "
+                == "repo/.git/hooks/pre-commit, docs/.git/config, repo/.vscode/tasks.json, and 6 more changed in its "
                 + "shared folders. Check them before git or an editor on this Mac runs them.")
     }
 

@@ -281,7 +281,7 @@ public enum CRC32 {
     }
 }
 
-public enum GPTError: Error, Equatable, Sendable {
+public enum GPTError: Error, Codable, Hashable, Sendable {
     case notGPT
     case notProtective
     case badHeader(String)
@@ -292,17 +292,17 @@ public enum GPTError: Error, Equatable, Sendable {
     case overlapping(Int, Int)
 }
 
-extension GPTError: CustomStringConvertible {
-    public var description: String {
+extension GPTError: Worded {
+    public func description(in words: Wording) -> String {
         switch self {
-        case .notGPT: "the disk has no GUID partition table"
-        case .notProtective: "the disk's first block is not a protective MBR"
-        case .badHeader(let reason): "the partition table's header is not valid: \(reason)"
-        case .badHeaderChecksum: "the partition table's header fails its checksum"
-        case .badEntriesChecksum: "the partition table's entries fail their checksum"
-        case .outsideDisk: "the disk is too small or not in whole blocks"
-        case .outsideUsable(let index): "partition entry \(index) lies outside the disk's usable blocks"
-        case .overlapping(let one, let other): "partition entries \(one) and \(other) overlap"
+        case .notGPT: words("the disk has no GUID partition table")
+        case .notProtective: words("the disk's first block is not a protective MBR")
+        case .badHeader(let reason): words("the partition table's header is not valid: \(reason)")
+        case .badHeaderChecksum: words("the partition table's header fails its checksum")
+        case .badEntriesChecksum: words("the partition table's entries fail their checksum")
+        case .outsideDisk: words("the disk is too small or not in whole blocks")
+        case .outsideUsable(let index): words("partition entry \(String(index)) lies outside the disk's usable blocks")
+        case .overlapping(let one, let other): words("partition entries \(String(one)) and \(String(other)) overlap")
         }
     }
 }
@@ -359,7 +359,7 @@ public struct RecoveryMove: Hashable, Sendable {
     public var to: Range<UInt64>
 }
 
-public enum DiskLayoutProblem: Error, Equatable, Sendable {
+public enum DiskLayoutProblem: Error, Codable, Hashable, Sendable {
     case noPartitions
     case lastPartition(String)
     case notAfterSystem(String?)
@@ -370,17 +370,21 @@ public enum DiskLayoutProblem: Error, Equatable, Sendable {
     case volumeCannotClone(String)
 }
 
-extension DiskLayoutProblem: CustomStringConvertible {
-    public var description: String {
+extension DiskLayoutProblem: Worded {
+    public func description(in words: Wording) -> String {
         switch self {
-        case .noPartitions: "it has no partitions"
-        case .lastPartition(let type): "the last partition is \(type)"
-        case .notAfterSystem(let type?): "the recovery container follows \(type), not the system container"
-        case .notAfterSystem(nil): "the recovery container is its only partition"
-        case .recoveryTooLarge(let bytes): "its recovery container is \(DiskGrowth.spoken(bytes)), over 16 GiB"
-        case .noRoom: "its recovery container cannot move to the disk's end"
-        case .table(let error): error.description
-        case .volumeCannotClone(let volume): "\(volume) cannot clone files"
+        case .noPartitions: words("it has no partitions")
+        case .lastPartition(let type): words("the last partition is \(type)")
+        case .notAfterSystem(let type?): words("the recovery container follows \(type), not the system container")
+        case .notAfterSystem(nil): words("the recovery container is its only partition")
+        case .recoveryTooLarge(let bytes):
+            words(
+                """
+                its recovery container is \(words.binarySize(bytes)), over 16 GiB
+                """)
+        case .noRoom: words("its recovery container cannot move to the disk's end")
+        case .table(let error): error.description(in: words)
+        case .volumeCannotClone(let volume): words("\(volume) cannot clone files")
         }
     }
 }

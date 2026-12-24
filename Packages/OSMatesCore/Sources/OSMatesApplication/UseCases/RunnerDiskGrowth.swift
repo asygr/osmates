@@ -28,10 +28,10 @@ extension VirtualMachineRunner {
                     + (report.reason.map { ": \($0)" } ?? "") + ".")
         } catch ServiceError.guestRequestFailed(let reason) {
             // The agent answered with an error of its own: a failure that counts, not a guest that is not ready.
-            outcome = .toolFailed(GuestText.capped(reason))
+            outcome = .toolFailed(FailureReason(GuestText.capped(reason)))
             log("The guest agent failed the disk growth in \(ContinuousClock.now - started): \(reason)")
         } catch {
-            outcome = .waiting("the guest agent did not answer: \(error)")
+            outcome = .waiting(.partitionGrowth(.noAnswer(FailureReason(error))))
             log("The guest did not answer the disk growth within \(ContinuousClock.now - started): \(error)")
         }
         partitionGrowing = nil

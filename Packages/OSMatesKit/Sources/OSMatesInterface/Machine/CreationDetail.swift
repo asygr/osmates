@@ -50,7 +50,7 @@ public struct CreationDetail: View {
                 .accessibilityIdentifier("creation.progress")
             }
             if let reason = entry.installationPause {
-                Notice(symbol: "pause.circle", text: reason)
+                Notice(symbol: "pause.circle", text: reason.description(in: .app))
             }
             if case .interrupted(let interruption) = entry.state {
                 Notice(

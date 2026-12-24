@@ -33,7 +33,7 @@ extension VirtualMachineSupervisorTests {
         #expect(status.state == .failed)
         #expect(status.failure?.code == "networkUnavailable")
         #expect(status.failure?.problem.description.contains("did not answer within 8 seconds") == true)
-        #expect(status.detail == status.failure?.description)
+        #expect(status.detail?.description == status.failure?.description)
         #expect(try await states(of: spec.id, in: supervisor) == ["starting", "failed"])
     }
 
@@ -125,7 +125,7 @@ extension VirtualMachineSupervisorTests {
         _ = try await supervisor.start(spec)
         _ = try await supervisor.checkIn(spec.id, worker: 4242, control: control)
         try await supervisor.report(
-            WorkerReport(.failed, detail: Self.hung.description, startFailure: .network(Self.hung), worker: 4242),
+            WorkerReport(.failed, detail: .hostNetwork(Self.hung), startFailure: .network(Self.hung), worker: 4242),
             for: spec.id)
         #expect(
             try await supervisor.virtualMachines().first { $0.id == spec.id }?.failure
@@ -359,6 +359,6 @@ extension VirtualMachineSupervisorTests {
         let status = try #require(try await supervisor.virtualMachines().first { $0.id == spec.id })
         #expect(status.state == .failed)
         #expect(status.failure?.code == "networkNameTaken")
-        #expect(status.detail == status.failure?.description)
+        #expect(status.detail?.description == status.failure?.description)
     }
 }

@@ -1,2 +1,3 @@
-GET /v1/web/questions
+GET /v1/questions
 Host: studio.tail1234.ts.net:7332
+

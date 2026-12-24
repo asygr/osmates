@@ -232,7 +232,7 @@ import Testing
             throws: ServiceError.roaming(
                 .storeRefused(
                     store: "home", status: nil, code: "",
-                    reason: "DigitalOcean Spaces doesn't check the conditions of a write"))
+                    reason: .digitalOceanSpaces))
         ) {
             try await mac.roaming.roaming(
                 .addStore(
@@ -487,7 +487,7 @@ import Testing
         #expect(
             second.settings.storeRecoveryOffer == KeptStoreRecoveryOffer(StoreRecoveryOffer(store: "home", roster: 3)))
         #expect(try second.keys.storeRecoveryRecipient()?.recipient == recipient)
-        let stale = ServiceError.invalidInput("home's roster 3 names another recovery key than roster 2 did.")
+        let stale = ServiceError.roaming(.recoveryKeyChanged(store: "home", roster: 3, shown: 2))
         await #expect(throws: stale) {
             try await second.roaming.roaming(.useRecoveryKey(store: "home", roster: 2))
         }
@@ -530,7 +530,7 @@ import Testing
         fake.failNext(Array(repeating: .status(409), count: 4), method: "PUT", at: Self.key("rosters/2.json"))
         await #expect(
             throws: ServiceError.roaming(
-                .storeUnavailable(store: "home", reason: "writes to one object kept conflicting"))
+                .storeUnavailable(store: "home", reason: .writesKeptConflicting))
         ) {
             try await first.approve(second)
         }
@@ -1223,7 +1223,7 @@ import Testing
         let elsewhere = RoamingRequest.replaceCredential(store: "home", accessKeyID: "AKIDOTHER", secret: "other")
         await #expect(
             throws: ServiceError.roaming(
-                .storeRefused(store: "home", status: nil, code: "", reason: "that access key opens another store"))
+                .storeRefused(store: "home", status: nil, code: "", reason: .otherStoresKey))
         ) { try await first.roaming.roaming(elsewhere) }
         #expect(try first.credentials.credential(store: "home")?.accessKeyID == "AKIDNEWER")
         await #expect(throws: ServiceError.roaming(.unknownStore("work"))) {

@@ -3,6 +3,7 @@ import OSMatesFakeMac
 import OSMatesMobileApplication
 import OSMatesMobileDevice
 import OSMatesMobileDomain
+import OSMatesMobileKeys
 import OSMatesMobileTesting
 import OSMatesRemoteProtocol
 import Testing

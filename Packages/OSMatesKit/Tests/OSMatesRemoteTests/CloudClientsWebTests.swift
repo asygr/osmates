@@ -290,151 +290,96 @@ import Testing
             Self.query(client.id, redirect: "https://evil.example/cb"),
             Self.query("https://claude.ai/oauth/metadata"),
         ] {
-            guard case .refused = await authorizer.begin(query: query, as: Self.passkey.id) else {
-                Issue.record("\(query) wasn't refused on the page")
-                continue
+            let error = await #expect(throws: CloudAuthorizer.Refusal.self, "\(query)") {
+                try await authorizer.begin(query: query, as: Self.passkey.id)
             }
+            #expect(error != .off)
         }
-        guard
-            case .refused = await self.authorizer(clients, enabled: false).begin(
-                query: Self.query(client.id), as: Self.passkey.id)
-        else {
-            Issue.record("Cloud Clients off took a request")
-            return
+        await #expect(throws: CloudAuthorizer.Refusal.off) {
+            try await self.authorizer(clients, enabled: false).begin(query: Self.query(client.id), as: Self.passkey.id)
         }
         #expect(clients.calls.consents.isEmpty)
     }
 
-    @Test func otherProblemsGoBackToTheClientWithTheIssuer() async {
+    @Test func otherProblemsGoBackToTheClientWithTheIssuer() async throws {
         let clients = FakeCloudClients()
         let authorizer = authorizer(clients)
         let client = registered(clients)
-        let step = await authorizer.begin(
+        let shown = try await authorizer.begin(
             query: Self.query(client.id).replacing("code_challenge_method=S256", with: "code_challenge_method=plain"),
             as: Self.passkey.id)
-        guard case .redirect(let url) = step else {
-            Issue.record("not redirected: \(step)")
+        guard case .done(let url) = shown.step else {
+            Issue.record("not redirected: \(shown)")
             return
         }
         #expect(url.hasPrefix(Self.redirect + "?error=invalid_request&"))
         #expect(url.contains("&state=st&iss=https%3A%2F%2Fstudio.tail1234.ts.net%3A8443"))
     }
 
-    @Test func theMacsAllowSendsTheCodeAndEitherRefusalSendsAccessDenied() async throws {
+    @Test func theMacsAllowSendsTheCodeOnceHoweverOftenThePageAsks() async throws {
         let clients = FakeCloudClients()
         let authorizer = authorizer(clients)
         let client = registered(clients)
-        guard case .ask(let ask) = await authorizer.begin(query: Self.query(client.id), as: Self.passkey.id) else {
-            Issue.record("not asked")
-            return
+        clients.answerConsents(with: .success("osc_code"))
+        let asked = try await authorizer.begin(query: Self.query(client.id), as: Self.passkey.id)
+        #expect(asked.step == .asks)
+        #expect(asked.client.name == "Claude" && asked.client.redirectHost == "claude.ai")
+        #expect(!asked.client.localhostOnly)
+        await #expect(throws: CloudAuthorizer.expired) {
+            try await authorizer.answer(asked.id, continues: true, profile: .full, as: .passkey())
         }
-        #expect(ask.client == "Claude" && ask.redirectHost == "claude.ai" && !ask.localhostOnly)
-        guard case .refused = await authorizer.answer(ask.request, allow: true, profile: .full, as: .passkey()) else {
-            Issue.record("another passkey answered")
-            return
+        await #expect(throws: CloudAuthorizer.expired) {
+            try await authorizer.request(asked.id, as: .passkey(), waiting: .zero)
         }
 
-        clients.answerConsents(with: .success("osc_code"))
-        guard case .ask(let again) = await authorizer.begin(query: Self.query(client.id), as: Self.passkey.id) else {
-            Issue.record("not asked")
-            return
+        for _ in 0..<2 {
+            _ = try await authorizer.answer(asked.id, continues: true, profile: .full, as: Self.passkey.id)
         }
-        #expect(
-            await authorizer.answer(again.request, allow: true, profile: .full, as: Self.passkey.id) == .waiting)
-        guard case .refused = await authorizer.poll(again.request, as: .passkey()) else {
-            Issue.record("another passkey read the Mac's answer")
-            return
+        let done = CloudAuthorizer.Step.done(
+            Self.redirect + "?code=osc_code&state=st&iss=https%3A%2F%2Fstudio.tail1234.ts.net%3A8443")
+        for _ in 0..<2 {
+            let answered = try await authorizer.request(asked.id, as: Self.passkey.id, waiting: .seconds(10))
+            #expect(answered.step == done)
         }
-        let allowed = try await settled(authorizer, again.request)
-        #expect(
-            allowed
-                == .redirect(
-                    Self.redirect + "?code=osc_code&state=st&iss=https%3A%2F%2Fstudio.tail1234.ts.net%3A8443"))
+        let late = try await authorizer.answer(asked.id, continues: false, profile: .full, as: Self.passkey.id)
+        #expect(late.step == done)
+        #expect(clients.calls.consents.count == 1)
         let request = try #require(clients.calls.consents.last)
         #expect(request.profile == .full && request.challenge == Self.challenge && request.redirectGiven)
         #expect(request.client.clientID == client.id && request.passkey == Self.passkey.id)
         #expect(request.resource == CloudListener.resource(Self.site) && request.scope == "mcp")
-        guard case .refused = await authorizer.answer(again.request, allow: true, profile: .full, as: Self.passkey.id)
-        else {
-            Issue.record("a request answered twice")
+    }
+
+    @Test(arguments: [true, false]) func eitherRefusalSendsAccessDenied(_ continues: Bool) async throws {
+        let clients = FakeCloudClients()
+        let authorizer = authorizer(clients)
+        let client = registered(clients)
+        clients.answerConsents(with: .failure(.deviceNotAllowed("no")))
+        let asked = try await authorizer.begin(query: Self.query(client.id), as: Self.passkey.id)
+        _ = try await authorizer.answer(asked.id, continues: continues, profile: .operator, as: Self.passkey.id)
+        let answered = try await authorizer.request(asked.id, as: Self.passkey.id, waiting: .seconds(10))
+        guard case .done(let url) = answered.step else {
+            Issue.record("not redirected: \(answered)")
             return
         }
-
-        clients.answerConsents(with: .failure(.deviceNotAllowed("no")))
-        for allow in [true, false] {
-            guard case .ask(let next) = await authorizer.begin(query: Self.query(client.id), as: Self.passkey.id)
-            else {
-                Issue.record("not asked")
-                return
-            }
-            var step = await authorizer.answer(next.request, allow: allow, profile: .operator, as: Self.passkey.id)
-            if step == .waiting {
-                step = try await settled(authorizer, next.request)
-            }
-            guard case .redirect(let url) = step else {
-                Issue.record("not redirected")
-                return
-            }
-            #expect(url.hasPrefix(Self.redirect + "?error=access_denied&"))
-        }
-        #expect(clients.calls.consents.count == 2)
+        #expect(url.hasPrefix(Self.redirect + "?error=access_denied&"))
+        #expect(clients.calls.consents.count == (continues ? 1 : 0))
     }
 
-    // The page's polls until the Mac answers.
-    func settled(_ authorizer: CloudAuthorizer, _ id: String) async throws -> CloudAuthorizer.Step {
-        var step = await authorizer.poll(id, as: Self.passkey.id)
-        let deadline = ContinuousClock.now + .seconds(10)
-        while step == .waiting, ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(5))
-            step = await authorizer.poll(id, as: Self.passkey.id)
-        }
-        return step
-    }
-
-    @Test func aMetadataDocumentsClientIsFetchedOnceAndNamesItsHost() async {
+    @Test func aMetadataDocumentsClientIsFetchedOnceAndNamesItsHost() async throws {
         let url = "https://claude.ai/oauth/mcp-oauth-client-metadata"
         let document = Data(
             #"{"client_id":"\#(url)","client_name":"Claude","redirect_uris":["http://localhost:3000/cb"]}"#.utf8)
         let documents = FakeClientDocuments([url: document])
         let authorizer = authorizer(FakeCloudClients(), documents: documents)
         for _ in 0..<2 {
-            guard
-                case .ask(let ask) = await authorizer.begin(
-                    query: Self.query(url, redirect: "http://localhost:3000/cb"), as: Self.passkey.id)
-            else {
-                Issue.record("not asked")
-                return
-            }
-            #expect(ask.documentHost == "claude.ai" && ask.redirectHost == "localhost:3000" && ask.localhostOnly)
+            let client = try await authorizer.begin(
+                query: Self.query(url, redirect: "http://localhost:3000/cb"), as: Self.passkey.id
+            ).client
+            #expect(client.documentHost == "claude.ai" && client.redirectHost == "localhost:3000")
+            #expect(client.localhostOnly)
         }
         #expect(documents.fetches == 1)
-    }
-
-    @Test func thePageAsksOnlyForASignedInPasskey() async throws {
-        let clients = FakeCloudClients()
-        let client = registered(clients)
-        let sessions = WebSessions()
-        await sessions.follow([TailnetPasskey(Self.passkey)])
-        let endpoint = WebEndpoint(
-            site: Self.site, macName: "Studio", requests: FakePasskeyHelper(), service: FakePasskeyHelper(),
-            sessions: sessions, signer: nil, authorizer: authorizer(clients))
-        #expect(WebPages.page(CloudListener.authorizePath, site: Self.site)?.status == 200)
-        let body = try JSONSerialization.data(withJSONObject: ["query": Self.query(client.id)])
-        func post(_ cookie: String?) -> HTTPHead {
-            var fields = [
-                HTTPField("Host", "studio.tail1234.ts.net:7332"),
-                HTTPField("Origin", TailnetListener.origin(Self.site)),
-                HTTPField("Content-Type", "application/json"),
-            ]
-            if let cookie { fields.append(HTTPField("Cookie", "__Host-osm=\(cookie)")) }
-            return HTTPHead(method: "POST", target: "/v1/web/oauth/request", fields: fields)
-        }
-        let stranger = try Self.answer(await endpoint.respond(to: post(nil), body: body, peer: "100.64.0.9:5"))
-        #expect(stranger.status == 401)
-        let cookie = await sessions.open(Self.passkey.id)
-        let asked = try Self.answer(await endpoint.respond(to: post(cookie), body: body, peer: "100.64.0.9:5"))
-        let ask = Self.object(asked)["ask"] as? [String: Any]
-        #expect(asked.status == 200 && ask?["client"] as? String == "Claude")
     }
 
     // MARK: - The funnel

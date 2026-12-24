@@ -30,7 +30,7 @@ extension VirtualMachineSupervisorTests {
         let machine = try await windowsMachine(supervisor)
         let stopped = try await supervisor.info(of: machine.name)
         #expect(
-            stopped.clipboard == ClipboardStatus(sharing: .both, channel: .unavailable("The machine is not running.")))
+            stopped.clipboard == ClipboardStatus(sharing: .both, channel: .unavailable(.noClipboard(.machineStopped))))
 
         try await run(machine, in: supervisor)
         _ = try await supervisor.change(.clipboard(.toGuest), of: machine.name)
@@ -50,7 +50,7 @@ extension VirtualMachineSupervisorTests {
         #expect(control.appliedChanges.isEmpty)
         #expect(try await library.machine(named: machine.name).clipboard == .toGuest)
         #expect(
-            info.clipboard == ClipboardStatus(sharing: .toGuest, channel: .unavailable("The machine is not running.")))
+            info.clipboard == ClipboardStatus(sharing: .toGuest, channel: .unavailable(.noClipboard(.machineStopped))))
     }
 
     // The machine's own setting, not a made-up one, when its worker does not answer.
@@ -63,7 +63,7 @@ extension VirtualMachineSupervisorTests {
         let info = try await supervisor.info(of: machine.name)
 
         #expect(info.clipboard?.sharing == .both)
-        #expect(info.clipboard?.channel == .unavailable(ServiceError.controlFailed("the worker is gone").description))
+        #expect(info.clipboard?.channel == .unavailable(.service(.controlFailed("the worker is gone"))))
     }
 
     @Test func aSpecFileMachineChangesOnlyLive() async throws {

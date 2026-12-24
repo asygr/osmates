@@ -62,7 +62,7 @@ public struct MachineOverviewFacts: Hashable, Sendable {
 
     // A throwaway clone the library still lists while it is shut down: osmatesd kept it, and says why (ADR-0082
     // point 11).
-    public var keptReason: String? {
+    public var keptReason: FailureReason? {
         guard entry.isTemporary, entry.condition.phase.isOff else { return nil }
         return entry.configuration?.workspace?.outstanding
     }
@@ -87,7 +87,7 @@ public struct MachineOverviewFacts: Hashable, Sendable {
     }
 
     // osmatesd's words for a failed or suspended machine without an explanation, as for a worker that exited.
-    public var failureDetail: String? {
+    public var failureDetail: FailureReason? {
         guard entry.failure == nil else { return nil }
         return switch entry.state {
         case .failed(let detail), .suspended(_, let detail): detail

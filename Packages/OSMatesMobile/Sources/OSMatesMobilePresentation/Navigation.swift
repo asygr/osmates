@@ -17,6 +17,8 @@ public enum Route: Hashable, Sendable {
     case snapshot(MachineReference, id: String)
     case activity(MachineReference)
     case machineSettings(MachineReference)
+    case terminal(MachineReference)
+    case files(MachineReference, MachinePlace)
     case recordings(MachineReference)
     case recording(Recording, of: MachineReference)
     case watch

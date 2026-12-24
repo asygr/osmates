@@ -18,5 +18,5 @@
   "licenseComments": "NIOHTTP1 links llhttp, under MIT; NIOCore's atomics are built with uSHET's cpp_magic.h, under MIT; NIOWebSocket links sha1.c, under BSD-3-Clause; the rest of what osmates-remoted links is Apache-2.0.",
   "copyright": "Copyright 2017, 2018 The SwiftNIO Project; llhttp Copyright © 2018 Fedor Indutny; cpp_magic.h Copyright (c) 2014 Thomas Nixon, Jonathan Heathcote; sha1.c Copyright (C) 1995, 1996, 1997, and 1998 WIDE Project",
   "notices": ["LICENSE.txt", "NOTICE.txt", "LICENSE-llhttp.txt", "LICENSE-cpp_magic.txt", "LICENSE-sha1.txt"],
-  "usage": ["linkedIntoOSMates"]
+  "usage": ["linkedIntoOSMates", "linkedIntoMobileApp"]
 }

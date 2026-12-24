@@ -409,7 +409,7 @@ import Testing
             CloudInitSeed.manualInstallCommand
                 == #"d=$(findfs LABEL=cidata || findfs LABEL=CIDATA) && mount -t iso9660 -o ro "$d" /mnt && sh /mnt/osmates-install; umount /mnt"#
         )
-        #expect(CloudInitSeed.neverAnsweredHint.hasSuffix(CloudInitSeed.manualInstallCommand))
+        #expect(CloudInitSeed.neverAnsweredHint().hasSuffix(CloudInitSeed.manualInstallCommand))
     }
 
     // ADR-0090: the person's part first, OSMates' cloud-config last with merge_how, each in base64.

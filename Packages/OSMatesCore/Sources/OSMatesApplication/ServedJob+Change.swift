@@ -54,6 +54,7 @@ extension ServedJob.Kind {
         case .revert: self = .revert
         case .deleteSnapshot: self = .deleteSnapshot
         case .undoSession: self = .undo
+        case .signIn: self = .signIn
         case .growDisk: self = .growDisk
         case .compactDisk: self = .compactDisk
         case .moveMachine, .sendMachine: self = .move

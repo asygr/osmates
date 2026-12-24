@@ -15,7 +15,7 @@ extension RemoteOperations {
         try await machines(.machines(read, by: caller()))
     }
 
-    private func order(_ order: MachineOrder) async throws -> MachineAnswer {
+    func order(_ order: MachineOrder) async throws -> MachineAnswer {
         guard let run = RemoteCaller.run else { throw ProblemError(.notAdmitted) }
         return try await machines(.order(order, run: run))
     }
@@ -265,6 +265,11 @@ extension RemoteOperations {
     ) async throws -> Operations.UndoAgentSession.Output {
         guard case .json(let body) = input.body else { throw Self.unreadable }
         return .accepted(try await started(.undoSession(input.path.machineId, snapshot: body.snapshotId)))
+    }
+
+    func signIn(_ input: Operations.SignIn.Input) async throws -> Operations.SignIn.Output {
+        let isLocked = if case .json(let body)? = input.body { body.isLocked ?? false } else { false }
+        return .accepted(try await started(.signIn(input.path.machineId, locked: isLocked)))
     }
 
     // MARK: - Snapshots

@@ -90,9 +90,9 @@ extension VirtualMachineSupervisorTests {
         _ = try await supervisor.checkIn(spec.id, worker: 7, control: control)
         try await supervisor.report(.running, detail: nil, for: spec.id)
 
-        await #expect(
-            throws: ServiceError.invalidSpecification("A machine from a spec file takes its name from the file.")
-        ) {
+        let refusal = ServiceError.invalidSpecification(.machine(.nameFromSpecFile))
+        #expect(refusal.description.hasSuffix("A machine from a spec file takes its name from the file."))
+        await #expect(throws: refusal) {
             _ = try await supervisor.change(.rename(name: "Other", hostName: nil), of: "engine")
         }
     }

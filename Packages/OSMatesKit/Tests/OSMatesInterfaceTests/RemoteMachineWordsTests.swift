@@ -14,7 +14,8 @@ import Testing
             machine: RemoteMachine(id: VirtualMachineID(), name: "win11", state: state, system: .windows),
             on: "Studio",
             connection: RemoteMachineModel.Connection(
-                open: { FakeViewChannel() }, decoder: FakeFrameDecoder(admitting: true), signIn: { _ in .verified },
+                view: .frames(open: { FakeViewChannel() }, decoder: FakeFrameDecoder(admitting: true)),
+                signIn: { _ in .verified },
                 control: { _ in }, sessionUndo: { nil }, undoAgentSession: { _, _ in }, power: { _ in }))
     }
 
@@ -31,13 +32,14 @@ import Testing
 
     @Test func eachCommandSaysWhatTheOtherMacDidNotDo() {
         let titles = [
-            RemoteMachineModel.ActionFailure.refused(.power(.shutDown), "x"), .refused(.power(.suspend), "x"),
-            .noSessionSnapshot,
+            RemoteMachineModel.ActionFailure.refused(.power(.shutDown), Explanation(problem: "x")),
+            .refused(.power(.suspend), Explanation(problem: "x")), .noSessionSnapshot,
         ].map { RemoteMachineWords.failureTitle($0, machine: "win11") }
         #expect(Set(titles).count == titles.count)
         #expect(RemoteMachineWords.failureMessage(.noSessionSnapshot, machine: "win11").contains("“win11”"))
         #expect(
-            RemoteMachineWords.failureMessage(.refused(.endAgentSession, "No agent."), machine: "win11") == "No agent.")
+            RemoteMachineWords.failureMessage(
+                .refused(.endAgentSession, Explanation(problem: "No agent.")), machine: "win11") == "No agent.")
         #expect(RemoteMachineWords.help(of: .suspend, mac: "Studio").contains("“Studio”"))
     }
 

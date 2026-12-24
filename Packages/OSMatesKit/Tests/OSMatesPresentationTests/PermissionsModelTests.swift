@@ -305,7 +305,7 @@ import Testing
         let failure = try #require(model.failure)
         #expect(failure.action == .profile && model.profile(of: Self.claude.key) == nil)
         let recoverable = RecoverableFailure(title: "t", error: failure.error, performing: [])
-        #expect(recoverable.recoverySuggestion?.contains("keeps no profile") == true)
+        #expect(recoverable.explanation.description.contains("keeps no profile"))
     }
 
     // Choose Program… names a program that has not asked yet by its executable's path, which osmatesd reads the
@@ -844,7 +844,7 @@ import Testing
         let failure = try #require(model.failure)
         #expect(failure.action == .revoke)
         let recoverable = RecoverableFailure(title: "t", error: failure.error, performing: [])
-        #expect(recoverable.recoverySuggestion?.contains("has not seen a client") == true)
+        #expect(recoverable.explanation.description.contains("has not seen a client"))
     }
 
     // A read that fails after the first keeps the rows it had and says so; the next good one clears it.

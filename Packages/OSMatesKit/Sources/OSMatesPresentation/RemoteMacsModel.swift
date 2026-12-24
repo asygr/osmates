@@ -13,7 +13,7 @@ public final class RemoteMacsModel {
         public var name: String
         public var reachable: Bool
         public var machines: [RemoteMachine]
-        public var problem: String?
+        public var problem: Explanation?
     }
 
     public struct Timing: Sendable {
@@ -57,21 +57,33 @@ public final class RemoteMacsModel {
     public private(set) var approvals: [RemoteDeviceID: ApprovalModel] = [:]
     // The Mac whose question a link or a notification asked for, which comes first while that Mac asks.
     private var requested: RemoteDeviceID?
-    @ObservationIgnored private let devices: any RemoteDeviceService
+    // Over the remote API (ADR-0279), or nil for the device protocol of ADR-0151.
+    @ObservationIgnored private let feed: (any OtherMacsFeed)?
+    @ObservationIgnored private let devices: (any RemoteDeviceService)?
     @ObservationIgnored private let connect: RemoteMacLines
     @ObservationIgnored private let alerts: Alerts
     @ObservationIgnored private let timing: Timing
     @ObservationIgnored private var followers: [RemoteDeviceID: Following] = [:]
+    @ObservationIgnored private var fed: [RemoteDeviceID: (questions: FedQuestions, reading: Task<Void, Never>)] = [:]
     @ObservationIgnored private var following: Task<Void, Never>?
 
     public init(
         devices: any RemoteDeviceService, connect: @escaping RemoteMacLines, alerts: Alerts = Alerts(),
         timing: Timing = Timing()
     ) {
+        feed = nil
         self.devices = devices
         self.connect = connect
         self.alerts = alerts
         self.timing = timing
+    }
+
+    public init(feed: any OtherMacsFeed, alerts: Alerts = Alerts()) {
+        self.feed = feed
+        devices = nil
+        connect = { _ in throw ServiceError.remoteUnavailable("no device protocol") }
+        self.alerts = alerts
+        timing = Timing()
     }
 
     // The requested Mac's question, else the first open question of any paired Mac, with that Mac.
@@ -95,7 +107,7 @@ public final class RemoteMacsModel {
     // The notification's Don't Allow, sent through that Mac's helper as the sheet's.
     public func deny(_ link: RemoteApprovalLink) async throws {
         guard let model = approvals[link.mac] else {
-            throw ServiceError.remoteUnavailable("that Mac is no longer paired")
+            throw ServiceError.remoteUnavailable(.remote(.noLongerPaired))
         }
         try await model.answer(link.question, with: .deny)
     }
@@ -104,24 +116,27 @@ public final class RemoteMacsModel {
     public func signIn(_ machine: VirtualMachineID, on mac: RemoteDeviceID, assumingLocked: Bool) async throws
         -> Verification.Status
     {
+        if let feed { return try await feed.signIn(machine, on: mac, locked: assumingLocked) }
         let event = try await ask(
             .signIn(machine: machine.description, assumingLocked: assumingLocked), of: mac, within: .seconds(180))
         guard case .signedIn(_, let status, let failure) = event else { throw RemoteMachineRequests.noAnswer }
         if let status { return status }
-        throw ServiceError.remoteUnavailable(failure ?? "the other Mac didn't sign the machine in")
+        throw ServiceError.remoteUnavailable(failure.map { FailureReason($0) } ?? .remote(.noSignIn))
     }
 
     // The other Mac records it by this one (ADR-0085).
     public func control(_ change: PersonControl, of machine: VirtualMachineID, on mac: RemoteDeviceID) async throws {
+        if let feed { return try await feed.control(change, of: machine, on: mac) }
         let event = try await ask(.control(machine: machine.description, change: change), of: mac, within: .seconds(15))
         guard case .controlled(_, _, let failure) = event else { throw RemoteMachineRequests.noAnswer }
-        if let failure { throw ServiceError.remoteUnavailable(failure) }
+        if let failure { throw ServiceError.remoteUnavailable(FailureReason(failure)) }
     }
 
     public func sessionUndo(of machine: VirtualMachineID, on mac: RemoteDeviceID) async throws -> RemoteSessionUndo? {
+        if let feed { return try await feed.sessionUndo(of: machine, on: mac) }
         let event = try await ask(.sessionUndo(machine: machine.description), of: mac, within: .seconds(15))
         guard case .sessionUndo(_, let undo, let failure) = event else { throw RemoteMachineRequests.noAnswer }
-        if let failure { throw ServiceError.remoteUnavailable(failure) }
+        if let failure { throw ServiceError.remoteUnavailable(FailureReason(failure)) }
         return undo
     }
 
@@ -132,6 +147,13 @@ public final class RemoteMacsModel {
     ) async throws {
         var undo = undo
         while await confirm(undo) {
+            if let feed {
+                if try await feed.undoSession(of: machine, on: mac, expecting: undo.snapshot) { return }
+                guard let next = try await feed.sessionUndo(of: machine, on: mac), next.snapshot != undo.snapshot
+                else { throw ServiceError.remoteUnavailable("the agent's session changed") }
+                undo = next
+                continue
+            }
             let event = try await ask(
                 .undoAgentSession(machine: machine.description, expecting: undo.snapshot), of: mac,
                 within: .seconds(600))
@@ -139,7 +161,7 @@ public final class RemoteMacsModel {
             guard let failure else { return }
             guard failure.code == ServiceError.EncodedCase.sessionSnapshotChanged.rawValue,
                 let next = try await sessionUndo(of: machine, on: mac), next.snapshot != undo.snapshot
-            else { throw ServiceError.remoteUnavailable(failure.message) }
+            else { throw ServiceError.remoteUnavailable(FailureReason(failure.message)) }
             undo = next
         }
     }
@@ -148,16 +170,17 @@ public final class RemoteMacsModel {
     public func power(_ action: RemoteMachinePower, of machine: VirtualMachineID, on mac: RemoteDeviceID)
         async throws
     {
+        if let feed { return try await feed.power(action, of: machine, on: mac) }
         let event = try await ask(.power(machine: machine.description, action: action), of: mac, within: .seconds(300))
         guard case .powered(_, _, let failure) = event else { throw RemoteMachineRequests.noAnswer }
-        if let failure { throw ServiceError.remoteUnavailable(failure) }
+        if let failure { throw ServiceError.remoteUnavailable(FailureReason(failure)) }
     }
 
     private func ask(_ request: DeviceEventRequest, of mac: RemoteDeviceID, within wait: Duration) async throws
         -> DeviceEvent
     {
         guard let requests = followers[mac]?.requests else {
-            throw ServiceError.remoteUnavailable("that Mac is no longer paired")
+            throw ServiceError.remoteUnavailable(.remote(.noLongerPaired))
         }
         return try await requests.ask(request, within: wait)
     }
@@ -166,6 +189,13 @@ public final class RemoteMacsModel {
     @discardableResult
     public func follow() -> Task<Void, Never> {
         if let following { return following }
+        if let feed {
+            let task = Task { [weak self] in
+                for await macs in feed.macs() { self?.show(macs, of: feed) }
+            }
+            following = task
+            return task
+        }
         let task = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.reload()
@@ -176,8 +206,40 @@ public final class RemoteMacsModel {
         return task
     }
 
+    // Each Mac's list is whole, so a question that isn't in it any more ended.
+    private func show(_ list: [OtherMac], of feed: any OtherMacsFeed) {
+        for gone in fed.keys where !list.contains(where: { $0.id == gone }) {
+            fed.removeValue(forKey: gone)?.reading.cancel()
+            for question in approvals.removeValue(forKey: gone)?.questions ?? [] { alerts.withdraw(question.id) }
+            if requested == gone { requested = nil }
+        }
+        macs = list.map {
+            Mac(id: $0.id, name: $0.name, reachable: $0.isReachable, machines: $0.machines, problem: $0.problem)
+        }
+        for mac in list {
+            let questions: FedQuestions
+            if let known = fed[mac.id] {
+                questions = known.questions
+            } else {
+                let (id, name) = (mac.id, mac.name)
+                questions = FedQuestions { question, answer in
+                    try await feed.answer(question, on: id, with: answer)
+                }
+                let model = ApprovalModel(
+                    access: questions,
+                    alerts: ApprovalModel.Alerts(
+                        announce: { [alerts] question in alerts.announce(id, name, question) },
+                        withdraw: { [alerts] id in alerts.withdraw(id) }))
+                approvals[id] = model
+                fed[id] = (questions, model.follow())
+            }
+            // What a Mac out of reach asked may be answered there meanwhile.
+            if mac.isReachable { questions.show(mac.questions) }
+        }
+    }
+
     public func reload() async {
-        guard let listing = try? await devices.remoteDevices() else { return }
+        guard let listing = try? await devices?.remoteDevices() else { return }
         let reached = listing.reached
         for gone in followers.keys where !reached.contains(where: { $0.id == gone }) {
             if let following = followers.removeValue(forKey: gone) {
@@ -240,7 +302,7 @@ public final class RemoteMacsModel {
             } catch {
                 update(id) {
                     $0.reachable = false
-                    $0.problem = Explanation(error).description
+                    $0.problem = Explanation(error)
                 }
             }
             try? await Task.sleep(for: wait)
@@ -266,7 +328,7 @@ public final class RemoteMacsModel {
         case .caughtUp:
             questions.caughtUp()
         case .refused(let refusal):
-            update(id) { $0.problem = refusal.message }
+            update(id) { $0.problem = Explanation(problem: HostText(host: refusal.message)) }
         // What a remote machine window asked for.
         case .signedIn, .controlled, .sessionUndo, .undone, .powered:
             requests.deliver(event)
@@ -317,7 +379,7 @@ final class RemoteMachineRequests: Sendable {
         var continuation: CheckedContinuation<DeviceEvent?, Never>
     }
 
-    static let noAnswer = ServiceError.remoteUnavailable("the other Mac didn't answer")
+    static let noAnswer = ServiceError.remoteUnavailable(.remote(.noAnswer))
 
     private let state = Mutex((channel: (any LineChannel)?.none, waiting: [Waiter]()))
 
@@ -351,7 +413,7 @@ final class RemoteMachineRequests: Sendable {
 
     func ask(_ request: DeviceEventRequest, within wait: Duration) async throws -> DeviceEvent {
         guard let kind = Kind(request), let channel = state.withLock({ $0.channel }) else {
-            throw ServiceError.remoteUnavailable("the other Mac can't be reached now")
+            throw ServiceError.remoteUnavailable(.remote(.unreachableNow))
         }
         let id = UUID()
         let timeout = Mutex<Task<Void, Never>?>(nil)
@@ -461,19 +523,19 @@ final class RemoteQuestions: AgentAccessService, Sendable {
         }
         guard let channel,
             await channel.send(DeviceFrames.encode(DeviceEventRequest.answer(id, answer)))
-        else { throw ServiceError.remoteUnavailable("the other Mac can't be reached now") }
+        else { throw ServiceError.remoteUnavailable(.remote(.unreachableNow)) }
         let deadline = ContinuousClock.now + .seconds(15)
         while ContinuousClock.now < deadline {
             let acknowledged = state.withLock { $0.acknowledged.removeValue(forKey: id) }
             if let acknowledged {
                 if let failure = acknowledged {
-                    throw ServiceError.remoteUnavailable(failure)
+                    throw ServiceError.remoteUnavailable(FailureReason(failure))
                 }
                 return
             }
             try await Task.sleep(for: .milliseconds(100))
         }
-        throw ServiceError.remoteUnavailable("the other Mac didn't confirm the answer")
+        throw ServiceError.remoteUnavailable(.remote(.answerNotConfirmed))
     }
 
     func permissions() async throws -> AgentPermissions { throw Self.notHere }

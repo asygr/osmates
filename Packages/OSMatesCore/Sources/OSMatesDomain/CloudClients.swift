@@ -87,14 +87,22 @@ public enum CloudProblem: Error, Codable, Hashable, Sendable {
     case funnel(String)
     case cannotListen(String)
 
-    public var reason: String {
+    public var reason: String { reason(in: .english) }
+
+    public func reason(in words: Wording) -> String {
         switch self {
-        case .tailnet(let problem): problem.reason
-        case .funnelOff: "the tailnet's policy doesn't allow Funnel for this Mac"
+        case .tailnet(let problem): problem.reason(in: words)
+        case .funnelOff: words("the tailnet's policy doesn't allow Funnel for this Mac")
         case .portInUse(let what):
-            "port \(CloudListener.funnelPort) of the Funnel name already serves \(what): turn that off first"
-        case .funnel(let said): "Tailscale didn't add the funnel: \(said)"
-        case .cannotListen(let said): "port \(CloudListener.port) on this Mac's loopback can't be used: \(said)"
+            words(
+                "port \(String(CloudListener.funnelPort)) of the Funnel name already serves \(what): turn that off first"
+            )
+        case .funnel(let said): words("Tailscale didn't add the funnel: \(said)")
+        case .cannotListen(let said):
+            words(
+                """
+                port \(String(CloudListener.port)) on this Mac's loopback can't be used: \(said)
+                """)
         }
     }
 }

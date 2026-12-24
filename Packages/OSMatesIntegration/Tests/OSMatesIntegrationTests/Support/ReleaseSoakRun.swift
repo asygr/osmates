@@ -661,7 +661,9 @@ final class ReleaseSoakRun {
     func recovers() async throws {
         let spec = try windows.spec
         if let status = try environment.status(of: spec), status.state == .failed {
-            throw Ended(check: .bugcheck, description: "OSMates turned \(name) off: \(status.detail ?? "no detail")")
+            throw Ended(
+                check: .bugcheck,
+                description: "OSMates turned \(name) off: \(status.detail?.description ?? "no detail")")
         }
         try await forcesTheStop()
         do {
@@ -984,7 +986,7 @@ final class ReleaseSoakRun {
             throw Interrupted(description: "the library's volume has \(free / 1_000_000_000) GB free")
         }
         if let status = try environment.status(of: try windows.spec), status.state == .paused {
-            throw Interrupted(description: "\(name) is paused: \(status.detail ?? "no detail")")
+            throw Interrupted(description: "\(name) is paused: \(status.detail?.description ?? "no detail")")
         }
     }
 

@@ -69,7 +69,7 @@ struct RoamingSection: View {
                 ProgressView(value: roam.fraction) {
                     Text(verbatim: roam.title)
                 } currentValueLabel: {
-                    Text(verbatim: roam.message)
+                    Text(verbatim: roam.activity?.text(in: .app).description ?? "")
                 }
                 .accessibilityIdentifier("settings.roaming.job")
             }

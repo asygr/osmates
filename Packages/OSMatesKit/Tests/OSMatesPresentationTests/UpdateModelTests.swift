@@ -84,7 +84,7 @@ import Testing
 
         let machine = model.rows.first { $0.id == refused.id }
         #expect(machine?.choices == [.shutDown, .wait] && machine?.choice == .wait)
-        #expect(machine?.why == "It cannot be suspended: it is still starting.")
+        #expect(machine?.why?.description == "It cannot be suspended: it is still starting.")
         let job = model.rows.first { $0.id == Self.job.id }
         #expect(job?.choices == [.wait, .cancel] && job?.choice == .wait)
         model.choose(.cancel, for: Self.job.id)
@@ -122,7 +122,7 @@ import Testing
         service.set(plan: UpdatePlan(phase: .draining, room: 100 << 30, items: [failing]))
         await finishing.value
 
-        #expect(model.failure == "debian: its save failed" && !model.isFinishing && model.canFinish)
+        #expect(model.failure?.description == "debian: its save failed" && !model.isFinishing && model.canFinish)
         #expect(model.rows.first?.choices.isEmpty == false, "the person chooses again")
     }
 

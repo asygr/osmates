@@ -24,6 +24,7 @@ extension ServedProblem {
             case .snapshot, .revert, .deleteSnapshot, .undoSession: .snapshotFailed
             case .createMachine, .resumeCreation: .creationFailed
             case .sendMachine, .roam: .moveUnavailable
+            case .signIn: .guestUnavailable
             default: .internalError
             }
         self.init(explanation, else: fallback, machine: machine, job: job)
@@ -65,8 +66,15 @@ extension ServedProblem {
         case .sessionSnapshotChanged: .changedSinceShown
         case .settingNeedsStoppedMachine: .settingNeedsMachineOff
         case .diskNotGrowable, .diskLayoutNotGrowable, .diskGrowthNeedsClones: .diskNotGrowable
-        case .guestAgentUnavailable, .guestAgentNeverAnswered, .guestAgentSilent: .guestUnavailable
+        case .guestAgentUnavailable, .guestAgentNeverAnswered, .guestAgentSilent, .guestFeatureUnavailable:
+            .guestUnavailable
+        case .guestNotSignedIn: .guestNotSignedIn
+        case .sshUnavailable: .sshOff
+        case .sshHostKeyChanged: .hostKeyChanged
+        case .clipboardWithheld, .clipboardLeftOut: .clipboardEmpty
+        case .clipboardNotOnThisGuest: .clipboardOff
         case .displayUnavailable: .noDisplay
+        case .noPassword: .noKeptPassword
         case .editionRequired: .editionRequired
         case .managedByOrganization: .managedOff
         case .updatePending: .updatePending

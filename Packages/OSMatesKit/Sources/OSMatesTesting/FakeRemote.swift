@@ -259,7 +259,7 @@ public actor FakeRemoteService: RemoteService {
     // This Mac's key and This Network's problem, as osmates-remoted reports them.
     public func report(fingerprint: DeviceFingerprint?, problem: String? = nil, key: DeviceKeyProblem? = nil) {
         status.fingerprint = fingerprint
-        status.networkProblem = problem ?? key?.reason
+        status.networkProblem = problem.map { FailureReason($0) } ?? key.map { .remote(.notListening($0)) }
         status.deviceKey = key
     }
 
@@ -302,7 +302,7 @@ public actor FakeRemoteService: RemoteService {
         do {
             try request.check(against: tokens)
         } catch {
-            throw ServiceError.invalidInput(error.description)
+            throw ServiceError.invalidInput(FailureReason(error))
         }
         let token = RemoteToken(name: request.name, profile: request.profile, createdAt: .now)
         tokens.append(token)
@@ -313,7 +313,7 @@ public actor FakeRemoteService: RemoteService {
     public func revokeRemoteToken(_ name: String) async throws {
         if let failure = failure ?? revokeFailure { throw failure }
         guard let index = tokens.firstIndex(where: { $0.id.rawValue == name || $0.name == name }) else {
-            throw ServiceError.invalidInput(RemoteTokenProblem.noSuchToken(name).description)
+            throw ServiceError.invalidInput(FailureReason(RemoteTokenProblem.noSuchToken(name)))
         }
         let id = tokens.remove(at: index).id
         connections.removeAll { $0.token == id }

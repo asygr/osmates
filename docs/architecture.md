@@ -70,7 +70,7 @@ implement the ports, and executable entry points connect them. Package targets m
 | Presentation | `OSMatesVision` | `OSMatesPresentation`, `OSMatesInterface`, `OSMatesLanguageModel` |
 | App windows and launchers | | `OSMatesSeamlessWire`, `OSMatesSeamlessHost`, `OSMatesLaunchers` |
 | Sound and video | | `OSMatesAudio`, `OSMatesAudioRealtime`, `OSMatesVideo`, `OSMatesScreen` |
-| Remote access and reports | | `OSMatesRemote`, `OSMatesReports` |
+| Remote access and reports | | `OSMatesRemote`, `OSMatesMacClient`, `OSMatesReports` |
 | Notices and build metadata | | `OSMatesSBOM`, `OSMatesThirdParty` |
 | Test support | | `OSMatesTesting`, `OSMatesExpectations`, `OSMatesIntegrationSupport` |
 
@@ -82,8 +82,8 @@ package, `Packages/OSMatesEdition`, holds the official app's edition, which only
 ([OSMatesEdition](#osmatesedition)). A fourth, `Packages/OSMatesIntegration`, holds only the integration suites, which
 depend on OSMatesKit by path, so that no unit test build compiles them. A fifth, `Packages/OSMatesRemoteAPI`, holds
 the contract of the remote API that the iPhone and iPad app shares with the Mac ([OSMatesRemoteAPI](#osmatesremoteapi));
-of the Mac's programs only the remote helper links it. A sixth, `Packages/OSMatesMobile`, holds the iPhone and iPad
-app's modules ([OSMatesMobile](#osmatesmobile)). The main app, daemon, worker, command line and remote helper are Xcode
+of the Mac's programs the app, the command line and the remote helper link it. A sixth, `Packages/OSMatesMobile`,
+holds the iPhone and iPad app's modules, whose client a Mac uses too ([OSMatesMobile](#osmatesmobile)). The main app, daemon, worker, command line and remote helper are Xcode
 targets, each with its own composition root, and so is the launcher template, which links only `OSMatesSeamlessHost` and
 `OSMatesSeamlessWire`.
 
@@ -283,7 +283,10 @@ writes the audit trail. The helper has the TLS key and sends a `DeviceCall` for 
 `DeviceCalls` answers them: `DeviceAccess` those about devices, `DeviceMachines` the reads and orders about machines,
 and `DeviceEventLog` what changed. `DeviceMachines` calls the same `VirtualMachineSupervisor` and `JobQueue` as the
 app does, takes what a machine allows from `MachineActions`, and gives each refusal its code from the document. An order
-runs only under the admitted request of the same operation and machine. `MachineMoves` keeps the moves to other Macs in
+runs only under the admitted request of the same operation and machine. `DeviceFiles` lists, sends and gets the files of
+a machine's account through the guest agent, and `DeviceTerminals` opens the stream to a machine's SSH server, which the
+helper's `TerminalSocket` carries without reading it
+([ADR-0276](adr/0276-terminal-and-files-of-a-machine-on-the-phone.md)). `MachineMoves` keeps the moves to other Macs in
 `moves.json` ([ADR-0272](adr/0272-a-move-is-written-down-and-comes-back.md)).
 
 An agent's questions reach a person's devices through `DeviceAccess` too
@@ -431,7 +434,7 @@ links it, statically; the release checks that no other program and not the share
 
 The fifth local package builds for macOS, iOS and watchOS, and has no dependency on another local package. It is the
 contract: `OSMatesRemote` has the Mac's server, which only a Debug build turns on ([OSMatesRemote](#osmatesremote)),
-and [OSMatesMobile](#osmatesmobile) has its client. The
+and [OSMatesMobile](#osmatesmobile) has its client, for a Mac too ([OSMatesMacClient](#osmatesmacclient)). The
 [remote protocol](remote-protocol.md) says what goes over the wire
 ([ADR-0262](adr/0262-one-remote-api-from-an-openapi-document.md)).
 
@@ -448,11 +451,13 @@ and [OSMatesMobile](#osmatesmobile) has its client. The
   `PairingAgreementTests` holds the two against each other.
 - `OSMatesScreenWire` holds the messages of the screen's socket, their limits, and `InputClock`, the age of a late
   input. It depends on no other module, so a process that serves or shows a screen links none of the OpenAPI code, which
-  `SharedModuleImportsTests` checks. `Browser/screen-wire.js` is the same for a page, and `Vectors/screen.txt` what the
+  `SharedModuleImportsTests` checks. `Browser/app/screen-wire.js` is the same for a page, and `Vectors/screen.txt` what the
   tests of both read ([ADR-0265](adr/0265-the-screens-messages-are-a-format-of-our-own.md)).
 - `OSMatesScreenViewer` shows a machine's screen on iOS and macOS and sends input to it: `ScreenViewer` with the state a
   view shows, `ScreenLayer` with the picture, `SoundPlayer`, and `WebSocketChannel`. It depends on `OSMatesScreenWire`
   ([ADR-0268](adr/0268-one-viewer-module-for-ios-and-macos.md)).
+- `OSMatesBrowserPage` is the page at the tailnet name: `Browser/app`, plain ES modules, embedded in the code by SwiftPM,
+  and which path each file has ([ADR-0278](adr/0278-the-browsers-page-is-a-client-of-the-remote-api.md)).
 - `OSMatesFakeMac` answers the generated client in one process by the document's rules and streams its machines' screens,
   for tests and the iPhone and iPad app's demo. No program of the Mac links it, which `SharedModuleImportsTests` checks.
 - `OSMatesRemoteContract` has `MachineContract`, what a Mac does with the operations about machines. `OSMatesFakeMacTests`
@@ -464,8 +469,9 @@ build plugin. Nothing that ships depends on it.
 ### `OSMatesMobile`
 
 The sixth local package has what the iPhone, iPad and Apple Watch apps and their extensions are made of below their views,
-for iOS and watchOS. macOS is there for `swift test` alone. It depends on
-`Packages/OSMatesRemoteAPI` and on nothing of the Mac ([ADR-0264](adr/0264-iphone-and-ipad-app-in-this-repository.md)).
+for iOS, watchOS and macOS. A Mac that is another's client links Domain, Application, Questions, Device and Client
+([ADR-0279](adr/0279-a-mac-is-a-client-of-another.md)). It depends on `Packages/OSMatesRemoteAPI` and on nothing of the
+Mac ([ADR-0264](adr/0264-iphone-and-ipad-app-in-this-repository.md)).
 
 - `OSMatesMobileDomain` holds a paired Mac, its addresses, machines, an agent's question and why a Mac can't be used. It
   depends on nothing.
@@ -473,20 +479,24 @@ for iOS and watchOS. macOS is there for `swift test` alone. It depends on
   them connected while the app is in front, `MacPairing`, and `QuestionDesk`, which takes an answer to its Mac or to
   iCloud and keeps it until the Mac says how the question ended. `WatchPairing` keeps the Watch's Macs as each Mac lists
   them. It depends on Domain.
-- `OSMatesMobileDevice` keeps the device's keys in the Secure Enclave, makes the TLS certificate with swift-certificates
-  and writes the list of Macs and the `Glance` the widgets show. `BuildFeatures` says whether the build has iCloud and an
-  app group. `MemoryKeys` takes the place of the
-  keys in tests.
+- `OSMatesMobileDevice` has the port for the device's keys and writes the list of Macs and the `Glance` the widgets show.
+  `BuildFeatures` says whether the build has iCloud and an app group.
+- `OSMatesMobileKeys` keeps the keys in the Secure Enclave and makes the TLS certificate with swift-certificates, which
+  no other module here needs. `MemoryKeys` takes the place of the keys in tests.
 - `OSMatesMobileQuestions` checks and opens the Mac's question tokens, signs answers, carries both through CloudKit
   behind the port `QuestionRecords`, and fills notifications. The notification extension links it
   ([ADR-0274](adr/0274-questions-and-notifications-on-the-phone.md)).
 - `OSMatesMobileClient` is the generated client over `URLSession`, with the Mac's key pinned and this device's shown,
   the search over a Mac's addresses, the pairing, and the signature for what the Mac wants confirmed. `WatchSession` and
   `PhoneSession` are the two ends of the way between an iPhone and its Watch.
-- `OSMatesMobileDemo` answers the same client with the fake Mac and its example machines.
+- `OSMatesMobileTerminal` is the SSH client under a terminal's socket, over swift-nio-ssh, with the device's own key. It
+  takes only the host keys the Mac named ([ADR-0276](adr/0276-terminal-and-files-of-a-machine-on-the-phone.md)).
+- `OSMatesMobileDemo` answers the same client with the fake Mac and its example machines, and has an SSH server for their
+  terminals.
 - `OSMatesMobilePresentation` holds the models and `Navigation`, where a window is. `ScreenModel` puts control, keys and
   the clipboard on top of `ScreenViewer`, and `PictureLayout` says where the picture stands and which pixel is under a
-  finger. It depends on Application, Domain, the viewer and the wire.
+  finger. `FileTransfers` has the files under way, whichever page is open, and `TerminalModel` one shell. It depends on
+  Application, Domain, the viewer and the wire.
 
 The `OSMatesMobile` target has the views, their words and `Composition`, the one place that names the adapters.
 `OSMatesMobileNotifications` is its notification service extension, which opens the sealed question a push names.
@@ -500,6 +510,9 @@ machine, page and search.
 
 `Screen/` has a machine's screen. `ScreenCanvas` is UIKit, since it needs a scroll view's zoom, each finger and a real
 keyboard's keys. `ScreenPage` puts it over the whole window, in the column beside the list or in a window of its own.
+`Terminal/` shows a shell with SwiftTerm. `TerminalShelf` keeps the shells of a window until the person closes them, so a
+change of page or width ends none. `Files/` has a machine's folders and the transfers. `ProblemWords` words what can go
+wrong on both by the Mac's code.
 
 `Recordings/` plays a recording's videos, one after the other, with `AVPlayerViewController`. AVFoundation can't show
 the device's certificate, so `RecordingLoader` reads the pieces the player asks for over the app's own connection.
@@ -864,7 +877,7 @@ from private XPC messages ([ADR-0130](adr/0130-api-versioning-and-published-json
 
 Presentation contains observable main-actor models such as `LibraryModel`, `MachineCreatorModel` and
 `MachineWindowModel`, and `RemoteMachineModel`, a paired Mac's machine in the remote window. It depends on
-Application, Domain and SBOM. Models follow service events, expose view state and
+Application, Domain, SBOM and the remote API's screen viewer. Models follow service events, expose view state and
 coordinate user actions through ports. They do not construct concrete XPC or engine adapters. Shared action rules live
 here so library controls, machine windows, menus and the app's App Intents agree on what a machine can do;
 `MachineShortcuts` is what the intents do, by those rules
@@ -889,26 +902,30 @@ command-line entry point connects the pieces ([ADR-0056](adr/0056-ssh.md),
 
 ### `OSMatesRemote`
 
-Remote implements `RemoteHTTPServer`, `DeviceListener`, `DeviceDialer`, `KeychainIdentities`, `TailnetWebListener`,
-`WebEndpoint`, `TailscaleCommand`, `WebPushSender`, the Funnel's `CloudService`, `CloudWebListener`, `CloudEndpoint` and
-`CloudAuthorizer`, and `ViewRelay`, which carries a view's binary messages between the Device listener's `/v1/view` or
-the Tailnet listener's `/v1/web/view` and the worker's socket osmatesd hands over, each parsed before it goes on. It
-depends on Application, Domain, Platform and Process, OSMatesRemoteAPI's contract, and the declared SwiftNIO, Hummingbird,
+Remote implements `RemoteHTTPServer`, `DeviceListener`, `DeviceDialer`, `KeychainIdentities`, `BrowserListener`,
+`TailscaleCommand`, `WebPushSender`, the Funnel's `CloudService`, `CloudWebListener`, `CloudEndpoint` and
+`CloudAuthorizer`, and `ViewRelay`, which carries a view's binary messages between the Device listener's `/v1/view` and
+the worker's socket osmatesd hands over, each parsed before it goes on. It depends on Application, Domain, Platform and Process, OSMatesRemoteAPI's contract, and the declared SwiftNIO, Hummingbird,
 certificate, ASN.1 and cryptography products. Only the remote helper links this module. It supplies HTTP, WebSocket,
-pairing, authenticated device connections and the tailnet browser's pages through application ports, leaving MCP tool
+pairing, authenticated device connections and the tailnet browser's page through application ports, leaving MCP tool
 dispatch and daemon authorization in their existing layers.
 
 Its listeners share parts that know no protocol. `PeerGate` decides on a connection before any TLS from its remote
 address and scope, its local address and its interface. `DeviceTLS` and `DeviceTrust` hold the mutual TLS of device keys
 and read the key a handshake proved. `DeviceSocket` turns a WebSocket into a `DeviceChannel` within the limits its
-listener gives and closes it with the code and words its protocol gives. `WebGate`, `WebSessions` and `PasskeySignIn`
-hold a browser's Host and Origin checks, cookie sessions and passkeys, and a `TailnetEndpoint` says which requests at
-the tailnet name become a WebSocket. The Macs' own protocol (`DeviceProtocol`, `DeviceMessage`, `DeviceListener`,
-`DeviceHost`, `DeviceClient`, `DeviceDialer`) and the browser's pages (`WebEndpoint`, `WebPages`, `WebScript`) use these
-parts, and none of the parts uses them ([ADR-0150](adr/0150-local-mcp-over-authenticated-http.md),
+listener gives and closes it with the code and words its protocol gives. The Macs' own protocol (`DeviceProtocol`,
+`DeviceMessage`, `DeviceListener`, `DeviceHost`, `DeviceClient`, `DeviceDialer`) uses these parts, and none of the parts
+uses it ([ADR-0150](adr/0150-local-mcp-over-authenticated-http.md),
 [ADR-0151](adr/0151-mac-pairing-and-remote-machine-control.md), [ADR-0174](adr/0174-remote-view-and-control.md)).
 
-`RemoteAPIListener` serves the [remote API](remote-protocol.md) and will take `DeviceListener`'s place
+`BrowserListener` serves the page and the [remote API](remote-protocol.md) at the tailnet name in every build
+([ADR-0278](adr/0278-the-browsers-page-is-a-client-of-the-remote-api.md)). `BrowserSite` is what one name answers:
+`BrowserGate` checks the name and the origin, `BrowserFiles` has the page's addresses, files and headers, and `RemoteAPI`
+answers `/v1` as it does for a device, for a `RemoteCaller` that is a session. `BrowserSessions` holds the sessions with
+their sockets and the challenges of a sign-in, `PasskeySignIn` the passkeys, and `RemoteOperations+Browser.swift` the
+operations only a browser has. `DeviceAccess+Browsers.swift` in Application decides for them.
+
+`RemoteAPIListener` serves the remote API to devices and will take `DeviceListener`'s place
 ([ADR-0263](adr/0263-the-remote-apis-server.md)). Until then only a Debug helper starts it, beside `DeviceListener`, on
 the port `defaults write com.osmates.OSMates.Remote OSMATES_REMOTE_TEST_API_PORT -int <port>` names, without Bonjour. A
 connection passes these in order:
@@ -938,6 +955,24 @@ connection's start and end, one after the other.
 opens a machine's screen once for the ID of an admitted `openView`, never for a device the helper only names.
 `ScreenSocket` carries a screen's messages between the WebSocket and the worker unread, with the time each came, the
 pings and the limits ([ADR-0267](adr/0267-the-macs-end-of-a-machines-screen.md)).
+
+### `OSMatesMacClient`
+
+This Mac as a client of another's remote API ([ADR-0279](adr/0279-a-mac-is-a-client-of-another.md)). Debug builds use it
+while `osmates-remoted` serves the remote API, which `MacClientSwitch` says. The app, `osmates` and `osmates-remoted`
+link it. It depends on OSMatesCore, the remote API's contract and viewer, and OSMatesMobile's Domain, Application,
+Device, Questions and Client, and on no networking package.
+
+- In `osmates-remoted`, `MacDialing` takes `osmatesd`'s dials and `MacRelay` serves the socket of each: the app's
+  requests, a screen's messages, a pairing, or a program's lines of MCP. One question about a move has no socket, and
+  its answer is the dial's outcome.
+- In the app and `osmates`, `RelayConnector` gives the shared client a transport over such a socket, `RelayedPairing`
+  the six digits, and `AgentLines` the end of `osmates mcp --mac`. `MacEnclaveKeys` signs answers and confirmations.
+  `OtherMacsClient` puts them together, and `LibraryFeed` is Application's port `OtherMacsFeed` over the shared
+  `MacLibrary`, for the models that also show the old protocol's Macs.
+
+`KnownMacs` in Application is the list of those Macs in `osmatesd`, with the names of the keys, and answers
+`MachineMoves` as its port `OtherMacs`. `FileKnownMacStore` writes it.
 
 ### `OSMatesSeamlessWire`
 
@@ -1170,6 +1205,10 @@ in a Wayland session, which asks the desktop's ScreenCast portal and reads its P
 A Linux machine with 3D acceleration has no framework keyboard or pointer: the Linux service makes a keyboard and an
 absolute tablet with uinput, and the worker drives them over an input connection of its own
 ([ADR-0175](adr/0175-accelerated-linux-input-through-the-agent.md)).
+
+A paired device's files go through the same service, which runs as root or LocalSystem. It opens each folder of a path in
+turn as the account, from the account's home folder, and never follows a link out of it
+([ADR-0276](adr/0276-terminal-and-files-of-a-machine-on-the-phone.md)).
 
 The agent puts the credential authority in the guest's trust: the local machine's Root store in Windows, the
 distribution's anchors in Linux, and in macOS a file that an administrator approves only when the person asks, since a

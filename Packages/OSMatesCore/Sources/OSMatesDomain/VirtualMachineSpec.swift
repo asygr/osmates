@@ -756,7 +756,7 @@ public enum NetworkOwnership: String, Codable, Sendable, CaseIterable {
     case worker
 }
 
-public enum VirtualMachineSpecError: Error, Equatable, Sendable {
+public enum VirtualMachineSpecError: Error, Codable, Hashable, Sendable {
     case emptyName
     case invalidCPUCount(Int)
     case insufficientMemory(UInt64)
@@ -789,70 +789,80 @@ public enum VirtualMachineSpecError: Error, Equatable, Sendable {
     case recoveryFromSavedMemory
 }
 
-extension VirtualMachineSpecError: CustomStringConvertible {
-    public var description: String {
+extension VirtualMachineSpecError: Worded {
+    public func description(in words: Wording) -> String {
         switch self {
         case .emptyName:
-            "The virtual machine needs a name."
+            words("The virtual machine needs a name.")
         case .invalidCPUCount(let count):
-            "\(count) is not a valid number of CPUs."
+            words("\(count) is not a valid number of CPUs.")
         case .insufficientMemory(let size):
-            "\(size) bytes of memory is less than the minimum of \(VirtualMachineSpec.minimumMemorySize)."
+            words("\(size) bytes of memory is less than the minimum of \(VirtualMachineSpec.minimumMemorySize).")
         case .invalidNetwork(let error):
-            error.description
+            error.description(in: words)
         case .invalidDisplay(let error):
-            error.description
+            error.description(in: words)
         case .noBootDisk:
-            "A machine that boots from a disk needs one."
+            words("A machine that boots from a disk needs one.")
         case .invalidDiscDrives(let error):
-            error.description
+            error.description(in: words)
         case .noDisplay:
-            "A macOS machine needs a display."
+            words("A macOS machine needs a display.")
         case .invalidProvisioning(let reason):
-            "The guest account cannot be provisioned: \(reason.clause)."
+            words("The guest account cannot be provisioned: \(reason.clause).")
         case .invalidConsoleInput(let field):
-            "The console input's \(field) is empty or holds a control character."
+            words("The console input's \(field) is empty or holds a control character.")
         case .invalidIdentifier(let id):
-            "\(id) cannot be the machine's SMBIOS UUID: SMBIOS reads all zeros and all ones as none."
+            words("\(id.description) cannot be the machine's SMBIOS UUID: SMBIOS reads all zeros and all ones as none.")
         case .invalidClipboard(let error):
-            error.description
+            error.description(in: words)
         case .invalidShares(let error):
-            error.description
+            error.description(in: words)
         case .invalidShortcuts(let error):
-            error.description
+            error.description(in: words)
         case .invalidForwards(let error):
-            error.description
+            error.description(in: words)
         case .noSuspensionPlace:
-            "A machine resumes from a suspension only with a place for it."
+            words("A machine resumes from a suspension only with a place for it.")
         case .noProcessor:
-            "A machine on the OSMates engine names its processor, with its maker, name, speed and MIDR_EL1, in its "
-                + "configuration or in its spec file's firmware boot (ADR-0096)."
+            words(
+                """
+                A machine on the OSMates engine names its processor, with its maker, name, speed and MIDR_EL1, in \
+                its configuration or in its spec file's firmware boot (ADR-0096).
+                """)
         case .invalidProcessor(let error):
-            error.description
+            error.description(in: words)
         case .basicDisplayNotHere:
-            "Only a Windows machine on the OSMates engine starts on its basic display, without its virtio GPU."
+            words(
+                """
+                Only a Windows machine on the OSMates engine starts on its basic display, without its virtio GPU.
+                """)
         case .basicDisplayWithoutDisplay:
-            "A machine without a display has no basic display to start on."
+            words("A machine without a display has no basic display to start on.")
         case .driversNotHere:
-            "Only a Windows machine on the OSMates engine installs the app's Windows drivers."
+            words("Only a Windows machine on the OSMates engine installs the app's Windows drivers.")
         case .driversOnBasicDisplay:
-            "A start on the basic display installs no drivers."
+            words("A start on the basic display installs no drivers.")
         case .invalidRosetta(let error):
-            error.description
+            error.description(in: words)
         case .invalidAcceleratedGraphics(let error):
-            error.description
+            error.description(in: words)
         case .invalidSecurityKey(let error):
-            error.description
+            error.description(in: words)
         case .invalidNestedVirtualization(let error):
-            error.description
+            error.description(in: words)
         case .guestToolsDiscNotHere:
-            "Only a machine on the OSMates engine, or Linux on Apple Virtualization, carries the guest tools' disc."
+            words(
+                """
+                Only a machine on the OSMates engine, or Linux on Apple Virtualization, carries the guest tools' \
+                disc.
+                """)
         case .nvmeNotHere:
-            "Apple Virtualization's NVMe controller is for Linux machines only."
+            words("Apple Virtualization's NVMe controller is for Linux machines only.")
         case .recoveryOnSetUp:
-            "Installing macOS and its set-up boot don't start in macOS Recovery."
+            words("Installing macOS and its set-up boot don't start in macOS Recovery.")
         case .recoveryFromSavedMemory:
-            "A start in macOS Recovery boots from the disk, so it resumes no saved memory."
+            words("A start in macOS Recovery boots from the disk, so it resumes no saved memory.")
         }
     }
 }

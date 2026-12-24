@@ -214,7 +214,7 @@ private struct TemplateIdentitySection: View {
         } header: {
             Text("Identity", bundle: .module)
         } footer: {
-            if let note = creator.templateIdentityNote {
+            if let note = creator.templateIdentityNote(in: .app) {
                 Text(verbatim: note)
                     .foregroundStyle(.primary)
                     .accessibilityIdentifier("creator.template.identityNote")
@@ -239,7 +239,7 @@ private struct WindowsSection: View {
             .accessibilityIdentifier("creator.edition")
             if let chosen = creator.chosenEdition, chosen.isUpgrade {
                 Text(
-                    "Windows 11 Pro installs, and its first sign-in upgrades it to \(chosen.name) with Microsoft's setup key, which activates nothing. Enter a product key for it in Settings > System > Activation once Windows runs.",
+                    "Windows 11 Pro installs, and its first sign-in upgrades it to \(chosen.name) with Microsoft’s setup key, which activates nothing. Enter a product key for it in Settings > System > Activation once Windows runs.",
                     bundle: .module)
             }
             ProblemLabels(creator.problems(for: .edition))
@@ -283,7 +283,7 @@ private struct WindowsSection: View {
             }
             ProblemLabels(creator.problems(for: .region))
             Picker(selection: $creator.keyboard) {
-                Text("This Mac's Keyboards (\(CreatorWords.keyboards(creator.macKeyboards)))", bundle: .module)
+                Text("This Mac’s Keyboards (\(CreatorWords.keyboards(creator.macKeyboards)))", bundle: .module)
                     .tag(MachineCreatorModel.KeyboardChoice.mac)
                 Divider()
                 ForEach(WindowsKeyboards.all, id: \.identifier) { keyboard in
@@ -315,7 +315,7 @@ private struct WindowsSection: View {
             Text("Windows", bundle: .module)
         } footer: {
             Text(
-                "Region, keyboards and time zone start at this Mac's settings. Another display language needs Microsoft's ISO in that language.",
+                "Region, keyboards and time zone start at this Mac’s settings. Another display language needs Microsoft’s ISO in that language.",
                 bundle: .module
             )
             .foregroundStyle(.primary)
@@ -383,7 +383,7 @@ private struct MacOSSection: View {
             Group {
                 if creator.setsUpMacOS {
                     Text(
-                        "Starts at this Mac's settings. An IPSW older than macOS 27 asks in Setup Assistant.",
+                        "Starts at this Mac’s settings. An IPSW older than macOS 27 asks in Setup Assistant.",
                         bundle: .module)
                 } else {
                     Text(
@@ -461,7 +461,7 @@ private struct LinuxSection: View {
             Text("Language & Region", bundle: .module)
         } footer: {
             Text(
-                "Starts at this Mac's settings. User data that sets locale, timezone or keyboard wins over these.",
+                "Starts at this Mac’s settings. User data that sets locale, timezone or keyboard wins over these.",
                 bundle: .module
             )
             .foregroundStyle(.primary)
@@ -576,7 +576,7 @@ struct ResourcesSection: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("creator.cpus")
             ProblemLabels(creator.problems(for: .cpuCount))
-            if survey != nil, let note = creator.importCPUCountNote {
+            if survey != nil, let note = creator.importCPUCountNote(in: .app) {
                 Text(verbatim: note)
                     .accessibilityIdentifier("creator.import.cpus")
             }
@@ -806,7 +806,7 @@ private struct StorageSection: View {
                     Text("Volume", bundle: .module)
                 }
                 .accessibilityIdentifier("creator.volume")
-                if let note = creator.volumeNote {
+                if let note = creator.volumeNote(in: .app) {
                     ProblemLabel(note, severity: .warning)
                 }
             }

@@ -23,8 +23,8 @@ enum S3Replace: Hashable, Sendable {
 
 enum S3Read: Hashable, Sendable {
     case found(S3Object)
-    // There, but the store or this Mac can't give its bytes, as whoever wrote it chose: "is larger than 10 bytes".
-    case withheld(etag: String, reason: String)
+    // There, but the store or this Mac can't give its bytes, as whoever wrote it chose.
+    case withheld(etag: String, reason: WithheldObject)
     case missing
     // 412: the object's ETag is not the one asked for.
     case preconditionFailed
@@ -61,10 +61,10 @@ enum S3Error: Error, Hashable, Sendable, CustomStringConvertible {
     case unreachable(String)
     case unexpectedAnswer(status: Int, reason: String)
     // `S3Read.withheld`, the ETag nil where the answer had none.
-    case withheld(etag: String?, reason: String)
+    case withheld(etag: String?, reason: WithheldObject)
     // Plain HTTP away from this Mac, which would carry every object and request in the clear.
     case insecure(endpoint: String)
-    case invalidBucket(String)
+    case invalidBucket(RoamingStoreReason)
     case invalidKey(String)
 
     var description: String {
@@ -80,7 +80,7 @@ enum S3Error: Error, Hashable, Sendable, CustomStringConvertible {
         case .insecure(let endpoint):
             "\(endpoint) is plain HTTP away from this Mac."
         case .invalidBucket(let reason):
-            "The bucket can't be used: \(reason.clause)."
+            "The bucket can't be used: \(reason.description.clause)."
         case .invalidKey(let key):
             "\(key) can't be an object's key."
         }

@@ -129,7 +129,7 @@ struct AgentsPane: View {
             }
             .keyboardShortcut(.defaultAction)
         } message: { failure in
-            Text(verbatim: Explanation(failure.error).description)
+            Text(verbatim: Explanation(failure.error).shown.description)
         }
     }
 }

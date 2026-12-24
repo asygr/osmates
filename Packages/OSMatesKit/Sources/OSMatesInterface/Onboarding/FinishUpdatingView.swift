@@ -60,7 +60,8 @@ struct UpdateRows: View {
                             .accessibilityIdentifier("update.state.\(row.id)")
                     }
                 } detail: {
-                    if let note = row.reason ?? row.why {
+                    // What the earlier osmatesd says of this step, in English (ADR-0275 point 7).
+                    if let note = row.reason ?? row.why?.description(in: .app) {
                         Text(verbatim: note)
                             .accessibilityIdentifier("update.note.\(row.id)")
                     } else if row.step == .holds, let choice = row.choice {
@@ -108,15 +109,15 @@ struct UpdateRows: View {
 
 // osmatesd's or the transition's words, after a warning symbol in the system's colors.
 struct UpdateFailureLabel: View {
-    let failure: String
+    let failure: FailureReason
 
-    init(_ failure: String) {
+    init(_ failure: FailureReason) {
         self.failure = failure
     }
 
     var body: some View {
         Label {
-            Text(verbatim: failure)
+            Text(verbatim: failure.description(in: .app))
                 .fixedSize(horizontal: false, vertical: true)
         } icon: {
             Image(systemName: "exclamationmark.triangle.fill")

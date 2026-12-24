@@ -11,6 +11,8 @@
   "defaultOptions" : {
     "codeCoverage" : false,
     "defaultTestExecutionTimeAllowance" : 1200,
+    "language" : "en",
+    "region" : "US",
     "targetForVariableExpansion" : {
       "containerPath" : "container:OSMates.xcodeproj",
       "identifier" : "0C0000000000000000000001",

@@ -76,7 +76,7 @@ extension VirtualMachineService {
                 return agent
             }
             guard rule.verdict(wait.silence) == .wait else {
-                throw ServiceError.guestAgentUnavailable(Self.nothingAnswered(wait.silence))
+                throw ServiceError.guestAgentUnavailable(.guestAgent(.nothingAnswered(wait.silence)))
             }
             if ContinuousClock.now >= noteAt {
                 noted = true
@@ -85,11 +85,6 @@ extension VirtualMachineService {
             }
             step = max(.milliseconds(100), min(noteAt - ContinuousClock.now, rule.timeLeft(wait.silence)))
         }
-    }
-
-    static func nothingAnswered(_ silence: GuestSilence) -> String {
-        let hint = silence.answeredSinceStart ? "" : " \(ServiceError.whereTheAgentComesFrom)"
-        return "Nothing answered in the guest. \(silence)\(hint)"
     }
 
     public func writeInput(

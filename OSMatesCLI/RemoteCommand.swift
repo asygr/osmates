@@ -3,6 +3,7 @@ import Darwin
 import Foundation
 import OSMatesApplication
 import OSMatesDomain
+import OSMatesMacClient
 import OSMatesPlatform
 import OSMatesXPC
 
@@ -325,6 +326,7 @@ struct RemoteCommand: AsyncParsableCommand {
             if let fingerprint = devices.thisMac {
                 print("This Mac's key: \(fingerprint.short)")
             }
+            if MacClientSwitch.isOn { try await OtherMacsCommand.list() }
             guard !devices.paired.isEmpty || !devices.reached.isEmpty || !devices.passkeys.isEmpty else {
                 print("No Mac or passkey is paired yet. Pair a Mac with `osmates remote pair`.")
                 return
@@ -364,7 +366,9 @@ struct RemoteCommand: AsyncParsableCommand {
             guard isatty(STDIN_FILENO) != 0 else {
                 throw ValidationError("Pairing asks you to type or confirm a code, which needs a terminal.")
             }
-            if let to {
+            if let to, MacClientSwitch.isOn {
+                try await OtherMacsCommand.pair(to: to)
+            } else if let to {
                 try await pair(to: to)
             } else {
                 try await host()
@@ -375,7 +379,7 @@ struct RemoteCommand: AsyncParsableCommand {
         private func host() async throws {
             let service = makeService()
             var status = try await service.openPairingWindow()
-            let until = status.expires.map { " until \($0.formatted(date: .omitted, time: .shortened))" } ?? ""
+            let until = status.expires.map { " until \(Wording.english.time($0))" } ?? ""
             print(
                 "Pairing is open\(until). On the other Mac, choose Connect to a Mac... in Settings > Remote and pick "
                     + "this Mac, or run `osmates remote pair --to <this Mac's name or address>`.")
@@ -430,7 +434,7 @@ struct RemoteCommand: AsyncParsableCommand {
                             + "--mac \(GuestText.quoted(mac.name))` drives them.")
                     return
                 case .failed(let reason):
-                    printError(reason)
+                    printError(reason.description)
                     throw ExitCode.failure
                 case .refused(let refusal):
                     throw ServiceError(refusal)
@@ -457,7 +461,9 @@ struct RemoteCommand: AsyncParsableCommand {
         var mac: String
 
         func run() async throws {
-            let device = try await makeService().unpairDevice(mac)
+            let gone = MacClientSwitch.isOn ? try await OtherMacsCommand.forget(mac) : nil
+            let device: DeviceReference
+            if let gone { device = gone } else { device = try await makeService().unpairDevice(mac) }
             print("Unpaired \(device.name) (\(device.id)).")
         }
     }
@@ -579,7 +585,7 @@ struct RemoteCommand: AsyncParsableCommand {
                     return
                 }
                 print(invite.link)
-                print("Open it on the device by \(invite.expiresAt.formatted(date: .omitted, time: .shortened)).")
+                print("Open it on the device by \(Wording.english.time(invite.expiresAt)).")
             }
         }
     }

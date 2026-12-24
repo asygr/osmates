@@ -63,7 +63,9 @@ extension VirtualMachineCommand {
         static func line(of item: SoftwareUpdateItem, result: MacOSUpdateResult) -> String {
             var parts = [GuestText.inlineEscaped(item.label)]
             if let version = item.version { parts.append(version.description) }
-            if let size = item.size { parts.append(size.formatted(.byteCount(style: .file))) }
+            if let size = item.size {
+                parts.append(size.formatted(.byteCount(style: .file).locale(Wording.english.locale)))
+            }
             if item.restarts { parts.append("restarts") }
             if item == result.update { parts.append("installed by update-macos") }
             if item == result.upgrade { parts.append("an upgrade, for System Settings") }

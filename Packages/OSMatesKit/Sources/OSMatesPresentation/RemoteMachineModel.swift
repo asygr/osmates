@@ -1,6 +1,8 @@
 import Foundation
 import OSMatesApplication
 import OSMatesDomain
+import OSMatesScreenViewer
+import OSMatesScreenWire
 import Observation
 import Synchronization
 
@@ -27,8 +29,13 @@ public final class RemoteMachineModel {
     // What the window reaches the other Mac through: each view's socket, the decoder of its layer, which every view
     // of the window uses in turn, and Sign In, control, Undo Agent Session and power on the Mac's events connection.
     public struct Connection: Sendable {
-        public var open: @Sendable () async throws -> any ViewChannel
-        public var decoder: any FrameDecoding
+        public enum View: Sendable {
+            case screen(ScreenViewer)
+            // The device protocol's.
+            case frames(open: @Sendable () async throws -> any ViewChannel, decoder: any FrameDecoding)
+        }
+
+        public var view: View
         public var signIn: @Sendable (_ assumingLocked: Bool) async throws -> Verification.Status
         public var control: @Sendable (PersonControl) async throws -> Void
         // What Undo Agent Session returns to, nil without a session snapshot.
@@ -38,16 +45,14 @@ public final class RemoteMachineModel {
         public var power: @Sendable (RemoteMachinePower) async throws -> Void
 
         public init(
-            open: @escaping @Sendable () async throws -> any ViewChannel,
-            decoder: any FrameDecoding,
+            view: View,
             signIn: @escaping @Sendable (_ assumingLocked: Bool) async throws -> Verification.Status,
             control: @escaping @Sendable (PersonControl) async throws -> Void,
             sessionUndo: @escaping @Sendable () async throws -> RemoteSessionUndo?,
             undoAgentSession: @escaping Undo,
             power: @escaping @Sendable (RemoteMachinePower) async throws -> Void
         ) {
-            self.open = open
-            self.decoder = decoder
+            self.view = view
             self.signIn = signIn
             self.control = control
             self.sessionUndo = sessionUndo
@@ -97,7 +102,7 @@ public final class RemoteMachineModel {
         // The machine has no snapshot of an agent's session to return to.
         case noSessionSnapshot
         // Why, as osmatesd on either Mac says it.
-        case refused(Action, String)
+        case refused(Action, Explanation)
     }
 
     public enum Pointer: Hashable, Sendable {
@@ -109,8 +114,8 @@ public final class RemoteMachineModel {
 
     public let macName: String
     public private(set) var machine: RemoteMachine
-    public private(set) var phase: Phase = .opening
-    public private(set) var lease: ControlSummary?
+    private var framesPhase: Phase = .opening
+    private var framesLease: ControlSummary?
     public private(set) var picture: Picture?
     // The agent's pointer the worker sent, on the frame of its epoch.
     public private(set) var agentPointer: ViewPoint?
@@ -129,6 +134,10 @@ public final class RemoteMachineModel {
     @ObservationIgnored private let connection: Connection
     @ObservationIgnored private let timing: Timing
     @ObservationIgnored private let now: @Sendable () -> Duration
+    private var isClosed = false
+    // What a trackpad scrolled less than a step of the wire's.
+    @ObservationIgnored var scrolled = (x: 0.0, y: 0.0)
+    @ObservationIgnored var held: PointerButtons = []
     @ObservationIgnored private var input = ViewerInput()
     @ObservationIgnored private var channel: (any ViewChannel)?
     @ObservationIgnored private var writer: ViewWriter?
@@ -155,6 +164,19 @@ public final class RemoteMachineModel {
         self.now = now ?? { ContinuousClock.now - start }
     }
 
+    var screen: ScreenViewer? { if case .screen(let viewer) = connection.view { viewer } else { nil } }
+
+    public var phase: Phase {
+        guard let screen else { return framesPhase }
+        return isClosed ? .ended(.closed) : Phase(screen, machine: machine.name)
+    }
+
+    // Over the remote API it comes with the machine's state.
+    public var lease: ControlSummary? { screen == nil ? framesLease : machine.control }
+
+    // Else the person's first input takes the machine from an agent.
+    public var needsTakeControl: Bool { screen != nil }
+
     public var isOpen: Bool {
         switch phase {
         case .opening, .showing, .held: true
@@ -163,7 +185,7 @@ public final class RemoteMachineModel {
     }
 
     // The worker's first mark came, so the person's input goes.
-    public var takesInput: Bool { isOpen && input.isReady }
+    public var takesInput: Bool { screen?.takesInput ?? (isOpen && input.isReady) }
 
     public var heldReason: RemoteViewReason? {
         if case .held(let reason) = phase { reason } else { nil }
@@ -215,20 +237,25 @@ public final class RemoteMachineModel {
     // MARK: - The view's life
 
     public func open() async {
+        guard case .frames(let connect, let decoder) = connection.view else {
+            isClosed = false
+            screen?.start()
+            return
+        }
         stop()
         openings += 1
         let opening = openings
-        phase = .opening
-        lease = nil
+        framesPhase = .opening
+        framesLease = nil
         picture = nil
         agentPointer = nil
         input = ViewerInput()
         let channel: any ViewChannel
         do {
-            channel = try await connection.open()
+            channel = try await connect()
         } catch {
             if opening == openings, phase == .opening {
-                phase = .refused(Explanation(error))
+                framesPhase = .refused(Explanation(error))
             }
             return
         }
@@ -240,7 +267,7 @@ public final class RemoteMachineModel {
         let writer = ViewWriter(channel)
         self.writer = writer
         let receiver = ViewReceiver(
-            decoder: connection.decoder, send: { writer.write($0) },
+            decoder: decoder, send: { writer.write($0) },
             shown: { [weak self] frame in Task { @MainActor in self?.shown(frame) } })
         self.receiver = receiver
         lastShown = now()
@@ -261,10 +288,16 @@ public final class RemoteMachineModel {
 
     // The person closed the window: the worker ends the view at the socket's close.
     public func close() {
+        if let screen {
+            screen.letGo()
+            screen.pause()
+            isClosed = true
+            return
+        }
         openings += 1
         stop()
         if isOpen {
-            phase = .ended(.closed)
+            framesPhase = .ended(.closed)
         }
     }
 
@@ -289,7 +322,7 @@ public final class RemoteMachineModel {
         guard isOpen else { return }
         input.drop()
         stop()
-        phase = .ended(end)
+        framesPhase = .ended(end)
     }
 
     private func channelEnded(_ ended: any ViewChannel) {
@@ -325,11 +358,11 @@ public final class RemoteMachineModel {
         case .agentPointer(let point):
             agentPointer = point
         case .lease(let control):
-            lease = control
+            framesLease = control
         case .held(let reason):
-            phase = .held(reason)
+            framesPhase = .held(reason)
         case .resumed:
-            phase = .showing
+            framesPhase = .showing
         case .ended(let ended):
             end(ended)
             return false
@@ -345,7 +378,7 @@ public final class RemoteMachineModel {
         picture = Picture(epoch: frame.epoch, display: frame.display, mode: frame.mode)
         lastShown = now()
         if phase == .opening {
-            phase = .showing
+            framesPhase = .showing
         }
     }
 
@@ -370,6 +403,10 @@ public final class RemoteMachineModel {
     // MARK: - The person's input
 
     public func key(_ transition: KeyTransition) {
+        if let screen {
+            screen.key(UInt16(KeyboardUsage.of(transition.key)), isDown: transition.isDown)
+            return
+        }
         sendScroll()
         make(transition.isDown ? .keyDown(transition.key) : .keyUp(transition.key))
     }
@@ -377,6 +414,7 @@ public final class RemoteMachineModel {
     // A pointer event at a place in `bounds`. A press or a scroll outside the video isn't sent; a move or a release
     // there goes to the video's edge.
     public func pointer(_ event: Pointer, x: Double, y: Double) {
+        if let screen { return point(event, x: x, y: y, on: screen) }
         guard let picture else { return }
         let video = ViewGeometry.video(mode: picture.mode, in: bounds)
         let placement = ViewGeometry.placement(mode: picture.mode, display: picture.display)
@@ -431,6 +469,7 @@ public final class RemoteMachineModel {
 
     // Where the agent's pointer shows in `bounds`: on the frame of its epoch, while the agent drives and the view shows.
     public var agentPointerPlace: (x: Double, y: Double)? {
+        if screen != nil { return screenPointerPlace }
         guard phase == .showing, lease?.isPaused == false, let picture, let agentPointer,
             agentPointer.epoch == picture.epoch
         else { return nil }
@@ -466,7 +505,7 @@ public final class RemoteMachineModel {
                 actionFailure = .signInFailed
             }
         } catch {
-            actionFailure = .refused(.signIn, Explanation(error).description)
+            actionFailure = .refused(.signIn, Explanation(error))
         }
     }
 
@@ -487,7 +526,7 @@ public final class RemoteMachineModel {
         do {
             try await connection.control(change)
         } catch {
-            actionFailure = .refused(action, Explanation(error).description)
+            actionFailure = .refused(action, Explanation(error))
         }
     }
 
@@ -505,7 +544,7 @@ public final class RemoteMachineModel {
                 await self?.confirmUndo(undo) ?? false
             }
         } catch {
-            actionFailure = .refused(.undoAgentSession, Explanation(error).description)
+            actionFailure = .refused(.undoAgentSession, Explanation(error))
         }
     }
 
@@ -513,7 +552,7 @@ public final class RemoteMachineModel {
     public func start() async {
         guard canStart else { return }
         let opening = openings
-        guard await power(.start), opening == openings, !isOpen else { return }
+        guard await power(.start), opening == openings, !isOpen, !isClosed else { return }
         await open()
     }
 
@@ -535,7 +574,7 @@ public final class RemoteMachineModel {
             try await connection.power(action)
             return true
         } catch {
-            actionFailure = .refused(.power(action), Explanation(error).description)
+            actionFailure = .refused(.power(action), Explanation(error))
             return false
         }
     }
@@ -545,6 +584,10 @@ public final class RemoteMachineModel {
         sendScroll()
         let keystroke = keys.keystroke
         let modifiers = KeyModifier.allCases.filter(keystroke.modifiers.contains).map(\.key)
+        if let screen {
+            screen.press((modifiers + [keystroke.key]).map { UInt16(KeyboardUsage.of($0)) })
+            return
+        }
         for key in modifiers + [keystroke.key] {
             make(.keyDown(key))
         }

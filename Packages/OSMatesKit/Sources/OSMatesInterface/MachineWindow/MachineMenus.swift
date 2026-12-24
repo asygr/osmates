@@ -116,7 +116,7 @@ public enum MachineMenus {
     public static func fillUSB(_ menu: NSMenu, listing: USBDeviceListing?, target: AnyObject?) {
         menu.removeAllItems()
         if let listing, listing.availability != .ready {
-            menu.addItem(line(listing.availability.sentence))
+            menu.addItem(line(listing.availability.sentence(in: .app)))
         }
         for entry in listing?.devices ?? [] {
             let item = NSMenuItem(

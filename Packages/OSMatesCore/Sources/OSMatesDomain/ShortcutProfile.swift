@@ -16,10 +16,10 @@ public enum ShortcutProfile: String, Codable, Hashable, Sendable, CaseIterable {
     }
 }
 
-public enum ShortcutProfileError: Error, Hashable, Sendable, CustomStringConvertible {
+public enum ShortcutProfileError: Error, Codable, Hashable, Sendable, Worded {
     case notOnMacOS
 
-    public var description: String {
-        "macOS machines get the Mac's keys as they are."
+    public func description(in words: Wording) -> String {
+        words("macOS machines get the Mac's keys as they are.")
     }
 }

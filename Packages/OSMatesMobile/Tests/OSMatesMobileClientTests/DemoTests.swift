@@ -2,7 +2,9 @@ import OSMatesFakeMac
 import OSMatesMobileApplication
 import OSMatesMobileClient
 import OSMatesMobileDemo
+import OSMatesMobileDevice
 import OSMatesMobileDomain
+import OSMatesMobileTerminal
 import OSMatesScreenWire
 import Testing
 
@@ -42,6 +44,20 @@ import Testing
             return
         }
         await #expect(throws: MacFailure.self) { _ = try await link.openScreen(of: "server") }
+    }
+
+    @Test func filesAndATerminalOfTheDemoOpen() async throws {
+        let link = try await demo.connect(to: demo.paired).link
+        defer { link.close() }
+        let files = try await link.files(in: MachinePlace(.downloads), of: "ubuntu", after: nil).files
+        #expect(files.map(\.name) == ["reports", "build.log", "nightly.tar.gz", "screenshot.png"])
+        let shells = SSHShells(keys: try MemoryKeys())
+        let route = try await link.openTerminal(of: "ubuntu", for: try await shells.publicKey())
+        let shell = try await shells.open(route, size: TerminalSize(columns: 80, rows: 24))
+        var output = ""
+        while !output.contains("$ ") { output += String(decoding: try await shell.read(), as: UTF8.self) }
+        #expect(output.contains("ubuntu-dev"))
+        shell.close()
     }
 
     @Test func aMachineWithoutAPictureIsARefusal() async throws {

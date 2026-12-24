@@ -84,6 +84,7 @@ private struct OrderSheet<Fields: View>: View {
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Cancel", systemImage: "xmark", role: .cancel) { dismiss() }
+                            .keyboardShortcut(.cancelAction)
                             // The order is on its way, and what comes of it is shown here.
                             .disabled(actions.isSending)
                     }
@@ -92,6 +93,7 @@ private struct OrderSheet<Fields: View>: View {
                             ProgressView()
                         } else {
                             Button(role: .confirm, action: send) { Text(button) }
+                                .keyboardShortcut(.defaultAction)
                                 .disabled(request == nil)
                         }
                     }

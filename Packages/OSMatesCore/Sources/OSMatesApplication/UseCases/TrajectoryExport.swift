@@ -109,8 +109,9 @@ public struct TrajectoryExport: Sendable {
             done.path = file.path
             guard done.sha256 == file.sha256, done.bytes == file.bytes else {
                 throw ServiceError.invalidInput(
-                    "\(file.path) differs from its entry.json: \(done.bytes) bytes with SHA-256 \(done.sha256), not "
-                        + "\(file.bytes) with \(file.sha256).")
+                    FailureReason(
+                        "\(file.path) differs from its entry.json: \(done.bytes) bytes with SHA-256 \(done.sha256), not "
+                            + "\(file.bytes) with \(file.sha256)."))
             }
             copied.append(done)
         }

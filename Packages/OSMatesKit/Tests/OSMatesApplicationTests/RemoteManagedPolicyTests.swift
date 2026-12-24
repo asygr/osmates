@@ -34,7 +34,7 @@ import Testing
 
         #expect(try await remote.remoteStatus().settings.local == false)
         #expect(try await remote.helperState(after: nil, waiting: .zero).settings.local == false)
-        await #expect(throws: ServiceError.remoteUnavailable("Local is off on this Mac")) {
+        await #expect(throws: ServiceError.remoteUnavailable(.remote(.localOff))) {
             try await remote.open(hello(made.secret))
         }
         await #expect(throws: ServiceError.managed(.allowRemoteLocal, policy)) {

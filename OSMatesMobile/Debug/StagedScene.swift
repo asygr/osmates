@@ -47,6 +47,11 @@
         case recordings, recordingsEmpty, recordingsOff, recordingsStale
         case recording, recordingPictures, recordingLost
         case watchNone, watchNoApp, watchNotOpened, watchReady, watchOn, watchMacAway
+        case files, filesEmpty, filesLoading, filesFailed, filesGone, filesNoAgent, filesNotSignedIn, filesMachineOff,
+            filesStale
+        case filesSending, filesGetting, filesTransferFailed, filesArrived
+        case terminal, terminalConnecting, terminalFailed, terminalNoAgent, terminalSSHOff, terminalMachineOff,
+            terminalNewKeys, terminalLost, terminalMacAway
         case notificationsOn, notificationsOff, notificationsDenied, notificationsNoAccount, notificationsRestricted,
             notificationsUnavailable, notificationsNotInBuild, notificationsMacProblem, notificationsMacNotTold,
             notificationsNotTurnedOn, notificationsNotTurnedOff
@@ -83,7 +88,8 @@
         private var connection: Connection {
             switch self {
             case .loading: .waiting
-            case .stale, .machineStale, .snapshotsStale, .snapshotStale, .activityStale, .machineSettingsStale,
+            case .filesStale, .terminalMacAway, .stale, .machineStale, .snapshotsStale, .snapshotStale, .activityStale,
+                .machineSettingsStale,
                 .screenMacAway, .questionSending, .questionSent, .questionUnconfirmed, .questionNotSent,
                 .questionOffline, .questionTimeUp, .questionsUnreachable, .recordingsStale, .watchMacAway:
                 .dropped(.unreachable)
@@ -157,7 +163,7 @@
                 }
             let library = MacLibrary(store: store, connector: StagedConnectors(byMac: connectors), paths: NoPaths())
             return AppModel(
-                desk: desk(library, of: Self.mac),
+                desk: desk(library, of: Self.mac), shells: Self.mac?.shells ?? NoShells(),
                 service: StagedPairing(outcome: pairing ?? .waiting), device: device,
                 hasPasscode: { self != .noPasscode && self != .questionNoPasscode },
                 watch: watchLink.map { WatchPairing(link: $0, library: library) },
@@ -178,6 +184,8 @@
             case .snapshotsStale, .snapshotStale: "/snapshots"
             case .activityStale: "/activity"
             case .recordingsStale: "/recordings"
+            case .filesStale: "/files"
+            case .terminalMacAway: "/terminals"
             case .machineSettingsStale: "/settings"
             case _ where isAboutQuestions: "/questions"
             default: "/machines"
@@ -192,6 +200,7 @@
             case .recordingsEmpty: mac.forgetRecordings(isRecording: true)
             case .recordingsOff: mac.forgetRecordings(isRecording: false)
             case .recordingLost: mac.loseRecordedMedia()
+            case _ where isInGuest: stageGuest(mac)
             default: stageQuestions(mac)
             }
         }
@@ -245,6 +254,13 @@
             private func never() async throws(MacFailure) -> MacConnection {
                 try? await Task.sleep(for: .seconds(3600))
                 throw .unreachable
+            }
+        }
+
+        private struct NoShells: ShellOpening {
+            func publicKey() async throws(KeyFailure) -> String { throw .unavailable }
+            func open(_ route: TerminalRoute, size: TerminalSize) async throws(ShellFailure) -> any Shell {
+                throw .failed
             }
         }
 
@@ -378,6 +394,7 @@
                 navigation.adding = model
                 model.entries = [.code]
                 model.scanned("code")
+            case _ where isInGuest: Task { await openWork(navigation, app, actions) }
             case .creating, .creationStopped, .stopCreating, .removeCreation, .newMachine, .cloneMachine,
                 .cloneSnapshot, .cloneNewTPM,
                 .renameMachine, .machineBusy, .machineFailed, .machineStopping, .machineSuspended, .deleteMachine,
@@ -463,10 +480,10 @@
         private var workMachine: String? {
             switch self {
             case .creating, .creationStopped, .stopCreating, .removeCreation, .newMachine: nil
-            case .cloneNewTPM, .deleteRunning, .machineStopping: "windows"
+            case .cloneNewTPM, .deleteRunning, .machineStopping, .terminalSSHOff: "windows"
             case .deleteMachine, .growDisk, .machineSettingsOff, .machineSettingsStale, .snapshotsEmpty, .activityEmpty,
                 .takeSnapshotOff,
-                .noPasscode, .allowAgain:
+                .noPasscode, .allowAgain, .filesMachineOff, .terminalMachineOff:
                 "server"
             case .startFromDisk, .machineSuspended: "macos"
             default: "ubuntu"
@@ -544,6 +561,8 @@
                 guard let reference else { return }
                 await open(.snapshots(reference), .snapshot(reference, id: "ubuntu-3"))
                 await askAboutSnapshot(reference, app, actions)
+            case _ where isInGuest:
+                if let reference { await openGuest(reference, navigation, app) }
             case .activity, .activityEmpty, .activityStale:
                 if let reference { await open(.activity(reference)) }
             case .recordings, .recordingsEmpty, .recordingsOff, .recordingsStale:
@@ -560,6 +579,63 @@
             case .machineSettings, .machineSettingsOff, .machineSettingsStale:
                 if let reference { await open(.machineSettings(reference)) }
             default: break
+            }
+        }
+
+        // MARK: - Inside a machine
+
+        private var isInGuest: Bool { rawValue.hasPrefix("files") || rawValue.hasPrefix("terminal") }
+
+        private func stageGuest(_ mac: DemoMac) {
+            let api = mac.mac.api
+            switch self {
+            case .filesLoading, .terminalConnecting: api.set(transfers: .stall(after: 0))
+            case .filesFailed: api.set(transfers: .breakOff(after: 0))
+            case .filesSending, .filesGetting: api.set(transfers: .stall(after: 2 << 20))
+            case .filesTransferFailed: api.set(transfers: .breakOff(after: 2 << 20))
+            case .filesNoAgent, .terminalNoAgent: mac.stopAgent(of: "ubuntu")
+            case .filesNotSignedIn: mac.signOut(of: "ubuntu")
+            case .terminalFailed: mac.breakShell(of: "ubuntu")
+            case .terminalNewKeys:
+                api.terminals.changeHostKeys(
+                    of: "ubuntu",
+                    to: [
+                        "SHA256:6GyQpHR2fHKyfnR7uwyWyS5aqk5tAVcNEHrdf6tLBIE",
+                        "SHA256:Fv1XO5yp1Cn4UVwcPEuzCmHq5pLAMzUFGYrRjFFYpfI",
+                    ])
+            default: break
+            }
+        }
+
+        @MainActor private func openGuest(
+            _ machine: MachineReference, _ navigation: Navigation, _ app: AppModel
+        ) async {
+            // A column that is still coming in drops the pages over it.
+            try? await Task.sleep(for: .seconds(1))
+            let downloads = MachinePlace(.downloads)
+            let transfers = app.library.transfers
+            let archive = MachineFile(name: "nightly.tar.gz", kind: .file, sizeBytes: 6 << 20)
+            switch self {
+            case _ where rawValue.hasPrefix("terminal"):
+                navigation[pagesOf: .machines] = [.terminal(machine)]
+                guard self == .terminalLost else { return }
+                try? await Task.sleep(for: .seconds(3))
+                Self.mac?.mac.api.terminals.terminal(of: machine.machineID)?.end(nil)
+            case .filesEmpty: navigation[pagesOf: .machines] = [.files(machine, MachinePlace(.desktop))]
+            case .filesGone: navigation[pagesOf: .machines] = [.files(machine, downloads.appending("old"))]
+            case .filesSending:
+                navigation[pagesOf: .machines] = [.files(machine, downloads)]
+                let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+                try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                for name in ["IMG_2041.mov", "invoice.pdf"] {
+                    let file = folder.appending(path: name)
+                    try? Data(count: 5 << 20).write(to: file)
+                    transfers.send(own: file, to: downloads, of: machine)
+                }
+            case .filesGetting, .filesTransferFailed, .filesArrived:
+                navigation[pagesOf: .machines] = [.files(machine, downloads)]
+                transfers.get(archive, from: downloads, of: machine)
+            default: navigation[pagesOf: .machines] = [.files(machine, downloads)]
             }
         }
 

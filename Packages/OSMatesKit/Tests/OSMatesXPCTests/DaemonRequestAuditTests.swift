@@ -130,7 +130,7 @@ import Testing
                 code: "AAAAAAAAAAAAAAAAAAAAAA", name: "iPhone", site: site, credential: Data([1]),
                 publicKey: Data("key".utf8), signCount: 0)),
         .passkeySignedIn(.passkey(), signCount: 1), .addPushSubscription(.passkey(), subscription),
-        .removePushSubscription(.passkey(), endpoint: "https://web.push.apple.com/a"),
+        .removePushSubscription(.passkey(), id: subscription.id),
         .openRemoteView(machine: "dev"), .remoteViewEnded(UUID(), .closed, worker: 7, machine: id),
         .sessionUndo(machine: "dev"), .remoteViewers(after: nil, wait: .zero),
         .reportCloud(.serving(site)), .recordFunnel(FunnelRecord(name: site)),
@@ -141,9 +141,12 @@ import Testing
             CloudTokenRequest(clientID: "c", secret: "oss_x", grant: .refresh(token: "osr_secret", scope: nil))),
         .checkCloudToken(RemoteTokenDigest(of: "osa_x")), .cloudGrants, .revokeCloudGrant(cloudGrant),
         .cloudConsents(after: nil, wait: .zero), .answerCloudConsent(CloudConsentID(), allow: true),
-        .deviceCall(.mac(nil)), .openDeviceScreen(machine: "dev", run: UUID()), .pairedDevices(after: nil, wait: .zero),
+        .deviceCall(.mac(nil)), .openDeviceScreen(machine: "dev", run: UUID()),
+        .openDeviceTerminal(machine: "dev", key: "ecdsa-sha2-nistp256 AAAA", run: UUID()),
+        .pairedDevices(after: nil, wait: .zero),
         .openDeviceWindow(.scan), .closeDeviceWindow,
         .answerDevicePairing(UUID(), allow: true), .removePairedDevice(RemoteDeviceID()),
+        .allowArrivals(from: RemoteDeviceID(), as: "ab"), .knownMac(.forget("Studio")),
         .account, .beginBrowserSignIn, .finishBrowserSignIn(flow: flow, callback: callback), .beginDeviceCode,
         .deviceCodeOutcome(flow: flow, wait: .seconds(25)), .cancelSignIn(flow: flow),
         .signOutAccount(removeThisMac: true), .accountMacs, .removeAccountMac(mac), .refreshAccount,
@@ -198,7 +201,13 @@ import Testing
         .accessibilityTree(.tree(AccessibilityTreeRequest(), mode: .full)),
         .accessibilityTree(.changes(since: "3f9a0c21", timeout: .seconds(5))),
         .elementAction(ElementAction(ref: "e1", kind: .invoke)),
+        .homeFiles(.list(home, limit: 10, after: nil)), .homeFiles(.read(home, offset: 0, length: 1, version: nil)),
+        .homeFiles(.write(home, upload: upload, offset: 0, data: Data(), begins: true, size: nil)),
+        .homeFiles(.finish(home, upload: upload, name: "a")), .homeFiles(.discard(home, upload: upload)),
     ]
+
+    static let home = HomePlace(user: "me", folder: .downloads, path: "Work")
+    static let upload = String(repeating: "0a", count: 16)
 
     // Exhaustive, so a new request decides here, and is given a sample above.
     static func expected(_ request: DaemonRequest) -> Expected {
@@ -216,14 +225,15 @@ import Testing
             .changeRemoteSettings, .createRemoteToken, .revokeRemoteToken, .unpairDevice, .openPairingWindow,
             .typePairingCode, .closePairingWindow, .connectRemoteMac, .rememberRemoteMac, .forgetPairedMac,
             .allowDeviceKey, .renewDeviceKey, .addCredential, .changeCredential, .removeCredential, .grantCredential,
-            .revokeCredential, .trustCredentialAuthority, .invitePasskey, .registerPasskey, .addPushSubscription,
-            .removePushSubscription, .openRemoteView, .addCIRunner, .removeCIRunner, .requestCloudConsent,
+            .revokeCredential, .trustCredentialAuthority, .invitePasskey, .registerPasskey,
+            .openRemoteView, .addCIRunner, .removeCIRunner, .requestCloudConsent,
             .answerCloudConsent, .revokeCloudGrant, .changeAuditExportSchedule, .setImageRepositories,
-            .openDeviceWindow, .closeDeviceWindow, .answerDevicePairing, .removePairedDevice,
+            .openDeviceWindow, .closeDeviceWindow, .answerDevicePairing, .removePairedDevice, .allowArrivals,
             .finishBrowserSignIn, .beginDeviceCode, .signOutAccount, .removeAccountMac, .importAccountFile,
             .authorizeTPM, .createRecoveryKey:
             .change
         case .roaming(let request): request.isChange ? .change : .none
+        case .knownMac(let request): request.isChange ? .change : .none
         case .info, .screenshot, .thumbnail, .listSnapshots, .snapshotScreen, .resourceLimits, .log, .usbDevices:
             .read
         case .guest(let guest, _):
@@ -232,6 +242,7 @@ import Testing
             case .readFile, .fileStatus, .fileDigest, .info, .sessionState, .loginFocus, .clipboardState,
                 .readClipboard, .accessibilityTree:
                 .read
+            case .homeFiles(let request): request.isWrite ? .change : .read
             case .writeInput, .readOutput, .waitForProcess, .releaseProcess: .none
             }
         case .status, .listVirtualMachines, .displayState, .waitForDisplay, .showWindow, .waitForGuestAgent,
@@ -247,12 +258,13 @@ import Testing
             .remoteConnections, .remoteDevices, .pairingStatus, .reportRemoteNetwork, .askPairing, .pairingAskEnded,
             .remoteDialed, .deviceConnection, .deviceKeyDone, .asDevice, .credentials, .edition, .managedPolicy,
             .reportTailnet,
-            .passkeySignedIn, .remoteViewEnded, .sessionUndo, .remoteViewers, .ciRunners, .auditExportSchedule,
+            .passkeySignedIn, .addPushSubscription, .removePushSubscription, .remoteViewEnded,
+            .sessionUndo, .remoteViewers, .ciRunners, .auditExportSchedule,
             .reportCloud,
             .recordFunnel, .registerCloudClient, .cloudClient, .cloudToken, .checkCloudToken, .cloudGrants,
             .cloudConsents, .imageRepositories, .organizationImages, .account, .beginBrowserSignIn,
             .deviceCodeOutcome, .cancelSignIn, .accountMacs, .refreshAccount, .teamReport, .dismissRecoveryKeyOffer,
-            .deviceCall, .openDeviceScreen, .pairedDevices:
+            .deviceCall, .openDeviceScreen, .openDeviceTerminal, .pairedDevices:
             .none
         }
     }
@@ -263,8 +275,8 @@ import Testing
 
     @Test func coversEveryRequest() {
         let names = Set(Self.samples.map { Mirror(reflecting: $0).children.first?.label ?? "\($0)" })
-        #expect(names.count == Self.samples.count && Self.samples.count == 189, "every request but guest, once")
-        #expect(Set(Self.guests.map(AuditDetail.guestOp)).count == 19)
+        #expect(names.count == Self.samples.count && Self.samples.count == 192, "every request but guest, once")
+        #expect(Set(Self.guests.map(AuditDetail.guestOp)).count == 24)
     }
 
     @Test func recordsChangesForEveryoneAndReadsForAgentsOnly() {

@@ -15,6 +15,10 @@ public struct Explanation: Codable, Hashable, Sendable, CustomStringConvertible,
     // audit trail keep it, and no surface shows it.
     public var detail: String?
 
+    // What the problem and suggestion are worded from, which a client in another language words itself (ADR-0275). The
+    // API's JSON never has it.
+    public var cause: ExplanationCause?
+
     public static let maximumActions = 2
 
     public init(
@@ -38,6 +42,20 @@ public struct Explanation: Codable, Hashable, Sendable, CustomStringConvertible,
             detail: detail)
     }
 
+    public init(_ cause: ExplanationCause) {
+        self = cause.explanation(in: .english)
+        self.cause = cause
+    }
+
+    // The same problem in other words; one without a cause stays as it is.
+    public func explanation(in words: Wording) -> Explanation {
+        guard let worded = cause?.explanation(in: words) else { return self }
+        var explanation = self
+        explanation.problem = worded.problem
+        explanation.suggestion = worded.suggestion
+        return explanation
+    }
+
     public var text: HostText {
         guard let suggestion, !suggestion.isEmpty else { return problem }
         return problem.isEmpty ? HostText(host: suggestion) : problem + " \(host: suggestion)"
@@ -55,7 +73,7 @@ public struct Explanation: Codable, Hashable, Sendable, CustomStringConvertible,
     }()
 
     private enum CodingKeys: String, CodingKey {
-        case code, problem, suggestion, actions, kind, detail
+        case code, problem, suggestion, actions, kind, detail, cause
     }
 
     private struct ErrorObject: Decodable {
@@ -78,6 +96,8 @@ public struct Explanation: Codable, Hashable, Sendable, CustomStringConvertible,
             actions: try container.decode([RecoveryAction].self, forKey: .actions),
             kind: try container.decode(ProblemKind.self, forKey: .kind),
             detail: try container.decodeIfPresent(String.self, forKey: .detail))
+        // A cause another build named differently leaves the saved English, never an unreadable machine.
+        cause = try? container.decodeIfPresent(ExplanationCause.self, forKey: .cause)
     }
 
     // In the API's JSON, its surface's error object (ADR-0169).
@@ -93,6 +113,7 @@ public struct Explanation: Codable, Hashable, Sendable, CustomStringConvertible,
         try container.encode(actions, forKey: .actions)
         try container.encode(kind, forKey: .kind)
         try container.encodeIfPresent(detail, forKey: .detail)
+        try container.encodeIfPresent(cause, forKey: .cause)
     }
 }
 

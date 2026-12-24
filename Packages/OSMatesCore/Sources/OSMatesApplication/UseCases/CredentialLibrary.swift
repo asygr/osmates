@@ -92,7 +92,7 @@ public actor CredentialLibrary {
         do {
             try body()
         } catch let error as CredentialError {
-            throw ServiceError.invalidCredential(error.description)
+            throw ServiceError.invalidCredential(FailureReason(error))
         }
     }
 

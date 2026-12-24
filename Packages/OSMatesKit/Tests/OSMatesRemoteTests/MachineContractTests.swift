@@ -50,7 +50,7 @@ import Testing
         #expect(machine.summary.state.known == .running)
     }
 
-    // One restart that finds the guest still on leaves it on too.
+    // One restart that finds the guest still on leaves it on too. It fails after the Mac has answered with the job.
     @Test func restartingNeverCutsThePower() async throws {
         let mac = try await ContractMac(shutDownTimeout: .seconds(1))
         let id = try await mac.make("Alpha")
@@ -236,6 +236,29 @@ import Testing
         }
     }
 
+    // A Linux machine has no kept password, which its refusal says. The body may be left out.
+    @Test func signingInNeedsAMachineThatRunsAndAKeptPassword() async throws {
+        let mac = try await ContractMac()
+        let id = try await mac.make("Alpha")
+        func signIn(locked: Bool? = nil) async throws -> Components.Schemas.Job {
+            try await RemoteFailure.catching {
+                try await mac.client.signIn(
+                    path: .init(machineId: id.description),
+                    headers: .init(idempotencyKey: Self.key()),
+                    body: locked.map { .json(.init(isLocked: $0)) }
+                ).accepted.body.json
+            }
+        }
+        let off = await #expect(throws: RemoteFailure.self) { try await signIn() }
+        #expect(off?.problem?.code.known == .machineNotRunning)
+        try await mac.start(id)
+        for locked in [nil, true] {
+            let refused = await #expect(throws: RemoteFailure.self) { try await signIn(locked: locked) }
+            #expect(refused?.problem?.code.known == .guestUnavailable)
+            #expect(refused?.problem?.title.contains("no password for a Linux machine") == true)
+        }
+    }
+
     @Test func theCapabilitiesAreWhatThisMacHas() async throws {
         let mac = try await ContractMac()
         let capabilities = try await mac.client.getMac().ok.body.json.capabilities.compactMap(\.known)
@@ -253,9 +276,9 @@ import Testing
         let world = DeviceWorld([studio, phone])
         try await world.access.serve()
         try await world.access.allowArrivals(from: studio.id, as: "ab")
-        #expect(try await world.access.paired(studio.id).sendsAs == "ab")
+        #expect(try world.store.load().device(studio.id)?.sendsAs == "ab")
         try await world.access.allowArrivals(from: studio.id, as: nil)
-        #expect(try await world.access.paired(studio.id).sendsAs == nil)
+        #expect(try world.store.load().device(studio.id)?.sendsAs == nil)
         await #expect(throws: DeviceRefusalReason.notPaired) {
             try await world.access.allowArrivals(from: phone.id, as: "ab")
         }
@@ -274,6 +297,7 @@ import Testing
             .changeSettings("m", ServedSettingsPatch(), ifMatch: "t"),
             .changeNetwork("m", network: nil, internetAccess: nil, ifMatch: "t"), .growDisk("m", size: 1),
             .move("m", to: "mac", volume: nil), .takeBack("m"), .receive(machine: "m", store: "s", volume: nil),
+            .signIn("m", locked: false),
         ]
         for order in orders { #expect(OperationRule.all[order.operation] != nil, "\(order.operation)") }
         #expect(Set(orders.map(\.operation)).count == orders.count)

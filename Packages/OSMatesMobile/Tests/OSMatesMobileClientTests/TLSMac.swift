@@ -6,6 +6,7 @@ import OSMatesFakeMac
 import OSMatesMobileClient
 import OSMatesMobileDevice
 import OSMatesMobileDomain
+import OSMatesMobileKeys
 import OSMatesRemoteAPI
 import OSMatesRemoteProtocol
 import OSMatesScreenViewer
@@ -141,9 +142,9 @@ private struct TLSRequests {
         guard let key = peerKey() else { return }
         var buffer = Data()
         while !Task.isCancelled {
-            let end = Data("\r\n\r\n".utf8)
-            while buffer.range(of: end) == nil { buffer += try await receive() }
-            guard let range = buffer.range(of: end) else { return }
+            let blankLine = Data("\r\n\r\n".utf8)
+            while buffer.range(of: blankLine) == nil { buffer += try await receive() }
+            guard let range = buffer.range(of: blankLine) else { return }
             let head = String(decoding: buffer[..<range.lowerBound], as: UTF8.self)
             buffer = Data(buffer[range.upperBound...])
             var lines = head.components(separatedBy: "\r\n")
@@ -163,10 +164,8 @@ private struct TLSRequests {
             }
             let length = fields[.contentLength].flatMap { Int($0) } ?? 0
             if fields[.upgrade]?.lowercased() == "websocket" {
-                guard length == 0, let screen = mac.api.screens.open(String(first[1]), by: key.thumbprint) else {
-                    return
-                }
-                return try await TLSSocket(connection: connection, screen: screen).serve(fields, buffer)
+                guard length == 0, let end = end(of: String(first[1]), for: key.thumbprint) else { return }
+                return try await TLSSocket(connection: connection, end: end).serve(fields, buffer)
             }
             while buffer.count < length { buffer += try await receive() }
             let body = Data(buffer.prefix(length))
@@ -175,6 +174,14 @@ private struct TLSRequests {
                 method: method, scheme: "https", authority: host, path: String(first[1]), headerFields: fields)
             try await answer(request, body: body.isEmpty ? nil : HTTPBody(body), key: key)
         }
+    }
+
+    private func end(of path: String, for caller: String) -> TLSSocket.End? {
+        if let screen = mac.api.screens.open(path, by: caller) {
+            return .init(outgoing: screen.outgoing, take: { screen.take($0) }, close: { screen.end(nil) })
+        }
+        guard let terminal = mac.api.terminals.open(path, by: caller) else { return nil }
+        return .init(outgoing: terminal.outgoing, take: { terminal.take($0) }, close: { terminal.end(nil) })
     }
 
     private func answer(_ request: HTTPRequest, body: HTTPBody?, key: P256.Signing.PublicKey) async throws {
@@ -189,11 +196,14 @@ private struct TLSRequests {
         for field in response.headerFields where field.name != .contentLength {
             head += "\(field.name.rawName): \(field.value)\r\n"
         }
-        guard let body, case .unknown = body.length else {
-            var data = Data()
-            if let body { data = try await Data(collecting: body, upTo: 1 << 24) }
-            if response.status.code != 204, response.status.code != 304 { head += "Content-Length: \(data.count)\r\n" }
-            return try await send(Data("\(head)\r\n".utf8) + data)
+        guard let body else {
+            if response.status.code != 204, response.status.code != 304 { head += "Content-Length: 0\r\n" }
+            return try await send(Data("\(head)\r\n".utf8))
+        }
+        if case .known(let length) = body.length {
+            try await send(Data("\(head)Content-Length: \(length)\r\n\r\n".utf8))
+            for try await chunk in body { try await send(Data(chunk)) }
+            return
         }
         try await send(Data("\(head)Transfer-Encoding: chunked\r\n\r\n".utf8))
         for try await chunk in body {
@@ -221,8 +231,14 @@ private struct TLSRequests {
 
 // RFC 6455 as far as URLSession needs it here.
 private struct TLSSocket {
+    struct End: Sendable {
+        var outgoing: AsyncThrowingStream<Data, any Error>
+        var take: @Sendable (Data) -> Void
+        var close: @Sendable () -> Void
+    }
+
     let connection: NWConnection
-    let screen: FakeScreen
+    let end: End
 
     func serve(_ fields: HTTPFields, _ rest: Data) async throws {
         guard let name = HTTPField.Name("Sec-WebSocket-Key"), let key = fields[name],
@@ -245,7 +261,7 @@ private struct TLSSocket {
             group.addTask { try await read(rest) }
             defer {
                 group.cancelAll()
-                screen.end(nil)
+                end.close()
                 connection.cancel()
             }
             try await group.next()
@@ -254,7 +270,7 @@ private struct TLSSocket {
 
     private func write() async throws {
         do {
-            for try await message in screen.outgoing { try await connection.send(Self.frame(0x2, message)) }
+            for try await message in end.outgoing { try await connection.send(Self.frame(0x2, message)) }
         } catch let end as ChannelEnd {
             guard let code = end.code?.rawValue else { return }
             try await connection.send(Self.frame(0x8, Data([UInt8(code >> 8), UInt8(code & 0xFF)])))
@@ -285,7 +301,7 @@ private struct TLSSocket {
             let mask = try await take(4)
             let data = Data(try await take(length).enumerated().map { $1 ^ mask[$0 % 4] })
             switch head[0] & 0xF {
-            case 0x2: screen.take(data)
+            case 0x2: end.take(data)
             case 0x9: try await connection.send(Self.frame(0xA, data))
             case 0x8: return
             default: break

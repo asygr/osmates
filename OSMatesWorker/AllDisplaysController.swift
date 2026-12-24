@@ -60,7 +60,7 @@ final class AllDisplaysController {
     var help: String {
         guard !state.isOn else { return MachineWindowWords.exitFullScreenOnAllDisplaysHelp }
         switch AllDisplaysFullScreen.unavailable(oneDisplay: oneDisplay, screens: screens.screens.count) {
-        case .oneDisplay(let reason)?: return reason.description
+        case .oneDisplay(let reason)?: return reason.description(in: .app)
         case .oneScreen?: return MachineWindowWords.allDisplaysNeedsScreens
         case nil: return MachineWindowWords.enterFullScreenOnAllDisplaysHelp
         }

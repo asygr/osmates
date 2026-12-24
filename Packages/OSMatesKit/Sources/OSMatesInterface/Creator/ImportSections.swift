@@ -36,7 +36,7 @@ struct ImportRows: View {
                     }
                     .controlSize(.small)
                 } else if let survey = creator.importSurvey {
-                    FormDetail(survey.sourceLine)
+                    FormDetail(survey.sourceLine(in: .app))
                         .accessibilityIdentifier("creator.import.survey")
                     if creator.offersDiskImage {
                         FormDetail(
@@ -119,7 +119,7 @@ struct ImportNotes: View {
         if creator.importSurvey?.preparationSteps.isEmpty != true {
             PageSection(String(localized: "Prepare the Old Machine", bundle: .module)) {
                 if let survey = creator.importSurvey {
-                    ForEach(Array(survey.preparationSteps.enumerated()), id: \.offset) { index, step in
+                    ForEach(Array(survey.preparationSteps(in: .app).enumerated()), id: \.offset) { index, step in
                         line("\(index + 1). \(step)")
                     }
                 } else {
@@ -132,16 +132,16 @@ struct ImportNotes: View {
                 ForEach(creator.importPreparationNotes, id: \.self) { note in
                     switch note {
                     case .controller, .initramfs:
-                        ProblemLabel(note.text, severity: .warning)
+                        ProblemLabel(note.text(in: .app), severity: .warning)
                             .accessibilityIdentifier("creator.import.controller")
                     case .bitLocker:
-                        Notice(symbol: "lock.fill", text: note.text, identifier: "creator.import.bitLocker")
+                        Notice(symbol: "lock.fill", text: note.text(in: .app), identifier: "creator.import.bitLocker")
                     }
                 }
                 if creator.importSurvey?.system == .windows {
-                    line(ImportSurvey.helloOnlyText)
+                    line(ImportSurvey.helloOnlyText(in: .app))
                 }
-                line(String(localized: "The OSMATES disc holds OSMates' agent and the preparation.", bundle: .module))
+                line(String(localized: "The OSMATES disc holds OSMates’ agent and the preparation.", bundle: .module))
                 Button {
                     host.savePreparationDisc()
                 } label: {
@@ -152,9 +152,9 @@ struct ImportNotes: View {
                 .accessibilityIdentifier("creator.import.saveDisc")
             }
         }
-        if let survey = creator.importSurvey, !survey.leftBehindLines.isEmpty {
+        if let survey = creator.importSurvey, !survey.leftBehindLines(in: .app).isEmpty {
             PageSection(String(localized: "What Stays Behind", bundle: .module)) {
-                ForEach(survey.leftBehindLines, id: \.self) { text in
+                ForEach(survey.leftBehindLines(in: .app), id: \.self) { text in
                     line(text)
                         .accessibilityIdentifier("creator.import.staysBehind")
                 }
@@ -228,14 +228,15 @@ struct IdentitySection: View {
             }
             return survey.systemUUID == nil
                 ? Text(
-                    "\(survey.identityLine) Windows sees the same PC, which its activation follows.", bundle: .module)
+                    "\(survey.identityLine(in: .app)) Windows sees the same PC, which its activation follows.",
+                    bundle: .module)
                 : Text("Windows sees the same PC, which its activation follows.", bundle: .module)
         case .linux, .freeBSD:
             return kept
-                ? Text(verbatim: survey.identityLine)
+                ? Text(verbatim: survey.identityLine(in: .app))
                 : Text("It gets a new MAC address: a network set up for the old one stays down.", bundle: .module)
         case .macOS:
-            return Text(verbatim: ImportSurvey.macIdentityText(kept: kept))
+            return Text(verbatim: ImportSurvey.macIdentityText(kept: kept, in: .app))
         }
     }
 }

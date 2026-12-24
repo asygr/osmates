@@ -36,6 +36,7 @@ struct AddMacView: View {
         if !isAdded {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Cancel", systemImage: "xmark", role: .cancel) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
             }
         }
     }
@@ -231,7 +232,7 @@ private struct AddedView: View {
             Text("You can see its machines on this \(Device.name) now.")
         } actions: {
             Group {
-                Button("Done", action: done).buttonStyle(.borderedProminent)
+                Button("Done", action: done).buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
             }
             .pageActions()
         }

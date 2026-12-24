@@ -5,18 +5,22 @@ How an iPhone, an iPad, an Apple Watch, another Mac or a signed-in browser talks
 
 No released OSMates speaks it yet. Remote access works today as
 [Architecture](architecture.md#osmates-remoted-remotes-helper) describes. The package `Packages/OSMatesRemoteAPI` has
-the document, the code both sides share, the screen's messages and a fake Mac for tests. The Mac's server is in
-`OSMatesRemote`, for Debug builds. An operation it lacks answers 404 `noSuchOperation`. It has these so far:
+the document, the code both sides share, the screen's messages, the browser's page and a fake Mac for tests. The Mac's
+server is in `OSMatesRemote`: at port 7332 for browsers in every build, for devices in Debug builds. An operation it
+lacks answers 404 `noSuchOperation`. It has these so far:
 
 - `/hello`, pairing, the devices and their notifications, and `/v1/mac`.
 - Machines: what they are, their pictures, use of the disk, activity, snapshots, settings, jobs and creations, every
   order that changes one, and `/v1/events`.
-- Questions and their answers, and `/mcp` for a paired Mac. No build has the entitlement for iCloud yet
-  ([ADR-0273](adr/0273-questions-on-a-persons-devices.md)).
+- Questions and their answers, and `/mcp` for a paired Mac. Only a release is signed for iCloud
+  ([ADR-0281](adr/0281-app-store-release-of-the-mobile-app.md)).
 - A machine's screen: `openView`, `openSocket` and the WebSocket of section 5.1.
+- For browsers, passkeys, sessions, confirmations, Web Push and the sign-in of cloud clients
+  ([ADR-0278](adr/0278-the-browsers-page-is-a-client-of-the-remote-api.md)).
 
 The iPhone and iPad app ([ADR-0264](adr/0264-iphone-and-ipad-app-in-this-repository.md)) pairs with it over TLS in
-`MobileAppPairingTests`. `MachineContract` holds the fake Mac and this one to the same answers about machines.
+`MobileAppPairingTests`, and another Mac ([ADR-0279](adr/0279-a-mac-is-a-client-of-another.md)) in `TwoMacsTests`.
+`MachineContract` holds the fake Mac and this one to the same answers about machines.
 
 [`openapi.yaml`](../Packages/OSMatesRemoteAPI/openapi.yaml) is the only source for operations, fields, codes and who may
 call what. This page has what it can't say. Where the two disagree, the document wins.
@@ -81,10 +85,12 @@ says of itself.
    most. A request without the field, or with a wrong one, gets 400 `invalidRequest`, and no session.
 4. The agent is known here by the calling Mac's ID and `key` together. Its grants are its own, and a question names the
    program and the Mac.
-5. It starts read only. Only a person at this Mac gives it more.
+5. It starts read only. Only a person at this Mac gives it more, so `osmates mcp --mac` takes no `--profile operator`.
 6. A session belongs to that device and that `key`. Another one gets 404, as MCP has it for a session it doesn't know.
 
 - iPhone, iPad, Watch and browsers get 404 `callerNotAllowed` at `/mcp`.
+- This server has no event IDs, so an answer that a cut took away isn't sent again. The program gets an error for that
+  call. An older client's session goes on over the next connection.
 - The calling Mac is trusted to name its programs truthfully. A Mac that was taken over can lie here, so the start is
   read only and unpairing ends all of it.
 
@@ -136,7 +142,8 @@ All are P-256. "Enclave" is the Secure Enclave.
   gets 400 `invalidRequest`.
 - One device uses the same keys with every Mac. What it signs names the Mac, so one Mac can't use what another got.
 - A Mac acts as a client through `osmates-remoted`, which holds the TLS key. The app signs answers and confirmations
-  with keys of its own and hands the signature over.
+  with keys of its own and hands the signature over. Its keys are made for the first pairing and are the same for every
+  Mac. A person who sets a password later gets the confirmation key with the next pairing.
 - The device's ID is the TLS key's because that key lasts as long as the pairing. The other keys can be replaced
   (section 4.3), and SSH keys, the audit trail and open questions stay filed under the same ID.
 - A lost or locked key is never replaced silently. A new Mac TLS key ends every pairing, on both sides, and no passkey:
@@ -283,7 +290,7 @@ A refused upgrade reaches URLSession as `-1005` without a status. That is why th
 |---|---|
 | Messages | Binary only. No `permessage-deflate`. |
 | Largest message | 8 MiB to the client, which sets `maximumMessageSize` to it. 512 KiB to the Mac, which reads a message in pieces and closes with 4002 once it is too long |
-| Liveness | Each side pings every 10 s, the Mac every 0.5 s while it sends pictures. 30 s without anything closes. The client keeps a `receive()` waiting, or it gets no pong |
+| Liveness | Each side pings every 10 s, the Mac every 0.5 s while it sends pictures. 30 s without anything closes. The client keeps a `receive()` waiting, or it gets no pong. A page can neither send nor see a ping: its browser answers them, and it goes by the screen's Marks |
 | Before the Mac stops | The event `stopping`, then the close |
 
 | Close code | Meaning |
@@ -305,7 +312,7 @@ it.
 | What | Where in `Packages/OSMatesRemoteAPI` |
 |---|---|
 | The messages, the limits and `InputClock` in Swift | `Sources/OSMatesScreenWire`, which depends on no other module |
-| The messages and the limits for a browser | `Browser/screen-wire.js` |
+| The messages and the limits for a browser | `Browser/app/screen-wire.js` |
 | Bytes of every message, of messages to refuse, and every number below | `Vectors/screen.txt`, which the tests of both read |
 
 #### Format
@@ -486,11 +493,17 @@ answered with Frame done and "shown".
 
 - The binary messages are the bytes of one SSH connection (RFC 4253) to port 22 of the machine, cut anywhere. The Mac
   reads none of it. The port is fixed, so this is no tunnel to anything else.
-- `openTerminal` puts the device's SSH key in the account's `authorized_keys` through the guest agent, with the device's
-  ID as the comment, each time. A revert can remove it.
-- The SSH key is an Enclave key of its own, `ecdsa-sha2-nistp256`.
+- `openTerminal` signs in to the machine's account, or to the one at the screen when the machine has none. It puts the
+  device's SSH key in that account's `authorized_keys` through the guest agent, with the device's ID as the comment,
+  each time, since a revert can remove it. Without an account the answer is `sshOff`.
+- The SSH key is an Enclave key of its own, `ecdsa-sha2-nistp256`. When the device is removed, its lines go from the
+  machines that run at once, and from the others when they next run.
 - The client takes only the host keys `openTerminal` names. When they changed, the operation answers `hostKeyChanged`
-  with the new fingerprints, and `acceptHostKeys` pins them after a confirmation.
+  with the new fingerprints, and `acceptHostKeys` pins them after a confirmation. While the machine is still being set up
+  its keys can change, so the answer is `guestUnavailable`.
+- The end of the machine's SSH connection is 1000, whether its server or the machine stopped. 4000 says that the stream
+  to the machine broke.
+- Four terminals of one device can be open, also of one machine. Waiting tickets count.
 - The Watch has no terminal and no screen: watchOS gives an ordinary app no WebSocket.
 
 ## 6. Events
@@ -522,13 +535,14 @@ and `status`, never by the words.
 
 | Status | For |
 |---|---|
-| 400 | A request or token that can't be read, or fields that are wrong, all in `errors` |
+| 400 | A request or token that can't be read, or fields that are wrong, all in `errors`. For browsers another page's `Origin` too |
 | 401 | `deviceNotPaired`, `signInNeeded`, `confirmationRequired` |
 | 404 | `noSuch...`, and `callerNotAllowed` |
 | 409 | The state doesn't allow it: `machineRunning`, `turnedOff`, `editionRequired`, `questionClosed` and most others |
 | 410 | `questionExpired`, `ticketExpired` |
 | 412 | `changedSinceShown` for `If-Match` |
 | 413 | `tooLarge` |
+| 421 | A browser's `Host` that isn't this name |
 | 422 | `idempotencyKeyReused` |
 | 426 | A socket path without an upgrade |
 | 429, 503 | With `Retry-After` |
@@ -586,11 +600,16 @@ work starts.
 
 ### Files
 
-- One POST whose body is the file. Resuming is the IETF draft for resumable uploads, which URLSession does by itself. It
-  stays out of `openapi.yaml`, because it is below the operation and its version changes under us.
-- Where the draft can't be used, an upload that broke starts again with the same key.
-- Paths start in a folder of the signed-in account. The guest resolves links and refuses what leaves the home folder.
-- `Range` and `If-Range` for downloads and a recording's pictures and videos. One range at a time.
+- One POST whose body is the file. An upload that broke starts again with the same key. The Mac doesn't offer the IETF
+  draft for resumable uploads.
+- Paths start in a folder of the account at the screen, and in a system without a desktop in one of the machine's
+  account. Nobody at a desktop's screen is `guestNotSignedIn`. The guest resolves links, refuses what leaves the home
+  folder, and lists a link that leads out as `link`.
+- Hidden files and names that aren't Unicode aren't listed. Folders come first. A page can be shorter than its limit.
+- A name that is taken gets a number before its extension, and the answer has the name the file got.
+- A folder or file that isn't there is `noSuchFile`, but `guestRefused` for an upload's folder.
+- `Range` and `If-Range` for downloads and a recording's pictures and videos, one range at a time. A download's ETag
+  changes with the file's size and time.
 
 ### Recordings
 
@@ -602,9 +621,9 @@ A device or a browser can look at what agents did on a machine, and changes noth
   agent. `endReason` is a code, and a client words those it knows and leaves out any other.
 - `listRecordingSteps` has what the agent did, each with the picture it saw or made, the video that shows it and its
   second there. A step no video shows has neither.
-- `getRecordingMedia` brings a picture or one of the videos. The Mac compares the whole file with the SHA-256 in the recording's
-  index before the first byte, and answers `noSuchMedia` for one that differs, that a person deleted, or that isn't a
-  picture or a video. A program's output and an accessibility tree never leave the Mac.
+- `getRecordingMedia` brings a picture or one of the videos. The Mac compares the whole file with the SHA-256 in the
+  recording's index before the first byte, and answers `noSuchMedia` for one that differs, that a person deleted, or
+  that isn't a picture or a video. A program's output and an accessibility tree never leave the Mac.
 - A device that is removed gets no more of a file that is under way.
 - Each piece is a line in the audit trail, so a client that plays asks for large ones.
 
@@ -672,7 +691,8 @@ beforehand whether it can work at all, so the person isn't asked for something t
 
 The 401 also holds `confirmation`: a ticket and WebAuthn request options with user verification required. The page calls
 `navigator.credentials.get`, sends the result to `POST /v1/confirmations`, then sends the first request again, byte for
-byte. The Mac bound the ticket to the session and the request, and spends it with that request.
+byte. The ticket is the challenge. `osmatesd` bound it to the passkey, the session, the method, the target and the body,
+checks the assertion itself, and takes a ticket once, right or wrong. The request then runs once within 2 minutes.
 
 ## 9. Questions and answers
 
@@ -837,8 +857,8 @@ The numbers can rise in `/v1`. Those in the document are checked for a drop.
 
 | What | Rule |
 |---|---|
-| `Host` | exactly one, the tailnet name and port. Checked with the method and `Origin` before a body is read |
-| `Origin` | the page's own, on every request that isn't a GET and on the socket's upgrade |
+| `Host` | exactly one, the tailnet name and port, or 421. Checked with `Origin` before a body is read |
+| `Origin` | the page's own, on every request that isn't a GET and on the socket's upgrade, or 400 |
 | Cookie | `__Host-osm`: `Secure`, `HttpOnly`, `SameSite=Strict`, `Path=/`. The Mac keeps only its SHA-256, in memory |
 | Session | ends on sign-out, with its passkey, after its time, and with the way in. Its sockets end with it |
 | Passkey, at every use | type, challenge, `Origin`, no cross-origin use, SHA-256 of the RP ID, user present, user verified, ES256. The sign count has to rise, unless both counts are zero, as with synced passkeys |
@@ -856,8 +876,21 @@ same-origin`, and `Cache-Control: no-store` where it isn't a picture with an ETa
 ```
 Content-Security-Policy: default-src 'none'; script-src https://<name>:7332/app/; style-src https://<name>:7332/app/;
   img-src 'self' blob:; media-src blob:; connect-src 'self' wss://<name>:7332; worker-src https://<name>:7332/app/;
-  manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'
+  manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none';
+  require-trusted-types-for 'script'; trusted-types osmates
 ```
+
+`/`, `/passkeys/new`, `/oauth/authorize`, `/approve/<id>` and `/view/<id>` are one document, whose script reads the
+address.
+
+What a browser can't do here:
+
+| What | Where |
+|---|---|
+| A machine's screen | Firefox on Android, which has no WebCodecs |
+| Command, Alt-Tab, Escape and the like for the machine | everywhere but Chromium in full screen, which has Keyboard Lock |
+| Web Push on an iPhone or iPad | in a tab. The page has to be on the Home Screen |
+| The clipboard, files, a terminal, snapshots and settings | the page has none of them |
 
 The name and the port stay as they are for good, because passkeys belong to them.
 

@@ -348,7 +348,7 @@ public struct RoamingMachineStatus: Codable, Hashable, Sendable {
     public func forcedQuestion(of name: String) -> String? {
         guard forced != nil else { return nil }
         func at(_ date: Date?) -> String {
-            date.map { " of \($0.formatted(date: .abbreviated, time: .shortened))" } ?? ""
+            date.map { " of \(Wording.english.moment($0))" } ?? ""
         }
         guard let unverified else {
             return """
@@ -401,7 +401,7 @@ public struct RoamingMachineStatus: Codable, Hashable, Sendable {
             case .missing: "\(name): no pointer in \(store)."
             }
         let ahead = prefetched.map {
-            " \(ByteCountFormatter.string(fromByteCount: Int64(clamping: $0), countStyle: .binary)) prefetched."
+            " \(Wording.english.fileSize($0, style: .binary)) prefetched."
         }
         return placed + (ahead ?? "")
     }

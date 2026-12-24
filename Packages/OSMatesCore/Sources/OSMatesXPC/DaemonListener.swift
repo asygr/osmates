@@ -81,6 +81,8 @@ public final class DaemonListener: Sendable {
         // The remote API's devices: the person's list, and the helper's calls.
         public var pairedDevices: (any PairedDeviceService)?
         public var deviceCalls: (any DeviceCallService)?
+        public var deviceTerminals: (any DeviceTerminalOpener)?
+        public var knownMacs: KnownMacs?
 
         public init(
             service: any RemoteService, helper: any RemoteHelperService, devices: any RemoteDeviceService,
@@ -91,7 +93,9 @@ public final class DaemonListener: Sendable {
             helperEnded: @escaping @Sendable () async -> Void, passkeys: (any RemotePasskeyService)? = nil,
             passkeyHelper: (any RemotePasskeyHelperService)? = nil, views: (any RemoteViewHosting)? = nil,
             cloud: (any CloudClientService)? = nil, cloudHelper: (any CloudClientHelperService)? = nil,
-            pairedDevices: (any PairedDeviceService)? = nil, deviceCalls: (any DeviceCallService)? = nil
+            pairedDevices: (any PairedDeviceService)? = nil, deviceCalls: (any DeviceCallService)? = nil,
+            deviceTerminals: (any DeviceTerminalOpener)? = nil,
+            knownMacs: KnownMacs? = nil
         ) {
             self.service = service
             self.helper = helper
@@ -110,6 +114,8 @@ public final class DaemonListener: Sendable {
             self.cloudHelper = cloudHelper
             self.pairedDevices = pairedDevices
             self.deviceCalls = deviceCalls
+            self.deviceTerminals = deviceTerminals
+            self.knownMacs = knownMacs
         }
     }
 
@@ -1051,16 +1057,14 @@ struct Router: Sendable {
                 return (.done, nil)
             case .registerPasskey(let registration):
                 return (.deviceReference(try await passkeyHelper().registerPasskey(registration)), nil)
-            // A sign-in starts the passkey's session in the trail, as a paired Mac's connection does.
+            // The session it opens is told as a DeviceCall, with its end.
             case .passkeySignedIn(let passkey, let count):
-                let reference = try await passkeyHelper().passkeySignedIn(passkey, signCount: count)
-                await audit?.session(AuditActor(device: reference), opened: true, detail: ["route": AuditValue("web")])
-                return (.deviceReference(reference), nil)
+                return (.deviceReference(try await passkeyHelper().passkeySignedIn(passkey, signCount: count)), nil)
             case .addPushSubscription(let passkey, let subscription):
                 try await passkeyHelper().addPushSubscription(subscription, for: passkey)
                 return (.done, nil)
-            case .removePushSubscription(let passkey, let endpoint):
-                try await passkeyHelper().removePushSubscription(endpoint, for: passkey)
+            case .removePushSubscription(let passkey, let subscription):
+                try await passkeyHelper().removePushSubscription(subscription, for: passkey)
                 return (.done, nil)
             case .reportCloud(let state):
                 try await cloudHelper().reportCloud(state)
@@ -1099,6 +1103,10 @@ struct Router: Sendable {
                 }
                 let (opened, socket) = try await viewHosting().openRemoteView(of: machine, for: device, as: .screen)
                 return (.remoteView(opened), try MessageEnvelope.attachment(for: socket))
+            case .openDeviceTerminal(let machine, let key, let run):
+                guard let opener = try remoted().deviceTerminals else { throw Self.noDevices }
+                let (reply, stream) = try await opener.openTerminal(in: machine, key: key, run: run)
+                return (.deviceReply(reply), try stream.map { try MessageEnvelope.attachment(for: $0) })
             case .pairedDevices(let sequence, let wait):
                 return (
                     .pairedDevices(
@@ -1109,6 +1117,12 @@ struct Router: Sendable {
             case .closeDeviceWindow:
                 try await pairedDevices().closeDeviceWindow()
                 return (.done, nil)
+            case .allowArrivals(let id, let mac):
+                try await pairedDevices().allowArrivals(from: id, as: mac)
+                return (.done, nil)
+            case .knownMac(let request):
+                let answer = try await answer(request, client: { process.flatMap(try self.remoted().clientAbove) })
+                return (.knownMac(answer.reply), try answer.socket.map(MessageEnvelope.attachment(for:)))
             case .answerDevicePairing(let id, let allow):
                 return (.devicePairingAnswered(try await pairedDevices().answerDevicePairing(id, allow: allow)), nil)
             case .removePairedDevice(let id):
@@ -1276,6 +1290,28 @@ extension Router {
     private func remoted() throws -> DaemonListener.Remote {
         guard let remote else { throw ServiceError.remoteUnavailable("this osmatesd serves no Remote") }
         return remote
+    }
+
+    private func answer(
+        _ request: KnownMacRequest, client: () throws -> AgentClient?
+    ) async throws -> (reply: KnownMacReply, socket: FileHandle?) {
+        guard let macs = try remoted().knownMacs else {
+            throw ServiceError.remoteUnavailable("this osmatesd connects to no other Mac")
+        }
+        switch request {
+        case .list(let sequence, let wait):
+            return (.list(try await macs.knownMacs(after: sequence, waiting: wait)), nil)
+        case .add(let mac): try await macs.addKnownMac(mac)
+        case .update(let mac): try await macs.updateKnownMac(mac)
+        case .forget(let name): return (.forgotten(try await macs.forgetKnownMac(name)), nil)
+        case .keys: return (.keys(try await macs.macDeviceKeys()), nil)
+        case .connect(let dial):
+            var above: AgentClient?
+            if case .agent = dial { above = try client() }
+            let (mac, socket) = try await macs.connect(dial, client: above)
+            return (.connected(mac), socket)
+        }
+        return (.done, nil)
     }
 
     private func viewHosting() throws -> any RemoteViewHosting {
@@ -1610,9 +1646,9 @@ struct XPCForeignControl: ForeignControl {
                 }
             }
         } catch XPCTransportError.rejected(let reason) {
-            throw ServiceError.controlFailed(reason)
+            throw ServiceError.controlFailed(FailureReason(reason))
         } catch let error as XPCTransportError {
-            throw ServiceError.controlFailed(String(describing: error))
+            throw ServiceError.controlFailed(FailureReason(error))
         }
     }
 }

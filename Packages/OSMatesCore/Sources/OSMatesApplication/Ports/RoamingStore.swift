@@ -23,15 +23,15 @@ public protocol RoamingStore: Sendable {
 public struct RoamingObject: Hashable, Sendable {
     public var data: Data
     public var etag: String
-    // Why `data` is empty, which no object of a store is: "is archived".
-    public var withheld: String?
+    // Why `data` is empty, which no object of a store is.
+    public var withheld: WithheldObject?
 
     public init(data: Data, etag: String) {
         self.data = data
         self.etag = etag
     }
 
-    public init(withheld: String, etag: String) {
+    public init(withheld: WithheldObject, etag: String) {
         data = Data()
         self.etag = etag
         self.withheld = withheld

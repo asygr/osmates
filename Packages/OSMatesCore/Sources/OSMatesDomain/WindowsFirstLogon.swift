@@ -1,7 +1,7 @@
 import Foundation
 
 // The first logon's steps, by the name a failed one leaves in the record, which holds Setup's shutdown back (ADR-0072).
-public enum WindowsFirstLogonStep: String, CaseIterable, Hashable, Sendable {
+public enum WindowsFirstLogonStep: String, Codable, CaseIterable, Hashable, Sendable {
     case bootManager = "boot-manager"
     case power
     case password
@@ -20,25 +20,42 @@ public enum WindowsFirstLogonStep: String, CaseIterable, Hashable, Sendable {
     case secureBoot = "secure-boot"
     case edition
 
-    // What the step does, after "could not".
-    public var task: String {
+    func failure(in words: Wording) -> String {
         switch self {
-        case .bootManager: "set the boot manager's options"
-        case .power: "set the power options"
-        case .password: "set the account's password never to expire"
-        case .viogpudo: "install viogpudo, the virtio GPU's display driver"
-        case .netkvm: "install NetKVM, the network driver"
-        case .viofs: "install viofs, the shared folders' driver"
-        case .driver: "install a virtio driver"
-        case .winFsp: "install WinFsp"
-        case .sharesProgram: "copy virtiofs.exe"
-        case .sharesService: "set up the VirtIO-FS service"
-        case .agent: "install the guest agent"
-        case .display: "show the virtio GPU's display alone"
-        case .keyboards: "set the account's keyboards"
-        case .region: "set the region's format"
-        case .secureBoot: "ask Windows for Secure Boot's servicing"
-        case .edition: "upgrade Windows to the chosen edition"
+        case .bootManager:
+            words("Windows' first logon could not set the boot manager's options, so Setup did not finish.")
+        case .power:
+            words("Windows' first logon could not set the power options, so Setup did not finish.")
+        case .password:
+            words("Windows' first logon could not set the account's password never to expire, so Setup did not finish.")
+        case .viogpudo:
+            words(
+                "Windows' first logon could not install viogpudo, the virtio GPU's display driver, so Setup did not finish."
+            )
+        case .netkvm:
+            words("Windows' first logon could not install NetKVM, the network driver, so Setup did not finish.")
+        case .viofs:
+            words("Windows' first logon could not install viofs, the shared folders' driver, so Setup did not finish.")
+        case .driver:
+            words("Windows' first logon could not install a virtio driver, so Setup did not finish.")
+        case .winFsp:
+            words("Windows' first logon could not install WinFsp, so Setup did not finish.")
+        case .sharesProgram:
+            words("Windows' first logon could not copy virtiofs.exe, so Setup did not finish.")
+        case .sharesService:
+            words("Windows' first logon could not set up the VirtIO-FS service, so Setup did not finish.")
+        case .agent:
+            words("Windows' first logon could not install the guest agent, so Setup did not finish.")
+        case .display:
+            words("Windows' first logon could not show the virtio GPU's display alone, so Setup did not finish.")
+        case .keyboards:
+            words("Windows' first logon could not set the account's keyboards, so Setup did not finish.")
+        case .region:
+            words("Windows' first logon could not set the region's format, so Setup did not finish.")
+        case .secureBoot:
+            words("Windows' first logon could not ask Windows for Secure Boot's servicing, so Setup did not finish.")
+        case .edition:
+            words("Windows' first logon could not upgrade Windows to the chosen edition, so Setup did not finish.")
         }
     }
 

@@ -10,7 +10,7 @@ struct PairedDevicesSection: View {
 
     var body: some View {
         Section {
-            if devices.devices.isEmpty {
+            if sorted.isEmpty {
                 Text("No iPhone or iPad is paired yet.", bundle: .module)
             }
             ForEach(sorted) { device in
@@ -63,7 +63,9 @@ struct PairedDevicesSection: View {
     }
 
     private var sorted: [PairedDevice] {
-        devices.devices.filter { $0.owner == nil }.sorted { $0.pairedAt < $1.pairedAt }.flatMap { owner in
+        // Macs have a section of their own.
+        devices.devices.filter { $0.owner == nil && $0.kind != .mac }.sorted { $0.pairedAt < $1.pairedAt }.flatMap {
+            owner in
             [owner] + devices.devices.filter { $0.owner == owner.id }
         }
     }

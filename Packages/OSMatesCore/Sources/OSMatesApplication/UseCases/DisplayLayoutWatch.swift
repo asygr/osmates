@@ -105,7 +105,7 @@ public actor DisplayLayoutWatch {
                 try? await Task.sleep(for: timing.notSignedIn)
             } catch ServiceError.guestFeatureUnavailable(let reason) {
                 log("The guest agent can't read the desktop's display layout: \(reason)")
-                await use(nil, .unreadable(reason))
+                await use(nil, .unreadable(reason.description))
                 return
             } catch ServiceError.guestAgentUnavailable {
                 return

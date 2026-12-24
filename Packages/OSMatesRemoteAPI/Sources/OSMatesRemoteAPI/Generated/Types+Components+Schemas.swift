@@ -35,6 +35,33 @@ extension Components {
         public typealias Nonce = Swift.String
         /// - Remark: Generated from `#/components/schemas/InviteCode`.
         public typealias InviteCode = Swift.String
+        /// - Remark: Generated from `#/components/schemas/SignInRequest`.
+        public struct SignInRequest: Codable, Hashable, Sendable {
+            /// The person sees the machine's lock screen. Without it nothing is typed when the machine can't tell, because the password would go to whatever has the keyboard.
+            ///
+            /// - Remark: Generated from `#/components/schemas/SignInRequest/isLocked`.
+            public var isLocked: Swift.Bool?
+            /// Creates a new `SignInRequest`.
+            ///
+            /// - Parameters:
+            ///   - isLocked: The person sees the machine's lock screen. Without it nothing is typed when the machine can't tell, because the password would go to whatever has the keyboard.
+            public init(isLocked: Swift.Bool? = nil) {
+                self.isLocked = isLocked
+            }
+            public enum CodingKeys: String, CodingKey {
+                case isLocked
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.isLocked = try container.decodeIfPresent(
+                    Swift.Bool.self,
+                    forKey: .isLocked
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "isLocked"
+                ])
+            }
+        }
         /// A P-256 public key as a JSON Web Key, RFC 7517.
         ///
         /// - Remark: Generated from `#/components/schemas/PublicKey`.
@@ -6829,8 +6856,18 @@ extension Components {
             public var state: Components.Schemas.Authorization.StatePayload
             /// - Remark: Generated from `#/components/schemas/Authorization/clientName`.
             public var clientName: Swift.String?
+            /// Where the client gets its code.
+            ///
             /// - Remark: Generated from `#/components/schemas/Authorization/clientHost`.
             public var clientHost: Swift.String?
+            /// Who published the client's name, when a document on the internet did.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Authorization/documentHost`.
+            public var documentHost: Swift.String?
+            /// The client gets its code on the computer of this browser, where any program can say it is the client.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Authorization/isOnThisComputer`.
+            public var isOnThisComputer: Swift.Bool?
             /// What the client may be given.
             ///
             /// - Remark: Generated from `#/components/schemas/Authorization/profiles`.
@@ -6845,7 +6882,9 @@ extension Components {
             ///   - id:
             ///   - state:
             ///   - clientName:
-            ///   - clientHost:
+            ///   - clientHost: Where the client gets its code.
+            ///   - documentHost: Who published the client's name, when a document on the internet did.
+            ///   - isOnThisComputer: The client gets its code on the computer of this browser, where any program can say it is the client.
             ///   - profiles: What the client may be given.
             ///   - redirect: With `done`: where the browser goes, with the code or the refusal.
             public init(
@@ -6853,6 +6892,8 @@ extension Components {
                 state: Components.Schemas.Authorization.StatePayload,
                 clientName: Swift.String? = nil,
                 clientHost: Swift.String? = nil,
+                documentHost: Swift.String? = nil,
+                isOnThisComputer: Swift.Bool? = nil,
                 profiles: [Components.Schemas.Choice]? = nil,
                 redirect: Swift.String? = nil
             ) {
@@ -6860,6 +6901,8 @@ extension Components {
                 self.state = state
                 self.clientName = clientName
                 self.clientHost = clientHost
+                self.documentHost = documentHost
+                self.isOnThisComputer = isOnThisComputer
                 self.profiles = profiles
                 self.redirect = redirect
             }
@@ -6868,6 +6911,8 @@ extension Components {
                 case state
                 case clientName
                 case clientHost
+                case documentHost
+                case isOnThisComputer
                 case profiles
                 case redirect
             }

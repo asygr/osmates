@@ -35,8 +35,10 @@ public struct DeviceMachines: Sendable {
     }
 
     public func capabilities(for device: PairedDevice?) async -> [MacCapability] {
-        var capabilities: [MacCapability] = [.createMachines, .cloneMachines, .snapshots, .settings]
-        if await !targets().isEmpty { capabilities.append(.moves) }
+        var capabilities: [MacCapability] = [
+            .createMachines, .cloneMachines, .snapshots, .settings, .files, .terminal, .clipboard,
+        ]
+        if await canSend() { capabilities.append(.moves) }
         if roaming != nil, device?.sendsAs != nil { capabilities.append(.receiveMachines) }
         if recordings != nil { capabilities.append(.recordings) }
         return capabilities
@@ -51,7 +53,7 @@ public struct DeviceMachines: Sendable {
     private func answer(to read: MachineRead) async throws -> MachineAnswer {
         switch read {
         case .machines:
-            let (jobs, sends) = (await jobs.trackedJobs(), await !targets().isEmpty)
+            let (jobs, sends) = (await jobs.trackedJobs(), await canSend())
             let machines = try await service.library(includingSpace: false).machines
             return .machines(
                 machines.map { FoundMachine($0, jobs: jobs, canSend: sends).summary }.sorted {
@@ -96,6 +98,8 @@ public struct DeviceMachines: Sendable {
             let png = try await service.snapshotScreen(record.id.uuidString, of: machine.reference)
             return .picture(png.map { ServedPicture(png: $0, takenAt: record.createdAt) })
         case .settings(let id): return .settings(try await settings(of: try await find(id)))
+        case .files(let place, let limit, let cursor):
+            return try await files(place, limit: limit, cursor: cursor)
         case .moveTargets(let id):
             let machine = try await find(id)
             let why = machine.problem(of: .move)
@@ -130,8 +134,11 @@ public struct DeviceMachines: Sendable {
             let listed = try await service.library(includingSpace: false).machines.first(where: { $0.id == wanted })
         else { throw ServedProblem(.noSuchMachine, "This Mac has no such machine.") }
         let info = try? await service.info(of: id, includingSpace: false)
-        return FoundMachine(listed, info: info, jobs: await jobs.trackedJobs(), canSend: await !targets().isEmpty)
+        return FoundMachine(listed, info: info, jobs: await jobs.trackedJobs(), canSend: await canSend())
     }
+
+    // Asks no other Mac, unlike the list of them.
+    private func canSend() async -> Bool { await moves?.canSend() ?? false }
 
     private func targets() async -> [ServedMoveTarget] {
         (try? await moves?.targets()) ?? []
@@ -347,11 +354,11 @@ public struct DeviceMachines: Sendable {
 
     // MARK: - Orders
 
-    public func perform(_ order: MachineOrder, by device: PairedDevice) async throws -> MachineAnswer {
+    public func perform(_ order: MachineOrder, by device: PairedDevice?) async throws -> MachineAnswer {
         try await saying { try await carryOut(order, by: device) }
     }
 
-    private func carryOut(_ order: MachineOrder, by device: PairedDevice) async throws -> MachineAnswer {
+    private func carryOut(_ order: MachineOrder, by device: PairedDevice?) async throws -> MachineAnswer {
         switch order {
         case .start(let id):
             let machine = try await find(id, for: .start)
@@ -415,6 +422,12 @@ public struct DeviceMachines: Sendable {
             }
             try machine.check(.undoSession)
             return try await run(.undoSession(machine: machine.reference, snapshot: expected), on: machine)
+        case .signIn(let id, let locked):
+            let machine = try await find(id)
+            guard machine.condition.phase == .running else {
+                throw ServedProblem(.machineNotRunning, "“\(machine.name)” isn’t running.", machine: machine.id)
+            }
+            return try await run(.signIn(machine: machine.reference, locked: locked), on: machine)
         case .takeSnapshot(let id, let name, let memory, let acceptsStall):
             let machine = try await find(id, for: memory ? .takeSnapshot : .takeSnapshotWithoutMemory)
             return try await run(
@@ -485,6 +498,13 @@ public struct DeviceMachines: Sendable {
                 .roam(.moveHere(machine: machine.reference, name: nil, volume: nil, force: nil)), on: machine)
         case .receive(let machine, let store, let volume):
             return try await receive(MachineArrival(machine: machine, store: store, volume: volume), from: device)
+        case .acceptHostKeys(let id, let fingerprints):
+            try await acceptHostKeys(id, fingerprints)
+            return .done
+        case .readClipboard(let id): return .text(try await readClipboard(id))
+        case .writeClipboard(let id, let text):
+            try await writeClipboard(id, text: text)
+            return .done
         }
     }
 
@@ -602,7 +622,8 @@ public struct DeviceMachines: Sendable {
 
     // MARK: - Arrivals
 
-    private func receive(_ arrival: MachineArrival, from device: PairedDevice) async throws -> MachineAnswer {
+    private func receive(_ arrival: MachineArrival, from device: PairedDevice?) async throws -> MachineAnswer {
+        guard let device else { throw ServedProblem(.arrivalsOff, "This Mac takes no machines from a browser.") }
         guard let sender = device.sendsAs else {
             throw ServedProblem(.arrivalsOff, "This Mac takes no machines from “\(device.name)”.")
         }
@@ -632,7 +653,7 @@ public struct DeviceMachines: Sendable {
     // MARK: - Refusals
 
     // The errors of this Mac's use cases as the document's problems.
-    private func saying<Answer>(_ body: () async throws -> Answer) async throws -> Answer {
+    func saying<Answer>(_ body: () async throws -> Answer) async throws -> Answer {
         do {
             return try await body()
         } catch let problem as ServedProblem {

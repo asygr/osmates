@@ -203,7 +203,7 @@ final class DisplayStream {
                     try await capture(window: window, configuration: configuration, epoch: epoch)
                 } catch {
                     watch.failed(at: frames.now)
-                    throw ServiceError.displayNotDrawn(watch.reason(at: frames.now))
+                    throw ServiceError.displayNotDrawn(FailureReason(watch.reason(at: frames.now)))
                 }
             }
             if !frames.shown().isResizing, isDrawn(at: frames.now), let latest = frames.latest {
@@ -214,13 +214,12 @@ final class DisplayStream {
         }
         guard isDrawn(at: frames.now) else {
             watch.failed(at: frames.now)
-            throw ServiceError.displayNotDrawn(watch.reason(at: frames.now))
+            throw ServiceError.displayNotDrawn(FailureReason(watch.reason(at: frames.now)))
         }
         // Still between two sizes: the newest frame of the epoch it has not left yet.
         guard let latest = frames.latest else {
             throw ServiceError.displayNotDrawn(
-                "No frame of \(machine)'s display at its size came within "
-                    + "\(timing.screenshotWait.components.seconds) seconds.")
+                .machine(.noFrame(machine, timing.screenshotWait)))
         }
         return latest
     }
@@ -241,7 +240,7 @@ final class DisplayStream {
             return Screenshot(png: try DisplayCapture.png(image), width: image.width, height: image.height)
         }
         guard isDrawn(at: now) || watch.mayTry(at: now) else {
-            throw ServiceError.displayNotDrawn(watch.reason(at: now))
+            throw ServiceError.displayNotDrawn(FailureReason(watch.reason(at: now)))
         }
         let size = frames.shown()
         let fitted = MachineThumbnail.fitted(width: size.width, height: size.height, maxPixelSize: maxPixelSize)
@@ -257,7 +256,7 @@ final class DisplayStream {
             // A caller that left says nothing of whether macOS draws the window.
             if Task.isCancelled { throw CancellationError() }
             watch.failed(at: frames.now)
-            throw ServiceError.displayNotDrawn(watch.reason(at: frames.now))
+            throw ServiceError.displayNotDrawn(FailureReason(watch.reason(at: frames.now)))
         }
     }
 

@@ -17,14 +17,15 @@ import Testing
         AppModel(
             desk: QuestionDesk(
                 MacLibrary(store: store, connector: connector, paths: FakePaths(), clock: ManualClock())),
-            service: service, device: DeviceDescription(name: "iPhone", kind: .iPhone, model: ""),
+            shells: FakeShells(), service: service,
+            device: DeviceDescription(name: "iPhone", kind: .iPhone, model: ""),
             hasPasscode: { true },
             makeDemo: {
                 let demo = try DemoMac(
                     name: "Demo Mac", agent: UserAgent(appVersion: "1", model: "iPhone18,1", system: "iOS 27.1"),
                     confirm: { _ in })
-                return QuestionDesk(
-                    MacLibrary(store: DemoStore([demo.paired]), connector: demo, paths: NoPaths()))
+                let library = MacLibrary(store: DemoStore([demo.paired]), connector: demo, paths: NoPaths())
+                return (QuestionDesk(library), demo.shells)
             })
     }
 
@@ -213,7 +214,8 @@ import Testing
         let library = LibraryModel(
             desk: QuestionDesk(
                 MacLibrary(
-                    store: MemoryStore([.sample()]), connector: connector, paths: FakePaths(), clock: ManualClock())))
+                    store: MemoryStore([.sample()]), connector: connector, paths: FakePaths(), clock: ManualClock())),
+            shells: FakeShells())
         library.start()
         return library
     }

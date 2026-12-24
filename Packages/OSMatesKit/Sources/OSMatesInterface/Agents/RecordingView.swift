@@ -34,7 +34,7 @@ public struct RecordingView: View {
                     MessagePage(
                         symbol: "exclamationmark.triangle",
                         title: String(localized: "The Recording Can’t Be Read", bundle: .module),
-                        text: Explanation(problem).description
+                        text: Explanation(problem).shown.description
                     ) {
                         Button(String(localized: "Try Again", bundle: .module)) { Task { await model.load() } }
                             .buttonStyle(.glassProminent)

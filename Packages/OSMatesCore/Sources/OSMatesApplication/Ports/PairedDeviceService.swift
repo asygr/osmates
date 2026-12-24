@@ -12,6 +12,8 @@ public protocol PairedDeviceService: Sendable {
     func answerDevicePairing(_ id: UUID, allow: Bool) async throws -> DevicePairingAnswer
     // With its Watches. It is told at its next request.
     func removePairedDevice(_ id: RemoteDeviceID) async throws -> DeviceReference
+    // `mac` is the one of a store both Macs use, by its device ID there; nil lets it send nothing again.
+    func allowArrivals(from device: RemoteDeviceID, as mac: String?) async throws
 }
 
 // What osmates-remoted asks for the remote API's requests.
@@ -22,6 +24,12 @@ public protocol DeviceCallService: Sendable {
 // The worker's socket of a machine's screen, for the request osmatesd admitted as `run` (ADR-0267).
 public protocol DeviceScreenOpener: Sendable {
     func openScreen(of machine: String, run: UUID) async throws -> FileHandle
+}
+
+// A machine's SSH port for the request osmatesd admitted as `run`, with the device's key in the machine's account. The
+// stream is nil unless the reply is `terminal` (ADR-0276).
+public protocol DeviceTerminalOpener: Sendable {
+    func openTerminal(in machine: String, key: String, run: UUID) async throws -> (DeviceReply, FileHandle?)
 }
 
 // What osmatesd keeps of the devices: who they are, and what their Idempotency-Keys stood for.

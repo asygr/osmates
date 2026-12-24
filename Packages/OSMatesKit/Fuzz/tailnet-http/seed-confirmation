@@ -1,0 +1,6 @@
+POST /v1/confirmations
+Host: studio.tail1234.ts.net:7332
+Origin: https://studio.tail1234.ts.net:7332
+Content-Type: application/json
+
+{"ticket":"AAECAwQFBgcICQoLDA0ODw","credential":{"id":"BwcHBwcHBwcHBwcHBwcHBw","rawId":"BwcHBwcHBwcHBwcHBwcHBw","type":"public-key","clientExtensionResults":{},"response":{"clientDataJSON":"AAECAwQFBgcICQoLDA0ODw","authenticatorData":"AAECAwQFBgcICQoLDA0ODw","signature":"AAECAwQFBgcICQoLDA0ODw"}}}

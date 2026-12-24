@@ -256,10 +256,11 @@ import Testing
         pin.location.hasSuffix(".git") ? pin.location.dropLast(4) : pin.location[...]
     }
 
-    // The iPhone and iPad app is made of that package alone, so its Licenses page has the notices of each pin, and of
-    // what a pin brings inside, as Swift Crypto does BoringSSL.
+    // The iPhone and iPad app is made of that package and SwiftTerm, so its Licenses page has the notices of each pin,
+    // and of what a pin brings inside, as Swift Crypto does BoringSSL.
     @Test func theMobileAppNamesEveryPackageItLinks() throws {
         let pinned = try Set(Self.resolved("Packages/OSMatesMobile/Package.resolved").pins.map(\.identity))
+            .union(["swiftterm"])
         let manifests = try Self.manifests()
         let linked = manifests.filter { $0.usage.contains(.linkedIntoMobileApp) }
         let brought = manifests.filter { Self.pinIdentity($0).map(pinned.contains) == true }

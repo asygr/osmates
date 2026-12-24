@@ -8,6 +8,8 @@ import Testing
     let spec = MachineFacts(id: VirtualMachineID(), name: "lab")
     let diffs = "/Users/me/Library/Application Support/OSMates/Workspaces"
 
+    let home = HomePlace(user: "ana", folder: .downloads)
+
     func process(_ user: String? = nil, desktop: Bool = false) -> GuestProcessRequest {
         GuestProcessRequest(["whoami"], user: user, runsOnDesktop: desktop)
     }
@@ -32,6 +34,8 @@ import Testing
             (.signalProcess(process: "ab", signal: .terminate), .execute, [], false),
             (.releaseProcess(process: "ab"), .execute, [], false),
             (.fileDigest(path: "/etc/hosts"), .readFiles, [.guestFiles], false),
+            (.homeFiles(.list(home, limit: 1, after: nil)), .readFiles, [.guestFiles], false),
+            (.homeFiles(.discard(home, upload: "0a")), .writeFiles, [.guestFiles], true),
             (.info, .observe, [.observe], false),
             (.sessionState, .observe, [.observe], false),
             (.loginFocus(wait: .seconds(3)), .observe, [.observe], false),

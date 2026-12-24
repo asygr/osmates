@@ -27,11 +27,11 @@ extension MachineImages: OrganizationImageService {
             case .success:
                 throw ServiceError.invalidInput("\(repository) is not a repository's name.")
             case .failure(let error):
-                throw ServiceError.invalidInput(error.description)
+                throw ServiceError.invalidInput(FailureReason(error))
             }
         }
         guard checked.count <= ImageRepository.most else {
-            throw ServiceError.invalidInput(ImageRepositoryError.tooMany.description)
+            throw ServiceError.invalidInput(FailureReason(ImageRepositoryError.tooMany))
         }
         try await supervisor.editions.require(.sharedImages, checked.isEmpty ? .remove : .add)
         try await repositories.setRepositories(checked)
@@ -88,8 +88,7 @@ extension MachineImages: OrganizationImageService {
     }
 
     private static func problem(_ error: any Error, of repository: RegistryReference) -> ImageRepositoryProblem {
-        let words = (error as? ServiceError)?.explanation.problem.description ?? String(describing: error)
-        return ImageRepositoryProblem(repository: repository.description, problem: words)
+        ImageRepositoryProblem(repository: repository.description, problem: FailureReason(error))
     }
 
     // The newest tags that are machine images, newest first; a signature's tag and another artifact are left out.

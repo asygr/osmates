@@ -174,7 +174,8 @@ import Testing
         launcher.exit(4242)
         let status = try #require(try await supervisor.virtualMachines().first { $0.id == spec.id })
         #expect(status.state == .failed)
-        #expect(status.detail == String(describing: ServiceError.invalidSpecification("simulated failure")))
+        #expect(
+            status.detail?.description == String(describing: ServiceError.invalidSpecification("simulated failure")))
     }
 
     @Test func rejectsCheckInForAnUnknownMachine() async {
@@ -428,7 +429,7 @@ import Testing
 
         try await supervisor.showWindow(of: spec.id)
         #expect(control.windowShows == 1)
-        try await supervisor.report(.paused, detail: PauseReason.person.description, for: spec.id)
+        try await supervisor.report(.paused, detail: .hold(.person), for: spec.id)
         try await supervisor.showWindow(of: spec.id)
 
         #expect(control.windowShows == 2)
@@ -456,7 +457,7 @@ import Testing
         let spec = try await runningMachineWithDisplay(supervisor)
         let half = String(repeating: "Aa", count: 300)
 
-        await #expect(throws: ServiceError.invalidInput(InputError.typingTooLong(.seconds(36)).description)) {
+        await #expect(throws: ServiceError.invalidInput(FailureReason(InputError.typingTooLong(.seconds(36))))) {
             try await supervisor.perform([.type(half), .type(half)], on: spec.id)
         }
 
@@ -932,7 +933,7 @@ extension VirtualMachineSupervisorTests {
         _ = try await supervisor.checkIn(id, worker: 9, control: control)
         try await supervisor.report(.running, detail: nil, for: id)
 
-        await #expect(throws: ServiceError.installationFailed("The firmware did not start Windows Setup.")) {
+        await #expect(throws: ServiceError.installationFailed(.creation(.firmwareDidNotStartSetup))) {
             try await creation.value
         }
         #expect(control.powerOffCount == 1 && control.stopCount == 0 && launcher.forceTerminated.isEmpty)
@@ -941,7 +942,7 @@ extension VirtualMachineSupervisorTests {
         #expect(
             try await supervisor.creations().map(\.state) == [
                 .interrupted(
-                    .failed(ServiceError.installationFailed("The firmware did not start Windows Setup.").explanation))
+                    .failed(ServiceError.installationFailed(.creation(.firmwareDidNotStartSetup)).explanation))
             ])
         #expect(await store.discardedInstallationFiles.isEmpty, "a firmware that said nothing keeps the copy")
     }
@@ -1690,7 +1691,7 @@ extension VirtualMachineSupervisorTests {
                 _ = try await supervisor.resizeDisplay(of: "win", display: 1, width: 2560, height: 1600, scale: nil)
                 Issue.record("display 1 was not refused")
             } catch ServiceError.invalidInput(let reason) {
-                #expect(reason == "The machine has one display, display 0; there is no display 1.")
+                #expect(reason.description == "The machine has one display, display 0; there is no display 1.")
             }
         }
         #expect(control.displayResizes.isEmpty)
@@ -1911,7 +1912,7 @@ extension VirtualMachineSupervisorTests {
 
     // MARK: - Paused for disk space (ADR-0046)
 
-    static let fullVolume =
+    static let fullVolume: FailureReason =
         "the volume holding /Volumes/Full/disk.img is full; the machine continues once there is room"
 
     @Test func stopsAPausedMachine() async throws {
@@ -1974,7 +1975,7 @@ extension VirtualMachineSupervisorTests {
         #expect(control.guest.commands.isEmpty && control.snapshots.isEmpty)
         #expect(try await supervisor.snapshots(of: "dev", includingReclaimableBytes: false).isEmpty)
         #expect(await store.clones.isEmpty)
-        #expect(paused.description.contains(Self.fullVolume))
+        #expect(paused.description.contains(Self.fullVolume.description))
     }
 
     // MARK: - The person's pause (ADR-0048)
@@ -1984,7 +1985,7 @@ extension VirtualMachineSupervisorTests {
         let spec = try await runningMachine(supervisor)
 
         try await supervisor.pause(spec.id)
-        try await supervisor.report(.paused, detail: PauseReason.person.description, for: spec.id)
+        try await supervisor.report(.paused, detail: .hold(.person), for: spec.id)
         try await supervisor.resume(spec.id)
 
         #expect(control.pauseCalls == ["pause", "resume"])
@@ -2011,9 +2012,9 @@ extension VirtualMachineSupervisorTests {
         let supervisor = makeSupervisor()
         let spec = try await runningMachine(supervisor)
         try await supervisor.report(.paused, detail: Self.fullVolume, for: spec.id)
-        control.pauseRefusal = ServiceError.notPausedByPerson(spec.name, Self.fullVolume)
+        control.pauseRefusal = ServiceError.notPausedByPerson(spec.name, .volumeFull(path: "/m/disk.img"))
 
-        await #expect(throws: ServiceError.notPausedByPerson(spec.name, Self.fullVolume)) {
+        await #expect(throws: ServiceError.notPausedByPerson(spec.name, .volumeFull(path: "/m/disk.img"))) {
             try await supervisor.resume(spec.id)
         }
         #expect(control.pauseCalls == ["resume"])
@@ -2024,7 +2025,7 @@ extension VirtualMachineSupervisorTests {
         let supervisor = makeSupervisor()
         let machine = try await libraryMachine(supervisor)
         try await run(machine, in: supervisor)
-        try await supervisor.report(.paused, detail: PauseReason.person.description, for: machine.id)
+        try await supervisor.report(.paused, detail: .hold(.person), for: machine.id)
 
         let snapshot = try await supervisor.createSnapshot(of: "dev", named: "paused", includingMemory: false)
 

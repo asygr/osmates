@@ -2,10 +2,12 @@ import CryptoKit
 import Foundation
 import OSMatesDomain
 import OSMatesExpectations
+import OSMatesMCP
 import OSMatesMobileApplication
 import OSMatesMobileClient
 import OSMatesMobileDevice
 import OSMatesMobileDomain
+import OSMatesMobileKeys
 import OSMatesRemoteAPI
 import OSMatesRemoteProtocol
 import OSMatesTesting
@@ -27,8 +29,10 @@ import Testing
         let listener: RemoteAPIListener
         private let following: Task<Void, Never>
 
-        init(rules: [String: OperationRule] = OperationRule.all) async throws {
-            let world = DeviceWorld()
+        init(
+            rules: [String: OperationRule] = OperationRule.all, world: DeviceWorld = DeviceWorld(),
+            calls given: DeviceCalls? = nil, agents: MCPEndpoint? = nil
+        ) async throws {
             let library = MachineLibrary.fake()
             let remote = RemoteSessions(
                 store: FakeRemoteStore(settings: RemoteSettings(network: true)),
@@ -42,11 +46,14 @@ import Testing
                 api: world.access)
             await remote.helperConnected()
             let first = try await remote.helperHello(RemoteHelperHello(fingerprint: nil))
-            let calls = world.calls
+            let calls = given ?? world.calls
+            let events = RemoteEvents(service: calls)
             let listener = try await RemoteAPIListener(
                 port: 0, identity: try DeviceTLSTests.identity(), state: first,
                 service: calls,
-                api: RemoteAPI(service: calls, operations: RemoteOperations(service: calls), rules: rules))
+                api: RemoteAPI(
+                    service: calls, operations: RemoteOperations(service: calls, events: events), rules: rules,
+                    agents: agents), events: events)
             try await remote.reportNetwork(.listening)
             self.world = world
             self.remote = remote

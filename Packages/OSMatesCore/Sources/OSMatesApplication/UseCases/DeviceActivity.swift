@@ -109,6 +109,7 @@ extension ServedStep {
         case .revert: (.revert, "Reverted to a snapshot")
         case .deleteSnapshot: (.changeSettings, "Deleted a snapshot")
         case .undoSession: (.revert, "Undid the agent’s session")
+        case .signIn: (.signIn, "Signed in")
         case .execute: (.run, "Ran a program")
         case .run: (.run, "Ran a program in a copy")
         case .transfer: (.copyFile, "Copied files")
@@ -198,6 +199,11 @@ extension ServedStep {
         "attachUSB": (.changeSettings, "Attached a USB device"),
         "detachUSB": (.changeSettings, "Detached a USB device"),
         "signIn": (.signIn, "Signed in"),
+        "openTerminal": (.run, "Opened a terminal"),
+        "acceptHostKeys": (.changeSettings, "Accepted its new SSH keys"),
+        "uploadFile": (.writeFile, "Sent it a file"), "downloadFile": (.readFile, "Got a file from it"),
+        "getClipboard": (.useClipboard, "Read the clipboard"),
+        "setClipboard": (.useClipboard, "Wrote the clipboard"),
     ]
 }
 

@@ -215,7 +215,7 @@ import Testing
         let snapshot = try await supervisor.createSnapshot(of: "dev", named: "clean", includingMemory: false)
         try await run(machine)
         let full = PauseReason.volumeFull(path: "/Volumes/Data/disk.img")
-        try await supervisor.report(.paused, detail: full.description, pauseReason: full, for: machine.id)
+        try await supervisor.report(.paused, detail: .hold(full), pauseReason: full, for: machine.id)
         let model = try await model(machine)
 
         let plan = try #require(model.revertPlan(for: snapshot))
@@ -296,7 +296,7 @@ import Testing
 
         try await run(machine)
         let full = PauseReason.volumeFull(path: "/Volumes/Data/disk.img")
-        try await supervisor.report(.paused, detail: full.description, pauseReason: full, for: machine.id)
+        try await supervisor.report(.paused, detail: .hold(full), pauseReason: full, for: machine.id)
         let held = try await model(machine)
         #expect(!held.canTakeSnapshot)
         #expect(MachineActions(held.condition).item(.takeSnapshot).refusal == .heldByHost(full))

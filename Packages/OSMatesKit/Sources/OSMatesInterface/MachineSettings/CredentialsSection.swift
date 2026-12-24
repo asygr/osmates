@@ -111,7 +111,7 @@ struct CredentialsSection: View {
                 Button(action.title()) { perform(action) }
             }
         } message: { failure in
-            Text(verbatim: failure.recoverySuggestion ?? "")
+            Text(verbatim: failure.shownSuggestion)
         }
     }
 

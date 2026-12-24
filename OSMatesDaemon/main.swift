@@ -421,10 +421,14 @@ if installed.own != .replaced, let cloud = CloudKitQuestions.entitled() {
 }
 // Remote: settings, tokens and the agent sessions osmates-remoted opens with them (ADR-0150).
 // A cloud client's approval opens the app, as an agent's question does (ADR-0194).
+let knownMacs = KnownMacs(
+    store: FileKnownMacStore(), maker: EnclaveMacDeviceKeys(), model: SystemHostFacts().facts().model)
 let remote = RemoteSessions(
     store: FileRemoteStore(), access: access, launcher: XPCRemoteHelperLauncher(),
     machineNetworks: { networks.ranges() }, sessionEnded: { await supervisor.agentSessionEnded($0) },
-    presentConsent: { await presenter.openApp() }, managed: firstPolicy, api: deviceAccess)
+    presentConsent: { await presenter.openApp() }, managed: firstPolicy, api: deviceAccess,
+    knownMacs: knownMacs)
+knownMacs.dial { dial, limit in await remote.dial(dial, within: limit) }
 // A profile installed or removed later reaches Remote and the running machines at once (ADR-0195).
 let policyLogger = Logger(subsystem: "com.osmates.OSMates", category: "policy")
 Task {
@@ -511,7 +515,7 @@ let roaming = Roaming(
     log: { roamingLogger.notice("\($0, privacy: .public)") })
 // Moves to other Macs, which go on after a restart (ADR-0272).
 let moves = MachineMoves(
-    store: FileMachineMoveStore(), macs: NoOtherMacs(), place: { await roaming.lastKnown($0) },
+    store: FileMachineMoveStore(), macs: knownMacs, place: { await roaming.lastKnown($0) },
     storeID: { try await roaming.storeID(named: $0) })
 let jobs = JobQueue(
     service: supervisor, output: FileJobOutputStore(), host: hostFiles, gate: gate, audit: trail, recording: recorder,
@@ -562,6 +566,11 @@ if installed.own != .replaced {
     Task {
         await supervisor.notify(with: deviceEvents)
         await jobs.follow { deviceEvents.note($0) }
+    }
+    // The SSH keys of removed devices, in the machines that run and in each that runs again.
+    Task {
+        await supervisor.notify(with: deviceCalls.terminals)
+        await deviceCalls.terminals.removeLeftovers()
     }
     Task {
         await supervisor.notify(with: notices)
@@ -744,7 +753,7 @@ do {
             helperConnected: { await remote.helperConnected() },
             helperEnded: { await remote.helperEnded() }, passkeys: remote, passkeyHelper: remote,
             views: supervisor, cloud: remote, cloudHelper: remote, pairedDevices: deviceAccess,
-            deviceCalls: deviceCalls),
+            deviceCalls: deviceCalls, deviceTerminals: deviceCalls, knownMacs: knownMacs),
         credentials: supervisor,
         tpmKeys: supervisor,
         roaming: roaming,

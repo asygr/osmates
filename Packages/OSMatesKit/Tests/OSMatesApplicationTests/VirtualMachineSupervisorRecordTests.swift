@@ -76,7 +76,7 @@ extension VirtualMachineSupervisorTests {
         try await supervisor.report(.failed, detail: "The guest crashed.", for: machine.id)
 
         let status = try #require(try await supervisor.virtualMachines().first)
-        #expect(status.state == .failed && status.detail == "The guest crashed.")
+        #expect(status.state == .failed && status.detail?.description == "The guest crashed.")
     }
 
     @Test func neverForgetsAMachineThatRuns() async throws {

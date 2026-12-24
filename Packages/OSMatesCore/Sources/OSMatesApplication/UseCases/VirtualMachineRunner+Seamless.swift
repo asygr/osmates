@@ -20,7 +20,7 @@ public struct SeamlessWindows: Sendable {
 }
 
 extension VirtualMachineRunner {
-    static let noSeamlessWindows = "This worker shows no app windows of its own."
+    static let noSeamlessWindows: FailureReason = "This worker shows no app windows of its own."
 
     public func setSeamless(_ on: Bool, opening: String?) async throws -> SeamlessState {
         guard let seamless else { throw ServiceError.guestFeatureUnavailable(Self.noSeamlessWindows) }

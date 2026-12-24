@@ -110,7 +110,7 @@ public struct SnapshotsView: View {
                 Button(action.title()) { Task { await model.perform(action) } }
             }
         } message: { failure in
-            Text(verbatim: Explanation(failure.error).description)
+            Text(verbatim: Explanation(failure.error).shown.description)
         }
         .quickLookPreview($previewURL)
         // Quick Look closed its panel: its copy goes.

@@ -52,6 +52,9 @@ public enum JobRequest: Codable, Hashable, Sendable {
     case deleteSnapshot(machine: String, snapshot: String, force: Bool = false)
     // Back to the snapshot from before an agent's session, while it is still the one the person saw.
     case undoSession(machine: String, snapshot: UUID)
+    // Types the password this Mac keeps. A guest that can't tell whether its screen is locked is `locked` when the
+    // person sees that.
+    case signIn(machine: String, locked: Bool)
     // The whole output stays readable while the job is kept.
     case execute(machine: String, process: GuestProcessRequest, input: Data?)
     case run(RunRequest)
@@ -101,6 +104,7 @@ public enum JobRequest: Codable, Hashable, Sendable {
         case .revert: .revert
         case .deleteSnapshot: .deleteSnapshot
         case .undoSession: .undoSession
+        case .signIn: .signIn
         case .execute: .execute
         case .run: .run
         case .transfer: .transfer
@@ -144,6 +148,7 @@ public enum JobRequest: Codable, Hashable, Sendable {
         case .revert(let machine, let snapshot): "Revert \(machine) to \(snapshot)"
         case .deleteSnapshot(let machine, let snapshot, _): "Delete snapshot \(snapshot) of \(machine)"
         case .undoSession(let machine, _): "Undo the agent's session on \(machine)"
+        case .signIn(let machine, _): "Sign in to \(machine)"
         case .execute(let machine, let process, _):
             "Run \(process.arguments.joined(separator: " ")) in \(machine)\(process.placement)"
         case .run(let request):
@@ -198,7 +203,7 @@ public enum JobRequest: Codable, Hashable, Sendable {
         case .cloneMachine(let request): request.name
         case .startMachine(let name, _, _), .suspend(let name), .snapshot(let name, _, _, _), .revert(let name, _),
             .execute(let name, _, _), .startFromDisk(let name), .shutDown(let name), .restart(let name),
-            .forceStop(let name), .deleteSnapshot(let name, _, _), .undoSession(let name, _):
+            .forceStop(let name), .deleteSnapshot(let name, _, _), .undoSession(let name, _), .signIn(let name, _):
             name
         case .run(let request): request.source ?? AgentTemplate.image
         case .transfer(let transfer): transfer.machine
@@ -248,6 +253,7 @@ public enum JobKind: String, Codable, Hashable, Sendable, CaseIterable {
     case revert
     case deleteSnapshot = "delete-snapshot"
     case undoSession = "undo-session"
+    case signIn = "sign-in"
     case execute = "exec"
     case run
     case transfer
@@ -280,25 +286,57 @@ public enum JobState: String, Codable, Hashable, Sendable, CaseIterable {
     public var isFinal: Bool { self != .running }
 }
 
-public struct JobProgress: Codable, Hashable, Sendable {
+public struct JobProgress: Hashable, Sendable {
     // From 0 to 1, when the job knows how far it is.
     public var fraction: Double?
-    // The guest's words in it stay pieces apart, as a silent agent's last error (ADR-0102).
-    public var message: HostText
+    public var activity: JobActivity
     // A creation's step, for clients that show it their own way (ADR-0047).
     public var step: CreationStep?
 
     public init(fraction: Double? = nil, message: HostText, step: CreationStep? = nil) {
+        self.init(fraction: fraction, .text(message), step: step)
+    }
+
+    public init(fraction: Double? = nil, _ activity: JobActivity, step: CreationStep? = nil) {
         self.fraction = fraction
-        self.message = message
+        self.activity = activity
         self.step = step
     }
 
+    // In English. The guest's words in it stay pieces apart, as a silent agent's last error (ADR-0102).
+    public var message: HostText { activity.text(in: .english) }
+
     // With why the creation's machine is paused, while it waits for room on the host's volume (ADR-0046).
-    public init(_ step: CreationStep, pauseReason: String? = nil) {
+    public init(_ step: CreationStep, pauseReason: FailureReason? = nil) {
+        self.init(fraction: step.fraction, .creation(step, paused: pauseReason), step: step)
+    }
+}
+
+// The API's JSON has the English message (ADR-0275).
+extension JobProgress: Codable {
+    private enum CodingKeys: String, CodingKey {
+        case fraction, message, activity, step
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
-            fraction: step.fraction,
-            message: HostText(host: step.description + (pauseReason.map { ", paused: \($0)" } ?? "")), step: step)
+            fraction: try container.decodeIfPresent(Double.self, forKey: .fraction),
+            PublishedJSON.reads(decoder)
+                ? .text(try container.decode(HostText.self, forKey: .message))
+                : try container.decode(JobActivity.self, forKey: .activity),
+            step: try container.decodeIfPresent(CreationStep.self, forKey: .step))
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(fraction, forKey: .fraction)
+        if PublishedJSON.writes(encoder) {
+            try container.encode(message, forKey: .message)
+        } else {
+            try container.encode(activity, forKey: .activity)
+        }
+        try container.encodeIfPresent(step, forKey: .step)
     }
 }
 
@@ -324,6 +362,7 @@ public indirect enum JobResult: Codable, Hashable, Sendable {
     case workspaceDiff(WorkspaceDiffResult)
     case exported(DiskExportResult)
     case moved(MachineMoveResult)
+    case signedIn(Verification)
     case macOSUpdate(MacOSUpdateResult)
     case firmwareUpdate(FirmwareUpdateResult)
     case imageCacheMoved(ImageCacheMoveResult)
@@ -341,6 +380,7 @@ public indirect enum JobResult: Codable, Hashable, Sendable {
     enum StoppedCodingKeys: String, CodingKey { case _0 = "status" }
     enum SnapshotCodingKeys: String, CodingKey { case _0 = "record" }
     enum SnapshotDeletedCodingKeys: String, CodingKey { case _0 = "record" }
+    enum SignedInCodingKeys: String, CodingKey { case _0 = "verification" }
     enum RevertedCodingKeys: String, CodingKey { case _0 = "result" }
     enum ProcessCodingKeys: String, CodingKey { case _0 = "state" }
     enum RunCodingKeys: String, CodingKey { case _0 = "result" }
@@ -713,7 +753,7 @@ extension JobResult: EncodedCases {
     public enum EncodedCase: String, CaseIterable, Hashable, Sendable {
         case machine, deleted, started, suspended, snapshot, reverted, process, run, transfer, clipboard, compaction
         case diskGrowth, workspace, workspaceDiff, exported, moved, macOSUpdate, firmwareUpdate, imageCacheMoved
-        case pushed, pulled, roamed, stopped, snapshotDeleted
+        case pushed, pulled, roamed, stopped, snapshotDeleted, signedIn
     }
 
     public var encodedCase: EncodedCase {
@@ -742,6 +782,7 @@ extension JobResult: EncodedCases {
         case .roamed: .roamed
         case .stopped: .stopped
         case .snapshotDeleted: .snapshotDeleted
+        case .signedIn: .signedIn
         }
     }
 }

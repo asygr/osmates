@@ -24,6 +24,8 @@ public final class FakeOtherMacs: OtherMacs {
         state.withLock(body)
     }
 
+    public func isAny() -> Bool { state.withLock { !$0.targets.isEmpty } }
+
     public func targets() -> [ServedMoveTarget] { state.withLock { $0.targets } }
 
     public func ask(_ mac: String, toTake arrival: MachineArrival, key: UUID) throws -> String {

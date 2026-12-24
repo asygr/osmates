@@ -12,7 +12,7 @@ extension RemoteSessions: RemoteDeviceService, RemoteDeviceHelperService {
     struct PendingDial {
         let dial: RemoteDial
         let mac: RemoteMac?
-        let reply: CheckedContinuation<(RemoteDialOutcome, FileHandle?), Never>
+        let reply: CheckedContinuation<(outcome: RemoteDialOutcome, socket: FileHandle?), Never>
         let timeout: Task<Void, Never>
     }
 
@@ -23,7 +23,7 @@ extension RemoteSessions: RemoteDeviceService, RemoteDeviceHelperService {
             devices = loaded
             return loaded
         } catch {
-            throw ServiceError.storageFailed("Remote's paired Macs cannot be read: \(error)")
+            throw ServiceError.storageFailed(.storage(.notRead(.pairedMacs, FailureReason(error))))
         }
     }
 
@@ -33,9 +33,10 @@ extension RemoteSessions: RemoteDeviceService, RemoteDeviceHelperService {
         do {
             try store.saveDevices(changed)
         } catch {
-            throw ServiceError.storageFailed("Remote's paired Macs cannot be saved: \(error)")
+            throw ServiceError.storageFailed(.storage(.notSaved(.pairedMacs, FailureReason(error))))
         }
         devices = changed
+        passkeysChanged()
     }
 
     // MARK: - The person's
@@ -50,7 +51,7 @@ extension RemoteSessions: RemoteDeviceService, RemoteDeviceHelperService {
         do {
             match = try book.find(name)
         } catch {
-            throw ServiceError.invalidInput(error.description)
+            throw ServiceError.invalidInput(FailureReason(error))
         }
         switch match {
         case .paired(let mac):
@@ -71,7 +72,7 @@ extension RemoteSessions: RemoteDeviceService, RemoteDeviceHelperService {
 
     public func openPairingWindow() async throws -> PairingStatus {
         guard try currentSettings().network else {
-            throw ServiceError.remoteUnavailable("This Network is off: turn it on before you pair a Mac")
+            throw ServiceError.remoteUnavailable(.remote(.networkOffForPairing))
         }
         if pairing?.isOpen(at: now()) != true {
             pairing = PairingWindow(opened: now())
@@ -195,9 +196,9 @@ extension RemoteSessions: RemoteDeviceService, RemoteDeviceHelperService {
             return DeviceKeyRenewal(status: try await remoteStatus(), dropped: done.dropped)
         case let done?:
             let problem = if case .refused(let problem) = done.outcome { problem.reason } else { "" }
-            throw ServiceError.remoteUnavailable("the login keychain didn't take a new device key: \(problem)")
+            throw ServiceError.remoteUnavailable(.remote(.keyRefused(problem)))
         case nil:
-            throw ServiceError.remoteUnavailable("osmates-remoted didn't make a new device key in time")
+            throw ServiceError.remoteUnavailable(.remote(.keyTooLate))
         }
     }
 
@@ -245,8 +246,10 @@ extension RemoteSessions: RemoteDeviceService, RemoteDeviceHelperService {
                 dropped =
                     book.paired.map(\.reference)
                     + book.reached.map { DeviceReference(id: $0.id, name: $0.name, fingerprint: $0.fingerprint) }
-                try changeDevices { $0 = RemoteDeviceBook(thisMac: fingerprint) }
+                // A browser's passkey belongs to the page's name, whatever this Mac's key is.
+                try changeDevices { $0 = RemoteDeviceBook(thisMac: fingerprint, passkeys: $0.passkeys) }
                 dropped += try await api?.removeAll() ?? []
+                dropped += try await knownMacs?.removeAll() ?? []
                 for mac in book.paired {
                     await endSessions(of: mac.id)
                 }
@@ -400,12 +403,30 @@ extension RemoteSessions: RemoteDeviceService, RemoteDeviceHelperService {
                     route: .view(machine: machine))
             }
         } catch let error as RemoteDeviceProblem {
-            throw ServiceError.invalidInput(error.description)
+            throw ServiceError.invalidInput(FailureReason(error))
         }
+        let (outcome, socket) = await self.dial(dial, to: mac, within: timing.dial)
+        switch outcome {
+        case .connected(let session):
+            guard let socket else { throw ServiceError.remoteUnavailable("osmates-remoted handed over no socket") }
+            return (RemoteMacConnection(mac: mac, session: session), socket)
+        case .answered:
+            throw ServiceError.remoteUnavailable("osmates-remoted handed over no socket")
+        case .failed(let refusal):
+            throw ServiceError(refusal)
+        case .keyRefused(let problem):
+            throw ServiceError.remoteUnavailable(.remote(.deviceKey(problem)))
+        }
+    }
+
+    // What osmates-remoted made of the dial, which wakes it when it doesn't run.
+    public func dial(
+        _ dial: RemoteDial, to mac: RemoteMac? = nil, within limit: Duration
+    ) async -> (outcome: RemoteDialOutcome, socket: FileHandle?) {
         let id = dial.id
         let wakes = !helperRunning
-        let (outcome, socket) = await withCheckedContinuation { continuation in
-            let timeout = Task { [weak self, limit = timing.dial] in
+        return await withCheckedContinuation { continuation in
+            let timeout = Task { [weak self] in
                 try? await Task.sleep(for: limit)
                 guard !Task.isCancelled else { return }
                 await self?.dialTimedOut(id)
@@ -416,20 +437,11 @@ extension RemoteSessions: RemoteDeviceService, RemoteDeviceHelperService {
                 Task { await launcher.wake() }
             }
         }
-        switch outcome {
-        case .connected(let session):
-            guard let socket else { throw ServiceError.remoteUnavailable("osmates-remoted handed over no socket") }
-            return (RemoteMacConnection(mac: mac, session: session), socket)
-        case .failed(let refusal):
-            throw ServiceError(refusal)
-        case .keyRefused(let problem):
-            throw ServiceError.remoteUnavailable("\(problem.reason): see Settings > Remote")
-        }
     }
 
     public func dialed(_ dial: RemoteDialID, _ outcome: RemoteDialOutcome, socket: FileHandle?) async throws {
         switch outcome {
-        case .connected: outgoingKey = nil
+        case .connected, .answered: outgoingKey = nil
         case .keyRefused(let problem): outgoingKey = problem
         case .failed: break
         }

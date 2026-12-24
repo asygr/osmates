@@ -48,8 +48,8 @@ final class NoticeNotifications {
 
     static func content(of notice: Notice) -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()
-        content.title = notice.title
-        content.body = notice.body
+        content.title = notice.title(in: .app)
+        content.body = notice.body(in: .app)
         content.threadIdentifier = notice.thread
         content.interruptionLevel = .active
         content.categoryIdentifier = notice.category

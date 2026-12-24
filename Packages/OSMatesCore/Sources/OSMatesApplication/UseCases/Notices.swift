@@ -284,6 +284,12 @@ public actor Notices: MachineEventSink, NoticeService {
 
     // A quicker failure happens with whoever started it in front. The update's stop is none: the next osmatesd goes on
     // with it (ADR-0093 point 7).
+    private static func stopped(by interruption: CreationInterruption, _ action: RecoveryAction) -> Explanation {
+        var explanation = Explanation(.creationInterrupted(interruption))
+        explanation.actions = [action]
+        return explanation
+    }
+
     private func interrupted(_ event: VirtualMachineEvent, _ interruption: CreationInterruption) {
         guard let creation = creations[event.machine], creation.ran, creation.creator == nil,
             event.date.timeIntervalSince(creation.startedAt) >= timing.longCreation.timeInterval
@@ -296,10 +302,9 @@ public actor Notices: MachineEventSink, NoticeService {
             switch interruption {
             case .failed(let explanation): explanation
             case .installationFileNeeded:
-                Explanation(
-                    problem: interruption.text, actions: [.resumeCreation(name: event.name, file: creation.file)])
+                Self.stopped(by: interruption, .resumeCreation(name: event.name, file: creation.file))
             case .installerStopped, .setUpStopped:
-                Explanation(problem: interruption.text, actions: [.resumeCreation(name: event.name, file: nil)])
+                Self.stopped(by: interruption, .resumeCreation(name: event.name, file: nil))
             }
         publish(
             .creation(event.machine),
@@ -680,5 +685,5 @@ public actor Notices: MachineEventSink, NoticeService {
         waiters.removeValue(forKey: waiter)?.resume()
     }
 
-    private static let updateCode = ServiceError.updatePending("").caseName
+    private static let updateCode = ServiceError.updatePending(.unnamed).caseName
 }

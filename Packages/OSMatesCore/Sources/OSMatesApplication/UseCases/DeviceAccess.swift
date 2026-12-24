@@ -3,8 +3,9 @@ import Foundation
 import OSMatesDomain
 import Synchronization
 
-// Who may use the remote API and what each request of a device needs first. It holds the Mac's keys towards devices, the
-// devices, the person's window and question, and the requests under way (docs/remote-protocol.md sections 2 to 8, 13).
+// Who may use the remote API and what each request needs first. It holds the Mac's keys towards devices, the devices, the
+// person's window and question, and the requests under way (docs/remote-protocol.md sections 2 to 8, 13). The passkeys of
+// browsers are RemoteSessions' (ADR-0278).
 public actor DeviceAccess: PairedDeviceService, DeviceCallService {
     public struct Timing: Sendable {
         // How often a wait for a change looks again.
@@ -45,6 +46,7 @@ public actor DeviceAccess: PairedDeviceService, DeviceCallService {
     // A request that passed and hasn't ended.
     struct Running {
         var device: DeviceReference
+        var address: String
         var operation: String
         var machine: String?
         var isConfirmed: Bool
@@ -52,6 +54,8 @@ public actor DeviceAccess: PairedDeviceService, DeviceCallService {
         var isSpent = false
         var fingerprint: Data
         var ticket: AuditTicket?
+        // What came to light while it ran, for the end of its line.
+        var detail: [String: AuditValue] = [:]
         // With an Idempotency-Key.
         var attempt: DeviceAttempt?
     }
@@ -84,6 +88,9 @@ public actor DeviceAccess: PairedDeviceService, DeviceCallService {
     var nonces = DeviceNonces()
     var running: [UUID: Running] = [:]
     var connections: [UUID: AuditActor] = [:]
+    var confirmations = BrowserConfirmations()
+    // Those that may sign in now, as RemoteSessions last said.
+    let passkeys = Mutex<[RemoteDeviceID: Passkey]>([:])
     private var expiry: Task<Void, Never>?
 
     public init(
@@ -104,7 +111,9 @@ public actor DeviceAccess: PairedDeviceService, DeviceCallService {
     private struct Handlers {
         var cloudCopiesChanged: @Sendable () -> Void = {}
         var questionChanged: @Sendable (String) -> Void = { _ in }
-        var removed: @Sendable (RemoteDeviceID) -> Void = { _ in }
+        var removed: [@Sendable (RemoteDeviceID) -> Void] = []
+        var stopped: @Sendable () -> Void = {}
+        var signed: @Sendable (RemoteDeviceID, UInt32) async throws -> Void = { _, _ in }
     }
 
     // Called when iCloud's copies of the questions may no longer be what they should.
@@ -127,18 +136,33 @@ public actor DeviceAccess: PairedDeviceService, DeviceCallService {
         for id in ids { changed(id) }
     }
 
-    // Called for each device that is removed, whose agents' sessions and grants go with it.
+    // Called for each device that is removed, whose agents' sessions, grants and SSH keys go with it.
     nonisolated func whenRemoved(_ handler: @escaping @Sendable (RemoteDeviceID) -> Void) {
-        handlers.withLock { $0.removed = handler }
+        handlers.withLock { $0.removed.append(handler) }
     }
 
-    private func forget(_ device: RemoteDeviceID) {
+    // Called when the helper went with everything it carried.
+    nonisolated func whenStopped(_ handler: @escaping @Sendable () -> Void) {
+        handlers.withLock { $0.stopped = handler }
+    }
+
+    // Called with a passkey's counter after each confirmation, and throws when it didn't rise.
+    nonisolated func whenPasskeySigns(_ handler: @escaping @Sendable (RemoteDeviceID, UInt32) async throws -> Void) {
+        handlers.withLock { $0.signed = handler }
+    }
+
+    func passkeySigned(_ passkey: RemoteDeviceID, count: UInt32) async throws {
+        let signed = handlers.withLock { $0.signed }
+        try await signed(passkey, count)
+    }
+
+    func forget(_ device: RemoteDeviceID) {
         nonces.forget(device)
+        confirmations.forget(device)
         desk.forget(device)
         ledger.forget(device)
         try? store.removeAttempts(of: device)
-        let removed = handlers.withLock { $0.removed }
-        removed(device)
+        for removed in handlers.withLock({ $0.removed }) { removed(device) }
     }
 
     // MARK: - What others follow
@@ -186,21 +210,35 @@ public actor DeviceAccess: PairedDeviceService, DeviceCallService {
 
     // The helper went, or This Network was turned off. What it had under way may have been done or not.
     func stopped() async {
-        guard listener != nil else { return }
-        listener = nil
-        desk = DevicePairingDesk()
-        running = [:]
-        let ended = connections.values
-        connections = [:]
-        changed()
-        for actor in ended {
-            await audit.session(actor, opened: false, detail: Self.connectionDetail)
+        if listener != nil {
+            listener = nil
+            desk = DevicePairingDesk()
+            changed()
+            handlers.withLock { $0.stopped }()
+        }
+        await dropCallers { !$0.isPasskey }
+    }
+
+    func dropCallers(where isGone: (RemoteDeviceID) -> Bool) async {
+        running = running.filter { !isGone($0.value.device.id) }
+        let ended = connections.filter { $0.value.session.flatMap(RemoteDeviceID.init).map(isGone) ?? true }
+        for id in ended.keys { connections[id] = nil }
+        for actor in ended.values {
+            await audit.session(actor, opened: false, detail: Self.connectionDetail(of: actor))
         }
     }
 
-    func isPaired(_ device: RemoteDeviceID) -> Bool { (try? book())?.device(device) != nil }
+    func isPaired(_ device: RemoteDeviceID) -> Bool {
+        device.isPasskey ? passkey(device) != nil : (try? book())?.device(device) != nil
+    }
 
     func reference(_ device: RemoteDeviceID) throws -> DeviceReference {
+        if device.isPasskey {
+            guard let passkey = passkey(device) else {
+                throw ServiceError.deviceNotAllowed("its passkey was removed from this Mac")
+            }
+            return passkey.reference
+        }
         guard let device = try book().device(device) else {
             throw ServiceError.deviceNotAllowed("it isn't paired with this Mac")
         }
@@ -354,7 +392,7 @@ public actor DeviceAccess: PairedDeviceService, DeviceCallService {
     // window's code and digits were made with the old one.
     func removeAll() throws -> [DeviceReference] {
         let gone = try book().devices
-        try changeBook { $0 = PairedDeviceBook() }
+        try changeBook { $0 = PairedDeviceBook(terminalKeys: $0.terminalKeys) }
         nonces = DeviceNonces()
         desk = DevicePairingDesk()
         for device in gone { forget(device.id) }
@@ -364,5 +402,11 @@ public actor DeviceAccess: PairedDeviceService, DeviceCallService {
 
     static func random() -> Data { SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) } }
 
-    static let connectionDetail: [String: AuditValue] = ["route": AuditValue("api")]
+    static func connectionDetail(of caller: RemoteDeviceID?) -> [String: AuditValue] {
+        ["route": AuditValue(caller?.isPasskey == true ? "web" : "api")]
+    }
+
+    static func connectionDetail(of actor: AuditActor) -> [String: AuditValue] {
+        connectionDetail(of: actor.session.flatMap(RemoteDeviceID.init))
+    }
 }

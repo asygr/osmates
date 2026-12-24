@@ -283,7 +283,7 @@ public actor GuestHostRequests {
     static func words(of error: any Error) -> String {
         guard let error = error as? ServiceError else { return String(describing: error) }
         if case .invalidInput(let words) = error {
-            return words
+            return words.description
         }
         return error.explanation.description
     }

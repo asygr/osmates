@@ -205,7 +205,9 @@ import Testing
         #expect(status.allowedCallers == [.app] && status.isReadOnly)
         let changes: [DaemonRequest] = [
             .openDeviceWindow(.scan), .closeDeviceWindow, .answerDevicePairing(UUID(), allow: true),
-            .removePairedDevice(RemoteDeviceID()),
+            .removePairedDevice(RemoteDeviceID()), .allowArrivals(from: RemoteDeviceID(), as: "ab"),
+            .knownMac(.keys), .knownMac(.connect(.requests(mac: "Studio"))),
+            .knownMac(.connect(.screen(mac: "Studio", path: "/v1/view"))),
         ]
         #expect(changes.allSatisfy { $0.allowedCallers == [.app] && !$0.isReadOnly })
     }
@@ -751,7 +753,7 @@ import Testing
                     credential: Data([1]), publicKey: Data("key".utf8), signCount: 0)),
             .passkeySignedIn(.passkey(), signCount: 1),
             .addPushSubscription(.passkey(), DaemonRequestAuditTests.subscription),
-            .removePushSubscription(.passkey(), endpoint: "https://web.push.apple.com/a"),
+            .removePushSubscription(.passkey(), id: DaemonRequestAuditTests.subscription.id),
             // Cloud clients' authorization server (ADR-0194).
             .reportCloud(.off), .recordFunnel(nil),
             .registerCloudClient(
@@ -760,6 +762,7 @@ import Testing
             .cloudToken(CloudTokenRequest(clientID: "c", grant: .refresh(token: "osr_x", scope: nil))),
             .checkCloudToken(RemoteTokenDigest(of: "osa_x")), .deviceCall(.mac(nil)),
             .openDeviceScreen(machine: "dev", run: UUID()),
+            .openDeviceTerminal(machine: "dev", key: "ecdsa-sha2-nistp256 AAAA", run: UUID()),
         ]
         for request in helpers {
             #expect(request.allowedCallers == [.remote], "\(request)")
@@ -775,6 +778,8 @@ import Testing
             .typePairingCode("042917"), .closePairingWindow,
             .connectRemoteMac(RemoteMacRequest(mac: "Studio", route: .events)), .allowDeviceKey, .renewDeviceKey,
             .invitePasskey, .cloudGrants, .revokeCloudGrant(CloudGrantID()),
+            .knownMac(.list(after: nil, wait: .zero)), .knownMac(.forget("Studio")),
+            .knownMac(.connect(.pair(address: "studio.local"))), .knownMac(.connect(.agent(mac: "Studio"))),
         ]
         for request in persons {
             #expect(request.allowedCallers == [.app, .person], "\(request)")

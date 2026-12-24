@@ -39,7 +39,7 @@ import Testing
         #expect(problem.contains("Apple Virtualization") == (machine.engine == .virtualization))
         #expect(failure.actions == [.startFromDisk(machine: "dev")])
         #expect(job.state == .failed && job.failure?.explanation == failure)
-        #expect(status.detail?.contains("osmates") == false)
+        #expect(status.detail?.description.contains("osmates") == false)
     }
 
     // The OSMates engine restores memory of its own, so only an Apple Virtualization machine's words name it.

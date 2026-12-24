@@ -22,7 +22,9 @@ public final class FakeAPI: UnimplementedOperations {
         var clipboard = ""
         // By device.
         var notifications: [String: Components.Schemas.NotificationsRequest] = [:]
-        var uploads: [String: Data] = [:]
+        var transfers = Transfers.go
+        // Of a download that is held up on its way.
+        var sent = 0
     }
 
     private static let longestClipboard = 16 << 20
@@ -31,6 +33,7 @@ public final class FakeAPI: UnimplementedOperations {
     public let events = EventLog(run: "r1")
     public let desk: PairingDesk
     public let screens: FakeScreens
+    public let terminals: FakeTerminals
     public let questions: FakeQuestions
     private let passkeys: Confirmations
     let now: @Sendable () -> Date
@@ -44,6 +47,7 @@ public final class FakeAPI: UnimplementedOperations {
         state = Mutex(State(contents: contents))
         desk = PairingDesk(name: contents.name, now: now)
         screens = FakeScreens(looks: contents.screens, now: now)
+        terminals = FakeTerminals(now: now)
         questions = FakeQuestions(contents.questions, desk: desk, events: events, now: now)
     }
 
@@ -61,6 +65,7 @@ public final class FakeAPI: UnimplementedOperations {
         }
         guard let changed else { return }
         screens.follow(changed)
+        terminals.follow(changed)
         events.publish(.init(.machineChanged), .init(machineId: machineID, changed: [.init(.summary)]))
     }
 
@@ -228,42 +233,6 @@ public final class FakeAPI: UnimplementedOperations {
 
     public func getClipboard(_ input: Operations.GetClipboard.Input) async throws -> Operations.GetClipboard.Output {
         .ok(.init(body: .plainText(HTTPBody(state.withLock { $0.clipboard }))))
-    }
-
-    // MARK: - Files, questions, events, sockets
-
-    public func uploadFile(_ input: Operations.UploadFile.Input) async throws -> Operations.UploadFile.Output {
-        guard case .binary(let body) = input.body else { throw ProblemError(400, .invalidRequest, "No file.") }
-        var data = Data()
-        for try await chunk in body { data += chunk }
-        let file = data
-        state.withLock { $0.uploads[input.query.name] = file }
-        return .created(
-            .init(
-                body: .json(
-                    .init(name: input.query.name, kind: .init(.file), sizeBytes: Int64(file.count)))))
-    }
-
-    public func downloadFile(_ input: Operations.DownloadFile.Input) async throws -> Operations.DownloadFile.Output {
-        guard let data = state.withLock({ $0.uploads[input.query.path] }) else {
-            throw ProblemError(404, .noSuchFile, "There is no such file.")
-        }
-        let name = input.query.path.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
-        let disposition = "attachment; filename*=UTF-8''\(name)"
-        guard let range = input.headers.range?.firstMatch(of: /^bytes=(\d+)-$/), let start = Int(range.1),
-            start < data.count
-        else {
-            return .ok(
-                .init(
-                    headers: .init(eTag: "\"f1\"", xContentTypeOptions: "nosniff", contentDisposition: disposition),
-                    body: .binary(HTTPBody(data))))
-        }
-        return .partialContent(
-            .init(
-                headers: .init(
-                    eTag: "\"f1\"", xContentTypeOptions: "nosniff", contentDisposition: disposition,
-                    contentRange: "bytes \(start)-\(data.count - 1)/\(data.count)"),
-                body: .binary(HTTPBody(Data(data[start...])))))
     }
 
     // MARK: - Questions

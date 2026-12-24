@@ -197,7 +197,7 @@ struct FieldProblem: View {
     var body: some View {
         if let problem {
             Label {
-                Text(verbatim: problem.description)
+                Text(verbatim: problem.description(in: .app))
                     .fixedSize(horizontal: false, vertical: true)
             } icon: {
                 Image(systemName: "xmark.octagon.fill")

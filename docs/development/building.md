@@ -34,7 +34,7 @@ follow [Troubleshooting](troubleshooting.md).
 | `make remote-api` | Write the remote API's Swift code from `Packages/OSMatesRemoteAPI/openapi.yaml`. |
 | `make build-remote-api` | Build the remote API's package for iOS and watchOS, unsigned. Requires both platforms in Xcode. |
 | `make check-remote-api` | Compare the remote API's document with the last release's, and fail on a change that breaks its apps. |
-| `make build-mobile-app` | Build the iPhone and iPad app with its widgets and the Apple Watch app unsigned, Debug for the simulators with their UI tests and Release for devices, and sync their String Catalogs. Requires the iOS and watchOS platforms in Xcode. |
+| `make build-mobile-app` | Build the iPhone and iPad app with its widgets and the Apple Watch app unsigned, Debug for the simulators with their UI tests and Release for devices, and sync their String Catalogs. Requires the iOS and watchOS platforms in Xcode and its Metal Toolchain (`xcodebuild -downloadComponent MetalToolchain`), for a shader of SwiftTerm's. |
 | `make cask-check` | Run Homebrew style, audit and livecheck on the cask. Requires Homebrew. |
 | `make tag TAG=v0.3.0-beta.1` | Check a release's tag and push it, which starts the release job. |
 | `make release TAG=v0.3.0-beta.1` | Build, sign and notarize that tag's release and appcast on this Mac in `.build/release/publish`, publishing nothing. |
@@ -140,9 +140,9 @@ that it can carry a profile. It gets one in every release, on either channel
   `OSMatesDaemon/OSMatesDaemon.entitlements`.
 - The release sets them to the Developer ID profile `OSMates Daemon Developer ID` and
   `OSMatesDaemon/OSMatesDaemonRelease.entitlements`, which adds `keychain-access-groups` with `osmatesd`'s own group,
-  `D7HJ5TFYCU.com.osmates.OSMates.Daemon`, and no iCloud entitlement.
-- macOS refuses to launch a program that claims an access group no profile allows, so leave both settings as they are
-  in any other build.
+  `D7HJ5TFYCU.com.osmates.OSMates.Daemon`, and CloudKit for `iCloud.com.osmates.OSMates` in Production.
+- macOS refuses to launch a program that claims an access group or a container no profile allows, so leave both settings
+  as they are in any other build.
 - `Contents/Helpers/osmatesd` is `OSMatesDaemonLauncher`, a C program signed with osmatesd's identifier that `execv`s
   `osmatesd.app`'s program beside it. The LaunchAgents of builds before osmatesd's bundle name it until the app
   registers them again.

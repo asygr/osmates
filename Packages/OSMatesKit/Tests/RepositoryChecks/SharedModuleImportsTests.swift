@@ -10,7 +10,10 @@ import Testing
     static let rules: [(modules: Set<String>, allowed: [String])] = [
         (
             ["OSMatesAPI", "OSMatesMCP"],
-            ["OSMatesCLI", "OSMatesRemoteHelper", "\(kit)/OSMatesACP", "\(kit)/OSMatesTesting"]
+            [
+                "OSMatesCLI", "OSMatesRemoteHelper", "\(kit)/OSMatesACP", "\(kit)/OSMatesMacClient",
+                "\(kit)/OSMatesTesting",
+            ]
         ),
         (
             ["OSMatesClients", "OSMatesContracts", "OSMatesXPC"],

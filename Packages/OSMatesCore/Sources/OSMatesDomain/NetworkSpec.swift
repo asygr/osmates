@@ -12,10 +12,12 @@ public struct NetworkSpec: Codable, Hashable, Sendable {
         case hostOnly
 
         // As `--network` and `vm list` print it.
-        public var label: String {
+        public var label: String { label(in: .english) }
+
+        public func label(in words: Wording) -> String {
             switch self {
-            case .shared: "shared"
-            case .hostOnly: "host-only"
+            case .shared: words("shared")
+            case .hostOnly: words("host-only")
             }
         }
     }
@@ -207,7 +209,7 @@ public struct DHCPReservation: Codable, Hashable, Sendable {
     }
 }
 
-public enum NetworkSpecError: Error, Equatable, Sendable {
+public enum NetworkSpecError: Error, Codable, Hashable, Sendable {
     case emptyName
     case subnetRequired
     case invalidPrefixLength(Int)
@@ -222,33 +224,37 @@ public enum NetworkSpecError: Error, Equatable, Sendable {
     case invalidMTU(Int)
 }
 
-extension NetworkSpecError: CustomStringConvertible {
-    public var description: String {
+extension NetworkSpecError: Worded {
+    public func description(in words: Wording) -> String {
         switch self {
         case .emptyName:
-            "The network needs a name."
+            words("The network needs a name.")
         case .subnetRequired:
-            "DHCP reservations need an explicit subnet."
+            words("DHCP reservations need an explicit subnet.")
         case .invalidPrefixLength(let length):
-            "A prefix length of \(length) is not supported; use \(IPv4Subnet.prefixLengths.lowerBound) to \(IPv4Subnet.prefixLengths.upperBound)."
+            words(
+                "A prefix length of \(String(length)) is not supported; use \(IPv4Subnet.prefixLengths.lowerBound) to \(IPv4Subnet.prefixLengths.upperBound)."
+            )
         case .subnetHasHostBits(let subnet):
-            "\(subnet) has host bits set; use the network address."
+            words("\(subnet.description) has host bits set; use the network address.")
         case .addressOutsideSubnet(let address):
-            "\(address) is outside the network's subnet."
+            words("\(address.description) is outside the network's subnet.")
         case .reservedAddress(let address):
-            "\(address) is reserved for the network, the host or broadcast."
+            words("\(address.description) is reserved for the network, the host or broadcast.")
         case .multicastMACAddress(let address):
-            "\(address) is a multicast address and cannot identify a VM."
+            words("\(address.description) is a multicast address and cannot identify a VM.")
         case .duplicateReservation(let address):
-            "\(address) has more than one DHCP reservation."
+            words("\(address.description) has more than one DHCP reservation.")
         case .duplicateReservedAddress(let address):
-            "\(address) is reserved for more than one VM."
+            words("\(address.description) is reserved for more than one VM.")
         case .externalInterfaceNeedsSharedMode:
-            "Only a shared network has an external interface."
+            words("Only a shared network has an external interface.")
         case .invalidExternalInterface(let name):
-            "\"\(name)\" is not an interface name: use 1 to 15 letters and digits, such as utun4."
+            words("\"\(name)\" is not an interface name: use 1 to 15 letters and digits, such as utun4.")
         case .invalidMTU(let mtu):
-            "An MTU of \(mtu) is not supported; use \(NetworkSpec.mtus.lowerBound) to \(NetworkSpec.mtus.upperBound)."
+            words(
+                "An MTU of \(String(mtu)) is not supported; use \(NetworkSpec.mtus.lowerBound) to \(NetworkSpec.mtus.upperBound)."
+            )
         }
     }
 }

@@ -96,6 +96,11 @@ public enum AuditActionWords {
         case "resizeDisplay": String(localized: "Resize the display", bundle: .module)
         case "setSeamless": String(localized: "Show the apps without the desktop", bundle: .module)
         case "signIn": String(localized: "Sign in", bundle: .module)
+        case "openTerminal": String(localized: "Open a terminal", bundle: .module)
+        case "acceptHostKeys": String(localized: "Accept its new SSH keys", bundle: .module)
+        case "uploadFile": String(localized: "Send a file", bundle: .module)
+        case "downloadFile": String(localized: "Get a file", bundle: .module)
+        case "getClipboard": String(localized: "Read the clipboard", bundle: .module)
         case "setPassword": String(localized: "Set the password", bundle: .module)
         case "sshEndpoint": String(localized: "Connect with ssh", bundle: .module)
         case "openGuestStream": String(localized: "Open a connection in the machine", bundle: .module)
@@ -113,7 +118,8 @@ public enum AuditActionWords {
         case "releaseControl": String(localized: "Give the machine back", bundle: .module)
         case "personControl": String(localized: "Take or give back control", bundle: .module)
         case "undoAgentSession": String(localized: "Undo the agent’s session", bundle: .module)
-        case "answerApproval": String(localized: "Answer a question", bundle: .module)
+        case "answerApproval", "answerQuestion", "confirmAnswer":
+            String(localized: "Answer a question", bundle: .module)
         case "grant": String(localized: "Allow an agent", bundle: .module)
         case "revoke": String(localized: "Revoke an agent’s access", bundle: .module)
         case "setClientProfile": String(localized: "Change an agent’s access limit", bundle: .module)
@@ -124,10 +130,15 @@ public enum AuditActionWords {
         case "revokeRemoteToken": String(localized: "Revoke a Remote token", bundle: .module)
         case "unpairDevice", "forgetPairedMac": String(localized: "Forget a paired Mac", bundle: .module)
         case "openPairingWindow": String(localized: "Start pairing", bundle: .module)
-        case "openDeviceWindow": String(localized: "Start pairing an iPhone or iPad", bundle: .module)
+        case "openDeviceWindow": String(localized: "Start pairing a device", bundle: .module)
         case "closeDeviceWindow": String(localized: "Stop pairing an iPhone or iPad", bundle: .module)
         case "answerDevicePairing": String(localized: "Answer a device that asks to pair", bundle: .module)
         case "startPairing": String(localized: "Ask to pair", bundle: .module)
+        case "allowArrivals": String(localized: "Let a paired Mac send machines", bundle: .module)
+        case "addKnownMac": String(localized: "Pair this Mac with another", bundle: .module)
+        case "forgetKnownMac": String(localized: "Unpair this Mac from another", bundle: .module)
+        case "connectKnownMac": String(localized: "Connect to a paired Mac", bundle: .module)
+        case "sign-in": String(localized: "Sign in", bundle: .module)
         case "removePairedDevice", "removeDevice": String(localized: "Remove a paired device", bundle: .module)
         case "updateDevice": String(localized: "Change a paired device’s name", bundle: .module)
         case "addWatch": String(localized: "Pair an Apple Watch", bundle: .module)
@@ -141,6 +152,11 @@ public enum AuditActionWords {
         case "renewDeviceKey": String(localized: "Renew a paired Mac’s key", bundle: .module)
         case "invitePasskey": String(localized: "Make a link that adds a passkey", bundle: .module)
         case "registerPasskey": String(localized: "Add a passkey", bundle: .module)
+        case "signOut": String(localized: "Sign out of a browser", bundle: .module)
+        case "confirmWithPasskey": String(localized: "Confirm with a passkey", bundle: .module)
+        case "startAuthorization": String(localized: "Start a cloud client’s sign-in", bundle: .module)
+        case "answerAuthorization": String(localized: "Answer a cloud client’s sign-in", bundle: .module)
+        case "openView": String(localized: "Open the screen on another device", bundle: .module)
         case "addPushSubscription": String(localized: "Turn on a browser’s notifications", bundle: .module)
         case "removePushSubscription": String(localized: "Turn off a browser’s notifications", bundle: .module)
         case "addCredential": String(localized: "Add a credential", bundle: .module)
@@ -233,6 +249,10 @@ public enum AuditActionWords {
         case "stageClipboard", "setClipboard": String(localized: "Write the clipboard", bundle: .module)
         case "accessibilityTree": String(localized: "List the screen’s controls", bundle: .module)
         case "elementAction": String(localized: "Act on a control", bundle: .module)
+        case "listHomeFiles": String(localized: "List files", bundle: .module)
+        case "readHomeFile": String(localized: "Read a file", bundle: .module)
+        case "writeHomeFile", "finishHomeFile": String(localized: "Write a file", bundle: .module)
+        case "discardHomeFile": String(localized: "Discard an unfinished file", bundle: .module)
         // What a program in the machine asked of osmatesd (ADR-0131).
         case "guest.status": String(localized: "Read its details", bundle: .module)
         case "guest.list": String(localized: "List snapshots", bundle: .module)
@@ -246,7 +266,10 @@ public enum AuditActionWords {
     // `VirtualMachineEvent.Kind.audited`'s names, the recordings' and the snapshots' osmatesd took.
     static func event(_ op: String) -> String? {
         switch op {
-        case "created": String(localized: "Created", bundle: .module)
+        case "created":
+            String(
+                localized: "activity.created", defaultValue: "Created", bundle: .module,
+                comment: "A machine was created")
         case "renamed": String(localized: "Renamed", bundle: .module)
         case "hostNameChanged": String(localized: "Host name changed", bundle: .module)
         case "deleted": String(localized: "Deleted", bundle: .module)

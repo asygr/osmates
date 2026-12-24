@@ -120,7 +120,9 @@ import Testing
         #expect(ConfirmationWords.forcedMove(status).title.contains("“ab12”"), "the CLI's device ID")
         status.unverified = .init(sequence: 6, madeAt: .now)
         let unverified = ConfirmationWords.forcedMove(status).message
-        #expect(unverified.contains("“home”") && unverified.contains("6") && !unverified.contains("7"))
+        // The bare digit may stand in the checkpoint's time.
+        #expect(unverified.contains("“home”") && unverified.contains("6, from"))
+        #expect(!unverified.contains("7, from"))
     }
 
     @Test func aStoreSaysWhatItsProviderPromises() throws {

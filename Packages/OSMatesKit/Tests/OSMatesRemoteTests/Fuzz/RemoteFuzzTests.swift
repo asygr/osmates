@@ -57,42 +57,25 @@ enum RemoteFuzzTargets {
         }
     }
 
-    // A signed-in seed reaches osmatesd as its passkey, a view's upgrade is taken and a Continue asks the Mac, so the
-    // target's checks of a session run.
+    // A signed-in seed reaches osmatesd as its passkey and a Continue asks the Mac, so the target's checks of a session
+    // run.
     @Test(.timeLimit(.minutes(1))) func tailnetSeedsReachWhatTheyAimAt() async throws {
-        func seed(_ label: String) throws -> [UInt8] {
-            try #require(TailnetHTTPFuzz.seeds.first { $0.label == label }).bytes
+        func run(_ label: String) async throws -> TailnetHTTPFuzz.Reached {
+            let seed = try #require(TailnetHTTPFuzz.seeds.first { $0.label == label })
+            return try #require(try await TailnetHTTPFuzz.run(seed.bytes))
         }
-        let questions = try #require(await TailnetHTTPFuzz.run(try seed("questions")))
-        #expect(questions.helper.reads == [TailnetHTTPFuzz.passkey])
-        let answered = try #require(await TailnetHTTPFuzz.run(try seed("answer")))
-        #expect(answered.helper.answers.map(\.0) == [TailnetHTTPFuzz.question])
-        let subscribed = try #require(await TailnetHTTPFuzz.run(try seed("subscribe")))
-        #expect(subscribed.helper.subscriptions.count == 1)
-        let forged = try #require(await TailnetHTTPFuzz.run(try seed("machines-forged-cookie")))
-        #expect(forged.helper.reads.isEmpty)
-        let view = try #require(await TailnetHTTPFuzz.run(try seed("view")))
-        #expect(view.admitted == TailnetHTTPFuzz.passkey)
-        for label in ["view-cross-site", "view-no-session"] {
-            #expect(try #require(await TailnetHTTPFuzz.run(try seed(label))).admitted == nil, "\(label)")
+        for (label, operation) in [
+            ("machines", "listMachines"), ("questions", "listQuestions"), ("answer", "answerQuestion"),
+            ("force-stop", "forceStopMachine"), ("view", "openView"),
+        ] { #expect(try await run(label).requests.map(\.operation) == [operation], "\(label)") }
+        for label in ["machines-forged-cookie", "cross-site", "rebound-host", "pairing", "registration", "sign-in"] {
+            #expect(try await run(label).requests.isEmpty, "\(label)")
         }
-        let controlled = try #require(await TailnetHTTPFuzz.run(try seed("control")))
-        #expect(controlled.helper.controls.map(\.2) == [TailnetHTTPFuzz.passkey])
-        let signedIn = try #require(await TailnetHTTPFuzz.run(try seed("machine-sign-in")))
-        #expect(signedIn.helper.machineSignIns.map(\.1) == [true])
-        for label in ["session-undo", "undo", "power"] {
-            #expect(try #require(await TailnetHTTPFuzz.run(try seed(label))).helper.machineRequests == 1, "\(label)")
-        }
-        for label in ["control-no-session", "control-cross-site", "power-no-machine"] {
-            #expect(try #require(await TailnetHTTPFuzz.run(try seed(label))).helper.machineRequests == 0, "\(label)")
-        }
-        let continued = try #require(await TailnetHTTPFuzz.run(try seed("oauth-continue")))
-        #expect(continued.clients.calls.consents.map(\.profile) == [.full] && continued.status == 200)
-        let asked = try #require(await TailnetHTTPFuzz.run(try seed("oauth-request")))
-        #expect(asked.status == 200)
-        for label in ["oauth-request", "oauth-continue-no-session", "oauth-deny", "oauth-poll"] {
-            let run = try #require(await TailnetHTTPFuzz.run(try seed(label)))
-            #expect(run.clients.calls.consents.isEmpty, "\(label)")
+        #expect(try await run("subscribe").helper.subscriptions.count == 1)
+        #expect(try await run("authorization").status == 201)
+        #expect(try await run("authorization-continue").clients.calls.consents.map(\.profile) == [.full])
+        for label in ["authorization", "authorization-continue-no-session", "authorization-cancel"] {
+            #expect(try await run(label).clients.calls.consents.isEmpty, "\(label)")
         }
     }
 

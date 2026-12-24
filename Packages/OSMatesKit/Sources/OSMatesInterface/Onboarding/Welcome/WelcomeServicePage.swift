@@ -19,7 +19,8 @@ struct WelcomeServicePage: View {
             case .failed(let explanation):
                 WelcomeHeader(title: WelcomeWords.serviceTitle, lead: BackgroundServiceWords.purpose)
                 WelcomeProblem(
-                    WelcomeWords.serviceFailed(explanation.problem.description), suggestion: explanation.suggestion
+                    WelcomeWords.serviceFailed(explanation.shown.problem.description),
+                    suggestion: explanation.shown.suggestion
                 )
                 .accessibilityIdentifier("welcome.service.failure")
             case .missingFromApp:

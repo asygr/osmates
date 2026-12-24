@@ -57,7 +57,9 @@ XCODEBUILD_FLAGS ?= -allowProvisioningUpdates
 # Xcode builds every package for arm64e.x1 too, checked pointer arithmetic, which no program of OSMates takes, and a
 # setting on the command line is the one that reaches the packages' targets: OSMatesCore.framework ships arm64 and
 # arm64e alone (ADR-0220). It replaces Configs/Shared.xcconfig's, so it keeps x86_64 out too (ADR-0221).
-XCODEBUILD_SETTINGS := EXCLUDED_ARCHS="x86_64 arm64e.x1"
+# Xcode extracts strings from the packages' targets with resources only, and OSMatesDomain's sentences are worded in
+# OSMatesInterface's catalog (ADR-0275).
+XCODEBUILD_SETTINGS := EXCLUDED_ARCHS="x86_64 arm64e.x1" SWIFT_EMIT_LOC_STRINGS=YES
 # Packages resolve to Package.resolved's pins alone, the official app's among them, so no build moves or drops one.
 XCODEBUILD_PACKAGES := -onlyUsePackageVersionsFromResolvedFile
 
@@ -75,8 +77,8 @@ CONFORMANCE_MACHINE ?=
 # What `make test` runs, in turn; `make check` leaves out the fuzz corpus and the roaming sweep.
 TEST_GOALS    := test-swift test-repository test-fuzz-corpus test-roaming-model test-agent test-scripts test-sdk \
                  test-remote-api test-mobile-app
-SCRIPT_CHECKS := test-appcast.sh test-cask.sh test-release.sh test-announce.sh test-check-catalogs.sh test-benchmark.sh \
-                 test-api-baseline.sh
+SCRIPT_CHECKS := test-appcast.sh test-cask.sh test-release.sh test-mobile-release.sh test-announce.sh test-check-catalogs.sh \
+                 test-benchmark.sh test-api-baseline.sh
 SDK_CHECKS    := test-sdk-python.sh test-sdk-typescript.sh test-vagrant.sh test-hermes.sh
 
 # How long `make hdr-look` shows its pattern, in seconds.
@@ -194,7 +196,7 @@ build-remote-api: ## Build the remote API’s package for iOS and watchOS, unsig
 ## The iPhone and iPad app with its widgets and the Apple Watch app in it, unsigned, for the simulators and for devices,
 ## and their String Catalogs in step with the build.
 MOBILE_BUILD := xcodebuild -project $(PROJECT) -derivedDataPath $(CURDIR)/.build/mobile $(XCODEBUILD_PACKAGES) -quiet \
-	CODE_SIGNING_ALLOWED=NO
+	-skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO
 build-mobile-app: ## Build the iPhone, iPad and Apple Watch apps, unsigned.
 	$(MOBILE_BUILD) -scheme OSMatesMobile -destination "generic/platform=iOS Simulator" build-for-testing
 	$(MOBILE_BUILD) -scheme OSMatesWatch -destination "generic/platform=watchOS Simulator" build-for-testing
@@ -281,7 +283,7 @@ test-roaming-model: test-build ## Run the roaming model’s random runs over man
 test-remote-api: ## Run the remote API’s tests and check its generated code.
 	scripts/build/remote-api.sh check
 	$(SWIFT_TESTS) remote-api
-	scripts/test/test-screen-wire.sh
+	scripts/test/test-browser-page.sh
 	scripts/test/test-check-breaking.py
 
 ## The iPhone and iPad app's package on the Mac: its client talks TLS to a fake Mac on this Mac's loopback.

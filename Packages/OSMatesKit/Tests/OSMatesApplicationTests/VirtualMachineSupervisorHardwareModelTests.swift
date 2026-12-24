@@ -191,14 +191,14 @@ import Testing
 
         try await world.supervisor.report(
             WorkerReport(
-                .failed, detail: StartFailure.hardwareModelUnsupported.description,
+                .failed, detail: .start(.hardwareModelUnsupported),
                 startFailure: .hardwareModelUnsupported, worker: 7),
             for: mac.id)
 
         let expected = refusal("mac", installedOn: "27.0 (26A100)").explanation
         let failed = try await status("mac")
         #expect(failed.state == .failed && failed.failure == expected)
-        #expect(failed.detail == expected.description)
+        #expect(failed.detail?.description == expected.description)
         #expect(
             expected.suggestion == "Start mac on the Mac it was installed on, or make a new macOS machine here.")
         let ended = try await world.jobs.job(job.id, waiting: .seconds(10))

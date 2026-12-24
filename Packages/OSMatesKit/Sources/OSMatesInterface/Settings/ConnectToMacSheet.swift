@@ -2,9 +2,8 @@ import OSMatesDomain
 import OSMatesPresentation
 import SwiftUI
 
-// Connect to a Mac…: this Mac picks the other, which has Pair a Mac… open, shows the code to type there, and keeps the
-// pairing only once the person confirms what that Mac said. A typed name or address reaches it over the person's VPN
-// (ADR-0151 points 4 and 5). Its buttons only dismiss: the presenter's onDismiss ends the attempt, however it closes.
+// Connect to a Mac…: this Mac picks the other, which has Pair a Mac… open. Both show a number to compare, or this one a
+// code to type there. A typed name or address reaches it over the person's VPN (ADR-0151 points 4 and 5, ADR-0279). Its buttons only dismiss: the presenter's onDismiss ends the attempt, however it closes.
 public struct ConnectToMacSheet: View {
     @Environment(PairingModel.self) private var pairing
     @Environment(NearbyMacsModel.self) private var nearby
@@ -97,17 +96,32 @@ public struct ConnectToMacSheet: View {
             )
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("connect.question")
-        case .kept(let mac):
+        case .compare(let digits):
+            title(
+                String(
+                    localized: "The other Mac asks to allow this one. Continue only if both show this number.",
+                    bundle: .module))
+            Text(verbatim: DeviceWords.grouped(digits))
+                .font(.largeTitle.monospacedDigit())
+                .frame(maxWidth: .infinity)
+                .accessibilityLabel(Text("Number", bundle: .module))
+                .accessibilityValue(Text(verbatim: digits.map(String.init).joined(separator: " ")))
+                .accessibilityIdentifier("connect.digits")
+        case .allowing:
+            title()
+            WaitingLine(String(localized: "Choose Allow on the other Mac…", bundle: .module))
+                .accessibilityIdentifier("connect.allowing")
+        case .kept(let name):
             PageTitle(
-                title: String(localized: "Paired with “\(mac.name)”", bundle: .module),
+                title: String(localized: "Paired with “\(name)”", bundle: .module),
                 lead: String(localized: "Its machines show under Remote Macs in the library.", bundle: .module),
                 font: .title2
             )
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("connect.kept")
-        case .failed(let reason):
+        case .failed(let explanation):
             title()
-            Warning(Text(verbatim: reason))
+            Warning(Text(verbatim: explanation.shown.description))
                 .accessibilityIdentifier("connect.failed")
         }
     }
@@ -152,7 +166,16 @@ public struct ConnectToMacSheet: View {
                 Text("It Did", bundle: .module)
             }
             .accessibilityIdentifier("connect.keep")
-        case .connecting?, .code?:
+        case .compare?:
+            cancel
+            // It doesn't lead, so that a comparison comes first.
+            Button {
+                Task { await pairing.digitsMatch() }
+            } label: {
+                Text("Numbers Match", bundle: .module)
+            }
+            .accessibilityIdentifier("connect.match")
+        case .connecting?, .code?, .allowing?:
             cancel
         case nil:
             cancel

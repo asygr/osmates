@@ -28,7 +28,7 @@ public enum VirtualMachineState: String, Codable, Sendable, CaseIterable {
 
 // What the host waits for outranks the person's pause, which resuming cannot lift (ADR-0048): the volume's and the
 // TPM's, then the person's (ADR-0073), then the Mac's sleep, which a wake ends by itself (ADR-0109).
-public enum PauseReason: Codable, Hashable, Sendable, CustomStringConvertible {
+public enum PauseReason: Codable, Hashable, Sendable, Worded {
     // From the machine's window, its Dock menu, the menu bar extra or `osmates vm pause`.
     case person
     // The engine's write failed for room, and the machine waits at it (ADR-0046).
@@ -42,25 +42,32 @@ public enum PauseReason: Codable, Hashable, Sendable, CustomStringConvertible {
     case hostAsleep
 
     // What holds the guest, which a stop that turns the paused machine off names (ADR-0049).
-    public var cause: String {
+    public var cause: String { cause(in: .english) }
+
+    public func cause(in words: Wording) -> String {
         switch self {
-        case .person: "the person paused it"
-        case .volumeFull(let path): "the volume holding \(path) is full"
-        case .volumeLow(let path, _): "the volume holding \(path) is nearly full"
-        case .tpmStateUnsaved(let path, let reason): "the TPM cannot save its state to \(path): \(reason)"
-        case .hostAsleep: "the Mac is asleep"
+        case .person: words("the person paused it")
+        case .volumeFull(let path): words("the volume holding \(path) is full")
+        case .volumeLow(let path, _): words("the volume holding \(path) is nearly full")
+        case .tpmStateUnsaved(let path, let reason): words("the TPM cannot save its state to \(path): \(reason)")
+        case .hostAsleep: words("the Mac is asleep")
         }
     }
 
-    public var description: String {
+    public func description(in words: Wording) -> String {
         switch self {
-        case .person: cause
-        case .volumeFull: "\(cause); the machine continues once there is room"
-        case .volumeLow(_, let resumesAt):
-            "\(cause); the machine continues once it has \(resumesAt.formatted(.byteCount(style: .file))) free, not "
-                + "counting purgeable space"
-        case .tpmStateUnsaved: "\(cause); the machine continues once it can"
-        case .hostAsleep: "\(cause); the machine continues once the Mac is awake"
+        case .person: words("the person paused it")
+        case .volumeFull(let path):
+            words("the volume holding \(path) is full; the machine continues once there is room")
+        case .volumeLow(let path, let resumesAt):
+            words(
+                """
+                the volume holding \(path) is nearly full; the machine continues once it has \
+                \(words.fileSize(resumesAt)) free, not counting purgeable space
+                """)
+        case .tpmStateUnsaved(let path, let reason):
+            words("the TPM cannot save its state to \(path): \(reason); the machine continues once it can")
+        case .hostAsleep: words("the Mac is asleep; the machine continues once the Mac is awake")
         }
     }
 
@@ -113,7 +120,7 @@ public struct VirtualMachineStatus: Codable, Hashable, Sendable, Identifiable {
     // The worker's, once it has checked in.
     public var workerProcessIdentifier: Int32?
     // Why the machine failed, stopped or is paused, or a problem it reported while running.
-    public var detail: String?
+    @StatedReason public var detail: FailureReason?
     // Why it is paused, while it is (ADR-0048).
     public var pauseReason: PauseReason?
     // What screenshots and input coordinates refer to.
@@ -142,7 +149,7 @@ public struct VirtualMachineStatus: Codable, Hashable, Sendable, Identifiable {
         hostName: String? = nil,
         state: VirtualMachineState,
         workerProcessIdentifier: Int32? = nil,
-        detail: String? = nil,
+        detail: FailureReason? = nil,
         pauseReason: PauseReason? = nil,
         display: DisplaySpec? = nil,
         shutdownWait: ShutdownWait? = nil,
@@ -200,8 +207,10 @@ public struct ControlSummary: Codable, Hashable, Sendable {
         self.init(holder: lease.holder.displayName, name: lease.holder.name, isPaused: lease.isPaused)
     }
 
-    public var summary: String {
-        isPaused ? "\(holder) is paused" : "\(holder) is driving"
+    public var summary: String { summary(in: .english) }
+
+    public func summary(in words: Wording) -> String {
+        isPaused ? words("\(holder) is paused") : words("\(holder) is driving")
     }
 }
 

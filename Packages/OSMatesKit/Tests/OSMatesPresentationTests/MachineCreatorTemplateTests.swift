@@ -53,10 +53,10 @@ extension MachineCreatorModelTests {
         model.name = "ios"
 
         #expect(model.offersTemplateIdentity && model.templateIdentity == .new)
-        #expect(model.templateIdentityNote == "iCloud in ios may ask for your Apple Account again.")
+        #expect(model.templateIdentityNote(in: .english) == "iCloud in ios may ask for your Apple Account again.")
         model.templateIdentity = .keep
         #expect(
-            model.templateIdentityNote
+            model.templateIdentityNote(in: .english)
                 == "ios keeps the machine identifier of xcode, so only one machine with it runs at a time. A second "
                 + "copy running at once would get a new identity, and iCloud in it would ask you to sign in again.")
 
@@ -76,7 +76,7 @@ extension MachineCreatorModelTests {
         model.choose(id: MachineCreatorModel.id(of: try #require(templates.first)))
         model.templateIdentity = .keep
 
-        #expect(!model.offersTemplateIdentity && model.templateIdentityNote == nil)
+        #expect(!model.offersTemplateIdentity && model.templateIdentityNote(in: .english) == nil)
         let machine = try #require(await model.createFromTemplate())
         #expect(machine.origin?.keptIdentifier == nil)
     }
@@ -104,14 +104,16 @@ extension MachineCreatorModelTests {
         }
 
         let older = try await model(sources: [base.id: source])
-        #expect(older.templateIdentityNote == nil)
+        #expect(older.templateIdentityNote(in: .english) == nil)
         older.templateIdentity = .keep
         #expect(
-            older.templateIdentityNote
+            older.templateIdentityNote(in: .english)
                 == "The new machine keeps the machine identifier of sonoma, so only one machine with it runs at a time."
         )
 
         let unknown = try await model(sources: [:])
-        #expect(unknown.templateIdentityNote == "iCloud in the new machine may ask for your Apple Account again.")
+        #expect(
+            unknown.templateIdentityNote(in: .english)
+                == "iCloud in the new machine may ask for your Apple Account again.")
     }
 }

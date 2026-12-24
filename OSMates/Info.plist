@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-    Only what has no INFOPLIST_KEY_ build setting: the osmates URL scheme, whose links bring a question for the person
+    Only what has no INFOPLIST_KEY_ build setting: the languages, so that a package's text takes them where the app's own
+    catalog has no translation, the osmates URL scheme, whose links bring a question for the person
     forward (ADR-0077) or open a machine's Snapshots or Settings window (ADR-0079) and do nothing else, ISO images and
     IPSW files, which the app takes to create a machine (ADR-0122), the machine bundle's package type with the icon the
     system draws from the app's, which opening a bundle selects in the library (ADR-0159), Sparkle's feed, the same
@@ -12,6 +13,11 @@
 -->
 <plist version="1.0">
 <dict>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>vi</string>
+    </array>
     <key>NSBonjourServices</key>
     <array>
         <string>_osmates._tcp</string>

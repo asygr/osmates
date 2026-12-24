@@ -107,7 +107,7 @@ import Testing
         try await startMachine()
         let id = try #require(try await harness.supervisor.virtualMachines().first?.id)
         try await harness.supervisor.report(
-            .paused, detail: PauseReason.person.description, pauseReason: .person, for: id)
+            .paused, detail: .hold(.person), pauseReason: .person, for: id)
 
         let result = try await harness.callTool("vm_info", ["vm": "alpine"])
 
@@ -120,7 +120,7 @@ import Testing
         try await startMachine()
         let id = try #require(try await harness.supervisor.virtualMachines().first?.id)
         let low = PauseReason.volumeLow(path: "/disk.img", resumesAt: 6 << 30)
-        try await harness.supervisor.report(.paused, detail: low.description, pauseReason: low, for: id)
+        try await harness.supervisor.report(.paused, detail: .hold(low), pauseReason: low, for: id)
 
         let result = try await harness.callTool("vm_info", ["vm": "alpine"])
 
@@ -150,9 +150,10 @@ import Testing
     // A failure's detail is a sentence of its own (ADR-0051), and the line about the machine ends once.
     @Test func endsAFailuresSentenceOnce() {
         let damaged = "The TPM's state in /m/tpm/tpm2-00.permall is damaged: it does not begin with OSMates' header."
-        let failed = VirtualMachineStatus(id: VirtualMachineID(), name: "win", state: .failed, detail: damaged)
+        let failed = VirtualMachineStatus(
+            id: VirtualMachineID(), name: "win", state: .failed, detail: FailureReason(damaged))
         let paused = VirtualMachineStatus(
-            id: VirtualMachineID(), name: "win", state: .paused, detail: PauseReason.person.description)
+            id: VirtualMachineID(), name: "win", state: .paused, detail: .hold(.person))
 
         #expect(VirtualMachineToolbox.state(of: failed) + "." == "failed: \(damaged)")
         #expect(VirtualMachineToolbox.state(of: paused) == "paused: the person paused it")
@@ -323,7 +324,7 @@ import Testing
     @Test func aScreenshotSaysWhyItCannotBeTaken() async throws {
         try await startMachine()
         let reason = "macOS drew no frame of alpine's window for 9 s: the Mac's displays are asleep."
-        control.failScreenshots(with: ServiceError.displayNotDrawn(reason))
+        control.failScreenshots(with: ServiceError.displayNotDrawn(FailureReason(reason)))
 
         let result = try await harness.callTool("screen_capture", ["vm": "alpine"])
 
@@ -772,8 +773,9 @@ import Testing
         let updating = text(try await harness.callTool("vm_info", ["vm": "alpine"]))
         control.reportedAgentStatus = GuestAgentStatus(
             identity: old, update: .failed(reason: "Defender blocked it"),
-            problem: "The guest agent \(old) could not be updated to the app's 0.2.0 (aaaaaaaa), so it serves no "
-                + "requests: \(guest: "Defender blocked it"). Starting the machine again tries again.")
+            problem: .text(
+                "The guest agent \(old) could not be updated to the app's 0.2.0 (aaaaaaaa), so it serves no "
+                    + "requests: \(guest: "Defender blocked it"). Starting the machine again tries again."))
         let refused = text(try await harness.callTool("vm_info", ["vm": "alpine"]))
 
         #expect(
@@ -1009,7 +1011,7 @@ import Testing
     @Test func resizeOfAVirtualizationMachineSaysShownOrKept() async throws {
         try await startMachine()
         let kept = "The guest keeps its 1024 x 768 mode: its system chooses the mode itself."
-        control.displayOutcomes = [.shown, .failed(reason: kept)]
+        control.displayOutcomes = [.shown, .failed(reason: FailureReason(kept))]
 
         let shown = try await harness.callTool("vm_resize", ["vm": "alpine", "width": 1280, "height": 800])
         let refused = try await harness.callTool(

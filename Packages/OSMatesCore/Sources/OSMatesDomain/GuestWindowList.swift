@@ -245,9 +245,9 @@ public struct SeamlessState: Codable, Hashable, Sendable {
     public var windows: Int
     public var apps: Int
     // Why it is off when it was asked on.
-    public var reason: String?
+    @StatedReason public var reason: FailureReason?
 
-    public init(machine: String, on: Bool, windows: Int, apps: Int, reason: String? = nil) {
+    public init(machine: String, on: Bool, windows: Int, apps: Int, reason: FailureReason? = nil) {
         self.machine = machine
         self.on = on
         self.windows = windows

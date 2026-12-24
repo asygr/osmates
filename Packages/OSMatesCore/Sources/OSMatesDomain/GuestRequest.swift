@@ -29,6 +29,7 @@ public enum GuestRequest: Codable, Hashable, Sendable {
     // (ADR-0058).
     case accessibilityTree(AccessibilityReadRequest)
     case elementAction(ElementAction)
+    case homeFiles(HomeFileRequest)
 
     // A process the guest ran before a pause goes on after it, so requests about it wait for the guest while the
     // machine is paused; every other request needs the guest now and is refused (ADR-0046). A start sent again is
@@ -39,7 +40,7 @@ public enum GuestRequest: Codable, Hashable, Sendable {
         case .startProcess(_, _, let again): again
         case .readFile, .writeFile, .fileStatus, .fileDigest, .info, .sessionState, .loginFocus: false
         case .clipboardState, .readClipboard, .stageClipboard, .setClipboard: false
-        case .accessibilityTree, .elementAction: false
+        case .accessibilityTree, .elementAction, .homeFiles: false
         }
     }
 
@@ -50,7 +51,7 @@ public enum GuestRequest: Codable, Hashable, Sendable {
         case .startProcess, .writeInput, .readOutput, .waitForProcess, .releaseProcess: true
         case .signalProcess, .readFile, .writeFile, .fileStatus, .fileDigest, .info, .sessionState, .loginFocus: false
         case .clipboardState, .readClipboard, .stageClipboard, .setClipboard: false
-        case .accessibilityTree, .elementAction: false
+        case .accessibilityTree, .elementAction, .homeFiles: false
         }
     }
 
@@ -75,7 +76,7 @@ public enum GuestRequest: Codable, Hashable, Sendable {
         case .accessibilityTree(let request): (request.timeout + .seconds(15)) * 2
         case .elementAction(let action): action.timeout + .seconds(15)
         case .signalProcess, .releaseProcess, .readFile, .writeFile, .fileStatus, .info, .sessionState,
-            .clipboardState, .stageClipboard:
+            .clipboardState, .stageClipboard, .homeFiles:
             .seconds(30)
         }
     }
@@ -137,6 +138,8 @@ public enum GuestRequest: Codable, Hashable, Sendable {
             try request.validate()
         case .elementAction(let action):
             try action.validate()
+        case .homeFiles(let request):
+            try request.validate()
         }
     }
 
@@ -169,5 +172,6 @@ public enum GuestReply: Codable, Hashable, Sendable {
     case clipboardSequence(UInt64)
     case accessibilityTree(AccessibilityRead)
     case elementAction(ElementActionResult)
+    case homeFiles(HomeFileReply)
     case done
 }

@@ -56,7 +56,7 @@ public enum TemplateText {
     // "  1.2  sha256:0a1b2c3d4e5f  Linux, 2.1 GB, 2026-11-12, published by Jane, signed by sha256:9f8e7d6c5b4a"
     static func line(_ image: OrganizationImage) -> String {
         var facts = [
-            image.operatingSystem.spoken, image.size.formatted(.byteCount(style: .file)),
+            image.operatingSystem.spoken, image.size.formatted(.byteCount(style: .file).locale(Wording.english.locale)),
         ]
         if let created = image.created {
             facts.append(created.formatted(.iso8601.year().month().day()))

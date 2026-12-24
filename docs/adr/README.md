@@ -282,4 +282,9 @@ and 0137 to 0140 were never used.
 | 0272 | [A move to another Mac is written down step by step, and a machine that doesn't arrive comes back](0272-a-move-is-written-down-and-comes-back.md) | proposed |
 | 0273 | [`osmatesd` signs an agent's questions, judges a device's answers, and owns the iCloud container](0273-questions-on-a-persons-devices.md) | proposed |
 | 0274 | [The phone answers a question by one signed token, over the Mac's connection or iCloud](0274-questions-and-notifications-on-the-phone.md) | proposed |
+| 0275 | [A failure carries its cause, and the app words it in the language of the person who reads](0275-failures-carry-their-cause.md) | proposed |
+| 0276 | [A device's terminal is SSH with its own key, and its files go through the guest agent](0276-terminal-and-files-of-a-machine-on-the-phone.md) | proposed |
 | 0277 | [Widgets show the app's last news, the Watch has keys of its own, and recordings are only looked at](0277-widgets-watch-and-recordings.md) | proposed |
+| 0278 | [The browser's page is a client of the remote API, in plain modules, and `osmatesd` decides for its session](0278-the-browsers-page-is-a-client-of-the-remote-api.md) | proposed |
+| 0279 | [A Mac is a client of another Mac's remote API through its remote helper, with the iPhone app's client](0279-a-mac-is-a-client-of-another.md) | proposed |
+| 0281 | [The iPhone and iPad app goes to App Store Connect by hand from GitHub Actions, and a release signs CloudKit](0281-app-store-release-of-the-mobile-app.md) | proposed |

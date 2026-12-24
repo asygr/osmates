@@ -87,6 +87,12 @@ actor MacKeeper {
         return try await body(link)
     }
 
+    // For work that takes longer than a page: it ends with the connection.
+    func currentLink() throws(MacFailure) -> any MacLink {
+        guard let link else { throw snapshot.state.failure ?? .unreachable }
+        return link
+    }
+
     // MARK: - Orders
 
     // An order whose answer got lost is sent once more with its key, so the Mac answers and doesn't do it twice.

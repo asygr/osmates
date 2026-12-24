@@ -53,11 +53,12 @@ import Testing
                 acceleratedGraphics: acceleratedGraphics),
             on: "Studio",
             connection: RemoteMachineModel.Connection(
-                open: {
-                    if let refusing { throw refusing }
-                    asked.opens.withLock { $0 += 1 }
-                    return asked.nextChannel.withLock { $0 } ?? channel
-                }, decoder: decoder,
+                view: .frames(
+                    open: {
+                        if let refusing { throw refusing }
+                        asked.opens.withLock { $0 += 1 }
+                        return asked.nextChannel.withLock { $0 } ?? channel
+                    }, decoder: decoder),
                 signIn: { locked in
                     asked.signIns.withLock { $0.append(locked) }
                     if let refusal = asked.refusal.withLock({ $0 }) { throw refusal }
@@ -286,7 +287,7 @@ import Testing
         let second = RemoteMachineModel(
             machine: model.machine, on: "Studio",
             connection: RemoteMachineModel.Connection(
-                open: { other }, decoder: FakeFrameDecoder(admitting: true), signIn: { _ in .verified },
+                view: .frames(open: { other }, decoder: FakeFrameDecoder(admitting: true)), signIn: { _ in .verified },
                 control: { _ in }, sessionUndo: { nil }, undoAgentSession: { _, _ in }, power: { _ in }))
         await second.open()
         other.workerSends(.ack(sequence: 1, dropped: false))
@@ -323,7 +324,7 @@ import Testing
             Issue.record("\(String(describing: model.actionFailure))")
             return
         }
-        #expect(text.contains("No agent drives win"))
+        #expect(text.description.contains("No agent drives win"))
     }
 
     @Test func signInIsForMacOSAndWindowsAndSaysWhenThePasswordWasNotTaken() async throws {
@@ -418,7 +419,7 @@ import Testing
             Issue.record("\(String(describing: model.actionFailure))")
             return
         }
-        #expect(text.contains("The machine is busy"))
+        #expect(text.description.contains("The machine is busy"))
         await model.endAgentSession()
         #expect(asked.controls.withLock { $0 } == [.end])
         guard case .refused(.endAgentSession, _) = model.actionFailure else {
@@ -453,7 +454,7 @@ import Testing
             Issue.record("\(String(describing: model.actionFailure))")
             return
         }
-        #expect(text.contains("The volume is gone"))
+        #expect(text.description.contains("The volume is gone"))
         #expect(asked.opens.withLock { $0 } == 1, "a refused start opens nothing")
 
         asked.refusal.withLock { $0 = nil }

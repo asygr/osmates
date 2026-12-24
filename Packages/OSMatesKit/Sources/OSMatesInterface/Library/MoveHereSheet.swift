@@ -61,7 +61,7 @@ public struct MoveHereSheet: View {
                     Text(verbatim: job.title)
                         .font(.headline)
                 } currentValueLabel: {
-                    Text(verbatim: job.message)
+                    Text(verbatim: job.activity?.text(in: .app).description ?? "")
                 }
                 .accessibilityIdentifier("moveHere.progress")
                 FormDetail(
@@ -111,7 +111,7 @@ public struct MoveHereSheet: View {
         return ItemRow(symbol: MachineStatus.Phase.away(place).symbolName) {
             Text(verbatim: status.name)
         } detail: {
-            Text(verbatim: status.problem?.problem.description ?? MachineStatus.Phase.away(place).title())
+            Text(verbatim: status.problem?.shown.problem.description ?? MachineStatus.Phase.away(place).title())
         } control: {
             if let prefetched = status.prefetched {
                 Text("\(Formats.fileSize(prefetched)) downloaded", bundle: .module)

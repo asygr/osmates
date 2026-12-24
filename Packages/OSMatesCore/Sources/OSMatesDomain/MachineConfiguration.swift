@@ -584,20 +584,26 @@ extension GuestOperatingSystem {
         self != .freeBSD
     }
 
-    public static let noGuestAgentReason =
-        "FreeBSD machines run without OSMates' guest agent: reach them with ssh, their screen and their keyboard."
+    public static let noGuestAgentReason = noGuestAgentReason(in: .english)
+
+    static func noGuestAgentReason(in words: Wording) -> String {
+        words(
+            "FreeBSD machines run without OSMates' guest agent: reach them with ssh, their screen and their keyboard.")
+    }
 }
 
 // A setting the guest agent carries out, on a system without it (ADR-0207).
-public struct NoGuestAgentError: Error, Hashable, Sendable, CustomStringConvertible {
-    public var setting: String
+public enum NoGuestAgentError: String, Error, Codable, Hashable, Sendable, Worded {
+    case shares, forwards, watchdog, anything
 
-    public init(_ setting: String) {
-        self.setting = setting
-    }
-
-    public var description: String {
-        "\(setting) need OSMates' guest agent, which FreeBSD machines run without."
+    public func description(in words: Wording) -> String {
+        switch self {
+        case .shares: words("Shared folders need OSMates' guest agent, which FreeBSD machines run without.")
+        case .forwards: words("Port forwards need OSMates' guest agent, which FreeBSD machines run without.")
+        case .anything: GuestOperatingSystem.noGuestAgentReason(in: words)
+        case .watchdog:
+            words("The watchdog's restarts need OSMates' guest agent, which FreeBSD machines run without.")
+        }
     }
 }
 
@@ -824,7 +830,7 @@ public enum MachineConfigurationMigration {
     }
 }
 
-public enum MachineConfigurationError: Error, Equatable, Sendable {
+public enum MachineConfigurationError: Error, Codable, Hashable, Sendable {
     case invalidName(String, MachineName.Problem)
     case invalidHostName(String)
     case invalidUser(String)
@@ -835,28 +841,46 @@ public enum MachineConfigurationError: Error, Equatable, Sendable {
     case unreadable(String)
 }
 
-extension MachineConfigurationError: CustomStringConvertible {
-    public var description: String {
+extension MachineConfigurationError: Worded {
+    public func description(in words: Wording) -> String {
         switch self {
         case .invalidName(let name, let problem):
-            "\"\(name)\" can't be a machine's name. \(problem)"
+            words("\"\(name)\" can't be a machine's name. \(problem.description(in: words))")
         case .invalidHostName(let hostName):
-            "\"\(hostName)\" can't be a host name. \(MachineRequestProblem(.hostName, .hostNameNotALabel))"
+            words(
+                "\"\(hostName)\" can't be a host name. \(MachineRequestProblem(.hostName, .hostNameNotALabel).description(in: words))"
+            )
         case .invalidUser(let name):
-            "\"\(name)\" is not a valid account name: start with a lowercase letter or underscore, then use up to "
-                + "31 lowercase letters, digits, underscores and hyphens."
+            words(
+                """
+                "\(name)" is not a valid account name: start with a lowercase letter or underscore, then use up to \
+                31 lowercase letters, digits, underscores and hyphens.
+                """)
         case .invalidDiskSize(let size):
-            "\(size) bytes is not a valid disk size: use at least \(MachineConfiguration.minimumDiskSize) bytes, "
-                + "in whole 512-byte blocks."
+            words(
+                """
+                \(size) bytes is not a valid disk size: use at least \(MachineConfiguration.minimumDiskSize) bytes, \
+                in whole 512-byte blocks.
+                """)
         case .invalidDataDisks:
-            "Its other disks are disk-2.img to disk-16.img in order, each of whole 512-byte blocks, on virtio or "
-                + "NVMe for Linux only."
+            words(
+                """
+                Its other disks are disk-2.img to disk-16.img in order, each of whole 512-byte blocks, on virtio or \
+                NVMe for Linux only.
+                """)
         case .engineNotForSystem(let engine, let system):
-            "A \(system.rawValue) machine does not run on \(engine.spoken)."
+            switch engine {
+            case .virtualization: words("A \(system.rawValue) machine does not run on Apple Virtualization.")
+            case .hypervisor: words("A \(system.rawValue) machine does not run on the OSMates engine.")
+            }
         case .newerVersion(let version):
-            "The machine was made by a newer OSMates (configuration version \(version)). Update OSMates to use it."
+            words(
+                """
+                The machine was made by a newer OSMates (configuration version \(version)). Update OSMates to use \
+                it.
+                """)
         case .unreadable(let reason):
-            "The machine's configuration cannot be read: \(reason)"
+            words("The machine's configuration cannot be read: \(reason)")
         }
     }
 }

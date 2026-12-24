@@ -6,11 +6,11 @@ import Testing
 @Suite struct AccelerationRefusalTests {
     @Test func aSuspendAndAMemorySnapshotSayWhy() {
         #expect(
-            ServiceError.cannotSuspend("desk", reason: AcceleratedGraphics.memoryNotSaved).description
+            ServiceError.cannotSuspend("desk", reason: .savedMemory(.linuxGPU)).description
                 == "desk cannot be suspended: 3D acceleration is on, and the GPU's state is not saved; turn 3D "
                 + "acceleration off to save its memory.")
         #expect(
-            ServiceError.memoryNotSaved("desk", reason: AcceleratedGraphics.memoryNotSaved).description
+            ServiceError.memoryNotSaved("desk", reason: .savedMemory(.linuxGPU)).description
                 == "desk's memory cannot be saved: 3D acceleration is on, and the GPU's state is not saved; turn 3D "
                 + "acceleration off to save its memory. A snapshot without memory can be taken.")
     }

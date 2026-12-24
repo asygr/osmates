@@ -140,9 +140,9 @@ public struct DiagnosticsPlan: Hashable, Sendable {
         public var part: DiagnosticsPart
         public var isAvailable: Bool
         public var detail: String
-        public var reason: String?
+        @StatedReason public var reason: FailureReason?
 
-        public init(part: DiagnosticsPart, isAvailable: Bool, detail: String, reason: String? = nil) {
+        public init(part: DiagnosticsPart, isAvailable: Bool, detail: String, reason: FailureReason? = nil) {
             self.part = part
             self.isAvailable = isAvailable
             self.detail = detail
@@ -470,6 +470,27 @@ public enum DiagnosticsJSON {
             return array.map { walk($0, transform) }
         default:
             return value
+        }
+    }
+}
+
+// Why a part of a diagnostics report is off, or holds less.
+public enum DiagnosticsAbsence: Codable, Hashable, Sendable, Worded {
+    case serviceSilent
+    case otherLogsNeedAdministrator
+    case systemReportsNeedAdministrator
+    case needsAdministrator
+    case notRunning(machine: String)
+    case noMachineChosen
+
+    public func description(in words: Wording) -> String {
+        switch self {
+        case .serviceSilent: words("osmatesd does not answer")
+        case .otherLogsNeedAdministrator: words("the rest needs an administrator account")
+        case .systemReportsNeedAdministrator: words("the system's reports need an administrator account")
+        case .needsAdministrator: words("needs an administrator account")
+        case .notRunning(let machine): words("\(machine) is not running")
+        case .noMachineChosen: words("choose a machine that runs")
         }
     }
 }

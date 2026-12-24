@@ -72,7 +72,8 @@ import Testing
             try await library.growDisk(of: machine, to: 8 * Self.gibibyte) { _ in }
         }
         await store.setGrowthPlanFailure(DiskLayoutProblem.lastPartition("Microsoft basic data"))
-        let layout = ServiceError.diskLayoutNotGrowable("dev", reason: "the last partition is Microsoft basic data")
+        let layout = ServiceError.diskLayoutNotGrowable(
+            "dev", reason: .diskLayout(.lastPartition("Microsoft basic data")))
         await #expect(throws: layout) {
             try await library.growDisk(of: machine, to: 24 * Self.gibibyte) { _ in }
         }

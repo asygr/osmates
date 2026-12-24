@@ -219,7 +219,7 @@ extension VirtualMachineSupervisorWorkspaceTests {
         control.onResume = { [supervisor] in try? await supervisor.report(.running, detail: nil, for: machine.id) }
         try await supervisor.pause(machine.id)
         try await supervisor.report(
-            .paused, detail: PauseReason.person.description, pauseReason: .person, for: machine.id)
+            .paused, detail: .hold(.person), pauseReason: .person, for: machine.id)
 
         try await supervisor.record(.keptCloneUnseen, for: machine.id)
 
@@ -244,7 +244,7 @@ extension VirtualMachineSupervisorWorkspaceTests {
         try await eventually(timeout: .seconds(20)) {
             try await library.machine(named: "sbx").workspace?.outstanding != nil
         }
-        #expect(try await library.machine(named: "sbx").workspace?.outstanding?.contains("broken") == true)
+        #expect(try await library.machine(named: "sbx").workspace?.outstanding?.description.contains("broken") == true)
     }
 }
 

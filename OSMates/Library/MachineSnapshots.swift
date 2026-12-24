@@ -45,7 +45,7 @@ struct MachineSnapshots: View {
             guard let daemon else { return }
             let model = SnapshotsModel(
                 machine: machine, service: daemon.service, jobs: daemon.jobs, files: HostFiles(),
-                quickLookFolder: Self.quickLookFolder)
+                quickLookFolder: Self.quickLookFolder, words: .app)
             self.model = model
             await model.run()
             model.closeQuickLook()

@@ -43,7 +43,9 @@ struct StatusCommand: AsyncParsableCommand, JSONCommand {
             let networks =
                 status.runningNetworks.isEmpty
                 ? "none" : status.runningNetworks.map(\.listed).joined(separator: ", ")
-            print("osmatesd \(identity.build), pid \(status.processIdentifier), since \(status.startedAt.formatted())")
+            print(
+                "osmatesd \(identity.build), pid \(status.processIdentifier), since \(Wording.english.moment(status.startedAt))"
+            )
             print("Running networks: \(networks)")
             print(
                 status.backsUpMachines

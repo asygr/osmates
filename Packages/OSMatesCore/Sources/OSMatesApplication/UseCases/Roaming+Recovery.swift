@@ -13,14 +13,12 @@ extension Roaming {
         try await refreshForChange(&session)
         _ = try session.member()
         guard try deviceKeys.recoveryRecipient() == nil else {
-            throw ServiceError.invalidInput(
-                "This Mac has a recovery key of its own, which covers its machines that don't roam.")
+            throw ServiceError.roaming(.ownRecoveryKey)
         }
         let chain = try session.chain()
         let newest = chain.newest
         if let shown, chain.roster(shown)?.recovery != newest.recovery {
-            throw ServiceError.invalidInput(
-                "\(name)'s roster \(newest.number) names another recovery key than roster \(shown) did.")
+            throw ServiceError.roaming(.recoveryKeyChanged(store: name, roster: newest.number, shown: shown))
         }
         let resealing = try await useRecovery(StoreRecoveryRecipient(store: name, recipient: newest.recovery))
         return RoamingRosterChange(store: name, roster: newest.number, resealing: resealing)

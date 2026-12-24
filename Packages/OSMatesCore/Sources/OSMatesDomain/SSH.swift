@@ -96,30 +96,17 @@ public enum SSHHostKeys {
 // lines give OpenSSH-Server-In-TCP every profile (ADR-0056).
 public enum WindowsOpenSSH {
     public static let firewallRule = "OpenSSH-Server-In-TCP"
-    static let startScript = "Set-Service sshd -StartupType Automatic; Start-Service sshd"
-    static let firewallScript = "Set-NetFirewallRule -Name \(firewallRule) -Profile Any"
+    private static let startScript = "Set-Service sshd -StartupType Automatic; Start-Service sshd"
+    private static let firewallScript = "Set-NetFirewallRule -Name \(firewallRule) -Profile Any"
 
-    public static func installLine(for machine: String) -> String {
-        line(
-            for: machine,
-            "Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0; \(startScript); \(firewallScript)")
-    }
+    static let installScript =
+        "Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0; \(startAndCoverScript)"
+    static let startAndCoverScript = "\(startScript); \(firewallScript)"
+    static let restartScript = "Restart-Service sshd"
 
-    public static func startLine(for machine: String) -> String {
-        line(for: machine, "\(startScript); \(firewallScript)")
-    }
-
+    // A guest command, which the reader runs in the guest as they like.
     public static func firewallLine(for machine: String) -> String {
-        line(for: machine, firewallScript)
-    }
-
-    public static func restartLine(for machine: String) -> String {
-        line(for: machine, "Restart-Service sshd")
-    }
-
-    // Guest commands, which the reader runs in the guest as they like.
-    private static func line(for machine: String, _ script: String) -> String {
-        "in an administrator PowerShell in \(machine), run: \(script)"
+        "in an administrator PowerShell in \(machine), run: \(firewallScript)"
     }
 }
 

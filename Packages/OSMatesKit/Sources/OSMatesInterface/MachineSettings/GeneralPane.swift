@@ -180,7 +180,7 @@ struct HostNameSheet: View {
     }
 
     private var shown: String? {
-        if let refusal { return MachineNameWords.problem(of: refusal) ?? Explanation(refusal).description }
+        if let refusal { return MachineNameWords.problem(of: refusal) ?? Explanation(refusal).shown.description }
         // A field just emptied says nothing until it holds something.
         guard !text.isEmpty, let problem else { return nil }
         return MachineNameWords.problem(problem.reason)

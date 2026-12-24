@@ -49,7 +49,7 @@ actor DisplayResizing {
         case notNeeded
         // With what the agent said, when it refused.
         case waits(DisplayResizePending, agentSays: String? = nil)
-        case failed(String)
+        case failed(FailureReason)
     }
 
     private let machine: any RunningMachine
@@ -66,7 +66,7 @@ actor DisplayResizing {
     private(set) var guestDisplay: GuestDisplayState?
     private var lastOutcome: DisplayResizeResult.Outcome?
     // Why the device's driver has not read the target yet.
-    private var devicePending: String?
+    private var devicePending: FailureReason?
     private var guestWaits: DisplayResizePending?
     private let now: @Sendable () -> SuspendingClock.Instant
     private var lastSignIn: SuspendingClock.Instant?
@@ -116,7 +116,7 @@ actor DisplayResizing {
         case .replaced(let later):
             return DisplayResizeResult(
                 display: display,
-                outcome: .failed(reason: "A later request for \(later.width) x \(later.height) replaced it."),
+                outcome: .failed(reason: .display(.replaced(width: later.width, height: later.height))),
                 guest: guestDisplay)
         }
     }
@@ -264,7 +264,7 @@ actor DisplayResizing {
             device = try await machine.resizeDisplay(index, to: display)
         } catch {
             devicePending = nil
-            return finish(display, .failed(reason: String(describing: error)), steps: ["the device failed"])
+            return finish(display, .failed(reason: FailureReason(error)), steps: ["the device failed"])
         }
         let deviceStep = "the device \(Self.describe(device)) in \(Self.elapsed(since: started))"
         switch device {
@@ -334,13 +334,13 @@ actor DisplayResizing {
             }
             return finish(display, .shown, steps: steps)
         }
-        let reason =
+        let failure: DisplayResizeFailure =
             if case .notNeeded = guest {
-                "The guest keeps its \(shown.width) x \(shown.height) mode: its system chooses the mode itself."
+                .guestKeeps(width: shown.width, height: shown.height)
             } else {
-                "\(Self.name(system)) set the mode, but the display still shows \(shown.width) x \(shown.height)."
+                .stillShows(width: shown.width, height: shown.height, system)
             }
-        return finish(display, .failed(reason: reason), steps: steps)
+        return finish(display, .failed(reason: .display(failure)), steps: steps)
     }
 
     // `desktopShows` when the session reports a user's desktop. Windows refuses the mode while its welcome screen
@@ -394,8 +394,7 @@ actor DisplayResizing {
                 return .done(state)
             }
             guard state.width == display.width, state.height == display.height else {
-                return .failed(
-                    "The desktop keeps its \(state.width) x \(state.height) mode: the guest did not take the new size.")
+                return .failed(.display(.desktopKeeps(width: state.width, height: state.height)))
             }
             return .done(state)
         } catch ServiceError.guestFeatureUnavailable {
@@ -407,7 +406,7 @@ actor DisplayResizing {
         } catch ServiceError.guestAgentUnavailable(let reason) where agent.isConnected && pauses == self.pauses {
             // The agent is there and did not answer in time; a wait for an agent would never end.
             guestWaits = nil
-            return failed(reason)
+            return failed(reason.description)
         } catch ServiceError.guestAgentUnavailable {
             guestWaits = .noAgent
             return .waits(.noAgent)
@@ -435,26 +434,10 @@ actor DisplayResizing {
     }
 
     // The result names the step; the agent's words go to the worker's log only (ADR-0102).
-    static func setFailed(_ system: GuestOperatingSystem?) -> String {
-        "\(possessive(system)) display/set failed; the worker log has the guest agent's answer"
-    }
-
-    private static func name(_ system: GuestOperatingSystem?) -> String {
-        switch system {
-        case .linux?: "Linux"
-        case .macOS?: "macOS"
-        case .freeBSD?: "FreeBSD"
-        case .windows?, nil: "Windows"
-        }
-    }
-
-    private static func possessive(_ system: GuestOperatingSystem?) -> String {
-        system == .windows || system == nil ? "Windows'" : "\(name(system))'s"
-    }
-
     private func failed(_ answer: String) -> GuestStep {
-        log("\(Self.possessive(system)) display/set failed: \(answer)")
-        return .failed(Self.setFailed(system))
+        let owner = system == .windows || system == nil ? "Windows'" : "\(system?.spoken ?? "")'s"
+        log("\(owner) display/set failed: \(answer)")
+        return .failed(.display(.refusedByGuest(system)))
     }
 
     // Nil once the display shows it, or what it shows instead when the time is up or the guest is held, which shows

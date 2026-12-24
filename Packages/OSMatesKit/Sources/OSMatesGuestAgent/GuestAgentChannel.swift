@@ -113,8 +113,8 @@ public final class GuestAgentChannel: GuestAgentUpdater {
         guard let error = hello.error else { throw violation("The agent sent a hello with no result.") }
         guard error.code == RPCError.unsupportedVersion else {
             let message = Self.agentMessage(error.message)
-            close(because: .guestAgentUnavailable(message))
-            throw ServiceError.guestAgentUnavailable(message)
+            close(because: .guestAgentUnavailable(FailureReason(message)))
+            throw ServiceError.guestAgentUnavailable(FailureReason(message))
         }
         guard let identity = error.data?.identity else { throw violation("The agent did not say who it is.") }
         return (try validated(identity), false)
@@ -277,7 +277,7 @@ public final class GuestAgentChannel: GuestAgentUpdater {
             let message = Self.agentMessage(error.message)
             switch error.code {
             case RPCError.helloRequired, RPCError.unsupportedVersion:
-                throw ServiceError.guestAgentUnavailable(message)
+                throw ServiceError.guestAgentUnavailable(FailureReason(message))
             case RPCError.busy:
                 throw ServiceError.guestAgentBusy(message)
             case RPCError.noSuchProcess:
@@ -287,7 +287,7 @@ public final class GuestAgentChannel: GuestAgentUpdater {
             case RPCError.inputClosed:
                 throw ServiceError.guestInputClosed
             case RPCError.unavailable:
-                throw ServiceError.guestFeatureUnavailable(message)
+                throw ServiceError.guestFeatureUnavailable(FailureReason(message))
             case RPCError.clipboardChanged:
                 throw ServiceError.clipboardChanged
             case RPCError.notSignedIn:
@@ -353,7 +353,7 @@ public final class GuestAgentChannel: GuestAgentUpdater {
                 return messages
             }
         } catch {
-            return close(because: .guestAgentUnavailable(String(describing: error)))
+            return close(because: .guestAgentUnavailable(FailureReason(error)))
         }
         for message in messages {
             guard let id = try? JSONDecoder().decode(ReplyID.self, from: message.json).id else {
@@ -427,7 +427,7 @@ public final class GuestAgentChannel: GuestAgentUpdater {
     static let maximumUnanswered = 64
 
     func violation(_ reason: String) -> ServiceError {
-        let error = ServiceError.guestAgentUnavailable(reason)
+        let error = ServiceError.guestAgentUnavailable(FailureReason(reason))
         close(because: error)
         return error
     }

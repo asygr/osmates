@@ -121,7 +121,9 @@ extension VirtualMachineRunnerTests {
 
         #expect(machine.stops == 0 && machine.stopRequests == 0)
         let waiting = try #require(coordinator.reports.last { $0.shutdownWait != nil })
-        #expect(waiting.detail?.hasPrefix("Windows is still shutting down (less than a minute so far).") == true)
+        #expect(
+            waiting.detail?.description.hasPrefix("Windows is still shutting down (less than a minute so far).") == true
+        )
         machine.finish(with: .stopped)
         await stop.value
         await run.value
@@ -147,7 +149,9 @@ extension VirtualMachineRunnerTests {
 
         let report = try #require(coordinator.reports.last { $0.shutdownWait?.percent == 20 })
         #expect(report.shutdownWait?.work == .installingUpdates)
-        #expect(report.detail?.hasPrefix("Windows is installing updates (20%, less than a minute so far).") == true)
+        #expect(
+            report.detail?.description.hasPrefix("Windows is installing updates (20%, less than a minute so far).")
+                == true)
         machine.finish(with: .stopped)
         await stop.value
         await run.value
@@ -161,9 +165,11 @@ extension VirtualMachineRunnerTests {
         await run.value
 
         #expect(machine.stops == 1)
-        #expect(coordinator.reports.last == .init(state: .stopped, detail: VirtualMachineRunner.stallCut(.seconds(2))))
         #expect(
-            VirtualMachineRunner.stallCut(.seconds(600))
+            coordinator.reports.last
+                == .init(state: .stopped, detail: MachineEnd.windowsStalled(.seconds(2)).description))
+        #expect(
+            MachineEnd.windowsStalled(.seconds(600)).description
                 == "Windows showed no progress for 10 minutes while it shut down, so the machine was turned off as by "
                 + "a power cut.")
     }
@@ -181,9 +187,11 @@ extension VirtualMachineRunnerTests {
         await run.value
 
         #expect(machine.stops == 1)
-        #expect(coordinator.reports.last == .init(state: .stopped, detail: VirtualMachineRunner.capCut(.seconds(3))))
         #expect(
-            VirtualMachineRunner.capCut(.seconds(7200))
+            coordinator.reports.last
+                == .init(state: .stopped, detail: MachineEnd.windowsStillShuttingDown(.seconds(3)).description))
+        #expect(
+            MachineEnd.windowsStillShuttingDown(.seconds(7200)).description
                 == "Windows was still shutting down after 2 hours, so the machine was turned off as by a power cut.")
     }
 
@@ -219,7 +227,9 @@ extension VirtualMachineRunnerTests {
 
         #expect(coordinator.reports.contains { $0.shutdownWait?.percent == 40 })
         #expect(machine.stops == 1)
-        #expect(coordinator.reports.last == .init(state: .stopped, detail: VirtualMachineRunner.stallCut(.seconds(2))))
+        #expect(
+            coordinator.reports.last
+                == .init(state: .stopped, detail: MachineEnd.windowsStalled(.seconds(2)).description))
     }
 
     // A hold of the host never turns off a Windows at work, and neither clock runs meanwhile.
@@ -242,7 +252,9 @@ extension VirtualMachineRunnerTests {
         await run.value
 
         #expect(machine.stops == 1)
-        #expect(coordinator.reports.last == .init(state: .stopped, detail: VirtualMachineRunner.stallCut(.seconds(2))))
+        #expect(
+            coordinator.reports.last
+                == .init(state: .stopped, detail: MachineEnd.windowsStalled(.seconds(2)).description))
     }
 
     @Test func holdsAPressedStopWhileTheUpdateScreenShows() async throws {
@@ -524,7 +536,7 @@ extension VirtualMachineRunnerTests {
         #expect(await runner.stopEndsWorker == powersOff)
         #expect(
             coordinator.reports.last
-                == .init(state: .stopped, detail: powersOff ? VirtualMachineRunner.poweredOff : nil))
+                == .init(state: .stopped, detail: powersOff ? MachineEnd.turnedOff.description : nil))
     }
 
     @Test func reportsTheWaitAgainOnRejoin() async throws {
@@ -562,7 +574,7 @@ extension VirtualMachineRunnerTests {
 
         #expect(latest.report?.isShutDownRequested == false && latest.report?.shutdownWait == nil)
         #expect(latest.report?.state == .running)
-        #expect(latest.report?.detail == VirtualMachineRunner.shutDownUnanswered)
+        #expect(latest.report?.detail?.description == VirtualMachineRunner.shutDownUnanswered)
         #expect(machine.stopRequests == 1)
         machine.finish(with: .stopped)
         await run.value
@@ -622,7 +634,7 @@ extension VirtualMachineRunnerTests {
         try await eventually { latest.report?.isShutDownUnanswered == true }
 
         #expect(latest.report?.shutDownObstacle == nil)
-        #expect(latest.report?.detail == VirtualMachineRunner.shutDownUnanswered)
+        #expect(latest.report?.detail?.description == VirtualMachineRunner.shutDownUnanswered)
         machine.finish(with: .stopped)
         await run.value
     }
@@ -730,7 +742,10 @@ extension VirtualMachineRunnerTests {
         await run.value
 
         #expect(coordinator.reports.last?.state == .failed)
-        #expect(coordinator.reports.last?.detail?.hasSuffix(AgentDisc.inaccessibleBootDeviceHint) == true)
+        #expect(
+            coordinator.reports.last?.detail?.hasSuffix(
+                " Windows did not find its disk driver: start the old machine in its app, run Prepare for OSMates from "
+                    + "the OSMATES disc and import it again.") == true)
     }
 
     // OSMates' cut is no stop the window's Shut Down asked for, and keeps the loop's detail (ADR-0072).
@@ -872,7 +887,7 @@ extension VirtualMachineRunnerTests {
         #expect(machine.stops == 1 && machine.stopRequests == 0 && machine.guest.powerOffs == 0)
         #expect(
             coordinator.reports.suffix(2) == [
-                .init(state: .stopping), .init(state: .stopped, detail: VirtualMachineRunner.poweredOff),
+                .init(state: .stopping), .init(state: .stopped, detail: MachineEnd.turnedOff.description),
             ])
         Self.expectNothingAfterTheFinalReport(coordinator)
         #expect(await runner.stopEndsWorker)
@@ -897,7 +912,7 @@ extension VirtualMachineRunnerTests {
         #expect(machine.stops == 1 && machine.guest.powerOffs == 0)
         #expect(
             coordinator.reports.suffix(2) == [
-                .init(state: .stopping), .init(state: .stopped, detail: VirtualMachineRunner.terminated),
+                .init(state: .stopping), .init(state: .stopped, detail: MachineEnd.workerTerminated.description),
             ], "a stop asked for, which an installation does not take for Setup's end (ADR-0072)")
         #expect(await runner.stopEndsWorker)
     }
@@ -916,7 +931,7 @@ extension VirtualMachineRunnerTests {
         #expect(machine.stops == 1)
         #expect(
             coordinator.reports.suffix(2) == [
-                .init(state: .stopping), .init(state: .stopped, detail: VirtualMachineRunner.terminated),
+                .init(state: .stopping), .init(state: .stopped, detail: MachineEnd.workerTerminated.description),
             ])
     }
 
@@ -934,7 +949,7 @@ extension VirtualMachineRunnerTests {
 
         #expect(
             coordinator.reports.suffix(2) == [
-                .init(state: .stopping), .init(state: .stopped, detail: VirtualMachineRunner.poweredOff),
+                .init(state: .stopping), .init(state: .stopped, detail: MachineEnd.turnedOff.description),
             ])
         Self.expectNothingAfterTheFinalReport(coordinator)
     }
@@ -955,7 +970,7 @@ extension VirtualMachineRunnerTests {
 
         #expect(
             coordinator.reports.last
-                == .init(state: .stopped, detail: terminates ? VirtualMachineRunner.terminated : nil))
+                == .init(state: .stopped, detail: terminates ? MachineEnd.workerTerminated.description : nil))
     }
 
     @Test func aShutdownCutThatTheEngineEndsAsAFailureStops() async throws {
@@ -989,6 +1004,6 @@ extension VirtualMachineRunnerTests {
         await run.value
 
         #expect(machine.stops == 1)
-        #expect(coordinator.reports.last == .init(state: .stopped, detail: VirtualMachineRunner.terminated))
+        #expect(coordinator.reports.last == .init(state: .stopped, detail: MachineEnd.workerTerminated.description))
     }
 }

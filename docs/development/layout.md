@@ -5,6 +5,7 @@ Find the app targets, shared modules, tests and supporting files here. Use [Wher
 | Path | Contents |
 |---|---|
 | `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md` | the project's front page, how to contribute, how to report a vulnerability and the code of conduct |
+| `TRANSLATION.md` | the glossary and rules for translating the app |
 | `LICENSE`, `TRADEMARKS.md` | the MIT License of the code, and the trademark policy for the OSMates name and icon, which osmates.com publishes too |
 | `.gitleaks.toml`, `.mailmap` | gitleaks' rules without the test fixtures and public values it would flag, and one name for the author's spellings in `git shortlog` |
 | `OSMates.xcodeproj/` | Committed project, with synchronized target folders and the local packages in a Packages group; the scheme `OSMates` for the Mac `OSMatesMobile` for the iPhone and iPad app and `OSMatesWatch` for the Apple Watch app in it. |
@@ -29,8 +30,8 @@ Find the app targets, shared modules, tests and supporting files here. Use [Wher
 | `Packages/OSMatesCore/` | `Sources/<Module>` of the modules a helper shares with another program, the one product `OSMatesCore`, which the app embeds as `OSMatesCore.framework` ([ADR-0220](../adr/0220-shared-framework-and-arm64e-helpers.md)); no tests of its own |
 | `Packages/OSMatesEdition/` | the official app's edition: `OfficialEdition`, which only `osmatesd` links, and `Pro`, the private package only the official build's checkout has ([Editions](building.md#editions)) |
 | `Packages/OSMatesKit/` | `Sources/<Module>` of every other module, and `Tests/<Module>Tests` of both packages; `Fuzz/<target>` holds seeds and fixed findings; `Frameworks/` the binary targets `make libtpms`, `make virgl` and `make dxmt` build; the fixture models the interface tests share are in `Tests/OSMatesInterfaceTests/Fixtures` |
-| `Packages/OSMatesRemoteAPI/` | the contract of the remote API: `openapi.yaml`, the shared modules with their generated code in `Sources/OSMatesRemoteAPI/Generated`, the fake Mac and their tests; `Browser/`, the screen's messages for a page; `Vectors/`, the bytes every reader of them is tested against; `Tools/`, a package of its own with the generator, the document's rules and their build plugin ([ADR-0262](../adr/0262-one-remote-api-from-an-openapi-document.md)) |
-| `Packages/OSMatesMobile/` | the modules below the views of the iPhone, iPad and Apple Watch apps and of their extensions, their fakes in `OSMatesMobileTesting`, and their tests ([ADR-0264](../adr/0264-iphone-and-ipad-app-in-this-repository.md)) |
+| `Packages/OSMatesRemoteAPI/` | the contract of the remote API: `openapi.yaml`, the shared modules with their generated code in `Sources/OSMatesRemoteAPI/Generated`, the fake Mac and their tests; `Browser/`, the page at the tailnet name with its tests; `Vectors/`, the bytes every reader of them is tested against; `Tools/`, a package of its own with the generator, the document's rules and their build plugin ([ADR-0262](../adr/0262-one-remote-api-from-an-openapi-document.md)) |
+| `Packages/OSMatesMobile/` | the modules below the views of the iPhone, iPad and Apple Watch apps and of their extensions, which the Mac links too as a client of another Mac, their fakes in `OSMatesMobileTesting`, and their tests ([ADR-0264](../adr/0264-iphone-and-ipad-app-in-this-repository.md)) |
 | `osmates-agent/` | the guest agent, in Rust; `macos/` has its app metadata, launchd jobs and installer scripts, and `macos/capture/` the Swift package of `osmates-capture`; `src/lib.rs` exposes parsers and `src/tree/` the accessibility code; `fuzz/` is the cargo-fuzz crate |
 | `plugins/osmates/` | the agent plugin: a skill for `osmates agent`, which `osmates mcp` also serves; `.claude-plugin/` is its marketplace |
 | `sdk/` | the SDKs for programs that drive machines: `python/`, the `osmates` package, and `typescript/`, `@osmates/sdk`, each with its computer-use drivers, examples and tests ([ADR-0182](../adr/0182-outside-programs-drive-the-command-line.md)) |
@@ -61,9 +62,16 @@ Most Info.plist values come from `INFOPLIST_KEY_*` build settings. These entries
 - `OSMatesMobile/Info.plist` lets the iPhone and iPad app connect to a Mac by IP address, whose certificate no authority
   signs and whose key the app pins itself, and open several windows. The words for the camera, Face ID and the local
   network are build settings. It and `OSMatesMobileNotifications/Info.plist` hold `OSMatesCloudContainer`, which is empty
-  unless `OSMATES_MOBILE_ICLOUD` in `Configs/Shared.xcconfig` is `YES`. That also signs both with their entitlements
-  files, which need the OSMates team's profiles ([ADR-0274](../adr/0274-questions-and-notifications-on-the-phone.md)).
-  Each has a `PrivacyInfo.xcprivacy`.
+  unless `OSMATES_MOBILE_ICLOUD` is `YES`, which only `scripts/release/mobile.sh` sets
+  ([Release the iPhone and iPad app](releasing.md#release-the-iphone-and-ipad-app)). That also signs both with their
+  entitlements files, which need the OSMates team's profiles
+  ([ADR-0274](../adr/0274-questions-and-notifications-on-the-phone.md)).
+- Each program of that app has a `PrivacyInfo.xcprivacy`. Its `NSPrivacyAccessedAPITypes` names the APIs of
+  [Apple's list](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitype)
+  that the target's own code or the package code linked into it calls, so change it with the code that calls one. App
+  Store Connect refuses a build that leaves one out.
+- `Configs/OSMates.ckdb` is the schema of the iCloud container
+  ([ADR-0281](../adr/0281-app-store-release-of-the-mobile-app.md)).
 
 See [Releasing](releasing.md#version-and-notes) for version settings.
 Executables have lowercase Unix names (`osmates`, `osmatesd`). Targets and modules use the `OSMates` prefix

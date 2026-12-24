@@ -10,13 +10,13 @@ public struct GuestSilence: Codable, Hashable, Sendable {
     public var quietFor: Duration
     public var answeredSinceStart: Bool
     // Why the host holds the guest, while it does.
-    public var held: String?
+    public var held: GuestHold?
     // Why the worker's last attempt to connect to the agent failed.
     public var problem: String?
 
     public init(
         agentSilentFor: Duration, sinceWrite: Duration? = nil, quietFor: Duration, answeredSinceStart: Bool,
-        held: String? = nil, problem: String? = nil
+        held: GuestHold? = nil, problem: String? = nil
     ) {
         self.agentSilentFor = agentSilentFor
         self.sinceWrite = sinceWrite
@@ -27,26 +27,57 @@ public struct GuestSilence: Codable, Hashable, Sendable {
     }
 }
 
+public enum GuestHold: Codable, Hashable, Sendable, Worded {
+    case paused(PauseReason)
+    case takingSnapshot
+    case savingToSuspend
+
+    public func description(in words: Wording) -> String {
+        switch self {
+        case .paused(let reason): reason.description(in: words)
+        case .takingSnapshot: words("OSMates is taking a snapshot of it")
+        case .savingToSuspend: words("OSMates is saving its memory to suspend it")
+        }
+    }
+}
+
 // The last connection's problem may be the agent's own words (ADR-0102).
 extension GuestSilence: CustomStringConvertible, HostTextConvertible {
-    public var text: HostText {
-        var text: HostText =
-            answeredSinceStart
-            ? "The guest agent has not answered for \(host: agentSilentFor.spoken)"
-            : "The guest agent has not answered since the guest started \(host: agentSilentFor.spoken) ago"
-        if let sinceWrite {
-            text += "; the guest wrote to its disks \(host: sinceWrite.spoken) ago."
-        } else {
-            text += "."
-        }
+    public var text: HostText { text(in: .english) }
+
+    public func text(in words: Wording) -> HostText {
+        let answered: HostText =
+            switch (answeredSinceStart, sinceWrite) {
+            case (true, let sinceWrite?):
+                words.text(
+                    """
+                    The guest agent has not answered for \(words.duration(agentSilentFor)); the guest wrote to its disks \
+                    \(words.duration(sinceWrite)) ago.
+                    """)
+            case (true, nil):
+                words.text("The guest agent has not answered for \(words.duration(agentSilentFor)).")
+            case (false, let sinceWrite?):
+                words.text(
+                    """
+                    The guest agent has not answered since the guest started \(words.duration(agentSilentFor)) ago; the \
+                    guest wrote to its disks \(words.duration(sinceWrite)) ago.
+                    """)
+            case (false, nil):
+                words.text(
+                    """
+                    The guest agent has not answered since the guest started \(words.duration(agentSilentFor)) ago.
+                    """)
+            }
+        var sentences = [answered]
         if let held {
-            text += " The machine is paused: \(host: held); the wait stands still meanwhile."
+            sentences.append(
+                words.text("The machine is paused: \(held.description(in: words)); the wait stands still meanwhile."))
         }
         if let problem {
-            text += " The last connection to the agent failed: \(guest: problem)"
-            if !problem.hasSuffix(".") { text += "." }
+            sentences.append(
+                words.text("The last connection to the agent failed: \(words.guest(problem.clause))."))
         }
-        return text
+        return sentences.joined(separator: " ")
     }
 
     public var description: String {

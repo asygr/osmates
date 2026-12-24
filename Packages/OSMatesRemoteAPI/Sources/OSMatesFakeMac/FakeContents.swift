@@ -51,6 +51,10 @@ public struct FakeContents: Sendable {
         ]
     ]
     public var settings: [String: Schemas.Settings] = [:]
+    // By machine, folder and path in it. A folder is there itself, before what is in it.
+    public var files: [String: [String: [String: FakeFile]]] = [:]
+    // Why nothing inside a machine can be reached, as without its guest agent.
+    public var guestProblems: [String: ProblemError] = [:]
     // Newest first.
     public var activity: [String: [Schemas.ActivityStep]] = [:]
     // By machine, newest first.

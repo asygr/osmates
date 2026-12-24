@@ -135,41 +135,59 @@ public enum DiscRefusal: Error, Codable, Hashable, Sendable {
     }
 
     // "x.iso is a link: choose the file itself."
-    public func sentence(name: String) -> String {
+    public func sentence(name: String, in words: Wording = .english) -> String {
         switch self {
-        case .link: "\(name) is a link, or on the way through one: choose the file itself."
-        case .notRegular: "\(name) is not a file."
-        case .tooSmall: "\(name) holds less than one \(DiscFile.sectorSize)-byte sector, so it is not a disc image."
-        case .notSectorMultiple: "\(name) is not a whole number of 512-byte blocks, so it is not a disc image."
-        case .protected: "\(name) is inside OSMates' library or image cache, which no machine reads as a disc."
+        case .link: words("\(name) is a link, or on the way through one: choose the file itself.")
+        case .notRegular: words("\(name) is not a file.")
+        case .tooSmall:
+            words(
+                """
+                \(name) holds less than one \(DiscFile.sectorSize)-byte sector, so it is not a disc image.
+                """)
+        case .notSectorMultiple:
+            words(
+                """
+                \(name) is not a whole number of 512-byte blocks, so it is not a disc image.
+                """)
+        case .protected:
+            words(
+                """
+                \(name) is inside OSMates' library or image cache, which no machine reads as a disc.
+                """)
         case .otherVolume:
-            "\(name) is on another volume than the machine, and Apple Virtualization reads a disc only from the "
-                + "machine's volume: copy it there first."
-        case .missing: "\(name) is not there any more."
-        case .unreadable(let reason): "\(name) cannot be read: \(reason.clause)."
+            words(
+                """
+                \(name) is on another volume than the machine, and Apple Virtualization reads a disc only from the \
+                machine's volume: copy it there first.
+                """)
+        case .missing: words("\(name) is not there any more.")
+        case .unreadable(let reason): words("\(name) cannot be read: \(reason.clause).")
         case .askingPermission(let folder):
-            "macOS is asking whether OSMates may read \(folder): answer it, then insert the disc again."
+            words("macOS is asking whether OSMates may read \(folder): answer it, then insert the disc again.")
         case .notAllowed(let folder):
-            "macOS keeps OSMates from reading \(folder): allow OSMates in System Settings > Privacy & Security > "
-                + "Files & Folders, then try again."
+            words(
+                """
+                macOS keeps OSMates from reading \(folder): allow OSMates in System Settings > Privacy & Security > \
+                Files & Folders, then try again.
+                """)
         }
     }
 }
 
-extension DiscRefusal: CustomStringConvertible {
+extension DiscRefusal: Worded {
     // The reason without the file's name, as an event's.
-    public var description: String {
+    public func description(in words: Wording) -> String {
         switch self {
-        case .link: "the path is a link or goes through one"
-        case .notRegular: "it is not a file"
-        case .tooSmall: "it holds less than one \(DiscFile.sectorSize)-byte sector"
-        case .notSectorMultiple: "it is not a whole number of 512-byte blocks"
-        case .protected: "it is inside OSMates' library or image cache"
-        case .otherVolume: "it is on another volume than the machine"
-        case .missing: "it is not there"
-        case .unreadable(let reason): "it cannot be read: \(reason)"
-        case .askingPermission(let folder): "macOS is asking whether OSMates may read \(folder)"
-        case .notAllowed(let folder): "macOS keeps OSMates from reading \(folder)"
+        case .link: words("the path is a link or goes through one")
+        case .notRegular: words("it is not a file")
+        case .tooSmall: words("it holds less than one \(DiscFile.sectorSize)-byte sector")
+        case .notSectorMultiple: words("it is not a whole number of 512-byte blocks")
+        case .protected: words("it is inside OSMates' library or image cache")
+        case .otherVolume: words("it is on another volume than the machine")
+        case .missing: words("it is not there")
+        case .unreadable(let reason): words("it cannot be read: \(reason)")
+        case .askingPermission(let folder): words("macOS is asking whether OSMates may read \(folder)")
+        case .notAllowed(let folder): words("macOS keeps OSMates from reading \(folder)")
         }
     }
 }
@@ -188,20 +206,20 @@ public enum DiscFile {
     }
 }
 
-public enum DiscDriveError: Error, Equatable, Sendable {
+public enum DiscDriveError: Error, Codable, Hashable, Sendable {
     case noSuchDrive(Int)
     case required(Int)
     case notAFilePath(String)
     case tooMany(Int)
 }
 
-extension DiscDriveError: CustomStringConvertible {
-    public var description: String {
+extension DiscDriveError: Worded {
+    public func description(in words: Wording) -> String {
         switch self {
-        case .noSuchDrive(let drive): "It has no disc drive \(drive)."
-        case .required(let drive): "Drive \(drive) holds OSMates' own disc, which stays in."
-        case .notAFilePath(let path): "\(path) is not the absolute path of a file."
-        case .tooMany(let count): "A machine has at most \(DiscDrive.most) disc drives, not \(count)."
+        case .noSuchDrive(let drive): words("It has no disc drive \(drive).")
+        case .required(let drive): words("Drive \(drive) holds OSMates' own disc, which stays in.")
+        case .notAFilePath(let path): words("\(path) is not the absolute path of a file.")
+        case .tooMany(let count): words("A machine has at most \(DiscDrive.most) disc drives, not \(count).")
         }
     }
 }

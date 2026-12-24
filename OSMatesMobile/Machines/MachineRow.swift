@@ -59,6 +59,7 @@ struct MachineRow: View {
             }
         }
         .accessibilityElement(children: .combine)
+        .accessibilityInputLabels([Text(verbatim: machine.name)])
     }
 }
 

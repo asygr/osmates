@@ -73,7 +73,7 @@ extension VirtualMachineRunner {
     public func connectFullScreenDisplays(_ ports: Set<Int>?) async throws {
         guard hasDisplayPorts, let spec = assignment?.spec else {
             let reason = assignment.map { $0.spec.oneDisplayReason(on: $0.macOS) } ?? .noDisplay
-            throw ServiceError.invalidInput(DisplayError.countUnavailable(reason).description)
+            throw ServiceError.invalidInput(FailureReason(DisplayError.countUnavailable(reason)))
         }
         let full = ports.map { $0.union([0]).intersection(Set(DisplaySpec.indices)) }
         displayLayout.fullScreenPorts = full
@@ -136,6 +136,6 @@ extension VirtualMachineRunner {
             throw ServiceError.invalidInput(
                 "Only display 0 takes the pointer. \(assignment.spec.oneDisplayReason(on: assignment.macOS))")
         }
-        throw ServiceError.invalidInput(InputError.displayLayoutUnknown(point.display).description)
+        throw ServiceError.invalidInput(FailureReason(InputError.displayLayoutUnknown(point.display)))
     }
 }

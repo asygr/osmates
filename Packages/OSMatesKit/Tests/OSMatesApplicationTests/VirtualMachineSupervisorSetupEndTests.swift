@@ -11,12 +11,20 @@ extension VirtualMachineSupervisorTests {
         _ creation: Task<MachineConfiguration, any Error>, id: VirtualMachineID, name: String, reason: String,
         in supervisor: VirtualMachineSupervisor
     ) async throws {
-        await #expect(throws: ServiceError.installationFailed(HostText(host: reason))) { try await creation.value }
+        let expected = ServiceError.installationFailed(FailureReason(reason)).description
+        await #expect {
+            _ = try await creation.value
+        } throws: { error in
+            guard case ServiceError.installationFailed(let failure) = error else { return false }
+            return failure.description == reason
+        }
         #expect(await store.configurations[id] == nil, "the machine did not join the library")
         #expect(try await supervisor.virtualMachines().isEmpty)
-        #expect(
-            try await state(of: name, in: supervisor)
-                == .interrupted(.failed(ServiceError.installationFailed(HostText(host: reason)).explanation)))
+        guard case .interrupted(.failed(let explanation)) = try await state(of: name, in: supervisor) else {
+            Issue.record("the creation did not fail")
+            return
+        }
+        #expect(explanation.description == expected)
         #expect(await store.records[id] != nil, "the creation stays for Resume and Delete")
     }
 
@@ -108,7 +116,7 @@ extension VirtualMachineSupervisorTests {
             try await state(of: "win", in: restarted)
                 == .interrupted(
                     .failed(
-                        ServiceError.installationFailed("Windows was stopped before Setup finished.").explanation))
+                        ServiceError.installationFailed(.creation(.stopped(.windows))).explanation))
         }
         #expect(await store.configurations[id] == nil)
     }
@@ -121,7 +129,7 @@ extension VirtualMachineSupervisorTests {
             "Windows restarted 5 times in a row, each within 3 minutes of starting, so OSMates turned it off. Its "
             + "screen was not read in time."
 
-        try await supervisor.report(.failed, detail: loop, for: id)
+        try await supervisor.report(.failed, detail: FailureReason(loop), for: id)
         launcher.exit(9)
 
         try await expectInstallationFailed(creation, id: id, name: "win", reason: loop, in: supervisor)

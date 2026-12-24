@@ -29,13 +29,18 @@ WORKER_PROFILE="OSMates Worker Developer ID"
 WORKER_ID=com.osmates.OSMates.Worker
 USB_ENTITLEMENT=com.apple.developer.accessory-access.usb
 VIRTUALIZATION_ENTITLEMENT=com.apple.security.virtualization
-# osmatesd's keychain access group needs a profile, which only a bundle embeds, so osmatesd is an app of its own with
-# its own group alone and no iCloud entitlement (ADR-0260 point 21).
+# osmatesd's keychain access group and CloudKit need a profile, which only a bundle embeds, so osmatesd is an app of its
+# own with its own group alone and one container's production environment (ADR-0260 point 21).
 DAEMON_PROFILE="OSMates Daemon Developer ID"
 DAEMON_ID=com.osmates.OSMates.Daemon
 DAEMON_ENTITLEMENTS=OSMatesDaemon/OSMatesDaemonRelease.entitlements
 GROUPS_ENTITLEMENT=keychain-access-groups
 DAEMON_GROUPS='["D7HJ5TFYCU.com.osmates.OSMates.Daemon"]'
+DAEMON_ICLOUD='{
+    "com.apple.developer.icloud-container-environment": "Production",
+    "com.apple.developer.icloud-container-identifiers": ["iCloud.com.osmates.OSMates"],
+    "com.apple.developer.icloud-services": ["CloudKit"]
+}'
 DAEMON_BUNDLE=Helpers/osmatesd.app
 DAEMON_PROGRAM=$DAEMON_BUNDLE/Contents/MacOS/osmatesd
 # osmatesd's program before its bundle, which agents that an earlier build registered still name: a program signed as
@@ -237,8 +242,10 @@ missing_profiles() {
     # The App ID editor has no Keychain Sharing capability, and the group needs none: a profile of an explicit App ID
     # allows "D7HJ5TFYCU.*" (TN3125).
     missing_profile "osmatesd's" "$DAEMON_PROFILE" "$DAEMON_ID" \
-        "{\"$GROUPS_ENTITLEMENT\": $DAEMON_GROUPS, \"$VIRTUALIZATION_ENTITLEMENT\": true}" \
-        "Virtualization and Enhanced Security capabilities"
+        "$(jq -cn --arg group "$GROUPS_ENTITLEMENT" --argjson groups "$DAEMON_GROUPS" \
+            --arg virtualization "$VIRTUALIZATION_ENTITLEMENT" --argjson icloud "$DAEMON_ICLOUD" \
+            '{($group): $groups, ($virtualization): true} + $icloud')" \
+        "iCloud (the container iCloud.com.osmates.OSMates), Virtualization and Enhanced Security capabilities"
     if official_app; then
         missing_profile "the official app's" "$APP_PROFILE" "$APP_ID" "{\"$DOMAINS_ENTITLEMENT\": $APP_DOMAINS}" \
             "Associated Domains and Enhanced Security capabilities"
@@ -903,8 +910,16 @@ check_app_profile() {
     done
 }
 
-# osmatesd is signed for the App ID its profile is for, and claims its own group alone and no iCloud entitlement
-# (ADR-0260 point 21).
+# wrong_icloud <entitlements>: the iCloud entitlements that aren't exactly osmatesd's.
+wrong_icloud() {
+    jq -r --argjson want "$DAEMON_ICLOUD" '
+        with_entries(select(.key | startswith("com.apple.developer.icloud")
+            or startswith("com.apple.developer.ubiquity"))) as $have
+        | ($want + $have | keys[]) as $key | select($want[$key] != $have[$key]) | $key' <<<"$1"
+}
+
+# osmatesd is signed for the App ID its profile is for, and claims its own group and its own container's production
+# environment alone (ADR-0260 point 21).
 check_daemon_profile() {
     local program="$1/Contents/$DAEMON_PROGRAM" embedded="$1/Contents/$DAEMON_BUNDLE/Contents/embedded.provisionprofile"
     local architectures arch entitlements claims icloud
@@ -923,10 +938,9 @@ check_daemon_profile() {
         claims="$(jq -c --arg key "$GROUPS_ENTITLEMENT" '.[$key]' <<<"$entitlements")"
         [[ "$claims" == "$DAEMON_GROUPS" ]] ||
             die "osmatesd's $arch slice claims $GROUPS_ENTITLEMENT $claims, not $DAEMON_GROUPS"
-        icloud="$(jq -r 'keys[] | select(startswith("com.apple.developer.icloud")
-            or startswith("com.apple.developer.ubiquity"))' <<<"$entitlements")"
-        [[ -z "$icloud" ]] || die "osmatesd's $arch slice claims $(tr '\n' ' ' <<<"$icloud" | sed 's/ $//')," \
-            "which its profile does not allow (ADR-0260 point 21)"
+        icloud="$(wrong_icloud "$entitlements")"
+        [[ -z "$icloud" ]] || die "osmatesd's $arch slice is wrong in $(tr '\n' ' ' <<<"$icloud" | sed 's/ $//'):" \
+            "it claims CloudKit for iCloud.com.osmates.OSMates in Production alone (ADR-0260 point 21)"
     done
 }
 

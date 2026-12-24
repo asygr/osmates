@@ -18,14 +18,16 @@ extension ProblemError {
         kind = problem.kind.map { .init(text: $0.rawValue) }
         machineID = problem.machine?.description
         jobID = problem.job?.description
+        fingerprints = problem.fingerprints
     }
 
     private static func status(of code: ServedProblem.Code) -> Int {
         switch code {
         case .invalidRequest: 400
         case .noSuchMachine, .noSuchJob, .noSuchSystem, .noSuchCreation, .noSuchTarget, .noSuchSnapshot,
-            .callerNotAllowed, .nothingToUndo, .noPicture, .noSuchRecording, .noSuchMedia:
+            .callerNotAllowed, .nothingToUndo, .noPicture, .noSuchFile, .noSuchRecording, .noSuchMedia:
             404
+        case .tooLarge: 413
         case .settingsChanged: 412
         case .internalError: 500
         case .serviceUnavailable: 503
@@ -65,6 +67,12 @@ extension ServedAction.Kind {
         case .delete: Operations.DeleteMachine.id
         case .move: Operations.MoveMachine.id
         case .takeBack: Operations.TakeMachineBack.id
+        case .openTerminal: Operations.OpenTerminal.id
+        case .acceptHostKeys: Operations.AcceptHostKeys.id
+        case .sendFiles: Operations.UploadFile.id
+        case .getFiles: Operations.DownloadFile.id
+        case .readClipboard: Operations.GetClipboard.id
+        case .writeClipboard: Operations.SetClipboard.id
         }
     }
 }

@@ -27,24 +27,27 @@ public enum LinuxSecureBoot {
     }
 }
 
-public enum SecureBootError: Error, Equatable, Sendable, CustomStringConvertible {
+public enum SecureBootError: Error, Codable, Hashable, Sendable, Worded {
     case notOnThisMachine
     // Apple Virtualization's needs macOS 27 on the Mac (ADR-0221).
     case needsMacOS
     // The location of the loader the firmware would find, when the image has one.
     case unsignedLoader(String?)
 
-    public var description: String {
+    public func description(in words: Wording) -> String {
         switch self {
         case .notOnThisMachine:
-            "Secure Boot is set only on Linux machines. A Windows machine always has it on, and a Mac checks its own "
-                + "startup."
+            words(
+                """
+                Secure Boot is set only on Linux machines. A Windows machine always has it on, and a Mac checks its \
+                own startup.
+                """)
         case .needsMacOS:
-            HostMacOS.unavailable(.linuxSecureBootOnVirtualization)
+            HostMacOS.unavailable(.linuxSecureBootOnVirtualization, in: words)
         case .unsignedLoader(let loader?):
-            "Secure Boot would stop this image: its \(loader) is not signed with a key the firmware trusts."
+            words("Secure Boot would stop this image: its \(loader) is not signed with a key the firmware trusts.")
         case .unsignedLoader(nil):
-            "Secure Boot would stop this image: it has no boot loader signed with a key the firmware trusts."
+            words("Secure Boot would stop this image: it has no boot loader signed with a key the firmware trusts.")
         }
     }
 }

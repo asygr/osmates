@@ -361,7 +361,7 @@ public enum MemorySaving: Sendable, Equatable {
     // Only with the GPU stopped in the guest, which its agent does at the save: a Windows guest's GPU with 3D
     // acceleration on the engine, whose renderer nothing saves (ADR-0248).
     case whileGuestStopsGPU
-    case unsupported(String)
+    case unsupported(FailureReason)
 }
 
 // What a suspend saved: when, and the bytes its files take.
@@ -375,14 +375,16 @@ public struct SavedMachine: Sendable, Equatable {
     }
 }
 
-public enum MachineRestoreFailure: Error, Equatable, Sendable, CustomStringConvertible {
+public enum MachineRestoreFailure: Error, Equatable, Sendable, CustomStringConvertible, FailureReasonConvertible {
     case notRestored(String)
 
-    public var description: String {
+    public var failureReason: FailureReason {
         switch self {
-        case .notRestored(let reason): "The saved memory did not load: \(reason)"
+        case .notRestored(let reason): .ended(.memoryNotRestored(reason))
         }
     }
+
+    public var description: String { failureReason.description }
 }
 
 // The host could not give the machine its network; the runner adds the firewall's state and the Mac's route before it
@@ -438,8 +440,8 @@ public enum DisplayDeviceResult: Sendable, Equatable {
     // The guest's display driver read it.
     case acknowledged
     // The driver takes it when it starts next, for this reason.
-    case pending(String)
-    case failed(String)
+    case pending(FailureReason)
+    case failed(FailureReason)
 }
 
 // The first display's, as most callers want.

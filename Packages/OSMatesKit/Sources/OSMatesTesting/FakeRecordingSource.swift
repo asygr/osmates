@@ -131,7 +131,7 @@ public final class FakeRecordingSource: RecordingSource, Sendable {
     // The worker refuses starts with this reason, as on a Mac without the hardware encoder; nil lets them go.
     public func refuseVideos(_ reason: String?) {
         state.withLock { state in
-            state.videoFailure = reason.map(ServiceError.videoRefused)
+            state.videoFailure = reason.map { .videoRefused(FailureReason($0)) }
             state.startsAnyway = false
         }
     }

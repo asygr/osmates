@@ -188,12 +188,10 @@ public actor Roaming: RoamingService {
     {
         let name = addition.name
         guard RoamingStoreName.isValid(name) else {
-            throw ServiceError.invalidInput(
-                "A store's name is 1 to \(RoamingStoreName.longest) letters, digits, -, _ and ., not starting with - or ."
-            )
+            throw ServiceError.roaming(.storeNameInvalid)
         }
         guard try stores().first(where: { $0.name == name }) == nil else {
-            throw ServiceError.invalidInput("This Mac has a store named \(name) already.")
+            throw ServiceError.roaming(.storeNameTaken(name))
         }
         if let refusal = RoamingEndpoint(addition.location.endpoint).refusal {
             throw ServiceError.roaming(.storeRefused(store: name, status: nil, code: "", reason: refusal))
@@ -219,7 +217,7 @@ public actor Roaming: RoamingService {
             guard let found = try await read(RoamingObjectKey.store, in: store, name: name) else {
                 throw ServiceError.roaming(
                     .storeDamaged(
-                        store: name, reason: "its record went as soon as it was made", detail: RoamingObjectKey.store))
+                        store: name, reason: .recordGone, detail: RoamingObjectKey.store))
             }
             if (try? RoamingStoreFile(json: found.data))?.store != file.store {
                 try await adopt(found, into: &state, store: store, keys: keys)
@@ -236,7 +234,7 @@ public actor Roaming: RoamingService {
         if case .exists = try await create(RoamingObjectKey.roster(1), first.bytes, in: store, state: &state),
             try await !Self.isSame(read(RoamingObjectKey.roster(1), in: store, name: name), as: first, after: nil)
         {
-            throw ServiceError.roaming(.storeDamaged(store: name, reason: "another roster 1 took this store's place"))
+            throw ServiceError.roaming(.storeDamaged(store: name, reason: .otherFirstRoster))
         }
         state.rosters = [first.bytes]
         try keep(state, credential: credential)
@@ -255,7 +253,7 @@ public actor Roaming: RoamingService {
             try RoamingStoreFile(json: file.data)
         }
         guard let first = try await read(RoamingObjectKey.roster(1), in: store, name: name) else {
-            throw ServiceError.roaming(.storeDamaged(store: name, reason: "roster 1 is missing"))
+            throw ServiceError.roaming(.storeDamaged(store: name, reason: .firstRosterMissing))
         }
         var chain = try checked(name, RoamingObjectKey.roster(1)) { () throws(JOSE.Problem) in
             let roster = try Roster(json: first.data)
@@ -293,7 +291,7 @@ public actor Roaming: RoamingService {
         try await RoamingProbe(store: store, name: name).run()
         guard try await holdsStore(state, in: store) else {
             throw ServiceError.roaming(
-                .storeRefused(store: name, status: nil, code: "", reason: "that access key opens another store"))
+                .storeRefused(store: name, status: nil, code: "", reason: .otherStoresKey))
         }
         try credentials.setCredential(credential, store: name)
         return summary(try probed(name), keys: try keys())
@@ -341,15 +339,7 @@ public actor Roaming: RoamingService {
             else { continue }
             found.append((bundle.name, RoamingStanding(roaming, record: record, me: try keys().deviceID.hexText)))
         }
-        try Self.refuse(found, before: "removing \(name) from this Mac") { standing, names in
-            switch standing {
-            case .here: "park or disable \(names)"
-            case .enabling: "disable \(names)"
-            // Its disks are old: `roam disable` would start them as a machine's.
-            case .arriving: "move \(names) here again or delete the copy here"
-            case .parking, .parked, .fork: nil
-            }
-        }
+        try Self.refuse(found, before: .removeStore, name)
         try credentials.removeCredential(store: name)
         var recorded = try stores()
         for machine in recorded.first(where: { $0.name == name })?.machines ?? [] {
@@ -363,18 +353,18 @@ public actor Roaming: RoamingService {
         return .done
     }
 
-    // What the person does first with the machines in each standing, `nil` where nothing waits.
+    // What the person does first with the machines; one that parks, is parked or is a copy waits for nothing. The disks
+    // of one that arrives are old: `roam disable` would start them as a machine's.
     private static func refuse(
-        _ machines: [(name: String, standing: RoamingStanding)], before change: String,
-        _ first: (RoamingStanding, String) -> String?
+        _ machines: [(name: String, standing: RoamingStanding)], before change: RoamingMachinesFirst.Change,
+        _ store: String
     ) throws {
-        let ways = RoamingStanding.allCases.compactMap { standing in
-            let names = machines.filter { $0.standing == standing }.map(\.name).sorted()
-            return names.isEmpty ? nil : first(standing, names.joined(separator: ", "))
+        let names = { (standing: RoamingStanding) in
+            machines.filter { $0.standing == standing }.map(\.name).sorted()
         }
-        guard !ways.isEmpty else { return }
-        let text = ways.joined(separator: ", and ")
-        throw ServiceError.invalidInput("\(text.prefix(1).uppercased())\(text.dropFirst()) before \(change).")
+        let first = RoamingMachinesFirst(
+            change: change, here: names(.here), enabling: names(.enabling), arriving: names(.arriving))
+        guard first.isEmpty else { throw ServiceError.roaming(.machinesFirst(store: store, first)) }
     }
 
     // MARK: - Macs
@@ -470,7 +460,7 @@ public actor Roaming: RoamingService {
         } else {
             guard
                 let read = try await read(RoamingObjectKey.request(device), in: session.store, name: session.state.name)
-            else { throw ServiceError.invalidInput("\(session.state.name) has no request to join from \(device).") }
+            else { throw ServiceError.roaming(.joinRequestGone(store: session.state.name, device: device)) }
             let request = try checked(session.state.name, RoamingObjectKey.request(device)) {
                 () throws(JOSE.Problem) in
                 let request = try RoamingJoinRequest(json: read.data)
@@ -484,9 +474,7 @@ public actor Roaming: RoamingService {
             mac.approvedBy = me.device
         }
         guard (try? mac.fingerprint())?.matches(fingerprint) == true else {
-            throw ServiceError.invalidInput(
-                "\(device)'s request doesn't show the fingerprint \(fingerprint): list the store's Macs again and "
-                    + "compare the fingerprint it shows now.")
+            throw ServiceError.roaming(.fingerprintDiffers(device: device, fingerprint: "\(fingerprint)"))
         }
         let roster =
             if previous.newest.mac(device) != nil {
@@ -514,7 +502,7 @@ public actor Roaming: RoamingService {
         try await refreshForChange(&session)
         _ = try session.member()
         guard let removed = try session.chain().newest.mac(device) else {
-            throw ServiceError.invalidInput("\(device) is not one of \(session.state.name)'s Macs.")
+            throw ServiceError.roaming(.notAMac(store: session.state.name, device: device))
         }
         // Once out of the roster this Mac can't park: a machine it has would stay here alone.
         if device == session.keys.deviceID.hexText {
@@ -527,14 +515,7 @@ public actor Roaming: RoamingService {
                         RoamingStanding(bundle?.configuration.roaming, record: record, me: device)
                     ))
             }
-            try Self.refuse(found, before: "removing this Mac from \(session.state.name)") { standing, names in
-                switch standing {
-                case .here: "park \(names)"
-                case .enabling: "disable \(names)"
-                case .arriving: "move \(names) here again and park it"
-                case .parking, .parked, .fork: nil
-                }
-            }
+            try Self.refuse(found, before: .removeThisMac, session.state.name)
         }
         let signed = try await signedObjects(of: removed, in: session)
         let known = Set(session.state.machines.map(\.roamingID))
@@ -681,7 +662,7 @@ public actor Roaming: RoamingService {
         }
         throw ServiceError.roaming(
             .storeUnavailable(
-                store: session.state.name, reason: "this Mac's request to join kept changing", detail: key))
+                store: session.state.name, reason: .joinRequestKeptChanging, detail: key))
     }
 
     static func isRequest(_ found: RoamingObject?, of mac: RoamingMac) -> Bool {
@@ -696,7 +677,7 @@ public actor Roaming: RoamingService {
     private func rejoin(_ session: inout Session, from number: UInt64, recovery: RecoveryRecipient) async throws {
         let name = session.state.name
         guard number > 1 else {
-            throw ServiceError.roaming(.storeDamaged(store: name, reason: "another roster 1 took this store's place"))
+            throw ServiceError.roaming(.storeDamaged(store: name, reason: .otherFirstRoster))
         }
         let held = try session.chain()
         let kept = Array(session.state.rosters.prefix(Int(number - 1)))
@@ -727,7 +708,7 @@ public actor Roaming: RoamingService {
         }
         guard let taken, taken.rosters == chain.rosters.map(\.bytes) else {
             throw ServiceError.roaming(
-                .storeUnavailable(store: name, reason: "this Mac read other rosters as it joined"))
+                .storeUnavailable(store: name, reason: .otherRostersRead))
         }
         session.state = taken
     }
@@ -813,7 +794,7 @@ public actor Roaming: RoamingService {
             let roster = try Roster.sign(content, by: signers)
             guard roster.bytes.count <= RoamingObjectKey.smallObjectLimit else {
                 throw ServiceError.roaming(
-                    .storeDamaged(store: name, reason: "its rosters name more Macs than one has room for"))
+                    .storeDamaged(store: name, reason: .tooManyMacs))
             }
             let key = RoamingObjectKey.roster(roster.number)
             let landed: Bool
@@ -833,11 +814,11 @@ public actor Roaming: RoamingService {
             }
             guard session.state.rosters.starts(with: rosters) else {
                 throw ServiceError.roaming(
-                    .storeUnavailable(store: name, reason: "a join replaced its rosters meanwhile"))
+                    .storeUnavailable(store: name, reason: .rostersReplacedByJoin))
             }
             return roster
         }
-        throw ServiceError.roaming(.storeUnavailable(store: name, reason: "other Macs kept changing its roster"))
+        throw ServiceError.roaming(.storeUnavailable(store: name, reason: .rostersKeptChanging))
     }
 
     func refreshForChange(_ session: inout Session) async throws {
@@ -915,7 +896,7 @@ public actor Roaming: RoamingService {
                     attempts += 1
                     guard attempts < Self.attempts else {
                         throw ServiceError.roaming(
-                            .storeUnavailable(store: name, reason: "other Macs kept changing its roster"))
+                            .storeUnavailable(store: name, reason: .rostersKeptChanging))
                     }
                     continue
                 }
@@ -967,7 +948,7 @@ public actor Roaming: RoamingService {
                 attempts += 1
                 guard attempts < Self.attempts else {
                     throw ServiceError.roaming(
-                        .storeUnavailable(store: name, reason: "other Macs kept changing its roster"))
+                        .storeUnavailable(store: name, reason: .rostersKeptChanging))
                 }
                 continue
             }
@@ -1082,7 +1063,7 @@ public actor Roaming: RoamingService {
                 guard try await deleteRoster(RoamingObjectKey.roster(number), read: read, store: store, name: name)
                 else {
                     throw ServiceError.roaming(
-                        .storeUnavailable(store: name, reason: "other Macs kept changing its roster"))
+                        .storeUnavailable(store: name, reason: .rostersKeptChanging))
                 }
                 lost.insert(number)
             }
@@ -1344,7 +1325,7 @@ public actor Roaming: RoamingService {
                     chain = try RosterChain(bytes: rosters)
                 }
             } catch {
-                throw ServiceError.roaming(.storeDamaged(store: store, reason: "this Mac's rosters don't verify"))
+                throw ServiceError.roaming(.storeDamaged(store: store, reason: .rostersUnverified))
             }
             verified.withLock { kept in
                 var all = kept[store] ?? []
@@ -1374,7 +1355,7 @@ public actor Roaming: RoamingService {
         }
         guard let credential = try credentials.credential(store: name) else {
             throw ServiceError.roaming(
-                .storeRefused(store: name, status: nil, code: "", reason: "this Mac keeps no access key for it"))
+                .storeRefused(store: name, status: nil, code: "", reason: .noAccessKey))
         }
         var session = Session(
             state: state, store: try connector.store(at: state.location, name: name, credential: credential),
@@ -1384,7 +1365,7 @@ public actor Roaming: RoamingService {
             session.state = try probed(name)
         }
         guard session.state.store != nil, !session.state.rosters.isEmpty else {
-            throw ServiceError.roaming(.storeDamaged(store: name, reason: "this Mac holds none of its rosters"))
+            throw ServiceError.roaming(.storeDamaged(store: name, reason: .noRosters))
         }
         return session
     }
@@ -1393,8 +1374,8 @@ public actor Roaming: RoamingService {
         if let name { return name }
         let recorded = try stores()
         guard recorded.count == 1, let only = recorded.first else {
-            throw ServiceError.invalidInput(
-                recorded.isEmpty ? "This Mac has no store." : "Name the store: this Mac has \(recorded.count).")
+            throw ServiceError.roaming(
+                recorded.isEmpty ? .noStore : .noStoreNamed(count: recorded.count))
         }
         return only.name
     }

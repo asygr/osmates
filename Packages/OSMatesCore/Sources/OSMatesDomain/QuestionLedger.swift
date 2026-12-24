@@ -119,10 +119,21 @@ public struct QuestionLedger: Sendable {
         _ id: String, for device: RemoteDeviceID, signedBy key: some JOSESigningKey
     ) throws -> RemoteQuestionEntry? {
         guard let index = index(id) else { return nil }
+        guard !device.isPasskey else { return try browserEntry(index, for: device) }
         let token = try token(index, for: device, signedBy: key)
         return RemoteQuestionEntry(
             question: entries[index].question, token: token, digest: QuestionToken.digest(of: token),
             closing: Self.closing(of: entries[index], for: device))
+    }
+
+    private func browserEntry(_ index: Int, for passkey: RemoteDeviceID) throws -> RemoteQuestionEntry {
+        RemoteQuestionEntry(
+            question: entries[index].question, token: nil, digest: try Self.digest(of: entries[index].question),
+            closing: Self.closing(of: entries[index], for: passkey))
+    }
+
+    private static func digest(of question: RemoteQuestion) throws -> String {
+        QuestionToken.digest(of: String(decoding: try QuestionToken.encode(question), as: UTF8.self))
     }
 
     // Made once: another signature of the same words would have another digest.
@@ -189,27 +200,60 @@ public struct QuestionLedger: Sendable {
         case .cloud: break
         }
 
-        guard let index = index(claims.question) else { throw .noSuchQuestion }
+        return try judge(
+            Given(
+                question: claims.question, decision: claims.decision, shown: claims.digest,
+                device: device.reference, isConfirmed: signer.isConfirmation,
+                digest: QuestionToken.digest(of: token)), now: now)
+    }
+
+    // A browser signs no answer: its session says who it is, and osmatesd knows whether the passkey confirmed it.
+    public func judge(
+        _ decision: RemoteDecision, digest: String, to question: String, from passkey: DeviceReference,
+        isConfirmed: Bool, now: Date
+    ) throws(Refusal) -> Verdict {
+        guard let said = try? QuestionToken.encode(decision) else { throw .badToken }
+        return try judge(
+            Given(
+                question: question, decision: decision, shown: digest, device: passkey, isConfirmed: isConfirmed,
+                digest: QuestionToken.digest(of: "\(passkey.id) \(digest) \(String(decoding: said, as: UTF8.self))")),
+            now: now)
+    }
+
+    private struct Given {
+        var question: String
+        var decision: RemoteDecision
+        // The digest of what the device was sent, by its answer.
+        var shown: String
+        var device: DeviceReference
+        var isConfirmed: Bool
+        // Of the answer itself.
+        var digest: String
+    }
+
+    private func judge(_ given: Given, now: Date) throws(Refusal) -> Verdict {
+        guard let index = index(given.question) else { throw .noSuchQuestion }
         let entry = entries[index]
-        let digest = QuestionToken.digest(of: token)
-        if let closing = Self.closing(of: entry, for: device.id) {
-            if entry.digest == digest, entry.closedBy?.id == device.id { return .taken(claims.question) }
+        if let closing = Self.closing(of: entry, for: given.device.id) {
+            if entry.digest == given.digest, entry.closedBy?.id == given.device.id { return .taken(given.question) }
             if closing.reason == .expired { throw .expired }
             throw .closed(closing)
         }
         // This Mac's clock decides. The device's own time counts for nothing.
         guard now < entry.question.expiresAt else { throw .expired }
-        guard let sent = entry.tokens[device.id], QuestionToken.digest(of: sent) == claims.digest else {
-            throw .changed
-        }
-        guard entry.question.offers(claims.decision) else { throw .notOffered }
-        if claims.decision.isAllowed, !signer.isConfirmation {
-            guard entry.question.quickAllow?.means(claims.decision) == true else { throw .notOffered }
+        let sent =
+            given.device.id.isPasskey
+            ? try? Self.digest(of: entry.question)
+            : entry.tokens[given.device.id].map { QuestionToken.digest(of: $0) }
+        guard let sent, sent == given.shown else { throw .changed }
+        guard entry.question.offers(given.decision) else { throw .notOffered }
+        if given.decision.isAllowed, !given.isConfirmed {
+            guard entry.question.quickAllow?.means(given.decision) == true else { throw .notOffered }
         }
         return .take(
             Answer(
-                question: claims.question, approval: entry.approval, decision: claims.decision,
-                device: device.reference, isConfirmed: signer.isConfirmation, digest: digest))
+                question: given.question, approval: entry.approval, decision: given.decision, device: given.device,
+                isConfirmed: given.isConfirmed, digest: given.digest))
     }
 
     private static func signer(

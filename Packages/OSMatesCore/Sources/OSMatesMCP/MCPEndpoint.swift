@@ -37,8 +37,9 @@ public actor MCPEndpoint: CloudMCPEndpoint, DeviceMCPEndpoint {
     }
 
     private static let noMacFiles = ServiceError.invalidInput(
-        "Over HTTP, OSMates doesn't open this Mac's files for a client. Make the machine from installation media or "
-            + "import it in OSMates or with `osmates mcp`.")
+        FailureReason(
+            "Over HTTP, OSMates doesn't open this Mac's files for a client. Make the machine from installation media or "
+                + "import it in OSMates or with `osmates mcp`."))
 
     private static let logger = Logger(subsystem: "com.osmates.OSMates", category: "remote")
 

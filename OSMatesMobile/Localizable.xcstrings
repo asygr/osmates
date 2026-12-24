@@ -61,6 +61,10 @@
     "A snapshot keeps the machine as it is now, so that you can go back to it." : {},
     "A TPM can’t be copied. In the copy, Windows asks for its BitLocker recovery key, and Windows Hello is set up again." : {},
     "About OSMates" : {},
+    "Accept New Keys" : {},
+    "Accept the new SSH keys of “%@”" : {
+      "comment" : "Confirmed with Touch ID"
+    },
     "Access" : {},
     "Activity" : {},
     "Add" : {},
@@ -114,7 +118,11 @@
     "Camera" : {},
     "Camera Is Off" : {},
     "Cancel" : {},
+    "Can’t be opened here" : {
+      "comment" : "Neither a file nor a folder"
+    },
     "Can’t be reached" : {},
+    "Can’t Reach the Mac" : {},
     "Can’t reach this Mac. Check that it’s awake and on the same network." : {},
     "Can’t Reach Your Mac" : {},
     "Can’t Reach “%@”" : {},
@@ -132,6 +140,7 @@
     },
     "Check that your Mac is awake, that OSMates has Remote turned on, and that both are on the same network or VPN." : {},
     "Checking" : {},
+    "Choose Files…" : {},
     "Click" : {},
     "Clone" : {
       "comment" : "A button: copy a machine"
@@ -140,6 +149,8 @@
     "Clone…" : {},
     "Cloning…" : {},
     "Close" : {},
+    "Close another terminal on this %@, then try again." : {},
+    "Close Terminal" : {},
     "Close this machine’s screen on another device, then try again." : {},
     "Close Window" : {},
     "Closed on your Mac at %@" : {},
@@ -149,6 +160,16 @@
       "comment" : "Beside Touch ID"
     },
     "Connect" : {},
+    "Connect the drive that “%@” is on to “%@”." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Connect the drive that “%1$@” is on to “%2$@”."
+          }
+        }
+      }
+    },
     "Connect this %@ to a network, then try again." : {},
     "Connected" : {},
     "Connected on this network" : {},
@@ -180,9 +201,11 @@
     "Deleting Frees" : {},
     "Deleting…" : {},
     "Demo Mac" : {},
+    "Desktop" : {},
     "Different Number" : {},
     "Different numbers can mean that another device answered. Scan the code on your Mac instead." : {},
     "Direct Touch" : {},
+    "Disconnected" : {},
     "Disk" : {},
     "Disk, as after a power cut" : {},
     "Dismiss" : {},
@@ -190,13 +213,27 @@
     "Display %lld" : {},
     "Displays" : {},
     "Do again what you wanted to do." : {},
+    "Documents" : {},
     "Does Your Mac Show the Same Number?" : {},
     "Done" : {},
     "Don’t Allow" : {},
     "Down Arrow" : {},
     "Download" : {},
     "Downloading" : {},
+    "Downloading %@ of %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Downloading %1$@ of %2$@"
+          }
+        }
+      }
+    },
+    "Downloads" : {},
+    "Downloads it to share or save" : {},
     "Earlier" : {},
+    "Empty Folder" : {},
     "End" : {},
     "End Agent Session" : {},
     "Enter a name such as mac-studio.local, or an IP address such as 192.168.1.20." : {},
@@ -207,6 +244,7 @@
     "Expanding" : {},
     "Failed" : {},
     "File" : {},
+    "Files" : {},
     "Files copied to the Mac stay there." : {},
     "Find Machines" : {},
     "Finishing" : {},
@@ -219,6 +257,7 @@
     "Force “%@” to stop?" : {},
     "Forward Delete" : {},
     "Free on the Mac" : {},
+    "Free up some space in “%@”, then try again." : {},
     "Free up some space on this %@, then try again." : {},
     "Free up some space on this device, then open OSMates again." : {},
     "From" : {},
@@ -229,6 +268,8 @@
     "General" : {},
     "Get OSMates for Mac" : {},
     "Give the copy a new TPM?" : {},
+    "Go To" : {},
+    "Go to Home" : {},
     "Goes with the next key" : {},
     "Going back to it opens the machine as it is now, with its apps." : {},
     "Going back to it returns the disk, and nothing that is open now." : {},
@@ -254,10 +295,12 @@
     "It Didn’t Restart" : {},
     "It Didn’t Start" : {},
     "It Didn’t Stop" : {},
+    "It ended with status %lld." : {},
     "It isn’t on this Mac anymore." : {},
     "It isn’t on your Mac anymore." : {},
     "It reached its longest length. The next recording goes on from here." : {},
     "It was deleted." : {},
+    "It was moved, renamed or deleted in the machine." : {},
     "It was refused on “%@”. You can ask again in 10 minutes." : {},
     "It Wasn’t Cloned" : {},
     "It Wasn’t Created" : {},
@@ -303,6 +346,8 @@
     "Its system hasn’t finished shutting down. If the machine stops now, the system may not start normally, and unsaved work in it is lost." : {},
     "Its system is installing updates. If the machine stops now, the system may not start again. Force Stop only if it has stopped making progress." : {},
     "Its version doesn’t work with this app." : {},
+    "It’s closed on “%@”." : {},
+    "It’s turned off in the settings of “%@”." : {},
     "It’s turned off without shutting down." : {},
     "Keep" : {},
     "Kept" : {},
@@ -318,6 +363,9 @@
       "comment" : "Confirmed with Touch ID"
     },
     "Licenses" : {},
+    "Link" : {
+      "comment" : "A symbolic link in a machine’s folder"
+    },
     "Local Network Is Off" : {},
     "Local Network is off" : {},
     "Mac" : {},
@@ -351,6 +399,7 @@
     "New Machine…" : {},
     "New questions from this Mac may be missing here." : {},
     "New sessions aren’t recorded. Turn on recording for this machine in OSMates on your Mac." : {},
+    "New Shell" : {},
     "New Size" : {},
     "Next Step" : {},
     "No Activity" : {},
@@ -364,6 +413,7 @@
     "No Picture Right Now" : {},
     "No Questions" : {},
     "No Recordings" : {},
+    "No Shell Opened" : {},
     "No Snapshots" : {},
     "No Steps" : {},
     "Nobody answered in time" : {},
@@ -380,12 +430,15 @@
         }
       }
     },
+    "Not Allowed on This Mac" : {},
     "Not allowed on your Mac at %@" : {},
     "Not Installed" : {
       "comment" : "OSMates Agent in a machine"
     },
     "Not on your Mac anymore" : {},
     "Not signed, so the name isn’t proven" : {},
+    "Not the Expected Machine" : {},
+    "Not There Anymore" : {},
     "Nothing is saved first." : {},
     "Nothing is saved first. %@" : {},
     "Notifications" : {},
@@ -399,24 +452,33 @@
     "On" : {},
     "On the Mac" : {},
     "On the machine’s clipboard. Paste it there." : {},
+    "On this %@ until you remove it" : {},
     "On Your Mac" : {},
     "On your Mac, open OSMates > Settings > Remote, click Add iPhone or iPad, then choose to compare a number. The address is shown there." : {},
     "On your Mac, open OSMates > Settings > Remote, then click Add iPhone or iPad again." : {},
     "On your Mac, open OSMates > Settings > Remote, then click Add iPhone or iPad." : {},
+    "Only what is in the account’s home folder opens here." : {},
+    "Open" : {
+      "comment" : "A terminal"
+    },
     "Open in New Window" : {},
     "Open OSMates on your Apple Watch once." : {},
+    "Open Link" : {},
     "Open Screen" : {},
     "Open Settings" : {},
     "Open the machine’s window on your Mac instead." : {},
+    "Open This Link?" : {},
     "Opens the screen" : {},
     "Operating System" : {},
     "Option" : {},
     "Optional" : {},
     "OSMates" : {},
     "OSMates Agent" : {},
+    "OSMates Agent Isn’t Running" : {},
     "OSMates Agent Needs an Update" : {},
     "OSMates Can’t Open Its Folder" : {},
     "OSMates can’t use its keys on this %@ now." : {},
+    "OSMates couldn’t get it from the app it’s in." : {},
     "OSMates doesn’t delete a kept snapshot by itself." : {},
     "OSMates needs it to reach your Mac at home." : {},
     "OSMates needs the camera to scan the code on your Mac." : {},
@@ -424,12 +486,14 @@
     "OSMates saves the machine as it is first." : {},
     "OSMates stopped on your Mac before it finished this recording." : {},
     "OSMates stopped on your Mac." : {},
+    "Outside the Home Folder" : {},
     "Page Down" : {},
     "Page Up" : {},
     "Pairing Stopped" : {},
     "Password" : {},
     "Paused" : {},
     "People" : {},
+    "Photo Library…" : {},
     "Place" : {},
     "Play Sound" : {},
     "Point it at the code on your Mac." : {},
@@ -474,6 +538,7 @@
     "Restart this %@, then try again." : {},
     "Restarting…" : {},
     "Resume" : {},
+    "Resume “%@”, then try again." : {},
     "Return Control" : {},
     "Revert" : {},
     "Revert “%@”" : {
@@ -509,13 +574,27 @@
     "Secure Boot" : {},
     "See the virtual machines that OSMates runs on your Mac." : {},
     "Select a Machine" : {},
+    "Send Files" : {},
     "Send Keys" : {},
     "Sending" : {},
+    "Sending %@ of %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sending %1$@ of %2$@"
+          }
+        }
+      }
+    },
     "Sending your answer…" : {},
     "Sent, waiting for your Mac" : {},
     "Set a Passcode" : {},
     "Settings" : {},
+    "Share" : {},
+    "Shell Ended" : {},
     "Shift" : {},
+    "Shift-Tab" : {},
     "Show" : {},
     "Show Controls" : {},
     "Show Keyboard" : {},
@@ -524,6 +603,10 @@
     "Shutting Down…" : {},
     "Sign in to iCloud on this %@ with the Apple Account of your Mac. Your Mac sends questions through your iCloud." : {},
     "Sign in to it on your Mac to see its screen here." : {},
+    "Sign in to “%@”" : {
+      "comment" : "Confirmed with Touch ID"
+    },
+    "Sign in to “%@” to use its files." : {},
     "Signed by %@" : {},
     "Signed by Apple" : {},
     "Signed by its developer" : {},
@@ -535,6 +618,7 @@
     "Someone clicked Don’t Allow on the Mac." : {},
     "Sound" : {},
     "Space Needed" : {},
+    "SSH Is Off" : {},
     "Start" : {
       "comment" : "A machine"
     },
@@ -545,6 +629,7 @@
       "comment" : "Confirmed with Touch ID"
     },
     "Start “%@” from its disk?" : {},
+    "Start “%@”, then try again." : {},
     "Starting" : {},
     "Starting the System" : {},
     "Starting…" : {},
@@ -580,7 +665,10 @@
     "Temporary" : {
       "comment" : "A machine that goes away when it stops"
     },
+    "Terminal" : {},
+    "That Didn’t Work" : {},
     "That Wasn’t Stopped" : {},
+    "The account signed in to “%@” isn’t allowed to do this." : {},
     "The agent asked again. Answer the newer question." : {},
     "The agent can also copy other files of “%@” without asking." : {},
     "The agent doesn’t need it anymore" : {},
@@ -591,21 +679,34 @@
     "The agent’s session ended." : {},
     "The Agent’s Session Wasn’t Ended" : {},
     "The Code Expired" : {},
+    "The connection was lost, and what ran in this shell may have ended with it." : {},
     "The copy is a machine of its own, with everything on the disk now." : {},
     "The copy is a machine of its own, with everything on the disk when the snapshot was taken." : {},
     "The demo shows a Mac with example machines. It needs no Mac of yours." : {},
     "The Disk Wasn’t Changed" : {},
     "The Display Is Asleep" : {},
+    "The File Can’t Be Read" : {},
+    "The file can’t be read on this %@." : {},
+    "The File Is Too Large" : {},
     "The keys this %@ uses with your Macs are gone. Remove your Macs, then add them again." : {},
     "The list of your Macs on this %@ can’t be read." : {},
+    "The Machine Didn’t Let You In" : {},
+    "The Machine Has New SSH Keys" : {},
     "The Machine Is Asking" : {},
+    "The Machine Is Busy" : {},
+    "The Machine Is Full" : {},
     "The Machine Is Locked" : {},
+    "The Machine Is Off" : {},
+    "The Machine Is Paused" : {},
     "The Machine Isn’t Running" : {},
+    "The Machine Said No" : {},
     "The machine stands still until it is done." : {},
     "The machine stops at once, as a computer that loses power does. Unsaved work in it is lost." : {},
     "The machine was deleted." : {},
     "The Machine Wasn’t Renamed" : {},
     "The machine’s screen at this step" : {},
+    "The Machine’s Disk Isn’t There" : {},
+    "The New Keys Weren’t Accepted" : {},
     "The passwords don’t match." : {},
     "The Screen Closed" : {},
     "The screen shows once OSMates Agent runs in the machine." : {},
@@ -614,9 +715,22 @@
     "The Snapshot Didn’t Change" : {},
     "The Snapshot Wasn’t Deleted" : {},
     "The Snapshot Wasn’t Taken" : {},
+    "The SSH server of “%@” didn’t answer as expected." : {},
+    "The SSH server of “%@” doesn’t accept this %@’s key." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The SSH server of “%1$@” doesn’t accept this %2$@’s key."
+          }
+        }
+      }
+    },
+    "The terminal uses SSH. Turn it on in the settings of “%@” on your Mac." : {},
     "The time to answer is up" : {},
     "This %@ Can Confirm" : {},
     "This %@ can’t see its machines anymore. To use it again, add it again." : {},
+    "This %@ is full." : {},
     "This %@ isn’t connected to a network." : {},
     "This %@ tells you when an agent on your Mac asks for your permission." : {},
     "This %@’s Keys Can’t Be Used" : {},
@@ -644,10 +758,12 @@
     "To see how the question ended, look at “%@”." : {},
     "To the Mac" : {},
     "To the Machine" : {},
+    "Too Many Terminals" : {},
     "Too Many Viewers" : {},
     "Touch" : {},
     "TPM" : {},
     "Trackpad" : {},
+    "Transfers" : {},
     "Try Again" : {},
     "Try again in a minute." : {},
     "Try the Demo" : {},
@@ -706,7 +822,9 @@
         }
       }
     },
-    "Waiting" : {},
+    "Waiting" : {
+      "comment" : "A file that is sent after another one"
+    },
     "Waiting for %@" : {},
     "Waiting for an Answer" : {
       "comment" : "What an agent asked for"
@@ -715,6 +833,7 @@
     "Waiting for Your Mac…" : {},
     "Waiting to Start" : {},
     "What agents do on this machine is recorded and comes up here." : {},
+    "What answered isn’t the “%@” your Mac knows, so nothing was sent to it." : {},
     "What It Can Do" : {},
     "What it wrote since %@ is lost." : {},
     "What was downloaded and installed so far is deleted. You can’t undo this." : {},
@@ -764,14 +883,18 @@
     "“%@” can’t be reached." : {},
     "“%@” Can’t Be Removed" : {},
     "“%@” can’t be used now." : {},
+    "“%@” can’t do this now. Try again later." : {},
     "“%@” Can’t Go On" : {},
     "“%@” Didn’t Allow This Device" : {},
     "“%@” didn’t answer." : {},
     "“%@” didn’t get your answer. Answer again." : {},
     "“%@” didn’t get your answer. Check the connection, then answer again." : {},
     "“%@” didn’t take your answer. Answer in OSMates." : {},
+    "“%@” doesn’t take files of this size." : {},
     "“%@” hasn’t said yet how the question ended." : {},
     "“%@” Is Added" : {},
+    "“%@” is working on it. Try again when it’s done." : {},
+    "“%@” may still be starting. If it stays like this, install OSMates Agent in it." : {},
     "“%@” removed this %@." : {
       "localizations" : {
         "en" : {
@@ -782,6 +905,7 @@
         }
       }
     },
+    "“%@” shows other keys than before. That is expected after its system was installed again. Otherwise something else may answer in its place." : {},
     "“%@” Stopped" : {},
     "“%@” takes no more requests now. Try again in 10 minutes." : {},
     "“%@” Wasn’t Cloned" : {},
@@ -790,6 +914,7 @@
     "“%@” Wasn’t Removed" : {},
     "“%@” Wasn’t Restarted" : {},
     "“%@” Wasn’t Reverted" : {},
+    "“%@” Wasn’t Signed In" : {},
     "“%@” Wasn’t Started" : {},
     "“%@” Wasn’t Stopped" : {},
     "“%@” Wasn’t Suspended" : {}

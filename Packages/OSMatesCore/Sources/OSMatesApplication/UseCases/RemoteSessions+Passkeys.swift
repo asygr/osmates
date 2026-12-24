@@ -7,11 +7,11 @@ extension RemoteSessions: RemotePasskeyService, RemotePasskeyHelperService {
 
     public func invitePasskey() async throws -> PasskeyInvite {
         guard try currentSettings().tailnet else {
-            throw ServiceError.remoteUnavailable("the browser at this Mac's tailnet name is off: turn it on first")
+            throw ServiceError.remoteUnavailable(.remote(.browserOffTurnOn))
         }
         guard let site = tailnet.name else {
-            let reason = if case .failed(let problem) = tailnet { problem.reason } else { "it isn't serving yet" }
-            throw ServiceError.remoteUnavailable("the browser at this Mac's tailnet name can't be reached: \(reason)")
+            let problem = if case .failed(let problem) = tailnet { problem } else { nil as TailnetProblem? }
+            throw ServiceError.remoteUnavailable(.remote(.browserUnreachable(problem)))
         }
         let at = now()
         invites = invites.filter { $0.value.expiresAt > at }
@@ -98,18 +98,27 @@ extension RemoteSessions: RemotePasskeyService, RemotePasskeyHelperService {
         changed()
     }
 
-    public func removePushSubscription(_ endpoint: String, for id: RemoteDeviceID) async throws {
+    public func removePushSubscription(_ subscription: String, for id: RemoteDeviceID) async throws {
         guard let index = try deviceBook().passkeys.firstIndex(where: { $0.id == id }),
-            try deviceBook().passkeys[index].subscriptions.contains(where: { $0.endpoint == endpoint })
+            try deviceBook().passkeys[index].subscriptions.contains(where: { $0.id == subscription })
         else { return }
-        try changeDevices { $0.passkeys[index].subscriptions.removeAll { $0.endpoint == endpoint } }
+        try changeDevices { $0.passkeys[index].subscriptions.removeAll { $0.id == subscription } }
         changed()
+    }
+
+    // What the remote API takes a browser for, with the Tailnet listener's switch.
+    func passkeysChanged() {
+        guard let settings = try? currentSettings(), settings.tailnet, let book = try? deviceBook() else {
+            api?.passkeys(are: [])
+            return
+        }
+        api?.passkeys(are: book.passkeys)
     }
 
     // A passkey speaks only while the Tailnet listener is on, and only at the name it was made at.
     func passkey(_ id: RemoteDeviceID) throws -> Passkey {
         guard try currentSettings().tailnet else {
-            throw ServiceError.remoteUnavailable("the browser at this Mac's tailnet name is off")
+            throw ServiceError.remoteUnavailable(.remote(.browserOff))
         }
         guard let passkey = try deviceBook().passkeys.first(where: { $0.id == id }) else {
             throw ServiceError.deviceNotAllowed("its passkey was removed from this Mac")

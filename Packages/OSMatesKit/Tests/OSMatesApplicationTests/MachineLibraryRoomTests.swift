@@ -91,9 +91,9 @@ import Testing
         }
     }
 
-    // In the Mac's own number format.
+    // Fixed, whatever the Mac's region (ADR-0275).
     static func size(_ bytes: UInt64) -> String {
-        bytes.formatted(.byteCount(style: .file))
+        bytes.formatted(.byteCount(style: .file).locale(Locale(identifier: "en_US_POSIX")))
     }
 
     @Test func saysWhatToFree() {

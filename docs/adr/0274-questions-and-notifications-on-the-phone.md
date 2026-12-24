@@ -39,7 +39,8 @@ date: 2026-12-24
    confirmation keys stay with the app. The list of Macs is in the group's folder.
 6. **The build says whether it has iCloud.** `OSMATES_MOBILE_ICLOUD` picks the entitlements of the app and the extension
    and writes the container's name into both `Info.plist` files. `BuildFeatures` reads it, and without it nothing touches
-   CloudKit, the app group or push. It is `NO` in the repository.
+   CloudKit, the app group or push. It is `NO` in the repository, and `YES` in the App Store's archive
+   ([ADR-0281](0281-app-store-release-of-the-mobile-app.md)).
 7. **The bundle IDs are `com.osmates.OSMates.Mobile` and `com.osmates.OSMates.Mobile.Notifications`,** the container
    `iCloud.com.osmates.OSMates`.
 8. **A page never opens by itself.** While the app is in front, a new question changes the badge of its place, and over a

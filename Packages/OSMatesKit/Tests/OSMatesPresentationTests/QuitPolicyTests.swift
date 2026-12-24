@@ -197,7 +197,7 @@ import Testing
 
     // A Shut Down the hold refused leaves Force Stop, not a note alone.
     @Test func aRefusedShutDownAsksToForceTheStop() {
-        let refused = ServiceError.machinePaused("dev", Self.low.description, reason: Self.low)
+        let refused = ServiceError.machinePaused("dev", .hold(Self.low), reason: Self.low)
 
         #expect(QuitPolicy.question(after: refused, quitting: .shutDown) == .forceStop(.held(Self.low)))
         #expect(QuitPolicy.question(after: refused, quitting: .suspend) == nil)

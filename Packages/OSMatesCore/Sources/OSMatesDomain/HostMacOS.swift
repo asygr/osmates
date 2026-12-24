@@ -42,12 +42,14 @@ public enum MacOSFeature: String, Codable, CaseIterable, Hashable, Sendable {
     }
 
     // What a person reads after "This Mac doesn't offer"; nil for a swap the person never sees.
-    public var spoken: String? {
+    public var spoken: String? { spoken(in: .english) }
+
+    public func spoken(in words: Wording) -> String? {
         switch self {
-        case .usbPassthrough: "USB devices in machines"
-        case .linuxGraphicsOnVirtualization: "3D acceleration on Apple Virtualization"
-        case .linuxSecureBootOnVirtualization: "Secure Boot on Apple Virtualization"
-        case .macGuestProvisioning: "unattended macOS setup"
+        case .usbPassthrough: words("USB devices in machines")
+        case .linuxGraphicsOnVirtualization: words("3D acceleration on Apple Virtualization")
+        case .linuxSecureBootOnVirtualization: words("Secure Boot on Apple Virtualization")
+        case .macGuestProvisioning: words("unattended macOS setup")
         case .macOS27Guests, .guestWaitTime, .pendingSError, .processorRegisters27, .metricManager,
             .languageModelContextOptions, .audioUnitAccess, .imageTypeAllowList, .sampleBufferReceiver:
             nil
@@ -78,18 +80,20 @@ public struct HostMacOS: Codable, Hashable, Sendable, CustomStringConvertible {
     }
 
     // "This Mac doesn't offer USB devices in machines, which needs macOS 27 or later."
-    public static func unavailable(_ feature: MacOSFeature) -> String {
+    public static func unavailable(_ feature: MacOSFeature, in words: Wording = .english) -> String {
         switch feature {
         case .macOS27Guests:
-            "This Mac doesn't install or run macOS 27, which needs \(needs(feature))."
+            words("This Mac doesn't install or run macOS 27, which needs \(needs(feature, in: words)).")
         default:
-            "This Mac doesn't offer \(feature.spoken ?? feature.rawValue), which needs \(needs(feature))."
+            words(
+                "This Mac doesn't offer \(feature.spoken(in: words) ?? feature.rawValue), which needs \(needs(feature, in: words))."
+            )
         }
     }
 
     // "macOS 27 or later".
-    public static func needs(_ feature: MacOSFeature) -> String {
-        "macOS \(feature.minimum.shortDescription) or later"
+    public static func needs(_ feature: MacOSFeature, in words: Wording = .english) -> String {
+        words("macOS \(feature.minimum.shortDescription) or later")
     }
 
     public var description: String { "macOS \(version)" }

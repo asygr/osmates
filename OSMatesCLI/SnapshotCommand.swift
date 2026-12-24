@@ -50,7 +50,7 @@ struct SnapshotCommand: AsyncParsableCommand {
             }
             print(
                 "Took snapshot \"\(snapshot.name)\" of \(machine)\(snapshot.includesMemory ? " with its memory" : "")."
-                    + (snapshot.caveat.map { " \($0)" } ?? ""))
+                    + (snapshot.caveat(in: .english).map { " \($0)" } ?? ""))
         }
     }
 
@@ -106,7 +106,7 @@ struct SnapshotCommand: AsyncParsableCommand {
             let result = try await service.revert(machine, to: snapshot)
             print("Reverted \(result.status.name) to \"\(snapshot)\"; it is \(result.status.state.rawValue).")
             // A save before a macOS update: Software Update still offers it (ADR-0133).
-            if let afterRevert = target?.origin.macOSUpdate?.afterRevert {
+            if let afterRevert = target?.origin.macOSUpdate?.afterRevert(in: .english) {
                 print(afterRevert)
             }
             if let saved = result.savedBefore {

@@ -83,14 +83,13 @@ public struct LibraryRoamingBundles: RoamingBundles {
             libtpmsProfile: configuration.hasTPM ? libtpmsProfile : nil, unchanged: unchanged, changes: changes)
         if let state = checkpoint.files[RoamingFileName.tpmState], TPMStateFile.version(of: state) != 2 {
             await checkpoint.discard()
-            throw ServiceError.invalidInput(
-                "\(configuration.name)'s TPM state isn't sealed yet: start it and shut it down once, then try again.")
+            throw ServiceError.roaming(.tpmNotSealed(machine: configuration.name))
         }
         do {
             checkpoint.files[RoamingFileName.configuration] = try configuration.forImage().encoded()
         } catch {
             await checkpoint.discard()
-            throw ServiceError.storageFailed(String(describing: error))
+            throw ServiceError.storageFailed(FailureReason(error))
         }
         return checkpoint
     }

@@ -245,7 +245,11 @@ import Testing
                     switch problem {
                     case .storeUnavailable, .writeUnresolved: .temporary
                     case .unknownStore, .storeLacksConditionalWrites, .storeIsPublic, .deviceNotApproved,
-                        .recoveryKeyInvalid, .onAnotherMac, .movedAway, .parked, .pointerLost, .enableStopped:
+                        .recoveryKeyInvalid, .onAnotherMac, .movedAway, .parked, .pointerLost, .enableStopped,
+                        .storeNameInvalid, .storeNameTaken, .noStore, .noStoreNamed, .systemDoesNotRoam,
+                        .kindDoesNotRoam, .roamsAlready, .notRoaming, .notInAnyStore, .shutDownToPark,
+                        .shutDownToMoveHere, .tpmNotSealed, .machinesFirst, .notAMac, .joinRequestGone,
+                        .fingerprintDiffers, .ownRecoveryKey, .recoveryKeyChanged:
                         .wrongInput
                     case .storeRefused(_, let status, let code, _, _, _):
                         status == nil || code == "RequestTimeTooSkewed" ? .wrongInput : .failed
@@ -387,7 +391,7 @@ import Testing
         let explanation = ServiceError.insufficientSpace(
             needed: 20 << 30, available: 12 << 30, volume: "Macintosh HD", purpose: .start
         ).explanation
-        let shortfall = UInt64(8 << 30).formatted(.byteCount(style: .file))
+        let shortfall = UInt64(8 << 30).formatted(.byteCount(style: .file).locale(Locale(identifier: "en_US_POSIX")))
         #expect(explanation.suggestion == "Free \(shortfall) on Macintosh HD, then try again.")
         #expect(explanation.actions.isEmpty)
         let paused = ServiceError.machinePaused(

@@ -118,15 +118,13 @@ import Testing
     }
 
     func tailnetListener(
-        machineNetworks: [IPRange] = [], admits: (@Sendable (DevicePeer, DevicePeerFilter) -> Bool)? = nil
-    ) async throws -> TailnetWebListener {
-        let service = FakePasskeyHelper()
-        return try await TailnetWebListener(
-            port: 0, security: .plain, addresses: [IPAddress("127.0.0.1")!],
-            endpoint: WebEndpoint(
-                site: TailnetWebTests.site, macName: "Studio", requests: service, service: service,
-                sessions: WebSessions(), signer: nil),
-            machineNetworks: machineNetworks, admits: admits)
+        machineNetworks: [IPRange] = [],
+        admits: @escaping @Sendable (DevicePeer, DevicePeerFilter) -> Bool = { peer, filter in
+            BrowserListener.admits(peer, addresses: [IPAddress("127.0.0.1")!], filter: filter)
+        }
+    ) async throws -> BrowserListener {
+        try await BrowserListener(
+            port: 0, security: .plain, site: BrowserMac().site, machineNetworks: machineNetworks, admits: admits)
     }
 
     @Test func aPeerOutsideTheTailnetGetsNoByteOfTheTailnetListener() async throws {

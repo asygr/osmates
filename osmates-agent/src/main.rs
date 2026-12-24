@@ -21,6 +21,7 @@ mod dragdrop;
 mod files;
 mod grow;
 mod helper;
+mod home;
 mod host;
 mod identity;
 mod info;

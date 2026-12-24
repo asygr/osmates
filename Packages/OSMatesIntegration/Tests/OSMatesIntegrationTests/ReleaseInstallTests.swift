@@ -567,7 +567,8 @@ extension IntegrationTests {
                     return status?.state == .failed || status?.state == .running
                 }, "the worker did not report: \(String(describing: status))")
             print(
-                "The worker of the quarantined copy: \(status?.state.rawValue ?? "nothing"), \(status?.detail ?? "")")
+                "The worker of the quarantined copy: \(status?.state.rawValue ?? "nothing"), \(status?.detail?.description ?? "")"
+            )
         }
 
         // ADR-0123: a real logout and login at the guest's login window. launchd runs the login job in the new session,

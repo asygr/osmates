@@ -64,7 +64,7 @@ public final class AddStoreModel: Identifiable {
         endpointURL.map(RoamingTier.init(endpoint:))
     }
 
-    public var endpointRefusal: String? {
+    public var endpointRefusal: RoamingStoreReason? {
         endpointURL.flatMap { RoamingEndpoint($0).refusal }
     }
 

@@ -230,18 +230,21 @@ public struct SoundReport: Codable, Hashable, Sendable {
     }
 }
 
-public enum SoundError: Error, Equatable, Sendable, CustomStringConvertible {
+public enum SoundError: Error, Codable, Hashable, Sendable, Worded {
     case notOnThisMachine
     // A change for a spec file's machine on Virtualization.framework, which has no config.json for its next start.
     case takenFromSpecFile
 
-    public var description: String {
+    public func description(in words: Wording) -> String {
         switch self {
         case .notOnThisMachine:
-            "This Linux machine has no sound device: only machines on the OSMates engine, and the catalog's "
-                + "desktops and their clones, have one."
+            words(
+                """
+                This Linux machine has no sound device: only machines on the OSMates engine, and the catalog's \
+                desktops and their clones, have one.
+                """)
         case .takenFromSpecFile:
-            "A machine from a spec file takes its mute and microphone from the spec file when it starts."
+            words("A machine from a spec file takes its mute and microphone from the spec file when it starts.")
         }
     }
 }

@@ -1,7 +1,7 @@
 import Foundation
 
 // A refusal in the Mac's words.
-public struct MacProblem: Hashable, Sendable {
+public struct MacProblem: Hashable, Sendable, Codable {
     public static let noSuchMachine = "noSuchMachine"
     public static let machineNotRunning = "machineNotRunning"
     public static let noDisplay = "noDisplay"
@@ -19,15 +19,31 @@ public struct MacProblem: Hashable, Sendable {
     public static let questionClosed = "questionClosed"
     public static let questionExpired = "questionExpired"
     public static let questionChanged = "questionChanged"
+    public static let machineBusy = "machineBusy"
+    public static let machinePaused = "machinePaused"
+    public static let machineSuspended = "machineSuspended"
+    public static let machineOffline = "machineOffline"
+    public static let insufficientSpace = "insufficientSpace"
+    public static let guestUnavailable = "guestUnavailable"
+    public static let guestNotSignedIn = "guestNotSignedIn"
+    public static let guestRefused = "guestRefused"
+    public static let noSuchFile = "noSuchFile"
+    public static let outsideHome = "outsideHome"
+    public static let tooLarge = "tooLarge"
+    public static let sshOff = "sshOff"
+    public static let hostKeyChanged = "hostKeyChanged"
+    public static let tooManyTerminals = "tooManyTerminals"
     // A Watch may ask for less than its iPhone.
     public static let callerNotAllowed = "callerNotAllowed"
+    public static let managedOff = "managedOff"
+    public static let turnedOff = "turnedOff"
     public static let noSuchRecording = "noSuchRecording"
     public static let noSuchMedia = "noSuchMedia"
     public static let keyInUse = "keyInUse"
     public static let notAnIPhone = "notAnIPhone"
 
     // What in the request is wrong, by a JSON pointer.
-    public struct Field: Hashable, Sendable {
+    public struct Field: Hashable, Sendable, Codable {
         public var pointer: String
         public var detail: String
 
@@ -45,16 +61,21 @@ public struct MacProblem: Hashable, Sendable {
     public var title: String
     public var detail: String?
     public var fields: [Field]
+    // With `hostKeyChanged`, the machine's new ones.
+    public var fingerprints: [String]
 
-    public init(code: String, title: String, detail: String? = nil, fields: [Field] = []) {
+    public init(
+        code: String, title: String, detail: String? = nil, fields: [Field] = [], fingerprints: [String] = []
+    ) {
         self.code = code
         self.title = title
         self.detail = detail
         self.fields = fields
+        self.fingerprints = fingerprints
     }
 }
 
-public enum KeyFailure: Error, Hashable, Sendable {
+public enum KeyFailure: Error, Hashable, Sendable, Codable {
     // They were here once and a Mac still knows them.
     case lost
     // Before the first unlock after a restart.
@@ -65,7 +86,7 @@ public enum KeyFailure: Error, Hashable, Sendable {
 }
 
 // Why a Mac can't be used now.
-public enum MacFailure: Error, Hashable, Sendable {
+public enum MacFailure: Error, Hashable, Sendable, Codable {
     case noNetwork
     case localNetworkDenied
     case unreachable
@@ -100,7 +121,7 @@ public enum MacFailure: Error, Hashable, Sendable {
     }
 }
 
-public enum PairingFailure: Error, Hashable, Sendable {
+public enum PairingFailure: Error, Hashable, Sendable, Codable {
     case notAPairingCode
     case notAnAddress
     // No window for this method is open on the Mac.
@@ -116,4 +137,15 @@ public enum PairingFailure: Error, Hashable, Sendable {
     // The list of Macs can't be written.
     case notSaved
     case mac(MacFailure)
+}
+
+extension MacFailure {
+    // Without the person.
+    public var isWorthAnotherTry: Bool {
+        switch self {
+        case .refused(let problem): problem.code == MacProblem.serviceUnavailable
+        case .removed, .macTooOld, .appTooOld, .keys, .cannotConfirm: false
+        case .noNetwork, .localNetworkDenied, .unreachable, .otherComputer, .endedAfterKey, .maybeRemoved: true
+        }
+    }
 }

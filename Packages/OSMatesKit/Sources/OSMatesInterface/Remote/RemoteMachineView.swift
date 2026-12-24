@@ -21,7 +21,7 @@ public struct RemoteMachineView<Display: View>: View {
                 display
                     .overlay {
                         RemoteAgentPointer(
-                            holder: model.lease?.name, pointer: model.agentPointer,
+                            holder: model.lease?.name, pointer: model.shownAgentPointer,
                             place: model.agentPointerPlace.map { CGPoint(x: $0.x, y: $0.y) })
                     }
                     .opacity(model.heldReason == nil ? 1 : 0.3)
@@ -58,7 +58,8 @@ public struct RemoteMachineView<Display: View>: View {
         case .held:
             if let explanation = model.heldExplanation {
                 MessagePage(
-                    symbol: "pause.circle", title: explanation.problem.description, text: explanation.suggestion,
+                    symbol: "pause.circle", title: explanation.shown.problem.description,
+                    text: explanation.shown.suggestion,
                     isOverScreen: true
                 ) {
                     if model.heldOffersSignIn {
@@ -87,8 +88,8 @@ public struct RemoteMachineView<Display: View>: View {
             .accessibilityIdentifier("remoteMachine.ended")
         case .refused(let explanation):
             MessagePage(
-                symbol: "exclamationmark.triangle", title: explanation.problem.description,
-                text: explanation.suggestion
+                symbol: "exclamationmark.triangle", title: explanation.shown.problem.description,
+                text: explanation.shown.suggestion
             ) {
                 if model.isMachineOff {
                     openAgainButton
@@ -127,6 +128,14 @@ public struct RemoteMachineView<Display: View>: View {
                 button(.shutDown, enabled: model.canShutDown, identifier: "remoteMachine.shutDown") {
                     await model.shutDown()
                 }
+            }
+            if model.displays.count > 1 {
+                Picker(RemoteMachineWords.displayPicker, selection: Bindable(model).displayID) {
+                    ForEach(Array(model.displays.enumerated()), id: \.element.id) { index, display in
+                        Text(verbatim: RemoteMachineWords.display(index + 1)).tag(Optional(display.id))
+                    }
+                }
+                .accessibilityIdentifier("remoteMachine.displays")
             }
             Menu {
                 RemoteSendKeysItems(model: model)
@@ -189,9 +198,26 @@ public enum RemoteMachineWords {
             bundle: .module)
     }
 
+    // With one display there is nothing to choose.
+    public static func display(_ number: Int) -> String {
+        String(localized: "Display \(number)", bundle: .module)
+    }
+    public static var displayPicker: String { String(localized: "Display", bundle: .module) }
+
     // The window has no I/O menu, so while VoiceOver keeps Control-Option, leaving the window releases the keyboard.
-    public static func displayHelp(releasesWithChord: Bool) -> String {
-        releasesWithChord
+    public static func displayHelp(releasesWithChord: Bool, needsTakeControl: Bool = false) -> String {
+        if needsTakeControl {
+            return releasesWithChord
+                ? String(
+                    localized:
+                        "Click the display to send keys to the machine. Press Control-Option to release the keyboard. While an agent uses the machine, choose Take Control first.",
+                    bundle: .module)
+                : String(
+                    localized:
+                        "Click the display to send keys to the machine. Switch to another window to release the keyboard. While an agent uses the machine, choose Take Control first.",
+                    bundle: .module)
+        }
+        return releasesWithChord
             ? String(
                 localized:
                     "Click the display to send keys to the machine. Press Control-Option to release the keyboard. While an agent uses the machine, click, scroll or type in it to take control.",
@@ -277,7 +303,7 @@ public enum RemoteMachineWords {
                 bundle: .module)
         case .noSessionSnapshot:
             String(localized: "“\(machine)” has no snapshot of an agent’s session to return to.", bundle: .module)
-        case .refused(_, let text): text
+        case .refused(_, let explanation): explanation.shown.description
         }
     }
 

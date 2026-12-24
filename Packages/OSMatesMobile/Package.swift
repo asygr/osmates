@@ -11,14 +11,16 @@ let fakeMac = Target.Dependency.product(name: "OSMatesFakeMac", package: "OSMate
 
 let package = Package(
     name: "OSMatesMobile",
-    // macOS for `swift test` alone.
+    // macOS for its tests, and for the client that OSMatesKit's OSMatesMacClient shares (ADR-0279).
     platforms: [.macOS("26.4"), .iOS(.v26), .watchOS(.v26)],
     products: [
         .library(name: "OSMatesMobileDomain", targets: ["OSMatesMobileDomain"]),
         .library(name: "OSMatesMobileApplication", targets: ["OSMatesMobileApplication"]),
         .library(name: "OSMatesMobileDevice", targets: ["OSMatesMobileDevice"]),
+        .library(name: "OSMatesMobileKeys", targets: ["OSMatesMobileKeys"]),
         .library(name: "OSMatesMobileQuestions", targets: ["OSMatesMobileQuestions"]),
         .library(name: "OSMatesMobileClient", targets: ["OSMatesMobileClient"]),
+        .library(name: "OSMatesMobileTerminal", targets: ["OSMatesMobileTerminal"]),
         .library(name: "OSMatesMobileDemo", targets: ["OSMatesMobileDemo"]),
         .library(name: "OSMatesMobilePresentation", targets: ["OSMatesMobilePresentation"]),
     ],
@@ -28,6 +30,8 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-openapi-urlsession", exact: "1.4.0"),
         .package(url: "https://github.com/apple/swift-http-types", exact: "1.9.0"),
         .package(url: "https://github.com/apple/swift-certificates.git", exact: "1.23.0"),
+        .package(url: "https://github.com/apple/swift-nio.git", exact: "2.106.1"),
+        .package(url: "https://github.com/apple/swift-nio-ssh.git", exact: "0.15.5"),
         .package(url: "https://github.com/apple/swift-asn1.git", exact: "1.8.0"),
     ],
     targets: [
@@ -35,8 +39,12 @@ let package = Package(
         .target(name: "OSMatesMobileApplication", dependencies: ["OSMatesMobileDomain", screenViewer]),
         .target(
             name: "OSMatesMobileDevice",
+            dependencies: ["OSMatesMobileApplication", "OSMatesMobileDomain", remoteProtocol]),
+        // Makes keys and their certificates. Apart, so that the Mac's app links no swift-certificates (ADR-0151).
+        .target(
+            name: "OSMatesMobileKeys",
             dependencies: [
-                "OSMatesMobileApplication", "OSMatesMobileDomain", remoteProtocol,
+                "OSMatesMobileApplication", "OSMatesMobileDevice", "OSMatesMobileDomain", remoteProtocol,
                 .product(name: "X509", package: "swift-certificates"),
                 .product(name: "SwiftASN1", package: "swift-asn1"),
             ]),
@@ -53,11 +61,20 @@ let package = Package(
                 remoteProtocol, runtime, httpTypes, screenViewer, screenWire,
                 .product(name: "OpenAPIURLSession", package: "swift-openapi-urlsession"),
             ]),
+        // SSH in the app, apart so that nothing else links it.
+        .target(
+            name: "OSMatesMobileTerminal",
+            dependencies: [
+                "OSMatesMobileApplication", "OSMatesMobileDevice", "OSMatesMobileDomain", screenViewer, screenWire,
+                .product(name: "NIOCore", package: "swift-nio"), .product(name: "NIOPosix", package: "swift-nio"),
+                .product(name: "NIOSSH", package: "swift-nio-ssh"),
+            ]),
         .target(
             name: "OSMatesMobileDemo",
             dependencies: [
                 "OSMatesMobileApplication", "OSMatesMobileClient", "OSMatesMobileDevice", "OSMatesMobileDomain",
-                "OSMatesMobileQuestions", api, fakeMac, remoteProtocol, runtime, screenViewer,
+                "OSMatesMobileQuestions", "OSMatesMobileTerminal", .product(name: "NIOCore", package: "swift-nio"),
+                .product(name: "NIOSSH", package: "swift-nio-ssh"), api, fakeMac, remoteProtocol, runtime, screenViewer,
             ],
             resources: [.process("Resources")]),
         .target(
@@ -77,8 +94,9 @@ let package = Package(
         .testTarget(
             name: "OSMatesMobileClientTests",
             dependencies: [
-                "OSMatesMobileClient", "OSMatesMobileDemo", "OSMatesMobileDevice", "OSMatesMobileQuestions",
-                "OSMatesMobileTesting", api, fakeMac, remoteProtocol, runtime, httpTypes, screenViewer, screenWire,
+                "OSMatesMobileClient", "OSMatesMobileDemo", "OSMatesMobileDevice", "OSMatesMobileKeys",
+                "OSMatesMobileQuestions", "OSMatesMobileTerminal", "OSMatesMobileTesting", api, fakeMac,
+                remoteProtocol, runtime, httpTypes, screenViewer, screenWire,
             ]),
         .testTarget(
             name: "OSMatesMobilePresentationTests",

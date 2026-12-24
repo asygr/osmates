@@ -26,6 +26,8 @@ public protocol GuestAgent: Sendable {
     func write(_ chunk: GuestFileWrite) async throws
     func status(ofFile path: String) async throws -> GuestFileStatus
     func digest(ofFile path: String) async throws -> GuestFileDigest
+    // The person's own files, which the agent keeps within their home (ADR-0276).
+    func homeFiles(_ request: HomeFileRequest) async throws -> HomeFileReply
     // Writes what the guest's file systems hold in memory to its disks.
     func flushDisks() async throws
     func setClock(to date: Date) async throws

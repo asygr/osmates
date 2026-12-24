@@ -43,20 +43,20 @@ extension VirtualMachineRunner {
         case .keep:
             await resetTimeoutDetection(with: agent, in: &passed)
         case .install(let replacing):
-            beginDriverChange("installing the Windows 3D driver \(package.name)", agent: agent, identity: identity)
+            beginDriverChange(.installingGraphicsDriver(package.name), agent: agent, identity: identity)
             await installGraphicsDriver(package, replacing: replacing, with: agent, in: &passed)
             await endDriverChange()
         case .remove(let infs):
             let published = await packages(infs, of: package, with: agent, in: &passed)
             guard !published.isEmpty else { return }
-            beginDriverChange("removing the Windows 3D driver", agent: agent, identity: identity)
+            beginDriverChange(.removingGraphicsDriver, agent: agent, identity: identity)
             await removeGraphicsDriver(published, with: agent, in: &passed)
             await endDriverChange()
         }
     }
 
     // Guest requests wait as during the driver set's pass, and display reports are held until it ends (ADR-0114).
-    private func beginDriverChange(_ work: String, agent: any GuestAgent, identity: GuestAgentIdentity) {
+    private func beginDriverChange(_ work: GuestAgentProblem, agent: any GuestAgent, identity: GuestAgentIdentity) {
         setAgent(.installingDrivers(agent, identity, since: guestNow))
         graphicsDriverWork = work
         isInstallingDrivers = true

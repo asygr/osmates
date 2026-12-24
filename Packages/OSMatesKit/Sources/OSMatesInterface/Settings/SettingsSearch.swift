@@ -1,4 +1,5 @@
 import Foundation
+import OSMatesPresentation
 
 // The sidebar's results: each pane with what it holds that the query finds, in sidebar order (ADR-0217).
 public struct SettingsResults<Entry: SettingsIndexEntry>: Hashable, Sendable {
@@ -26,7 +27,7 @@ public struct SettingsSearch<Entry: SettingsIndexEntry>: Sendable {
         guard !words.isEmpty else { return [] }
         let found = entries.filter { item in
             let own = itemWords(item)
-            let pane = Self.words(item.pane.title)
+            let pane = Self.words(of: item.pane.title)
             return words.allSatisfy { begins($0, any: own) || begins($0, any: pane) }
         }
         return Entry.Pane.allCases.compactMap { pane in
@@ -36,10 +37,14 @@ public struct SettingsSearch<Entry: SettingsIndexEntry>: Sendable {
     }
 
     func itemWords(_ item: Entry) -> [String] {
-        let texts =
-            [String(localized: item.title)] + item.keywords.map { String(localized: $0) }
-            + (extraWords[item] ?? [])
-        return texts.flatMap(Self.words)
+        ([item.title] + item.keywords).flatMap(Self.words(of:)) + (extraWords[item] ?? []).flatMap(Self.words)
+    }
+
+    // The person's language and English, whose words many people know a setting by.
+    static func words(of title: LocalizedStringResource) -> [String] {
+        var english = title
+        english.locale = Locale(identifier: "en")
+        return words(String(localized: title)) + words(String(localized: english))
     }
 
     private func begins(_ word: String, any words: [String]) -> Bool {
@@ -52,7 +57,7 @@ public struct SettingsSearch<Entry: SettingsIndexEntry>: Sendable {
         var words: [String] = []
         text.enumerateSubstrings(in: text.startIndex..., options: .byWords) { word, _, _, _ in
             if let word {
-                words.append(word)
+                words.append(word.foldedForSearch)
             }
         }
         return words

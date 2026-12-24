@@ -1,7 +1,7 @@
 import Foundation
 
 // What a creation does now, as a step with the figures a client shows (ADR-0047).
-public enum CreationStep: Codable, Hashable, Sendable, CustomStringConvertible {
+public enum CreationStep: Codable, Hashable, Sendable, Worded {
     case preparing
     // Bytes of the image downloaded, an earlier attempt's part included, and the whole image's when known.
     case downloading(received: UInt64, total: UInt64?)
@@ -44,8 +44,8 @@ public enum CreationStep: Codable, Hashable, Sendable, CustomStringConvertible {
         }
     }
 
-    static func gigabytes(_ bytes: UInt64) -> String {
-        (Double(bytes) / 1e9).formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "en_US_POSIX")))
+    static func gigabytes(_ bytes: UInt64, in words: Wording = .english) -> String {
+        (Double(bytes) / 1e9).formatted(.number.precision(.fractionLength(1)).locale(words.locale))
     }
 
     // A fraction that is not a number counts as none.
@@ -53,33 +53,34 @@ public enum CreationStep: Codable, Hashable, Sendable, CustomStringConvertible {
         fraction.isFinite ? min(max(fraction, 0), 1) : nil
     }
 
-    public var description: String {
+    public func description(in words: Wording) -> String {
         switch self {
-        case .preparing: "Preparing"
-        case .downloading(let received, let total?): "Downloading \(received >> 20) of \(total >> 20) MiB"
-        case .downloading(let received, nil): "Downloading, \(received >> 20) MiB so far"
-        case .verifying: "Verifying the image"
-        case .unpacking: "Unpacking the image"
+        case .preparing: words("Preparing")
+        case .downloading(let received, let total?): words("Downloading \(received >> 20) of \(total >> 20) MiB")
+        case .downloading(let received, nil): words("Downloading, \(received >> 20) MiB so far")
+        case .verifying: words("Verifying the image")
+        case .unpacking: words("Unpacking the image")
         case .copyingInstallationFile(let copied, let total):
-            "Copying the installation file, \(copied >> 20) of \(total >> 20) MiB"
-        case .waitingForMacOS: "Waiting for a macOS machine to stop"
-        case .installingMacOS(let fraction): "Installing macOS, \(Int((Self.clamped(fraction) ?? 0) * 100))%"
-        case .installingWindows: "Installing Windows"
+            words("Copying the installation file, \(copied >> 20) of \(total >> 20) MiB")
+        case .waitingForMacOS: words("Waiting for a macOS machine to stop")
+        case .installingMacOS(let fraction): words("Installing macOS, \(Int((Self.clamped(fraction) ?? 0) * 100))%")
+        case .installingWindows: words("Installing Windows")
         case .installingDesktop(let fraction?) where Self.clamped(fraction) != nil:
-            "Installing the desktop, \(Int(((Self.clamped(fraction) ?? 0) * 100).rounded()))%"
-        case .installingDesktop: "Installing the desktop"
-        case .installingLinux(let installer): "Installing \(installer.title)"
-        case .settingUpTemplate: "Setting up the template"
-        case .startingMacOS: "Starting macOS for the first time"
-        case .installingGuestAgent: "Installing the guest agent"
-        case .copyingXcode: "Copying Xcode"
-        case .settingUpXcode: "Setting up Xcode"
-        case .downloadingSimulator: "Downloading the iOS Simulator"
-        case .readingMachine: "Reading the machine"
+            words("Installing the desktop, \(Int(((Self.clamped(fraction) ?? 0) * 100).rounded()))%")
+        case .installingDesktop: words("Installing the desktop")
+        case .installingLinux(let installer): words("Installing \(installer.title)")
+        case .settingUpTemplate: words("Setting up the template")
+        case .startingMacOS: words("Starting macOS for the first time")
+        case .installingGuestAgent: words("Installing the guest agent")
+        case .copyingXcode: words("Copying Xcode")
+        case .settingUpXcode: words("Setting up Xcode")
+        case .downloadingSimulator: words("Downloading the iOS Simulator")
+        case .readingMachine: words("Reading the machine")
         case .convertingDisk(let written, let total):
-            "Converting the disk, \(Self.gigabytes(written)) of \(Self.gigabytes(total)) GB"
-        case .finishing: "Finishing"
-        case .stopping: "Stopping the installation"
+            words(
+                "Converting the disk, \(Self.gigabytes(written, in: words)) of \(Self.gigabytes(total, in: words)) GB")
+        case .finishing: words("Finishing")
+        case .stopping: words("Stopping the installation")
         }
     }
 
@@ -119,12 +120,19 @@ public enum CreationInterruption: Codable, Hashable, Sendable, CustomStringConve
     case setUpStopped
     case failed(Explanation)
 
-    public var text: HostText {
+    public var text: HostText { text(in: .english) }
+
+    public func text(in words: Wording) -> HostText {
         switch self {
-        case .installationFileNeeded(let name): "osmatesd stopped while it read \(host: name); hand it over again."
-        case .installerStopped: "The installation stopped with its worker, as when the Mac restarts."
-        case .setUpStopped: "The set-up stopped with its worker, as when the Mac restarts; Resume starts it again."
-        case .failed(let explanation): explanation.text
+        case .installationFileNeeded(let name):
+            words.text("osmatesd stopped while it read \(name); hand it over again.")
+        case .installerStopped: words.text("The installation stopped with its worker, as when the Mac restarts.")
+        case .setUpStopped:
+            words.text(
+                """
+                The set-up stopped with its worker, as when the Mac restarts; Resume starts it again.
+                """)
+        case .failed(let explanation): explanation.explanation(in: words).text
         }
     }
 
@@ -258,9 +266,9 @@ public struct CreationStatus: Codable, Hashable, Sendable, Identifiable {
     public var creation: MachineCreation
     public var state: CreationState
     // Why the installing machine is paused, such as a full host volume, while it is; it goes on by itself (ADR-0046).
-    public var pauseReason: String?
+    @StatedReason public var pauseReason: FailureReason?
 
-    public init(creation: MachineCreation, state: CreationState, pauseReason: String? = nil) {
+    public init(creation: MachineCreation, state: CreationState, pauseReason: FailureReason? = nil) {
         self.creation = creation
         self.state = state
         self.pauseReason = pauseReason

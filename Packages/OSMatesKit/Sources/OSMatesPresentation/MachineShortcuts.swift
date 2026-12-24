@@ -123,12 +123,15 @@ public struct MachineShortcuts: Sendable {
     public func machines(matching text: String) async throws -> [LibraryEntry] {
         let listed = try await machines()
         let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        let spoken = text.foldedForSearch
         let named = listed.filter { entry in
-            [entry.name, entry.hostName].contains { $0?.compare(text, options: options) == .orderedSame }
+            [entry.name, entry.hostName].contains {
+                $0?.foldedForSearch.compare(spoken, options: options) == .orderedSame
+            }
         }
         guard named.isEmpty else { return named }
         return listed.filter { entry in
-            [entry.name, entry.hostName].contains { $0?.range(of: text, options: options) != nil }
+            [entry.name, entry.hostName].contains { $0?.foldedForSearch.range(of: spoken, options: options) != nil }
         }
     }
 
@@ -328,7 +331,7 @@ public struct MachineShortcuts: Sendable {
     // Registering stays the person's choice in the library (ADR-0106).
     private func readiness() throws {
         if isCommandLaunch {
-            throw ShortcutFailure.explained(BackgroundServiceProblem.changing, opensApp: false)
+            throw ShortcutFailure.explained(BackgroundServiceProblem.changing.explanation, opensApp: false)
         }
         if isOnReadOnlyVolume {
             throw ShortcutFailure.explained(BackgroundServiceProblem.readOnlyVolume.explanation, opensApp: false)
@@ -337,7 +340,7 @@ public struct MachineShortcuts: Sendable {
         case .enabled:
             return
         case .notRegistered:
-            throw ShortcutFailure.explained(BackgroundServiceProblem.notRegistered, opensApp: true)
+            throw ShortcutFailure.explained(BackgroundServiceProblem.notRegistered.explanation, opensApp: true)
         case .requiresApproval:
             throw ShortcutFailure.explained(BackgroundServiceProblem.waitingForApproval.explanation, opensApp: false)
         }

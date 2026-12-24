@@ -80,7 +80,7 @@ extension VirtualMachineRunner {
     func stopWindows(
         _ machine: any RunningMachine, _ grace: Grace, started: SuspendingClock.Instant, since: Date,
         shown: WindowsScreen.UpdateWork?
-    ) async -> String? {
+    ) async -> MachineEnd? {
         var stop = WindowsStop(started: started, graceEnds: grace.ends, graceSlept: grace.sleptBefore, update: shown)
         while !hasLetGo, !isForcingStop {
             let now = guestNow
@@ -161,10 +161,10 @@ extension VirtualMachineRunner {
                     startStopRead()
                 }
                 if unheld - stop.lastProgress >= timing.windowsShutdownStall {
-                    return Self.stallCut(timing.windowsShutdownStall)
+                    return .windowsStalled(timing.windowsShutdownStall)
                 }
                 if unheld >= timing.windowsShutdownCap {
-                    return Self.capCut(timing.windowsShutdownCap)
+                    return .windowsStillShuttingDown(timing.windowsShutdownCap)
                 }
                 await reportWait(&stop, since: since, at: now)
             }
@@ -197,7 +197,7 @@ extension VirtualMachineRunner {
         stop.nextDetail = nil
         shutdownWait = nil
         log(Self.pressingAgain)
-        await report(.stopping, detail: Self.pressingAgain)
+        await report(.stopping, detail: FailureReason(Self.pressingAgain))
         try? await pressPowerButton(machine)
         stop.graceEnds = guestNow + grace.timeout
         stop.graceSlept = sleptTime
@@ -216,7 +216,7 @@ extension VirtualMachineRunner {
         }
         stop.lastPowerOff = now
         if !stop.isWaiting, !stop.accepted {
-            await report(.stopping, detail: Self.askingTheAgent)
+            await report(.stopping, detail: FailureReason(Self.askingTheAgent))
         }
         if case .accepted = await askToPowerOff(agent) {
             stop.accepted = true
@@ -250,7 +250,7 @@ extension VirtualMachineRunner {
         }
         waitDetail = detail
         log(detail)
-        await report(.stopping, detail: detail)
+        await report(.stopping, detail: FailureReason(detail))
     }
 
     static func waitDetail(_ wait: ShutdownWait, minutes: Int, stall: Duration) -> String {
@@ -264,15 +264,6 @@ extension VirtualMachineRunner {
             return "Windows is still shutting down (\(soFar)). It is turned off if it shows no progress for "
                 + "\(stall.spoken); \(risk)"
         }
-    }
-
-    static func stallCut(_ stall: Duration) -> String {
-        "Windows showed no progress for \(stall.spoken) while it shut down, so the machine was turned off as by a "
-            + "power cut."
-    }
-
-    static func capCut(_ cap: Duration) -> String {
-        "Windows was still shutting down after \(cap.spoken), so the machine was turned off as by a power cut."
     }
 
     // MARK: - Reading the screen
@@ -356,7 +347,7 @@ extension VirtualMachineRunner {
         let wait = found.map { ShutdownWait(work: .installingUpdates, percent: $0.percent, since: since) }
         guard wait != shutdownWait else { return }
         shutdownWait = wait
-        await report(.running, detail: Self.shutDownRequested)
+        await report(.running, detail: FailureReason(Self.shutDownRequested))
     }
 
     // MARK: - Restarts
@@ -418,29 +409,17 @@ extension VirtualMachineRunner {
         }
         // Also during a stop that waits for Windows.
         if restarts.isLoop, !hasLetGo, !isForcingStop {
-            var detail = Self.loopDetail(
-                inARow, quickBoot: restarts.quickBoot, code: code, readsLate: installation == nil)
+            let screen: WindowsRestartScreen =
+                code.map { .stopCode($0.hex) } ?? (installation == nil ? .notReadYet : .notReadInTime)
+            var detail = FailureReason.ended(.windowsRestarts(inARow, within: restarts.quickBoot, screen))
             // An imported Windows that never reached its agent and stops at 0x7B lacks the preparation (ADR-0117).
             if code?.code == AgentDisc.inaccessibleBootDevice, let spec = assignment?.spec,
                 spec.guestToolsDisc != nil, spec.guestTools == true
             {
-                detail += " " + AgentDisc.inaccessibleBootDeviceHint
+                detail = .ended(.windowsNotPrepared(detail))
             }
             await turnOffAsFailed(detail)
         }
-    }
-
-    // The stop code's name is read off the guest's screen, so only its number is named here; the stopCodeShown event
-    // keeps the name (ADR-0102).
-    static func loopDetail(_ inARow: Int, quickBoot: Duration, code: WindowsStopCode?, readsLate: Bool) -> String {
-        "Windows restarted \(inARow) times in a row, each within \(quickBoot.spoken) of starting, so OSMates turned it "
-            + "off. "
-            + (code.map {
-                "Its screen showed \($0.hex.map { "stop code \($0)" } ?? "a stop code"); vm events names it."
-            }
-                ?? (readsLate
-                    ? "Its screen was not read yet; vm events shows its stop code once it is."
-                    : "Its screen was not read in time."))
     }
 
     // A read that lands after a loop stopped the machine still reaches the events, except an installation's: its

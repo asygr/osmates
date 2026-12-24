@@ -88,7 +88,7 @@ extension VirtualMachineSupervisor {
     func waitingStatus(of machine: MachineConfiguration) -> VirtualMachineStatus? {
         if let wait = lineWait(of: machine.id) {
             return VirtualMachineStatus(
-                id: machine.id, name: machine.name, state: .starting, detail: wait.description,
+                id: machine.id, name: machine.name, state: .starting, detail: FailureReason(wait.description),
                 display: machine.display, startWait: wait)
         }
         if handedOn[machine.id] != nil, records[machine.id].map({ $0.status.state.isFinal }) ?? true {
@@ -264,7 +264,7 @@ extension VirtualMachineSupervisor {
     }
 
     private func noteWaitEnded(_ entry: StartLine.Entry, state: VirtualMachineState, failure: Explanation?) async {
-        let detail = failure?.description ?? "Its start, which waited for a machine to stop, was cancelled."
+        let detail = failure.map { FailureReason.explained($0) } ?? .ended(.startCancelled)
         if records[entry.id] != nil {
             return update(entry.id) { status in
                 status.state = state
@@ -307,7 +307,7 @@ extension VirtualMachineSupervisor {
         startLine.putBackFirst(entry)
         watchQueue()
         let wait = lineWait(of: id, besides: id)
-        append(.state(.starting, detail: wait?.description), for: id, name: record.status.name)
+        append(.state(.starting, detail: wait.map { FailureReason($0.description) }), for: id, name: record.status.name)
         return true
     }
 
@@ -343,7 +343,7 @@ extension VirtualMachineSupervisor {
     }
 
     // The build the memory was saved on, against this Mac's: memory saved before some macOS updates does not load.
-    func notRestored(_ record: Record, because reason: String) async -> ServiceError {
+    func notRestored(_ record: Record, because reason: FailureReason) async -> ServiceError {
         var held: HeldSuspension?
         if let machine = try? await library.machines().first(where: { $0.id == record.spec.id }) {
             held = await library.suspension(of: machine)

@@ -51,50 +51,70 @@ public struct MachineMemory: Codable, Hashable, Sendable {
     }
 
     // Activity Monitor's units.
-    public static func spoken(_ bytes: UInt64) -> String {
-        Int64(clamping: bytes).formatted(.byteCount(style: .memory))
+    public static func spoken(_ bytes: UInt64, in words: Wording = .english) -> String {
+        Int64(clamping: bytes).formatted(.byteCount(style: .memory).locale(words.locale))
     }
 
-    public static let giveItBack = "Shut it down and start it again to give the memory back."
+    public static let giveItBack = giveItBack(in: .english)
+
+    static func giveItBack(in words: Wording) -> String {
+        words("Shut it down and start it again to give the memory back.")
+    }
 
     // A read above the budget that the watch has not told yet says so, without the advice.
-    public var text: String {
-        "Memory: " + body
-    }
+    public var text: String { text(in: .english) }
 
-    public var noticeBody: String { body }
+    public func text(in words: Wording) -> String {
+        words("Memory: \(noticeBody(in: words))")
+    }
 
     // Back under the budget, the watch counts it over until three reads 128 MiB under it (ADR-0149 point 3).
-    private var limit: String {
-        let budget = Self.spoken(budget.bytes)
-        if footprint > self.budget.bytes { return "over its \(budget) budget" }
-        return isOverBudget ? "under its \(budget) budget, which it passed" : "within its \(budget) budget"
+    private func limit(in words: Wording) -> String {
+        let shown = Self.spoken(budget.bytes, in: words)
+        if footprint > budget.bytes { return words("over its \(shown) budget") }
+        return isOverBudget
+            ? words("under its \(shown) budget, which it passed") : words("within its \(shown) budget")
     }
 
-    private var body: String {
+    public var noticeBody: String { noticeBody(in: .english) }
+
+    public func noticeBody(in words: Wording) -> String {
+        let used = Self.spoken(footprint, in: words)
+        let guest = Self.spoken(budget.guestMemory, in: words)
+        let limit = limit(in: words)
         switch budget.engine {
         case .hypervisor:
-            let used = "\(Self.spoken(footprint)) on the Mac, \(limit)"
-            guard isOverBudget else { return "\(used); at most \(Self.spoken(peak)) since it started." }
-            return "\(used) (the guest's \(Self.spoken(budget.guestMemory)) and \(Self.spoken(budget.allowance)) "
-                + "for OSMates). \(Self.giveItBack)"
-        case .virtualization:
-            let used = "OSMates' process for it takes \(Self.spoken(footprint)), \(limit)"
             guard isOverBudget else {
-                return "\(used); Apple Virtualization holds the guest's \(Self.spoken(budget.guestMemory)) in a "
-                    + "process of its own, which Activity Monitor lists by the machine's name."
+                return words("\(used) on the Mac, \(limit); at most \(Self.spoken(peak, in: words)) since it started.")
             }
-            return "\(used). \(Self.giveItBack)"
+            return words(
+                """
+                \(used) on the Mac, \(limit) (the guest's \(guest) and \(Self.spoken(budget.allowance, in: words)) for \
+                OSMates). \(Self.giveItBack(in: words))
+                """)
+        case .virtualization:
+            guard isOverBudget else {
+                return words(
+                    """
+                    OSMates' process for it takes \(used), \(limit); Apple Virtualization holds the guest's \(guest) in \
+                    a process of its own, which Activity Monitor lists by the machine's name.
+                    """)
+            }
+            return words("OSMates' process for it takes \(used), \(limit). \(Self.giveItBack(in: words))")
         }
     }
 
-    public var eventText: String {
-        let taken =
-            switch budget.engine {
-            case .hypervisor: "it takes \(Self.spoken(footprint)) of the Mac's memory"
-            case .virtualization: "OSMates' process for it takes \(Self.spoken(footprint))"
-            }
-        return isOverBudget ? "\(taken), \(limit)" : "\(taken), back within its \(Self.spoken(budget.bytes)) budget"
+    public var eventText: String { eventText(in: .english) }
+
+    public func eventText(in words: Wording) -> String {
+        let used = Self.spoken(footprint, in: words)
+        let limit =
+            isOverBudget
+            ? limit(in: words) : words("back within its \(Self.spoken(budget.bytes, in: words)) budget")
+        return switch budget.engine {
+        case .hypervisor: words("it takes \(used) of the Mac's memory, \(limit)")
+        case .virtualization: words("OSMates' process for it takes \(used), \(limit)")
+        }
     }
 
     // A guest restart keeps the worker, so only a shut down gives the memory back (ADR-0104 points 1 to 3).

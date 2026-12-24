@@ -75,7 +75,7 @@ public struct ConfirmationWords: Hashable, Sendable {
             // A paired Mac asks about the copies on the Mac that runs the machine (ADR-0174).
             host.map { host in String(localized: "Copies on “\(host)” stay as they are.", bundle: .module) }
                 ?? String(localized: "Copies on this Mac stay as they are.", bundle: .module),
-            savedFirst.map(Self.savedFirst),
+            savedFirst.map { Self.savedFirst($0) },
         ]
         return ConfirmationWords(
             title: String(localized: "Undo \(agent)’s session on “\(machine)”?", bundle: .module),
@@ -84,7 +84,7 @@ public struct ConfirmationWords: Hashable, Sendable {
     }
 
     // What a revert saves first, by osmatesd's rule (ADR-0079).
-    public static func savedFirst(_ saved: SavedBeforeRevert) -> String {
+    public static func savedFirst(_ saved: SavedBeforeRevert, in words: Wording = .app) -> String {
         switch saved {
         case .disk(runningWorkIsLost: true):
             String(localized: "OSMates saves the disk first. Unsaved work in open apps is lost.", bundle: .module)
@@ -99,7 +99,9 @@ public struct ConfirmationWords: Hashable, Sendable {
                 localized: "OSMates can’t save the current state first, because the disk is nearly full.",
                 bundle: .module)
         case .nothing(let reason):
-            String(localized: "OSMates can’t save the current state first, because \(reason.cause).", bundle: .module)
+            String(
+                localized: "OSMates can’t save the current state first, because \(reason.cause(in: words)).",
+                bundle: .module)
         case .notAsked:
             String(localized: "Nothing is saved first.", bundle: .module)
         }

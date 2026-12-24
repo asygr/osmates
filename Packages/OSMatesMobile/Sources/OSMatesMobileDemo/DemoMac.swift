@@ -6,6 +6,7 @@ import OSMatesMobileClient
 import OSMatesMobileDevice
 import OSMatesMobileDomain
 import OSMatesMobileQuestions
+import OSMatesMobileTerminal
 import OSMatesRemoteAPI
 import OSMatesRemoteProtocol
 import OpenAPIRuntime
@@ -17,6 +18,7 @@ public struct DemoMac: Sendable {
     private let agent: UserAgent
     private let confirmation: ConfirmationMiddleware
     public let signer: any AnswerSigning
+    public let shells: any ShellOpening
 
     // `confirm` asks the person as a real Mac's key would, with the words for this request.
     public init(
@@ -54,6 +56,11 @@ public struct DemoMac: Sendable {
                 mac.api.desk.identity, deviceID: Self.caller, pin: KeyPin(sha256: Data()), addresses: [Self.address])
         else { throw MacFailure.unreachable }
         self.paired = paired
+        shells = SSHShells(keys: try MemoryKeys())
+        // The others have SSH off.
+        for machine in contents.machines where machine.summary.system?.known == .linux {
+            mac.api.terminals.set(DemoShell.host(name: machine.summary.name), for: machine.summary.id)
+        }
     }
 
     private static let caller = "demo"
@@ -67,9 +74,10 @@ extension DemoMac: MacConnecting {
             client: Client(
                 serverURL: url, transport: self.mac.transport, agent: agent, confirmation: confirmation), mac: paired
         ) {
-            [screens = self.mac.api.screens] path in
-            guard let screen = screens.open(path, by: Self.caller) else { throw MacFailure.unreachable }
-            return screen.channel
+            [api = self.mac.api] path, _ in
+            if let screen = api.screens.open(path, by: Self.caller) { return screen.channel }
+            guard let terminal = api.terminals.open(path, by: Self.caller) else { throw MacFailure.unreachable }
+            return terminal.channel
         }
         return MacConnection(link: link, address: Self.address, details: try await link.details())
     }

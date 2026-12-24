@@ -7,12 +7,13 @@ import OSMatesRemoteProtocol
 public struct DeviceKeySet: Sendable {
     public var tls: TLSIdentity
     public var answer: P256.Signing.PublicKey
-    public var sealing: P256.KeyAgreement.PublicKey
+    // A Mac has none: it is asked over the connection alone.
+    public var sealing: P256.KeyAgreement.PublicKey?
     // Nil without a passcode.
     public var confirmation: P256.Signing.PublicKey?
 
     public init(
-        tls: TLSIdentity, answer: P256.Signing.PublicKey, sealing: P256.KeyAgreement.PublicKey,
+        tls: TLSIdentity, answer: P256.Signing.PublicKey, sealing: P256.KeyAgreement.PublicKey?,
         confirmation: P256.Signing.PublicKey?
     ) {
         self.tls = tls
@@ -52,6 +53,8 @@ public protocol DeviceKeys: Sendable {
     func answerKey() async throws(KeyFailure) -> SigningKey
     // Opens what a Mac left in iCloud.
     func sealingKey() async throws(KeyFailure) -> any SealingKey
+    // For SSH to a machine, in this device's Secure Enclave. It is made when it is first needed.
+    func terminalKey() async throws(KeyFailure) -> TerminalKey
     // Makes what is missing for the first Mac. Later only the confirmation key, which iOS deletes with the passcode.
     func forPairing(isFirst: Bool) async throws(KeyFailure) -> DeviceKeySet
 }

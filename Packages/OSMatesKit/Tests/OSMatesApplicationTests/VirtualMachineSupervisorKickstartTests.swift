@@ -87,7 +87,7 @@ extension VirtualMachineSupervisorTests {
         store.setConsole(Self.desktopConsole("progress 80", "failed selinux: exit 255"), of: id)
 
         let failure = ServiceError.installationFailed(
-            "Fedora's installation said \(guest: "selinux: exit 255"); the console log has what it printed.")
+            .creation(.installerSaid(.fedoraServer, "selinux: exit 255")))
         await #expect(throws: failure) { try await creation.value }
         #expect(control.powerOffCount == 1, "the worker ends the guest left up")
     }
@@ -101,7 +101,7 @@ extension VirtualMachineSupervisorTests {
         launcher.exit(9)
 
         let early = ServiceError.installationFailed(
-            "Fedora stopped before its installation finished; the console log says how far.")
+            .creation(.installerStopped("Fedora", hasLog: true)))
         await #expect(throws: early) { try await creation.value }
     }
 
@@ -112,7 +112,7 @@ extension VirtualMachineSupervisorTests {
         exitsOnPowerOff()
         let (creation, _, _) = try await installingFedora(supervisor)
 
-        await #expect(throws: ServiceError.installationFailed("Fedora was not installed in time.")) {
+        await #expect(throws: ServiceError.installationFailed(.creation(.notInTime(.linux(.fedoraServer))))) {
             try await creation.value
         }
     }

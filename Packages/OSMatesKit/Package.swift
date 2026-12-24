@@ -47,6 +47,8 @@ let package = Package(
         .library(name: "OSMatesIntegrationSupport", targets: ["OSMatesIntegrationSupport"]),
         // For osmates-remoted only: no other program links SwiftNIO (ADR-0150).
         .library(name: "OSMatesRemote", targets: ["OSMatesRemote"]),
+        // This Mac as a client of others' remote API, for the app, the command line and osmates-remoted (ADR-0279).
+        .library(name: "OSMatesMacClient", targets: ["OSMatesMacClient"]),
         // What a seamless window host and the worker say, which a launcher links without OSMatesCore (ADR-0249).
         .library(name: "OSMatesSeamlessWire", targets: ["OSMatesSeamlessWire"]),
         // osmatesd's launchers of the guests' apps and their service, which only osmatesd links (ADR-0249).
@@ -56,7 +58,7 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../OSMatesCore"),
-        // The app for iPhone and iPad, whose client pairs with this Mac's listener in OSMatesRemoteTests alone.
+        // The app for iPhone and iPad, whose client of the remote API is the Mac's too (ADR-0279).
         .package(path: "../OSMatesMobile"),
         .package(path: "../OSMatesRemoteAPI"),
         .package(url: "https://github.com/apple/swift-nio.git", exact: "2.106.1"),
@@ -112,9 +114,31 @@ let package = Package(
             name: "OSMatesVirglBridge", dependencies: ["CVirgl"],
             cSettings: [.treatWarning("unguarded-availability-new", as: .error)]),
         .target(name: "OSMatesVirgl", dependencies: [core, "OSMatesGPU", "OSMatesVirglBridge"]),
+        .target(
+            name: "OSMatesMacClient",
+            dependencies: [
+                core,
+                .product(name: "OSMatesRemoteAPI", package: "OSMatesRemoteAPI"),
+                .product(name: "OSMatesRemoteProtocol", package: "OSMatesRemoteAPI"),
+                .product(name: "OSMatesScreenViewer", package: "OSMatesRemoteAPI"),
+                .product(name: "OSMatesScreenWire", package: "OSMatesRemoteAPI"),
+                .product(name: "OSMatesMobileApplication", package: "OSMatesMobile"),
+                .product(name: "OSMatesMobileClient", package: "OSMatesMobile"),
+                .product(name: "OSMatesMobileDevice", package: "OSMatesMobile"),
+                .product(name: "OSMatesMobileDomain", package: "OSMatesMobile"),
+                .product(name: "OSMatesMobileQuestions", package: "OSMatesMobile"),
+                .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
+                .product(name: "HTTPTypes", package: "swift-http-types"),
+            ]),
         // Foundation Models' on-device model and its tools, behind the MachineDrafter port (ADR-0201).
         .target(name: "OSMatesLanguageModel", dependencies: [core]),
-        .target(name: "OSMatesPresentation", dependencies: [core, "OSMatesSBOM"]),
+        .target(
+            name: "OSMatesPresentation",
+            dependencies: [
+                core, "OSMatesSBOM",
+                .product(name: "OSMatesScreenViewer", package: "OSMatesRemoteAPI"),
+                .product(name: "OSMatesScreenWire", package: "OSMatesRemoteAPI"),
+            ]),
         .target(
             name: "OSMatesInterface",
             dependencies: [core, "OSMatesPresentation", "OSMatesSBOM"],
@@ -146,6 +170,7 @@ let package = Package(
             name: "OSMatesRemote",
             dependencies: [
                 core,
+                .product(name: "OSMatesBrowserPage", package: "OSMatesRemoteAPI"),
                 .product(name: "OSMatesRemoteAPI", package: "OSMatesRemoteAPI"),
                 .product(name: "OSMatesRemoteProtocol", package: "OSMatesRemoteAPI"),
                 .product(name: "OSMatesScreenWire", package: "OSMatesRemoteAPI"),
@@ -292,7 +317,8 @@ let package = Package(
             name: "OSMatesRemoteTests",
             dependencies: [
                 // The page's keys, commands and words are checked against the app's own.
-                core, "OSMatesRemote", "OSMatesExpectations", "OSMatesInterface", "OSMatesPresentation",
+                core, "OSMatesRemote", "OSMatesExpectations", "OSMatesInterface", "OSMatesMacClient",
+                "OSMatesPresentation",
                 // The way of a screen from its machine's worker to a viewer is measured whole.
                 "OSMatesScreen", "OSMatesVideo", "OSMatesTesting",
                 .product(name: "OSMatesRemoteAPI", package: "OSMatesRemoteAPI"),
@@ -302,6 +328,9 @@ let package = Package(
                 .product(name: "OSMatesMobileClient", package: "OSMatesMobile"),
                 .product(name: "OSMatesMobileDevice", package: "OSMatesMobile"),
                 .product(name: "OSMatesMobileDomain", package: "OSMatesMobile"),
+                .product(name: "OSMatesMobileKeys", package: "OSMatesMobile"),
+                .product(name: "OSMatesMobileQuestions", package: "OSMatesMobile"),
+                .product(name: "OSMatesScreenViewer", package: "OSMatesRemoteAPI"),
                 .product(name: "OSMatesScreenWire", package: "OSMatesRemoteAPI"),
                 .product(name: "NIOEmbedded", package: "swift-nio"),
                 .product(name: "X509", package: "swift-certificates"),

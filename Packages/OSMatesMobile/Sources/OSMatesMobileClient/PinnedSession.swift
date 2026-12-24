@@ -2,6 +2,7 @@ import CryptoKit
 import Foundation
 import OSMatesMobileDevice
 import OSMatesMobileDomain
+import OSMatesScreenViewer
 import Synchronization
 
 // One connection to a Mac: TLS 1.3 with this device's key, and the Mac's key or nothing.
@@ -56,6 +57,15 @@ final class PinnedSession: NSObject, URLSessionDelegate, Sendable {
             if isLast { session.invalidateAndCancel() }
         }
         return try await body(session)
+    }
+
+    func socket(
+        _ path: String, _ subprotocol: String, at address: MacAddress
+    ) async throws -> any ScreenChannel {
+        guard path.hasPrefix("/"), let url = URL(string: "wss://\(address.text)\(path)"),
+            url.host() == URL(string: "wss://\(address.text)")?.host()
+        else { throw MacFailure.unreachable }
+        return try await use { WebSocketChannel(session: $0, url: url, subprotocol: subprotocol) }
     }
 
     func close() {

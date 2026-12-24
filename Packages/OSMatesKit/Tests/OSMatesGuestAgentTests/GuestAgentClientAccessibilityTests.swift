@@ -385,7 +385,7 @@ import Testing
             try await call()
             return nil
         } catch ServiceError.guestAgentUnavailable(let reason) {
-            return reason
+            return reason.description
         } catch {
             return nil
         }
@@ -438,7 +438,7 @@ import Testing
         let reason = "a Linux guest without a desktop has no accessibility tree"
         let client = try await Self.refusing(-32007, reason, nil).connect()
 
-        await #expect(throws: ServiceError.guestFeatureUnavailable(reason)) {
+        await #expect(throws: ServiceError.guestFeatureUnavailable(FailureReason(reason))) {
             try await client.accessibilityTree(AccessibilityTreeRequest(), epoch: 1, display: Self.shown)
         }
     }

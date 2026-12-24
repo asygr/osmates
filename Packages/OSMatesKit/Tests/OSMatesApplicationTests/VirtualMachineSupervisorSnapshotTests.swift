@@ -285,7 +285,7 @@ extension VirtualMachineSupervisorTests {
 
         var error: ServiceError? {
             switch self {
-            case .filesFailed: .storageFailed(TestFailure().description)
+            case .filesFailed: .storageFailed(FailureReason(TestFailure().description))
             case .noRoomToStart: VirtualMachineSupervisorTests.refusal(.start)
             case .wasShuttingDown: nil
             }
@@ -373,7 +373,7 @@ extension VirtualMachineSupervisorTests {
         _ = try await runMachine(machine, in: supervisor)
         let target = try await supervisor.createSnapshot(of: "dev", named: "clean", includingMemory: false)
         let full = PauseReason.volumeFull(path: "/Volumes/Data/disk.img")
-        try await supervisor.report(.paused, detail: full.description, pauseReason: full, for: machine.id)
+        try await supervisor.report(.paused, detail: .hold(full), pauseReason: full, for: machine.id)
 
         let result = try await reverting(supervisor, "dev", to: "clean")
 
@@ -391,7 +391,7 @@ extension VirtualMachineSupervisorTests {
         let target = try await supervisor.createSnapshot(of: "dev", named: "clean", includingMemory: false)
         try await supervisor.pause(machine.id)
         try await supervisor.report(
-            .paused, detail: PauseReason.person.description, pauseReason: .person, for: machine.id)
+            .paused, detail: .hold(.person), pauseReason: .person, for: machine.id)
         let taken = control.snapshots.count
         let snapshotsAtPowerOff = Mutex<Int?>(nil)
         control.onPowerOff = { [control] in snapshotsAtPowerOff.withLock { $0 = control.snapshots.count } }
@@ -414,8 +414,9 @@ extension VirtualMachineSupervisorTests {
         var policy = SnapshotPolicy.standard
         policy.includesMemory = true
         _ = try await supervisor.change(.snapshotPolicy(SnapshotPolicyEdit(policy)), of: "dev")
-        let reason = "\(SavedMemoryRefusal.controllersWithoutDriver(["0000:00:0c.0"]))"
-        control.memorySnapshotRefusal = .memoryNotSaved("dev", reason: reason)
+        let refusal = SavedMemoryRefusal.controllersWithoutDriver(["0000:00:0c.0"])
+        let reason = "\(refusal)"
+        control.memorySnapshotRefusal = .memoryNotSaved("dev", reason: .savedMemory(refusal))
 
         let result = try await reverting(supervisor, "dev", to: "clean")
 
@@ -520,7 +521,7 @@ extension VirtualMachineSupervisorTests {
         #expect(boot.spec.savedState == nil && boot.spec.network == machine.network)
         #expect(!boot.opensWindow)
         let status = try await supervisor.info(of: "dev").status
-        #expect(status.state == .running && status.detail?.contains("from its disk") == true)
+        #expect(status.state == .running && status.detail?.description.contains("from its disk") == true)
     }
 
     // A revert that starts a running machine again keeps the window its run had, from memory or the disk (ADR-0079

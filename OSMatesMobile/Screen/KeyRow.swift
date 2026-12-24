@@ -54,6 +54,9 @@ struct KeyRow: View {
             Button("Hide Keyboard", systemImage: "keyboard.chevron.compact.down") { controls.isTyping = false }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.glass)
+                .accessibilityShowsLargeContentViewer {
+                    Label("Hide Keyboard", systemImage: "keyboard.chevron.compact.down")
+                }
             ScrollView(.horizontal) {
                 HStack {
                     ForEach(Self.editing) { key in button(key) }
@@ -68,7 +71,7 @@ struct KeyRow: View {
                         Button {
                             controls.model.tap(KeyUsage.function(number))
                         } label: {
-                            Text(verbatim: "F\(number)")
+                            Text(verbatim: "F\(number)").accessibilityShowsLargeContentViewer()
                         }
                         .buttonStyle(.glass)
                     }

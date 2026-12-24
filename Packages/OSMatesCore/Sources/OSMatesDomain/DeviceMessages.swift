@@ -77,13 +77,15 @@ public struct DeviceListenerState: Codable, Hashable, Sendable {
 // What osmates-remoted asks of osmatesd for the remote API: it carries, and osmatesd decides and keeps.
 public enum DeviceCall: Codable, Hashable, Sendable {
     case serving(DeviceListenerReport)
-    // A connection of a paired device, by an ID the helper gives it.
+    // A paired device's connection or a browser's session, by an ID the helper gives it.
     case connected(UUID, RemoteDeviceID, address: String)
     case disconnected(UUID)
     // From the User-Agent.
     case uses(RemoteDeviceID, appVersion: String?, systemVersion: String?)
 
     case begin(DeviceRequest)
+    // What a browser's person confirmed a request with, for the passkey and the session that were asked.
+    case confirm(PasskeyAssertion, ticket: String, by: RemoteDeviceID, session: UUID)
     case end(UUID, DeviceRequestEnd)
     // Refused before osmatesd was asked, with the contract's code.
     case refused(DeviceRequest, code: String)
@@ -106,11 +108,17 @@ public enum DeviceCall: Codable, Hashable, Sendable {
     case question(String, for: RemoteDeviceID)
     // A compact JWE as it came, for the question of the request's path.
     case answer(String, to: String, way: RemoteAnswerWay, run: UUID)
+    // A browser's, whose request is the proof. The digest is of the question the person was shown.
+    case browserAnswer(RemoteDecision, digest: String, to: String, run: UUID)
     case notifications(RemoteDeviceID)
 
     case machines(MachineRead, by: RemoteDeviceID)
     // By the ID its request's admission gave, once.
     case order(MachineOrder, run: UUID)
+    // `by` is asked again with each piece, so a removed device's file stops.
+    case files(DeviceFileCall, by: RemoteDeviceID)
+    // The connection over the socket that `openTerminal` gave is over.
+    case terminalClosed(UUID)
     // What happened after the event of this ID, waiting for something new. Nil starts now.
     case events(after: String?, by: RemoteDeviceID, wait: Duration)
 }
@@ -168,6 +176,9 @@ public enum DeviceReply: Codable, Hashable, Sendable {
     case question(RemoteQuestionEntry)
     case notifications(DeviceNotifications)
     case machines(MachineAnswer)
+    case files(DeviceFileReply)
+    // Its stream comes beside the reply.
+    case terminal(DeviceTerminal)
     case events(ServedEvents)
     case problem(ServedProblem)
     case refused(DeviceRefusalReason)
@@ -236,7 +247,8 @@ public struct MacDescription: Codable, Hashable, Sendable {
 
 // What this Mac does for a device now, by the document's names.
 public enum MacCapability: String, Codable, Hashable, Sendable, CaseIterable {
-    case createMachines, cloneMachines, snapshots, settings, moves, receiveMachines, recordings
+    case createMachines, cloneMachines, snapshots, settings, moves, receiveMachines, files, terminal, clipboard,
+        recordings
 }
 
 public struct MacOutline: Codable, Hashable, Sendable {

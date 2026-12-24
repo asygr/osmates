@@ -13,8 +13,8 @@ use crate::tunnel::TUNNELS;
 use crate::update::{HangUp, Updates};
 use crate::{
     accessibility, app_windows, apps, bitlocker, clipboard, clock, device, disks, display,
-    dragdrop, files, grow, host, info, keyboard, locale, logon, network, power, rosetta, session,
-    share, trust, usb,
+    dragdrop, files, grow, home, host, info, keyboard, locale, logon, network, power, rosetta,
+    session, share, trust, usb,
 };
 
 pub const MAX_IN_FLIGHT: usize = 64;
@@ -31,6 +31,11 @@ const METHODS: &[&str] = &[
     "file/write",
     "file/stat",
     "file/digest",
+    "home/list",
+    "home/read",
+    "home/write",
+    "home/finish",
+    "home/discard",
     "disk/flush",
     "clock/set",
     "power/off",
@@ -419,7 +424,12 @@ fn dispatch(method: &str, params: Value, data: &[u8], connection: u64) -> Answer
     if !data.is_empty()
         && !matches!(
             method,
-            "process/input" | "file/write" | "clipboard/write" | "tunnel/send" | "trust/set"
+            "process/input"
+                | "file/write"
+                | "home/write"
+                | "clipboard/write"
+                | "tunnel/send"
+                | "trust/set"
         )
     {
         return Err(RpcError::invalid_params(format!(
@@ -437,6 +447,11 @@ fn dispatch(method: &str, params: Value, data: &[u8], connection: u64) -> Answer
         "file/write" => done(files::write(serde_json::from_value(params)?, data)),
         "file/stat" => answer(files::stat(serde_json::from_value(params)?)),
         "file/digest" => answer(files::digest(serde_json::from_value(params)?)),
+        "home/list" => answer(home::list(serde_json::from_value(params)?)),
+        "home/read" => answer_with(home::read(serde_json::from_value(params)?)),
+        "home/write" => answer(home::write(serde_json::from_value(params)?, data)),
+        "home/finish" => answer(home::finish(serde_json::from_value(params)?)),
+        "home/discard" => answer(home::discard(serde_json::from_value(params)?)),
         "disk/flush" => no_params(params).and_then(|()| done(disks::flush())),
         "clock/set" => done(clock::set(serde_json::from_value(params)?)),
         "power/off" => no_params(params).and_then(|()| done(power::off())),
@@ -672,7 +687,7 @@ mod tests {
         assert_eq!(METHODS.contains(&"dns/open"), linux);
         assert_eq!(
             METHODS.len(),
-            61 + usize::from(captures) + 2 * usize::from(linux)
+            66 + usize::from(captures) + 2 * usize::from(linux)
         );
         for method in METHODS {
             let response = host.call(method, json!({ "process": "0123456789abcdef" }));
@@ -705,6 +720,11 @@ mod tests {
             ("file/write", json!({ "path": 1 })),
             ("file/stat", json!({ "path": 1 })),
             ("file/digest", json!({ "path": 1 })),
+            ("home/list", json!({ "place": 1 })),
+            ("home/read", json!({ "place": 1 })),
+            ("home/write", json!({ "place": 1 })),
+            ("home/finish", json!({ "place": 1 })),
+            ("home/discard", json!({ "place": 1 })),
             ("disk/flush", json!({})),
             ("clock/set", json!({ "seconds": "now" })),
             ("power/off", json!({})),

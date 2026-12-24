@@ -18,12 +18,14 @@ extension DeviceAccess {
         questionsChanged(ledger.follow(asked.questions, at: asked.sequence, now: now()))
     }
 
-    private func signing() throws -> MacRemoteKeys {
+    // A browser gets nothing that is signed.
+    private func signing(for device: RemoteDeviceID) throws -> MacRemoteKeys {
+        if device.isPasskey { return try macKeys() }
         guard let keys = listener?.keys else { throw DeviceRefusalReason.turnedOff }
         return keys
     }
 
-    // iCloud needs no helper, so its questions go on while one starts again.
+    // iCloud and a browser need none of the devices' listener, so their questions go on without one.
     func macKeys() throws -> MacRemoteKeys {
         if let keys = listener?.keys ?? keptKeys { return keys }
         let keys = try keyStore.macRemoteKeys()
@@ -34,13 +36,13 @@ extension DeviceAccess {
     func questions(for device: RemoteDeviceID) async throws -> [RemoteQuestionEntry] {
         await followQuestions()
         guard isPaired(device) else { throw DeviceRefusalReason.notPaired }
-        return try ledger.list(for: device, signedBy: signing().signing)
+        return try ledger.list(for: device, signedBy: signing(for: device).signing)
     }
 
     func question(_ id: String, for device: RemoteDeviceID) async throws -> RemoteQuestionEntry {
         await followQuestions()
         guard isPaired(device) else { throw DeviceRefusalReason.notPaired }
-        guard let entry = try ledger.entry(id, for: device, signedBy: signing().signing) else {
+        guard let entry = try ledger.entry(id, for: device, signedBy: signing(for: device).signing) else {
             throw DeviceRefusalReason.noSuchQuestion
         }
         return entry
@@ -55,7 +57,9 @@ extension DeviceAccess {
             request.operation == (way == .confirmed ? "confirmAnswer" : "answerQuestion")
         else { throw DeviceRefusalReason.notAdmitted }
         running[run]?.isSpent = true
-        let answered = try await take(token, by: way, from: request.device.id, to: id)
+        let answered = try await take(by: way) {
+            try self.judge(token, by: way, from: request.device.id, to: id)
+        }
         return try await question(answered, for: request.device.id)
     }
 
@@ -67,27 +71,25 @@ extension DeviceAccess {
         // The person lets no device answer.
         guard isOn else { return true }
         do {
-            _ = try await take(token, by: .cloud, from: nil, to: nil)
+            _ = try await take(by: .cloud) { try self.judge(token, by: .cloud, from: nil, to: nil) }
         } catch is QuestionLedger.Refusal {}
         return true
     }
 
-    // Gives the question it answered.
-    private func take(
-        _ token: String, by way: RemoteAnswerWay, from caller: RemoteDeviceID?, to question: String?
-    ) async throws -> String {
+    // Gives the question that `judge` says was answered.
+    func take(by way: RemoteAnswerWay, _ judge: () throws -> QuestionLedger.Verdict) async throws -> String {
         guard let agents else { throw QuestionLedger.Refusal.noSuchQuestion }
         // A second look says who was first, or that the question has other words by now.
         for _ in 0..<2 {
             await followQuestions()
-            let verdict = try judge(token, by: way, from: caller, to: question)
+            let verdict = try judge()
             guard case .take(let answer) = verdict else {
                 guard case .taken(let id) = verdict else { break }
                 return id
             }
             let ticket = try await record(answer, by: way)
             // The device may have been removed while the line was written.
-            guard (try? judge(token, by: way, from: caller, to: question)) == verdict else {
+            guard (try? judge()) == verdict else {
                 await audit.end(ticket, AuditOutcome(.refused, error: "changed"), detail: [:])
                 continue
             }
@@ -122,7 +124,7 @@ extension DeviceAccess {
 
     private func record(_ answer: QuestionLedger.Answer, by way: RemoteAnswerWay) async throws -> AuditTicket? {
         var detail = AuditDetail.answer(answer.approval.id, answer.approval.answer(answer.decision))
-        detail["way"] = AuditValue(way == .cloud ? "icloud" : "api")
+        detail["way"] = AuditValue(way == .cloud ? "icloud" : answer.device.id.isPasskey ? "web" : "api")
         detail["confirmed"] = AuditValue(answer.isConfirmed)
         var machine: AuditMachine?
         if case .machine(let id) = answer.approval.subject.target { machine = AuditMachine(id: id) }

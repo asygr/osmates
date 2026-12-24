@@ -166,7 +166,7 @@ extension VirtualMachineToolbox {
         var lines: [String] = []
         for part in parts where state.parts.contains(part) {
             guard fitting.contains(part) else {
-                lines += leftOut.filter { $0.part == part }.map(\.reason)
+                lines += leftOut.filter { $0.part == part }.map(\.reason.description)
                 continue
             }
             switch part {

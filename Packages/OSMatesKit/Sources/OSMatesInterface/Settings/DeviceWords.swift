@@ -28,11 +28,13 @@ enum DeviceWords {
     // One fact a line: what it is and runs, and when it was last used.
     static func listed(_ device: PairedDevice) -> String {
         let kind = device.systemVersion.map { "\(kind(device.kind)), \($0)" } ?? kind(device.kind)
-        let used =
-            device.lastUsedAt.map {
-                String(localized: "Last used \($0.formatted(.relative(presentation: .named)))", bundle: .module)
-            } ?? String(localized: "Not used yet", bundle: .module)
-        return kind + "\n" + used
+        return kind + "\n" + lastUsed(device)
+    }
+
+    static func lastUsed(_ device: PairedDevice) -> String {
+        device.lastUsedAt.map {
+            String(localized: "Last used \($0.formatted(.relative(presentation: .named)))", bundle: .module)
+        } ?? String(localized: "Not used yet", bundle: .module)
     }
 
     // What a removal does. Only an iPhone brings a Watch.

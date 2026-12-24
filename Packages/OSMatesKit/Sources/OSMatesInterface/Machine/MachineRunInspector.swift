@@ -31,7 +31,10 @@ struct UsageSection: View {
                                 bundle: .module))
                     if let watts = activity.watts {
                         ValueRow(Formats.power(watts), identifier: "overview.power") {
-                            Text("Power", bundle: .module)
+                            Text(
+                                verbatim: String(
+                                    localized: "usage.power", defaultValue: "Power", bundle: .module,
+                                    comment: "How many watts a machine draws"))
                         }
                         .help(String(localized: "Power the machine’s process draws on the Mac.", bundle: .module))
                     }
@@ -45,7 +48,8 @@ struct UsageSection: View {
 
     private func memory(_ memory: MachineMemory) -> some View {
         let used = String(
-            localized: "\(MachineMemory.spoken(memory.footprint)) of \(MachineMemory.spoken(memory.budget.bytes))",
+            localized:
+                "\(MachineMemory.spoken(memory.footprint, in: .app)) of \(MachineMemory.spoken(memory.budget.bytes, in: .app))",
             bundle: .module)
         return switch memory.budget.engine {
         case .hypervisor:
@@ -169,7 +173,7 @@ struct GuestSection: View {
                     ValueRow(OverviewWords.agent(agent), identifier: "overview.agentStatus") {
                         Text("Guest Agent", bundle: .module)
                     }
-                    .help(agent.identity == nil ? agent.problem?.description ?? "" : "")
+                    .help(agent.identity == nil ? agent.problem?.description(in: .app) ?? "" : "")
                     if let allowed = agent.session?.isAccessibilityAllowed {
                         ValueRow(
                             allowed
