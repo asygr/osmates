@@ -416,13 +416,14 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-  # The iPhone and iPad app: its package's tests on the Mac, both builds of the app unsigned, then its UI tests in the
-  # simulator (ADR-0264). Xcode resolves the whole project's packages, OSMatesKit's frameworks too, for either app.
+  # The iPhone and iPad app: its package's tests on the Mac, both builds of the app unsigned, and the UI tests' build
+  # for the jobs that run it (ADR-0264). Xcode resolves the whole project's packages, OSMatesKit's frameworks too, for
+  # either app.
   mobile-app:
     name: iPhone and iPad app
     needs: frameworks
     runs-on: xcode-27
-    timeout-minutes: 210
+    timeout-minutes: 125
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 10
@@ -457,18 +458,57 @@ jobs:
         timeout-minutes: 5
         run: git diff --exit-code OSMatesMobile*/Localizable.xcstrings OSMatesWatch*/Localizable.xcstrings
 
+      - name: Pack the UI tests
+        timeout-minutes: 5
+        run: tar -C .build/mobile/Build -czf "$RUNNER_TEMP/mobile-app-tests.tar.gz" Products
+
+      - name: Upload the UI tests
+        timeout-minutes: 10
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobile-app-tests
+          path: ${{ runner.temp }}/mobile-app-tests.tar.gz
+          retention-days: 1
+          compression-level: 0
+
+  # One device a job, from the one build: an iPhone takes about an hour.
+  mobile-app-ui:
+    name: UI tests on ${{ matrix.device }}
+    needs: mobile-app
+    runs-on: xcode-27
+    timeout-minutes: 130
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iPhone, iPhone Duo, iPad, Apple Watch]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 10
+        with:
+          persist-credentials: false
+
+      - name: Fetch the UI tests
+        timeout-minutes: 10
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mobile-app-tests
+          path: ${{ runner.temp }}
+
       - name: UI tests in the simulator
-        if: ${{ !cancelled() }}
-        # About 40 minutes each for an iPhone, an iPhone Duo and an iPad.
-        timeout-minutes: 150
-        run: make uitest-mobile-app
+        timeout-minutes: 100
+        env:
+          DEVICE: ${{ matrix.device }}
+        run: |
+          mkdir -p .build/mobile/Build
+          tar -C .build/mobile/Build -xzf "$RUNNER_TEMP/mobile-app-tests.tar.gz"
+          scripts/test/uitest-mobile.sh "$DEVICE"
 
       - name: Upload the test results
         if: failure()
         timeout-minutes: 10
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mobile-app-test-results
+          name: mobile-app-test-results ${{ matrix.device }}
           path: .build/test-results/
           retention-days: 14
           if-no-files-found: ignore

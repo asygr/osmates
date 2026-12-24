@@ -58,7 +58,9 @@ final class QuestionTests: XCTestCase {
         XCTAssertFalse(app.buttons["Don’t Allow"].exists)
         label.tap()
         XCTAssertTrue(app.buttons["Don’t Allow"].firstMatch.waitForExistence(timeout: 20))
-        app.navigationBars["Question"].buttons["Close"].firstMatch.tap()
+        // The screen under it has a Close too, and an iPhone Duo keeps both outside the navigation bars.
+        let close = app.buttons.matching(identifier: "Close")
+        close.element(boundBy: close.count - 1).tap()
         XCTAssertTrue(app.buttons["Don’t Allow"].firstMatch.waitForNonExistence(timeout: 20))
     }
 
