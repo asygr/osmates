@@ -28,6 +28,6 @@ extension LibraryModelTests {
 
         service.restart(as: supervisor)
         model.updateFinished()
-        try await eventually(timeout: .seconds(3)) { model.otherBuild == nil && service.calls("status") > asked }
+        try await eventually { model.otherBuild == nil && service.calls("status") > asked }
     }
 }

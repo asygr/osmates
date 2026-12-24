@@ -65,9 +65,9 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-nio-extras.git", exact: "1.35.6"),
         .package(url: "https://github.com/apple/swift-nio-transport-services.git", exact: "1.28.1"),
         // X509 pulls swift-crypto's CryptoExtras, which builds BoringSSL (ADR-0151).
-        .package(url: "https://github.com/apple/swift-certificates.git", exact: "1.23.0"),
-        .package(url: "https://github.com/apple/swift-asn1.git", exact: "1.8.0"),
-        .package(url: "https://github.com/apple/swift-crypto.git", exact: "5.3.0"),
+        .package(url: "https://github.com/apple/swift-certificates.git", exact: "1.23.1"),
+        .package(url: "https://github.com/apple/swift-asn1.git", exact: "1.8.1"),
+        .package(url: "https://github.com/apple/swift-crypto.git", exact: "5.4.0"),
         // The HTTP server under the remote API's generated handlers (ADR-0263).
         .package(url: "https://github.com/hummingbird-project/hummingbird.git", exact: "2.29.0", traits: []),
         .package(url: "https://github.com/hummingbird-project/swift-openapi-hummingbird.git", exact: "2.1.0"),

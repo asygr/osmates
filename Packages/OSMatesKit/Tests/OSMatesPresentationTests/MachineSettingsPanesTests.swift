@@ -52,7 +52,7 @@ extension MachineSettingsModelTests {
         #expect(model.egress.policy.mode == .allowlist && model.egress.restartNeeded)
 
         let restart = Task { await model.limitNetwork(restarting: true) }
-        try await eventually(timeout: .seconds(3)) { control.stopCount > 0 }
+        try await eventually { control.stopCount > 0 }
         try await supervisor.report(.stopped, detail: nil, for: machine.id)
         launcher.exit(9)
         await restart.value

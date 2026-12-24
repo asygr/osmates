@@ -203,7 +203,7 @@ extension VirtioNetTests {
         #expect(driver.common(0x15, width: 1) == generation + 1)
         let arriving = TestFrames.udp(TestFrames.payload(21))
         next.arrive([arriving])
-        try await eventually(timeout: .seconds(5), every: .milliseconds(20)) { driver.usedIndex(on: 0) != 0 }
+        try await eventually(every: .milliseconds(20)) { driver.usedIndex(on: 0) != 0 }
         // The frame went into a buffer the saved device held.
         #expect(received().map { Array($0[12...]) } == [arriving])
         #expect(driver.configuration(6, width: 2) == 1, "up again")

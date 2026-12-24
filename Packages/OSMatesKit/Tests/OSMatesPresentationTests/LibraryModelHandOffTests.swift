@@ -25,7 +25,7 @@ extension LibraryModelTests {
         freeBSD.choose(id: GuestImage.freeBSDID)
         await freeBSD.estimateNow()
         await model.handOff(try #require(await freeBSD.create()), from: freeBSD, selecting: false)
-        try await eventually(timeout: .seconds(3)) { asks == 1 }
+        try await eventually { asks == 1 }
         try await observing { item(model, freeBSD.name) != nil }
         #expect(model.selectedItem?.name == "Debian", "a second creation leaves the selection")
         running.cancel()

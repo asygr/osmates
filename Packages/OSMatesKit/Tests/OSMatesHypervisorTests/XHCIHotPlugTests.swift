@@ -329,7 +329,7 @@ import Testing
         machine.detach(2)
         #expect(machine.attached.isEmpty)
         #expect(fixture.register(fixture.portRegister(13)) & 1 == 0)
-        try await eventually(timeout: .seconds(5), every: .milliseconds(5)) { key.closes == 1 }
+        try await eventually(every: .milliseconds(5)) { key.closes == 1 }
         machine.detach(2)
         #expect(opener.opens.withLock { $0 } == [2], "the second attach opened nothing")
     }
@@ -361,11 +361,11 @@ import Testing
         _ = fixture.events()
         set(fixture, port: 13, Self.connect)
         key.remove()
-        try await eventually(timeout: .seconds(5), every: .milliseconds(5)) { left.devices.withLock { $0 } == [2] }
+        try await eventually(every: .milliseconds(5)) { left.devices.withLock { $0 } == [2] }
         #expect(machine.attached.isEmpty)
         #expect(fixture.nextEvent().map { $0.parameter >> 24 } == 13)
         #expect(fixture.register(fixture.portRegister(13)) & 1 == 0)
-        try await eventually(timeout: .seconds(5), every: .milliseconds(5)) { key.closes == 1 }
+        try await eventually(every: .milliseconds(5)) { key.closes == 1 }
     }
 
     @Test func theMachinesEndGivesEveryDeviceBack() async throws {
@@ -378,7 +378,7 @@ import Testing
         machine.stop()
         fixture.controller.stop()
         #expect(machine.attached.isEmpty)
-        try await eventually(timeout: .seconds(5), every: .milliseconds(5)) { drive.closes == 1 && key.closes == 1 }
+        try await eventually(every: .milliseconds(5)) { drive.closes == 1 && key.closes == 1 }
         await #expect(throws: USBAttachFailure.self) { try await machine.attach(Self.device(1, drive)) }
         #expect(drive.closes == 1)
     }
@@ -401,7 +401,7 @@ import Testing
         machine.stop()
         release.yield()
         await #expect(throws: USBAttachFailure.self) { try await attach.value }
-        try await eventually(timeout: .seconds(5), every: .milliseconds(5)) { key.closes == 1 }
+        try await eventually(every: .milliseconds(5)) { key.closes == 1 }
         #expect(fixture.register(fixture.portRegister(13)) & 1 == 0)
     }
 
@@ -415,7 +415,7 @@ import Testing
         }
         await #expect(throws: USBAttachFailure.self) { try await machine.attach(Self.device(9, keys[8])) }
         #expect(machine.attached == Set(1...8))
-        try await eventually(timeout: .seconds(5), every: .milliseconds(5)) { keys[8].closes == 1 }
+        try await eventually(every: .milliseconds(5)) { keys[8].closes == 1 }
         #expect(keys.dropLast().allSatisfy { $0.closes == 0 })
     }
 
@@ -433,7 +433,7 @@ import Testing
         }
         #expect(machine.attached.isEmpty)
         #expect(fixture.register(fixture.portRegister(13)) & 1 == 0)
-        try await eventually(timeout: .seconds(5), every: .milliseconds(5)) { modem.closes == 1 }
+        try await eventually(every: .milliseconds(5)) { modem.closes == 1 }
     }
 
     @Test func aLimitThatComesLaterNamesTheDevicesItRefusesAndHoldsTheNextAttaches() async throws {
@@ -472,7 +472,7 @@ import Testing
         #expect(fixture.register(fixture.portRegister(13)) & 1 == 1)
         #expect(fixture.register(fixture.portRegister(14)) & 1 == 1)
         machine.stop()
-        try await eventually(timeout: .seconds(5), every: .milliseconds(5)) {
+        try await eventually(every: .milliseconds(5)) {
             adapter.closes == 1 && camera.closes == 1
         }
     }

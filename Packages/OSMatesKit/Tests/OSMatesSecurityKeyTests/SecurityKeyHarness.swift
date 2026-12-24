@@ -54,7 +54,7 @@ struct SecurityKeyHarness {
 
     // Lets the person's answer wait until the key's own timer runs out.
     func timesOut() async throws {
-        try await eventually(timeout: .seconds(4), every: .milliseconds(2)) { consent.isAsking && clock.sleepers > 0 }
+        try await eventually(every: .milliseconds(2)) { consent.isAsking && clock.sleepers > 0 }
         clock.advance(by: SecurityKey.answerTime)
     }
 

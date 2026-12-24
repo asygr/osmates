@@ -772,7 +772,7 @@ import Testing
         #expect(!next.isListened)
 
         // The frame that waited comes once the link is up.
-        try await eventually(timeout: .seconds(5), every: .milliseconds(20)) { driver.usedIndex(on: 0) != 0 }
+        try await eventually(every: .milliseconds(20)) { driver.usedIndex(on: 0) != 0 }
         #expect(received().map { Array($0[12...]) } == [arriving])
         #expect(next.isListened)
         let later = TestFrames.udp(TestFrames.payload(22))

@@ -229,7 +229,7 @@ import vmnet
         try await eventually { clock.sleepers == 1 }
         #expect(kept != nil)
         clock.advance(by: .milliseconds(300))
-        try await eventually(timeout: .seconds(5)) { kept == nil }
+        try await eventually { kept == nil }
     }
 
     // The bodies block threads of the calls' own queue, not Swift's: more of them than Swift's pool has threads.

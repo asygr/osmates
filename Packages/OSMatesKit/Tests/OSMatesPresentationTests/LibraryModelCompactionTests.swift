@@ -17,7 +17,7 @@ extension LibraryModelTests {
 
         await model.compact(entry)
 
-        try await eventually(timeout: .seconds(3)) { await store.compactions == [dev.id] }
+        try await eventually { await store.compactions == [dev.id] }
         try await observing { item(model, "dev")?.compaction == nil }
         #expect(model.failure == nil)
         #expect(try await jobs.jobs().map(\.kind) == [.compactDisk])
@@ -81,7 +81,7 @@ extension LibraryModelTests {
         await store.setLayout(DiskLayout(extents: 300_000, compactedSize: 52 << 30), of: dev.id)
         let entry = try #require(item(model, "dev"))
 
-        try await eventually(timeout: .seconds(3)) { await model.compactionPlan(for: entry)?.neededSpace != nil }
+        try await eventually { await model.compactionPlan(for: entry)?.neededSpace != nil }
         #expect(
             await model.compactionPlan(for: entry)
                 == LibraryModel.CompactionPlan(neededSpace: (52 << 30) + (1 << 30), keptByCopies: nil))
@@ -99,7 +99,7 @@ extension LibraryModelTests {
         await store.setDiskUsage(DiskUsage(size: 64 << 30, allocated: 50 << 30), of: dev.id)
         await store.setLayout(DiskLayout(extents: 300_000, compactedSize: 52 << 30), of: dev.id)
         let entry = try #require(item(model, "dev"))
-        try await eventually(timeout: .seconds(3)) { await model.compactionPlan(for: entry)?.neededSpace != nil }
+        try await eventually { await model.compactionPlan(for: entry)?.neededSpace != nil }
         #expect(await model.compactionPlan(for: entry)?.littleRoomLeft == nil, "a volume with 1 TiB free")
 
         await store.setVolume(
@@ -144,7 +144,7 @@ extension LibraryModelTests {
         model.selection = dev.id
         try await observing { model.selectedInfo?.disk != nil }
         #expect(model.selectedInfo?.disk?.isFragmented == false, "not counted yet")
-        try await eventually(timeout: .seconds(3)) { await store.countings[dev.id] == 1 }
+        try await eventually { await store.countings[dev.id] == 1 }
         await store.releaseCountings()
 
         try await observing { model.selectedInfo?.disk?.isFragmented == true }

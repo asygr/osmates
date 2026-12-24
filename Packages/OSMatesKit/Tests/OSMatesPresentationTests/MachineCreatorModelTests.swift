@@ -311,9 +311,9 @@ import Testing
         let newer = try FakeHandedFiles.make(Data("NEW".utf8), named: "Newer.ipsw")
         service.holdInspections()
         let first = Task { await model.chooseFile(older) }
-        try await eventually(timeout: .seconds(3)) { service.heldInspections == 1 }
+        try await eventually { service.heldInspections == 1 }
         let second = Task { await model.chooseFile(newer) }
-        try await eventually(timeout: .seconds(3)) { service.heldInspections == 2 }
+        try await eventually { service.heldInspections == 2 }
 
         service.releaseNewestInspection()
         await second.value
@@ -362,7 +362,7 @@ import Testing
         let job = try #require(await model.create())
 
         #expect(job.kind == .createMachine && job.machine == "Windows 11")
-        try await eventually(timeout: .seconds(3)) { !launcher.launched.isEmpty }
+        try await eventually { !launcher.launched.isEmpty }
         let id = try #require(launcher.launched.first)
         #expect(await store.received[store.stagingBundle(for: id).installationMedia] == Data("ISO".utf8))
         try await jobs.cancelJob(job.id)

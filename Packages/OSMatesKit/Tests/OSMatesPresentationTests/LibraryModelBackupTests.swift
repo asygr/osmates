@@ -84,7 +84,7 @@ extension LibraryModelTests {
         defer { service.releaseSpaceRequests() }
 
         model.selection = dev.id
-        try await eventually(timeout: .seconds(3)) { service.heldSpaceRequests == 1 }
+        try await eventually { service.heldSpaceRequests == 1 }
         let asked = service.calls("info")
         model.isActive = true
         try await Task.sleep(for: Self.modelTiming.thumbnailPoll * 10)

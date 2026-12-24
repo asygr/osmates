@@ -41,7 +41,7 @@ import Testing
         let iso = try opened("win.iso", .iso)
 
         let opening = Task { await model.open(iso) }
-        try await eventually(timeout: .seconds(3)) { creator.service.heldInspections == 1 }
+        try await eventually { creator.service.heldInspections == 1 }
         #expect(model.openedFile == .checking("win.iso") && model.isCheckingOpenedFile)
         #expect(model.step == .chooseSystem)
         creator.service.releaseNewestInspection()
@@ -65,7 +65,7 @@ import Testing
         let job = try #require(await model.create())
 
         #expect(job.kind == .createMachine && job.machine == "Windows 11")
-        try await eventually(timeout: .seconds(3)) { !creator.launcher.launched.isEmpty }
+        try await eventually { !creator.launcher.launched.isEmpty }
         let id = try #require(creator.launcher.launched.first)
         #expect(await store.received[store.stagingBundle(for: id).installationMedia] == Data("Microsoft's ISO".utf8))
         try await creator.jobs.cancelJob(job.id)
@@ -199,7 +199,7 @@ import Testing
         creator.service.holdInspections()
         let iso = try opened("win.iso", .iso)
         let opening = Task { await model.open(iso) }
-        try await eventually(timeout: .seconds(3)) { creator.service.heldInspections == 1 }
+        try await eventually { creator.service.heldInspections == 1 }
         #expect(model.isCheckingOpenedFile)
 
         creator.service.interrupt(with: TestFailure())
@@ -217,10 +217,10 @@ import Testing
         creator.service.holdInspections()
         let iso = try opened("win.iso", .iso)
         let reading = Task { await model.open(iso) }
-        try await eventually(timeout: .seconds(3)) { creator.service.heldInspections == 1 }
+        try await eventually { creator.service.heldInspections == 1 }
         let ipsw = try opened("UniversalMac.ipsw", .ipsw)
         let opening = Task { await model.open(ipsw) }
-        try await eventually(timeout: .seconds(3)) { creator.service.heldInspections == 2 }
+        try await eventually { creator.service.heldInspections == 2 }
 
         creator.service.releaseNewestInspection()
         await opening.value
@@ -282,7 +282,7 @@ import Testing
         let (model, starts) = try await formWithHeldCreate()
 
         let creating = Task { await model.create() }
-        try await eventually(timeout: .seconds(3)) { await starts.waiting == 1 }
+        try await eventually { await starts.waiting == 1 }
         let second = try opened("second.iso", .iso)
         #expect(model.isCreating && !model.takes(second))
         await starts.release()
@@ -296,7 +296,7 @@ import Testing
         let (model, starts) = try await formWithHeldCreate()
 
         let creating = Task { await model.create() }
-        try await eventually(timeout: .seconds(3)) { await starts.waiting == 1 }
+        try await eventually { await starts.waiting == 1 }
         let second = try opened("second.iso", .iso)
         await starts.release(failing: TestFailure())
 
@@ -347,7 +347,7 @@ import Testing
         creator.service.holdInspections()
         let file = try FakeHandedFiles.make(Data("ISO".utf8), named: "win.iso")
         let reading = Task { await model.chooseFile(file) }
-        try await eventually(timeout: .seconds(3)) { creator.service.heldInspections == 1 }
+        try await eventually { creator.service.heldInspections == 1 }
 
         model.back()
         try creator.choose("macos-file", in: model)

@@ -860,7 +860,7 @@ import Testing
         #expect(exits.withLock { $0 } == 0, "the session still runs")
         peer.end()
 
-        try await eventually(timeout: .seconds(1), every: .milliseconds(10)) { exits.withLock({ $0 }) != 0 }
+        try await eventually(every: .milliseconds(10)) { exits.withLock({ $0 }) != 0 }
         #expect(exits.withLock { $0 } == 1)
     }
 

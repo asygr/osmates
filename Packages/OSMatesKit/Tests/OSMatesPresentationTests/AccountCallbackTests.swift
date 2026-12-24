@@ -120,7 +120,7 @@ import Testing
         await model.refresh()
 
         let signIn = Task { await model.signIn() }
-        try await eventually(timeout: .seconds(5)) { model.isSigningIn && !web.opened.isEmpty }
+        try await eventually { model.isSigningIn && !web.opened.isEmpty }
         model.cancelSignIn()
         await signIn.value
         guard case .cancelSignIn(let flow)? = account.calls.last else {
@@ -139,7 +139,7 @@ import Testing
         await model.refresh()
 
         let first = Task { await model.signIn() }
-        try await eventually(timeout: .seconds(5)) { !web.opened.isEmpty }
+        try await eventually { !web.opened.isEmpty }
         let second = Task { await model.signIn() }
         try await Task.sleep(for: .milliseconds(50))
         model.cancelSignIn()

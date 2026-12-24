@@ -156,7 +156,7 @@ import X509
 
         let fresh = question(2, path: "/Users/me/secret-name.iso")
         questions.ask([fresh])
-        try await eventually(timeout: .seconds(5)) { !transport.posts.isEmpty }
+        try await eventually { !transport.posts.isEmpty }
         await sender.stop()
         let post = try #require(transport.posts.first)
         #expect(transport.posts.count == 1)

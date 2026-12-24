@@ -74,7 +74,7 @@ extension LibraryModelTests {
         world.files.holdCopies()
         let job = try await world.jobs.startJob(
             .moveImageCache(ImageCacheMoveRequest(folder: world.drive.standardizedFileURL.path)))
-        try await eventually(timeout: .seconds(3)) { world.files.isCopying }
+        try await eventually { world.files.isCopying }
 
         await model.refreshStatus()
 

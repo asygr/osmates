@@ -290,7 +290,7 @@ import Testing
         try await stop(model, machine, run)
 
         let start = Task { try await model.start(forThePerson: true) }
-        try await eventually(timeout: .seconds(3)) { launcher.launched.count == 2 }
+        try await eventually { launcher.launched.count == 2 }
         #expect(model.isStarting)
         _ = try await supervisor.checkIn(model.spec.id, worker: 42, control: control)
         try await supervisor.report(.running, detail: nil, for: model.spec.id)
@@ -307,7 +307,7 @@ import Testing
         try await stop(model, machine, run)
 
         let start = Task { try await model.start(forThePerson: false) }
-        try await eventually(timeout: .seconds(3)) { launcher.launched.count == 2 }
+        try await eventually { launcher.launched.count == 2 }
         _ = try await supervisor.checkIn(model.spec.id, worker: 42, control: control)
         try await supervisor.report(.running, detail: nil, for: model.spec.id)
 
@@ -324,7 +324,7 @@ import Testing
         try await stop(model, machine, run)
 
         let start = Task { try await model.start(forThePerson: true) }
-        try await eventually(timeout: .seconds(3)) { launcher.launched.count == 2 }
+        try await eventually { launcher.launched.count == 2 }
         _ = try await supervisor.checkIn(model.spec.id, worker: 42, control: control)
         try await supervisor.report(.running, detail: nil, for: model.spec.id)
 
@@ -348,7 +348,7 @@ import Testing
         try await stop(model, machine, run)
 
         let start = Task { try await model.start(forThePerson: true) }
-        try await eventually(timeout: .seconds(3)) { launcher.launched.count == 2 }
+        try await eventually { launcher.launched.count == 2 }
         let assignment = try await supervisor.checkIn(spec.id, worker: 42, control: control)
         try await supervisor.report(.running, detail: nil, for: spec.id)
 
@@ -361,7 +361,7 @@ import Testing
         try await stop(model, machine, run)
 
         let start = Task { try await model.start(forThePerson: true) }
-        try await eventually(timeout: .seconds(3)) { launcher.launched.count == 2 }
+        try await eventually { launcher.launched.count == 2 }
         _ = try await supervisor.checkIn(model.spec.id, worker: 42, control: control)
         try await supervisor.report(.failed, detail: "the disk is missing", for: model.spec.id)
 
@@ -443,7 +443,7 @@ import Testing
         try await stop(model, machine, run)
 
         let start = Task { try await model.start(forThePerson: true) }
-        try await eventually(timeout: .seconds(3)) { launcher.launched.count == 2 }
+        try await eventually { launcher.launched.count == 2 }
         _ = try await supervisor.checkIn(model.spec.id, worker: 42, control: control)
         try await supervisor.report(.failed, detail: "the disk is missing", for: model.spec.id)
         await #expect(throws: ServiceFailure(explanation: Explanation(.failedToStart(detail: "the disk is missing")))) {
@@ -492,7 +492,7 @@ extension MachineWindowModelTests {
 
         await model.takeControl()
 
-        try await eventually(timeout: .seconds(3)) { coordinator.events.contains(.personTookControl) }
+        try await eventually { coordinator.events.contains(.personTookControl) }
         var latest: MachineReport?
         for await report in await runner.reports() {
             latest = report
@@ -591,7 +591,7 @@ extension MachineWindowModelTests {
         machine.ignoreStopRequests()
 
         let quit = Task { try await model.quit(.shutDown) }
-        try await eventually(timeout: .seconds(3)) { machine.stopRequests == 1 }
+        try await eventually { machine.stopRequests == 1 }
         try await observing { model.report.isShutDownRequested }
         model.cancelQuit()
 
@@ -608,7 +608,7 @@ extension MachineWindowModelTests {
         let machine = try #require(engine.machines.first)
         machine.ignoreStopRequests()
         let quit = Task { try await model.quit(.shutDown) }
-        try await eventually(timeout: .seconds(3)) { machine.stopRequests == 1 }
+        try await eventually { machine.stopRequests == 1 }
 
         try await model.quit(.forceStop)
 
@@ -645,7 +645,7 @@ extension MachineWindowModelTests {
         engine.memorySaving = .whileGuestDrivesUSB
         let (model, run) = try await runningToQuit(on: engine)
         let machine = try #require(engine.machines.first)
-        try await eventually(timeout: .seconds(3)) { machine.guest.answered.contains("usb/controllers") }
+        try await eventually { machine.guest.answered.contains("usb/controllers") }
         machine.guest.holdsUSBControllers = true
         let asked = machine.guest.answered.filter { $0 == "usb/controllers" }.count
 

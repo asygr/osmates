@@ -162,7 +162,7 @@ extension MachineCreatorModelTests {
         assistant.words = "A Linux server"
         let task = try #require(assistant.start(into: model))
         #expect(assistant.isDrafting && !assistant.canDraft)
-        try await eventually(timeout: .seconds(3)) { !drafter.drafts.isEmpty }
+        try await eventually { !drafter.drafts.isEmpty }
         assistant.stop()
         #expect(assistant.phase == .idle)
         await task.value

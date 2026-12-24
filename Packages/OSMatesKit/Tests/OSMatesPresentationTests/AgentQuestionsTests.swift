@@ -28,7 +28,7 @@ import Testing
     func ask(_ question: ApprovalRequest, on questions: AgentQuestions) async throws {
         let count = questions.all.count
         channel.deliver(DeviceFrames.encode(DeviceEvent.questions([question])))
-        try await eventually(timeout: .seconds(5)) { questions.all.count == count + 1 }
+        try await eventually { questions.all.count == count + 1 }
     }
 
     @Test func thisMacsQuestionsComeFirstUntilAnotherIsAskedFor() async throws {
@@ -57,7 +57,7 @@ import Testing
         questions.approvals.take([shown.question])
 
         let showing = Task { await questions.appeared(shown) }
-        try await eventually(timeout: .seconds(5)) { clock.sleepers == 1 }
+        try await eventually { clock.sleepers == 1 }
         clock.advance(by: .milliseconds(999))
         #expect(!questions.isAnswerable(shown) && clock.sleepers == 1)
         clock.advance(by: .milliseconds(1))
@@ -66,7 +66,7 @@ import Testing
 
         let next = WaitingQuestion(ApprovalModelTests.question(2))
         let taking = Task { await questions.appeared(next) }
-        try await eventually(timeout: .seconds(5)) { clock.sleepers == 1 }
+        try await eventually { clock.sleepers == 1 }
         #expect(!questions.isAnswerable(next) && !questions.isAnswerable(shown))
         clock.advance(by: .seconds(1))
         await taking.value
@@ -80,7 +80,7 @@ import Testing
         let (questions, _) = try await questions()
         let shown = WaitingQuestion(ApprovalModelTests.question(1))
         let showing = Task { await questions.appeared(shown) }
-        try await eventually(timeout: .seconds(5)) { clock.sleepers == 1 }
+        try await eventually { clock.sleepers == 1 }
         showing.cancel()
         await showing.value
         clock.advance(by: .seconds(1))
@@ -100,7 +100,7 @@ import Testing
         let remote = try #require(questions.current)
         #expect(remote.mac == RemoteMacsModelTests.studio.id)
         let answering = Task { try await questions.answer(remote.id, with: .allow(.session)) }
-        try await eventually(timeout: .seconds(5)) {
+        try await eventually {
             channel.sent == [DeviceFrames.encode(DeviceEventRequest.answer(paired.id, .allow(.session)))]
         }
         channel.deliver(DeviceFrames.encode(DeviceEvent.answered(paired.id, failure: nil)))

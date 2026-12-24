@@ -71,7 +71,7 @@ extension MachineSettingsModelTests {
         let machine = try await machine()
         await store.holdCompactions()
         let job = try await jobs.startJob(.compactDisk(machine: "dev"))
-        try await eventually(timeout: .seconds(3)) { try await supervisor.info(of: "dev").compaction == job.id }
+        try await eventually { try await supervisor.info(of: "dev").compaction == job.id }
         #expect(try await model(machine).storage.availability == .busy(job.id))
         await store.releaseCompactions()
     }

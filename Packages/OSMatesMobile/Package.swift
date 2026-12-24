@@ -31,7 +31,7 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-http-types", exact: "1.9.0"),
         .package(url: "https://github.com/apple/swift-nio.git", exact: "2.106.1"),
         .package(url: "https://github.com/apple/swift-nio-ssh.git", exact: "0.15.5"),
-        .package(url: "https://github.com/apple/swift-asn1.git", exact: "1.8.0"),
+        .package(url: "https://github.com/apple/swift-asn1.git", exact: "1.8.1"),
     ],
     targets: [
         .target(name: "OSMatesMobileDomain"),

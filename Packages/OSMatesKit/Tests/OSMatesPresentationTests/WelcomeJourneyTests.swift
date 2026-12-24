@@ -618,7 +618,7 @@ import Testing
         await images.setFailure(ServiceError.invalidInput("The server is gone."))
         await toTheMachinePage(journey, goal: .agents)
         await journey.primary()
-        try await eventually(timeout: .seconds(3)) {
+        try await eventually {
             if case .failed = journey.machine.creations.first?.state { true } else { false }
         }
         await images.setFailure(nil)
@@ -823,7 +823,7 @@ import Testing
         await agentApps.apply()
 
         #expect(journey.agents.canContinue && journey.agents.connected.count == 2)
-        try await eventually(timeout: .seconds(3)) { outside.notificationAsks == 1 }
+        try await eventually { outside.notificationAsks == 1 }
         await journey.primary()
         #expect(journey.tryIt == WelcomeJourney.TryIt(agent: "Zed", prompt: .runInNewMachine))
     }
@@ -866,7 +866,7 @@ import Testing
         await journey.machine.adopt(try await jobs.startJob(.createMachine(request)), from: creator)
         try await observing { item("Debian")?.isCreation == true }
         await images.release()
-        try await eventually(timeout: .seconds(3)) { launcher.launched.count == 1 }
+        try await eventually { launcher.launched.count == 1 }
         let debian = try #require(item("Debian"))
         _ = try await supervisor.checkIn(debian.id, worker: 7, control: machineControl)
         try await supervisor.report(.running, detail: nil, for: debian.id)
@@ -878,7 +878,7 @@ import Testing
         let exit = await journey.closed()
 
         #expect(exit.selection == "Debian" && WelcomeRecord(suite: suite).isFinished)
-        try await eventually(timeout: .seconds(3)) {
+        try await eventually {
             activation.broughtForward == [LibraryModel.WindowRequest(machine: debian.id, worker: 7)]
         }
         running.cancel()

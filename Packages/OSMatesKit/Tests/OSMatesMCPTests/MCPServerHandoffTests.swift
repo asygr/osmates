@@ -160,7 +160,7 @@ final class HandoffToolbox: MCPToolbox {
         _ = try await after.response(to: 7)
         try await Task.sleep(for: .milliseconds(50))
         toolbox.change("osmates://machine/a")
-        try await eventually(timeout: .seconds(5), every: .milliseconds(10)) {
+        try await eventually(every: .milliseconds(10)) {
             await !after.notifications("notifications/resources/updated").isEmpty
         }
         #expect(await after.notifications("notifications/resources/updated").count == 1)
