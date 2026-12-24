@@ -506,7 +506,7 @@ public final class SnapshotsModel {
 
     private func shutDownAndCompact() async {
         do {
-            try await service.stop(machine)
+            _ = try await service.requestShutDown(machine)
             _ = try await CompactionAfterShutDown.start(
                 of: machine.description, named: name, service: service, jobs: jobs, waiting: timing.shutdownWait,
                 every: timing.retry)

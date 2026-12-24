@@ -52,9 +52,11 @@ public protocol WorkerCoordinator: Sendable {
 public struct WorkerReport: Codable, Hashable, Sendable {
     public var state: VirtualMachineState
     @StatedReason public var detail: FailureReason?
-    // Why a paused machine holds its guest, and what a stopping one waits for (ADR-0060).
+    // Why a paused machine holds its guest, and what one that shuts down waits for (ADR-0060).
     public var pauseReason: PauseReason?
     public var shutdownWait: ShutdownWait?
+    public var shutDownRequest: ShutDownRequest?
+    public var shutDownObstacle: ShutDownObstacle?
     // Why a failed start failed, which osmatesd words with what only it knows (ADR-0104).
     public var startFailure: StartFailure?
     public var worker: Int32
@@ -69,7 +71,8 @@ public struct WorkerReport: Codable, Hashable, Sendable {
 
     public init(
         _ state: VirtualMachineState, detail: FailureReason? = nil, pauseReason: PauseReason? = nil,
-        shutdownWait: ShutdownWait? = nil, startFailure: StartFailure? = nil, worker: Int32,
+        shutdownWait: ShutdownWait? = nil, shutDownRequest: ShutDownRequest? = nil,
+        shutDownObstacle: ShutDownObstacle? = nil, startFailure: StartFailure? = nil, worker: Int32,
         endsWorker: Bool = false, restoreFailure: FailureReason? = nil, suspension: Suspension? = nil,
         frameworkSound: FrameworkSound? = nil
     ) {
@@ -77,6 +80,8 @@ public struct WorkerReport: Codable, Hashable, Sendable {
         self.detail = detail
         self.pauseReason = pauseReason
         self.shutdownWait = shutdownWait
+        self.shutDownRequest = shutDownRequest
+        self.shutDownObstacle = shutDownObstacle
         self.startFailure = startFailure
         self.worker = worker
         self.endsWorker = endsWorker

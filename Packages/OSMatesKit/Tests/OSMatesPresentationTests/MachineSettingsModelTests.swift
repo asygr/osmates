@@ -170,10 +170,12 @@ import Testing
 
     // The memory field reads what a person types as `Formats` does for every size field.
     @Test func memoryTypedInTheFieldParsesAndRounds() {
-        #expect(Formats.size(parsing: "8192 MB") == 8 << 30)
-        #expect(Formats.size(parsing: "2.5") == (2 << 30) + (512 << 20))
-        #expect(Formats.size(parsing: "1.0000001 GB") == 1 << 30)
-        #expect(Formats.size(parsing: "lots") == nil && Formats.size(parsing: "0") == nil)
+        let english = Locale(identifier: "en_US")
+        #expect(Formats.size(parsing: "8192 MB", locale: english) == 8 << 30)
+        #expect(Formats.size(parsing: "2.5", locale: english) == (2 << 30) + (512 << 20))
+        #expect(Formats.size(parsing: "1.0000001 GB", locale: english) == 1 << 30)
+        #expect(Formats.size(parsing: "lots", locale: english) == nil)
+        #expect(Formats.size(parsing: "0", locale: english) == nil)
     }
 
     @Test func setsProcessorsAndMemory() async throws {

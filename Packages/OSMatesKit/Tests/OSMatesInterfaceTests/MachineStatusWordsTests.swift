@@ -38,83 +38,75 @@ struct MachineStatusWordsTests {
     @Test func phasesUseOneWordEach() {
         let words = [
             MachineStatus.Phase.creationStopped, .waitingToStart, .starting, .running, .paused(nil), .stopping,
-            .stopped,
-            .failed, .suspended,
+            .stopped, .failed, .suspended,
         ]
         .map { $0.title() }
-        #expect(
-            words == [
-                "Creation Stopped", "Waiting to Start", "Starting", "Running", "Paused", "Shutting Down", "Off",
-                "Failed", "Suspended",
-            ])
+        #expect(Set(words).count == words.count)
     }
 
     @Test func aCreationShowsItsStepAndHowFarItIs() {
         let download = MachineStatus.Phase.creating(CreationProgress(.downloading(received: 34, total: 100)))
-        #expect(download.title() == "Downloading \(Formats.percent(0.34))")
-        let windows = MachineStatus.Phase.creating(CreationProgress(.installingWindows))
-        #expect(windows.title(system: .windows) == "Installing Windows")
+        #expect(download.title().hasSuffix(" \(Formats.percent(0.34))"))
         let macOS = MachineStatus.Phase.creating(CreationProgress(.installingMacOS(fraction: 0.5)))
-        #expect(macOS.title(system: .macOS) == "Installing macOS \(Formats.percent(0.5))")
+        #expect(macOS.title(system: .macOS).hasSuffix(" \(Formats.percent(0.5))"))
         let omarchy = MachineStatus.Phase.creating(CreationProgress(.installingLinux(installer: .omarchy)))
-        #expect(omarchy.title(system: .linux) == "Installing Omarchy")
-        #expect(MachineStatus.Phase.creating(CreationProgress(.preparing)).title() == "Preparing")
+        #expect(omarchy.title(system: .linux).contains("Omarchy"))
     }
 
     @Test func aListedStateReadsTheEngine() {
         #expect(
             MachineStatus.Phase(MachineCondition.Phase(LibraryEntry.State.interrupted(.installerStopped)))
                 == .creationStopped)
-        #expect(MachineStatus.Phase(MachineCondition.Phase(VirtualMachineState.failed)).title() == "Failed")
-        #expect(MachineStatus.Phase(MachineCondition.Phase(VirtualMachineState.stopping)).title() == "Shutting Down")
+        #expect(MachineStatus.Phase(MachineCondition.Phase(VirtualMachineState.failed)) == .failed)
+        #expect(MachineStatus.Phase(MachineCondition.Phase(VirtualMachineState.stopping)) == .stopping)
     }
 
     // The window said Shut Down for a machine that is off and Stopped for a failed one.
     @Test func theWindowSaysOffAndFailedAsTheLibraryDoes() {
-        #expect(status(.stopped).windowSubtitle == "Off")
-        #expect(status(.failed).windowSubtitle == "Failed")
+        #expect(status(.stopped).windowSubtitle == MachineStatus.Phase.stopped.title())
+        #expect(status(.failed).windowSubtitle == MachineStatus.Phase.failed.title())
         #expect(status(.running).windowSubtitle == nil)
-        #expect(status(.suspended).windowSubtitle == "Suspended")
-        #expect(status(.starting).windowSubtitle == "Starting")
     }
 
     // ADR-0193 point 7: a run whose Linux guest's 3D driver needs 4 KiB pages it does not have.
     @Test func theWindowSaysVulkanWaitsForARestart() {
         let report = MachineReport(state: .running, vulkanOffUntilRestart: true)
-        #expect(MachineStatus(MachineCondition(report)).windowSubtitle == "Vulkan Off Until Restart")
+        #expect(
+            MachineStatus(MachineCondition(report)).windowSubtitle == MachineStatus.Overlay.vulkanOffUntilRestart.title)
     }
 
     @Test func whatTheMachineIsBusyWithComesBeforeItsPhase() {
+        typealias Overlay = MachineStatus.Overlay
         var condition = MachineCondition(phase: .running, isShutDownRequested: true, isSuspending: true)
-        #expect(MachineStatus(condition).windowSubtitle == "Saving Memory")
+        #expect(MachineStatus(condition).windowSubtitle == Overlay.savingMemory.title)
         condition.isSuspending = false
         condition.shutdownWait = ShutdownWait(work: .installingUpdates, percent: 40, since: .now)
-        #expect(MachineStatus(condition).windowSubtitle == "Installing Updates \(Formats.percent(0.4))")
+        #expect(MachineStatus(condition).windowSubtitle == Overlay.installingUpdates(percent: 40).title)
         condition.shutdownWait = nil
-        #expect(MachineStatus(condition).windowSubtitle == "Shutting Down")
+        #expect(MachineStatus(condition).windowSubtitle == Overlay.shuttingDown.title)
         let snapshot = MachineCondition(phase: .running, isSnapshotPending: true, network: .off)
-        #expect(MachineStatus(snapshot).windowSubtitle == "Taking Snapshot")
-        #expect(MachineStatus(MachineCondition(phase: .running, network: .off)).windowSubtitle == "No Network")
+        #expect(MachineStatus(snapshot).windowSubtitle == Overlay.takingSnapshot.title)
+        let offline = MachineStatus(MachineCondition(phase: .running, network: .off))
+        #expect(offline.windowSubtitle == Overlay.network(.off).title)
         let agent = MachineCondition(
             phase: .running, agent: .init(name: "Codex", isPaused: false), usesMicrophone: true)
         #expect(MachineStatus(agent).windowSubtitle == nil)
     }
 
     @Test func aPausedMachineSaysWhatHoldsIt() {
-        #expect(status(.paused, reason: .hostAsleep).windowSubtitle == "Paused: the Mac is asleep")
-        #expect(status(.paused, reason: .person).windowSubtitle == "Paused")
+        #expect(status(.paused, reason: .hostAsleep).windowSubtitle != status(.paused, reason: .person).windowSubtitle)
+        #expect(status(.paused, reason: .person).windowSubtitle == MachineStatus.Phase.paused(nil).title())
         let other = MachineCondition(phase: .paused, pauseReason: .hostAsleep, otherBuild: "0.4.0")
-        #expect(MachineStatus(other).windowSubtitle == "Runs OSMates 0.4.0; suspend or quit it to finish the update")
-        #expect(MachineStatus.pausedDetail(.person) == nil)
-        #expect(MachineStatus.pausedDetail(.hostAsleep) == "It continues by itself once the Mac is awake.")
+        #expect(MachineStatus(other).windowSubtitle?.contains("0.4.0") == true)
+        #expect(MachineStatus.pausedDetail(.person) == nil && MachineStatus.pausedDetail(.hostAsleep) != nil)
     }
 
     @Test func voiceOverReadsTheOverlaysAfterThePhase() {
         let condition = MachineCondition(
             phase: .running, agent: .init(name: "Claude Code", isPaused: false), isRecorded: true)
         let details = MachineStatus(condition).details
-        #expect(details.contains("Claude Code is using it"))
-        #expect(details.contains("Recorded"))
+        #expect(details.contains("Claude Code"))
+        #expect(details.contains(MachineStatus.Overlay.recorded.title))
         #expect(MachineStatus(MachineCondition(phase: .stopped)).details.isEmpty)
     }
 

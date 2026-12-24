@@ -269,4 +269,6 @@ and 0137 to 0140 were never used.
 | 0259 | [Dialogs are as tall as what they ask, and Agents are plain pages](0259-dialogs-and-agents-pages-are-plain-pages.md) | accepted |
 | 0260 | [A Windows or Linux machine moves between a person's Macs, on one Mac at a time, through their own S3-compatible bucket, and a Windows machine's TPM state is sealed at rest and chosen at each clone](0260-one-machine-on-several-macs.md) | proposed |
 | 0261 | [A change to another project's code is a commit on OSMates' fork of it, stays in the fork, and the build takes that commit](0261-fork-changes-stay-in-forks.md) | accepted |
+| 0270 | [Checks hold what breaks a user or a release, with standard tools where one exists](0270-standard-checks-in-place-of-home-made-ones.md) | accepted |
+| 0271 | [A Shut Down a person chooses only asks the guest, wherever it is chosen](0271-a-persons-shut-down-only-asks.md) | accepted |
 | 0275 | [A failure carries its cause, and the app words it in the language of the person who reads](0275-failures-carry-their-cause.md) | proposed |

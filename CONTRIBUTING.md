@@ -72,8 +72,9 @@ Ruby each package needs, and `make test-sdk` runs all four from the repository r
 build and test the app skip it.
 
 The user guide lives in [osmates/docs](https://github.com/osmates/docs), which has its own checks and needs no Mac
-either. For Markdown in this repository, `scripts/check/check-links.sh` checks local links and anchors when
-[lychee](https://github.com/lycheeverse/lychee) is installed, and CI runs the other doc checks on GitHub's Macs. Leave
+either. For this repository, `scripts/check/check-links.sh` checks Markdown's local links and anchors when
+[lychee](https://github.com/lycheeverse/lychee) is installed, `make shell-check` the scripts when
+[ShellCheck](https://www.shellcheck.net) is, and CI runs the other doc checks on GitHub's Macs. Leave
 `docs/reference` alone: the build writes it.
 
 ## Code style and checks
@@ -85,6 +86,7 @@ either. For Markdown in this repository, `scripts/check/check-links.sh` checks l
 - Put code where [Code conventions](docs/development/conventions.md) says, and follow its interface, API and error
   rules.
 - A comment says why, not what the code already shows.
+- Write new text in English only. [TRANSLATION.md](TRANSLATION.md) is for translating it, in a pull request of its own.
 - Tests come with the change. [Testing](docs/development/testing.md) lists the suites and how to run one.
 
 Run this before every push:
@@ -93,8 +95,8 @@ Run this before every push:
 make check
 ```
 
-It runs `make lint` (formatting, interface rules, String Catalog keys, schemas, local links and clippy) and every test
-goal but the timing tests and the fuzz corpus: the unit tests, the repository checks, the guest agent's tests and the
+It runs `make lint` (formatting, ShellCheck, String Catalog keys, schemas, local links and clippy) and every test goal
+but the fuzz corpus and the roaming sweep: the unit tests, the repository checks, the guest agent's tests and the
 script and SDK checks. `make test` runs all of them, and CI runs each in a job of its own
 ([Testing](docs/development/testing.md#ci-checks)). A change only in `sdk/` and `integrations/` needs only
 `make test-sdk`, which runs without a Mac. A change to a view also needs a check on the real running window, as
@@ -102,8 +104,9 @@ script and SDK checks. `make test` runs all of them, and CI runs each in a job o
 [reference](docs/development/docs.md#generated-reference) with `make docs-reference` when a command or an MCP tool
 changes; CI fails if it differs from what the build prints.
 
-A change in behavior also needs the [user guide](https://github.com/osmates/docs) updated. Open a draft pull request in
-osmates/docs that names yours, such as `osmates/osmates#123`.
+A change in behavior also needs the [user guide](https://github.com/osmates/docs): rewrite the section or page it touches,
+as [User guide](docs/development/docs.md#user-guide) says, in a draft pull request that names yours, such as
+`osmates/osmates#123`.
 
 ## Commits and pull requests
 
@@ -113,9 +116,6 @@ osmates/docs that names yours, such as `osmates/osmates#123`.
 - Sign off every commit, as the next section explains.
 - In the pull request, say what changed, why, and how you tested it. Name the guest tests you ran, if any.
 - For a visible change, add before and after screenshots of the whole running window in light and dark appearance.
-- For a new or redone screen, start from a specimen of 2 to 4 variants of system controls, as
-  [How a screen is made](docs/development/conventions.md#how-a-screen-is-made) says. Add the variants and why one won,
-  and a screenshot beside the closest screen of an Apple app on the same macOS.
 
 ## Developer Certificate of Origin
 

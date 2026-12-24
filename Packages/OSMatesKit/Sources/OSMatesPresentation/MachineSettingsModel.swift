@@ -485,7 +485,9 @@ public final class MachineSettingsModel {
             system: configuration?.operatingSystem, hasDisplay: configuration?.display != nil,
             hasWorker: status.workerProcessIdentifier != nil,
             agent: status.control.map { MachineCondition.Agent(name: $0.name, isPaused: $0.isPaused) },
-            canSuspendNow: status.canSuspend)
+            canSuspendNow: status.canSuspend, shutdownWait: status.shutdownWait,
+            isShutDownRequested: status.shutDownRequest == .asked,
+            isShutDownUnanswered: status.shutDownRequest == .unanswered)
     }
 
     // Shut Down where the hardware waits for it, as the Machine menu offers it.
@@ -493,10 +495,27 @@ public final class MachineSettingsModel {
         condition.map { MachineActions($0).allows(.shutDown) } ?? false
     }
 
-    // The guest shuts down, or the machine stops after 30 seconds unless Windows works on it (ADR-0060).
+    // The guest is asked as the machine's window asks it, and is never turned off for it (ADR-0271).
     public func shutDown() async {
         guard offersShutDown else { return }
         await enqueue(.shutDown, field: .shutDown)
+    }
+
+    public func forceStop() async {
+        do {
+            try await service.stop(machine, force: true)
+            errors[.shutDown] = nil
+        } catch {
+            errors[.shutDown] = error as? ServiceError ?? .controlFailed(FailureReason(error))
+        }
+    }
+
+    public func showWindow() async {
+        do {
+            try await service.showWindow(of: machine)
+        } catch {
+            errors[.shutDown] = error as? ServiceError ?? .controlFailed(FailureReason(error))
+        }
     }
 
     // MARK: - Display (ADR-0044)
@@ -1354,7 +1373,7 @@ public final class MachineSettingsModel {
             case .restart:
                 _ = try await service.restartMachine(named: machine.description)
             case .shutDown:
-                try await service.stop(machine)
+                _ = try await service.requestShutDown(machine)
             case .growDisk(let size):
                 await storage.start(size: size)
                 return (nil, true)

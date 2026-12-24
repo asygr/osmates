@@ -583,13 +583,47 @@ extension MachineWindowModelTests {
         return (model, run)
     }
 
+    // ADR-0271: the quit waits for a guest that declines, and Cancel keeps its machine.
+    @Test func aQuitWaitsForTheGuestUntilItIsCancelled() async throws {
+        let engine = FakeEngine()
+        let (model, run) = try await runningToQuit(on: engine)
+        let machine = try #require(engine.machines.first)
+        machine.ignoreStopRequests()
+
+        let quit = Task { try await model.quit(.shutDown) }
+        try await eventually(timeout: .seconds(3)) { machine.stopRequests == 1 }
+        try await observing { model.report.isShutDownRequested }
+        model.cancelQuit()
+
+        await #expect(throws: CancellationError.self) { try await quit.value }
+        #expect(await machine.isRunning && machine.stops == 0)
+        machine.finish(with: .stopped)
+        await run.value
+    }
+
+    // Force Stop from the question ends the machine, and the first quit with it.
+    @Test func aForceStopEndsAQuitThatWaits() async throws {
+        let engine = FakeEngine()
+        let (model, run) = try await runningToQuit(on: engine)
+        let machine = try #require(engine.machines.first)
+        machine.ignoreStopRequests()
+        let quit = Task { try await model.quit(.shutDown) }
+        try await eventually(timeout: .seconds(3)) { machine.stopRequests == 1 }
+
+        try await model.quit(.forceStop)
+
+        #expect(machine.stops == 1)
+        _ = await quit.result
+        await run.value
+    }
+
     // ADR-0091: a Quit's question reads whether the runner can suspend the machine now. A guest whose memory needs its
     // USB driver cannot until its agent tells (ADR-0079 point 13).
     @Test func quitPlanReadsTheRunner() async throws {
         let unsupported: FailureReason = "Apple Virtualization cannot save this machine's configuration"
         let cases: [(MemorySaving, QuitPlan)] = [
-            (.unsupported(unsupported), .ask(.shutDown(.unsupported(unsupported), cutsPower: false))),
-            (.whileGuestDrivesUSB, .ask(.shutDown(.memoryRefused(.notToldByAgent), cutsPower: false))),
+            (.unsupported(unsupported), .ask(.shutDown(.unsupported(unsupported)))),
+            (.whileGuestDrivesUSB, .ask(.shutDown(.memoryRefused(.notToldByAgent)))),
             (.supported, .ask(.suspendOrShutDown)),
         ]
         for (saving, plan) in cases {

@@ -234,7 +234,21 @@ import Testing
         let results: [NetworkActivityModel.Result] = [.allowed, .refused, .unknown]
         #expect(results.map(NetworkActivityWords.result) == ["Allowed", "Refused", "Unknown"])
         #expect(Set(results.map(NetworkActivityWords.symbol)).count == 3)
-        #expect(EgressReason.allCases.allSatisfy { !NetworkActivityWords.reason($0).isEmpty })
+    }
+
+    // Every reason the filter gives with a result is in the row's sentence.
+    @Test func eachReasonIsSaid() {
+        func detail(_ decision: EgressRecord.Decision, _ reason: EgressReason) -> String {
+            var record = EgressRecord(time: .now, machine: VirtualMachineID(), seq: 1, type: .connection)
+            record.decision = decision
+            record.reason = reason
+            return NetworkActivityWords.detail(NetworkActivityModel.Row(record))
+        }
+        let refusals = EgressReason.allCases.filter { $0 != .open && $0 != .rule }.map { detail(.refused, $0) }
+        #expect(refusals.allSatisfy { $0.hasPrefix("Refused, ") })
+        #expect(Set(refusals).count == refusals.count)
+        #expect(detail(.allowed, .open) == "Allowed, network access is open")
+        #expect(detail(.allowed, .localName) == "Allowed, the name is answered on the machine’s network")
     }
 
     // Where the traffic went on one line, what the filter decided and why on the next.

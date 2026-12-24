@@ -2,61 +2,200 @@
   "sourceLanguage" : "en",
   "strings" : {
     "%@ could not open" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể mở %@"
+          }
+        }
+      }
     },
     "%@ is part of OSMates" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ thuộc OSMates"
+          }
+        }
+      }
     },
     "Bring All to Front" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đưa tất cả lên phía trước"
+          }
+        }
+      }
     },
     "Close" : {
-
+      "comment" : "A menu command",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đóng"
+          }
+        }
+      }
     },
     "Edit" : {
-
+      "comment" : "A menu bar item's menu",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sửa"
+          }
+        }
+      }
     },
     "Hide %@" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ẩn %@"
+          }
+        }
+      }
     },
     "Hide Others" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ẩn các mục khác"
+          }
+        }
+      }
     },
     "Minimize" : {
-
+      "comment" : "A menu command",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thu nhỏ"
+          }
+        }
+      }
     },
     "Open OSMates, then open this app again." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở OSMates rồi mở lại ứng dụng này."
+          }
+        }
+      }
     },
     "OSMates did not answer" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSMates không phản hồi"
+          }
+        }
+      }
     },
     "OSMates is not installed" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa cài đặt OSMates"
+          }
+        }
+      }
     },
     "OSMates makes one for each Windows app, in the OSMates folder in Applications." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSMates tạo một ứng dụng như thế này cho mỗi ứng dụng Windows, trong thư mục OSMates của thư mục Ứng dụng."
+          }
+        }
+      }
     },
     "Paste" : {
-
+      "comment" : "A menu command",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dán"
+          }
+        }
+      }
     },
     "Quit %@" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thoát %@"
+          }
+        }
+      }
     },
     "Show All" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiển thị tất cả"
+          }
+        }
+      }
     },
     "Show Desktop" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiển thị màn hình nền"
+          }
+        }
+      }
     },
     "This app opens in a machine of OSMates. Install OSMates, then open it again." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ứng dụng này mở trong một máy ảo của OSMates. Hãy cài đặt OSMates rồi mở lại."
+          }
+        }
+      }
     },
     "View" : {
-
+      "comment" : "A menu bar item's menu",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xem"
+          }
+        }
+      }
     },
     "Window" : {
-
+      "comment" : "A menu bar item's menu",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cửa sổ"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -29,15 +29,22 @@ public enum Formats {
 
     // A memory or disk field's text, which `size(parsing:)` reads back to the same whole MB: whole GB without decimals,
     // else two, or up to four where two would read back another size, as 2.001 for 2049 MB.
-    public static func sizeField(_ bytes: UInt64) -> String {
+    public static func sizeField(_ bytes: UInt64, locale: Locale = .autoupdatingCurrent) -> String {
         let value = Double(bytes) / Double(UInt64(1) << 30)
-        guard value != value.rounded() else { return String(Int(value)) }
-        let digits = (2...3).first { size(parsing: String(format: "%.\($0)f", value)) == bytes } ?? 4
-        return String(format: "%.\(digits)f", value)
+        func text(_ digits: Int) -> String {
+            value.formatted(typedNumber(locale).precision(.fractionLength(digits)))
+        }
+        guard value != value.rounded() else { return text(0) }
+        return text((2...3).first { size(parsing: text($0), locale: locale) == bytes } ?? 4)
+    }
+
+    // Never grouped: 1.500 is one and a half to one person and fifteen hundred to another.
+    private static func typedNumber(_ locale: Locale) -> FloatingPointFormatStyle<Double> {
+        .number.grouping(.never).locale(locale)
     }
 
     // Memory or a disk as a person types it: a number of GB, or with GB or MB, rounded to whole MiB.
-    public static func size(parsing text: String) -> UInt64? {
+    public static func size(parsing text: String, locale: Locale = .autoupdatingCurrent) -> UInt64? {
         let trimmed = text.trimmingCharacters(in: .whitespaces).uppercased()
         let gibibyte = Double(UInt64(1) << 30)
         let mebibyte = Double(UInt64(1) << 20)
@@ -51,7 +58,10 @@ public enum Formats {
             scale = unit.scale
             break
         }
-        guard let value = Double(number), value > 0, value.isFinite else { return nil }
+        // The whole text has to match: Foundation's parse strategy reads 1.5 as 1 where a comma marks decimals.
+        guard let value = number.wholeMatch(of: typedNumber(locale))?.output, value > 0, value.isFinite else {
+            return nil
+        }
         let mebibytes = (value * scale / mebibyte).rounded()
         guard mebibytes >= 1, mebibytes < Double(UInt64.max >> 21) else { return nil }
         return UInt64(mebibytes) << 20

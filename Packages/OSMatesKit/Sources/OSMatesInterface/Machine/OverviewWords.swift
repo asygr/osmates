@@ -4,6 +4,26 @@ import OSMatesPresentation
 
 // The words of a machine's Overview, its Info inspector and a creation's detail that depend on the machine.
 public enum OverviewWords {
+    static func didNotShutDown(_ name: String) -> String {
+        String(localized: "“\(name)” did not shut down", bundle: .module)
+    }
+
+    static func didNotShutDownDetail(_ obstacle: ShutDownObstacle?) -> String {
+        switch obstacle {
+        case .screenLocked: screenWasLocked
+        case nil:
+            String(
+                localized: "It is still on. It may be asking about unsaved work in its window.", bundle: .module,
+                comment: "A machine whose system was asked to shut down and runs on")
+        }
+    }
+
+    static var screenWasLocked: String {
+        String(
+            localized: "Windows was locked. Unlock it, then choose Shut Down again.", bundle: .module,
+            comment: "A machine whose system was asked to shut down and runs on")
+    }
+
     // Why one of the Overview's actions is off, in its help tag; nil leaves the action's own help.
     public static func reason(_ refusal: MachineActionRefusal, of entry: LibraryEntry) -> String? {
         switch refusal {
@@ -241,7 +261,7 @@ public enum OverviewWords {
             (
                 String(
                     localized:
-                        "FreeBSD machines run without OSMates' guest agent: reach them with ssh, their screen and their keyboard.",
+                        "FreeBSD machines run without OSMates’ guest agent: reach them with ssh, their screen and their keyboard.",
                     bundle: .module),
                 nil
             )
@@ -300,9 +320,7 @@ public enum OverviewWords {
 
     // The snapshots' count in words for a row's second line.
     public static func snapshots(_ count: Int) -> String {
-        count == 1
-            ? String(localized: "One snapshot", bundle: .module)
-            : String(localized: "\(count) snapshots", bundle: .module)
+        String(localized: "\(count) snapshots", bundle: .module)
     }
 
     // A disk's size beside what it takes on this Mac, as Finder's Get Info says both.

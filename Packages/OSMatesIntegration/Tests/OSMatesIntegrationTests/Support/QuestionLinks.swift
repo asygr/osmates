@@ -67,7 +67,7 @@ struct QuestionWindow {
                     GuestText.escaped(copy.guestPath),
                 ]
             case .forward(let forward):
-                title = "Allow \(client) to forward this Mac's ports to “\(forward.machineName)”?"
+                title = "Allow \(client) to forward this Mac’s ports to “\(forward.machineName)”?"
                 details = Set(
                     forward.forwards.map {
                         let port = $0.transport == .udp ? "\($0.hostPort) (UDP)" : "\($0.hostPort)"

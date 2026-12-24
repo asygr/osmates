@@ -90,9 +90,9 @@ macos="$(sw_vers -productVersion) ($(sw_vers -buildVersion))"
 build="$(column "$samples" screenshot osmates | sort -u)"
 commit="$(git -C "$SCRIPTS" rev-parse --short HEAD)"
 [[ "$build" == "0.1.0 (7) Release $commit"* ]] || fail "the build is $build"
-! column "$samples" boot-to-agent time | grep -vqE '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$' ||
+! grep -vqE '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$' <<<"$(column "$samples" boot-to-agent time)" ||
     fail "a sample's time is not UTC: $(column "$samples" boot-to-agent time | head -1)"
-! column "$samples" fio-random-read load | grep -vqE '^[0-9]+\.[0-9]{2}$' ||
+! grep -vqE '^[0-9]+\.[0-9]{2}$' <<<"$(column "$samples" fio-random-read load)" ||
     fail "a sample's load is $(column "$samples" fio-random-read load | head -1), not the 1-minute average"
 [[ "$(column "$samples" run-first-command command | sort -u)" == "osmates run debian -- /bin/echo osmates-bench" ]] ||
     fail "the run's command is $(column "$samples" run-first-command command | sort -u)"
@@ -160,7 +160,7 @@ run="$WORK/linux/run.json"
     fail "run.json's counts are $(field "$run" 'd["counts"]')"
 [[ "$(field "$run" 'd["groups"]')" == '["run", "agent", "boot", "idle", "size", "cpu", "fio", "iperf3", "screenshot", "snapshot"]' ]] ||
     fail "run.json's groups are $(field "$run" 'd["groups"]')"
-field "$run" 'd["started"] <= d["ended"]' | grep -qx true || fail "the run ends before it starts: $(cat "$run")"
+grep -qx true <<<"$(field "$run" 'd["started"] <= d["ended"]')" || fail "the run ends before it starts: $(cat "$run")"
 # The source machine's configuration, without its MAC address, identifier or image location.
 [[ "$(field "$run" 'd["machineConfiguration"]')" == '{"cpuCount": 4, "memorySize": 8589934592, "diskSize": 68719476736, "diskBus": "nvme", "network": "nat", "acceleratedGraphics": false, "origin": "debian-base", "source": {"image": "debian-13", "version": "13.2", "digest": "sha512:4f1c"}}' ]] ||
     fail "run.json's machine is $(field "$run" 'd["machineConfiguration"]')"
@@ -177,8 +177,8 @@ summary="$WORK/linux/summary.json"
 [[ "$(field "$summary" '{k: v for k, v in [m for m in d["runs"][2]["metrics"] if m["metric"] == "fio-random-read"][0].items() if not k.startswith("load")}')" == \
     '{"metric": "fio-random-read", "samples": 2, "p50": 83199.5, "p95": 83199.5, "min": 83199.5, "max": 83199.5, "command": "'"$fio_expected"'", "note": ""}' ]] ||
     fail "the summary's random reads are $(field "$summary" '[m for m in d["runs"][2]["metrics"] if m["metric"] == "fio-random-read"]')"
-field "$summary" '[type(m[k]) for m in d["runs"][2]["metrics"] if m["samples"] for k in ("loadMin", "loadMax")] == [float] * 2 * len([m for m in d["runs"][2]["metrics"] if m["samples"]])' |
-    grep -qx true || fail "the summary lacks the load of a measured metric"
+grep -qx true <<<"$(field "$summary" '[type(m[k]) for m in d["runs"][2]["metrics"] if m["samples"] for k in ("loadMin", "loadMax")] == [float] * 2 * len([m for m in d["runs"][2]["metrics"] if m["samples"]])')" ||
+    fail "the summary lacks the load of a measured metric"
 for file in samples.csv commands.txt benchmark.fio; do
     [[ "$(field "$summary" "[f['sha256'] for f in d['runs'][2]['files'] if f['name'] == '$file']")" == \
         "[\"$(shasum -a 256 "$WORK/linux/$file" | cut -d' ' -f1)\"]" ]] || fail "the summary's hash of $file is wrong"
@@ -245,7 +245,7 @@ fi
 for metric in idle-cpu idle-memory; do
     [[ "$(column "$samples" "$metric" note | sort -u)" == "processes: OSMatesWorker" ]] ||
         fail "$metric counted $(column "$samples" "$metric" note | sort -u)"
-    ! column "$samples" "$metric" value | grep -vqE '^[0-9]+\.[0-9]{3}$' || fail "$metric is $(column "$samples" "$metric" value)"
+    ! grep -vqE '^[0-9]+\.[0-9]{3}$' <<<"$(column "$samples" "$metric" value)" || fail "$metric is $(column "$samples" "$metric" value)"
 done
 [[ "$(column "$samples" idle-memory command | head -1)" =~ ^footprint\ --noCategories\ -f\ bytes\ -p\ [0-9]+$ ]] ||
     fail "idle memory came from $(column "$samples" idle-memory command | head -1)"

@@ -290,8 +290,9 @@ initializers and closures, without a dependency container. A port's types stay i
 
 The package manifests enforce which targets can depend on one another. OSMatesCore's manifest does so among the shared
 modules. OSMatesKit's targets and the programs reach the shared modules through OSMatesCore's one product, which would
-let a target import any of them, so `SharedModuleImportsTests` holds each OSMatesKit module to the shared modules listed
-for it below and each program to the ones its target linked
+let a target import any of them. `SharedModuleImportsTests` keeps the surfaces (API and MCP) to the command line, the
+remote helper, OSMatesACP and OSMatesTesting, the transport (Clients, Contracts and XPC) to the programs, the edition to
+Domain and Application, and the app launcher to its own wire and host
 ([ADR-0220](adr/0220-shared-framework-and-arm64e-helpers.md)). Domain depends only on `CMuslCrypt`; Application depends
 only on Domain. Most adapters depend on those two modules. Contracts is an additional dependency of XPC, API of MCP,
 Process of the adapters that run the Mac's programs, and the support dependencies listed below are explicit exceptions.
@@ -655,19 +656,20 @@ It depends on Application and Domain and wraps the AVFoundation video APIs. The 
 facility to either engine. Frames, duration and output size are bounded; application recording policy and indexes remain
 separate from the encoder that writes the video file ([ADR-0101](adr/0101-recording-and-exporting-agent-sessions.md),
 [ADR-0108](adr/0108-input-coordinates-reference-display-frames.md)). For a view of a machine from a paired Mac,
-`ViewStream` encodes the machine's canvas with `LowLatencyEncoder`, H.264 on the hardware encoder; `ViewLedger`, pure,
-counts each view's frames in flight across its encoder sessions, and `ViewRate`, pure, sets its bit rate and size from
-queueing on the worker's clock. `GuestScreenSource` and `EngineViewSource` serve Application's `ViewSource` port: one
-canvas a machine (`ViewCanvasBuffer`), filled from the guest's capture connection through the `CaptureChannel` port that
-`GuestScreenCapture` serves, or from the engine's framebuffer images. The worker's composition root gives each engine its
-maker, so neither engine nor this module imports the other's adapter. On the viewing Mac, `RendererFrames` serves
+`ViewStream` encodes the machine's canvas with `LowLatencyEncoder`, H.264 on the hardware encoder, and `ViewColor` names
+the one colour every step uses, sRGB with BT.709's primaries and matrix; `ViewLedger`, pure, counts each view's frames
+in flight across its encoder sessions, and `ViewRate`, pure, sets its bit rate and size from queueing on the worker's
+clock. `GuestScreenSource` and `EngineViewSource` serve Application's `ViewSource` port: one canvas a machine
+(`ViewCanvasBuffer`), filled from the guest's capture connection through the `CaptureChannel` port that
+`GuestScreenCapture` serves, or from the engine's framebuffer images. The worker's composition root gives each engine
+its maker, so neither engine nor this module imports the other's adapter. On the viewing Mac, `RendererFrames` serves
 Application's `FrameDecoding` port with a display layer's renderer as a render synchronizer's receiver, and
-`ViewReceiver` hands it the view's frames in order and acknowledges each once it was admitted; the app links this
-module for the remote window ([ADR-0174](adr/0174-remote-view-and-control.md)). `AVFoundationCamera` runs one of the
-Mac's cameras on an `AVCaptureSession` for an engine machine's camera, and `CameraFrameConverter` turns its frames
-into the guest's stream, YUY2 through `VTPixelTransferSession` or MJPEG through the JPEG encoder; the worker's
-composition root hands them to the engine as its camera host, and the app lists the cameras through
-`AVFoundationCameraList`, Application's `MacCameraList` port ([ADR-0198](adr/0198-usb-camera-on-the-engine.md)).
+`ViewReceiver` hands it the view's frames in order and acknowledges each once it was admitted; the app links this module
+for the remote window ([ADR-0174](adr/0174-remote-view-and-control.md)). `AVFoundationCamera` runs one of the Mac's
+cameras on an `AVCaptureSession` for an engine machine's camera, and `CameraFrameConverter` turns its frames into the
+guest's stream, YUY2 through `VTPixelTransferSession` or MJPEG through the JPEG encoder; the worker's composition root
+hands them to the engine as its camera host, and the app lists the cameras through `AVFoundationCameraList`,
+Application's `MacCameraList` port ([ADR-0198](adr/0198-usb-camera-on-the-engine.md)).
 
 ### `OSMatesGuestAgent`
 
@@ -776,8 +778,16 @@ Device listener's `/v1/view` or the Tailnet listener's `/v1/web/view` and the wo
 parsed before it goes on. It depends on Application, Domain and Process plus the declared SwiftNIO,
 certificate, ASN.1 and cryptography products. Only the remote helper links this module. It supplies HTTP, WebSocket,
 pairing, authenticated device connections and the tailnet browser's pages through application ports, leaving MCP tool
-dispatch and daemon authorization in their existing layers
-([ADR-0150](adr/0150-local-mcp-over-authenticated-http.md),
+dispatch and daemon authorization in their existing layers.
+
+Its listeners share parts that know no protocol. `PeerGate` decides on a connection before any TLS from its remote
+address and scope, its local address and its interface. `DeviceTLS` and `DeviceTrust` hold the mutual TLS of device keys
+and read the key a handshake proved. `DeviceSocket` turns a WebSocket into a `DeviceChannel` within the limits its
+listener gives and closes it with the code and words its protocol gives. `WebGate`, `WebSessions` and `PasskeySignIn`
+hold a browser's Host and Origin checks, cookie sessions and passkeys, and a `TailnetEndpoint` says which requests at
+the tailnet name become a WebSocket. The Macs' own protocol (`DeviceProtocol`, `DeviceMessage`, `DeviceListener`,
+`DeviceHost`, `DeviceClient`, `DeviceDialer`) and the browser's pages (`WebEndpoint`, `WebPages`, `WebScript`) use these
+parts, and none of the parts uses them ([ADR-0150](adr/0150-local-mcp-over-authenticated-http.md),
 [ADR-0151](adr/0151-mac-pairing-and-remote-machine-control.md), [ADR-0174](adr/0174-remote-view-and-control.md)).
 
 ### `OSMatesSeamlessWire`

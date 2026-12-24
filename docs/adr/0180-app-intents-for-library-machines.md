@@ -29,9 +29,10 @@ date: 2026-11-11
 - Every surface takes a machine's actions from `MachineActions`, with each action's refusal
   ([ADR-0155](0155-library-window-and-shared-engine.md) point 6), and a failure's words and steps from its
   `Explanation` ([ADR-0104](0104-shared-errors-and-recovery-actions.md)).
-- The library's Shut Down and `vm stop` ask the guest and turn it off 30 seconds later unless Windows is at work
-  ([ADR-0060](0060-stops-wait-for-windows-servicing.md)); neither asks the person first. The library asks before
-  Force Stop, with a warning that depends on what Windows does.
+- The library's Shut Down asks the guest, which may decline, and never turns it off
+  ([ADR-0271](0271-a-persons-shut-down-only-asks.md)); `vm stop` turns it off 30 seconds later unless Windows is
+  at work ([ADR-0060](0060-stops-wait-for-windows-servicing.md)). Neither asks the person first. The library asks
+  before Force Stop, with a warning that depends on what Windows does.
 - An agent's lease holds other agents' sessions, never the person
   ([ADR-0077](0077-agent-permissions-approvals-and-leases.md)). Whatever runs commands on the Mac as the person, an
   automation or an agent's shell among them, is the person.
@@ -68,10 +69,11 @@ date: 2026-11-11
    readiness, one shutting down until it is off. Shut Down, Force Stop, Suspend and Take Snapshot follow a starting
    machine until it runs, at most 2 minutes. A start that waits for a place is cancelled by a stop. A paused machine
    or one shutting down is not started.
-6. **Stopping.** Shut Down sends the library's stop and waits until the machine is off, at most 3 minutes; past that
-   it returns that the machine still shuts down, with what Windows does. A guest the host holds at a write cannot
-   answer, so its Shut Down asks as Force Stop does. Force Stop always asks first, with `requestConfirmation` and the
-   library's question and warning; a declined or unanswered question sends nothing.
+6. **Stopping.** Shut Down asks the guest as the library does and waits until the machine is off, at most 3 minutes.
+   A guest that did not shut down ends the wait, and the action returns that the machine is still on; past the 3
+   minutes it returns that the machine still shuts down, with what Windows does. A guest the host holds at a write
+   cannot answer, so its Shut Down asks as Force Stop does. Force Stop always asks first, with `requestConfirmation`
+   and the library's question and warning; a declined or unanswered question sends nothing.
 7. **Choices.** A failure's actions that an intent performs and that discard nothing are offered with
    `requestChoice`: Start Without Network, Wait to Start, Take Snapshot Without Memory, Open Login Items Settings, See
    Plans and Account Settings. A start or snapshot chosen runs once, and its own failure ends the action. A retry,
@@ -109,8 +111,8 @@ date: 2026-11-11
   a shortcut chains them with Find Machines.
 - macOS may launch OSMates for an intent or a query; it then stays open in the Dock, as after osmatesd's hidden
   launch.
-- A shortcut's Shut Down can lose unsaved guest work after 30 seconds, as the library's can. An automation runs it
-  with nobody to answer, which is why it does not ask.
+- A shortcut's Shut Down loses no unsaved guest work, and can leave the machine on when its guest declines. An
+  automation runs it with nobody to answer, which is why it does not ask the person first.
 - A shortcut run from an agent's shell is recorded as `app (shortcuts)` and names no client, where the same command
   would name its client.
 - Siri and Spotlight learn the library's machine names on this Mac; Apple may extract anonymized App Shortcuts data.
@@ -145,3 +147,5 @@ date: 2026-11-11
   `@available(macOS 27.0, *)`; before macOS 27 an intent of the app's target runs in the app's process, as `.main` asks
   on 27.
 - Amended by [ADR-0235](0235-machine-names-and-host-names.md) on 2026-12-05: Find Machines and Siri match a machine's name and its host name.
+- Point 6 is amended by [ADR-0271](0271-a-persons-shut-down-only-asks.md) on 2026-12-24: Shut Down asks the guest as
+  the library does and never turns the machine off.

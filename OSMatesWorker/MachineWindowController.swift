@@ -654,7 +654,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
     }
 
     @objc func endAgentSession(_ sender: Any?) {
-        run(failure: String(localized: "The agent's session did not end")) { try await $0.endAgentSession() }
+        run(failure: String(localized: "The agent’s session did not end")) { try await $0.endAgentSession() }
     }
 
     // A snapshot osmatesd cannot read, or one it no longer has, is said rather than dropped.

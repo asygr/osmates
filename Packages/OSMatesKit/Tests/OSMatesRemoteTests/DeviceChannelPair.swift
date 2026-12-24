@@ -8,7 +8,7 @@ import Synchronization
 final class MemoryDeviceChannel: DeviceChannel, Sendable {
     let frames: AsyncStream<Data>
     private let continuation: AsyncStream<Data>.Continuation
-    private let state = Mutex<(peer: MemoryDeviceChannel?, closed: DeviceRefusal??, left: Bool, received: UInt16?)>(
+    private let state = Mutex<(peer: MemoryDeviceChannel?, closed: DeviceClose?, left: Bool, received: UInt16?)>(
         (nil, nil, false, nil))
 
     private init() {
@@ -22,10 +22,10 @@ final class MemoryDeviceChannel: DeviceChannel, Sendable {
         return (left, right)
     }
 
-    // What this end closed with: nil while open, .some(nil) as done.
-    var closedWith: DeviceRefusal?? { state.withLock { $0.closed } }
+    // What this end closed with.
+    var closedWith: DeviceClose? { state.withLock { $0.closed } }
 
-    var endedNormally: Bool { state.withLock { $0.received == DeviceClose.normal } }
+    var endedNormally: Bool { state.withLock { $0.received == DeviceClose.normal.code } }
 
     func send(_ frame: Data) async {
         guard state.withLock({ $0.closed == nil && !$0.left }) else { return }
@@ -42,15 +42,15 @@ final class MemoryDeviceChannel: DeviceChannel, Sendable {
         await send(frame)
     }
 
-    func close(_ refusal: DeviceRefusal?, waiting: Duration) async {
+    func close(_ close: DeviceClose, waiting: Duration) async {
         let peer = state.withLock { state -> MemoryDeviceChannel? in
             guard state.closed == nil, !state.left else { return nil }
-            state.closed = .some(refusal)
+            state.closed = close
             return state.peer
         }
         guard let peer else { return }
         // As a WebSocket's: this end reads on until the other answers with its close.
-        peer.received(refusal == nil ? DeviceClose.normal : DeviceClose.refused)
+        peer.received(close.code)
         if state.withLock({ $0.received != nil }) {
             continuation.finish()
         }
@@ -63,7 +63,7 @@ final class MemoryDeviceChannel: DeviceChannel, Sendable {
             state.left = true
             return state.peer
         }
-        peer?.received(DeviceClose.goingAway)
+        peer?.received(DeviceClose.goingAway.code)
         continuation.finish()
     }
 

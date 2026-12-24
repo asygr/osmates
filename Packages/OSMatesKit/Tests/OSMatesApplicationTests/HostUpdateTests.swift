@@ -117,7 +117,7 @@ import Testing
 
         _ = try await host.drain(
             [other.id.description: .suspend], application: world.app.launchPath.path(percentEncoded: false),
-            caller: FakeInstalledApp.a.signature)
+            unattended: false, caller: FakeInstalledApp.a.signature)
 
         #expect(await host.bringBackStatus() == [BringBack(name: "other", step: .waiting)])
     }
@@ -156,7 +156,8 @@ import Testing
 
         _ = try await host.drain(
             [first.id.description: .suspend, second.id.description: .suspend],
-            application: world.app.launchPath.path(percentEncoded: false), caller: FakeInstalledApp.b.signature)
+            application: world.app.launchPath.path(percentEncoded: false), unattended: false,
+            caller: FakeInstalledApp.b.signature)
         try await eventually(timeout: .seconds(20)) { firstControl.suspendCount == 1 }
         try await Task.sleep(for: .milliseconds(100))
         #expect(secondControl.suspendCount == 0, "the second waits for the first")
@@ -176,8 +177,6 @@ import Testing
         let two = try await world.createMachine("two")
         let oneControl = try await world.run(one, worker: 7)
         let twoControl = try await world.run(two, worker: 8)
-        oneControl.onStop = {}
-        twoControl.onStop = {}
         oneControl.holdScreenshots()
         let job = try await world.jobs.startJob(
             .snapshot(machine: "one", name: nil, includingMemory: false), media: nil)
@@ -186,14 +185,85 @@ import Testing
 
         _ = try await host.drain(
             [one.id.description: .shutDown, two.id.description: .shutDown, job.id.description: .cancel],
-            application: world.app.launchPath.path(percentEncoded: false), caller: FakeInstalledApp.b.signature)
+            application: world.app.launchPath.path(percentEncoded: false), unattended: false,
+            caller: FakeInstalledApp.b.signature)
 
-        try await eventually(timeout: .seconds(20)) { oneControl.stopCount == 1 && twoControl.stopCount == 1 }
+        try await eventually(timeout: .seconds(20)) {
+            oneControl.shutDownRequestCount == 1 && twoControl.shutDownRequestCount == 1
+        }
         #expect(await world.store.afterUpdates[one.id]?.action == .start)
         oneControl.releaseScreenshots()
         try await eventually(timeout: .seconds(20)) {
             try await world.jobs.job(job.id, waiting: .zero).state == .cancelled
         }
+    }
+
+    // The sheet's Shut Down asks the guest: one that declines runs on, and its step says so (ADR-0271).
+    @Test func aGuestThatDeclinesFailsItsStepAndRunsOn() async throws {
+        let host = world.host()
+        let machine = try await world.createMachine()
+        let control = try await world.run(machine)
+        try await world.supervisor.answersShutDown(machine.id, by: control, launcher: world.launcher, declines: true)
+        world.update()
+
+        _ = try await host.drain(
+            [machine.id.description: .shutDown], application: world.app.launchPath.path(percentEncoded: false),
+            unattended: false, caller: FakeInstalledApp.b.signature)
+
+        try await eventually(timeout: .seconds(20)) { await host.plan().item(machine.id.description)?.step == .failed }
+        let reason = await host.plan().item(machine.id.description)?.reason
+        #expect(reason?.contains("did not shut down when it was asked") == true)
+        #expect(control.stopCount == 0 && control.powerOffCount == 0)
+        #expect(try await world.supervisor.info(of: machine.name).status.state == .running)
+    }
+
+    // The room lent to a guest ends with the request, and a person's pause can outlast it; neither leaves the step
+    // waiting.
+    @Test(arguments: [
+        WorkerReport(
+            .paused, pauseReason: .volumeLow(path: "/m/disk.img", resumesAt: 6 << 30), shutDownRequest: .unanswered,
+            worker: 7),
+        WorkerReport(.running, worker: 7),
+    ])
+    func aGuestStillOnAfterItsRequestFailsTheStep(_ after: WorkerReport) async throws {
+        let host = world.host()
+        let machine = try await world.createMachine()
+        let control = try await world.run(machine)
+        let supervisor = world.supervisor
+        control.onRequestShutDown = {
+            try await supervisor.report(WorkerReport(.running, shutDownRequest: .asked, worker: 7), for: machine.id)
+        }
+        world.update()
+
+        _ = try await host.drain(
+            [machine.id.description: .shutDown], application: world.app.launchPath.path(percentEncoded: false),
+            unattended: false, caller: FakeInstalledApp.b.signature)
+        try await eventually(timeout: .seconds(20)) {
+            try await supervisor.info(of: machine.name).status.shutDownRequest == .asked
+        }
+        // Some polls of the step see the request.
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(await host.plan().item(machine.id.description)?.step == .shuttingDown)
+        try await supervisor.report(after, for: machine.id)
+
+        try await eventually(timeout: .seconds(20)) { await host.plan().item(machine.id.description)?.step == .failed }
+        #expect(control.stopCount == 0 && control.powerOffCount == 0)
+    }
+
+    // `--finish-update` has nobody to answer the guest, so its shutdown keeps the time limit.
+    @Test func anUnattendedDrainStopsWithATimeLimit() async throws {
+        let host = world.host()
+        let machine = try await world.createMachine()
+        let control = try await world.run(machine)
+        control.onStop = {}
+        world.update()
+
+        _ = try await host.drain(
+            [machine.id.description: .shutDown], application: world.app.launchPath.path(percentEncoded: false),
+            unattended: true, caller: FakeInstalledApp.b.signature)
+
+        try await eventually(timeout: .seconds(20)) { control.stopCount == 1 }
+        #expect(control.shutDownRequestCount == 0)
     }
 
     // The mark keeps the run's window and network, which the next osmatesd starts it with (ADR-0093 points 4 and 10).
@@ -206,9 +276,9 @@ import Testing
 
         _ = try await host.drain(
             [machine.id.description: .shutDown], application: world.app.launchPath.path(percentEncoded: false),
-            caller: FakeInstalledApp.b.signature)
+            unattended: false, caller: FakeInstalledApp.b.signature)
 
-        try await eventually(timeout: .seconds(20)) { control.stopCount == 1 }
+        try await eventually(timeout: .seconds(20)) { control.shutDownRequestCount == 1 }
         let mark = try #require(await world.store.afterUpdates[machine.id])
         #expect(mark.action == .start && mark.opensWindow == false && mark.withoutNetwork == true)
     }
@@ -226,7 +296,8 @@ import Testing
 
         _ = try await host.drain(
             [machine.id.description: .suspend, job.id.description: .wait],
-            application: world.app.launchPath.path(percentEncoded: false), caller: FakeInstalledApp.b.signature)
+            application: world.app.launchPath.path(percentEncoded: false), unattended: false,
+            caller: FakeInstalledApp.b.signature)
         try await Task.sleep(for: .milliseconds(100))
         #expect(control.suspendCount == 0)
 
@@ -244,7 +315,7 @@ import Testing
 
         _ = try await host.drain(
             [machine.id.description: .suspend], application: world.app.launchPath.path(percentEncoded: false),
-            caller: FakeInstalledApp.b.signature)
+            unattended: false, caller: FakeInstalledApp.b.signature)
         try await eventually(timeout: .seconds(20)) { await host.plan().item(machine.id.description)?.step == .failed }
 
         #expect(await store.afterUpdateChanges.map(\.action) == [.resume, nil])
@@ -265,7 +336,8 @@ import Testing
 
         _ = try await host.drain(
             [failing.id.description: .suspend, next.id.description: .suspend],
-            application: world.app.launchPath.path(percentEncoded: false), caller: FakeInstalledApp.b.signature)
+            application: world.app.launchPath.path(percentEncoded: false), unattended: false,
+            caller: FakeInstalledApp.b.signature)
 
         try await eventually(timeout: .seconds(20)) { nextControl.suspendCount == 1 }
         try await eventually(timeout: .seconds(20)) { await host.plan().item(next.id.description)?.step == .suspended }
@@ -280,12 +352,14 @@ import Testing
         world.update()
         let application = world.app.launchPath.path(percentEncoded: false)
 
-        _ = try await host.drain([machine.id.description: .wait], application: application, caller: "bbbb2222")
+        _ = try await host.drain(
+            [machine.id.description: .wait], application: application, unattended: false, caller: "bbbb2222")
         try await Task.sleep(for: .milliseconds(50))
         #expect(control.stopCount == 0)
-        _ = try await host.drain([machine.id.description: .shutDown], application: application, caller: "bbbb2222")
+        _ = try await host.drain(
+            [machine.id.description: .shutDown], application: application, unattended: false, caller: "bbbb2222")
 
-        try await eventually(timeout: .seconds(20)) { control.stopCount == 1 }
+        try await eventually(timeout: .seconds(20)) { control.shutDownRequestCount == 1 }
     }
 
     @Test func refusesNewJobsAndAutomaticSnapshotsWhileDraining() async throws {
@@ -296,7 +370,8 @@ import Testing
         _ = try await world.jobs.startJob(.snapshot(machine: "dev", name: nil, includingMemory: false), media: nil)
 
         _ = try await host.drain(
-            [:], application: world.app.launchPath.path(percentEncoded: false), caller: FakeInstalledApp.b.signature)
+            [:], application: world.app.launchPath.path(percentEncoded: false), unattended: false,
+            caller: FakeInstalledApp.b.signature)
 
         await #expect(throws: ServiceError.self) {
             _ = try await world.jobs.startJob(.snapshot(machine: "dev", name: nil, includingMemory: false), media: nil)
@@ -316,7 +391,8 @@ import Testing
         world.update()
 
         _ = try await host.drain(
-            [:], application: world.app.launchPath.path(percentEncoded: false), caller: FakeInstalledApp.b.signature)
+            [:], application: world.app.launchPath.path(percentEncoded: false), unattended: false,
+            caller: FakeInstalledApp.b.signature)
         #expect(await host.plan().phase == .draining)
 
         world.bundleLock.setHolder(Int32?.none, at: world.library.machineLock(of: machine.id))
@@ -336,7 +412,7 @@ import Testing
 
         _ = try await host.drain(
             [machine.id.description: .suspend], application: world.app.launchPath.path(percentEncoded: false),
-            caller: FakeInstalledApp.b.signature)
+            unattended: false, caller: FakeInstalledApp.b.signature)
         try await eventually(timeout: .seconds(20)) { control.suspendCount == 1 }
         try await Task.sleep(for: .milliseconds(100))
         #expect(await host.plan().phase == .draining, "nobody read the job's result")
@@ -366,7 +442,8 @@ import Testing
 
         let drained = ContinuousClock.now
         _ = try await host.drain(
-            [:], application: world.app.launchPath.path(percentEncoded: false), caller: FakeInstalledApp.b.signature)
+            [:], application: world.app.launchPath.path(percentEncoded: false), unattended: false,
+            caller: FakeInstalledApp.b.signature)
         // The drain is the first request, taken before any exit.
         requests.append((drained, drained))
         #expect(await host.plan().phase == .ready)
@@ -406,10 +483,11 @@ import Testing
         await #expect(throws: ServiceError.self) {
             try await host.drain(
                 [:], application: world.app.launchPath.path(percentEncoded: false),
-                caller: FakeInstalledApp.a.signature)
+                unattended: false, caller: FakeInstalledApp.a.signature)
         }
         await #expect(throws: ServiceError.self) {
-            try await host.drain([:], application: "/Users/me/Downloads/OSMates.app", caller: "bbbb2222")
+            try await host.drain(
+                [:], application: "/Users/me/Downloads/OSMates.app", unattended: false, caller: "bbbb2222")
         }
         #expect(!world.gate.isDraining)
     }
@@ -491,7 +569,7 @@ import Testing
 
         _ = try await host.drain(
             [machine.id.description: .suspend], application: world.app.launchPath.path(percentEncoded: false),
-            caller: FakeInstalledApp.b.signature)
+            unattended: false, caller: FakeInstalledApp.b.signature)
         try await eventually(timeout: .seconds(20)) { await host.plan().item(machine.id.description)?.step == .failed }
 
         #expect(control.suspendCount == 0)
@@ -508,10 +586,12 @@ import Testing
         let application = world.app.launchPath.path(percentEncoded: false)
 
         await #expect(throws: ServiceError.self) {
-            try await host.drain([machine.id.description: .suspend], application: application, caller: "bbbb2222")
+            try await host.drain(
+                [machine.id.description: .suspend], application: application, unattended: false, caller: "bbbb2222")
         }
         await #expect(throws: ServiceError.self) {
-            try await host.drain([machine.id.description: .cancel], application: application, caller: "bbbb2222")
+            try await host.drain(
+                [machine.id.description: .cancel], application: application, unattended: false, caller: "bbbb2222")
         }
         #expect(!world.gate.isDraining && control.suspendCount == 0)
     }
@@ -533,7 +613,7 @@ import Testing
 
         _ = try await host.drain(
             [zeta.id.description: .wait], application: world.app.launchPath.path(percentEncoded: false),
-            caller: FakeInstalledApp.a.signature)
+            unattended: false, caller: FakeInstalledApp.a.signature)
 
         #expect(await host.bringBackStatus().map(\.name) == ["alpha", "beta"])
         for (index, machine) in [alpha, beta].enumerated() {
@@ -564,7 +644,7 @@ import Testing
 
         _ = try await host.drain(
             [machine.id.description: .suspend], application: world.app.launchPath.path(percentEncoded: false),
-            caller: FakeInstalledApp.a.signature)
+            unattended: false, caller: FakeInstalledApp.a.signature)
         try await eventually(timeout: .seconds(20)) { world.launcher.launched == [machine.id] }
         _ = try await supervisor.checkIn(machine.id, worker: 7, control: control)
         try await supervisor.report(.running, detail: nil, for: machine.id)
@@ -575,8 +655,8 @@ import Testing
         #expect(item.kind == .machine && item.holds && item.step == .holds)
         _ = try await host.drain(
             [machine.id.description: .shutDown], application: world.app.launchPath.path(percentEncoded: false),
-            caller: FakeInstalledApp.b.signature)
-        try await eventually(timeout: .seconds(20)) { control.stopCount == 1 }
+            unattended: false, caller: FakeInstalledApp.b.signature)
+        try await eventually(timeout: .seconds(20)) { control.shutDownRequestCount == 1 }
     }
 
     @Test func stopsDownloadsWithoutHoldingAndTheNextDaemonGoesOn() async throws {
@@ -592,7 +672,8 @@ import Testing
         #expect(item.kind == .creation && !item.holds && item.step == .paused)
 
         _ = try await host.drain(
-            [:], application: world.app.launchPath.path(percentEncoded: false), caller: FakeInstalledApp.b.signature)
+            [:], application: world.app.launchPath.path(percentEncoded: false), unattended: false,
+            caller: FakeInstalledApp.b.signature)
         _ = await creation.result
 
         let record = try #require(await world.store.records.values.first { $0.name == "deb" })

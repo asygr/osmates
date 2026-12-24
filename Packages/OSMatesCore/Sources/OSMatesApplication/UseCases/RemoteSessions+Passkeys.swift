@@ -41,7 +41,7 @@ extension RemoteSessions: RemotePasskeyService, RemotePasskeyHelperService {
         }
         guard let name = DeviceName.checked(registration.name) else {
             throw ServiceError.invalidInput(
-                "A passkey's name is 1 to \(DeviceProtocol.maximumName) printable characters.")
+                "A passkey's name is 1 to \(DeviceName.maximumLength) printable characters.")
         }
         guard (1...Passkey.maximumCredential).contains(registration.credential.count),
             WebAuthn.isES256Key(registration.publicKey)

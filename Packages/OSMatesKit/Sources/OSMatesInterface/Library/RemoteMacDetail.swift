@@ -38,7 +38,7 @@ public struct RemoteMacDetail: View {
                 Notice(
                     warning: "exclamationmark.triangle.fill",
                     text: [
-                        RemoteMacWords.cannotReach(mac.name) + ".",
+                        RemoteMacWords.cannotReachNote(mac.name),
                         mac.problem?.shown.description ?? RemoteMacWords.noAnswer,
                         RemoteMacWords.lastSent,
                     ].joined(separator: " ")
@@ -110,6 +110,10 @@ public enum RemoteMacWords {
 
     public static func cannotReach(_ mac: String) -> String {
         String(localized: "Can’t Reach \(mac)", bundle: .module)
+    }
+
+    static func cannotReachNote(_ mac: String) -> String {
+        String(localized: "Can’t Reach \(mac).", bundle: .module)
     }
 
     // The sidebar row's second line.

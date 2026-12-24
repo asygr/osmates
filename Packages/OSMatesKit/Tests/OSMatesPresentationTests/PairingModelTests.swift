@@ -70,9 +70,7 @@ import Testing
         let model = PairingModel(service: FakeRemoteDeviceService(), connect: { _ in channel })
         await model.join("studio.local")
         channel.end()
-        try await eventually(timeout: .seconds(10)) {
-            if case .failed? = model.joining { true } else { false }
-        }
+        try await eventually(timeout: .seconds(10)) { model.joining == .failed(Explanation(.pairingCutShort)) }
 
         let refusing = PairingModel(service: FakeRemoteDeviceService()) { _ in
             throw ServiceError.remoteUnavailable("studio.local didn't answer on port 7331")
@@ -237,10 +235,7 @@ import Testing
         channel.refuse()
         await model.confirm(true)
 
-        guard case .failed? = model.joining else {
-            Issue.record("no failure: \(String(describing: model.joining))")
-            return
-        }
+        #expect(model.joining == .failed(Explanation(.pairingCutShort)))
         #expect(channel.closed && channel.sent.isEmpty)
     }
 

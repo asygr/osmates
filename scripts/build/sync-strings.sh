@@ -43,6 +43,15 @@ for ((i = 0; i < ${#CATALOGS[@]}; i += 2)); do
             echo "error: no strings extracted for $target in $builds; build $CONFIGURATION first" >&2
             exit 1
         fi
+        # Without the metadata's strings, sync would drop the target's Shortcuts phrases and parameter summaries.
+        if grep -rqE --include='*.swift' '^import AppIntents$' "$ROOT/$target" 2>/dev/null; then
+            intents="$(find "$builds/$target.build" -path '*/Objects-normal/*' \
+                -name ExtractedAppShortcutsMetadata.stringsdata -print -quit 2>/dev/null)"
+            if [[ -z "$intents" ]] || ! jq -e '.tables | length > 0' "$intents" > /dev/null; then
+                echo "error: no App Intents metadata extracted for $target in $builds; build it again" >&2
+                exit 1
+            fi
+        fi
     done
     xcrun xcstringstool sync "${catalogs[@]}" "${arguments[@]}"
 done

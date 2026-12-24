@@ -98,6 +98,18 @@ public enum PauseReason: Codable, Hashable, Sendable, Worded {
     }
 }
 
+// A person's Shut Down of a machine that runs on: the guest was asked, or did not shut down when it was (ADR-0271).
+public enum ShutDownRequest: String, CaseIterable, Codable, Hashable, Sendable {
+    case asked
+    case unanswered
+}
+
+// Why a guest did not shut down when it was asked, where its agent could tell.
+public enum ShutDownObstacle: String, CaseIterable, Codable, Hashable, Sendable {
+    // Windows ignores the power button at its lock screen (ADR-0271).
+    case screenLocked
+}
+
 // The current state of one virtual machine as `osmatesd` knows it.
 public struct VirtualMachineStatus: Codable, Hashable, Sendable, Identifiable {
     public var id: VirtualMachineID
@@ -113,8 +125,10 @@ public struct VirtualMachineStatus: Codable, Hashable, Sendable, Identifiable {
     public var pauseReason: PauseReason?
     // What screenshots and input coordinates refer to.
     public var display: DisplaySpec?
-    // A stop that waits for Windows, while it does (ADR-0060).
+    // What a stop, or a person's Shut Down of a machine that still runs, waits for in Windows (ADR-0060).
     public var shutdownWait: ShutdownWait?
+    public var shutDownRequest: ShutDownRequest?
+    public var shutDownObstacle: ShutDownObstacle?
     // The agent that drives it, for lists (ADR-0077).
     public var control: ControlSummary?
     // Why its last start failed, or why its saved memory did not load, until its next start (ADR-0104).
@@ -139,6 +153,8 @@ public struct VirtualMachineStatus: Codable, Hashable, Sendable, Identifiable {
         pauseReason: PauseReason? = nil,
         display: DisplaySpec? = nil,
         shutdownWait: ShutdownWait? = nil,
+        shutDownRequest: ShutDownRequest? = nil,
+        shutDownObstacle: ShutDownObstacle? = nil,
         control: ControlSummary? = nil,
         failure: Explanation? = nil,
         startWait: StartWait? = nil,
@@ -156,6 +172,8 @@ public struct VirtualMachineStatus: Codable, Hashable, Sendable, Identifiable {
         self.pauseReason = pauseReason
         self.display = display
         self.shutdownWait = shutdownWait
+        self.shutDownRequest = shutDownRequest
+        self.shutDownObstacle = shutDownObstacle
         self.control = control
         self.failure = failure
         self.startWait = startWait

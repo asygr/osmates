@@ -1,13 +1,11 @@
 import Foundation
 import Testing
 
-// scripts/release/release.sh's notes: the release's own text, then the known issues of osmates/docs (ADR-0214), the
-// unsigned Windows agent among them, then the open-source links (ADR-0089, ADR-0092), then the release before on the
-// channel (ADR-0094).
+// scripts/release/release.sh's notes: the release's own text, a link to the known issues, the open-source links
+// (ADR-0092), then the release before on the channel (ADR-0094).
 @Suite(.timeLimit(.minutes(1))) struct ReleaseNotesTests {
     static let repository = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-    static let guide = "https://osmates.com/docs/windows-guest-agent"
     // Where a release of the tag v9.8.7-beta.1 names its files, its GitHub release (ADR-0230).
     static let downloads = ["OSMATES_DOWNLOADS": "https://github.com/osmates/osmates/releases/download/v9.8.7-beta.1/"]
     static let releases = "https://github.com/osmates/osmates/releases/download"
@@ -47,16 +45,16 @@ import Testing
         return folder
     }
 
-    // The notes of 9.8.7 with these known issues, as known_issues leaves them in OUT, in a scratch root, after the fetch
-    // of `appcast` and the published releases on `channel`.
+    // The notes of 9.8.7 with this text, in a scratch root, after the fetch of `appcast` and the published releases on
+    // `channel`.
     static func notes(
-        knownIssues: String, environment: [String: String] = [:], appcast: String? = nil, channel: String = ""
+        of text: String = "## Fixed\n\n- A thing.\n", environment: [String: String] = [:], appcast: String? = nil,
+        channel: String = ""
     ) throws -> (outcome: Outcome, notes: String?) {
         let folder = try folder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let root = folder.appending(path: "root")
-        try Data(knownIssues.utf8).write(to: folder.appending(path: "known-issues.md"))
-        try Data("## Fixed\n\n- A thing.\n".utf8).write(to: root.appending(path: "docs/releases/9.8.7.md"))
+        try Data(text.utf8).write(to: root.appending(path: "docs/releases/9.8.7.md"))
         if let appcast {
             try Data(appcast.utf8).write(to: folder.appending(path: "feed/appcast.xml"))
             try Data(Self.published.utf8).write(to: folder.appending(path: "feed/releases.json"))
@@ -69,45 +67,16 @@ import Testing
         return (outcome, notes)
     }
 
-    static let linked = """
-
-        ## A thing with links
-
-        See [a section](network.md#start-a-machine), [the index's](index.md#get-started) and [the index](index.md).
-
-        No workaround yet.
-
-        """
-
-    @Test func notesListTheKnownIssues() throws {
-        let knownIssues = Self.agentIssue + Self.linked
-
-        let (outcome, written) = try Self.notes(knownIssues: knownIssues + Self.linked)
+    @Test func notesLinkTheKnownIssues() throws {
+        let (outcome, written) = try Self.notes()
         let notes = try #require(written, "\(outcome.error)")
 
         #expect(outcome.status == 0, "\(outcome.error)")
         #expect(notes.hasPrefix("## Fixed\n\n- A thing.\n"), "\(notes)")
-        let issues = try #require(notes.range(of: "\n## Known issues\n"))
+        let issues = try #require(notes.range(of: "\n[Known issues](https://osmates.com/docs/known-issues)\n"))
         let software = try #require(notes.range(of: "\n## Open-source software\n"))
-        #expect(issues.upperBound < software.lowerBound, "\(notes)")
-        let sections = knownIssues.components(separatedBy: "\n").filter { $0.hasPrefix("## ") }
-        #expect(sections.count == 2)
-        for section in sections {
-            let heading = try #require(notes.range(of: "\n#" + section + "\n"), "\(section) is not in the notes")
-            #expect(issues.upperBound < heading.lowerBound && heading.upperBound < software.lowerBound)
-        }
-        #expect(notes.contains("](\(Self.guide))"), "\(notes)")
-        for link in [
-            "[a section](https://osmates.com/docs/network#start-a-machine)",
-            "[the index's](https://osmates.com/docs#get-started)", "[the index](https://osmates.com/docs).",
-        ] {
-            #expect(notes.contains(link), "\(notes)")
-        }
-        let relative = notes.matches(of: /\]\(([^)]*)\)/).map { String($0.1) }.filter { !$0.hasPrefix("https://") }
-        #expect(relative.isEmpty, "\(relative)")
+        #expect(issues.upperBound <= software.lowerBound, "\(notes)")
     }
-
-    static let agentIssue = "# Known issues\n\nThe problems.\n\n## The agent\n\n[Allow it](windows-guest-agent.md).\n"
 
     // 0.1.0 and 0.2.0 on the default channel, and 0.3.0 on beta.
     static let feed = """
@@ -133,7 +102,7 @@ import Testing
 
     // A stable release's users never had the beta that came after their last release.
     @Test func linksTheEarlierStableRelease() throws {
-        let (outcome, written) = try Self.notes(knownIssues: Self.agentIssue, appcast: Self.feed)
+        let (outcome, written) = try Self.notes(appcast: Self.feed)
         let notes = try #require(written, "\(outcome.error)")
 
         #expect(outcome.status == 0, "\(outcome.error)")
@@ -148,7 +117,7 @@ import Testing
     }
 
     @Test func linksTheNewestReleaseForABeta() throws {
-        let (outcome, written) = try Self.notes(knownIssues: Self.agentIssue, appcast: Self.feed, channel: "beta")
+        let (outcome, written) = try Self.notes(appcast: Self.feed, channel: "beta")
         let notes = try #require(written, "\(outcome.error)")
 
         #expect(outcome.status == 0, "\(outcome.error)")
@@ -156,33 +125,15 @@ import Testing
     }
 
     @Test func aFirstReleaseLinksNoEarlierVersion() throws {
-        let (outcome, written) = try Self.notes(knownIssues: Self.agentIssue)
+        let (outcome, written) = try Self.notes()
         let notes = try #require(written, "\(outcome.error)")
 
         #expect(outcome.status == 0, "\(outcome.error)")
         #expect(!notes.contains("Earlier version") && !notes.contains("go-back"), "\(notes)")
     }
 
-    @Test func refusesNotesThatDoNotLinkTheWindowsAgentGuide() throws {
-        let (outcome, _) = try Self.notes(knownIssues: "# Known issues\n\nThe problems.\n" + Self.linked)
-
-        #expect(
-            outcome.status == 1 && outcome.error.contains("the notes do not link \(Self.guide)"), "\(outcome.error)")
-    }
-
     @Test func refusesNotesWithARelativeLink() throws {
-        let knownIssues = """
-            # Known issues
-
-            The problems.
-
-            ## The agent
-
-            Workaround: see [the guide](windows-guest-agent.md) and [why](../adr/0001-x.md).
-
-            """
-
-        let (outcome, _) = try Self.notes(knownIssues: knownIssues)
+        let (outcome, _) = try Self.notes(of: "## Fixed\n\n- A thing, see [why](../adr/0001-x.md).\n")
 
         #expect(
             outcome.status == 1 && outcome.error.contains("the notes keep a relative link: ](../adr/0001-x.md)"),
@@ -192,7 +143,7 @@ import Testing
     // The notes name the files under whatever downloads they are given, a trial's file URLs too.
     @Test func notesTakeATrialFeedsLinks() throws {
         let (outcome, notes) = try Self.notes(
-            knownIssues: Self.agentIssue, environment: ["OSMATES_DOWNLOADS": "file:///tmp/osmates-trial/"])
+            environment: ["OSMATES_DOWNLOADS": "file:///tmp/osmates-trial/"])
 
         #expect(outcome.status == 0, "\(outcome.error)")
         #expect(notes?.contains("](file:///tmp/osmates-trial/OSMates-9.8.7.spdx.json)") == true, "\(notes ?? "")")

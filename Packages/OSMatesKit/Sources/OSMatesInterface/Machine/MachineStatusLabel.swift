@@ -2,7 +2,7 @@ import OSMatesDomain
 import OSMatesPresentation
 import SwiftUI
 
-// A machine's phase as a word with its symbol; VoiceOver reads the overlays after the word.
+// A machine's status as a word with its symbol; VoiceOver reads the overlays after the word.
 public struct MachineStatusLabel: View {
     private let status: MachineStatus
     private let system: GuestOperatingSystem?
@@ -13,11 +13,11 @@ public struct MachineStatusLabel: View {
     }
 
     public var body: some View {
-        let title = status.phase.title(system: system)
+        let title = status.title(system: system)
         Label {
             Text(verbatim: title)
         } icon: {
-            Image(systemName: status.phase.symbolName)
+            Image(systemName: status.symbolName)
         }
         .fixedSize(horizontal: true, vertical: false)
         .accessibilityElement(children: .ignore)

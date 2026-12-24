@@ -1,53 +1,10 @@
 import CryptoKit
 import Foundation
 
-// This Network: mTLS on port 7331 of every interface between the person's Macs (ADR-0151).
-public enum DeviceProtocol {
-    // Two Macs on different versions refuse each other and say which to update.
-    public static let version = 1
-    public static let versionField = "OSMates-Device-Protocol"
+// This Network: mTLS on every interface between the person's Macs, announced over Bonjour (ADR-0151).
+public enum NetworkListener {
     public static let port: UInt16 = 7331
     public static let serviceType = "_osmates._tcp"
-    public static let textRecord = ["v": "1"]
-    // The certificate's subject, which names nothing of the person's.
-    public static let subject = "OSMates device"
-
-    public enum Route: String, Codable, Hashable, Sendable, CaseIterable {
-        case pair = "/v1/pair"
-        case events = "/v1/events"
-        case mcp = "/v1/mcp"
-        // A machine's view, named by `machine` in the query; binary view messages after the host's opening (ADR-0174).
-        case view = "/v1/view"
-    }
-
-    // A view's request target: its route and the machine, which the host reads from the query alone.
-    public static func viewTarget(machine: String) -> String {
-        var components = URLComponents()
-        components.path = Route.view.rawValue
-        components.queryItems = [URLQueryItem(name: "machine", value: machine)]
-        return components.string ?? Route.view.rawValue
-    }
-
-    // The machine of a view's request target; nil for another target, none, or more than one.
-    public static func viewMachine(of target: String) -> String? {
-        guard let components = URLComponents(string: target), components.path == Route.view.rawValue,
-            let items = components.queryItems, items.count == 1, items[0].name == "machine",
-            let machine = items[0].value, (1...maximumMachineName).contains(machine.utf8.count)
-        else { return nil }
-        return machine
-    }
-
-    public static let maximumMachineName = 256
-
-    // An MCP line, as `osmates mcp` takes them on standard input; a screenshot's result is the largest.
-    public static let maximumLine = 16 << 20
-    // Any other frame: a pairing message, an event or an answer.
-    public static let maximumFrame = 1 << 20
-    // A Mac's name as the other Mac shows it.
-    public static let maximumName = 64
-    // The machines and questions an event lists.
-    public static let maximumMachines = 512
-    public static let maximumQuestions = 64
 }
 
 // A device that is the person on this Mac, by an id this Mac gives it: `mac-` for a paired Mac, `key-` for a passkey,
@@ -149,16 +106,18 @@ public struct DeviceFingerprint: Hashable, Sendable, Codable, CustomStringConver
 
 // A Mac's name as the other Mac reported it: printable, at most 64 characters, never empty.
 public enum DeviceName {
+    public static let maximumLength = 64
+
     public static func checked(_ name: String) -> String? {
         let printable = GuestText.printable(name).trimmingCharacters(in: .whitespaces)
-        guard !printable.isEmpty, printable.count <= DeviceProtocol.maximumName, printable == name else { return nil }
+        guard !printable.isEmpty, printable.count <= maximumLength, printable == name else { return nil }
         return printable
     }
 
     // This Mac's own, cut to fit.
     public static func own(_ name: String) -> String {
         let printable = GuestText.printable(name).trimmingCharacters(in: .whitespaces)
-        let cut = String(printable.prefix(DeviceProtocol.maximumName)).trimmingCharacters(in: .whitespaces)
+        let cut = String(printable.prefix(maximumLength)).trimmingCharacters(in: .whitespaces)
         return cut.isEmpty ? "Mac" : cut
     }
 }
@@ -363,7 +322,7 @@ public enum DeviceAddress: Hashable, Sendable, CustomStringConvertible {
             return
         }
         var host = text
-        var port = DeviceProtocol.port
+        var port = NetworkListener.port
         if text.hasPrefix("[") {
             guard let close = text.firstIndex(of: "]") else { throw .badAddress(text) }
             host = String(text[text.index(after: text.startIndex)..<close])
@@ -401,7 +360,7 @@ public enum DeviceAddress: Hashable, Sendable, CustomStringConvertible {
         switch self {
         case .host(let host, let port):
             let shown = host.contains(":") ? "[\(host)]" : host
-            return port == DeviceProtocol.port ? shown : "\(shown):\(port)"
+            return port == NetworkListener.port ? shown : "\(shown):\(port)"
         case .service(let name):
             return Self.servicePrefix + name
         }
@@ -618,20 +577,6 @@ public enum RemoteDialRoute: Codable, Hashable, Sendable {
     case events
     case mcp(DeviceMCPHello)
     case view(machine: String)
-
-    public var route: DeviceProtocol.Route {
-        switch self {
-        case .pair: .pair
-        case .events: .events
-        case .mcp: .mcp
-        case .view: .view
-        }
-    }
-
-    // What the dial asks for on its WebSocket's request line.
-    public var target: String {
-        if case .view(let machine) = self { DeviceProtocol.viewTarget(machine: machine) } else { route.rawValue }
-    }
 }
 
 // A dial in osmatesd's state for the helper: where, the key to pin unless it pairs, and what for.

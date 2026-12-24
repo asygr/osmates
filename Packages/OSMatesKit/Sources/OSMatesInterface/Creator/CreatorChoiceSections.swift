@@ -40,9 +40,9 @@ struct NetworkAccessChoiceSection: View {
     var body: some View {
         Section {
             Picker(selection: $creator.egressMode) {
-                Text("Open", bundle: .module).tag(EgressMode.open)
-                Text("Allowed Destinations Only", bundle: .module).tag(EgressMode.allowlist)
-                Text("Blocked", bundle: .module).tag(EgressMode.blocked)
+                ForEach(EgressMode.allCases, id: \.self) { mode in
+                    Text(verbatim: MachineSettingsWords.title(of: mode))
+                }
             } label: {
                 Text("Network Access", bundle: .module)
             }

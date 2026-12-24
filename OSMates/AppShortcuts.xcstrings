@@ -1,7 +1,96 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-
+    "Shut down ${machine} in ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Shut down ${machine} in ${applicationName}",
+              "Stop ${machine} in ${applicationName}"
+            ]
+          }
+        },
+        "vi" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Tắt ${machine} trong ${applicationName}",
+              "Tắt máy ảo ${machine} trong ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Start ${machine} in ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Start ${machine} in ${applicationName}",
+              "Start a machine in ${applicationName}"
+            ]
+          }
+        },
+        "vi" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Khởi động ${machine} trong ${applicationName}",
+              "Khởi động một máy ảo trong ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Suspend ${machine} in ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Suspend ${machine} in ${applicationName}"
+            ]
+          }
+        },
+        "vi" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Cho ${machine} ngủ đông trong ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Take a snapshot of ${machine} in ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Take a snapshot of ${machine} in ${applicationName}",
+              "Snapshot ${machine} in ${applicationName}"
+            ]
+          }
+        },
+        "vi" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Tạo snapshot của ${machine} trong ${applicationName}",
+              "Tạo snapshot ${machine} trong ${applicationName}"
+            ]
+          }
+        }
+      }
+    }
   },
   "version" : "1.0"
 }

@@ -264,8 +264,26 @@ import Testing
 
         await model.shutDown(try #require(item(model, "dev")))
 
-        #expect(control.stopCount == 1)
-        try await observing { item(model, "dev")?.state == .stopping }
+        #expect(control.shutDownRequestCount == 1 && control.stopCount == 0)
+        running.cancel()
+    }
+
+    // The guest runs on, and the library says so where the person asked, with Force Stop beside it (ADR-0271).
+    @Test func aGuestThatDeclinesStaysOnAndSaysSo() async throws {
+        let dev = try await machine("dev")
+        try await runMachine(dev)
+        let model = makeModel()
+        let running = try await run(model)
+        try await observing { item(model, "dev")?.canShutDown == true }
+        try await supervisor.answersShutDown(dev.id, by: control, launcher: launcher, declines: true)
+
+        await model.shutDown(try #require(item(model, "dev")))
+
+        try await observing { item(model, "dev")?.shutDownRequest == .unanswered }
+        let declined = try #require(item(model, "dev"))
+        #expect(declined.state == .running && declined.canForceStop && declined.canShutDown)
+        #expect(declined.status.openShutDown == .didNotShutDown)
+        #expect(control.stopCount == 0 && control.powerOffCount == 0)
         running.cancel()
     }
 

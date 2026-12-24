@@ -48,7 +48,7 @@ enum RemoteWords {
     static func networkState(of model: RemoteSettingsModel) -> String {
         if model.isNetworkListening {
             // A port is not a quantity: an integer here would take the locale's grouping, as 7.331.
-            return String(localized: "Listening on port \(String(DeviceProtocol.port))", bundle: .module)
+            return String(localized: "Listening on port \(String(NetworkListener.port))", bundle: .module)
         }
         if model.keyProblem != nil {
             return String(localized: "Waiting for this Mac’s key", bundle: .module)

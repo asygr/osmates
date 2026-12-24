@@ -5,26 +5,6 @@ import OSMatesDomain
 // The browser's pages: static HTML, CSS and JavaScript in the helper itself, no framework and no third-party code, under
 // a CSP that runs only these files (ADR-0174). Guest text and names reach the page as JSON and are set as text only.
 enum WebPages {
-    static func csp(_ site: TailnetName) -> String {
-        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
-            + "connect-src 'self' wss://\(TailnetListener.host(site)); manifest-src 'self'; worker-src 'self'; "
-            + "frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
-    }
-
-    static func headers(type: String, site: TailnetName? = nil) -> [HTTPField] {
-        var fields = [
-            HTTPField("Content-Type", type), HTTPField("Cache-Control", "no-store"),
-            HTTPField("X-Content-Type-Options", "nosniff"), HTTPField("Referrer-Policy", "no-referrer"),
-            HTTPField("Cross-Origin-Opener-Policy", "same-origin"),
-            HTTPField("Cross-Origin-Resource-Policy", "same-origin"), HTTPField("X-Frame-Options", "DENY"),
-        ]
-        fields.append(
-            HTTPField(
-                "Content-Security-Policy",
-                site.map(csp) ?? "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"))
-        return fields
-    }
-
     // A route of the page itself is the shell, which the script fills in from the path.
     static func page(_ path: String, site: TailnetName) -> HTTPAnswer? {
         let (type, body): (String, String)
@@ -39,7 +19,7 @@ enum WebPages {
         case "/icon.svg": (type, body) = ("image/svg+xml", icon)
         default: return nil
         }
-        return HTTPAnswer(status: 200, fields: headers(type: type, site: site), body: Data(body.utf8))
+        return HTTPAnswer(status: 200, fields: WebHeaders.fields(type: type, site: site), body: Data(body.utf8))
     }
 
     // One segment of unreserved characters after the prefix.

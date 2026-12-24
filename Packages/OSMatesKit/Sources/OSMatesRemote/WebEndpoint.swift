@@ -4,9 +4,11 @@ import OSMatesDomain
 import Synchronization
 
 // The browser's pages and `/v1/web/*` at one tailnet name, without sockets; a passkey is a device (ADR-0174).
-public final class WebEndpoint: RemoteEndpoint, Sendable {
+public final class WebEndpoint: TailnetEndpoint, Sendable {
     public let site: TailnetName
     private let macName: String
+    private let gate: WebGate
+    private let passkeys: PasskeySignIn
     let requests: any RemoteDeviceRequests
     private let service: any RemotePasskeyHelperService
     private let sessions: WebSessions
@@ -32,6 +34,8 @@ public final class WebEndpoint: RemoteEndpoint, Sendable {
     ) {
         self.site = site
         self.macName = macName
+        gate = WebGate(site: site)
+        passkeys = PasskeySignIn(site: site, macName: macName, service: service, sessions: sessions)
         self.requests = requests
         self.service = service
         self.sessions = sessions
@@ -44,25 +48,24 @@ public final class WebEndpoint: RemoteEndpoint, Sendable {
         unauthenticated = RateLimit(perSecond: TailnetListener.unauthenticatedPerSecond, clock: clock)
     }
 
-    var origin: String { TailnetListener.origin(site) }
-
     // MARK: - Before the body
 
     public func screen(_ head: HTTPHead) -> HTTPAnswer? {
-        guard head.values("Host").count == 1, head.value("Host")?.lowercased() == TailnetListener.host(site) else {
-            return Self.error(421, "This page is served at \(TailnetListener.host(site)) only.")
+        (gate.hostRefusal(of: head) ?? Self.methodRefusal(of: head) ?? gate.originRefusal(of: head)
+            ?? Self.bodyRefusal(of: head)).map(Self.answer)
+    }
+
+    private static func methodRefusal(of head: HTTPHead) -> WebRefusal? {
+        ["GET", "POST"].contains(head.method) ? nil : WebRefusal(405, "Not a method this takes.")
+    }
+
+    private static func bodyRefusal(of head: HTTPHead) -> WebRefusal? {
+        guard head.method == "POST" else { return nil }
+        guard head.value("Content-Type")?.lowercased().hasPrefix("application/json") == true else {
+            return WebRefusal(415, "A request's body is JSON.")
         }
-        guard head.method == "GET" || head.method == "POST" else { return Self.error(405, "Not a method this takes.") }
-        if head.method == "POST" {
-            guard head.values("Origin") == [origin] else { return Self.error(403, "Not this page's origin.") }
-            guard head.value("Content-Type")?.lowercased().hasPrefix("application/json") == true else {
-                return Self.error(415, "A request's body is JSON.")
-            }
-            if let length = head.value("Content-Length").flatMap(Int.init), length > TailnetListener.maximumBody {
-                return Self.error(413, "The request is too large.")
-            }
-        } else if let origin = head.value("Origin"), origin != self.origin {
-            return Self.error(403, "Not this page's origin.")
+        if let length = head.value("Content-Length").flatMap(Int.init), length > TailnetListener.maximumBody {
+            return WebRefusal(413, "The request is too large.")
         }
         return nil
     }
@@ -79,7 +82,7 @@ public final class WebEndpoint: RemoteEndpoint, Sendable {
     // A request without a live session counts against the limit, whatever cookie it sends.
     func answer(_ head: HTTPHead, body: Data) async -> HTTPAnswer {
         let path = head.path
-        let cookie = Self.cookie(in: head)
+        let cookie = WebGate.cookie(in: head)
         let signedIn = await sessions.session(cookie)
         guard signedIn != nil || unauthenticated.admit() else { return Self.error(429, "Too many requests.") }
         if head.method == "GET", let page = WebPages.page(path, site: site) {
@@ -189,171 +192,43 @@ public final class WebEndpoint: RemoteEndpoint, Sendable {
 
     // MARK: Passkeys
 
-    struct CodeBody: Decodable {
-        var code: String
-    }
-
-    // PublicKeyCredentialCreationOptions in their JSON form: ES256, a platform authenticator, the person verified.
     private func passkeyOptions(_ body: Data) async -> HTTPAnswer {
-        guard let request = Self.decode(CodeBody.self, body), PasskeyInvite.isCode(request.code) else {
-            return Self.error(400, "This link isn't one that adds a passkey.")
+        guard let request = Self.decode(PasskeySignIn.Link.self, body) else {
+            return Self.answer(PasskeySignIn.notALink)
         }
-        let (ticket, challenge, user) = await sessions.challenge(for: request.code)
-        return Self.json(
-            CreationOptions(
-                ticket: ticket,
-                publicKey: .init(
-                    rp: .init(id: site.rawValue, name: "OSMates on \(macName)"),
-                    user: .init(
-                        id: Base64URL.encode(user ?? Data()), name: "OSMates on \(macName)",
-                        displayName: "OSMates on \(macName)"),
-                    challenge: Base64URL.encode(challenge),
-                    pubKeyCredParams: [.init(type: "public-key", alg: WebAuthn.es256)],
-                    timeout: 120_000,
-                    authenticatorSelection: .init(
-                        authenticatorAttachment: "platform", residentKey: "preferred", userVerification: "required"),
-                    attestation: "none")))
-    }
-
-    struct CreationOptions: Encodable {
-        struct PublicKey: Encodable {
-            struct RP: Encodable {
-                var id: String
-                var name: String
-            }
-            struct User: Encodable {
-                var id: String
-                var name: String
-                var displayName: String
-            }
-            struct Parameter: Encodable {
-                var type: String
-                var alg: Int
-            }
-            struct Selection: Encodable {
-                var authenticatorAttachment: String
-                var residentKey: String
-                var userVerification: String
-            }
-            var rp: RP
-            var user: User
-            var challenge: String
-            var pubKeyCredParams: [Parameter]
-            var timeout: Int
-            var authenticatorSelection: Selection
-            var attestation: String
+        do {
+            return Self.json(try await passkeys.creationOptions(for: request))
+        } catch {
+            return Self.answer(error)
         }
-        var ticket: String
-        var publicKey: PublicKey
     }
 
-    struct Registration: Decodable {
-        var ticket: String
-        var code: String
-        var name: String
-        var credential: String
-        var clientData: String
-        var authenticatorData: String
-        var publicKey: String
-    }
-
-    // Checked here against the challenge, then once more by osmatesd against the link it made; the browser is signed
-    // in with the passkey it just made.
     private func addPasskey(_ body: Data) async -> HTTPAnswer {
-        guard let request = Self.decode(Registration.self, body), PasskeyInvite.isCode(request.code),
-            let credential = Base64URL.decode(request.credential),
-            let clientData = Base64URL.decode(request.clientData),
-            let authenticatorData = Base64URL.decode(request.authenticatorData),
-            let publicKey = Base64URL.decode(request.publicKey)
-        else { return Self.error(400, "The browser's answer isn't a passkey this Mac takes.") }
-        guard let challenge = await sessions.take(request.ticket, code: request.code) else {
-            return Self.error(409, "The request to add a passkey has expired. Open the link again.")
-        }
-        let count: UInt32
-        do {
-            count = try WebAuthn.checkRegistration(
-                clientData: clientData, authenticatorData: authenticatorData, publicKey: publicKey,
-                credential: credential, challenge: challenge, site: site, origin: origin)
-        } catch {
-            return Self.error(400, Self.reason(error))
+        guard let request = Self.decode(PasskeySignIn.Registration.self, body) else {
+            return Self.answer(PasskeySignIn.notARegistration)
         }
         do {
-            let added = try await service.registerPasskey(
-                PasskeyRegistration(
-                    code: request.code, name: request.name, site: site, credential: credential, publicKey: publicKey,
-                    signCount: count))
-            // osmatesd's next state carries it too; the session needs it now.
-            await sessions.admit(
-                TailnetPasskey(
-                    Passkey(
-                        id: added.id, name: added.name, site: site, credential: credential, publicKey: publicKey,
-                        signCount: count, addedAt: .now)))
-            let cookie = await sessions.open(added.id)
-            return Self.json(["signedIn": true], cookie: cookie)
+            return Self.json(["signedIn": true], cookie: try await passkeys.add(request))
         } catch {
-            return Self.error(403, Self.message(error))
+            return Self.answer(error)
         }
     }
 
-    // No credential is listed: the passkeys are discoverable, and a tailnet peer learns none of their ids.
     private func signInOptions() async -> HTTPAnswer {
-        let (ticket, challenge, _) = await sessions.challenge()
-        return Self.json(
-            RequestOptions(
-                ticket: ticket,
-                publicKey: .init(
-                    challenge: Base64URL.encode(challenge), rpId: site.rawValue, timeout: 120_000,
-                    userVerification: "required")))
-    }
-
-    struct RequestOptions: Encodable {
-        struct PublicKey: Encodable {
-            var challenge: String
-            var rpId: String
-            var timeout: Int
-            var userVerification: String
-        }
-        var ticket: String
-        var publicKey: PublicKey
-    }
-
-    struct Assertion: Decodable {
-        var ticket: String
-        var credential: String
-        var clientData: String
-        var authenticatorData: String
-        var signature: String
+        Self.json(await passkeys.requestOptions())
     }
 
     private func signIn(_ body: Data) async -> HTTPAnswer {
-        guard let request = Self.decode(Assertion.self, body), let credential = Base64URL.decode(request.credential),
-            let clientData = Base64URL.decode(request.clientData),
-            let authenticatorData = Base64URL.decode(request.authenticatorData),
-            let signature = Base64URL.decode(request.signature)
-        else { return Self.error(400, "The browser's answer isn't a passkey's.") }
-        guard let challenge = await sessions.take(request.ticket) else {
-            return Self.error(409, "The sign-in has expired. Try again.")
-        }
-        guard let passkey = await sessions.passkey(credential: credential) else {
-            return Self.error(403, "This passkey isn't one this Mac knows. Add it from Settings > Remote.")
-        }
-        let count: UInt32
-        do {
-            count = try WebAuthn.checkAssertion(
-                clientData: clientData, authenticatorData: authenticatorData, signature: signature,
-                publicKey: passkey.publicKey, challenge: challenge, site: site, origin: origin,
-                signCount: passkey.signCount)
-        } catch {
-            return Self.error(403, Self.reason(error))
+        guard let request = Self.decode(PasskeySignIn.Assertion.self, body) else {
+            return Self.answer(PasskeySignIn.notAnAssertion)
         }
         do {
-            _ = try await service.passkeySignedIn(passkey.id, signCount: count)
+            let cookie = try await passkeys.signIn(request)
+            activity()
+            return Self.json(["signedIn": true], cookie: cookie)
         } catch {
-            return Self.error(403, Self.message(error))
+            return Self.answer(error)
         }
-        activity()
-        let cookie = await sessions.open(passkey.id)
-        return Self.json(["signedIn": true], cookie: cookie)
     }
 
     // MARK: The person's machines and questions
@@ -469,16 +344,22 @@ public final class WebEndpoint: RemoteEndpoint, Sendable {
     // `answer`, whose status says why.
     func admitView(_ head: HTTPHead) async -> ViewTicket? {
         guard views != nil, head.method == "GET", head.path == Self.viewPath, screen(head) == nil,
-            head.values("Origin") == [origin], let machine = Self.viewMachine(of: head.target),
-            let cookie = Self.cookie(in: head), let passkey = await sessions.session(cookie)
+            head.values("Origin") == [gate.origin], let machine = Self.viewMachine(of: head.target),
+            let cookie = WebGate.cookie(in: head), let passkey = await sessions.session(cookie)
         else { return nil }
         return ViewTicket(passkey: passkey, machine: machine, cookie: cookie)
+    }
+
+    // `/v1/web/view` becomes a WebSocket only for a signed-in page of this origin.
+    public func upgrade(_ head: HTTPHead) async -> (@Sendable (any DeviceChannel) async -> Void)? {
+        guard let ticket = await admitView(head) else { return nil }
+        return { await self.serveView(ticket, on: $0) }
     }
 
     // The upgrade `admitView` didn't take, or a GET that asked for none.
     private func viewRefusal(_ head: HTTPHead) -> HTTPAnswer {
         guard views != nil else { return Self.error(503, "This Mac serves no views.") }
-        guard head.values("Origin") == [origin] else { return Self.error(403, "Not this page's origin.") }
+        guard head.values("Origin") == [gate.origin] else { return Self.error(403, "Not this page's origin.") }
         guard Self.viewMachine(of: head.target) != nil else { return Self.error(400, "That isn't a machine to view.") }
         var answer = Self.error(426, "A view opens as a WebSocket.")
         answer.fields.append(HTTPField("Upgrade", "websocket"))
@@ -489,7 +370,7 @@ public final class WebEndpoint: RemoteEndpoint, Sendable {
     static func viewMachine(of target: String) -> String? {
         guard let components = URLComponents(string: target), components.path == viewPath,
             let items = components.queryItems, items.count == 1, items[0].name == "machine",
-            let machine = items[0].value, (1...DeviceProtocol.maximumMachineName).contains(machine.utf8.count)
+            let machine = items[0].value, (1...RemoteMachine.maximumReference).contains(machine.utf8.count)
         else { return nil }
         return machine
     }
@@ -504,19 +385,18 @@ public final class WebEndpoint: RemoteEndpoint, Sendable {
     // with its passkey, after its 12 hours or with the listener, ends the view as no longer allowed.
     func serveView(_ ticket: ViewTicket, on channel: any DeviceChannel) async {
         guard let views, let viewChannel else {
-            return await refuseView("This Mac serves no views.", code: .remoteUnavailable, on: channel)
+            return await refuseView("This Mac serves no views.", on: channel)
         }
         let (sessionEnded, ending) = AsyncStream.makeStream(of: Void.self)
         guard let hold = await sessions.hold(ticket.cookie, ended: { ending.finish() }) else {
-            return await refuseView("Sign in with your passkey.", code: .deviceNotAllowed, on: channel)
+            return await refuseView("Sign in with your passkey.", on: channel)
         }
         let socket: FileHandle
         do {
             socket = try await views.openView(of: ticket.machine, as: ticket.passkey)
         } catch {
             await sessions.release(hold.view, of: ticket.cookie)
-            let code = (error as? ServiceError)?.encodedCase ?? .remoteUnavailable
-            return await refuseView(Self.message(error), code: code, on: channel)
+            return await refuseView(Self.message(error), on: channel)
         }
         activity()
         let worker = viewChannel(socket)
@@ -539,7 +419,7 @@ public final class WebEndpoint: RemoteEndpoint, Sendable {
             if await group.next() == true {
                 await channel.send(binary: ViewMessage.ended(.notAllowed).encoded)
                 worker.close()
-                await channel.close(nil)
+                await channel.close(.normal)
             }
             ending.finish()
             group.cancelAll()
@@ -547,9 +427,9 @@ public final class WebEndpoint: RemoteEndpoint, Sendable {
         await sessions.release(hold.view, of: ticket.cookie)
     }
 
-    private func refuseView(_ message: String, code: ServiceError.EncodedCase, on channel: any DeviceChannel) async {
+    private func refuseView(_ message: String, on channel: any DeviceChannel) async {
         await channel.send(Self.encoded(ViewOpening(error: message)))
-        await channel.close(DeviceRefusal(code: code.rawValue, message: message))
+        await channel.close(DeviceClose(code: 4000, reason: message))
     }
 
     // MARK: - Sessions held for the helper
@@ -566,16 +446,6 @@ public final class WebEndpoint: RemoteEndpoint, Sendable {
 
     // MARK: - Answers
 
-    static func cookie(in head: HTTPHead) -> String? {
-        for field in head.values("Cookie") {
-            for pair in field.split(separator: ";") {
-                let parts = pair.trimmingCharacters(in: .whitespaces).split(separator: "=", maxSplits: 1)
-                if parts.count == 2, parts[0] == TailnetListener.cookie { return String(parts[1]) }
-            }
-        }
-        return nil
-    }
-
     static func decode<Value: Decodable>(_ type: Value.Type, _ body: Data) -> Value? {
         guard body.count <= TailnetListener.maximumBody else { return nil }
         return try? JSONDecoder().decode(type, from: body)
@@ -590,20 +460,17 @@ public final class WebEndpoint: RemoteEndpoint, Sendable {
 
     // The API's answers are never cached; `cookie` sets the session, and an empty one ends it.
     static func json(_ value: some Encodable, status: Int = 200, cookie: String? = nil) -> HTTPAnswer {
-        var fields = WebPages.headers(type: "application/json")
-        if let cookie {
-            let lifetime = cookie.isEmpty ? 0 : Int(TailnetListener.sessionLifetime.components.seconds)
-            fields.append(
-                HTTPField(
-                    "Set-Cookie",
-                    "\(TailnetListener.cookie)=\(cookie); Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=\(lifetime)"
-                ))
-        }
+        var fields = WebHeaders.fields(type: "application/json")
+        if let cookie { fields.append(WebGate.setCookie(cookie)) }
         return HTTPAnswer(status: status, fields: fields, body: encoded(value))
     }
 
     static func error(_ status: Int, _ message: String) -> HTTPAnswer {
         json(["error": message], status: status)
+    }
+
+    static func answer(_ refusal: WebRefusal) -> HTTPAnswer {
+        error(refusal.status, refusal.message)
     }
 
     struct Refusal: Encodable {
@@ -617,46 +484,6 @@ public final class WebEndpoint: RemoteEndpoint, Sendable {
     }
 
     static func message(_ error: any Error) -> String {
-        guard let error = error as? ServiceError else { return "This Mac didn't answer." }
-        switch error {
-        case .deviceNotAllowed(let reason): return reason
-        case .remoteUnavailable(let reason): return reason.description
-        default: return error.description
-        }
-    }
-
-    static func reason(_ error: any Error) -> String {
-        switch error as? WebAuthn.Problem {
-        case .wrongOrigin?, .crossOrigin?, .wrongSite?: "The passkey was made for another address."
-        case .userNotVerified?, .userNotPresent?: "The passkey didn't verify you. Use Face ID, Touch ID or your code."
-        case .notES256?: "This passkey's kind isn't one this Mac takes."
-        case .countWentBack?: "This passkey's counter went back. Remove it and add it again."
-        default: "The passkey's answer didn't check out. Try again."
-        }
-    }
-}
-
-// At most `perSecond` in any second; the rest are refused until the second has passed.
-final class RateLimit: Sendable {
-    private let perSecond: Int
-    private let clock: @Sendable () -> ContinuousClock.Instant
-    private let state = Mutex<(start: ContinuousClock.Instant?, count: Int)>((nil, 0))
-
-    init(perSecond: Int, clock: @escaping @Sendable () -> ContinuousClock.Instant) {
-        self.perSecond = perSecond
-        self.clock = clock
-    }
-
-    func admit() -> Bool {
-        let now = clock()
-        return state.withLock { state in
-            if let start = state.start, now - start < .seconds(1) {
-                guard state.count < perSecond else { return false }
-                state.count += 1
-                return true
-            }
-            state = (now, 1)
-            return true
-        }
+        WebRefusal.message(error)
     }
 }

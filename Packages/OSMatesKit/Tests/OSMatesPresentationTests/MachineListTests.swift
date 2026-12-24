@@ -58,6 +58,8 @@ import Testing
     @Test func caseAndDiacriticsDoNotMatter() {
         #expect(SearchQuery("CAFE").matches(["café-builder"]))
         #expect(SearchQuery("résumé").matches(["Resume"]))
+        #expect(SearchQuery("o dia").matches(["Ổ đĩa"]))
+        #expect(SearchQuery("đĩa").matches(["dia", "o"]))
     }
 
     @Test func aFieldTheRowDoesNotShowMatchesNothing() {
@@ -97,6 +99,7 @@ import Testing
 
 @Suite struct FormatsTests {
     static let english = Locale(identifier: "en_US")
+    static let vietnamese = Locale(identifier: "vi_VN")
     static let utc = TimeZone(identifier: "UTC") ?? .gmt
 
     @Test func memoryInBinaryUnitsAndFilesAsFinderCountsThem() {
@@ -109,12 +112,25 @@ import Testing
 
     // What a memory or disk field shows reads back as the same size.
     @Test func aSizeFieldReadsBackWhatItShows() {
-        #expect(Formats.sizeField(8 << 30) == "8")
-        #expect(Formats.sizeField(3 << 29) == "1.50")
-        #expect(Formats.sizeField(2049 << 20) == "2.001")
+        #expect(Formats.sizeField(8 << 30, locale: Self.english) == "8")
+        #expect(Formats.sizeField(3 << 29, locale: Self.english) == "1.50")
+        #expect(Formats.sizeField(2049 << 20, locale: Self.english) == "2.001")
+        #expect(Formats.sizeField(2049 << 20, locale: Self.vietnamese) == "2,001")
+        #expect(Formats.sizeField(2000 << 30, locale: Self.vietnamese) == "2000", "never grouped")
         for bytes: UInt64 in [8 << 30, 3 << 29, 96 << 30, 512 << 20, 1 << 20, 2049 << 20, 4097 << 20, 65_535 << 20] {
-            #expect(Formats.size(parsing: Formats.sizeField(bytes)) == bytes, "\(bytes)")
+            for locale in [Self.english, Self.vietnamese] {
+                let shown = Formats.sizeField(bytes, locale: locale)
+                #expect(Formats.size(parsing: shown, locale: locale) == bytes, "\(shown)")
+            }
         }
+    }
+
+    // A separator of another language is refused, as 1.500 would otherwise read as 1 GB.
+    @Test func aSizeTakesThePersonsOwnDecimalSeparator() {
+        #expect(Formats.size(parsing: "1,5", locale: Self.vietnamese) == 3 << 29)
+        #expect(Formats.size(parsing: "1,5 GB", locale: Self.vietnamese) == 3 << 29)
+        #expect(Formats.size(parsing: "1.500", locale: Self.vietnamese) == nil)
+        #expect(Formats.size(parsing: "1,5", locale: Self.english) == nil)
     }
 
     static let typed: [(String, UInt64)] = [
@@ -124,12 +140,12 @@ import Testing
 
     @Test(arguments: typed)
     func readsTheSizeAPersonTypes(_ text: String, _ bytes: UInt64) {
-        #expect(Formats.size(parsing: text) == bytes)
+        #expect(Formats.size(parsing: text, locale: Self.english) == bytes)
     }
 
     @Test(arguments: ["", "0", "-1", "GB", "eight", "nan", "inf", "0.0001", "1e30"])
     func refusesWhatIsNotASize(_ text: String) {
-        #expect(Formats.size(parsing: text) == nil)
+        #expect(Formats.size(parsing: text, locale: Self.english) == nil)
     }
 
     @Test func datesTimesDurationsAndPercents() {

@@ -5,6 +5,7 @@ Find the app targets, shared modules, tests and supporting files here. Use [Wher
 | Path | Contents |
 |---|---|
 | `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md` | the project's front page, how to contribute, how to report a vulnerability and the code of conduct |
+| `TRANSLATION.md` | the glossary and rules for translating the app |
 | `LICENSE`, `TRADEMARKS.md` | the MIT License of the code, and the trademark policy for the OSMates name and icon, which osmates.com publishes too |
 | `.gitleaks.toml`, `.mailmap` | gitleaks' rules without the test fixtures and public values it would flag, and one name for the author's spellings in `git shortlog` |
 | `OSMates.xcodeproj/` | Committed project, with synchronized target folders and the local packages in a Packages group; one scheme. |

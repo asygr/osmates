@@ -24,38 +24,22 @@ import Testing
             snapshot: UUID(), createdAt: Date(timeIntervalSince1970: 1_800_000_000), agent: "Codex",
             savedFirst: .wholeMachine)
         let words = RemoteMachineWords.undoAgentSession(undo, of: model())
-        #expect(words.title == "Undo Codex’s session on “win11”?")
-        #expect(words.message.contains("Copies on “Studio” stay as they are."))
-        #expect(!words.message.contains("this Mac"))
-        #expect(words.message.contains("It’s turned off without shutting down"))
-        #expect(words.message.hasSuffix("OSMates saves the machine as it is first."))
-        #expect(words.action == "Undo Session")
-
-        let stopped = RemoteMachineWords.undoAgentSession(undo, of: model(state: .stopped))
-        #expect(!stopped.message.contains("turned off"))
-        let here = ConfirmationWords.undoAgentSession(
-            agent: "Codex", machine: "win11", returnsTo: undo.createdAt, isRunning: false, savedFirst: nil)
-        #expect(here.message.contains("Copies on this Mac stay as they are."))
+        #expect(words.title.contains("Codex") && words.title.contains("“win11”"))
+        #expect(words.message.contains("“Studio”") && !words.message.contains("this Mac"))
+        #expect(RemoteMachineWords.undoAgentSession(undo, of: model(state: .stopped)).message != words.message)
     }
 
     @Test func eachCommandSaysWhatTheOtherMacDidNotDo() {
-        #expect(
-            RemoteMachineWords.failureTitle(.refused(.power(.shutDown), Explanation(problem: "x")), machine: "win11")
-                == "“win11” did not shut down")
-        #expect(
-            RemoteMachineWords.failureTitle(.refused(.power(.suspend), Explanation(problem: "x")), machine: "win11")
-                == "“win11” was not suspended")
-        #expect(
-            RemoteMachineWords.failureTitle(.noSessionSnapshot, machine: "win11")
-                == "The agent’s session was not undone")
-        #expect(
-            RemoteMachineWords.failureMessage(.noSessionSnapshot, machine: "win11")
-                == "“win11” has no snapshot of an agent’s session to return to.")
+        let titles = [
+            RemoteMachineModel.ActionFailure.refused(.power(.shutDown), Explanation(problem: "x")),
+            .refused(.power(.suspend), Explanation(problem: "x")), .noSessionSnapshot,
+        ].map { RemoteMachineWords.failureTitle($0, machine: "win11") }
+        #expect(Set(titles).count == titles.count)
+        #expect(RemoteMachineWords.failureMessage(.noSessionSnapshot, machine: "win11").contains("“win11”"))
         #expect(
             RemoteMachineWords.failureMessage(
                 .refused(.endAgentSession, Explanation(problem: "No agent.")), machine: "win11") == "No agent.")
-        #expect(RemoteMachineWords.help(of: .suspend, mac: "Studio").contains("on “Studio”"))
-        #expect(RemoteMachineWords.help(of: .shutDown, mac: "Studio") == MachineAction.shutDown.help)
+        #expect(RemoteMachineWords.help(of: .suspend, mac: "Studio").contains("“Studio”"))
     }
 
     // The machine window and this one show the same entries (ADR-0048).

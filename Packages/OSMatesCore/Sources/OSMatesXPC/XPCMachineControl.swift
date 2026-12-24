@@ -184,6 +184,10 @@ struct XPCMachineControl: MachineControl {
         try await send(.powerOff) { if case .done = $0 { () } else { nil } }
     }
 
+    func requestShutDown() async throws {
+        try await send(.requestShutDown) { if case .done = $0 { () } else { nil } }
+    }
+
     func stop() async throws {
         try await send(.stop) { if case .done = $0 { () } else { nil } }
     }

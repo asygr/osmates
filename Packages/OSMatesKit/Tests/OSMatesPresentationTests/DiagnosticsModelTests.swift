@@ -76,7 +76,7 @@ import Testing
         await model.load()
         #expect(!model.isAvailable(.guest) && !model.isOn(.guest))
         await model.choose(machine: nil)
-        #expect(model.machine == nil && model.plan?.row(.guest)?.reason == "choose a machine that runs")
+        #expect(model.machine == nil && model.plan?.row(.guest)?.reason == .diagnostics(.noMachineChosen))
     }
 
     @Test func savesWithTheRequestsDateAndZone() async throws {
@@ -118,7 +118,7 @@ import Testing
         await model.load()
         let plan = try #require(model.plan)
         #expect(!plan.namesKnown && plan.machines.isEmpty && model.machine == nil)
-        #expect(plan.row(.machines)?.reason == "osmatesd does not answer")
+        #expect(plan.row(.machines)?.reason == .diagnostics(.serviceSilent))
         #expect(!model.isOn(.machines) && model.isOn(.reports))
     }
 
@@ -135,7 +135,7 @@ import Testing
         await model.choose(window: .seconds(3600))
 
         #expect(again.id != dev.id && model.machine == nil && model.machineName == nil)
-        #expect(model.plan?.row(.guest)?.reason == "choose a machine that runs")
+        #expect(model.plan?.row(.guest)?.reason == .diagnostics(.noMachineChosen))
     }
 
     // The plan is asked again, and the saved archive's request and log reads are of the chosen window.
@@ -181,7 +181,7 @@ import Testing
         await first.value
 
         #expect(model.machine == nil)
-        #expect(model.plan?.row(.guest)?.reason == "choose a machine that runs")
+        #expect(model.plan?.row(.guest)?.reason == .diagnostics(.noMachineChosen))
     }
 
     @Test func aFileThatCannotBeWrittenSaysWhichAndWhy() async throws {

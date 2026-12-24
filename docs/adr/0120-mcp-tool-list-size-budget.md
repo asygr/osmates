@@ -123,3 +123,5 @@ Gemini CLI's `includeTools`, Claude Code's permissions) name tools.
 - Amended by [ADR-0249](0249-windows-apps-in-mac-windows.md) on 2026-12-09: `vm_apps_only` comes in with a shorter
   shared `vm` description, "Name, host name or ID."; full's tools/list is 63,910 bytes of 64,000 for 46 tools,
   operator's 48,652 and read-only's 16,022.
+- Points 2 and 6 are superseded by [ADR-0270](0270-standard-checks-in-place-of-home-made-ones.md) on 2026-12-23: the
+  tool and listing ceilings go. The character limits stay.

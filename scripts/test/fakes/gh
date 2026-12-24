@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# gh as the release scripts call it, reaching no network. osmates/docs: FAKE_GH_DOCS is a folder of its files at the
-# commit FAKE_GH_COMMIT, and FAKE_GH_DOCS_MAIN the commits on its main branch. osmates/osmates: the folder FAKE_GH holds
-# releases.json (drafts too), each release's files in assets/<id>, verified-tags (the tag objects GitHub verifies),
-# appcast.xml on the branch appcast, commits/<tag>, site, and calls, a line per call. A published release's files and
-# a Pages build's feed go to FAKE_CURL_FILES, which scripts/test/fakes/curl serves; FAKE_GH_PAGES_ONLY leaves the feed
-# off downloads.osmates.com, and FAKE_GH_CORRUPT names an upload whose digest is wrong.
+# gh as the release scripts call it, reaching no network. The folder FAKE_GH holds releases.json (drafts too), each
+# release's files in assets/<id>, verified-tags (the tag objects GitHub verifies), appcast.xml on the branch appcast,
+# commits/<tag>, site, and calls, a line per call. A published release's files and a Pages build's feed go to
+# FAKE_CURL_FILES, which scripts/test/fakes/curl serves; FAKE_GH_PAGES_ONLY leaves the feed off downloads.osmates.com,
+# and FAKE_GH_CORRUPT names an upload whose digest is wrong.
 
 fail() {
     echo "gh: $*" >&2
@@ -16,7 +15,6 @@ fail() {
 fake="${FAKE_GH:-}"
 [[ -z "$fake" ]] || echo "$*" >>"$fake/calls"
 repository=repos/osmates/osmates
-docs=repos/osmates/docs
 
 state() {
     [[ -n "$fake" ]] || {
@@ -96,14 +94,13 @@ fi
     exit 2
 }
 shift
-method=GET filter="" input="" paginate=false fields=() endpoint="" header=""
+method=GET filter="" input="" paginate=false fields=() endpoint=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
     -X) method="$2" && shift 2 ;;
     --jq) filter="$2" && shift 2 ;;
     --input) input="$2" && shift 2 ;;
     --paginate) paginate=true && shift ;;
-    -H) header="$2" && shift 2 ;;
     -f | -F) fields+=("$2") && shift 2 ;;
     -*) echo "fake gh: api $1" >&2 && exit 2 ;;
     *) endpoint="$1" && shift ;;
@@ -111,23 +108,6 @@ while [[ $# -gt 0 ]]; do
 done
 
 case "$method $endpoint" in
-"GET $docs/commits/"*)
-    echo "${FAKE_GH_COMMIT:?set FAKE_GH_COMMIT}"
-    ;;
-"GET $docs/contents/"*"?ref=${FAKE_GH_COMMIT:-}")
-    [[ "$header" == "Accept: application/vnd.github.raw+json" ]] || fail "not the raw file"
-    path="${endpoint#"$docs/contents/"}"
-    cat "${FAKE_GH_DOCS:?set FAKE_GH_DOCS}/${path%%\?*}" 2>/dev/null || fail "Not Found (HTTP 404)"
-    ;;
-"GET $docs/compare/"*"...main")
-    commit="${endpoint#"$docs/compare/"}"
-    commit="${commit%...main}"
-    if [[ " ${FAKE_GH_DOCS_MAIN:-} " == *" $commit "* ]]; then
-        echo '{"status": "ahead"}' | answer
-    else
-        echo '{"status": "diverged"}' | answer
-    fi
-    ;;
 "GET $repository/git/tags/"*)
     state
     object="${endpoint##*/}"

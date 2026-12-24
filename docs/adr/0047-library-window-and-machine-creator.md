@@ -103,7 +103,8 @@ The Human Interface Guidelines ask for:
      spec file shows while it runs. The disk-space pause state joins the rows when implemented.
    - The detail has the system, resources, display, account, addresses, origin and creation date. Until the guest's
      agent answers, it says the agent is not connected rather than why a connection failed.
-   - Start, Shut Down (the guest is asked, then the machine is forced off after 30 seconds) and Show Window.
+   - Start, Shut Down (the guest is asked and may decline; nothing turns the machine off,
+     [ADR-0271](0271-a-persons-shut-down-only-asks.md)) and Show Window.
    - Delete… is for a stopped or failed machine and an interrupted creation. Its alert names what goes. Delete is
      destructive and not the default, so Return deletes nothing; Cancel answers Esc and Command-Period. The delete
      is permanent, as in the CLI. The alert is an `NSAlert` with Delete's key equivalent cleared, since SwiftUI does
@@ -498,3 +499,7 @@ The Human Interface Guidelines ask for:
   glass draw, and a pull request that changes what a person sees carries before and after captures of the whole window.
 - Point 10 is rewritten in place by [ADR-0258](0258-new-machine-asks-only-what-a-system-needs.md) on 2026-12-17: one
   sheet with the systems' list and the chosen one's questions, in place of two steps.
+- Point 2 is amended by [ADR-0270](0270-standard-checks-in-place-of-home-made-ones.md) on 2026-12-23: `make lint`
+  checks the catalogs' keys alone. The test on macOS' download size in the help and the tools goes.
+- Point 6 is amended by [ADR-0271](0271-a-persons-shut-down-only-asks.md) on 2026-12-24: the library's Shut Down only
+  asks the guest.

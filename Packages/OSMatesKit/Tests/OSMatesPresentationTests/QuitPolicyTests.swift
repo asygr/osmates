@@ -35,21 +35,21 @@ import Testing
         let report = MachineReport(state: .stopping, shutdownWait: ShutdownWait(work: .shuttingDown, since: .now))
 
         #expect(plan(report, refusal: .shuttingDown, origin: .macOS) == .refuse)
-        #expect(plan(report, refusal: .shuttingDown, origin: .person) == .run(.shutDown))
+        #expect(plan(report, refusal: .shuttingDown, origin: .person) == .run(.stop))
     }
 
     @Test func aPersonsQuitJoinsWhatIsUnderWay() {
         #expect(plan(MachineReport(state: .stopping, isSuspending: true), refusal: .shuttingDown) == .run(.suspend))
         #expect(plan(MachineReport(state: .running, isSuspending: true)) == .run(.suspend))
         for choice in QuitChoice.allCases {
-            #expect(plan(MachineReport(state: .stopping), refusal: .shuttingDown, choice: choice) == .run(.shutDown))
+            #expect(plan(MachineReport(state: .stopping), refusal: .shuttingDown, choice: choice) == .run(.stop))
         }
     }
 
     @Test func macOSsQuitJoinsWithItsFallback() {
         let suspending = MachineReport(state: .stopping, isSuspending: true)
-        #expect(plan(suspending, refusal: .shuttingDown, origin: .macOS) == .run(.suspendElseShutDown))
-        #expect(plan(MachineReport(state: .stopping), refusal: .shuttingDown, origin: .macOS) == .run(.shutDown))
+        #expect(plan(suspending, refusal: .shuttingDown, origin: .macOS) == .run(.suspendElseStop))
+        #expect(plan(MachineReport(state: .stopping), refusal: .shuttingDown, origin: .macOS) == .run(.stop))
     }
 
     @Test func asksToSuspendOrShutDownByDefault() {
@@ -65,21 +65,21 @@ import Testing
                 } else {
                     MachineReport(state: refusal == .starting ? .starting : .running)
                 }
-            #expect(plan(report, refusal: refusal) == .ask(.shutDown(refusal, cutsPower: false)), "\(refusal)")
+            #expect(plan(report, refusal: refusal) == .ask(.shutDown(refusal)), "\(refusal)")
         }
         for held in [Self.full, Self.tpm] {
             #expect(
                 plan(MachineReport(state: .paused, pauseReason: held), refusal: .held(held))
-                    == .ask(.shutDown(.held(held), cutsPower: true)))
+                    == .ask(.forceStop(.held(held))))
         }
     }
 
-    // A temporary machine the host holds is asked about as one whose stop cuts power, with its own refusal.
-    @Test func aStopThatCutsPowerKeepsTheRunnersRefusal() {
+    // A temporary machine the host holds is asked about as one whose guest cannot shut down, with its own refusal.
+    @Test func aForceStopKeepsTheRunnersRefusal() {
         let report = MachineReport(state: .paused, pauseReason: Self.full)
 
-        #expect(plan(report, refusal: .noPlace) == .ask(.shutDown(.noPlace, cutsPower: true)))
-        #expect(plan(report) == .ask(.shutDown(.held(Self.full), cutsPower: true)))
+        #expect(plan(report, refusal: .noPlace) == .ask(.forceStop(.noPlace)))
+        #expect(plan(report) == .ask(.forceStop(.held(Self.full))))
     }
 
     @Test func theSuspendChoiceSuspendsWithoutAsking() {
@@ -91,7 +91,7 @@ import Testing
         for refusal in Self.refusals {
             #expect(
                 plan(MachineReport(state: .running), refusal: refusal, choice: .suspend)
-                    == .ask(.shutDown(refusal, cutsPower: false)), "\(refusal)")
+                    == .ask(.shutDown(refusal)), "\(refusal)")
         }
     }
 
@@ -104,11 +104,11 @@ import Testing
                 == .run(.shutDown), "a guest held for room shuts down on the room it kept")
     }
 
-    @Test func theShutDownChoiceStillAsksWhenTheStopCutsPower() {
+    @Test func theShutDownChoiceStillAsksWhenTheGuestCannotShutDown() {
         for held in [Self.full, Self.tpm] {
             #expect(
                 plan(MachineReport(state: .paused, pauseReason: held), refusal: .held(held), choice: .shutDown)
-                    == .ask(.shutDown(.held(held), cutsPower: true)))
+                    == .ask(.forceStop(.held(held))))
         }
     }
 
@@ -121,7 +121,7 @@ import Testing
             #expect(draft(nil, choice) == .plan(.now))
             #expect(draft(MachineReport(state: .stopped), choice) == .plan(.now))
             #expect(draft(MachineReport(state: .running, isSuspending: true), choice) == .plan(.run(.suspend)))
-            #expect(draft(MachineReport(state: .stopping), choice) == .plan(.run(.shutDown)))
+            #expect(draft(MachineReport(state: .stopping), choice) == .plan(.run(.stop)))
             for held in [Self.full, Self.tpm] {
                 #expect(draft(MachineReport(state: .paused, pauseReason: held), choice) == .needsRefusal(heldBy: held))
             }
@@ -158,9 +158,9 @@ import Testing
         ]
         for report in reports {
             for refusal in [nil] + Self.refusals {
-                #expect(plan(report, refusal: refusal, choice: .ask, origin: .macOS) == .run(.suspendElseShutDown))
-                #expect(plan(report, refusal: refusal, choice: .suspend, origin: .macOS) == .run(.suspendElseShutDown))
-                #expect(plan(report, refusal: refusal, choice: .shutDown, origin: .macOS) == .run(.shutDown))
+                #expect(plan(report, refusal: refusal, choice: .ask, origin: .macOS) == .run(.suspendElseStop))
+                #expect(plan(report, refusal: refusal, choice: .suspend, origin: .macOS) == .run(.suspendElseStop))
+                #expect(plan(report, refusal: refusal, choice: .shutDown, origin: .macOS) == .run(.stop))
             }
         }
     }
@@ -172,8 +172,36 @@ import Testing
         #expect(QuitPolicy.arrival(.macOS, during: .asking) == .planForMacOS(closesQuestion: true))
         #expect(QuitPolicy.arrival(.person, during: .acting) == .cancel)
         #expect(QuitPolicy.arrival(.macOS, during: .acting) == .planForMacOS(closesQuestion: false))
+        #expect(QuitPolicy.arrival(.person, during: .waitingForGuest) == .askAboutTheWait)
+        #expect(QuitPolicy.arrival(.macOS, during: .waitingForGuest) == .planForMacOS(closesQuestion: true))
         #expect(QuitPolicy.arrival(.person, during: .macOSQuit) == .cancel)
         #expect(QuitPolicy.arrival(.macOS, during: .macOSQuit) == .cancel)
+    }
+
+    // The wait asks once the guest declined, or once the Mac holds it where it cannot answer, never while Windows works.
+    @Test func asksAboutTheWaitOnlyOnceTheGuestIsStuck() {
+        #expect(!QuitPolicy.asksAboutTheWait(MachineReport(state: .running, isShutDownRequested: true)))
+        let updating = MachineReport(
+            state: .running, isShutDownRequested: true,
+            shutdownWait: ShutdownWait(work: .installingUpdates, percent: 19, since: .now))
+        #expect(!QuitPolicy.asksAboutTheWait(updating))
+        #expect(QuitPolicy.asksAboutTheWait(MachineReport(state: .running, isShutDownUnanswered: true)))
+        for (reason, asks) in [(Self.full, true), (Self.tpm, true), (Self.low, false), (.person, false)] {
+            #expect(
+                QuitPolicy.asksAboutTheWait(MachineReport(state: .paused, pauseReason: reason)) == asks, "\(reason)")
+            #expect(
+                QuitPolicy.asksAboutTheWait(
+                    MachineReport(state: .paused, pauseReason: reason, isShutDownUnanswered: true)), "\(reason)")
+        }
+    }
+
+    // A Shut Down the hold refused leaves Force Stop, not a note alone.
+    @Test func aRefusedShutDownAsksToForceTheStop() {
+        let refused = ServiceError.machinePaused("dev", .hold(Self.low), reason: Self.low)
+
+        #expect(QuitPolicy.question(after: refused, quitting: .shutDown) == .forceStop(.held(Self.low)))
+        #expect(QuitPolicy.question(after: refused, quitting: .suspend) == nil)
+        #expect(QuitPolicy.question(after: ServiceError.workerNotReady("dev"), quitting: .shutDown) == nil)
     }
 
     // Only a stop that waits for Windows refuses a quit macOS waits on; the window's Shut Down that sees the update

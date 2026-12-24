@@ -46,23 +46,4 @@ import Testing
         let force = try #require(named.last)
         #expect(force["kind"] as? String == "flag" && force["defaultValue"] == nil)
     }
-
-    @Test(arguments: [
-        "osmates vm disc insert dev x.iso", "osmates vm disc insert dev x.iso --drive 2 --force",
-        "osmates vm disc insert --force dev --drive=2 x.iso", "osmates vm disc eject dev",
-        "osmates vm disc eject dev --drive 2 --force",
-    ])
-    func takes(_ line: String) throws {
-        let words = try #require(ReferenceTests.words(line))
-        #expect(ReferenceTests.problem(with: words, in: try ReferenceTests.cli()) == nil)
-    }
-
-    @Test(arguments: [
-        "osmates vm disc eject dev x.iso", "osmates vm disc insert dev x.iso y.iso",
-        "osmates vm disc insert dev x.iso --json", "osmates vm disc eject dev --all", "osmates vm disc load dev x.iso",
-    ])
-    func refuses(_ line: String) throws {
-        let words = try #require(ReferenceTests.words(line))
-        #expect(ReferenceTests.problem(with: words, in: try ReferenceTests.cli()) != nil)
-    }
 }

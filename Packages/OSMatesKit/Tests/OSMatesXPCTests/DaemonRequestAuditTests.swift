@@ -28,7 +28,7 @@ import Testing
     // One of each request, and of each guest request.
     static let samples: [DaemonRequest] = [
         .status, .start(spec), .stop(id, force: false, workspace: .take, discardingMemory: false),
-        .suspendMachine(named: "dev"), .pause(id), .resume(id), .listVirtualMachines,
+        .requestShutDown(id), .suspendMachine(named: "dev"), .pause(id), .resume(id), .listVirtualMachines,
         .info(machine: "dev", includingSpace: false),
         .changeSetting(.clipboard(.off), machine: "dev"), .remountShares(machine: "dev"),
         .isolate(machine: "dev", network: .blocked), .usbDevices(machine: "dev"),
@@ -200,7 +200,8 @@ import Testing
     // Exhaustive, so a new request decides here, and is given a sample above.
     static func expected(_ request: DaemonRequest) -> Expected {
         switch request {
-        case .start, .stop, .suspendMachine, .pause, .resume, .changeSetting, .remountShares, .isolate, .attachUSB,
+        case .start, .stop, .requestShutDown, .suspendMachine, .pause, .resume, .changeSetting, .remountShares,
+            .isolate, .attachUSB,
             .detachUSB, .perform, .resizeDisplay, .setSeamless, .signIn, .setPassword, .sshEndpoint, .openGuestStream,
             .changeForwards,
             .cloneMachine,
@@ -257,7 +258,7 @@ import Testing
 
     @Test func coversEveryRequest() {
         let names = Set(Self.samples.map { Mirror(reflecting: $0).children.first?.label ?? "\($0)" })
-        #expect(names.count == Self.samples.count && Self.samples.count == 181, "every request but guest, once")
+        #expect(names.count == Self.samples.count && Self.samples.count == 182, "every request but guest, once")
         #expect(Set(Self.guests.map(AuditDetail.guestOp)).count == 19)
     }
 

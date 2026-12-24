@@ -61,3 +61,5 @@ date: 2026-12-05
 
 - Point 2 is amended by [ADR-0256](0256-toolbar-and-content-are-one-surface.md) (2026-12-17): the page of a machine
   that isn't running has its last screen behind it under a material, as the window's background.
+- Points 5 and 6 are superseded by [ADR-0270](0270-standard-checks-in-place-of-home-made-ones.md) on 2026-12-23: a
+  screen needs no specimen or comparison, and the check goes.

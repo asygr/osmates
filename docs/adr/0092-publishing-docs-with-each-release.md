@@ -243,3 +243,5 @@ API refuse `GITHUB_TOKEN` a move of a ref across a change to `.github/workflows`
 - Points 6 and 8 are rewritten in place by [ADR-0230](0230-releases-built-and-hosted-on-github.md) on 2026-12-05: the
   release job's `site` job moves `site` after the publish, and prints the push by hand when GitHub refuses; a beta's
   tag sets the release channel. The amendment of 2026-12-01 on point 6 no longer applies.
+- Point 5 is superseded by [ADR-0270](0270-standard-checks-in-place-of-home-made-ones.md) on 2026-12-23: the notes
+  link the known issues page in place of its sections.

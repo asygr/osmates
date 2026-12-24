@@ -2,7 +2,7 @@ import Foundation
 import OSMatesDomain
 import OSMatesPresentation
 
-enum MachineSettingsWords {
+public enum MachineSettingsWords {
     // Finder's "ubuntu Info": the Window menu then never lists two windows named after one machine.
     static func title(of machine: String) -> String {
         String(localized: "\(machine) Settings", bundle: .module, comment: "A machine's Settings window, by its name")

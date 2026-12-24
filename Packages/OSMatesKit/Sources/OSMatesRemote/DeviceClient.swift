@@ -73,7 +73,7 @@ public struct DeviceDialing: Sendable {
             await fail(dial, Self.refusal(of: error, mac: dial.name ?? dial.address))
             return
         }
-        guard !Task.isCancelled else { return await connection.channel.close(nil) }
+        guard !Task.isCancelled else { return await connection.channel.close(.normal) }
         let reader = StreamReader(connection.channel)
         switch dial.route {
         case .pair: await pair(dial, connection, reader: reader, answering: answering)
@@ -156,7 +156,7 @@ public struct DeviceDialing: Sendable {
             case .unreachable(let reason):
                 return DeviceRefusal(
                     code: ServiceError.EncodedCase.remoteUnavailable.rawValue,
-                    message: "\(mac) didn't answer on port \(DeviceProtocol.port): \(reason)")
+                    message: "\(mac) didn't answer on port \(NetworkListener.port): \(reason)")
             }
         }
         return DeviceRefusal(
@@ -174,7 +174,7 @@ public struct DeviceDialing: Sendable {
         let channel = connection.channel
         guard let local = await hand(dial, session: nil, limit: DeviceProtocol.maximumFrame, answering: answering)
         else {
-            return await channel.close(nil)
+            return await channel.close(.normal)
         }
         let person = StreamReader(local.lines)
         // The person's confirmation, or nil once the person gave up; read once, after the host said it paired.
@@ -185,7 +185,7 @@ public struct DeviceDialing: Sendable {
         }
         func failed(_ progress: PairingProgress) async {
             await local.send(DeviceFrames.encode(progress))
-            await channel.close(nil)
+            await channel.close(.normal)
         }
         // The host's next frame within the limit; nil also once the person gave up or the dial was cancelled.
         func fromHost(within limit: Duration) async -> Data? {
@@ -243,7 +243,7 @@ public struct DeviceDialing: Sendable {
             keep = kept
         }
         await channel.send(DeviceFrames.encode(PairingMessage.kept(keep)))
-        await channel.close(nil)
+        await channel.close(.normal)
         guard keep else {
             await local.send(DeviceFrames.encode(PairingProgress.failed(.pairingNotKept)))
             return
@@ -267,16 +267,16 @@ public struct DeviceDialing: Sendable {
     ) async {
         let host = dial.name ?? dial.address
         guard let opened = await opening(reader, DeviceFrames.event) else {
-            await channel.close(nil)
+            await channel.close(.normal)
             return await fail(dial, Self.silent(host))
         }
         if case .refused(let refusal) = opened {
-            await channel.close(nil)
+            await channel.close(.normal)
             return await fail(dial, mismatch(refusal, host: host))
         }
         guard case .opened = opened,
             let local = await hand(dial, session: nil, limit: DeviceProtocol.maximumFrame, answering: answering)
-        else { return await channel.close(nil) }
+        else { return await channel.close(.normal) }
         await local.send(DeviceFrames.encode(opened))
         await withTaskGroup(of: Void.self) { group in
             group.addTask {
@@ -294,7 +294,7 @@ public struct DeviceDialing: Sendable {
             await group.next()
             group.cancelAll()
         }
-        await channel.close(nil)
+        await channel.close(.normal)
         local.close()
     }
 
@@ -307,29 +307,29 @@ public struct DeviceDialing: Sendable {
     ) async {
         let host = dial.name ?? dial.address
         guard let opened = await opening(reader, DeviceFrames.viewControl) else {
-            await channel.close(nil)
+            await channel.close(.normal)
             return await fail(dial, Self.silent(host))
         }
         if case .refused(let refusal) = opened {
-            await channel.close(nil)
+            await channel.close(.normal)
             return await fail(dial, mismatch(refusal, host: host))
         }
         guard let viewChannel else {
-            await channel.close(nil)
+            await channel.close(.normal)
             return await fail(
                 dial,
                 DeviceRefusal(
                     code: ServiceError.EncodedCase.remoteUnavailable.rawValue, message: "this helper opens no views"))
         }
         guard let socket = await handSocket(dial, session: nil, answering: answering) else {
-            return await channel.close(nil)
+            return await channel.close(.normal)
         }
         // A cancel is this helper draining or exiting.
         await ViewRelay().dialed(channel, reader: reader, app: viewChannel(socket)) {
             if Task.isCancelled {
                 await channel.leave()
             } else {
-                await channel.close(nil)
+                await channel.close(.normal)
             }
         }
     }
@@ -347,7 +347,7 @@ public struct DeviceDialing: Sendable {
             if Task.isCancelled {
                 await channel.leave()
             } else {
-                await channel.close(nil)
+                await channel.close(.normal)
             }
         }
         await channel.send(DeviceFrames.encode(DeviceMCPControl.open(hello)))
@@ -360,10 +360,10 @@ public struct DeviceDialing: Sendable {
         case .opened(let id, _):
             session = id
         case .refused(let refusal):
-            await channel.close(nil)
+            await channel.close(.normal)
             return await fail(dial, mismatch(refusal, host: host))
         case .open:
-            await channel.close(nil)
+            await channel.close(.normal)
             return await fail(
                 dial,
                 DeviceRefusal(
@@ -380,7 +380,7 @@ public struct DeviceDialing: Sendable {
                 await channel.send(line)
             }
             guard !Task.isCancelled else { return }
-            await channel.close(nil, waiting: .seconds(30 * 60))
+            await channel.close(.normal, waiting: .seconds(30 * 60))
         }
         while let frame = await reader.next() {
             guard DeviceFrames.isMCPLine(frame), await local.send(frame) else { break }

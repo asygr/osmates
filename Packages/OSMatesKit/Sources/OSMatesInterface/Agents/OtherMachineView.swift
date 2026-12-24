@@ -156,7 +156,10 @@ struct OtherMachineTable: NSViewRepresentable {
                     id: OtherMachineList.Key.created.rawValue, title: String(localized: "Created", bundle: .module),
                     minimumWidth: 100, width: 150, ascendingFirst: false),
                 ListingTable.Column(
-                    id: OtherMachineList.Key.deleted.rawValue, title: String(localized: "Deleted", bundle: .module),
+                    id: OtherMachineList.Key.deleted.rawValue,
+                    title: String(
+                        localized: "column.deleted", defaultValue: "Deleted", bundle: .module,
+                        comment: "A column's title: when a machine was deleted"),
                     minimumWidth: 100, width: 150, ascendingFirst: false),
                 ListingTable.Column(
                     id: OtherMachineList.Key.records.rawValue, title: String(localized: "Records", bundle: .module),

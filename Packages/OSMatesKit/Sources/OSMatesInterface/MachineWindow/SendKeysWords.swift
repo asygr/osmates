@@ -25,8 +25,10 @@ public enum SendKeysWords {
         case .windowsTab: String(localized: "Windows+Tab (Task View)", bundle: .module)
         case .printScreen: String(localized: "Print Screen", bundle: .module)
         case .altPrintScreen: String(localized: "Alt+Print Screen", bundle: .module)
-        case .insert: String(localized: "Insert", bundle: .module)
-        case .pause: String(localized: "Pause", bundle: .module)
+        case .insert:
+            String(localized: "key.insert", defaultValue: "Insert", bundle: .module, comment: "The Insert key")
+        case .pause:
+            String(localized: "key.pause", defaultValue: "Pause", bundle: .module, comment: "The Pause key")
         case .break: String(localized: "Break (Ctrl+Pause)", bundle: .module)
         case .scrollLock: String(localized: "Scroll Lock", bundle: .module)
         case .numLock: String(localized: "Num Lock", bundle: .module)

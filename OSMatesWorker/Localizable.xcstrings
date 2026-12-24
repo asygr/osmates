@@ -2,46 +2,135 @@
   "sourceLanguage" : "en",
   "strings" : {
     "%@ could not be copied from the guest." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể sao chép %@ từ máy ảo."
+          }
+        }
+      }
     },
     "%@ could not be fully isolated" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể cô lập hoàn toàn “%@”"
+          }
+        }
+      }
     },
     "%@ could not be suspended" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể cho “%@” ngủ đông"
+          }
+        }
+      }
     },
     "%@ could not pause" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể tạm dừng “%@”"
+          }
+        }
+      }
     },
     "%@ could not restart" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể khởi động lại “%@”"
+          }
+        }
+      }
     },
     "%@ could not resume" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể tiếp tục “%@”"
+          }
+        }
+      }
     },
     "%@ could not shut down" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể tắt “%@”"
+          }
+        }
+      }
     },
     "%@ did not start" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” không khởi động"
+          }
+        }
+      }
     },
     "%@’s network access did not change" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quyền truy cập mạng của “%@” không thay đổi"
+          }
+        }
+      }
     },
     "About OSMates" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giới thiệu về OSMates"
+          }
+        }
+      }
     },
     "Allow System Shortcuts…" : {
-
-    },
-    "Allowed Destinations Only" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép phím tắt hệ thống…"
+          }
+        }
+      }
     },
     "Always Show Toolbar in Full Screen" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luôn hiển thị thanh công cụ ở chế độ toàn màn hình"
+          }
+        }
+      }
     },
     "Attach" : {
-
+      "comment" : "A button that attaches a disk to the machine",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gắn"
+          }
+        }
+      }
     },
     "Attach “%@” to “%@”?" : {
       "localizations" : {
@@ -50,371 +139,1255 @@
             "state" : "new",
             "value" : "Attach “%1$@” to “%2$@”?"
           }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gắn “%1$@” vào “%2$@”?"
+          }
         }
       }
-    },
-    "Blocked" : {
-
     },
     "Bring All to Front" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đưa tất cả lên phía trước"
+          }
+        }
+      }
     },
     "Camera" : {
-
+      "comment" : "A toolbar item's label: the camera the machine sees",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camera"
+          }
+        }
+      }
     },
     "Cancel" : {
-
+      "comment" : "A button",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hủy"
+          }
+        }
+      }
     },
     "Capture Keyboard" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giữ bàn phím"
+          }
+        }
+      }
     },
     "Capture Pointer" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giữ con trỏ"
+          }
+        }
+      }
     },
     "Change" : {
-
+      "comment" : "A button that puts another disc in the machine",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thay đổi"
+          }
+        }
+      }
     },
     "Change Disc…" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đổi đĩa…"
+          }
+        }
+      }
     },
     "Choose an ISO or CDR image for the DVD drive of %@." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn ảnh đĩa ISO hoặc CDR cho ổ DVD của “%@”."
+          }
+        }
+      }
     },
     "Clipboard" : {
-
+      "comment" : "The clipboard the Mac and the machine share",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bảng nhớ tạm"
+          }
+        }
+      }
     },
     "Close Window" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đóng cửa sổ"
+          }
+        }
+      }
     },
     "Continue" : {
-
+      "comment" : "A button",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếp tục"
+          }
+        }
+      }
     },
     "Copy" : {
-
+      "comment" : "A menu command",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sao chép"
+          }
+        }
+      }
     },
     "Copying from the guest" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang sao chép từ máy ảo"
+          }
+        }
+      }
+    },
+    "Copying from the guest: %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sao chép từ máy ảo: %@"
+          }
+        }
+      }
     },
     "Copying to the guest" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang sao chép vào máy ảo"
+          }
+        }
+      }
+    },
+    "Copying to the guest: %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sao chép vào máy ảo: %@"
+          }
+        }
+      }
     },
     "Customize Toolbar…" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tùy chỉnh thanh công cụ…"
+          }
+        }
+      }
     },
     "Cut" : {
-
+      "comment" : "A menu command",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cắt"
+          }
+        }
+      }
     },
     "Delete" : {
-
+      "comment" : "A menu command",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xóa"
+          }
+        }
+      }
     },
     "Disc" : {
-
+      "comment" : "The disc in the machine's drive",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đĩa"
+          }
+        }
+      }
     },
     "Display of %@" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Màn hình của “%@”"
+          }
+        }
+      }
     },
     "Dropping %lld items in the guest" : {
-
-    },
-    "Dropping 1 item in the guest" : {
-
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Dropping 1 item in the guest"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Dropping %lld items in the guest"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Đang thả %lld mục vào máy ảo"
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "Edit" : {
-
+      "comment" : "A menu bar item's menu",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sửa"
+          }
+        }
+      }
     },
     "Edit Allowed Destinations…" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sửa các đích được phép…"
+          }
+        }
+      }
     },
     "Eject “%@”" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tháo “%@”"
+          }
+        }
+      }
     },
     "Enter Full Screen" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chuyển sang toàn màn hình"
+          }
+        }
+      }
     },
     "File" : {
-
+      "comment" : "A menu bar item's menu",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp"
+          }
+        }
+      }
     },
     "Help" : {
-
+      "comment" : "A menu bar item's menu",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trợ giúp"
+          }
+        }
+      }
     },
     "Hide OSMates" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ẩn OSMates"
+          }
+        }
+      }
     },
     "Hide Others" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ẩn các mục khác"
+          }
+        }
+      }
     },
     "How this machine’s clipboard meets the Mac’s" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cách máy ảo này dùng chung bảng nhớ tạm với máy Mac"
+          }
+        }
+      }
     },
     "I/O" : {
-
+      "comment" : "The menu for the machine's keyboard, pointer, clipboard and devices: input and output",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I/O"
+          }
+        }
+      }
     },
     "Insert" : {
-
+      "comment" : "A button that puts a disc in the machine",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đưa vào"
+          }
+        }
+      }
+    },
+    "It stops at once, as a computer that loses power does. Unsaved work in it is lost." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo dừng ngay, như máy tính bị mất điện. Dữ liệu chưa lưu trong máy ảo sẽ mất."
+          }
+        }
+      }
+    },
+    "It was asked to shut down, and may be asking about unsaved work. Quitting finishes once it is off. Cancel stops the wait, and it may still shut down.\n\nForce Stop: %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo đã được yêu cầu tắt và có thể đang hỏi về dữ liệu chưa lưu. OSMates sẽ thoát xong khi máy ảo tắt. Bấm Hủy để ngừng chờ, máy ảo vẫn có thể tắt sau đó.\n\nBắt buộc dừng: %@"
+          }
+        }
+      }
+    },
+    "Keep Waiting" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếp tục chờ"
+          }
+        }
+      }
     },
     "Keyboard Shortcuts" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phím tắt"
+          }
+        }
+      }
     },
     "Keyboard and pointer captured" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang giữ bàn phím và con trỏ"
+          }
+        }
+      }
     },
     "Keyboard captured; system shortcuts go to the guest" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang giữ bàn phím; phím tắt hệ thống được gửi vào máy ảo"
+          }
+        }
+      }
     },
     "Keyboard captured; system shortcuts stay with the Mac" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang giữ bàn phím; phím tắt hệ thống vẫn thuộc máy Mac"
+          }
+        }
+      }
     },
     "Keyboard released" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã nhả bàn phím"
+          }
+        }
+      }
     },
     "Let OSMates control this Mac’s interface?" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép OSMates điều khiển giao diện của máy Mac này?"
+          }
+        }
+      }
     },
     "Mac Style" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kiểu Mac"
+          }
+        }
+      }
     },
     "Machine" : {
-
+      "comment" : "A menu bar item's menu",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo"
+          }
+        }
+      }
     },
     "Minimize" : {
-
+      "comment" : "A menu command",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thu nhỏ"
+          }
+        }
+      }
     },
     "Muted" : {
-
+      "comment" : "The machine's sound is off",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã tắt tiếng"
+          }
+        }
+      }
     },
     "Network Access" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Truy cập mạng"
+          }
+        }
+      }
     },
     "Nothing in the guest took the dropped files" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không có ứng dụng nào trong máy ảo nhận các tệp được thả"
+          }
+        }
+      }
     },
     "OK" : {
-
+      "comment" : "A button",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
     },
     "OSMates Help" : {
-
-    },
-    "Open" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trợ giúp OSMates"
+          }
+        }
+      }
     },
     "Open %@, turn on OSMates, then click the machine’s window." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở %@, bật OSMates rồi bấm vào cửa sổ của máy ảo."
+          }
+        }
+      }
     },
     "PC Style" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kiểu PC"
+          }
+        }
+      }
     },
     "Paste" : {
-
+      "comment" : "A menu command",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dán"
+          }
+        }
+      }
     },
     "Quit OSMates" : {
-
-    },
-    "Quitting turns the machine off, and it cannot be suspended now: %@. It stops at once, as a computer that loses power does. Unsaved work in it is lost. %@" : {
       "localizations" : {
-        "en" : {
+        "vi" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "Quitting turns the machine off, and it cannot be suspended now: %1$@. It stops at once, as a computer that loses power does. Unsaved work in it is lost. %2$@"
+            "state" : "translated",
+            "value" : "Thoát OSMates"
           }
         }
       }
     },
-    "Quitting turns the machine off, and it cannot be suspended now: %@. Shut Down can close its apps without saving. %@" : {
+    "Quitting turns the machine off, and it cannot be suspended now: %@." : {
+      "comment" : "A clause without its period, as the machine’s engine words it",
       "localizations" : {
-        "en" : {
+        "vi" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "Quitting turns the machine off, and it cannot be suspended now: %1$@. Shut Down can close its apps without saving. %2$@"
+            "state" : "translated",
+            "value" : "Thoát sẽ tắt máy ảo, và hiện máy ảo không thể ngủ đông: %@."
           }
         }
       }
     },
-    "Quitting turns the machine off. Suspend saves its memory, up to %@, on this Mac, and Start resumes it where it was. Shut Down can close its apps without saving. %@" : {
+    "Quitting turns the machine off, and it cannot be suspended now: it has no place for its memory." : {
       "localizations" : {
-        "en" : {
+        "vi" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "Quitting turns the machine off. Suspend saves its memory, up to %1$@, on this Mac, and Start resumes it where it was. Shut Down can close its apps without saving. %2$@"
+            "state" : "translated",
+            "value" : "Thoát sẽ tắt máy ảo, và hiện máy ảo không thể ngủ đông: máy ảo không có chỗ lưu bộ nhớ."
+          }
+        }
+      }
+    },
+    "Quitting turns the machine off, and it cannot be suspended now: it is a temporary machine, deleted when it stops." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thoát sẽ tắt máy ảo, và hiện máy ảo không thể ngủ đông: đây là máy ảo tạm thời, sẽ bị xóa khi dừng."
+          }
+        }
+      }
+    },
+    "Quitting turns the machine off, and it cannot be suspended now: it is being installed, and the installation ends with it." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thoát sẽ tắt máy ảo, và hiện máy ảo không thể ngủ đông: máy ảo đang được cài đặt, và quá trình cài đặt sẽ kết thúc theo."
+          }
+        }
+      }
+    },
+    "Quitting turns the machine off, and it cannot be suspended now: it is not running." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thoát sẽ tắt máy ảo, và hiện máy ảo không thể ngủ đông: máy ảo không chạy."
+          }
+        }
+      }
+    },
+    "Quitting turns the machine off, and it cannot be suspended now: it is paused because the Mac is asleep." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thoát sẽ tắt máy ảo, và hiện máy ảo không thể ngủ đông: máy ảo tạm dừng vì máy Mac đang ngủ."
+          }
+        }
+      }
+    },
+    "Quitting turns the machine off, and it cannot be suspended now: it is paused because the Mac’s disk is full." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thoát sẽ tắt máy ảo, và hiện máy ảo không thể ngủ đông: máy ảo tạm dừng vì ổ đĩa của máy Mac đã đầy."
+          }
+        }
+      }
+    },
+    "Quitting turns the machine off, and it cannot be suspended now: it is paused because the Mac’s disk is nearly full." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thoát sẽ tắt máy ảo, và hiện máy ảo không thể ngủ đông: máy ảo tạm dừng vì ổ đĩa của máy Mac gần đầy."
+          }
+        }
+      }
+    },
+    "Quitting turns the machine off, and it cannot be suspended now: it is paused because the TPM cannot save its state." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thoát sẽ tắt máy ảo, và hiện máy ảo không thể ngủ đông: máy ảo tạm dừng vì TPM không lưu được trạng thái."
+          }
+        }
+      }
+    },
+    "Quitting turns the machine off, and it cannot be suspended now: it is paused." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thoát sẽ tắt máy ảo, và hiện máy ảo không thể ngủ đông: máy ảo đang tạm dừng."
+          }
+        }
+      }
+    },
+    "Quitting turns the machine off, and it cannot be suspended now: it is shutting down." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thoát sẽ tắt máy ảo, và hiện máy ảo không thể ngủ đông: máy ảo đang tắt."
+          }
+        }
+      }
+    },
+    "Quitting turns the machine off, and it cannot be suspended now: it is still starting." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thoát sẽ tắt máy ảo, và hiện máy ảo không thể ngủ đông: máy ảo vẫn đang khởi động."
+          }
+        }
+      }
+    },
+    "Quitting turns the machine off, and it cannot be suspended now: its spec file names no place for its memory." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thoát sẽ tắt máy ảo, và hiện máy ảo không thể ngủ đông: tệp cấu hình không chỉ định chỗ lưu bộ nhớ."
+          }
+        }
+      }
+    },
+    "Quitting turns the machine off. Suspend saves its memory, up to %@, on this Mac, and Start resumes it where it was." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thoát sẽ tắt máy ảo. Ngủ đông lưu bộ nhớ của máy ảo, tối đa %@, trên máy Mac này, và Khởi động sẽ cho máy ảo tiếp tục từ chỗ cũ."
           }
         }
       }
     },
     "Redo" : {
-
+      "comment" : "A menu command",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Làm lại"
+          }
+        }
+      }
     },
     "Release Keyboard" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhả bàn phím"
+          }
+        }
+      }
     },
     "Release Pointer" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhả con trỏ"
+          }
+        }
+      }
     },
     "Select All" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn tất cả"
+          }
+        }
+      }
     },
     "Show All" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiển thị tất cả"
+          }
+        }
+      }
     },
     "Show Network Activity" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiển thị hoạt động mạng"
+          }
+        }
+      }
     },
     "Show Toolbar" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiển thị thanh công cụ"
+          }
+        }
+      }
+    },
+    "Shut Down asks its system, which may ask about unsaved work first." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tắt máy sẽ hỏi hệ thống trong máy ảo, và hệ thống có thể hỏi về dữ liệu chưa lưu trước."
+          }
+        }
+      }
     },
     "Shut down “%@”?" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tắt “%@”?"
+          }
+        }
+      }
     },
     "Sound" : {
-
+      "comment" : "A toolbar item's label: the machine's sound",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Âm thanh"
+          }
+        }
+      }
     },
     "Suspend or shut down “%@”?" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho “%@” ngủ đông hay tắt máy?"
+          }
+        }
+      }
     },
     "The agent was not resumed" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent chưa được tiếp tục"
+          }
+        }
+      }
     },
-    "The agent's session did not end" : {
-
+    "The agent’s session did not end" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phiên của agent chưa kết thúc"
+          }
+        }
+      }
     },
     "The agent’s session was not undone" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phiên của agent chưa được hoàn tác"
+          }
+        }
+      }
     },
     "The camera did not change" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camera không thay đổi"
+          }
+        }
+      }
     },
     "The clipboard setting did not change" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cài đặt bảng nhớ tạm không thay đổi"
+          }
+        }
+      }
     },
     "The disc did not come out of %@" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đĩa chưa được tháo khỏi “%@”"
+          }
+        }
+      }
     },
     "The disc did not go in %@" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đĩa chưa được đưa vào “%@”"
+          }
+        }
+      }
     },
     "The disc of %@ did not change" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đĩa của “%@” không thay đổi"
+          }
+        }
+      }
     },
     "The disk of %@ was not compacted" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ổ đĩa của “%@” chưa được thu gọn"
+          }
+        }
+      }
     },
     "The files could not be dragged out of the guest." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể kéo tệp ra khỏi máy ảo."
+          }
+        }
+      }
     },
     "The files could not be dropped in the guest." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể thả tệp vào máy ảo."
+          }
+        }
+      }
     },
     "The keyboard shortcuts did not change" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phím tắt không thay đổi"
+          }
+        }
+      }
     },
     "The keys did not reach %@" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không gửi được phím đến “%@”"
+          }
+        }
+      }
     },
     "The machine’s apps cannot show in windows of their own" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ứng dụng của máy ảo không thể hiển thị trong cửa sổ riêng"
+          }
+        }
+      }
     },
     "The microphone did not change" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Micrô không thay đổi"
+          }
+        }
+      }
     },
     "The snapshot of %@ was not taken" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa tạo được snapshot của “%@”"
+          }
+        }
+      }
     },
     "The sound did not change" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Âm thanh không thay đổi"
+          }
+        }
+      }
     },
     "The start of %@ was not cancelled" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa hủy được việc khởi động “%@”"
+          }
+        }
+      }
     },
     "To keep it running, click Cancel: it runs in the background without a window." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Để máy ảo tiếp tục chạy, hãy bấm Hủy: máy ảo sẽ chạy trong nền mà không có cửa sổ."
+          }
+        }
+      }
     },
     "To keep it running, close its window instead." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Để máy ảo tiếp tục chạy, hãy đóng cửa sổ của máy ảo thay vì thoát."
+          }
+        }
+      }
     },
     "Turn on OSMates in System Settings" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bật OSMates trong Cài đặt hệ thống"
+          }
+        }
+      }
     },
     "USB Devices" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thiết bị USB"
+          }
+        }
+      }
     },
     "Undo" : {
-
+      "comment" : "A menu command",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoàn tác"
+          }
+        }
+      }
     },
     "View" : {
-
+      "comment" : "A menu bar item's menu",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xem"
+          }
+        }
+      }
     },
     "Whether the Mac plays this machine’s sound, and whether it hears your microphone" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac có phát âm thanh của máy ảo này không và máy ảo có nghe được micrô của bạn không"
+          }
+        }
+      }
     },
     "Whether this machine has a camera, and whether it sees the Mac’s camera now" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo này có camera không và hiện có thấy camera của máy Mac không"
+          }
+        }
+      }
     },
     "Window" : {
-
+      "comment" : "A menu bar item's menu",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cửa sổ"
+          }
+        }
+      }
+    },
+    "Windows was locked when it was asked to shut down. Unlock it, then choose Shut Down from the Machine menu again. Quitting finishes once it is off. Cancel stops the wait.\n\nForce Stop: %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Windows đang khóa khi được yêu cầu tắt. Hãy mở khóa rồi chọn lại Tắt máy trong menu Máy ảo. OSMates sẽ thoát xong khi máy ảo tắt. Bấm Hủy để ngừng chờ.\n\nBắt buộc dừng: %@"
+          }
+        }
+      }
     },
     "Zoom" : {
-
-    },
-    "it has no place for its memory" : {
-
-    },
-    "it is a temporary machine, deleted when it stops" : {
-
-    },
-    "it is being installed, and the installation ends with it" : {
-
-    },
-    "it is not running" : {
-
-    },
-    "it is paused" : {
-
-    },
-    "it is paused because the Mac is asleep" : {
-
-    },
-    "it is paused because the Mac’s disk is full" : {
-
-    },
-    "it is paused because the Mac’s disk is nearly full" : {
-
-    },
-    "it is paused because the TPM cannot save its state" : {
-
-    },
-    "it is shutting down" : {
-
-    },
-    "it is still starting" : {
-
-    },
-    "its spec file names no place for its memory" : {
-
+      "comment" : "A menu command",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thu phóng"
+          }
+        }
+      }
     },
     "macOS lists this under %@. OSMates then turns off the Mac’s shortcuts, such as ⌘Space and Mission Control, while a machine’s window holds the keyboard. Any app allowed here can press buttons and type in other apps. Machines on the OSMates engine run their devices inside OSMates, so a guest that broke out of them would get the same control." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS liệt kê quyền này trong %@. Khi đó, OSMates tắt các phím tắt của máy Mac, như ⌘Space và Mission Control, trong lúc cửa sổ máy ảo giữ bàn phím. Mọi ứng dụng được cho phép ở đây đều có thể nhấn nút và nhập văn bản trong ứng dụng khác. Máy ảo dùng trình ảo hóa OSMates chạy các thiết bị ngay trong OSMates, nên nếu hệ thống trong máy ảo thoát được ra ngoài thì cũng có quyền điều khiển đó."
+          }
+        }
+      }
     },
     "the agent" : {
-
+      "comment" : "Stands for an AI agent without a name, inside a sentence",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "agent"
+          }
+        }
+      }
     },
     "“%@” could not be suspended" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể cho “%@” ngủ đông"
+          }
+        }
+      }
+    },
+    "“%@” did not shut down" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” chưa tắt"
+          }
+        }
+      }
     },
     "“%@” has no snapshot of an agent’s session to return to." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” không có snapshot nào của phiên agent để quay về."
+          }
+        }
+      }
+    },
+    "“%@” is still on" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” vẫn đang bật"
+          }
+        }
+      }
     },
     "“%@” was not attached" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa gắn được “%@”"
+          }
+        }
+      }
     },
     "“%@” was not detached" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa tháo được “%@”"
+          }
+        }
+      }
     },
     "⌘ is the Super key" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘ là phím Super"
+          }
+        }
+      }
     },
     "⌘ is the Windows key" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘ là phím Windows"
+          }
+        }
+      }
     },
     "⌘C is Ctrl+C, ⌘Tab is Alt+Tab" : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘C là Ctrl+C, ⌘Tab là Alt+Tab"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

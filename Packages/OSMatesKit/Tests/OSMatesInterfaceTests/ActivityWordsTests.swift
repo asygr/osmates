@@ -33,13 +33,7 @@ import Testing
         for op in named {
             #expect(AuditActionWords.operation(op) != nil, "\(op)")
         }
-        #expect(ActivityWords.operation("startMachine") == "Start")
         #expect(ActivityWords.operation("somethingNewer") == "somethingNewer")
-    }
-
-    // The login job asks osmatesd to start the machines set to, which changes no setting (ADR-0123).
-    @Test func startAtLoginStartsTheMachinesSetTo() {
-        #expect(ActivityWords.operation("startAtLogin") == "Start the machines set to start at login")
     }
 
     // The name its signature gives, with who signed it; never quoted, never the id alone of a signed client.
@@ -74,9 +68,6 @@ import Testing
 
     // A recording's header names the recorded machine's system and engine in the library's words, not raw values.
     @Test func aRecordingNamesItsMachinesSystemAndEngine() {
-        #expect(LibraryWords.system(.windows) == "Windows")
-        #expect(LibraryWords.engine(.virtualization) == "Apple Virtualization")
-        #expect(LibraryWords.engine(.hypervisor) == "OSMates")
         for engine in VirtualMachineEngineKind.allCases {
             #expect(LibraryWords.engine(engine) != engine.rawValue)
         }

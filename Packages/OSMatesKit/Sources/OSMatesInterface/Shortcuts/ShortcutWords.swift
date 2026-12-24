@@ -14,7 +14,8 @@ public enum ShortcutWords {
 
     public static func subtitle(of machine: LibraryEntry) -> String {
         String(
-            localized: "\(system(of: machine)), \(state(of: machine))", bundle: .module,
+            localized: "shortcut.machine.line", defaultValue: "\(system(of: machine)), \(state(of: machine))",
+            bundle: .module,
             comment: "A machine in Shortcuts: its system and its state, as Windows, Running")
     }
 
@@ -33,6 +34,14 @@ public enum ShortcutWords {
         case .shuttingDown: String(localized: "“\(name)” is shutting down.", bundle: .module)
         case .shutDown: String(localized: "“\(name)” is shut down.", bundle: .module)
         case .stillShuttingDown(let wait): stillShuttingDown(name, wait)
+        case .didNotShutDown where done.machine.shutDownObstacle == .screenLocked:
+            String(
+                localized: "“\(name)” is still on, because Windows was locked. Unlock it, then shut it down again.",
+                bundle: .module)
+        case .didNotShutDown:
+            String(
+                localized: "“\(name)” did not shut down and is still on. It may be asking about unsaved work.",
+                bundle: .module)
         case .forcedOff: String(localized: "“\(name)” was turned off.", bundle: .module)
         case .startCancelled: String(localized: "“\(name)” no longer waits to start.", bundle: .module)
         case .notRunning: String(localized: "“\(name)” isn’t running.", bundle: .module)

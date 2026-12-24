@@ -116,8 +116,24 @@ import Testing
         _ = try await world.supervisor.suspendMachine(named: "dev")
         _ = try await world.supervisor.stop(machine.id, force: false, workspace: .take, discardingMemory: false)
 
-        #expect(control.received == [.suspend, .shutDown])
+        #expect(control.received == [.suspend, .stop])
         #expect(world.launcher.terminated.isEmpty)
+    }
+
+    // Its worker asks the guest once it says it can; a build before 0.9.0 would turn the machine off (ADR-0271).
+    @Test func aPersonsShutDownGoesOnlyToAWorkerThatAsks() async throws {
+        let (machine, control) = try await announced()
+        await #expect(throws: ServiceError.self) { _ = try await world.supervisor.requestShutDown(machine.id) }
+        #expect(control.received.isEmpty)
+
+        var asking = HostUpdateTests.foreign(machine)
+        asking.asksToShutDown = true
+        asking.shutDownRequest = .unanswered
+        await world.supervisor.announce(asking, control: control)
+        _ = try await world.supervisor.requestShutDown(machine.id)
+
+        #expect(control.received == [.shutDown])
+        #expect(await world.supervisor.shutDownStatus(of: machine.id)?.request == .asked, "not the last one's answer")
     }
 
     @Test func forgetsAForeignMachineWhoseLockIsFree() async throws {

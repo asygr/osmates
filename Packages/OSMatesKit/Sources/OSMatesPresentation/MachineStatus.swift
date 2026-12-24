@@ -25,7 +25,7 @@ public struct MachineStatus: Hashable, Sendable {
         case savingMemory
         // Windows' update screen during a shutdown, which a forced stop can break (ADR-0060).
         case installingUpdates(percent: Int?)
-        // The window asked the guest to shut down, and it runs on.
+        // A person asked the guest to shut down, and it runs on.
         case shuttingDown
         case didNotShutDown
         case takingSnapshot
@@ -65,6 +65,17 @@ public struct MachineStatus: Hashable, Sendable {
             phase = .away(place)
         }
         overlays = Self.overlays(of: condition)
+    }
+
+    // What a status line of a running machine shows in place of Running while a person's Shut Down is open.
+    public var openShutDown: Overlay? {
+        guard phase == .running else { return nil }
+        return overlays.first { overlay in
+            switch overlay {
+            case .installingUpdates, .shuttingDown, .didNotShutDown: true
+            default: false
+            }
+        }
     }
 
     private static func overlays(of condition: MachineCondition) -> [Overlay] {

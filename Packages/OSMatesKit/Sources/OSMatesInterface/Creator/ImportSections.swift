@@ -141,7 +141,7 @@ struct ImportNotes: View {
                 if creator.importSurvey?.system == .windows {
                     line(ImportSurvey.helloOnlyText(in: .app))
                 }
-                line(String(localized: "The OSMATES disc holds OSMates' agent and the preparation.", bundle: .module))
+                line(String(localized: "The OSMATES disc holds OSMates’ agent and the preparation.", bundle: .module))
                 Button {
                     host.savePreparationDisc()
                 } label: {

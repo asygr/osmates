@@ -79,7 +79,12 @@ struct AddStoreSheet: View {
                     FormDetail(RoamingWords.tier(tier, tested: false))
                 }
             }
-            field(String(localized: "Region", bundle: .module), text: $model.region, identifier: "region") {}
+            field(
+                String(
+                    localized: "store.region", defaultValue: "Region", bundle: .module,
+                    comment: "The region of a bucket, as us-east-1"),
+                text: $model.region, identifier: "region"
+            ) {}
             field(String(localized: "Bucket", bundle: .module), text: $model.bucket, identifier: "bucket") {}
             field(String(localized: "Prefix", bundle: .module), text: $model.prefix, identifier: "prefix") {
                 if model.isPrefixValid {

@@ -1,0 +1,3 @@
+external-sources=true
+# A fix in build-virgl.sh would rebuild ANGLE for every checkout and CI.
+disable=SC2155

@@ -1,12 +1,14 @@
 // The host's end of the agent's channel in a Windows guest: the serial port OSMates' USB device gives the machine
 // (ADR-0028). V.24's signals say who is there: the agent raises DTR while it waits for the host, and the port
 // raises DCD while the host is connected. Each connection gets the agent's protocol from its start. While an update
-// replaces the agent, DTR stays low (ADR-0040).
+// replaces the agent, DTR stays low (ADR-0040). Windows restarts the port's device when it sets up a clone's; the agent
+// closes the port for it, since a port kept open has Windows restart the whole machine instead.
 
+use std::ffi::c_void;
 use std::io::{self, Read, Write};
 use std::ptr;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, RwLock, TryLockError};
 use std::thread;
 use std::time::Duration;
 
@@ -18,21 +20,25 @@ use windows_sys::Win32::Devices::Communication::{
 use windows_sys::Win32::Devices::DeviceAndDriverInstallation::{
     CM_GET_DEVICE_INTERFACE_LIST_PRESENT, CM_Get_DevNode_PropertyW,
     CM_Get_Device_Interface_List_SizeW, CM_Get_Device_Interface_ListW,
-    CM_Get_Device_Interface_PropertyW, CM_LOCATE_DEVNODE_NORMAL, CM_Locate_DevNodeW, CONFIGRET,
-    CR_BUFFER_SMALL, CR_SUCCESS,
+    CM_Get_Device_Interface_PropertyW, CM_LOCATE_DEVNODE_NORMAL, CM_Locate_DevNodeW,
+    CM_NOTIFY_ACTION, CM_NOTIFY_ACTION_DEVICEQUERYREMOVE, CM_NOTIFY_ACTION_DEVICEREMOVECOMPLETE,
+    CM_NOTIFY_ACTION_DEVICEREMOVEPENDING, CM_NOTIFY_EVENT_DATA, CM_NOTIFY_FILTER,
+    CM_NOTIFY_FILTER_0, CM_NOTIFY_FILTER_0_1, CM_NOTIFY_FILTER_TYPE_DEVICEHANDLE,
+    CM_Register_Notification, CM_Unregister_Notification, CONFIGRET, CR_BUFFER_SMALL, CR_SUCCESS,
+    HCMNOTIFICATION,
 };
 use windows_sys::Win32::Devices::Properties::{
     DEVPKEY_Device_BusReportedDeviceDesc, DEVPKEY_Device_InstanceId, DEVPROP_TYPE_STRING,
     DEVPROPTYPE,
 };
 use windows_sys::Win32::Foundation::{
-    CloseHandle, ERROR_IO_PENDING, GENERIC_READ, GENERIC_WRITE, GetLastError, HANDLE,
-    INVALID_HANDLE_VALUE,
+    CloseHandle, ERROR_IO_PENDING, ERROR_SUCCESS, GENERIC_READ, GENERIC_WRITE, GetLastError,
+    HANDLE, INVALID_HANDLE_VALUE,
 };
 use windows_sys::Win32::Storage::FileSystem::{
     CreateFileW, FILE_FLAG_OVERLAPPED, OPEN_EXISTING, ReadFile, WriteFile,
 };
-use windows_sys::Win32::System::IO::{GetOverlappedResult, OVERLAPPED};
+use windows_sys::Win32::System::IO::{CancelIoEx, GetOverlappedResult, OVERLAPPED};
 use windows_sys::Win32::System::Ioctl::GUID_DEVINTERFACE_COMPORT;
 use windows_sys::Win32::System::Threading::CreateEventW;
 
@@ -51,6 +57,9 @@ pub fn run(updates: &'static Updates) -> ! {
         match Port::open() {
             Ok(port) => {
                 let port = Arc::new(port);
+                let _removal = Removal::watch(&port).inspect_err(|error| {
+                    eprintln!("The serial port's removal is not watched: {error}")
+                });
                 if let Err(error) = serve(updates, &port) {
                     eprintln!("The serial port failed: {error}");
                 }
@@ -138,7 +147,11 @@ impl Write for SessionWriter {
     }
 }
 
-struct Port(HANDLE);
+// Closed by whichever comes first, its device's removal or its last user.
+struct Port {
+    handle: RwLock<Option<HANDLE>>,
+    closing: AtomicBool,
+}
 
 // SAFETY: the handle is used with overlapped I/O, which Windows allows from several threads at once.
 unsafe impl Send for Port {}
@@ -146,9 +159,74 @@ unsafe impl Sync for Port {}
 
 impl Drop for Port {
     fn drop(&mut self) {
-        // SAFETY: the handle is open and owned here.
-        unsafe { CloseHandle(self.0) };
+        self.close();
     }
+}
+
+// Closes the port when Windows asks to remove its device. Dropping it waits for a notification in progress.
+struct Removal {
+    registration: HCMNOTIFICATION,
+    _port: Arc<Port>,
+}
+
+impl Removal {
+    fn watch(port: &Arc<Port>) -> io::Result<Removal> {
+        let mut registration = HCMNOTIFICATION::default();
+        let result = port.with(|handle| {
+            let filter = CM_NOTIFY_FILTER {
+                cbSize: size_of::<CM_NOTIFY_FILTER>() as u32,
+                FilterType: CM_NOTIFY_FILTER_TYPE_DEVICEHANDLE,
+                u: CM_NOTIFY_FILTER_0 {
+                    DeviceHandle: CM_NOTIFY_FILTER_0_1 { hTarget: handle },
+                },
+                ..Default::default()
+            };
+            // SAFETY: the filter is valid for the call, and `_port` keeps the context until the registration ends.
+            Ok(unsafe {
+                CM_Register_Notification(
+                    &filter,
+                    Arc::as_ptr(port).cast(),
+                    Some(device_changes),
+                    &mut registration,
+                )
+            })
+        })?;
+        if result != CR_SUCCESS {
+            return Err(io::Error::other(format!(
+                "CM_Register_Notification answered {result}"
+            )));
+        }
+        Ok(Removal {
+            registration,
+            _port: Arc::clone(port),
+        })
+    }
+}
+
+impl Drop for Removal {
+    fn drop(&mut self) {
+        // SAFETY: the registration is owned here, and this is not its callback's thread.
+        unsafe { CM_Unregister_Notification(self.registration) };
+    }
+}
+
+unsafe extern "system" fn device_changes(
+    _: HCMNOTIFICATION,
+    port: *const c_void,
+    action: CM_NOTIFY_ACTION,
+    _: *const CM_NOTIFY_EVENT_DATA,
+    _: u32,
+) -> u32 {
+    if matches!(
+        action,
+        CM_NOTIFY_ACTION_DEVICEQUERYREMOVE
+            | CM_NOTIFY_ACTION_DEVICEREMOVEPENDING
+            | CM_NOTIFY_ACTION_DEVICEREMOVECOMPLETE
+    ) {
+        // SAFETY: the context is the port `Removal` keeps.
+        unsafe { &*port.cast::<Port>() }.close();
+    }
+    ERROR_SUCCESS
 }
 
 impl Port {
@@ -169,7 +247,10 @@ impl Port {
         if handle == INVALID_HANDLE_VALUE {
             return Err(io::Error::last_os_error());
         }
-        let port = Port(handle);
+        let port = Port {
+            handle: RwLock::new(Some(handle)),
+            closing: AtomicBool::new(false),
+        };
         // 8 data bits, no parity, 1 stop bit, binary, no flow control; DTR stays low until the agent raises it.
         let state = DCB {
             DCBlength: size_of::<DCB>() as u32,
@@ -189,22 +270,60 @@ impl Port {
             WriteTotalTimeoutConstant: 0,
         };
         // SAFETY: both structures are valid for the calls.
-        if unsafe { SetCommState(port.0, &state) } == 0
-            || unsafe { SetCommTimeouts(port.0, &timeouts) } == 0
-            || unsafe { SetupComm(port.0, QUEUE, QUEUE) } == 0
+        if unsafe { SetCommState(handle, &state) } == 0
+            || unsafe { SetCommTimeouts(handle, &timeouts) } == 0
+            || unsafe { SetupComm(handle, QUEUE, QUEUE) } == 0
         {
             return Err(io::Error::last_os_error());
         }
         Ok(port)
     }
 
+    fn with<T>(&self, work: impl FnOnce(HANDLE) -> io::Result<T>) -> io::Result<T> {
+        let closed = || io::Error::new(io::ErrorKind::NotConnected, "Windows removed its device");
+        if self.closing.load(Ordering::SeqCst) {
+            return Err(closed());
+        }
+        let handle = self
+            .handle
+            .read()
+            .expect("the port's lock is never poisoned");
+        work((*handle).ok_or_else(closed)?)
+    }
+
+    // Returns once the handle is closed. An operation that starts as another is cancelled is cancelled on the next turn.
+    fn close(&self) {
+        self.closing.store(true, Ordering::SeqCst);
+        loop {
+            match self.handle.try_write() {
+                Ok(mut handle) => {
+                    if let Some(handle) = handle.take() {
+                        // SAFETY: the handle is open, and nothing uses it under the write lock.
+                        unsafe { CloseHandle(handle) };
+                    }
+                    return;
+                }
+                Err(TryLockError::WouldBlock) => {
+                    if let Ok(handle) = self.handle.try_read()
+                        && let Some(handle) = *handle
+                    {
+                        // SAFETY: the handle is open under the read lock.
+                        unsafe { CancelIoEx(handle, ptr::null()) };
+                    }
+                    thread::sleep(Duration::from_millis(5));
+                }
+                Err(TryLockError::Poisoned(_)) => panic!("the port's lock is never poisoned"),
+            }
+        }
+    }
+
     fn read(&self, buffer: &mut [u8]) -> io::Result<usize> {
         let length = u32::try_from(buffer.len()).unwrap_or(u32::MAX);
-        self.overlapped(|overlapped| {
+        self.overlapped(|handle, overlapped| {
             // SAFETY: `buffer` and `overlapped` outlive the operation, which `overlapped` waits for.
             unsafe {
                 ReadFile(
-                    self.0,
+                    handle,
                     buffer.as_mut_ptr(),
                     length,
                     ptr::null_mut(),
@@ -216,64 +335,73 @@ impl Port {
 
     fn write(&self, data: &[u8]) -> io::Result<usize> {
         let length = u32::try_from(data.len()).unwrap_or(u32::MAX);
-        self.overlapped(|overlapped| {
+        self.overlapped(|handle, overlapped| {
             // SAFETY: as in `read`.
-            unsafe { WriteFile(self.0, data.as_ptr(), length, ptr::null_mut(), overlapped) }
+            unsafe { WriteFile(handle, data.as_ptr(), length, ptr::null_mut(), overlapped) }
         })
     }
 
     // Starts an operation and waits for it to finish.
-    fn overlapped(&self, start: impl FnOnce(*mut OVERLAPPED) -> i32) -> io::Result<usize> {
-        // SAFETY: no memory requirements; the event is closed below.
-        let event = unsafe { CreateEventW(ptr::null(), 1, 0, ptr::null()) };
-        if event.is_null() {
-            return Err(io::Error::last_os_error());
-        }
-        let mut overlapped = OVERLAPPED {
-            hEvent: event,
-            ..Default::default()
-        };
-        let mut transferred = 0;
-        // SAFETY: `overlapped` stays in place until GetOverlappedResult has waited for the operation.
-        let result = if start(&mut overlapped) != 0 || unsafe { GetLastError() } == ERROR_IO_PENDING
-        {
-            if unsafe { GetOverlappedResult(self.0, &overlapped, &mut transferred, 1) } != 0 {
-                Ok(transferred as usize)
+    fn overlapped(&self, start: impl FnOnce(HANDLE, *mut OVERLAPPED) -> i32) -> io::Result<usize> {
+        self.with(|handle| {
+            // SAFETY: no memory requirements; the event is closed below.
+            let event = unsafe { CreateEventW(ptr::null(), 1, 0, ptr::null()) };
+            if event.is_null() {
+                return Err(io::Error::last_os_error());
+            }
+            let mut overlapped = OVERLAPPED {
+                hEvent: event,
+                ..Default::default()
+            };
+            let mut transferred = 0;
+            // SAFETY: `overlapped` stays in place until GetOverlappedResult has waited for the operation.
+            let result = if start(handle, &mut overlapped) != 0
+                || unsafe { GetLastError() } == ERROR_IO_PENDING
+            {
+                if unsafe { GetOverlappedResult(handle, &overlapped, &mut transferred, 1) } != 0 {
+                    Ok(transferred as usize)
+                } else {
+                    Err(io::Error::last_os_error())
+                }
             } else {
                 Err(io::Error::last_os_error())
-            }
-        } else {
-            Err(io::Error::last_os_error())
-        };
-        // SAFETY: the event is open and nothing waits on it any more.
-        unsafe { CloseHandle(event) };
-        result
+            };
+            // SAFETY: the event is open and nothing waits on it any more.
+            unsafe { CloseHandle(event) };
+            result
+        })
     }
 
     fn carrier(&self) -> io::Result<bool> {
-        let mut status = 0;
-        // SAFETY: `status` is valid for the call.
-        if unsafe { GetCommModemStatus(self.0, &mut status) } == 0 {
-            return Err(io::Error::last_os_error());
-        }
-        Ok(status & MS_RLSD_ON != 0)
+        self.with(|handle| {
+            let mut status = 0;
+            // SAFETY: `status` is valid for the call.
+            if unsafe { GetCommModemStatus(handle, &mut status) } == 0 {
+                return Err(io::Error::last_os_error());
+            }
+            Ok(status & MS_RLSD_ON != 0)
+        })
     }
 
     fn escape(&self, function: u32) -> io::Result<()> {
-        // SAFETY: no memory requirements.
-        if unsafe { EscapeCommFunction(self.0, function) } == 0 {
-            return Err(io::Error::last_os_error());
-        }
-        Ok(())
+        self.with(|handle| {
+            // SAFETY: no memory requirements.
+            if unsafe { EscapeCommFunction(handle, function) } == 0 {
+                return Err(io::Error::last_os_error());
+            }
+            Ok(())
+        })
     }
 
     fn purge(&self) -> io::Result<()> {
-        let flags = PURGE_RXABORT | PURGE_RXCLEAR | PURGE_TXABORT | PURGE_TXCLEAR;
-        // SAFETY: no memory requirements.
-        if unsafe { PurgeComm(self.0, flags) } == 0 {
-            return Err(io::Error::last_os_error());
-        }
-        Ok(())
+        self.with(|handle| {
+            let flags = PURGE_RXABORT | PURGE_RXCLEAR | PURGE_TXABORT | PURGE_TXCLEAR;
+            // SAFETY: no memory requirements.
+            if unsafe { PurgeComm(handle, flags) } == 0 {
+                return Err(io::Error::last_os_error());
+            }
+            Ok(())
+        })
     }
 }
 

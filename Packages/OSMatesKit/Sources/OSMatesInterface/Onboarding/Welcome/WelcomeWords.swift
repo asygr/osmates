@@ -153,7 +153,7 @@ public enum WelcomeWords {
     static var system: String { String(localized: "System", bundle: .module) }
     static var desktop: String { String(localized: "Desktop", bundle: .module) }
     static var installationFile: String { String(localized: "Installation File", bundle: .module) }
-    static var none: String { String(localized: "None", bundle: .module, comment: "No installation file chosen") }
+    static var none: String { String(localized: "None", bundle: .module) }
     static var chooseISO: String { String(localized: "Choose ISO…", bundle: .module) }
     static var downloadFromMicrosoft: String { String(localized: "Download from Microsoft…", bundle: .module) }
     static var version: String { String(localized: "Version", bundle: .module) }

@@ -184,10 +184,13 @@ extension MachineSettingsWords {
     }
 
     static func automaticSnapshots(size: UInt64) -> String {
-        String(
+        let rules = String(
             localized:
-                "Automatic snapshots use about \(Formats.fileSize(size)). An agent’s session always begins with a snapshot of the disks, and the last 3 are kept. Keep also counts the snapshots agents take, and those taken before a machine’s first start on a new version of OSMates.",
+                "An agent’s session always begins with a snapshot of the disks, and the last 3 are kept. Keep also counts the snapshots agents take, and those taken before a machine’s first start on a new version of OSMates.",
             bundle: .module)
+        guard size > 0 else { return rules }
+        let used = String(localized: "Automatic snapshots use about \(Formats.fileSize(size)).", bundle: .module)
+        return "\(used) \(rules)"
     }
 
     static func recordings(_ count: Int?) -> String? {
