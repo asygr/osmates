@@ -203,7 +203,7 @@ import Testing
         let details = shown.map { $0.detail(in: .english) }
         #expect(details[2].contains("/Users/me/My Code"))
         #expect(details[4...6] == ["/Users/me/notes.txt", "/Users/me/.zshrc", "/Users/me"])
-        #expect(details[7].contains("localhost:8080") && details[7].contains("localhost:15353 (udp)"))
+        #expect(details[7].contains("8080\u{A0}→\u{A0}80") && details[7].contains("15353 (udp)\u{A0}→\u{A0}53"))
         #expect(details[8] == "Its reason: “need it\\u{202e}”", "the model's words, escaped")
         #expect(details[10].contains(agent) && details[10].contains("every snapshot (2)"))
     }

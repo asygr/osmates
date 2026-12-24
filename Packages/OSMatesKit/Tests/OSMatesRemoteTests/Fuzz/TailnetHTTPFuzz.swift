@@ -336,7 +336,7 @@ enum TailnetHTTPFuzz {
             Origin: https://studio.tail1234.ts.net:7332
             Content-Type: application/json
 
-            {"allow":true,"duration":"24h"}
+            {"allow":true,"duration":"always"}
             """),
         seed(
             "subscribe", session: true,
