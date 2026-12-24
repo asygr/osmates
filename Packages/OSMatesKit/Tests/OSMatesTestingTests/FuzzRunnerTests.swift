@@ -88,6 +88,7 @@ enum RunnerTargets {
         let folder = try Self.corpus(["slow": "slow"])
         defer { try? FileManager.default.removeItem(at: folder) }
         let file = folder.appending(path: "slow")
+        ExitTestParent.claim()
         let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             [file = file as URL] in
             try? FuzzRunner.replay(RunnerTargets.sleeps, file: file)

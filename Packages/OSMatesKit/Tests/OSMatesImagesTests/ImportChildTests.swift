@@ -81,6 +81,7 @@ import Virtualization
 // spawn children from.
 @Suite(.timeLimit(.minutes(1))) struct ImageChildSignalTests {
     @Test func aChildOfAParentThatIgnoresAndBlocksSIGTERMEndsAtTheFirstSignal() async {
+        ExitTestParent.claim()
         await #expect(processExitsWith: .success) {
             signal(SIGTERM, SIG_IGN)
             let spawned = try await withCheckedThrowingContinuation { continuation in
