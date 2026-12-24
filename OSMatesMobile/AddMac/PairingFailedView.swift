@@ -92,24 +92,26 @@ struct PairingFailedView: View {
         } description: {
             Text(verbatim: failure.text)
         } actions: {
-            switch failure {
-            case .mac(.localNetworkDenied):
-                Button("Open Settings") {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                }
-                .buttonStyle(.borderedProminent)
-                Button("Try Again") { model.tryAgain() }
-            case .otherDigits, .mac(.otherComputer):
-                Button("Scan Code") { model.startOver(at: [.code]) }.buttonStyle(.borderedProminent)
-                if model.canRepeat { Button("Try Again") { model.tryAgain() } }
-                addressInstead
-            default:
-                Button(model.needsNewCode ? "Scan Code" : "Try Again") { model.tryAgain() }
+            Group {
+                switch failure {
+                case .mac(.localNetworkDenied):
+                    Button("Open Settings") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    }
                     .buttonStyle(.borderedProminent)
-                addressInstead
+                    Button("Try Again") { model.tryAgain() }
+                case .otherDigits, .mac(.otherComputer):
+                    Button("Scan Code") { model.startOver(at: [.code]) }.buttonStyle(.borderedProminent)
+                    if model.canRepeat { Button("Try Again") { model.tryAgain() } }
+                    addressInstead
+                default:
+                    Button(model.needsNewCode ? "Scan Code" : "Try Again") { model.tryAgain() }
+                        .buttonStyle(.borderedProminent)
+                    addressInstead
+                }
             }
+            .pageActions()
         }
-        .pageActions()
         .navigationTitle("Add a Mac")
     }
 

@@ -121,9 +121,12 @@ private struct AllowAgainView: View {
                     } description: {
                         Text(verbatim: failure.againText(mac: model.mac.name))
                     } actions: {
-                        if failure != .busy, failure != .refused {
-                            Button("Try Again") { Task { await model.ask() } }
+                        Group {
+                            if failure != .busy, failure != .refused {
+                                Button("Try Again") { Task { await model.ask() } }
+                            }
                         }
+                        .pageActions()
                     }
                 }
             }
@@ -132,7 +135,7 @@ private struct AllowAgainView: View {
                     ToolbarItem(placement: .confirmationAction) { Button("Done", role: .confirm) { dismiss() } }
                 } else {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel", role: .cancel) {
+                        Button("Cancel", systemImage: "xmark", role: .cancel) {
                             Task { await model.cancel() }
                             dismiss()
                         }

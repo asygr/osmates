@@ -189,7 +189,7 @@ private struct DurationSection: View {
     var body: some View {
         Section {
             Picker("Allow For", selection: $duration) {
-                if question.offersOnce { Text("This One Copy").tag(String?.none) }
+                if question.offersOnce { Text("This one copy").tag(String?.none) }
                 ForEach(question.durations) { Text(verbatim: $0.title).tag(String?.some($0.id)) }
             }
             .pickerStyle(.inline)

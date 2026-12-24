@@ -125,7 +125,7 @@ private struct RestoredSection: View {
                 PathRow(label: folder.isReadOnly ? "Read Only" : "Read and Write", path: folder.path)
             }
             if let duration = restored.duration {
-                LabeledContent("Allow For") { Text(verbatim: duration) }
+                LabeledContent("Allowed For") { Text(verbatim: duration) }
             }
         } header: {
             if let name = restored.machineName { Text(verbatim: name) } else { Text("What It Can Do") }

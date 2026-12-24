@@ -10,12 +10,8 @@
     "%@ is using it" : {
       "comment" : "An agent and a machine"
     },
-    "%@ is using the machine again" : {
-
-    },
-    "%@ Trying again doesn’t do it twice." : {
-
-    },
+    "%@ is using the machine again" : {},
+    "%@ Trying again doesn’t do it twice." : {},
     "%@, %@ of %@" : {
       "comment" : "As in: Downloading, 1.8 GB of 3 GB",
       "localizations" : {
@@ -60,90 +56,34 @@
         }
       }
     },
-    "A disk can’t be made smaller again." : {
-
-    },
-    "A question was answered or is over" : {
-
-    },
-    "A snapshot keeps the machine as it is now, so that you can go back to it." : {
-
-    },
-    "A TPM can’t be copied. In the copy, Windows asks for its BitLocker recovery key, and Windows Hello is set up again." : {
-
-    },
-    "About OSMates" : {
-
-    },
-    "Access" : {
-
-    },
-    "Activity" : {
-
-    },
-    "Add" : {
-
-    },
-    "Add a Mac" : {
-
-    },
-    "Add a Mac to this iPhone first." : {
-
-    },
-    "Add a Mac…" : {
-
-    },
-    "Add This Mac Again…" : {
-
-    },
-    "Add Your Mac" : {
-
-    },
-    "Address" : {
-
-    },
-    "Administrator" : {
-
-    },
-    "Agent" : {
-
-    },
-    "Agents" : {
-
-    },
-    "Allow" : {
-
-    },
-    "Allow asks for Face ID." : {
-
-    },
-    "Allow asks for Optic ID." : {
-
-    },
-    "Allow asks for Touch ID." : {
-
-    },
-    "Allow asks for your passcode." : {
-
-    },
-    "Allow For" : {
-
-    },
-    "Allow OSMates Agent to record the screen in the machine’s settings." : {
-
-    },
-    "Allow screen sharing in the machine’s window on your Mac." : {
-
-    },
-    "Allow This %@ on Your Mac" : {
-
-    },
-    "Allowed For" : {
-
-    },
-    "Allowed on another device at %@" : {
-
-    },
+    "A disk can’t be made smaller again." : {},
+    "A question was answered or is over" : {},
+    "A snapshot keeps the machine as it is now, so that you can go back to it." : {},
+    "A TPM can’t be copied. In the copy, Windows asks for its BitLocker recovery key, and Windows Hello is set up again." : {},
+    "About OSMates" : {},
+    "Access" : {},
+    "Activity" : {},
+    "Add" : {},
+    "Add a Mac" : {},
+    "Add a Mac to this iPhone first." : {},
+    "Add a Mac…" : {},
+    "Add This Mac Again…" : {},
+    "Add Your Mac" : {},
+    "Address" : {},
+    "Administrator" : {},
+    "Agent" : {},
+    "Agents" : {},
+    "Allow" : {},
+    "Allow asks for Face ID." : {},
+    "Allow asks for Optic ID." : {},
+    "Allow asks for Touch ID." : {},
+    "Allow asks for your passcode." : {},
+    "Allow For" : {},
+    "Allow OSMates Agent to record the screen in the machine’s settings." : {},
+    "Allow screen sharing in the machine’s window on your Mac." : {},
+    "Allow This %@ on Your Mac" : {},
+    "Allowed For" : {},
+    "Allowed on another device at %@" : {},
     "Allowed on this %@ at %@" : {
       "localizations" : {
         "en" : {
@@ -154,471 +94,175 @@
         }
       }
     },
-    "Allowed on your Mac at %@" : {
-
-    },
-    "Alt" : {
-
-    },
-    "An agent asks for your permission" : {
-
-    },
-    "An agent is waiting for your answer" : {
-
-    },
-    "Another computer answered at its address. Show a new code on your Mac and scan that." : {
-
-    },
-    "Another computer answers at this Mac’s address." : {
-
-    },
-    "Another device is asking, or this one asked too often. Try again in a minute." : {
-
-    },
-    "Another device uses these keys. Remove it on your Mac, then try again." : {
-
-    },
-    "Asked At" : {
-
-    },
-    "Asked for in the Machine" : {
-
-    },
-    "Asking your Mac…" : {
-
-    },
-    "Before a Revert" : {
-
-    },
-    "Before a System Update" : {
-
-    },
-    "Before an Agent’s Session" : {
-
-    },
-    "Before an OSMates Update" : {
-
-    },
-    "Before New Drivers" : {
-
-    },
-    "Calls Itself" : {
-
-    },
-    "Camera" : {
-
-    },
-    "Camera Is Off" : {
-
-    },
-    "Cancel" : {
-
-    },
-    "Can’t be reached" : {
-
-    },
-    "Can’t reach this Mac. Check that it’s awake and on the same network." : {
-
-    },
-    "Can’t Reach Your Mac" : {
-
-    },
-    "Can’t Reach “%@”" : {
-
-    },
-    "Can’t Read This" : {
-
-    },
-    "Can’t Read Your Macs" : {
-
-    },
-    "Can’t Scan on This %@" : {
-
-    },
-    "Can’t Show the Screen" : {
-
-    },
-    "Can’t use this %@’s keys" : {
-
-    },
-    "Change" : {
-
-    },
+    "Allowed on your Mac at %@" : {},
+    "Alt" : {},
+    "An agent asks for your permission" : {},
+    "An agent is waiting for your answer" : {},
+    "Another computer answered at its address. Show a new code on your Mac and scan that." : {},
+    "Another computer answers at this Mac’s address." : {},
+    "Another device is asking, or this one asked too often. Try again in a minute." : {},
+    "Another device uses these keys. Remove it on your Mac, then try again." : {},
+    "Asked At" : {},
+    "Asked for in the Machine" : {},
+    "Asking your Mac…" : {},
+    "Before a Revert" : {},
+    "Before a System Update" : {},
+    "Before an Agent’s Session" : {},
+    "Before an OSMates Update" : {},
+    "Before New Drivers" : {},
+    "Calls Itself" : {},
+    "Camera" : {},
+    "Camera Is Off" : {},
+    "Cancel" : {},
+    "Can’t be reached" : {},
+    "Can’t reach this Mac. Check that it’s awake and on the same network." : {},
+    "Can’t Reach Your Mac" : {},
+    "Can’t Reach “%@”" : {},
+    "Can’t Read This" : {},
+    "Can’t Read Your Macs" : {},
+    "Can’t Scan on This %@" : {},
+    "Can’t Show the Screen" : {},
+    "Can’t use this %@’s keys" : {},
+    "Change" : {},
     "Change the network of “%@”" : {
       "comment" : "Confirmed with Touch ID"
     },
     "Change “%@”" : {
       "comment" : "Confirmed with Touch ID"
     },
-    "Check that your Mac is awake, that OSMates has Remote turned on, and that both are on the same network or VPN." : {
-
-    },
-    "Checking" : {
-
-    },
-    "Click" : {
-
-    },
+    "Check that your Mac is awake, that OSMates has Remote turned on, and that both are on the same network or VPN." : {},
+    "Checking" : {},
+    "Click" : {},
     "Clone" : {
       "comment" : "A button: copy a machine"
     },
-    "Clone Machine" : {
-
-    },
-    "Clone…" : {
-
-    },
-    "Cloning…" : {
-
-    },
-    "Close" : {
-
-    },
-    "Close this machine’s screen on another device, then try again." : {
-
-    },
-    "Close Window" : {
-
-    },
-    "Closed on your Mac at %@" : {
-
-    },
-    "Command" : {
-
-    },
-    "Compare all six digits." : {
-
-    },
+    "Clone Machine" : {},
+    "Clone…" : {},
+    "Cloning…" : {},
+    "Close" : {},
+    "Close this machine’s screen on another device, then try again." : {},
+    "Close Window" : {},
+    "Closed on your Mac at %@" : {},
+    "Command" : {},
+    "Compare all six digits." : {},
     "Confirm this with your Mac" : {
       "comment" : "Beside Touch ID"
     },
-    "Connect" : {
-
-    },
-    "Connect this %@ to a network, then try again." : {
-
-    },
-    "Connected" : {
-
-    },
-    "Connected on this network" : {
-
-    },
-    "Connected over your VPN" : {
-
-    },
-    "Connecting" : {
-
-    },
-    "Connecting to “%@”…" : {
-
-    },
-    "Connecting…" : {
-
-    },
-    "Contents" : {
-
-    },
-    "Continue" : {
-
-    },
-    "Control" : {
-
-    },
-    "Copied from the machine" : {
-
-    },
-    "Copy from Machine" : {
-
-    },
-    "Copying" : {
-
-    },
-    "CPUs" : {
-
-    },
-    "Create" : {
-
-    },
-    "Creating…" : {
-
-    },
-    "Delete" : {
-
-    },
+    "Connect" : {},
+    "Connect this %@ to a network, then try again." : {},
+    "Connected" : {},
+    "Connected on this network" : {},
+    "Connected over your VPN" : {},
+    "Connecting" : {},
+    "Connecting to “%@”…" : {},
+    "Connecting…" : {},
+    "Contents" : {},
+    "Continue" : {},
+    "Control" : {},
+    "Copied from the machine" : {},
+    "Copy from Machine" : {},
+    "Copying" : {},
+    "CPUs" : {},
+    "Create" : {},
+    "Creating…" : {},
+    "Delete" : {},
     "Delete a snapshot of “%@”" : {
       "comment" : "Confirmed with Touch ID"
     },
-    "Delete Machine" : {
-
-    },
-    "Delete Machine…" : {
-
-    },
+    "Delete Machine" : {},
+    "Delete Machine…" : {},
     "Delete “%@”" : {
       "comment" : "Confirmed with Touch ID"
     },
-    "Delete “%@”?" : {
-
-    },
-    "Delete…" : {
-
-    },
-    "Deleting a Snapshot…" : {
-
-    },
-    "Deleting Frees" : {
-
-    },
-    "Deleting…" : {
-
-    },
-    "Demo Mac" : {
-
-    },
-    "Different Number" : {
-
-    },
-    "Different numbers can mean that another device answered. Scan the code on your Mac instead." : {
-
-    },
-    "Direct Touch" : {
-
-    },
-    "Disk" : {
-
-    },
-    "Disk, as after a power cut" : {
-
-    },
-    "Dismiss" : {
-
-    },
-    "Display" : {
-
-    },
-    "Display %lld" : {
-
-    },
-    "Displays" : {
-
-    },
-    "Do again what you wanted to do." : {
-
-    },
-    "Does Your Mac Show the Same Number?" : {
-
-    },
-    "Done" : {
-
-    },
-    "Don’t Allow" : {
-
-    },
-    "Down Arrow" : {
-
-    },
-    "Download" : {
-
-    },
-    "Downloading" : {
-
-    },
-    "Earlier" : {
-
-    },
-    "End" : {
-
-    },
-    "End Agent Session" : {
-
-    },
-    "Enter a name such as mac-studio.local, or an IP address such as 192.168.1.20." : {
-
-    },
-    "Enter Address Instead" : {
-
-    },
-    "Enter the address that your Mac shows instead." : {
-
-    },
-    "Escape" : {
-
-    },
-    "Everything" : {
-
-    },
-    "Expanding" : {
-
-    },
-    "Failed" : {
-
-    },
-    "File" : {
-
-    },
-    "Files copied to the Mac stay there." : {
-
-    },
-    "Find Machines" : {
-
-    },
-    "Finishing" : {
-
-    },
-    "Folders of the Mac" : {
-
-    },
-    "Force Stop" : {
-
-    },
-    "Force Stop…" : {
-
-    },
+    "Delete “%@”?" : {},
+    "Delete…" : {},
+    "Deleting a Snapshot…" : {},
+    "Deleting Frees" : {},
+    "Deleting…" : {},
+    "Demo Mac" : {},
+    "Different Number" : {},
+    "Different numbers can mean that another device answered. Scan the code on your Mac instead." : {},
+    "Direct Touch" : {},
+    "Disk" : {},
+    "Disk, as after a power cut" : {},
+    "Dismiss" : {},
+    "Display" : {},
+    "Display %lld" : {},
+    "Displays" : {},
+    "Do again what you wanted to do." : {},
+    "Does Your Mac Show the Same Number?" : {},
+    "Done" : {},
+    "Don’t Allow" : {},
+    "Down Arrow" : {},
+    "Download" : {},
+    "Downloading" : {},
+    "Earlier" : {},
+    "End" : {},
+    "End Agent Session" : {},
+    "Enter a name such as mac-studio.local, or an IP address such as 192.168.1.20." : {},
+    "Enter Address Instead" : {},
+    "Enter the address that your Mac shows instead." : {},
+    "Escape" : {},
+    "Everything" : {},
+    "Expanding" : {},
+    "Failed" : {},
+    "File" : {},
+    "Files copied to the Mac stay there." : {},
+    "Find Machines" : {},
+    "Finishing" : {},
+    "Folders of the Mac" : {},
+    "Force Stop" : {},
+    "Force Stop…" : {},
     "Force “%@” to stop" : {
       "comment" : "Confirmed with Touch ID"
     },
-    "Force “%@” to stop?" : {
-
-    },
-    "Forward Delete" : {
-
-    },
-    "Free on the Mac" : {
-
-    },
-    "Free up some space on this %@, then try again." : {
-
-    },
-    "Free up some space on this device, then open OSMates again." : {
-
-    },
-    "From" : {
-
-    },
-    "From the Mac" : {
-
-    },
-    "From the Machine" : {
-
-    },
-    "From Your Mac" : {
-
-    },
-    "Full Screen" : {
-
-    },
-    "General" : {
-
-    },
-    "Get OSMates for Mac" : {
-
-    },
-    "Give the copy a new TPM?" : {
-
-    },
-    "Goes with the next key" : {
-
-    },
-    "Going back to it opens the machine as it is now, with its apps." : {
-
-    },
-    "Going back to it returns the disk, and nothing that is open now." : {
-
-    },
-    "Hardware" : {
-
-    },
-    "Help and Contact" : {
-
-    },
-    "Hide Controls" : {
-
-    },
-    "Hide Keyboard" : {
-
-    },
-    "Hide This Question" : {
-
-    },
-    "Home" : {
-
-    },
-    "iCloud can’t be reached now. Try again later." : {
-
-    },
-    "iCloud didn’t turn notifications off, so some may still arrive. OSMates tries again." : {
-
-    },
-    "iCloud didn’t turn notifications on. Turn them on again." : {
-
-    },
-    "iCloud is restricted on this %@, so your Mac can’t send it notifications." : {
-
-    },
-    "If it does, click Allow on your Mac." : {
-
-    },
-    "In the Machine" : {
-
-    },
-    "Include Memory" : {
-
-    },
-    "Install OSMates on your Apple Watch. The Watch app on this iPhone has it under Available Apps." : {
-
-    },
-    "Installing" : {
-
-    },
-    "Installing OSMates Agent" : {
-
-    },
-    "Installing the Desktop" : {
-
-    },
-    "It comes back by itself." : {
-
-    },
-    "It couldn’t be reached, so it still lists this %@. To remove it there too, open OSMates > Settings > Remote on the Mac." : {
-
-    },
-    "It Didn’t Restart" : {
-
-    },
-    "It Didn’t Start" : {
-
-    },
-    "It Didn’t Stop" : {
-
-    },
-    "It isn’t on this Mac anymore." : {
-
-    },
-    "It isn’t on your Mac anymore." : {
-
-    },
-    "It was deleted." : {
-
-    },
-    "It was refused on “%@”. You can ask again in 10 minutes." : {
-
-    },
-    "It Wasn’t Cloned" : {
-
-    },
-    "It Wasn’t Created" : {
-
-    },
-    "It Wasn’t Deleted" : {
-
-    },
-    "It Wasn’t Reverted" : {
-
-    },
-    "It Wasn’t Suspended" : {
-
-    },
+    "Force “%@” to stop?" : {},
+    "Forward Delete" : {},
+    "Free on the Mac" : {},
+    "Free up some space on this %@, then try again." : {},
+    "Free up some space on this device, then open OSMates again." : {},
+    "From" : {},
+    "From the Mac" : {},
+    "From the Machine" : {},
+    "From Your Mac" : {},
+    "Full Screen" : {},
+    "General" : {},
+    "Get OSMates for Mac" : {},
+    "Give the copy a new TPM?" : {},
+    "Goes with the next key" : {},
+    "Going back to it opens the machine as it is now, with its apps." : {},
+    "Going back to it returns the disk, and nothing that is open now." : {},
+    "Hardware" : {},
+    "Help and Contact" : {},
+    "Hide Controls" : {},
+    "Hide Keyboard" : {},
+    "Hide This Question" : {},
+    "Home" : {},
+    "iCloud can’t be reached now. Try again later." : {},
+    "iCloud didn’t turn notifications off, so some may still arrive. OSMates tries again." : {},
+    "iCloud didn’t turn notifications on. Turn them on again." : {},
+    "iCloud is restricted on this %@, so your Mac can’t send it notifications." : {},
+    "If it does, click Allow on your Mac." : {},
+    "In the Machine" : {},
+    "Include Memory" : {},
+    "Install OSMates on your Apple Watch. The Watch app on this iPhone has it under Available Apps." : {},
+    "Installing" : {},
+    "Installing OSMates Agent" : {},
+    "Installing the Desktop" : {},
+    "It comes back by itself." : {},
+    "It couldn’t be reached, so it still lists this %@. To remove it there too, open OSMates > Settings > Remote on the Mac." : {},
+    "It Didn’t Restart" : {},
+    "It Didn’t Start" : {},
+    "It Didn’t Stop" : {},
+    "It isn’t on this Mac anymore." : {},
+    "It isn’t on your Mac anymore." : {},
+    "It was deleted." : {},
+    "It was refused on “%@”. You can ask again in 10 minutes." : {},
+    "It Wasn’t Cloned" : {},
+    "It Wasn’t Created" : {},
+    "It Wasn’t Deleted" : {},
+    "It Wasn’t Reverted" : {},
+    "It Wasn’t Suspended" : {},
     "Its disk and its %lld snapshots are deleted. You can’t undo this." : {
       "localizations" : {
         "en" : {
@@ -641,12 +285,8 @@
         }
       }
     },
-    "Its disk is deleted. You can’t undo this." : {
-
-    },
-    "Its disks return to %@. Changes since then are lost, yours included." : {
-
-    },
+    "Its disk is deleted. You can’t undo this." : {},
+    "Its disks return to %@. Changes since then are lost, yours included." : {},
     "Its passcode changed since you added “%@”. Click Allow on the Mac, so that this %@ can confirm again." : {
       "localizations" : {
         "en" : {
@@ -657,204 +297,78 @@
         }
       }
     },
-    "Its saved memory is discarded, with what was open in it. You can’t undo this." : {
-
-    },
-    "Its screen shows here once it runs." : {
-
-    },
-    "Its system hasn’t finished shutting down. If the machine stops now, the system may not start normally, and unsaved work in it is lost." : {
-
-    },
-    "Its system is installing updates. If the machine stops now, the system may not start again. Force Stop only if it has stopped making progress." : {
-
-    },
-    "Its version doesn’t work with this app." : {
-
-    },
-    "It’s turned off without shutting down." : {
-
-    },
-    "Keep" : {
-
-    },
-    "Kept" : {
-
-    },
-    "Keyboard" : {
-
-    },
-    "Kind" : {
-
-    },
-    "Last updated %@" : {
-
-    },
-    "Leave Demo" : {
-
-    },
-    "Left Arrow" : {
-
-    },
+    "Its saved memory is discarded, with what was open in it. You can’t undo this." : {},
+    "Its screen shows here once it runs." : {},
+    "Its system hasn’t finished shutting down. If the machine stops now, the system may not start normally, and unsaved work in it is lost." : {},
+    "Its system is installing updates. If the machine stops now, the system may not start again. Force Stop only if it has stopped making progress." : {},
+    "Its version doesn’t work with this app." : {},
+    "It’s turned off without shutting down." : {},
+    "Keep" : {},
+    "Kept" : {},
+    "Keyboard" : {},
+    "Kind" : {},
+    "Last updated %@" : {},
+    "Leave Demo" : {},
+    "Left Arrow" : {},
     "Let OSMates delete “%@”" : {
       "comment" : "Confirmed with Touch ID"
     },
     "Let your Apple Watch use “%@”" : {
       "comment" : "Confirmed with Touch ID"
     },
-    "Licenses" : {
-
-    },
-    "Local Network Is Off" : {
-
-    },
-    "Local Network is off" : {
-
-    },
-    "Mac" : {
-
-    },
-    "Machine" : {
-
-    },
-    "Machine Not Found" : {
-
-    },
-    "Machine Screens" : {
-
-    },
-    "Machine Settings" : {
-
-    },
-    "Machines" : {
-
-    },
-    "macOS" : {
-
-    },
-    "Macs" : {
-
-    },
-    "Make Disk Larger" : {
-
-    },
-    "Make Disk Larger…" : {
-
-    },
-    "Making the Disk Larger…" : {
-
-    },
-    "Manage Macs" : {
-
-    },
-    "May have removed this %@" : {
-
-    },
-    "Memory" : {
-
-    },
-    "Memory and Disk" : {
-
-    },
-    "Microphone" : {
-
-    },
-    "More" : {
-
-    },
-    "Move the pointer or press a key to wake it." : {
-
-    },
-    "Move to Another Mac" : {
-
-    },
-    "Name" : {
-
-    },
+    "Licenses" : {},
+    "Local Network Is Off" : {},
+    "Local Network is off" : {},
+    "Mac" : {},
+    "Machine" : {},
+    "Machine Not Found" : {},
+    "Machine Screens" : {},
+    "Machine Settings" : {},
+    "Machines" : {},
+    "macOS" : {},
+    "Macs" : {},
+    "Make Disk Larger" : {},
+    "Make Disk Larger…" : {},
+    "Making the Disk Larger…" : {},
+    "Manage Macs" : {},
+    "May have removed this %@" : {},
+    "Memory" : {},
+    "Memory and Disk" : {},
+    "Microphone" : {},
+    "More" : {},
+    "Move the pointer or press a key to wake it." : {},
+    "Move to Another Mac" : {},
+    "Name" : {},
     "Needs an Update" : {
       "comment" : "OSMates Agent in a machine"
     },
-    "Needs an update of OSMates" : {
-
-    },
-    "Nested Virtualization" : {
-
-    },
-    "Network" : {
-
-    },
-    "New Machine" : {
-
-    },
-    "New Machine from This…" : {
-
-    },
-    "New Machine…" : {
-
-    },
-    "New questions from this Mac may be missing here." : {
-
-    },
-    "New sessions aren’t recorded. Turn on recording for this machine in OSMates on your Mac." : {
-
-    },
-    "New Size" : {
-
-    },
-    "Next Step" : {
-
-    },
-    "No Activity" : {
-
-    },
-    "No Apple Watch is paired with this iPhone." : {
-
-    },
-    "No Display" : {
-
-    },
-    "No Machine Selected" : {
-
-    },
-    "No Machines" : {
-
-    },
-    "No Network" : {
-
-    },
-    "No network" : {
-
-    },
-    "No Picture of This Step" : {
-
-    },
-    "No Picture Right Now" : {
-
-    },
-    "No Questions" : {
-
-    },
-    "No Recordings" : {
-
-    },
-    "No Snapshots" : {
-
-    },
-    "No Steps" : {
-
-    },
-    "Nobody answered in time" : {
-
-    },
-    "Nobody answered on “%@”." : {
-
-    },
-    "Nobody Is Signed In" : {
-
-    },
-    "Not allowed on another device at %@" : {
-
-    },
+    "Needs an update of OSMates" : {},
+    "Nested Virtualization" : {},
+    "Network" : {},
+    "New Machine" : {},
+    "New Machine from This…" : {},
+    "New Machine…" : {},
+    "New questions from this Mac may be missing here." : {},
+    "New sessions aren’t recorded. Turn on recording for this machine in OSMates on your Mac." : {},
+    "New Size" : {},
+    "Next Step" : {},
+    "No Activity" : {},
+    "No Apple Watch is paired with this iPhone." : {},
+    "No Display" : {},
+    "No Machine Selected" : {},
+    "No Machines" : {},
+    "No Network" : {},
+    "No network" : {},
+    "No Picture of This Step" : {},
+    "No Picture Right Now" : {},
+    "No Questions" : {},
+    "No Recordings" : {},
+    "No Snapshots" : {},
+    "No Steps" : {},
+    "Nobody answered in time" : {},
+    "Nobody answered on “%@”." : {},
+    "Nobody Is Signed In" : {},
+    "Not allowed on another device at %@" : {},
     "Not allowed on this %@ at %@" : {
       "localizations" : {
         "en" : {
@@ -865,261 +379,99 @@
         }
       }
     },
-    "Not allowed on your Mac at %@" : {
-
-    },
+    "Not allowed on your Mac at %@" : {},
     "Not Installed" : {
       "comment" : "OSMates Agent in a machine"
     },
-    "Not on your Mac anymore" : {
-
-    },
-    "Not signed, so the name isn’t proven" : {
-
-    },
-    "Nothing is saved first." : {
-
-    },
-    "Nothing is saved first. %@" : {
-
-    },
-    "Notifications" : {
-
-    },
-    "Notifications from OSMates are turned off in Settings." : {
-
-    },
-    "Now" : {
-
-    },
+    "Not on your Mac anymore" : {},
+    "Not signed, so the name isn’t proven" : {},
+    "Nothing is saved first." : {},
+    "Nothing is saved first. %@" : {},
+    "Notifications" : {},
+    "Notifications from OSMates are turned off in Settings." : {},
+    "Now" : {},
     "Off" : {
       "comment" : "The state of a machine"
     },
-    "Offline" : {
-
-    },
-    "OK" : {
-
-    },
-    "On" : {
-
-    },
-    "On the Mac" : {
-
-    },
-    "On the machine’s clipboard. Paste it there." : {
-
-    },
-    "On Your Mac" : {
-
-    },
-    "On your Mac, open OSMates > Settings > Remote, click Add iPhone or iPad, then choose to compare a number. The address is shown there." : {
-
-    },
-    "On your Mac, open OSMates > Settings > Remote, then click Add iPhone or iPad again." : {
-
-    },
-    "On your Mac, open OSMates > Settings > Remote, then click Add iPhone or iPad." : {
-
-    },
-    "Open in New Window" : {
-
-    },
-    "Open OSMates on your Apple Watch once." : {
-
-    },
-    "Open Screen" : {
-
-    },
-    "Open Settings" : {
-
-    },
-    "Open the machine’s window on your Mac instead." : {
-
-    },
-    "Opens the screen" : {
-
-    },
-    "Operating System" : {
-
-    },
-    "Option" : {
-
-    },
-    "Optional" : {
-
-    },
-    "OSMates" : {
-
-    },
-    "OSMates Agent" : {
-
-    },
-    "OSMates Agent Needs an Update" : {
-
-    },
-    "OSMates Can’t Open Its Folder" : {
-
-    },
-    "OSMates can’t use its keys on this %@ now." : {
-
-    },
-    "OSMates doesn’t delete a kept snapshot by itself." : {
-
-    },
-    "OSMates needs it to reach your Mac at home." : {
-
-    },
-    "OSMates needs the camera to scan the code on your Mac." : {
-
-    },
-    "OSMates saves the disk first." : {
-
-    },
-    "OSMates saves the machine as it is first." : {
-
-    },
-    "Page Down" : {
-
-    },
-    "Page Up" : {
-
-    },
-    "Pairing Stopped" : {
-
-    },
-    "Password" : {
-
-    },
-    "Paused" : {
-
-    },
-    "People" : {
-
-    },
-    "Place" : {
-
-    },
-    "Play Sound" : {
-
-    },
-    "Point it at the code on your Mac." : {
-
-    },
-    "Point the camera at the code on your Mac." : {
-
-    },
-    "Port" : {
-
-    },
-    "Power" : {
-
-    },
-    "Preparing" : {
-
-    },
-    "Press Escape" : {
-
-    },
-    "Press Return" : {
-
-    },
-    "Previous Step" : {
-
-    },
-    "Privacy Policy" : {
-
-    },
-    "Question" : {
-
-    },
-    "Question Not Found" : {
-
-    },
-    "Questions" : {
-
-    },
-    "Read and Write" : {
-
-    },
-    "Read Only" : {
-
-    },
-    "Reason" : {
-
-    },
-    "Receiving" : {
-
-    },
-    "Reconnecting…" : {
-
-    },
-    "Recording Is Off" : {
-
-    },
-    "Recordings" : {
-
-    },
+    "Offline" : {},
+    "OK" : {},
+    "On" : {},
+    "On the Mac" : {},
+    "On the machine’s clipboard. Paste it there." : {},
+    "On Your Mac" : {},
+    "On your Mac, open OSMates > Settings > Remote, click Add iPhone or iPad, then choose to compare a number. The address is shown there." : {},
+    "On your Mac, open OSMates > Settings > Remote, then click Add iPhone or iPad again." : {},
+    "On your Mac, open OSMates > Settings > Remote, then click Add iPhone or iPad." : {},
+    "Open in New Window" : {},
+    "Open OSMates on your Apple Watch once." : {},
+    "Open Screen" : {},
+    "Open Settings" : {},
+    "Open the machine’s window on your Mac instead." : {},
+    "Opens the screen" : {},
+    "Operating System" : {},
+    "Option" : {},
+    "Optional" : {},
+    "OSMates" : {},
+    "OSMates Agent" : {},
+    "OSMates Agent Needs an Update" : {},
+    "OSMates Can’t Open Its Folder" : {},
+    "OSMates can’t use its keys on this %@ now." : {},
+    "OSMates doesn’t delete a kept snapshot by itself." : {},
+    "OSMates needs it to reach your Mac at home." : {},
+    "OSMates needs the camera to scan the code on your Mac." : {},
+    "OSMates saves the disk first." : {},
+    "OSMates saves the machine as it is first." : {},
+    "Page Down" : {},
+    "Page Up" : {},
+    "Pairing Stopped" : {},
+    "Password" : {},
+    "Paused" : {},
+    "People" : {},
+    "Place" : {},
+    "Play Sound" : {},
+    "Point it at the code on your Mac." : {},
+    "Point the camera at the code on your Mac." : {},
+    "Port" : {},
+    "Power" : {},
+    "Preparing" : {},
+    "Press Escape" : {},
+    "Press Return" : {},
+    "Previous Step" : {},
+    "Privacy Policy" : {},
+    "Question" : {},
+    "Question Not Found" : {},
+    "Questions" : {},
+    "Read and Write" : {},
+    "Read Only" : {},
+    "Reason" : {},
+    "Receiving" : {},
+    "Reconnecting…" : {},
+    "Recording Is Off" : {},
+    "Recordings" : {},
     "Refused" : {
       "comment" : "What an agent asked for"
     },
-    "Remove" : {
-
-    },
-    "Remove This Mac…" : {
-
-    },
+    "Remove" : {},
+    "Remove This Mac…" : {},
     "Remove “%@”" : {
       "comment" : "Confirmed with Touch ID"
     },
-    "Remove “%@”?" : {
-
-    },
-    "Removed this %@" : {
-
-    },
-    "Remove…" : {
-
-    },
-    "Rename" : {
-
-    },
-    "Rename Machine" : {
-
-    },
-    "Rename Snapshot" : {
-
-    },
-    "Rename…" : {
-
-    },
-    "Repeat Password" : {
-
-    },
-    "Replaced by a newer question" : {
-
-    },
-    "Required" : {
-
-    },
-    "Restart" : {
-
-    },
-    "Restart this %@, then try again." : {
-
-    },
-    "Restarting…" : {
-
-    },
-    "Resume" : {
-
-    },
-    "Return Control" : {
-
-    },
-    "Revert" : {
-
-    },
+    "Remove “%@”?" : {},
+    "Removed this %@" : {},
+    "Remove…" : {},
+    "Rename" : {},
+    "Rename Machine" : {},
+    "Rename Snapshot" : {},
+    "Rename…" : {},
+    "Repeat Password" : {},
+    "Replaced by a newer question" : {},
+    "Required" : {},
+    "Restart" : {},
+    "Restart this %@, then try again." : {},
+    "Restarting…" : {},
+    "Resume" : {},
+    "Return Control" : {},
+    "Revert" : {},
     "Revert “%@”" : {
       "comment" : "Confirmed with Touch ID"
     },
@@ -1133,468 +485,170 @@
         }
       }
     },
-    "Reverting…" : {
-
-    },
-    "Revert…" : {
-
-    },
-    "Right Arrow" : {
-
-    },
-    "Right Click" : {
-
-    },
-    "Running" : {
-
-    },
-    "Runs in a virtual machine" : {
-
-    },
-    "Runs On" : {
-
-    },
-    "Runs on another computer" : {
-
-    },
-    "Same Number" : {
-
-    },
-    "Saving" : {
-
-    },
-    "Scan Code" : {
-
-    },
-    "Scan the Code on Your Mac" : {
-
-    },
-    "Scan the code that OSMates shows on your Mac in Settings > Remote." : {
-
-    },
-    "Schedule" : {
-
-    },
-    "Screen in “%@”" : {
-
-    },
-    "Screen of “%@”" : {
-
-    },
-    "Screen Sharing Isn’t Allowed" : {
-
-    },
-    "Secure Boot" : {
-
-    },
-    "See the virtual machines that OSMates runs on your Mac." : {
-
-    },
-    "Select a Machine" : {
-
-    },
-    "Send Keys" : {
-
-    },
-    "Sending" : {
-
-    },
-    "Sending your answer…" : {
-
-    },
-    "Sent, waiting for your Mac" : {
-
-    },
-    "Set a Passcode" : {
-
-    },
-    "Settings" : {
-
-    },
-    "Shift" : {
-
-    },
-    "Show" : {
-
-    },
-    "Show Controls" : {
-
-    },
-    "Show Keyboard" : {
-
-    },
-    "Shut Down" : {
-
-    },
-    "Shutting Down" : {
-
-    },
-    "Shutting Down…" : {
-
-    },
-    "Sign in to iCloud on this %@ with the Apple Account of your Mac. Your Mac sends questions through your iCloud." : {
-
-    },
-    "Sign in to it on your Mac to see its screen here." : {
-
-    },
-    "Signed by %@" : {
-
-    },
-    "Signed by Apple" : {
-
-    },
-    "Signed by its developer" : {
-
-    },
-    "Signed In" : {
-
-    },
-    "Snapshot" : {
-
-    },
-    "Snapshot Not Found" : {
-
-    },
-    "Snapshots" : {
-
-    },
-    "Snapshots on Your Mac" : {
-
-    },
-    "Someone clicked Don’t Allow on the Mac." : {
-
-    },
-    "Sound" : {
-
-    },
-    "Space Needed" : {
-
-    },
+    "Reverting…" : {},
+    "Revert…" : {},
+    "Right Arrow" : {},
+    "Right Click" : {},
+    "Running" : {},
+    "Runs in a virtual machine" : {},
+    "Runs On" : {},
+    "Runs on another computer" : {},
+    "Same Number" : {},
+    "Saving" : {},
+    "Scan Code" : {},
+    "Scan the Code on Your Mac" : {},
+    "Scan the code that OSMates shows on your Mac in Settings > Remote." : {},
+    "Schedule" : {},
+    "Screen in “%@”" : {},
+    "Screen of “%@”" : {},
+    "Screen Sharing Isn’t Allowed" : {},
+    "Secure Boot" : {},
+    "See the virtual machines that OSMates runs on your Mac." : {},
+    "Select a Machine" : {},
+    "Send Keys" : {},
+    "Sending" : {},
+    "Sending your answer…" : {},
+    "Sent, waiting for your Mac" : {},
+    "Set a Passcode" : {},
+    "Settings" : {},
+    "Shift" : {},
+    "Show" : {},
+    "Show Controls" : {},
+    "Show Keyboard" : {},
+    "Shut Down" : {},
+    "Shutting Down" : {},
+    "Shutting Down…" : {},
+    "Sign in to iCloud on this %@ with the Apple Account of your Mac. Your Mac sends questions through your iCloud." : {},
+    "Sign in to it on your Mac to see its screen here." : {},
+    "Signed by %@" : {},
+    "Signed by Apple" : {},
+    "Signed by its developer" : {},
+    "Signed In" : {},
+    "Snapshot" : {},
+    "Snapshot Not Found" : {},
+    "Snapshots" : {},
+    "Snapshots on Your Mac" : {},
+    "Someone clicked Don’t Allow on the Mac." : {},
+    "Sound" : {},
+    "Space Needed" : {},
     "Start" : {
       "comment" : "A machine"
     },
-    "Start From Disk" : {
-
-    },
-    "Start From Disk…" : {
-
-    },
-    "Start When You Log In" : {
-
-    },
+    "Start From Disk" : {},
+    "Start From Disk…" : {},
+    "Start When You Log In" : {},
     "Start “%@” from its disk" : {
       "comment" : "Confirmed with Touch ID"
     },
-    "Start “%@” from its disk?" : {
-
-    },
-    "Starting" : {
-
-    },
-    "Starting the System" : {
-
-    },
-    "Starting…" : {
-
-    },
-    "Status" : {
-
-    },
-    "Still being recorded" : {
-
-    },
-    "Stop" : {
-
-    },
-    "Stop Creating" : {
-
-    },
+    "Start “%@” from its disk?" : {},
+    "Starting" : {},
+    "Starting the System" : {},
+    "Starting…" : {},
+    "Status" : {},
+    "Still being recorded" : {},
+    "Stop" : {},
+    "Stop Creating" : {},
     "Stop creating “%@”" : {
       "comment" : "What a person confirms with Touch ID"
     },
-    "Stop creating “%@”?" : {
-
-    },
-    "Stop Creating…" : {
-
-    },
-    "Stopping" : {
-
-    },
-    "Stopping…" : {
-
-    },
-    "Super" : {
-
-    },
-    "Suspend" : {
-
-    },
-    "Suspended" : {
-
-    },
-    "Suspending…" : {
-
-    },
-    "System" : {
-
-    },
-    "Tab" : {
-
-    },
-    "Take" : {
-
-    },
-    "Take Control" : {
-
-    },
-    "Take Snapshot" : {
-
-    },
-    "Take Snapshot…" : {
-
-    },
-    "Taken" : {
-
-    },
-    "Taken by an Agent" : {
-
-    },
-    "Taken by You" : {
-
-    },
-    "Taking a Snapshot…" : {
-
-    },
+    "Stop creating “%@”?" : {},
+    "Stop Creating…" : {},
+    "Stopping" : {},
+    "Stopping…" : {},
+    "Super" : {},
+    "Suspend" : {},
+    "Suspended" : {},
+    "Suspending…" : {},
+    "System" : {},
+    "Tab" : {},
+    "Take" : {},
+    "Take Control" : {},
+    "Take Snapshot" : {},
+    "Take Snapshot…" : {},
+    "Taken" : {},
+    "Taken by an Agent" : {},
+    "Taken by You" : {},
+    "Taking a Snapshot…" : {},
     "Template" : {
       "comment" : "A machine that others are made from"
     },
-    "Templates" : {
-
-    },
+    "Templates" : {},
     "Temporary" : {
       "comment" : "A machine that goes away when it stops"
     },
-    "That Wasn’t Stopped" : {
-
-    },
-    "The agent asked again. Answer the newer question." : {
-
-    },
-    "The agent can also copy other files of “%@” without asking." : {
-
-    },
-    "The agent doesn’t need it anymore" : {
-
-    },
-    "The agent got no permission. It can ask again." : {
-
-    },
-    "The agent may have asked again in other words." : {
-
-    },
-    "The agent works without these." : {
-
-    },
-    "The Agent’s Reason" : {
-
-    },
-    "The Agent’s Session Wasn’t Ended" : {
-
-    },
-    "The Code Expired" : {
-
-    },
-    "The copy is a machine of its own, with everything on the disk now." : {
-
-    },
-    "The copy is a machine of its own, with everything on the disk when the snapshot was taken." : {
-
-    },
-    "The demo shows a Mac with example machines. It needs no Mac of yours." : {
-
-    },
-    "The Disk Wasn’t Changed" : {
-
-    },
-    "The Display Is Asleep" : {
-
-    },
-    "The keys this %@ uses with your Macs are gone. Remove your Macs, then add them again." : {
-
-    },
-    "The list of your Macs on this %@ can’t be read." : {
-
-    },
-    "The Machine Is Asking" : {
-
-    },
-    "The Machine Is Locked" : {
-
-    },
-    "The Machine Isn’t Running" : {
-
-    },
-    "The machine stands still until it is done." : {
-
-    },
-    "The machine stops at once, as a computer that loses power does. Unsaved work in it is lost." : {
-
-    },
-    "The Machine Wasn’t Renamed" : {
-
-    },
-    "The machine’s screen at this step" : {
-
-    },
-    "The passwords don’t match." : {
-
-    },
-    "The Screen Closed" : {
-
-    },
-    "The screen shows once OSMates Agent runs in the machine." : {
-
-    },
-    "The Session Wasn’t Undone" : {
-
-    },
-    "The Setting Didn’t Change" : {
-
-    },
-    "The Snapshot Didn’t Change" : {
-
-    },
-    "The Snapshot Wasn’t Deleted" : {
-
-    },
-    "The Snapshot Wasn’t Taken" : {
-
-    },
-    "The time to answer is up" : {
-
-    },
-    "This %@ Can Confirm" : {
-
-    },
-    "This %@ can’t see its machines anymore. To use it again, add it again." : {
-
-    },
-    "This %@ isn’t connected to a network." : {
-
-    },
-    "This %@ tells you when an agent on your Mac asks for your permission." : {
-
-    },
-    "This %@’s Keys Can’t Be Used" : {
-
-    },
-    "This app can’t show everything this question gives. To allow it, answer on your Mac or update OSMates on this %@." : {
-
-    },
-    "This app needs an update" : {
-
-    },
-    "This build of OSMates has no notifications. Questions still come up here while the app is open." : {
-
-    },
-    "This can’t be undone." : {
-
-    },
-    "This frees at least %@. You can’t undo this." : {
-
-    },
-    "This Isn’t an Address" : {
-
-    },
-    "This Isn’t an OSMates Code" : {
-
-    },
-    "This isn’t an OSMates code. Scan the one on your Mac." : {
-
-    },
-    "This Mac Can’t Be Saved" : {
-
-    },
-    "This Mac doesn’t send notifications now." : {
-
-    },
-    "This Mac ends every connection. It may have removed this %@." : {
-
-    },
-    "This Mac Is Removed" : {
-
-    },
-    "This Mac sends notifications once OSMates has connected to it." : {
-
-    },
-    "This machine has no screen." : {
-
-    },
-    "This machine isn’t on your Mac anymore." : {
-
-    },
-    "This One Copy" : {
-
-    },
-    "This question isn’t on “%@” anymore." : {
-
-    },
-    "This recording isn’t on your Mac anymore." : {
-
-    },
-    "This Screen Can’t Be Shown" : {
-
-    },
-    "Time Left" : {
-
-    },
-    "Time left: %@" : {
-
-    },
-    "To see how the question ended, look at “%@”." : {
-
-    },
-    "To the Mac" : {
-
-    },
-    "To the Machine" : {
-
-    },
-    "Too Many Viewers" : {
-
-    },
-    "Touch" : {
-
-    },
-    "TPM" : {
-
-    },
-    "Trackpad" : {
-
-    },
-    "Try Again" : {
-
-    },
-    "Try again in a minute." : {
-
-    },
-    "Try the Demo" : {
-
-    },
-    "Turn it on for this machine in OSMates on your Mac." : {
-
-    },
-    "Turn on Local Network for OSMates in Settings to reach this Mac." : {
-
-    },
-    "Turn On Notifications" : {
-
-    },
-    "Turn on your VPN to reach this Mac." : {
-
-    },
+    "That Wasn’t Stopped" : {},
+    "The agent asked again. Answer the newer question." : {},
+    "The agent can also copy other files of “%@” without asking." : {},
+    "The agent doesn’t need it anymore" : {},
+    "The agent got no permission. It can ask again." : {},
+    "The agent may have asked again in other words." : {},
+    "The agent works without these." : {},
+    "The Agent’s Reason" : {},
+    "The Agent’s Session Wasn’t Ended" : {},
+    "The Code Expired" : {},
+    "The copy is a machine of its own, with everything on the disk now." : {},
+    "The copy is a machine of its own, with everything on the disk when the snapshot was taken." : {},
+    "The demo shows a Mac with example machines. It needs no Mac of yours." : {},
+    "The Disk Wasn’t Changed" : {},
+    "The Display Is Asleep" : {},
+    "The keys this %@ uses with your Macs are gone. Remove your Macs, then add them again." : {},
+    "The list of your Macs on this %@ can’t be read." : {},
+    "The Machine Is Asking" : {},
+    "The Machine Is Locked" : {},
+    "The Machine Isn’t Running" : {},
+    "The machine stands still until it is done." : {},
+    "The machine stops at once, as a computer that loses power does. Unsaved work in it is lost." : {},
+    "The Machine Wasn’t Renamed" : {},
+    "The machine’s screen at this step" : {},
+    "The passwords don’t match." : {},
+    "The Screen Closed" : {},
+    "The screen shows once OSMates Agent runs in the machine." : {},
+    "The Session Wasn’t Undone" : {},
+    "The Setting Didn’t Change" : {},
+    "The Snapshot Didn’t Change" : {},
+    "The Snapshot Wasn’t Deleted" : {},
+    "The Snapshot Wasn’t Taken" : {},
+    "The time to answer is up" : {},
+    "This %@ Can Confirm" : {},
+    "This %@ can’t see its machines anymore. To use it again, add it again." : {},
+    "This %@ isn’t connected to a network." : {},
+    "This %@ tells you when an agent on your Mac asks for your permission." : {},
+    "This %@’s Keys Can’t Be Used" : {},
+    "This app can’t show everything this question gives. To allow it, answer on your Mac or update OSMates on this %@." : {},
+    "This app needs an update" : {},
+    "This build of OSMates has no notifications. Questions still come up here while the app is open." : {},
+    "This can’t be undone." : {},
+    "This frees at least %@. You can’t undo this." : {},
+    "This Isn’t an Address" : {},
+    "This Isn’t an OSMates Code" : {},
+    "This isn’t an OSMates code. Scan the one on your Mac." : {},
+    "This Mac Can’t Be Saved" : {},
+    "This Mac doesn’t send notifications now." : {},
+    "This Mac ends every connection. It may have removed this %@." : {},
+    "This Mac Is Removed" : {},
+    "This Mac sends notifications once OSMates has connected to it." : {},
+    "This machine has no screen." : {},
+    "This one copy" : {},
+    "This machine isn’t on your Mac anymore." : {},
+    "This question isn’t on “%@” anymore." : {},
+    "This recording isn’t on your Mac anymore." : {},
+    "This Screen Can’t Be Shown" : {},
+    "Time Left" : {},
+    "Time left: %@" : {},
+    "To see how the question ended, look at “%@”." : {},
+    "To the Mac" : {},
+    "To the Machine" : {},
+    "Too Many Viewers" : {},
+    "Touch" : {},
+    "TPM" : {},
+    "Trackpad" : {},
+    "Try Again" : {},
+    "Try again in a minute." : {},
+    "Try the Demo" : {},
+    "Turn it on for this machine in OSMates on your Mac." : {},
+    "Turn on Local Network for OSMates in Settings to reach this Mac." : {},
+    "Turn On Notifications" : {},
+    "Turn on your VPN to reach this Mac." : {},
     "Undo %@’s session on “%@”?" : {
       "localizations" : {
         "en" : {
@@ -1605,171 +659,65 @@
         }
       }
     },
-    "Undo Agent Session" : {
-
-    },
-    "Undo Agent Session…" : {
-
-    },
-    "Undo Session" : {
-
-    },
+    "Undo Agent Session" : {},
+    "Undo Agent Session…" : {},
+    "Undo Session" : {},
     "Undo the agent’s session on “%@”" : {
       "comment" : "Confirmed with Touch ID"
     },
-    "Undoing the Session…" : {
-
-    },
-    "Up Arrow" : {
-
-    },
-    "Update it in the machine’s window on your Mac." : {
-
-    },
-    "Update OSMates on This %@" : {
-
-    },
-    "Update OSMates on this %@ to use this code." : {
-
-    },
-    "Update OSMates on this %@ to use this Mac." : {
-
-    },
-    "Update OSMates on this Mac to use it here." : {
-
-    },
-    "Update OSMates on Your Mac" : {
-
-    },
-    "Update OSMates on your Mac to see this." : {
-
-    },
-    "Use as Trackpad" : {
-
-    },
-    "Use Direct Touch" : {
-
-    },
-    "User Name" : {
-
-    },
-    "Version" : {
-
-    },
-    "Waiting" : {
-
-    },
-    "Waiting for %@" : {
-
-    },
+    "Undoing the Session…" : {},
+    "Up Arrow" : {},
+    "Update it in the machine’s window on your Mac." : {},
+    "Update OSMates on This %@" : {},
+    "Update OSMates on this %@ to use this code." : {},
+    "Update OSMates on this %@ to use this Mac." : {},
+    "Update OSMates on this Mac to use it here." : {},
+    "Update OSMates on Your Mac" : {},
+    "Update OSMates on your Mac to see this." : {},
+    "Use as Trackpad" : {},
+    "Use Direct Touch" : {},
+    "User Name" : {},
+    "Version" : {},
+    "Waiting" : {},
+    "Waiting for %@" : {},
     "Waiting for an Answer" : {
       "comment" : "What an agent asked for"
     },
-    "Waiting for You" : {
-
-    },
-    "Waiting for Your Mac…" : {
-
-    },
-    "Waiting to Start" : {
-
-    },
-    "What agents do on this machine is recorded and comes up here." : {
-
-    },
-    "What It Can Do" : {
-
-    },
-    "What it wrote since %@ is lost." : {
-
-    },
-    "What was downloaded and installed so far is deleted. You can’t undo this." : {
-
-    },
-    "When an Agent Asks" : {
-
-    },
-    "When an agent on your Mac needs your permission, it asks here." : {
-
-    },
-    "Who Asks" : {
-
-    },
-    "Windows Key" : {
-
-    },
-    "Without an Agent" : {
-
-    },
-    "You Can Also Allow" : {
-
-    },
-    "You can see its machines on this %@ now." : {
-
-    },
-    "You can’t undo this." : {
-
-    },
-    "You click where you tap. Tap with two fingers or touch and hold to right-click." : {
-
-    },
-    "You sign in to the machine with it." : {
-
-    },
-    "Your answer wasn’t sent. Answer in OSMates." : {
-
-    },
-    "Your Apple Watch shows the machines of these Macs and what agents ask. It has keys of its own. An answer that needs Face ID or your passcode is given on your iPhone or Mac." : {
-
-    },
-    "Your finger moves the pointer. Tap to click, tap with two fingers to right-click." : {
-
-    },
-    "Your last input may not have reached the machine" : {
-
-    },
-    "Your Mac and this %@ didn’t understand each other." : {
-
-    },
-    "Your Mac asks who is there before this. Turn on a passcode in Settings on this %@, then try again." : {
-
-    },
-    "Your Mac can’t answer this now. Try again in a minute." : {
-
-    },
-    "Your Mac can’t tell which program this is" : {
-
-    },
-    "Your Mac Didn’t Allow It" : {
-
-    },
-    "Your Mac Didn’t Allow This Device" : {
-
-    },
-    "Your Mac didn’t answer" : {
-
-    },
-    "Your Mac didn’t say whether your answer came in time" : {
-
-    },
-    "Your Mac doesn’t have enough free space." : {
-
-    },
-    "Your Mac doesn’t have this picture or video anymore." : {
-
-    },
-    "Your Mac has a newer version than this app knows." : {
-
-    },
-    "Your Mac Is Busy" : {
-
-    },
-    "Your Mac Isn’t Waiting for a Device" : {
-
-    },
-    "Your Mac knows this device as something other than an iPhone." : {
-
-    },
+    "Waiting for You" : {},
+    "Waiting for Your Mac…" : {},
+    "Waiting to Start" : {},
+    "What agents do on this machine is recorded and comes up here." : {},
+    "What It Can Do" : {},
+    "What it wrote since %@ is lost." : {},
+    "What was downloaded and installed so far is deleted. You can’t undo this." : {},
+    "When an Agent Asks" : {},
+    "When an agent on your Mac needs your permission, it asks here." : {},
+    "Who Asks" : {},
+    "Windows Key" : {},
+    "Without an Agent" : {},
+    "You Can Also Allow" : {},
+    "You can see its machines on this %@ now." : {},
+    "You can’t undo this." : {},
+    "You click where you tap. Tap with two fingers or touch and hold to right-click." : {},
+    "You sign in to the machine with it." : {},
+    "Your answer wasn’t sent. Answer in OSMates." : {},
+    "Your Apple Watch shows the machines of these Macs and what agents ask. It has keys of its own. An answer that needs Face ID or your passcode is given on your iPhone or Mac." : {},
+    "Your finger moves the pointer. Tap to click, tap with two fingers to right-click." : {},
+    "Your last input may not have reached the machine" : {},
+    "Your Mac and this %@ didn’t understand each other." : {},
+    "Your Mac asks who is there before this. Turn on a passcode in Settings on this %@, then try again." : {},
+    "Your Mac can’t answer this now. Try again in a minute." : {},
+    "Your Mac can’t tell which program this is" : {},
+    "Your Mac Didn’t Allow It" : {},
+    "Your Mac Didn’t Allow This Device" : {},
+    "Your Mac didn’t answer" : {},
+    "Your Mac didn’t say whether your answer came in time" : {},
+    "Your Mac doesn’t have enough free space." : {},
+    "Your Mac doesn’t have this picture or video anymore." : {},
+    "Your Mac has a newer version than this app knows." : {},
+    "Your Mac Is Busy" : {},
+    "Your Mac Isn’t Waiting for a Device" : {},
+    "Your Mac knows this device as something other than an iPhone." : {},
     "Your Mac sends each question through your iCloud. Only this %@ can read it. Your Mac and this %@ need the same Apple Account." : {
       "localizations" : {
         "en" : {
@@ -1780,54 +728,22 @@
         }
       }
     },
-    "Your Macs know keys that are gone. Remove your Macs in Settings, then add them again." : {
-
-    },
-    "You’re in control" : {
-
-    },
-    "You’re not in control anymore" : {
-
-    },
-    "“%@” asks for your permission" : {
-
-    },
-    "“%@” can’t be reached now. It gets your answer from iCloud." : {
-
-    },
-    "“%@” can’t be reached." : {
-
-    },
-    "“%@” Can’t Be Removed" : {
-
-    },
-    "“%@” can’t be used now." : {
-
-    },
-    "“%@” Can’t Go On" : {
-
-    },
-    "“%@” Didn’t Allow This Device" : {
-
-    },
-    "“%@” didn’t answer." : {
-
-    },
-    "“%@” didn’t get your answer. Answer again." : {
-
-    },
-    "“%@” didn’t get your answer. Check the connection, then answer again." : {
-
-    },
-    "“%@” didn’t take your answer. Answer in OSMates." : {
-
-    },
-    "“%@” hasn’t said yet how the question ended." : {
-
-    },
-    "“%@” Is Added" : {
-
-    },
+    "Your Macs know keys that are gone. Remove your Macs in Settings, then add them again." : {},
+    "You’re in control" : {},
+    "You’re not in control anymore" : {},
+    "“%@” asks for your permission" : {},
+    "“%@” can’t be reached now. It gets your answer from iCloud." : {},
+    "“%@” can’t be reached." : {},
+    "“%@” Can’t Be Removed" : {},
+    "“%@” can’t be used now." : {},
+    "“%@” Can’t Go On" : {},
+    "“%@” Didn’t Allow This Device" : {},
+    "“%@” didn’t answer." : {},
+    "“%@” didn’t get your answer. Answer again." : {},
+    "“%@” didn’t get your answer. Check the connection, then answer again." : {},
+    "“%@” didn’t take your answer. Answer in OSMates." : {},
+    "“%@” hasn’t said yet how the question ended." : {},
+    "“%@” Is Added" : {},
     "“%@” removed this %@." : {
       "localizations" : {
         "en" : {
@@ -1838,39 +754,17 @@
         }
       }
     },
-    "“%@” Stopped" : {
-
-    },
-    "“%@” takes no more requests now. Try again in 10 minutes." : {
-
-    },
-    "“%@” Wasn’t Cloned" : {
-
-    },
-    "“%@” Wasn’t Created" : {
-
-    },
-    "“%@” Wasn’t Deleted" : {
-
-    },
-    "“%@” Wasn’t Removed" : {
-
-    },
-    "“%@” Wasn’t Restarted" : {
-
-    },
-    "“%@” Wasn’t Reverted" : {
-
-    },
-    "“%@” Wasn’t Started" : {
-
-    },
-    "“%@” Wasn’t Stopped" : {
-
-    },
-    "“%@” Wasn’t Suspended" : {
-
-    }
+    "“%@” Stopped" : {},
+    "“%@” takes no more requests now. Try again in 10 minutes." : {},
+    "“%@” Wasn’t Cloned" : {},
+    "“%@” Wasn’t Created" : {},
+    "“%@” Wasn’t Deleted" : {},
+    "“%@” Wasn’t Removed" : {},
+    "“%@” Wasn’t Restarted" : {},
+    "“%@” Wasn’t Reverted" : {},
+    "“%@” Wasn’t Started" : {},
+    "“%@” Wasn’t Stopped" : {},
+    "“%@” Wasn’t Suspended" : {}
   },
   "version" : "1.0"
 }

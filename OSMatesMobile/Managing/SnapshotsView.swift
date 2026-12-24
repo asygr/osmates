@@ -48,9 +48,12 @@ struct SnapshotsView: View {
                         } description: {
                             Text("A snapshot keeps the machine as it is now, so that you can go back to it.")
                         } actions: {
-                            if isCurrent, machine?.snapshotAction?.isAvailable == true {
-                                Button("Take Snapshot…") { navigation.snapshotting = reference }
+                            Group {
+                                if isCurrent, machine?.snapshotAction?.isAvailable == true {
+                                    Button("Take Snapshot…") { navigation.snapshotting = reference }
+                                }
                             }
+                            .pageActions()
                         }
                     }
                 }

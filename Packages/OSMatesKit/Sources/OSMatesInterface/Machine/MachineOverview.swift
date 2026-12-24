@@ -222,10 +222,10 @@ struct MachineNotices: View {
                 warning: Self.warning, title: OverviewWords.didNotShutDown(entry.name),
                 text: OverviewWords.didNotShutDownDetail(entry.shutDownObstacle), identifier: "overview.didNotShutDown"
             ) {
-                ForEach([MachineAction.showWindow, .forceStop].filter(facts.actions.allows), id: \.self) { action in
+                if facts.actions.allows(.forceStop) {
                     MachineActionButton(
-                        item: facts.actions.item(action), entry: entry,
-                        identifier: "overview.didNotShutDown.\(action.rawValue)")
+                        item: facts.actions.item(.forceStop), entry: entry,
+                        identifier: "overview.didNotShutDown.forceStop")
                 }
             }
         }
