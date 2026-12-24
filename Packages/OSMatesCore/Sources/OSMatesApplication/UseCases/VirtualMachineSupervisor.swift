@@ -2889,10 +2889,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         }
         let addresses = SSHRoute.ipv4(info.addresses)
         let key = try await library.sshKey(of: machine)
-        let access = SSHAccess(
-            machine: machine.name, system: machine.operatingSystem, timing: timing.sshAccess,
-            guest: { request in try await self.guest(request, in: id) },
-            run: { command in try await self.run(command, in: id, machine: machine.name) })
+        let access = sshAccess(to: machine, timing: timing.sshAccess)
         let home = try await access.authorize("\(key.line) osmates \(machine.hostName)", as: user)
         // A renewal replaces the pin whatever it holds, even one that cannot be read.
         let pinned = renewHostKey ? nil : try await library.pinnedHostKeys(of: machine)
@@ -2910,6 +2907,71 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             name: machine.name, hostName: names[id]?.dialed ?? SSHHostNames.qualified(machine.hostName),
             system: machine.operatingSystem, home: home, addresses: addresses,
             configuration: library.sshConfiguration)
+    }
+
+    private func sshAccess(to machine: MachineConfiguration, timing: SSHAccess.Timing) -> SSHAccess {
+        SSHAccess(
+            machine: machine.name, system: machine.operatingSystem, timing: timing,
+            guest: { request in try await self.guest(request, in: machine.id) },
+            run: { command in try await self.run(command, in: machine.id, machine: machine.name) })
+    }
+
+    // A device's own connection to a running machine's sshd: the device's key in the account, the host keys as the
+    // person's ssh has them, and the stream through the guest agent (ADR-0276).
+    public func openDeviceTerminal(
+        in id: VirtualMachineID, key: SSHPublicKey, comment: String, as user: String
+    ) async throws -> DeviceTerminalOpening {
+        let machine = try await sshMachine(id, as: user)
+        let access = sshAccess(to: machine, timing: Self.deviceSSH)
+        let pinned = try await library.pinnedHostKeys(of: machine)
+        let keys = try await access.hostKeys(toPin: pinned == nil)
+        switch SSHHostKeyPin.check(pinned: pinned, read: keys) {
+        case .unpinned: try await library.pin(keys, for: machine)
+        case .matches: break
+        case .changed: return .hostKeysChanged(keys)
+        }
+        _ = try await access.authorize("\(key.line) \(comment)", as: user)
+        do {
+            return .open(
+                try await openGuestStream(of: id.description, port: 22), hostKeys: keys, hostName: machine.hostName)
+        } catch ServiceError.guestConnectFailed(_, let reason) {
+            throw ServiceError.sshUnavailable("No SSH server answers in \(machine.name): \(reason)")
+        }
+    }
+
+    // Pins what the guest has now, if those are the ones the person saw.
+    public func acceptHostKeys(_ fingerprints: Set<String>, of id: VirtualMachineID) async throws -> Bool {
+        let machine = try await sshMachine(id, as: nil)
+        let keys = try await sshAccess(to: machine, timing: Self.deviceSSH).hostKeys(toPin: false)
+        guard Set(keys.map(\.fingerprint)) == fingerprints else { return false }
+        try await library.pin(keys, for: machine)
+        return true
+    }
+
+    // False when the machine isn't there any more, and nothing is left to do.
+    public func removeSSHKeys(commented comment: String, of user: String, in id: VirtualMachineID) async throws -> Bool
+    {
+        guard try await library.machines().contains(where: { $0.id == id }) else { return false }
+        try await sshAccess(to: try await sshMachine(id, as: user), timing: Self.deviceSSH)
+            .removeKeys(commented: comment, of: user)
+        return true
+    }
+
+    // A phone waits for an answer, so it is asked to come again instead of a minute's wait for cloud-init.
+    private static let deviceSSH = SSHAccess.Timing(hostKeyWait: .seconds(15), pinsWhileSettingUp: false)
+
+    private func sshMachine(_ id: VirtualMachineID, as user: String?) async throws -> MachineConfiguration {
+        guard let machine = try await lookUp(id.description).0 else {
+            throw ServiceError.noSuchMachine(id.description)
+        }
+        guard machine.operatingSystem.hasGuestAgent else {
+            throw ServiceError.sshUnavailable(Self.sshWithoutAgent(machine))
+        }
+        if let user, !Self.isAccountName(user) {
+            throw ServiceError.sshUnavailable("\"\(GuestText.printable(user))\" is not an account name.")
+        }
+        _ = try await startedMachine(id)
+        return machine
     }
 
     static func sshWithoutAgent(_ machine: MachineConfiguration) -> String {

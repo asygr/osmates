@@ -259,6 +259,8 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
     // A machine's screen for the remote API's request that osmatesd admitted as `run`: its device, once, with the worker's
     // end as for a view (ADR-0266).
     case openDeviceScreen(machine: String, run: UUID)
+    // The same for a machine's SSH port, answered with a device reply (ADR-0276).
+    case openDeviceTerminal(machine: String, key: String, run: UUID)
     // For the question a paired Mac's Undo Agent Session asks first.
     case sessionUndo(machine: String)
     // For the app's marks alone (ADR-0174).
@@ -404,7 +406,8 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
             .reportRemoteNetwork, .askPairing, .pairingAskEnded, .forgetPairedMac, .rememberRemoteMac, .remoteDialed,
             .deviceConnection, .deviceKeyDone, .asDevice, .reportTailnet, .registerPasskey, .passkeySignedIn,
             .addPushSubscription, .removePushSubscription, .reportCloud, .recordFunnel, .registerCloudClient,
-            .cloudClient, .requestCloudConsent, .cloudToken, .checkCloudToken, .deviceCall, .openDeviceScreen:
+            .cloudClient, .requestCloudConsent, .cloudToken, .checkCloudToken, .deviceCall, .openDeviceScreen,
+            .openDeviceTerminal:
             [.remote]
         case .remoteStatus, .changeRemoteSettings, .remoteTokens, .createRemoteToken, .revokeRemoteToken,
             .remoteConnections, .remoteDevices, .unpairDevice, .openPairingWindow, .pairingStatus, .typePairingCode,

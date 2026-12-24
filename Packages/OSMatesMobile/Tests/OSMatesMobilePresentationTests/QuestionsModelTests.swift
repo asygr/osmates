@@ -22,7 +22,8 @@ import Testing
             desk: QuestionDesk(
                 library: MacLibrary(
                     store: MemoryStore([.sample()]), connector: connector, paths: FakePaths(), clock: ManualClock()),
-                signer: FakeSigner(), cloud: cloud, store: MemoryQuestionStore(), notices: notices))
+                signer: FakeSigner(), cloud: cloud, store: MemoryQuestionStore(), notices: notices),
+            shells: FakeShells())
         // Each try takes one, an answer's own connection too.
         if isReached { connector.answer(link) } else { for _ in 0..<5 { connector.answer(.unreachable) } }
         library.start()

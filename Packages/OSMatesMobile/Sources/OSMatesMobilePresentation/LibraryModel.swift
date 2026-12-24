@@ -15,6 +15,10 @@ public final class LibraryModel {
     public private(set) var contents = MacLibrary.Contents.loading
     public let pictures: PictureModel
     public let questions: QuestionsModel
+    public let transfers: FileTransfers
+    let shells: any ShellOpening
+    // Terminals with a shell in them. It ends with the connection to the Mac.
+    var openShells = 0
     let library: MacLibrary
     // Orders on their way, by what they are about: a second tap sends nothing.
     private var sending: Set<Subject> = []
@@ -22,10 +26,12 @@ public final class LibraryModel {
     private var seenJobs: Set<String> = []
     private var follower: Task<Void, Never>?
 
-    public init(desk: QuestionDesk) {
+    public init(desk: QuestionDesk, shells: any ShellOpening) {
         library = desk.library
         pictures = PictureModel(library: library)
         questions = QuestionsModel(desk: desk)
+        transfers = FileTransfers(library: library)
+        self.shells = shells
     }
 
     // Once for the model's life: the library has one reader.
@@ -47,9 +53,12 @@ public final class LibraryModel {
 
     public func stop() async {
         follower?.cancel()
+        transfers.cancelAll()
         await questions.stop()
         await library.stop()
     }
+
+    var isWorking: Bool { transfers.isBusy || openShells > 0 }
 
     public var macs: [MacSnapshot] { if case .macs(let macs) = contents { macs } else { [] } }
 

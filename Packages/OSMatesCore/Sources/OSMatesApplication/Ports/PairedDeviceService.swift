@@ -24,6 +24,12 @@ public protocol DeviceScreenOpener: Sendable {
     func openScreen(of machine: String, run: UUID) async throws -> FileHandle
 }
 
+// A machine's SSH port for the request osmatesd admitted as `run`, with the device's key in the machine's account. The
+// stream is nil unless the reply is `terminal` (ADR-0276).
+public protocol DeviceTerminalOpener: Sendable {
+    func openTerminal(in machine: String, key: String, run: UUID) async throws -> (DeviceReply, FileHandle?)
+}
+
 // What osmatesd keeps of the devices: who they are, and what their Idempotency-Keys stood for.
 public protocol PairedDeviceStore: Sendable {
     // Empty when nothing was stored yet.

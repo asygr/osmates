@@ -43,7 +43,7 @@ for kind in "iPhone" "iPhone Duo" "iPad"; do
         -onlyUsePackageVersionsFromResolvedFile -destination "platform=iOS Simulator,id=$device" \
         -resultBundlePath "$RESULTS/mobile-${kind// /-}.xcresult" -parallel-testing-enabled NO \
         -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600 -quiet \
-        CODE_SIGNING_ALLOWED=NO test-without-building || status=$?
+        -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO test-without-building || status=$?
     xcrun simctl shutdown "$device" 2> /dev/null || true
     xcrun simctl delete "$device"
     device=""

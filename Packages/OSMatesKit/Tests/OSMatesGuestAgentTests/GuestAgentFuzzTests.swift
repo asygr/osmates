@@ -292,6 +292,20 @@ enum AgentRepliesFuzz {
                 Call(name: "file/read") { _ = try await $0.read("/etc/hostname", offset: 0, length: 4096) },
                 Call(name: "file/stat") { _ = try await $0.status(ofFile: "/etc/hostname") },
                 Call(name: "file/digest") { _ = try await $0.digest(ofFile: "/etc/hostname") },
+                Call(name: "home/list") {
+                    _ = try await $0.homeFiles(
+                        .list(HomePlace(user: "me", folder: .downloads), limit: 3, after: nil))
+                },
+                Call(name: "home/read") {
+                    _ = try await $0.homeFiles(
+                        .read(HomePlace(user: "me", folder: .home, path: "a"), offset: 0, length: 8, version: nil))
+                },
+                Call(name: "home/finish") {
+                    _ = try await $0.homeFiles(
+                        .finish(
+                            HomePlace(user: "me", folder: .home), upload: String(repeating: "a", count: 32),
+                            name: "a"))
+                },
             ]
         case .process:
             [

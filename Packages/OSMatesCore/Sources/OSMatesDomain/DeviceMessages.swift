@@ -111,6 +111,10 @@ public enum DeviceCall: Codable, Hashable, Sendable {
     case machines(MachineRead, by: RemoteDeviceID)
     // By the ID its request's admission gave, once.
     case order(MachineOrder, run: UUID)
+    // `by` is asked again with each piece, so a removed device's file stops.
+    case files(DeviceFileCall, by: RemoteDeviceID)
+    // The connection over the socket that `openTerminal` gave is over.
+    case terminalClosed(UUID)
     // What happened after the event of this ID, waiting for something new. Nil starts now.
     case events(after: String?, by: RemoteDeviceID, wait: Duration)
 }
@@ -168,6 +172,9 @@ public enum DeviceReply: Codable, Hashable, Sendable {
     case question(RemoteQuestionEntry)
     case notifications(DeviceNotifications)
     case machines(MachineAnswer)
+    case files(DeviceFileReply)
+    // Its stream comes beside the reply.
+    case terminal(DeviceTerminal)
     case events(ServedEvents)
     case problem(ServedProblem)
     case refused(DeviceRefusalReason)
@@ -236,7 +243,7 @@ public struct MacDescription: Codable, Hashable, Sendable {
 
 // What this Mac does for a device now, by the document's names.
 public enum MacCapability: String, Codable, Hashable, Sendable, CaseIterable {
-    case createMachines, cloneMachines, snapshots, settings, moves, receiveMachines
+    case createMachines, cloneMachines, snapshots, settings, moves, receiveMachines, files, terminal, clipboard
 }
 
 public struct MacOutline: Codable, Hashable, Sendable {

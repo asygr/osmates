@@ -183,7 +183,7 @@ import Testing
         defer { made.withLock { $0 = nil } }
         sockets.update(paired: [device.id])
         await #expect(throws: CancellationError.self) {
-            _ = try await sockets.ticket(for: "build-01", as: device.id, run: run)
+            _ = try await sockets.screen(of: "build-01", for: device.id, run: run)
         }
         let worker = Worker(try #require(views.workers.last))
         try await eventually { worker.hasEnded }

@@ -101,6 +101,7 @@ public struct ServedAction: Codable, Hashable, Sendable {
         case takeControl, returnControl, endSession, undoSession
         case takeSnapshot, takeSnapshotWithoutMemory, revert, deleteSnapshot
         case clone, rename, changeSettings, changeNetwork, growDisk, delete, move, takeBack
+        case openTerminal, acceptHostKeys, sendFiles, getFiles, readClipboard, writeClipboard
     }
 
     public var kind: Kind

@@ -46,6 +46,7 @@ extension DaemonRequest {
                 .readClipboard, .accessibilityTree:
                 .read
             case .writeInput, .readOutput, .waitForProcess, .releaseProcess: .none
+            case .homeFiles(let request): request.isWrite ? .change : .read
             }
         case .status, .listVirtualMachines, .displayState, .waitForDisplay, .showWindow, .waitForGuestAgent,
             .listTemplates, .latestRestoreImage, .library, .inspectInstallationFile, .inspectDiskImage,
@@ -68,7 +69,7 @@ extension DaemonRequest {
             .pairedDevices:
             .none
         // osmatesd records each by its device, and of a request what the document says to keep.
-        case .deviceCall, .openDeviceScreen:
+        case .deviceCall, .openDeviceScreen, .openDeviceTerminal:
             .none
         // The router records a paired Mac's request as its own, by the Mac (ADR-0151 point 7).
         case .asDevice:
@@ -140,7 +141,7 @@ extension DaemonRequest {
             .log(_, let name, _), .acquireControl(let name, _, _), .releaseControl(let name),
             .personControl(_, let name), .undoAgentSession(let name, _), .makeTemplate(let name),
             .removeTemplate(let name), .openRemoteView(let name), .sessionUndo(let name), .authorizeTPM(let name, _, _),
-            .openDeviceScreen(let name, _):
+            .openDeviceScreen(let name, _), .openDeviceTerminal(let name, _, _):
             AuditMachine(name: name)
         case .events(_, let name, _): name.map { AuditMachine(name: $0) }
         case .cloneMachine(let request): AuditMachine(name: request.name)
@@ -348,7 +349,8 @@ extension DaemonRequest {
             .recordFunnel, .registerCloudClient, .cloudClient, .cloudToken, .checkCloudToken, .cloudGrants,
             .cloudConsents, .imageRepositories, .organizationImages, .account, .beginBrowserSignIn,
             .finishBrowserSignIn, .beginDeviceCode, .deviceCodeOutcome, .cancelSignIn, .accountMacs, .refreshAccount,
-            .importAccountFile, .teamReport, .dismissRecoveryKeyOffer, .deviceCall, .openDeviceScreen, .pairedDevices,
+            .importAccountFile, .teamReport, .dismissRecoveryKeyOffer, .deviceCall, .openDeviceScreen,
+            .openDeviceTerminal, .pairedDevices,
             .closeDeviceWindow:
             [:]
         }
@@ -527,7 +529,9 @@ extension DaemonReply {
         case .clipboardSequence(let sequence): ["sequence": AuditValue(sequence)]
         case .accessibilityTree(let read): ["read": AuditValue(read.id)]
         case .loginFocus(let focus): ["focus": AuditValue(focus.rawValue)]
-        case .elementAction, .info, .session, .clipboardState, .done: [:]
+        case .homeFiles(.chunk(let chunk)): ["bytes": AuditValue(chunk.data.count)]
+        case .homeFiles(.refused(let refusal)): ["refused": AuditValue(refusal.rawValue)]
+        case .elementAction, .info, .session, .clipboardState, .homeFiles, .done: [:]
         }
     }
 }

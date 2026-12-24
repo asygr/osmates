@@ -16,6 +16,9 @@ public struct ServedProblem: Error, Codable, Hashable, Sendable {
         case noAgent, nothingToUndo, noPicture, noDisplay, guestUnavailable
         case noSuchSnapshot, snapshotNameInUse, snapshotFailed, memoryNotSaved, diskFragmented
         case settingNeedsMachineOff, diskNotGrowable
+        case guestNotSignedIn, guestRefused, noSuchFile, outsideHome, tooLarge
+        case sshOff, hostKeyChanged, tooManyTerminals
+        case clipboardOff, clipboardEmpty, controlNeeded
 
         // An edit of settings that are older than the Mac's is told apart from the other stale questions by its status.
         public var name: String { self == .settingsChanged ? Self.changedSinceShown.rawValue : rawValue }
@@ -39,10 +42,12 @@ public struct ServedProblem: Error, Codable, Hashable, Sendable {
     public var fields: [Field]
     public var machine: VirtualMachineID?
     public var job: JobID?
+    // With `hostKeyChanged`, the machine's new keys as ssh-keygen prints them.
+    public var fingerprints: [String]
 
     public init(
         _ code: Code, _ title: String, detail: String? = nil, kind: ProblemKind? = nil, fields: [Field] = [],
-        machine: VirtualMachineID? = nil, job: JobID? = nil
+        machine: VirtualMachineID? = nil, job: JobID? = nil, fingerprints: [String] = []
     ) {
         self.code = code
         self.title = title
@@ -51,6 +56,7 @@ public struct ServedProblem: Error, Codable, Hashable, Sendable {
         self.fields = fields
         self.machine = machine
         self.job = job
+        self.fingerprints = fingerprints
     }
 
     public static func wrong(_ fields: [Field]) -> ServedProblem {

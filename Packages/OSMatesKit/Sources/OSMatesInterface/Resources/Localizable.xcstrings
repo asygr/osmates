@@ -892,6 +892,9 @@
     "A year from OSMates %@" : {
 
     },
+    "Accept its new SSH keys" : {
+
+    },
     "API keys" : {
 
     },
@@ -2638,6 +2641,9 @@
     "Disc" : {
 
     },
+    "Discard an unfinished file" : {
+
+    },
     "Discard its saved memory and start it from its disk" : {
 
     },
@@ -3178,6 +3184,9 @@
 
     },
     "GB" : {
+
+    },
+    "Get a file" : {
 
     },
     "GPU" : {
@@ -4273,6 +4282,9 @@
     "Linux, Windows or macOS in a window on your Mac." : {
 
     },
+    "List files" : {
+
+    },
     "List USB devices" : {
 
     },
@@ -5050,6 +5062,9 @@
 
     },
     "OK" : {
+
+    },
+    "Open a terminal" : {
 
     },
     "OSMates" : {
@@ -6599,6 +6614,9 @@
 
     },
     "S3" : {
+
+    },
+    "Send a file" : {
 
     },
     "SSH" : {

@@ -147,6 +147,11 @@ public actor MacLibrary {
         return try await keeper.read(body)
     }
 
+    public func link(to id: String) async throws(MacFailure) -> any MacLink {
+        guard let keeper = keepers[id] else { throw .unreachable }
+        return try await keeper.currentLink()
+    }
+
     // Over the connection there is, or one of its own that ends with the call: in the background none is kept.
     func visit<Value: Sendable>(
         _ id: String, within limit: Duration,

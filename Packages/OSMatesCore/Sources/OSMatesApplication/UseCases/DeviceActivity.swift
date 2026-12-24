@@ -198,6 +198,11 @@ extension ServedStep {
         "attachUSB": (.changeSettings, "Attached a USB device"),
         "detachUSB": (.changeSettings, "Detached a USB device"),
         "signIn": (.signIn, "Signed in"),
+        "openTerminal": (.run, "Opened a terminal"),
+        "acceptHostKeys": (.changeSettings, "Accepted its new SSH keys"),
+        "uploadFile": (.writeFile, "Sent it a file"), "downloadFile": (.readFile, "Got a file from it"),
+        "getClipboard": (.useClipboard, "Read the clipboard"),
+        "setClipboard": (.useClipboard, "Wrote the clipboard"),
     ]
 }
 

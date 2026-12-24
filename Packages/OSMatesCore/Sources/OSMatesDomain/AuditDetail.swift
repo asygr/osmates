@@ -660,6 +660,19 @@ public enum AuditDetail {
         case .elementAction(let action):
             ["ref": AuditValue(action.ref), "action": AuditValue(String(describing: action.kind))]
                 .merging(action.value.map { ["valueCharacters": AuditValue($0.count)] } ?? [:]) { _, new in new }
+        case .homeFiles(let request): homeFiles(request)
+        }
+    }
+
+    // A path in the person's home stays out; a file's name and size are in the line of the device that moves it.
+    private static func homeFiles(_ request: HomeFileRequest) -> Detail {
+        let folder: Detail = ["folder": AuditValue(request.place.folder.rawValue)]
+        return switch request {
+        case .list, .finish, .discard: folder
+        case .read(_, let offset, let length, _):
+            folder.merging(["offset": AuditValue(offset), "bytes": AuditValue(length)]) { _, new in new }
+        case .write(_, _, let offset, let data, _, _):
+            folder.merging(["offset": AuditValue(offset), "bytes": AuditValue(data.count)]) { _, new in new }
         }
     }
 
@@ -684,6 +697,14 @@ public enum AuditDetail {
         case .setClipboard: "setClipboard"
         case .accessibilityTree: "accessibilityTree"
         case .elementAction: "elementAction"
+        case .homeFiles(let request):
+            switch request {
+            case .list: "listHomeFiles"
+            case .read: "readHomeFile"
+            case .write: "writeHomeFile"
+            case .finish: "finishHomeFile"
+            case .discard: "discardHomeFile"
+            }
         }
     }
 }

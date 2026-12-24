@@ -27,6 +27,10 @@ extension MachineAction {
         case .takeSnapshot, .takeSnapshotWithoutMemory: String(localized: "Take Snapshot…")
         case .growDisk: String(localized: "Make Disk Larger…")
         case .changeSettings, .changeNetwork: String(localized: "Settings")
+        case .openTerminal: String(localized: "Terminal")
+        case .acceptHostKeys: String(localized: "Accept New Keys")
+        case .sendFiles: String(localized: "Send Files")
+        case .getFiles: String(localized: "Files")
         case .other(let word): word
         }
     }
@@ -45,6 +49,9 @@ extension MachineAction {
         case .clone: "plus.square.on.square"
         case .rename: "pencil"
         case .changeSettings, .changeNetwork: "gear"
+        case .openTerminal: "terminal"
+        case .acceptHostKeys: "key"
+        case .sendFiles, .getFiles: "folder"
         case .delete, .deleteSnapshot: "trash"
         case .other: "questionmark.circle"
         }

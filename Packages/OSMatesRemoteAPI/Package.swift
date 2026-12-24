@@ -49,6 +49,9 @@ let package = Package(
             dependencies: ["OSMatesFakeMac", "OSMatesScreenViewer", "OSMatesScreenWire"]),
         .testTarget(
             name: "OSMatesFakeMacTests",
-            dependencies: ["OSMatesFakeMac", "OSMatesRemoteContract", "OSMatesRemoteProtocol"]),
+            dependencies: [
+                "OSMatesFakeMac", "OSMatesRemoteContract", "OSMatesRemoteProtocol", "OSMatesScreenViewer",
+                "OSMatesScreenWire",
+            ]),
     ]
 )

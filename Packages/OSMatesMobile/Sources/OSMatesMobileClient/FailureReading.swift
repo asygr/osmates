@@ -7,7 +7,8 @@ extension MacProblem {
     init(_ problem: Components.Schemas.Problem) {
         self.init(
             code: problem.code.text, title: problem.title, detail: problem.detail,
-            fields: (problem.errors ?? []).map { Field(pointer: $0.pointer, detail: $0.detail) })
+            fields: (problem.errors ?? []).map { Field(pointer: $0.pointer, detail: $0.detail) },
+            fingerprints: problem.fingerprints ?? [])
     }
 }
 

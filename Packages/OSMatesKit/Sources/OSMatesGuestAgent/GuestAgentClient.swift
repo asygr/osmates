@@ -9,7 +9,7 @@ import os
 public final class GuestAgentClient: GuestAgent {
     public static let protocolVersion = 2
 
-    private let channel: GuestAgentChannel
+    let channel: GuestAgentChannel
     // The system the agent named in its hello, whose paths it gives.
     private let system: GuestOperatingSystem
     // The agent keeps one stage a connection, so one stage and its set go at a time.

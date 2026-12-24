@@ -74,7 +74,7 @@ extension DeviceAccess {
         }
         // Only a confirmed request that needs it gets here.
         running[id] = Running(
-            device: device.reference, operation: request.operation, machine: request.machine,
+            device: device.reference, address: request.address, operation: request.operation, machine: request.machine,
             isConfirmed: request.needsConfirmation, fingerprint: fingerprint, attempt: attempt)
         var ticket: AuditTicket?
         if request.isAudited {
@@ -134,9 +134,16 @@ extension DeviceAccess {
         }
         guard let ticket = run.ticket else { return }
         switch end {
-        case .answered(let status, _): await audit.end(ticket, .ok, detail: ["status": AuditValue(status)])
-        case .refused(let code): await audit.end(ticket, AuditOutcome(.refused, error: code), detail: [:])
+        case .answered(let status, _):
+            await audit.end(ticket, .ok, detail: run.detail.merging(["status": AuditValue(status)]) { $1 })
+        case .refused(let code):
+            await audit.end(ticket, AuditOutcome(.refused, error: code), detail: run.detail)
         }
+    }
+
+    // A file's name or a text's size, which its request's line says at its end.
+    func note(_ detail: [String: AuditValue], run id: UUID) {
+        running[id]?.detail.merge(detail) { $1 }
     }
 
     // What a paired device asked for and didn't get, before anything of it ran.

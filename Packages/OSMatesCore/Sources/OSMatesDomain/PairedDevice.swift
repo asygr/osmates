@@ -123,9 +123,15 @@ public struct PairedDeviceBook: Codable, Hashable, Sendable {
     // The keys of the last devices removed, oldest first, which are still told that they were.
     public private(set) var removed: [DeviceFingerprint]
 
-    public init(devices: [PairedDevice] = [], removed: [DeviceFingerprint] = []) {
+    // The lines in machines' accounts. A removed device's stay here until they are out of the machine.
+    public var terminalKeys: Set<DeviceTerminalKey>
+
+    public init(
+        devices: [PairedDevice] = [], removed: [DeviceFingerprint] = [], terminalKeys: Set<DeviceTerminalKey> = []
+    ) {
         self.devices = devices
         self.removed = removed
+        self.terminalKeys = terminalKeys
     }
 
     public func device(_ id: RemoteDeviceID) -> PairedDevice? { devices.first { $0.id == id } }

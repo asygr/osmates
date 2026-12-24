@@ -11,11 +11,11 @@ extension RemoteOperations {
 
     private var kind: OperationRule.Caller { RemoteCaller.current?.kind ?? .anyone }
 
-    private func read(_ read: MachineRead) async throws -> MachineAnswer {
+    func read(_ read: MachineRead) async throws -> MachineAnswer {
         try await machines(.machines(read, by: caller()))
     }
 
-    private func order(_ order: MachineOrder) async throws -> MachineAnswer {
+    func order(_ order: MachineOrder) async throws -> MachineAnswer {
         guard let run = RemoteCaller.run else { throw ProblemError(.notAdmitted) }
         return try await machines(.order(order, run: run))
     }

@@ -1,5 +1,5 @@
 {
-  "originHash" : "047161b41ab7f16d8ae00e215a41527cb3aac047791e14b95f53927ca0b85b7c",
+  "originHash" : "0c8d1737ee18d8e7ef9157cade60fad8a01cb132f3cc796c82d21d1a08ab8aa5",
   "pins" : [
     {
       "identity" : "async-http-client",
@@ -182,6 +182,15 @@
       }
     },
     {
+      "identity" : "swift-nio-ssh",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-nio-ssh.git",
+      "state" : {
+        "revision" : "e5c5ca7f3a57d8a5361e8c773c9ef98d8db3ca7e",
+        "version" : "0.15.5"
+      }
+    },
+    {
       "identity" : "swift-nio-ssl",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-nio-ssl.git",
@@ -260,6 +269,15 @@
       "state" : {
         "revision" : "97add3185a407c9c2a8b5a09578c49bda2706dba",
         "version" : "1.9.1"
+      }
+    },
+    {
+      "identity" : "swiftterm",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/migueldeicaza/SwiftTerm",
+      "state" : {
+        "revision" : "222bb3b8dfeeb64ebc37873f5564e5fd241fcbb5",
+        "version" : "1.21.0"
       }
     }
   ],

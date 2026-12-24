@@ -998,6 +998,17 @@ extension XPCVirtualMachineService: DeviceScreenOpener {
     }
 }
 
+extension XPCVirtualMachineService: DeviceTerminalOpener {
+    public func openTerminal(in machine: String, key: String, run: UUID) async throws -> (DeviceReply, FileHandle?) {
+        let response = try await connection.send(.openDeviceTerminal(machine: machine, key: key, run: run))
+        guard case .deviceReply(let reply) = response.reply else {
+            throw XPCTransportError.unexpectedReply("openDeviceTerminal")
+        }
+        guard case .terminal = reply else { return (reply, nil) }
+        return (reply, try MessageEnvelope.socket(from: response.attachment?.object))
+    }
+}
+
 // The browser at this Mac's tailnet name: the person's link, and osmates-remoted's passkeys and subscriptions (ADR-0174).
 extension XPCVirtualMachineService: RemotePasskeyService, RemotePasskeyHelperService {
     public func invitePasskey() async throws -> PasskeyInvite {

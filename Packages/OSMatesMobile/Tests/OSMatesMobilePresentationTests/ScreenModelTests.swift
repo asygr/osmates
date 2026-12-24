@@ -32,7 +32,8 @@ struct SilentSpeaker: SoundPlaying {
     func open(_ link: FakeLink, clock: ManualClock = ManualClock()) async throws -> (LibraryModel, ScreenModel) {
         let library = LibraryModel(
             desk: QuestionDesk(
-                MacLibrary(store: MemoryStore([mac]), connector: connector, paths: FakePaths(), clock: clock)))
+                MacLibrary(store: MemoryStore([mac]), connector: connector, paths: FakePaths(), clock: clock)),
+            shells: FakeShells())
         library.start()
         connector.answer(link)
         link.send(.caughtUp)

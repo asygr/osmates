@@ -17,7 +17,8 @@ public struct RemoteMacLink: MacLink {
     static let longestClipboard = 16 << 20
 
     // Opens the socket at a ticket's path.
-    public typealias SocketOpening = @Sendable (_ path: String) async throws -> any ScreenChannel
+    public typealias SocketOpening =
+        @Sendable (_ path: String, _ subprotocol: String) async throws -> any ScreenChannel
 
     let client: Client
     let reader: QuestionReader
@@ -35,11 +36,11 @@ public struct RemoteMacLink: MacLink {
         self.client = client
         reader = QuestionReader([mac])
         self.session = session
-        openSocket = { path in
+        openSocket = { path, subprotocol in
             guard path.hasPrefix("/"), let url = URL(string: "wss://\(address.text)\(path)"),
                 url.host() == URL(string: "wss://\(address.text)")?.host()
             else { throw MacFailure.unreachable }
-            return try await session.use { WebSocketChannel(session: $0, url: url) }
+            return try await session.use { WebSocketChannel(session: $0, url: url, subprotocol: subprotocol) }
         }
     }
 
@@ -97,7 +98,32 @@ public struct RemoteMacLink: MacLink {
         let ticket = try await call { try await client.openView(path: .init(machineId: machineID)).created.body.json }
         // A Mac that speaks another version of it is newer than this app: this is the first.
         guard ticket._protocol == ScreenWire.subprotocol else { throw .appTooOld }
-        return try await call { try await openSocket(ticket.path) }
+        return try await call { try await openSocket(ticket.path, ticket._protocol) }
+    }
+
+    public func openTerminal(
+        of machineID: String, for publicKey: String
+    ) async throws(MacFailure) -> TerminalRoute {
+        let terminal = try await call {
+            try await client.openTerminal(path: .init(machineId: machineID), body: .json(.init(publicKey: publicKey)))
+                .created.body.json
+        }
+        let ticket = terminal.socket
+        guard ticket._protocol == TerminalWire.subprotocol else { throw .appTooOld }
+        return TerminalRoute(
+            socket: try await call { try await openSocket(ticket.path, ticket._protocol) },
+            userName: terminal.userName, hostName: terminal.hostName, hostKeys: terminal.hostKeys)
+    }
+
+    public func acceptHostKeys(
+        _ fingerprints: [String], of machineID: String, key: OrderKey
+    ) async throws(MacFailure) {
+        try await call {
+            _ = try await client.acceptHostKeys(
+                path: .init(machineId: machineID), headers: .init(idempotencyKey: key.field),
+                body: .json(.init(fingerprints: fingerprints))
+            ).noContent
+        }
     }
 
     public func takeControl(of machineID: String) async throws(MacFailure) {

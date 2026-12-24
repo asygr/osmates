@@ -45,6 +45,7 @@ public actor DeviceAccess: PairedDeviceService, DeviceCallService {
     // A request that passed and hasn't ended.
     struct Running {
         var device: DeviceReference
+        var address: String
         var operation: String
         var machine: String?
         var isConfirmed: Bool
@@ -52,6 +53,8 @@ public actor DeviceAccess: PairedDeviceService, DeviceCallService {
         var isSpent = false
         var fingerprint: Data
         var ticket: AuditTicket?
+        // What came to light while it ran, for the end of its line.
+        var detail: [String: AuditValue] = [:]
         // With an Idempotency-Key.
         var attempt: DeviceAttempt?
     }
@@ -104,7 +107,8 @@ public actor DeviceAccess: PairedDeviceService, DeviceCallService {
     private struct Handlers {
         var cloudCopiesChanged: @Sendable () -> Void = {}
         var questionChanged: @Sendable (String) -> Void = { _ in }
-        var removed: @Sendable (RemoteDeviceID) -> Void = { _ in }
+        var removed: [@Sendable (RemoteDeviceID) -> Void] = []
+        var stopped: @Sendable () -> Void = {}
     }
 
     // Called when iCloud's copies of the questions may no longer be what they should.
@@ -127,9 +131,14 @@ public actor DeviceAccess: PairedDeviceService, DeviceCallService {
         for id in ids { changed(id) }
     }
 
-    // Called for each device that is removed, whose agents' sessions and grants go with it.
+    // Called for each device that is removed, whose agents' sessions, grants and SSH keys go with it.
     nonisolated func whenRemoved(_ handler: @escaping @Sendable (RemoteDeviceID) -> Void) {
-        handlers.withLock { $0.removed = handler }
+        handlers.withLock { $0.removed.append(handler) }
+    }
+
+    // Called when the helper went with everything it carried.
+    nonisolated func whenStopped(_ handler: @escaping @Sendable () -> Void) {
+        handlers.withLock { $0.stopped = handler }
     }
 
     private func forget(_ device: RemoteDeviceID) {
@@ -137,8 +146,7 @@ public actor DeviceAccess: PairedDeviceService, DeviceCallService {
         desk.forget(device)
         ledger.forget(device)
         try? store.removeAttempts(of: device)
-        let removed = handlers.withLock { $0.removed }
-        removed(device)
+        for removed in handlers.withLock({ $0.removed }) { removed(device) }
     }
 
     // MARK: - What others follow
@@ -193,6 +201,7 @@ public actor DeviceAccess: PairedDeviceService, DeviceCallService {
         let ended = connections.values
         connections = [:]
         changed()
+        handlers.withLock { $0.stopped }()
         for actor in ended {
             await audit.session(actor, opened: false, detail: Self.connectionDetail)
         }
@@ -354,7 +363,7 @@ public actor DeviceAccess: PairedDeviceService, DeviceCallService {
     // window's code and digits were made with the old one.
     func removeAll() throws -> [DeviceReference] {
         let gone = try book().devices
-        try changeBook { $0 = PairedDeviceBook() }
+        try changeBook { $0 = PairedDeviceBook(terminalKeys: $0.terminalKeys) }
         nonces = DeviceNonces()
         desk = DevicePairingDesk()
         for device in gone { forget(device.id) }

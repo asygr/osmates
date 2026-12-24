@@ -32,7 +32,9 @@ public struct DeviceMachines: Sendable {
     }
 
     public func capabilities(for device: PairedDevice?) async -> [MacCapability] {
-        var capabilities: [MacCapability] = [.createMachines, .cloneMachines, .snapshots, .settings]
+        var capabilities: [MacCapability] = [
+            .createMachines, .cloneMachines, .snapshots, .settings, .files, .terminal, .clipboard,
+        ]
         if await !targets().isEmpty { capabilities.append(.moves) }
         if roaming != nil, device?.sendsAs != nil { capabilities.append(.receiveMachines) }
         return capabilities
@@ -92,6 +94,8 @@ public struct DeviceMachines: Sendable {
             let png = try await service.snapshotScreen(record.id.uuidString, of: machine.reference)
             return .picture(png.map { ServedPicture(png: $0, takenAt: record.createdAt) })
         case .settings(let id): return .settings(try await settings(of: try await find(id)))
+        case .files(let place, let limit, let cursor):
+            return try await files(place, limit: limit, cursor: cursor)
         case .moveTargets(let id):
             let machine = try await find(id)
             let why = machine.problem(of: .move)
@@ -465,6 +469,13 @@ public struct DeviceMachines: Sendable {
                 .roam(.moveHere(machine: machine.reference, name: nil, volume: nil, force: nil)), on: machine)
         case .receive(let machine, let store, let volume):
             return try await receive(MachineArrival(machine: machine, store: store, volume: volume), from: device)
+        case .acceptHostKeys(let id, let fingerprints):
+            try await acceptHostKeys(id, fingerprints)
+            return .done
+        case .readClipboard(let id): return .text(try await readClipboard(id))
+        case .writeClipboard(let id, let text):
+            try await writeClipboard(id, text: text)
+            return .done
         }
     }
 
@@ -612,7 +623,7 @@ public struct DeviceMachines: Sendable {
     // MARK: - Refusals
 
     // The errors of this Mac's use cases as the document's problems.
-    private func saying<Answer>(_ body: () async throws -> Answer) async throws -> Answer {
+    func saying<Answer>(_ body: () async throws -> Answer) async throws -> Answer {
         do {
             return try await body()
         } catch let problem as ServedProblem {
