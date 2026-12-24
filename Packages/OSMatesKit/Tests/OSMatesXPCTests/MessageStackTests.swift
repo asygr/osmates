@@ -11,6 +11,7 @@ import Testing
     // An unboxed enum's Debug decoder takes stack for every case's payload at once, and an overflow ends the program
     // with SIGBUS, so the decoding runs in a process of its own.
     @Test func decodesEveryMessageOnADispatchThreadsStack() async {
+        ExitTestParent.claim()
         await #expect(processExitsWith: .success) {
             let bodies = try Self.bodies()
             let decoding = Thread {

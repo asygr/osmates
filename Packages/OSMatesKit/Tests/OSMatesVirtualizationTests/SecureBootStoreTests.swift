@@ -1,5 +1,6 @@
 import Foundation
 import OSMatesDomain
+import OSMatesTesting
 import Testing
 import Virtualization
 
@@ -75,6 +76,7 @@ import Virtualization
         try SecureBootStore.apply(true, at: store, macOS: .everyFeature)
         let whole = try Data(contentsOf: store)
         try whole.prefix(whole.count / 2).write(to: store)
+        ExitTestParent.claim()
         await #expect(processExitsWith: .success) { [path = store.path as String] in
             do {
                 try SecureBootStore.apply(false, at: URL(filePath: path), macOS: .everyFeature)
