@@ -28,4 +28,23 @@ import Testing
         for field in [tag.text, "*", "\"other\", W/\(tag.text)"] { #expect(tag.matches(field), "\(field)") }
         for field in ["\"other\"", "", nil] { #expect(!tag.matches(field)) }
     }
+
+    @Test func aRangeIsTheBytesItNames() throws {
+        for (field, bytes) in [
+            ("bytes=0-0", 0..<1), ("bytes=4-", 4..<10), ("bytes=4-99", 4..<10), ("bytes=-3", 7..<10),
+            ("bytes=-99", 0..<10),
+        ] as [(String, Range<UInt64>)] {
+            #expect(try ByteRange.bytes(of: field, ifRange: nil, tag: "\"a\"", size: 10) == bytes, "\(field)")
+        }
+        // Everything, as RFC 9110 has it for a field that isn't understood.
+        for field in [nil, "bytes=", "bytes=-", "bytes=5-2", "bytes=0-1,4-5", "lines=1-2"] {
+            #expect(try ByteRange.bytes(of: field, ifRange: nil, tag: "\"a\"", size: 10) == nil, "\(field ?? "")")
+        }
+        #expect(try ByteRange.bytes(of: "bytes=1-", ifRange: "\"b\"", tag: "\"a\"", size: 10) == nil)
+        for field in ["bytes=10-", "bytes=-0", "bytes=99999999999999999999-"] {
+            #expect(throws: ProblemError.self, "\(field)") {
+                try ByteRange.bytes(of: field, ifRange: nil, tag: "\"a\"", size: 10)
+            }
+        }
+    }
 }

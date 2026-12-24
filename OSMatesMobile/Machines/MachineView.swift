@@ -122,6 +122,9 @@ private struct MachineLinks: View {
                 }
             }
             NavigationLink("Activity", value: Route.activity(reference))
+            if mac?.can(.recordings) == true {
+                NavigationLink("Recordings", value: Route.recordings(reference))
+            }
             if mac?.can(.settings) == true, summary.action(.changeSettings) != nil {
                 NavigationLink("Settings", value: Route.machineSettings(reference))
             }

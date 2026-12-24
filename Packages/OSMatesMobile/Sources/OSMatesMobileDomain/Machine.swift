@@ -12,7 +12,7 @@ public struct MachineReference: Hashable, Sendable, Codable, Identifiable {
     public var id: Self { self }
 }
 
-public enum MachineState: Hashable, Sendable {
+public enum MachineState: Hashable, Sendable, Codable {
     case starting, waitingToStart, running, paused, stopping, off, failed, suspended, offline
     // A state of a newer Mac, in its own word.
     case other(String)

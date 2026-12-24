@@ -7,6 +7,7 @@ import OSMatesMobileDomain
 import OSMatesMobilePresentation
 import OSMatesMobileQuestions
 import UIKit
+import WidgetKit
 
 // The one place that knows every adapter.
 enum Composition {
@@ -32,7 +33,13 @@ enum Composition {
         return .ready(
             AppModel(
                 desk: desk, service: PairingClient(keys: keys, agent: agent), device: device,
-                hasPasscode: { DeviceOwner.hasPasscode }, makeDemo: { try demo(agent: agent) }))
+                hasPasscode: { DeviceOwner.hasPasscode }, glances: features.appGroup.map { _ in glances(in: folder) },
+                watch: WatchPairing(link: WatchSession(), library: library), makeDemo: { try demo(agent: agent) }))
+    }
+
+    // Only in the folder the widgets can read.
+    private static func glances(in folder: URL) -> GlanceKeeper {
+        GlanceKeeper(store: GlanceFile(folder: folder)) { WidgetCenter.shared.reloadAllTimelines() }
     }
 
     // iCloud's notifications name them by their keys in the String Catalog.

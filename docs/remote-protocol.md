@@ -265,8 +265,9 @@ device SPKI `device`, device nonce 32 bytes `01`, mac nonce 32 bytes `02` give c
 - Once allowed, the new keys take the old ones' place in one step. From then on the old ones sign nothing, waiting
   confirmation nonces are dropped, and open questions are signed and sealed again. The device's ID, its Watches, its SSH
   keys and its grants stay.
-- A Watch is added by its iPhone with `addWatch`, confirmed on the iPhone. It connects with its own TLS key and gets no
-  confirmation key.
+- A Watch is added by its iPhone with `addWatch`, confirmed on the iPhone. It makes its own TLS, answer and sealing keys,
+  and the iPhone passes on the public halves and gives it the Mac's address and keys. It connects by itself and gets no
+  confirmation key. `getDevice` lists an iPhone's Watches, and `removeWatch` needs no confirmation.
 - An answer key, a TLS key or a confirmation key that another device has is refused with `keyInUse`.
 - No operation removes another device or changes the Mac's own settings.
 
@@ -589,7 +590,21 @@ work starts.
   stays out of `openapi.yaml`, because it is below the operation and its version changes under us.
 - Where the draft can't be used, an upload that broke starts again with the same key.
 - Paths start in a folder of the signed-in account. The guest resolves links and refuses what leaves the home folder.
-- `Range` and `If-Range` for downloads and recordings.
+- `Range` and `If-Range` for downloads and a recording's pictures and videos. One range at a time.
+
+### Recordings
+
+A device or a browser can look at what agents did on a machine, and changes nothing about it.
+
+- `listRecordings` has the newest first, and says whether new sessions are recorded. Turning that on, deleting and
+  exporting stay on the Mac: no operation does them.
+- `listRecordingSteps` has what the agent did, each with the picture it saw or made and its second in the video. A step
+  outside the video has no second.
+- `getRecordingMedia` brings a picture or the video. The Mac compares the whole file with the SHA-256 in the recording's
+  index before the first byte, and answers `noSuchMedia` for one that differs, that a person deleted, or that isn't a
+  picture or a video. A program's output and an accessibility tree never leave the Mac.
+- A device that is removed gets no more of a file that is under way.
+- Each piece is a line in the audit trail, so a client that plays asks for large ones.
 
 ### The Mac checks everything
 
@@ -714,7 +729,10 @@ doesn't undo that: the device makes the zone again when notifications are turned
 - The Mac works out `quickAllow` and `risk`. There is none for: a duration other than the session; copying or reading a
   file on the Mac, deleting, forwarding, reaching an address, creating machines; the scopes `exec_admin`,
   `host_transfer`, `network`, `usb`, `lifecycle`; a shared folder; and "use again" when it gives back any of these.
-- A notification and the Watch offer Allow only with `quickAllow`.
+- A notification and the Watch offer Allow only with `quickAllow`. For any other question the Watch offers Don't Allow and
+  says that an Allow is given on the iPhone or the Mac.
+- What a widget or a complication shows, anybody can see: how many questions wait, the agents' and the machines' names,
+  and nothing a question says.
 - A question never changes. When an agent asks for more, it closes as `replaced` and a new one comes.
 - `copyFile` has two Allows. Without a duration it is this one copy. With one, it is every copy in the question's
   `folder`, in the same direction, for that long. The app names the folder beside the choice.

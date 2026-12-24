@@ -31,5 +31,5 @@ extension MachineSummary {
 }
 
 public enum MacCapability: Hashable, Sendable {
-    case createMachines, cloneMachines, snapshots, settings
+    case createMachines, cloneMachines, snapshots, settings, recordings
 }

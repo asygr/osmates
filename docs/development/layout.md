@@ -7,11 +7,11 @@ Find the app targets, shared modules, tests and supporting files here. Use [Wher
 | `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md` | the project's front page, how to contribute, how to report a vulnerability and the code of conduct |
 | `LICENSE`, `TRADEMARKS.md` | the MIT License of the code, and the trademark policy for the OSMates name and icon, which osmates.com publishes too |
 | `.gitleaks.toml`, `.mailmap` | gitleaks' rules without the test fixtures and public values it would flag, and one name for the author's spellings in `git shortlog` |
-| `OSMates.xcodeproj/` | Committed project, with synchronized target folders and the local packages in a Packages group; the scheme `OSMates` for the Mac and `OSMatesMobile` for the iPhone and iPad app. |
+| `OSMates.xcodeproj/` | Committed project, with synchronized target folders and the local packages in a Packages group; the scheme `OSMates` for the Mac `OSMatesMobile` for the iPhone and iPad app and `OSMatesWatch` for the Apple Watch app in it. |
 | `UnitTests.xctestplan`, `UITests.xctestplan` | The Mac scheme's unit and UI test plans; see [Testing](testing.md). |
 | `Makefile` | Task entry points; see [Building](building.md#make-targets) and [Testing](testing.md#test-targets). |
 | `OSMates/` | the app: the Welcome window, the library with its machines, their snapshots and the agents' permissions, credentials, activity and recordings, the creator and its setup assistant, Settings, the menu bar extra, notifications, each machine's Settings window and the Agent windows of the person's own agent |
-| `Icon/` | the app icon, an Icon Composer file the app, the worker and the iPhone and iPad app share |
+| `Icon/` | the app icon, an Icon Composer file the app, the worker and the iPhone, iPad and Apple Watch apps share |
 | `OSMatesUITests/` | the app's UI tests |
 | `OSMatesWorker/` | the worker app; one instance runs one machine |
 | `OSMatesAppLauncher/` | `OSMates App.app`, the template osmatesd copies into a launcher for each app of a Windows machine |
@@ -19,15 +19,18 @@ Find the app targets, shared modules, tests and supporting files here. Use [Wher
 | `OSMatesDaemonLauncher/` | `Contents/Helpers/osmatesd`, a C program that runs osmatesd's for the LaunchAgents of builds before osmatesd's bundle |
 | `OSMatesCLI/` | `osmates`, the command-line tool |
 | `OSMatesRemoteHelper/` | `osmates-remoted`, Remote's helper, which serves MCP over HTTP on loopback port 7330 while Local is on, and its LaunchAgent's property list |
-| `OSMatesMobile/` | the iPhone and iPad app: `App/` with its composition root, `Machines/`, `Managing/`, `Screen/`, `Questions/`, `AddMac/` and `Settings/` with the views, and `Debug/` with the staged states a Debug build opens with `-scene <name>` |
+| `OSMatesMobile/` | the iPhone and iPad app: `App/` with its composition root, `Machines/`, `Managing/`, `Screen/`, `Recordings/`, `Questions/`, `AddMac/` and `Settings/` with the views, and `Debug/` with the staged states a Debug build opens with `-scene <name>` |
 | `OSMatesMobileNotifications/` | the iPhone and iPad app's notification service extension |
-| `OSMatesMobileUITests/` | the iPhone and iPad app's UI tests |
+| `OSMatesMobileWidgets/` | the iPhone and iPad app's widgets |
+| `OSMatesWatch/`, `OSMatesWatchWidgets/` | the Apple Watch app inside the iPhone app, and its complications |
+| `OSMatesMobileShared/`, `OSMatesMobileGlances/` | words the mobile apps and widgets share, and the timelines and Lock Screen views of the widgets and complications; each target compiles them and has their strings in its own catalog |
+| `OSMatesMobileUITests/` | the iPhone and iPad app's UI tests; `OSMatesWatchUITests/` has the Apple Watch app's |
 | `OSMatesSBOMTool/` | `osmates-sbom`, the build tool that writes the SPDX document of the app and of a release |
 | `Packages/OSMatesCore/` | `Sources/<Module>` of the modules a helper shares with another program, the one product `OSMatesCore`, which the app embeds as `OSMatesCore.framework` ([ADR-0220](../adr/0220-shared-framework-and-arm64e-helpers.md)); no tests of its own |
 | `Packages/OSMatesEdition/` | the official app's edition: `OfficialEdition`, which only `osmatesd` links, and `Pro`, the private package only the official build's checkout has ([Editions](building.md#editions)) |
 | `Packages/OSMatesKit/` | `Sources/<Module>` of every other module, and `Tests/<Module>Tests` of both packages; `Fuzz/<target>` holds seeds and fixed findings; `Frameworks/` the binary targets `make libtpms`, `make virgl` and `make dxmt` build; the fixture models the interface tests share are in `Tests/OSMatesInterfaceTests/Fixtures` |
 | `Packages/OSMatesRemoteAPI/` | the contract of the remote API: `openapi.yaml`, the shared modules with their generated code in `Sources/OSMatesRemoteAPI/Generated`, the fake Mac and their tests; `Browser/`, the screen's messages for a page; `Vectors/`, the bytes every reader of them is tested against; `Tools/`, a package of its own with the generator, the document's rules and their build plugin ([ADR-0262](../adr/0262-one-remote-api-from-an-openapi-document.md)) |
-| `Packages/OSMatesMobile/` | the iPhone and iPad app's modules below its views, which its extension links and an Apple Watch app can link too, their fakes in `OSMatesMobileTesting`, and their tests ([ADR-0264](../adr/0264-iphone-and-ipad-app-in-this-repository.md)) |
+| `Packages/OSMatesMobile/` | the modules below the views of the iPhone, iPad and Apple Watch apps and of their extensions, their fakes in `OSMatesMobileTesting`, and their tests ([ADR-0264](../adr/0264-iphone-and-ipad-app-in-this-repository.md)) |
 | `osmates-agent/` | the guest agent, in Rust; `macos/` has its app metadata, launchd jobs and installer scripts, and `macos/capture/` the Swift package of `osmates-capture`; `src/lib.rs` exposes parsers and `src/tree/` the accessibility code; `fuzz/` is the cargo-fuzz crate |
 | `plugins/osmates/` | the agent plugin: a skill for `osmates agent`, which `osmates mcp` also serves; `.claude-plugin/` is its marketplace |
 | `sdk/` | the SDKs for programs that drive machines: `python/`, the `osmates` package, and `typescript/`, `@osmates/sdk`, each with its computer-use drivers, examples and tests ([ADR-0182](../adr/0182-outside-programs-drive-the-command-line.md)) |

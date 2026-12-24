@@ -20,16 +20,20 @@ import Security
 
         // Beside Touch ID or the passcode, for a request that has no words of its own.
         private let reason: String
+        // An Apple Watch has no key that proves the person.
+        private let confirms: Bool
 
         // `group` is the app group whose extension opens questions.
-        public init(reason: String, group: String?) {
+        public init(reason: String, group: String?, confirms: Bool = true) {
             self.reason = reason
+            self.confirms = confirms
             sealing = SealingKeyItem(group: group)
         }
 
         public func tls() async throws(KeyFailure) -> TLSIdentity { try tls(makes: false) }
 
         public func confirmationKey() async throws(KeyFailure) -> SigningKey? {
+            guard confirms else { return nil }
             let key: SecKey
             do throws(KeyFailure) {
                 key = try self.key(.confirmation, makes: false)
@@ -82,7 +86,7 @@ import Security
             let answer = try Self.publicKey(of: key(.answer, makes: isFirst))
             let sealing = try sealingKey(makes: isFirst).publicKey
             // Can't be made without a passcode.
-            let confirmation = try? Self.publicKey(of: key(.confirmation, makes: true))
+            let confirmation = confirms ? try? Self.publicKey(of: key(.confirmation, makes: true)) : nil
             return DeviceKeySet(tls: tls, answer: answer, sealing: sealing, confirmation: confirmation)
         }
 

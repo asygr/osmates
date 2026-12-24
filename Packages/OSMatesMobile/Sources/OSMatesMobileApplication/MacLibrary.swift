@@ -120,6 +120,24 @@ public actor MacLibrary {
         await keep(mac)
     }
 
+    // The whole list as an iPhone gives it to its Apple Watch. A connection that works stays.
+    public func replace(with macs: [PairedMac]) async {
+        guard contents != .loading, contents != .unreadable else { return }
+        let old = snapshots
+        let new = macs.map { mac -> MacSnapshot in
+            guard let known = old.first(where: { $0.id == mac.id }), known.mac.isSamePairing(as: mac),
+                known.isCurrent || known.mac.addresses == mac.addresses
+            else { return MacSnapshot(mac: mac) }
+            return known
+        }
+        guard new != old else { return }
+        try? await store.save(new.map(\.mac))
+        show(.macs(new))
+        let ended = old.filter { !new.contains($0) }.compactMap { keepers.removeValue(forKey: $0.id) }
+        for keeper in ended { await keeper.stop() }
+        for snapshot in new where keepers[snapshot.id] == nil { await keep(snapshot.mac) }
+    }
+
     // The Mac is told where it can be reached. Out of reach, it keeps this device until a person removes it there.
     public func remove(_ id: String) async throws -> Removal {
         let isGoneThere: Bool
@@ -222,5 +240,12 @@ public actor MacLibrary {
     private func show(_ contents: Contents) {
         self.contents = contents
         update.yield(contents)
+    }
+}
+
+extension PairedMac {
+    fileprivate func isSamePairing(as other: PairedMac) -> Bool {
+        (id, deviceID, pin) == (other.id, other.deviceID, other.pin)
+            && (signingKey, sealingKey) == (other.signingKey, other.sealingKey)
     }
 }

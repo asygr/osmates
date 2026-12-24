@@ -24,7 +24,12 @@ struct SettingsView: View {
                 Button("Add a Mac…") { navigation.adding = app.addMac() }
             }
             if !app.isDemo {
-                Section { NavigationLink("Notifications", value: Route.notifications) }
+                Section {
+                    NavigationLink("Notifications", value: Route.notifications)
+                    if app.watch?.hasWatch == true {
+                        NavigationLink(value: Route.watch) { Text(verbatim: "Apple Watch") }
+                    }
+                }
             }
             Section {
                 Picker("Touch", selection: $touch) {
@@ -67,22 +72,6 @@ struct SettingsView: View {
             }
         case .connecting(after: nil), .paused: String(localized: "Connecting…")
         case .connecting(after: let failure?), .failed(let failure): MacNotice(failure, mac: mac).shortText
-        }
-    }
-}
-
-@MainActor extension MacNotice {
-    // For a line under the Mac's name.
-    fileprivate var shortText: String {
-        switch self {
-        case .noNetwork: String(localized: "No network")
-        case .localNetworkOff: String(localized: "Local Network is off")
-        case .vpnNeeded, .unreachable, .otherComputer, .refused: String(localized: "Can’t be reached")
-        case .removed: String(localized: "Removed this \(Device.name)")
-        case .maybeRemoved: String(localized: "May have removed this \(Device.name)")
-        case .updateMac: String(localized: "Needs an update of OSMates")
-        case .updateApp: String(localized: "This app needs an update")
-        case .keysGone, .keysUnavailable: String(localized: "Can’t use this \(Device.name)’s keys")
         }
     }
 }

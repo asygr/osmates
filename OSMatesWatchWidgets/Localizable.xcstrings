@@ -1,0 +1,126 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@" : {
+
+    },
+    "%@ is paused" : {
+      "comment" : "An agent, while a person uses its machine"
+    },
+    "%@ is using it" : {
+      "comment" : "An agent and a machine"
+    },
+    "%lld of %lld on" : {
+      "comment" : "Machines",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld on"
+          }
+        }
+      }
+    },
+    "%lld questions" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld question"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld questions"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Add a Mac in OSMates." : {
+
+    },
+    "Agents that wait for your answer." : {
+
+    },
+    "All your Macs when none is chosen." : {
+
+    },
+    "Choose a Mac" : {
+
+    },
+    "Failed" : {
+
+    },
+    "Last updated %@" : {
+
+    },
+    "Mac" : {
+
+    },
+    "Machines" : {
+
+    },
+    "No machines." : {
+
+    },
+    "No Questions" : {
+
+    },
+    "Off" : {
+      "comment" : "The state of a machine"
+    },
+    "Offline" : {
+
+    },
+    "Open OSMates to see questions." : {
+
+    },
+    "Open OSMates to see your machines." : {
+
+    },
+    "Paused" : {
+
+    },
+    "Questions" : {
+
+    },
+    "Removed Mac" : {
+
+    },
+    "Running" : {
+
+    },
+    "Shutting Down" : {
+
+    },
+    "Starting" : {
+
+    },
+    "Suspended" : {
+
+    },
+    "The Mac whose machines are shown." : {
+
+    },
+    "The machines on your Macs, as OSMates last saw them." : {
+
+    },
+    "This Mac isn’t in OSMates anymore." : {
+
+    },
+    "Waiting to Start" : {
+
+    },
+    "Your Mac wasn’t reached yet." : {
+
+    }
+  },
+  "version" : "1.0"
+}

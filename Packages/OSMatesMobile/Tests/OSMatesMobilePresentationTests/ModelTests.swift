@@ -45,7 +45,7 @@ import Testing
         let app = app()
         app.startDemo()
         await app.open(notification: nil)
-        #expect(!app.isDemo && app.opened == .list)
+        #expect(!app.isDemo && app.opened == .questions)
         await app.own.stop()
     }
 

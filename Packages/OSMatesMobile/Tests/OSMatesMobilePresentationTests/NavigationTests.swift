@@ -92,7 +92,7 @@ import Testing
         navigation.open(question)
         #expect(navigation.fullScreen == nil && navigation.sidebarRow == .tab(.questions))
         #expect(navigation[pagesOf: .questions] == [.question(question)] && navigation.machine == ubuntu)
-        navigation.open(.list)
+        navigation.open(OpenedPlace.questions)
         #expect(navigation[pagesOf: .questions].isEmpty && navigation.sidebarRow == .tab(.questions))
     }
 }

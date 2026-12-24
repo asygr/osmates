@@ -24,7 +24,7 @@ extension ProblemError {
         switch code {
         case .invalidRequest: 400
         case .noSuchMachine, .noSuchJob, .noSuchSystem, .noSuchCreation, .noSuchTarget, .noSuchSnapshot,
-            .callerNotAllowed, .nothingToUndo, .noPicture:
+            .callerNotAllowed, .nothingToUndo, .noPicture, .noSuchRecording, .noSuchMedia:
             404
         case .settingsChanged: 412
         case .internalError: 500

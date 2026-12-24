@@ -47,6 +47,7 @@ extension MacCapability {
         case .cloneMachines: self = .cloneMachines
         case .snapshots: self = .snapshots
         case .settings: self = .settings
+        case .recordings: self = .recordings
         default: return nil
         }
     }

@@ -2,11 +2,11 @@
 set -euo pipefail
 
 # Usage: sync-strings.sh <derived data> [configuration]
-#        sync-strings.sh <derived data> <configuration>-iphonesimulator
+#        sync-strings.sh <derived data> <configuration>-iphonesimulator|<configuration>-watchsimulator
 # Brings each String Catalog in step with the strings its target's last build extracted, as an Xcode IDE build does and
 # a command-line build does not: keys new in code are added, keys gone from code are marked stale or, with no
 # translation, removed. `make build` runs it after xcodebuild for
-# the Mac app's, and `make build-mobile-app` for the iPhone and iPad app's.
+# the Mac app's, and `make build-mobile-app` for those of the iPhone, iPad and Apple Watch apps.
 
 [[ $# -ge 1 && $# -le 2 ]] || {
     echo "usage: $0 <derived data> [configuration]" >&2
@@ -22,6 +22,12 @@ if [[ "$CONFIGURATION" == *-iphonesimulator ]]; then
     CATALOGS=(
         "OSMatesMobile/Localizable.xcstrings" "OSMates.build" OSMatesMobile
         "OSMatesMobileNotifications/Localizable.xcstrings" "OSMates.build" OSMatesMobileNotifications
+        "OSMatesMobileWidgets/Localizable.xcstrings" "OSMates.build" OSMatesMobileWidgets
+    )
+elif [[ "$CONFIGURATION" == *-watchsimulator ]]; then
+    CATALOGS=(
+        "OSMatesWatch/Localizable.xcstrings" "OSMates.build" OSMatesWatch
+        "OSMatesWatchWidgets/Localizable.xcstrings" "OSMates.build" OSMatesWatchWidgets
     )
 else
     CATALOGS=(

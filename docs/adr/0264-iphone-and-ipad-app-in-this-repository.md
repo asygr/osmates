@@ -9,7 +9,7 @@ date: 2026-12-23
 
 - An iPhone and an iPad show and use the machines of a person's Macs over the remote API
   ([ADR-0262](0262-one-remote-api-from-an-openapi-document.md)).
-- A notification extension, and later an Apple Watch app and widgets, need the same connection, keys and list of Macs.
+- A notification extension, an Apple Watch app and widgets need the same connection, keys and list of Macs.
 - The Mac's modules use AppKit, XPC and Virtualization, so none of them builds for iOS.
 - The device's key is the only proof the Mac asks for. Whoever copies it is the device.
 - App Review and people without a Mac at hand have to see the app work.

@@ -19,6 +19,11 @@ public enum MachineRead: Codable, Hashable, Sendable {
     case snapshotPicture(machine: String, String)
     case settings(machine: String)
     case moveTargets(machine: String)
+    // After the one with the ID in `after`.
+    case recordings(machine: String, after: String?, limit: Int)
+    // After the step at `after`, counted from 1.
+    case recordingSteps(machine: String, recording: String, after: Int, limit: Int)
+    case recordingMedia(machine: String, recording: String, media: String, from: UInt64, count: Int)
 }
 
 // What a device has done with a machine, once for the request that osmatesd admitted.
@@ -153,6 +158,9 @@ public enum MachineAnswer: Codable, Hashable, Sendable {
     case settings(ServedSettings)
     case agent(ServedSummary.Agent)
     case moveTargets([ServedMoveTarget])
+    case recordings(ServedRecordings)
+    case recordingSteps([ServedRecordingStep], next: Int?)
+    case recordingMedia(ServedMediaPart)
 }
 
 // What changed, named and not told: a client reads it again.

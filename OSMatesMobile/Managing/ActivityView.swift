@@ -95,7 +95,7 @@ private struct UndoButton: View {
     }
 }
 
-private struct ActivityRow: View {
+struct ActivityRow: View {
     let step: ActivityStep
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -126,7 +126,7 @@ private struct ActivityRow: View {
 
 extension ActivityStep.Outcome {
     // Nothing for what went well.
-    fileprivate var text: String? {
+    var text: String? {
         switch self {
         case .done: nil
         case .failed: String(localized: "Failed")
@@ -138,7 +138,7 @@ extension ActivityStep.Outcome {
 }
 
 extension ActivityStep.Action {
-    fileprivate var symbol: String {
+    var symbol: String {
         switch self {
         case .look: "eye"
         case .click, .useControl: "cursorarrow"

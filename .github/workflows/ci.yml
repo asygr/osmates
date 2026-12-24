@@ -446,10 +446,10 @@ jobs:
         timeout-minutes: 40
         run: make build-mobile-app
 
-      - name: The String Catalog is committed
+      - name: The String Catalogs are committed
         if: ${{ !cancelled() }}
         timeout-minutes: 5
-        run: git diff --exit-code OSMatesMobile/Localizable.xcstrings
+        run: git diff --exit-code OSMatesMobile*/Localizable.xcstrings OSMatesWatch*/Localizable.xcstrings
 
       - name: UI tests in the simulator
         if: ${{ !cancelled() }}

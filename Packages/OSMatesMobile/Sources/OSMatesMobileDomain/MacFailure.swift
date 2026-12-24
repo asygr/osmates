@@ -19,6 +19,12 @@ public struct MacProblem: Hashable, Sendable {
     public static let questionClosed = "questionClosed"
     public static let questionExpired = "questionExpired"
     public static let questionChanged = "questionChanged"
+    // A Watch may ask for less than its iPhone.
+    public static let callerNotAllowed = "callerNotAllowed"
+    public static let noSuchRecording = "noSuchRecording"
+    public static let noSuchMedia = "noSuchMedia"
+    public static let keyInUse = "keyInUse"
+    public static let notAnIPhone = "notAnIPhone"
 
     // What in the request is wrong, by a JSON pointer.
     public struct Field: Hashable, Sendable {

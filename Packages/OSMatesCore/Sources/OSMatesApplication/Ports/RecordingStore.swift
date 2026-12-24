@@ -13,6 +13,9 @@ public protocol RecordingStore: Sendable {
     func writeOnce(_ data: Data, named file: String, of id: RecordingID, machine: VirtualMachineID) throws -> Bool
     func sha256(of file: String, of id: RecordingID, machine: VirtualMachineID) throws -> String
     func size(of file: String, of id: RecordingID, machine: VirtualMachineID) throws -> UInt64
+    // Fewer bytes than `count` at the file's end.
+    func read(_ file: String, from offset: UInt64, count: Int, of id: RecordingID, machine: VirtualMachineID) throws
+        -> Data
     func list() throws -> [StoredRecording]
     // Lines without their `\n`, up to `limit` or `maxBytes`, after the first `after`; `noSuchRecording` for none.
     func index(of id: RecordingID, after: Int, limit: Int, maxBytes: Int) throws -> RecordingIndexPage

@@ -17,6 +17,20 @@ public struct FakeContents: Sendable {
         }
     }
 
+    public struct Recorded: Sendable {
+        public var recording: Schemas.Recording
+        // Oldest first.
+        public var steps: [Schemas.RecordingStep]
+        // The pictures and the video, by media ID.
+        public var media: [String: Data]
+
+        public init(_ recording: Schemas.Recording, steps: [Schemas.RecordingStep], media: [String: Data] = [:]) {
+            self.recording = recording
+            self.steps = steps
+            self.media = media
+        }
+    }
+
     public var name = "Mac Studio"
     public var model: String?
     public var macOSVersion = "27.1"
@@ -39,6 +53,10 @@ public struct FakeContents: Sendable {
     public var settings: [String: Schemas.Settings] = [:]
     // Newest first.
     public var activity: [String: [Schemas.ActivityStep]] = [:]
+    // By machine, newest first.
+    public var recordings: [String: [Recorded]] = [:]
+    // Whether new sessions are recorded, by machine.
+    public var recorded: Set<String> = []
     public var undo = [
         "m1": Schemas.SessionUndo(
             snapshotId: "s1", agent: "Claude Code", returnsTo: Date(timeIntervalSince1970: 0),

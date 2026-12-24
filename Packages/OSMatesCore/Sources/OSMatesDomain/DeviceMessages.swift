@@ -236,7 +236,7 @@ public struct MacDescription: Codable, Hashable, Sendable {
 
 // What this Mac does for a device now, by the document's names.
 public enum MacCapability: String, Codable, Hashable, Sendable, CaseIterable {
-    case createMachines, cloneMachines, snapshots, settings, moves, receiveMachines
+    case createMachines, cloneMachines, snapshots, settings, moves, receiveMachines, recordings
 }
 
 public struct MacOutline: Codable, Hashable, Sendable {

@@ -74,6 +74,20 @@
 		1B000000000000000000030B /* OSMatesMobileDomain in Frameworks */ = {isa = PBXBuildFile; productRef = 1A000000000000000000030B /* OSMatesMobileDomain */; };
 		1B000000000000000000030C /* OSMatesMobileQuestions in Frameworks */ = {isa = PBXBuildFile; productRef = 1A000000000000000000030C /* OSMatesMobileQuestions */; };
 		1C000000000000000000000A /* OSMatesMobileNotifications.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 180000000000000000000031 /* OSMatesMobileNotifications.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		1B0000000000000000000311 /* OSMatesMobileDevice in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000311 /* OSMatesMobileDevice */; };
+		1B0000000000000000000312 /* OSMatesMobileDomain in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000312 /* OSMatesMobileDomain */; };
+		1B0000000000000000000313 /* OSMatesMobileDevice in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000313 /* OSMatesMobileDevice */; };
+		1B0000000000000000000314 /* OSMatesMobileDomain in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000314 /* OSMatesMobileDomain */; };
+		1B0000000000000000000315 /* OSMatesMobileApplication in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000315 /* OSMatesMobileApplication */; };
+		1B0000000000000000000316 /* OSMatesMobileClient in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000316 /* OSMatesMobileClient */; };
+		1B0000000000000000000317 /* OSMatesMobileDemo in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000317 /* OSMatesMobileDemo */; };
+		1B0000000000000000000318 /* OSMatesMobileDevice in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000318 /* OSMatesMobileDevice */; };
+		1B0000000000000000000319 /* OSMatesMobileDomain in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000319 /* OSMatesMobileDomain */; };
+		1B000000000000000000031A /* OSMatesMobilePresentation in Frameworks */ = {isa = PBXBuildFile; productRef = 1A000000000000000000031A /* OSMatesMobilePresentation */; };
+		1B000000000000000000031B /* OSMatesMobileQuestions in Frameworks */ = {isa = PBXBuildFile; productRef = 1A000000000000000000031B /* OSMatesMobileQuestions */; };
+		1C000000000000000000000B /* OSMatesMobileWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 210000000000000000000031 /* OSMatesMobileWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		1C000000000000000000000C /* OSMatesWatchWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 230000000000000000000031 /* OSMatesWatchWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		1C000000000000000000000D /* OSMatesWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 220000000000000000000031 /* OSMatesWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -147,6 +161,34 @@
 			remoteGlobalIDString = 160000000000000000000001;
 			remoteInfo = OSMatesMobile;
 		};
+		1E000000000000000000000B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0A0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 210000000000000000000001;
+			remoteInfo = OSMatesMobileWidgets;
+		};
+		1E000000000000000000000C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0A0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 220000000000000000000001;
+			remoteInfo = OSMatesWatch;
+		};
+		1E000000000000000000000D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0A0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 230000000000000000000001;
+			remoteInfo = OSMatesWatchWidgets;
+		};
+		1E000000000000000000000E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0A0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 220000000000000000000001;
+			remoteInfo = OSMatesWatch;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -217,6 +259,29 @@
 			dstSubfolderSpec = 13;
 			files = (
 				1C000000000000000000000A /* OSMatesMobileNotifications.appex in Embed Foundation Extensions */,
+				1C000000000000000000000B /* OSMatesMobileWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		160000000000000000000026 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				1C000000000000000000000D /* OSMatesWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		220000000000000000000025 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				1C000000000000000000000C /* OSMatesWatchWidgets.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -251,6 +316,10 @@
 		160000000000000000000031 /* OSMates.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OSMates.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		170000000000000000000031 /* OSMatesMobileUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OSMatesMobileUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		180000000000000000000031 /* OSMatesMobileNotifications.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = OSMatesMobileNotifications.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		210000000000000000000031 /* OSMatesMobileWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = OSMatesMobileWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		220000000000000000000031 /* OSMatesWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OSMatesWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		230000000000000000000031 /* OSMatesWatchWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = OSMatesWatchWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		240000000000000000000031 /* OSMatesWatchUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OSMatesWatchUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -296,6 +365,43 @@
 				Info.plist,
 			);
 			target = 160000000000000000000001 /* OSMatesMobile */;
+		};
+		0B0000000000000000000030 /* Exceptions for "OSMatesMobileWidgets" folder in "OSMatesMobileWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 210000000000000000000001 /* OSMatesMobileWidgets */;
+		};
+		0B0000000000000000000031 /* Exceptions for "OSMatesWatch" folder in "OSMatesWatch" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 220000000000000000000001 /* OSMatesWatch */;
+		};
+		0B0000000000000000000032 /* Exceptions for "OSMatesWatchWidgets" folder in "OSMatesWatchWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 230000000000000000000001 /* OSMatesWatchWidgets */;
+		};
+		0B0000000000000000000033 /* Exceptions for "OSMatesMobileShared" folder in "OSMatesMobileWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				FailureWords.swift,
+				QuestionWords.swift,
+			);
+			target = 210000000000000000000001 /* OSMatesMobileWidgets */;
+		};
+		0B0000000000000000000034 /* Exceptions for "OSMatesMobileShared" folder in "OSMatesWatchWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				FailureWords.swift,
+				QuestionWords.swift,
+			);
+			target = 230000000000000000000001 /* OSMatesWatchWidgets */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -403,6 +509,49 @@
 		0B000000000000000000000C /* OSMatesMobileUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = OSMatesMobileUITests;
+			sourceTree = "<group>";
+		};
+		0B0000000000000000000020 /* OSMatesMobileShared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				0B0000000000000000000033 /* Exceptions for "OSMatesMobileShared" folder in "OSMatesMobileWidgets" target */,
+				0B0000000000000000000034 /* Exceptions for "OSMatesMobileShared" folder in "OSMatesWatchWidgets" target */,
+			);
+			path = OSMatesMobileShared;
+			sourceTree = "<group>";
+		};
+		0B0000000000000000000021 /* OSMatesMobileGlances */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = OSMatesMobileGlances;
+			sourceTree = "<group>";
+		};
+		0B0000000000000000000022 /* OSMatesMobileWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				0B0000000000000000000030 /* Exceptions for "OSMatesMobileWidgets" folder in "OSMatesMobileWidgets" target */,
+			);
+			path = OSMatesMobileWidgets;
+			sourceTree = "<group>";
+		};
+		0B0000000000000000000023 /* OSMatesWatch */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				0B0000000000000000000031 /* Exceptions for "OSMatesWatch" folder in "OSMatesWatch" target */,
+			);
+			path = OSMatesWatch;
+			sourceTree = "<group>";
+		};
+		0B0000000000000000000024 /* OSMatesWatchWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				0B0000000000000000000032 /* Exceptions for "OSMatesWatchWidgets" folder in "OSMatesWatchWidgets" target */,
+			);
+			path = OSMatesWatchWidgets;
+			sourceTree = "<group>";
+		};
+		0B0000000000000000000025 /* OSMatesWatchUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = OSMatesWatchUITests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -548,6 +697,45 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		210000000000000000000022 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1B0000000000000000000311 /* OSMatesMobileDevice in Frameworks */,
+				1B0000000000000000000312 /* OSMatesMobileDomain in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		220000000000000000000022 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1B0000000000000000000315 /* OSMatesMobileApplication in Frameworks */,
+				1B0000000000000000000316 /* OSMatesMobileClient in Frameworks */,
+				1B0000000000000000000317 /* OSMatesMobileDemo in Frameworks */,
+				1B0000000000000000000318 /* OSMatesMobileDevice in Frameworks */,
+				1B0000000000000000000319 /* OSMatesMobileDomain in Frameworks */,
+				1B000000000000000000031A /* OSMatesMobilePresentation in Frameworks */,
+				1B000000000000000000031B /* OSMatesMobileQuestions in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		230000000000000000000022 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1B0000000000000000000313 /* OSMatesMobileDevice in Frameworks */,
+				1B0000000000000000000314 /* OSMatesMobileDomain in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		240000000000000000000022 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -567,6 +755,12 @@
 				0B000000000000000000000B /* OSMatesMobile */,
 				0B000000000000000000000D /* OSMatesMobileNotifications */,
 				0B000000000000000000000C /* OSMatesMobileUITests */,
+				0B0000000000000000000020 /* OSMatesMobileShared */,
+				0B0000000000000000000021 /* OSMatesMobileGlances */,
+				0B0000000000000000000022 /* OSMatesMobileWidgets */,
+				0B0000000000000000000023 /* OSMatesWatch */,
+				0B0000000000000000000024 /* OSMatesWatchWidgets */,
+				0B0000000000000000000025 /* OSMatesWatchUITests */,
 				0A000000000000000000000D /* Packages */,
 				130000000000000000000003 /* Frameworks */,
 				0A0000000000000000000004 /* Configs */,
@@ -591,6 +785,10 @@
 				160000000000000000000031 /* OSMates.app */,
 				170000000000000000000031 /* OSMatesMobileUITests.xctest */,
 				180000000000000000000031 /* OSMatesMobileNotifications.appex */,
+				210000000000000000000031 /* OSMatesMobileWidgets.appex */,
+				220000000000000000000031 /* OSMatesWatch.app */,
+				230000000000000000000031 /* OSMatesWatchWidgets.appex */,
+				240000000000000000000031 /* OSMatesWatchUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -896,15 +1094,19 @@
 				160000000000000000000023 /* Resources */,
 				160000000000000000000024 /* Copy Licenses */,
 				160000000000000000000025 /* Embed Foundation Extensions */,
+				160000000000000000000026 /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				1D000000000000000000000A /* PBXTargetDependency */,
+				1D000000000000000000000B /* PBXTargetDependency */,
+				1D000000000000000000000C /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				0B0000000000000000000006 /* Icon */,
 				0B000000000000000000000B /* OSMatesMobile */,
+				0B0000000000000000000020 /* OSMatesMobileShared */,
 			);
 			name = OSMatesMobile;
 			packageProductDependencies = (
@@ -968,6 +1170,112 @@
 			productReference = 180000000000000000000031 /* OSMatesMobileNotifications.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		210000000000000000000001 /* OSMatesMobileWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 210000000000000000000011 /* Build configuration list for PBXNativeTarget "OSMatesMobileWidgets" */;
+			buildPhases = (
+				210000000000000000000021 /* Sources */,
+				210000000000000000000022 /* Frameworks */,
+				210000000000000000000023 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				0B0000000000000000000022 /* OSMatesMobileWidgets */,
+				0B0000000000000000000021 /* OSMatesMobileGlances */,
+				0B0000000000000000000020 /* OSMatesMobileShared */,
+			);
+			name = OSMatesMobileWidgets;
+			packageProductDependencies = (
+				1A0000000000000000000311 /* OSMatesMobileDevice */,
+				1A0000000000000000000312 /* OSMatesMobileDomain */,
+			);
+			productName = OSMatesMobileWidgets;
+			productReference = 210000000000000000000031 /* OSMatesMobileWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		220000000000000000000001 /* OSMatesWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 220000000000000000000011 /* Build configuration list for PBXNativeTarget "OSMatesWatch" */;
+			buildPhases = (
+				220000000000000000000021 /* Sources */,
+				220000000000000000000022 /* Frameworks */,
+				220000000000000000000023 /* Resources */,
+				220000000000000000000025 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				1D000000000000000000000D /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				0B0000000000000000000006 /* Icon */,
+				0B0000000000000000000023 /* OSMatesWatch */,
+				0B0000000000000000000020 /* OSMatesMobileShared */,
+			);
+			name = OSMatesWatch;
+			packageProductDependencies = (
+				1A0000000000000000000315 /* OSMatesMobileApplication */,
+				1A0000000000000000000316 /* OSMatesMobileClient */,
+				1A0000000000000000000317 /* OSMatesMobileDemo */,
+				1A0000000000000000000318 /* OSMatesMobileDevice */,
+				1A0000000000000000000319 /* OSMatesMobileDomain */,
+				1A000000000000000000031A /* OSMatesMobilePresentation */,
+				1A000000000000000000031B /* OSMatesMobileQuestions */,
+			);
+			productName = OSMatesWatch;
+			productReference = 220000000000000000000031 /* OSMatesWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
+		230000000000000000000001 /* OSMatesWatchWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 230000000000000000000011 /* Build configuration list for PBXNativeTarget "OSMatesWatchWidgets" */;
+			buildPhases = (
+				230000000000000000000021 /* Sources */,
+				230000000000000000000022 /* Frameworks */,
+				230000000000000000000023 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				0B0000000000000000000024 /* OSMatesWatchWidgets */,
+				0B0000000000000000000021 /* OSMatesMobileGlances */,
+				0B0000000000000000000020 /* OSMatesMobileShared */,
+			);
+			name = OSMatesWatchWidgets;
+			packageProductDependencies = (
+				1A0000000000000000000313 /* OSMatesMobileDevice */,
+				1A0000000000000000000314 /* OSMatesMobileDomain */,
+			);
+			productName = OSMatesWatchWidgets;
+			productReference = 230000000000000000000031 /* OSMatesWatchWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		240000000000000000000001 /* OSMatesWatchUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 240000000000000000000011 /* Build configuration list for PBXNativeTarget "OSMatesWatchUITests" */;
+			buildPhases = (
+				240000000000000000000021 /* Sources */,
+				240000000000000000000022 /* Frameworks */,
+				240000000000000000000023 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				1D000000000000000000000E /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				0B0000000000000000000025 /* OSMatesWatchUITests */,
+			);
+			name = OSMatesWatchUITests;
+			productName = OSMatesWatchUITests;
+			productReference = 240000000000000000000031 /* OSMatesWatchUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -1012,6 +1320,19 @@
 					180000000000000000000001 = {
 						CreatedOnToolsVersion = 27.1;
 					};
+					210000000000000000000001 = {
+						CreatedOnToolsVersion = 27.1;
+					};
+					220000000000000000000001 = {
+						CreatedOnToolsVersion = 27.1;
+					};
+					230000000000000000000001 = {
+						CreatedOnToolsVersion = 27.1;
+					};
+					240000000000000000000001 = {
+						CreatedOnToolsVersion = 27.1;
+						TestTargetID = 220000000000000000000001;
+					};
 					170000000000000000000001 = {
 						CreatedOnToolsVersion = 27.1;
 						TestTargetID = 160000000000000000000001;
@@ -1048,6 +1369,10 @@
 				160000000000000000000001 /* OSMatesMobile */,
 				170000000000000000000001 /* OSMatesMobileUITests */,
 				180000000000000000000001 /* OSMatesMobileNotifications */,
+				210000000000000000000001 /* OSMatesMobileWidgets */,
+				220000000000000000000001 /* OSMatesWatch */,
+				230000000000000000000001 /* OSMatesWatchWidgets */,
+				240000000000000000000001 /* OSMatesWatchUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -1096,6 +1421,34 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		180000000000000000000023 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		210000000000000000000023 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		220000000000000000000023 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		230000000000000000000023 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		240000000000000000000023 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -1313,6 +1666,34 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		210000000000000000000021 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		220000000000000000000021 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		230000000000000000000021 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		240000000000000000000021 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -1365,6 +1746,26 @@
 			isa = PBXTargetDependency;
 			target = 160000000000000000000001 /* OSMatesMobile */;
 			targetProxy = 1E0000000000000000000009 /* PBXContainerItemProxy */;
+		};
+		1D000000000000000000000B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 210000000000000000000001 /* OSMatesMobileWidgets */;
+			targetProxy = 1E000000000000000000000B /* PBXContainerItemProxy */;
+		};
+		1D000000000000000000000C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 220000000000000000000001 /* OSMatesWatch */;
+			targetProxy = 1E000000000000000000000C /* PBXContainerItemProxy */;
+		};
+		1D000000000000000000000D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 230000000000000000000001 /* OSMatesWatchWidgets */;
+			targetProxy = 1E000000000000000000000D /* PBXContainerItemProxy */;
+		};
+		1D000000000000000000000E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 220000000000000000000001 /* OSMatesWatch */;
+			targetProxy = 1E000000000000000000000E /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -1989,6 +2390,202 @@
 			};
 			name = Release;
 		};
+		210000000000000000000012 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "$(OSMATES_ENTITLEMENTS_$(OSMATES_MOBILE_ICLOUD))";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = OSMatesMobileWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = OSMates;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "$(OSMATES_COPYRIGHT)";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				OSMATES_ENTITLEMENTS_YES = OSMatesMobileWidgets/OSMatesMobileWidgets.entitlements;
+				PRODUCT_BUNDLE_IDENTIFIER = com.osmates.OSMates.Mobile.Widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		210000000000000000000013 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "$(OSMATES_ENTITLEMENTS_$(OSMATES_MOBILE_ICLOUD))";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = OSMatesMobileWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = OSMates;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "$(OSMATES_COPYRIGHT)";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				OSMATES_ENTITLEMENTS_YES = OSMatesMobileWidgets/OSMatesMobileWidgets.entitlements;
+				PRODUCT_BUNDLE_IDENTIFIER = com.osmates.OSMates.Mobile.Widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		220000000000000000000012 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = OSMates;
+				CODE_SIGN_ENTITLEMENTS = "$(OSMATES_ENTITLEMENTS_$(OSMATES_MOBILE_ICLOUD))";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = OSMatesWatch/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = OSMates;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "$(OSMATES_COPYRIGHT)";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.osmates.OSMates.Mobile;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OSMATES_ENTITLEMENTS_YES = OSMatesWatch/OSMatesWatch.entitlements;
+				PRODUCT_BUNDLE_IDENTIFIER = com.osmates.OSMates.Mobile.Watch;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		220000000000000000000013 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = OSMates;
+				CODE_SIGN_ENTITLEMENTS = "$(OSMATES_ENTITLEMENTS_$(OSMATES_MOBILE_ICLOUD))";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = OSMatesWatch/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = OSMates;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "$(OSMATES_COPYRIGHT)";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.osmates.OSMates.Mobile;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OSMATES_ENTITLEMENTS_YES = OSMatesWatch/OSMatesWatch.entitlements;
+				PRODUCT_BUNDLE_IDENTIFIER = com.osmates.OSMates.Mobile.Watch;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
+		230000000000000000000012 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "$(OSMATES_ENTITLEMENTS_$(OSMATES_MOBILE_ICLOUD))";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = OSMatesWatchWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = OSMates;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "$(OSMATES_COPYRIGHT)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				OSMATES_ENTITLEMENTS_YES = OSMatesWatchWidgets/OSMatesWatchWidgets.entitlements;
+				PRODUCT_BUNDLE_IDENTIFIER = com.osmates.OSMates.Mobile.Watch.Complications;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		230000000000000000000013 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "$(OSMATES_ENTITLEMENTS_$(OSMATES_MOBILE_ICLOUD))";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = OSMatesWatchWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = OSMates;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "$(OSMATES_COPYRIGHT)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				OSMATES_ENTITLEMENTS_YES = OSMatesWatchWidgets/OSMatesWatchWidgets.entitlements;
+				PRODUCT_BUNDLE_IDENTIFIER = com.osmates.OSMates.Mobile.Watch.Complications;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
+		240000000000000000000012 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.osmates.OSMates.WatchUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_TARGET_NAME = OSMatesWatch;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		240000000000000000000013 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.osmates.OSMates.WatchUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_TARGET_NAME = OSMatesWatch;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -2105,6 +2702,42 @@
 			buildConfigurations = (
 				180000000000000000000012 /* Debug */,
 				180000000000000000000013 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		210000000000000000000011 /* Build configuration list for PBXNativeTarget "OSMatesMobileWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				210000000000000000000012 /* Debug */,
+				210000000000000000000013 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		220000000000000000000011 /* Build configuration list for PBXNativeTarget "OSMatesWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				220000000000000000000012 /* Debug */,
+				220000000000000000000013 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		230000000000000000000011 /* Build configuration list for PBXNativeTarget "OSMatesWatchWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				230000000000000000000012 /* Debug */,
+				230000000000000000000013 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		240000000000000000000011 /* Build configuration list for PBXNativeTarget "OSMatesWatchUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				240000000000000000000012 /* Debug */,
+				240000000000000000000013 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -2355,6 +2988,50 @@
 			productName = OSMatesMobileDomain;
 		};
 		1A000000000000000000030C /* OSMatesMobileQuestions */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OSMatesMobileQuestions;
+		};
+		1A0000000000000000000311 /* OSMatesMobileDevice */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OSMatesMobileDevice;
+		};
+		1A0000000000000000000312 /* OSMatesMobileDomain */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OSMatesMobileDomain;
+		};
+		1A0000000000000000000313 /* OSMatesMobileDevice */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OSMatesMobileDevice;
+		};
+		1A0000000000000000000314 /* OSMatesMobileDomain */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OSMatesMobileDomain;
+		};
+		1A0000000000000000000315 /* OSMatesMobileApplication */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OSMatesMobileApplication;
+		};
+		1A0000000000000000000316 /* OSMatesMobileClient */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OSMatesMobileClient;
+		};
+		1A0000000000000000000317 /* OSMatesMobileDemo */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OSMatesMobileDemo;
+		};
+		1A0000000000000000000318 /* OSMatesMobileDevice */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OSMatesMobileDevice;
+		};
+		1A0000000000000000000319 /* OSMatesMobileDomain */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OSMatesMobileDomain;
+		};
+		1A000000000000000000031A /* OSMatesMobilePresentation */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OSMatesMobilePresentation;
+		};
+		1A000000000000000000031B /* OSMatesMobileQuestions */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = OSMatesMobileQuestions;
 		};

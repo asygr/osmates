@@ -1,5 +1,4 @@
 import Foundation
-import OSMatesMobileDevice
 import OSMatesMobileDomain
 import OSMatesMobilePresentation
 
@@ -83,28 +82,6 @@ extension Asker {
         case .guest: String(localized: "Runs in a virtual machine")
         case .remote: String(localized: "Runs on another computer")
         case .unknown: nil
-        }
-    }
-}
-
-@MainActor extension AnswerFailure {
-    func text(mac: String) -> String {
-        switch self {
-        case .notSent: String(localized: "“\(mac)” didn’t get your answer. Check the connection, then answer again.")
-        case .gone: String(localized: "This question isn’t on “\(mac)” anymore.")
-        case .refused(let failure): failure.text(mac: mac)
-        }
-    }
-}
-
-extension DeviceOwner.Proof {
-    // Under Allow: what comes after the tap.
-    var text: String {
-        switch self {
-        case .faceID: String(localized: "Allow asks for Face ID.")
-        case .touchID: String(localized: "Allow asks for Touch ID.")
-        case .opticID: String(localized: "Allow asks for Optic ID.")
-        case .passcode: String(localized: "Allow asks for your passcode.")
         }
     }
 }

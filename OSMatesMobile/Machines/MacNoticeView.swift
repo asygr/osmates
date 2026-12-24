@@ -48,14 +48,7 @@ enum Device {
 }
 
 extension MacSection {
-    var lastUpdatedText: String? {
-        staleSince.map { since in
-            let moment: Date.FormatStyle =
-                Calendar.current.isDateInToday(since)
-                ? .dateTime.hour().minute() : .dateTime.month().day().hour().minute()
-            return String(localized: "Last updated \(since.formatted(moment))")
-        }
-    }
+    var lastUpdatedText: String? { staleSince?.lastUpdated }
 
     // A notice says it itself.
     var connectingText: String? { notice == nil ? lastUpdatedText : nil }

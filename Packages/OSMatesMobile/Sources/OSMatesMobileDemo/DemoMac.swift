@@ -33,6 +33,10 @@ public struct DemoMac: Sendable {
                 id: Self.caller, kind: .device, confirmationKey: key.publicKey, answerKey: answering.publicKey),
             contents: contents)
         self.mac = mac
+        // Known as an iPhone, which an Apple Watch comes with.
+        mac.api.desk.pair(
+            Self.caller, name: "iPhone", kind: .init(.iPhone),
+            keys: .init(answer: .init(answering.publicKey), confirmation: .init(key.publicKey)))
         confirmation = ConfirmationMiddleware(macID: mac.id, keyID: key.publicKey.thumbprint) { message in
             try await confirm(Confirming.reason)
             return try key.signature(for: message).rawRepresentation
@@ -177,6 +181,23 @@ extension DemoMac {
     }
 
     public func askNothing() { for question in FakeContents.demoQuestions { mac.api.questions.forget(question.id) } }
+
+    // Nobody turned recording on, or no agent came since.
+    public func forgetRecordings(isRecording: Bool) {
+        mac.api.changeMac {
+            $0.recordings = [:]
+            $0.recorded = isRecording ? ["ubuntu"] : []
+        }
+    }
+
+    // Files a person deleted at the Mac.
+    public func loseRecordedMedia() {
+        mac.api.changeMac { contents in
+            for index in contents.recordings["ubuntu", default: []].indices {
+                contents.recordings["ubuntu"]?[index].media = [:]
+            }
+        }
+    }
 
     // A Mac on which nobody made a machine yet.
     public func empty() { mac.api.removeAllMachines() }

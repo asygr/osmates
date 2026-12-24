@@ -25,7 +25,8 @@ DXMT_INPUTS   := $(foreach id,dxmt directx-native llvm,ThirdParty/$(id)/componen
 REMOTE_API    := Packages/OSMatesRemoteAPI
 MOBILE        := Packages/OSMatesMobile
 SWIFT_SOURCES := OSMates OSMatesWorker OSMatesDaemon OSMatesCLI OSMatesRemoteHelper OSMatesSBOMTool OSMatesUITests \
-	OSMatesAppLauncher OSMatesMobile OSMatesMobileNotifications OSMatesMobileUITests \
+	OSMatesAppLauncher OSMatesMobile OSMatesMobileShared OSMatesMobileNotifications OSMatesMobileWidgets \
+	OSMatesMobileGlances OSMatesMobileUITests OSMatesWatch OSMatesWatchWidgets OSMatesWatchUITests \
 	$(MOBILE)/Package.swift $(MOBILE)/Sources $(MOBILE)/Tests \
 	Packages/OSMatesCore/Package.swift Packages/OSMatesCore/Sources $(PACKAGE)/Package.swift $(PACKAGE)/Sources \
 	$(PACKAGE)/Tests $(INTEGRATION)/Package.swift $(INTEGRATION)/Tests Packages/OSMatesEdition/Package.swift \
@@ -190,19 +191,19 @@ build-remote-api: ## Build the remote API’s package for iOS and watchOS, unsig
 			CODE_SIGNING_ALLOWED=NO || exit 1; \
 	done
 
-## The iPhone and iPad app unsigned, for the simulator and for a device, its String Catalog in step with the build, and
-## the modules an Apple Watch app will share with it.
+## The iPhone and iPad app with its widgets and the Apple Watch app in it, unsigned, for the simulators and for devices,
+## and their String Catalogs in step with the build.
 MOBILE_BUILD := xcodebuild -project $(PROJECT) -derivedDataPath $(CURDIR)/.build/mobile $(XCODEBUILD_PACKAGES) -quiet \
 	CODE_SIGNING_ALLOWED=NO
-build-mobile-app: ## Build the iPhone and iPad app, unsigned.
+build-mobile-app: ## Build the iPhone, iPad and Apple Watch apps, unsigned.
 	$(MOBILE_BUILD) -scheme OSMatesMobile -destination "generic/platform=iOS Simulator" build-for-testing
+	$(MOBILE_BUILD) -scheme OSMatesWatch -destination "generic/platform=watchOS Simulator" build-for-testing
 	scripts/build/sync-strings.sh .build/mobile Debug-iphonesimulator
+	scripts/build/sync-strings.sh .build/mobile Debug-watchsimulator
 	$(MOBILE_BUILD) -scheme OSMatesMobile -configuration Release -destination "generic/platform=iOS" build
-	cd $(MOBILE) && xcodebuild build -scheme OSMatesMobile-Package -destination "generic/platform=watchOS" \
-		-derivedDataPath "$(CURDIR)/.build/mobile" $(XCODEBUILD_PACKAGES) -quiet CODE_SIGNING_ALLOWED=NO
 
 ## The app's UI tests on simulators of its own, which it makes and deletes, without a window.
-uitest-mobile-app: ## Run the iPhone and iPad app’s UI tests in the simulator.
+uitest-mobile-app: ## Run the iPhone, iPad and Apple Watch apps’ UI tests in the simulator.
 	scripts/test/uitest-mobile.sh
 
 check-remote-api: ## Compare the remote API’s document with the last release’s, a beta’s too.

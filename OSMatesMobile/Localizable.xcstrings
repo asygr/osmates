@@ -27,6 +27,39 @@
         }
       }
     },
+    "%@, %lld steps" : {
+      "comment" : "How long an agent worked, and its steps",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %#@steps@"
+          },
+          "substitutions" : {
+            "steps" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg step"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg steps"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "A disk can’t be made smaller again." : {
 
     },
@@ -52,6 +85,9 @@
 
     },
     "Add a Mac" : {
+
+    },
+    "Add a Mac to this iPhone first." : {
 
     },
     "Add a Mac…" : {
@@ -139,10 +175,16 @@
     "Another device is asking, or this one asked too often. Try again in a minute." : {
 
     },
+    "Another device uses these keys. Remove it on your Mac, then try again." : {
+
+    },
     "Asked At" : {
 
     },
     "Asked for in the Machine" : {
+
+    },
+    "Asking your Mac…" : {
 
     },
     "Before a Revert" : {
@@ -523,6 +565,9 @@
     "Include Memory" : {
 
     },
+    "Install OSMates on your Apple Watch. The Watch app on this iPhone has it under Available Apps." : {
+
+    },
     "Installing" : {
 
     },
@@ -654,6 +699,9 @@
     "Let OSMates delete “%@”" : {
       "comment" : "Confirmed with Touch ID"
     },
+    "Let your Apple Watch use “%@”" : {
+      "comment" : "Confirmed with Touch ID"
+    },
     "Licenses" : {
 
     },
@@ -747,10 +795,19 @@
     "New questions from this Mac may be missing here." : {
 
     },
+    "New sessions aren’t recorded. Turn on recording for this machine in OSMates on your Mac." : {
+
+    },
     "New Size" : {
 
     },
+    "Next Step" : {
+
+    },
     "No Activity" : {
+
+    },
+    "No Apple Watch is paired with this iPhone." : {
 
     },
     "No Display" : {
@@ -768,13 +825,22 @@
     "No network" : {
 
     },
+    "No Picture of This Step" : {
+
+    },
     "No Picture Right Now" : {
 
     },
     "No Questions" : {
 
     },
+    "No Recordings" : {
+
+    },
     "No Snapshots" : {
+
+    },
+    "No Steps" : {
 
     },
     "Nobody answered in time" : {
@@ -857,6 +923,9 @@
 
     },
     "Open in New Window" : {
+
+    },
+    "Open OSMates on your Apple Watch once." : {
 
     },
     "Open Screen" : {
@@ -955,6 +1024,9 @@
     "Press Return" : {
 
     },
+    "Previous Step" : {
+
+    },
     "Privacy Policy" : {
 
     },
@@ -980,6 +1052,12 @@
 
     },
     "Reconnecting…" : {
+
+    },
+    "Recording Is Off" : {
+
+    },
+    "Recordings" : {
 
     },
     "Refused" : {
@@ -1223,6 +1301,9 @@
     "Status" : {
 
     },
+    "Still being recorded" : {
+
+    },
     "Stop" : {
 
     },
@@ -1364,6 +1445,9 @@
     "The Machine Wasn’t Renamed" : {
 
     },
+    "The machine’s screen at this step" : {
+
+    },
     "The passwords don’t match." : {
 
     },
@@ -1448,10 +1532,16 @@
     "This machine has no screen." : {
 
     },
+    "This machine isn’t on your Mac anymore." : {
+
+    },
     "This One Copy" : {
 
     },
     "This question isn’t on “%@” anymore." : {
+
+    },
+    "This recording isn’t on your Mac anymore." : {
 
     },
     "This Screen Can’t Be Shown" : {
@@ -1491,6 +1581,9 @@
 
     },
     "Try the Demo" : {
+
+    },
+    "Turn it on for this machine in OSMates on your Mac." : {
 
     },
     "Turn on Local Network for OSMates in Settings to reach this Mac." : {
@@ -1548,6 +1641,9 @@
     "Update OSMates on Your Mac" : {
 
     },
+    "Update OSMates on your Mac to see this." : {
+
+    },
     "Use as Trackpad" : {
 
     },
@@ -1576,6 +1672,9 @@
 
     },
     "Waiting to Start" : {
+
+    },
+    "What agents do on this machine is recorded and comes up here." : {
 
     },
     "What It Can Do" : {
@@ -1620,6 +1719,9 @@
     "Your answer wasn’t sent. Answer in OSMates." : {
 
     },
+    "Your Apple Watch shows the machines of these Macs and what agents ask. It has keys of its own. An answer that needs Face ID or your passcode is given on your iPhone or Mac." : {
+
+    },
     "Your finger moves the pointer. Tap to click, tap with two fingers to right-click." : {
 
     },
@@ -1630,6 +1732,9 @@
 
     },
     "Your Mac asks who is there before this. Turn on a passcode in Settings on this %@, then try again." : {
+
+    },
+    "Your Mac can’t answer this now. Try again in a minute." : {
 
     },
     "Your Mac can’t tell which program this is" : {
@@ -1650,6 +1755,9 @@
     "Your Mac doesn’t have enough free space." : {
 
     },
+    "Your Mac doesn’t have this picture or video anymore." : {
+
+    },
     "Your Mac has a newer version than this app knows." : {
 
     },
@@ -1657,6 +1765,9 @@
 
     },
     "Your Mac Isn’t Waiting for a Device" : {
+
+    },
+    "Your Mac knows this device as something other than an iPhone." : {
 
     },
     "Your Mac sends each question through your iCloud. Only this %@ can read it. Your Mac and this %@ need the same Apple Account." : {

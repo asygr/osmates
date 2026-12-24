@@ -44,7 +44,7 @@ final class QuestionTests: XCTestCase {
     @MainActor func testAnAnswerElsewhereEndsTheQuestionHere() throws {
         let app = launch("questionAllowedElsewhere")
         XCTAssertTrue(text("Allowed on another device", in: app).waitForExistence(timeout: 20))
-        XCTAssertTrue(app.staticTexts["Always"].waitForExistence(timeout: 20))
+        XCTAssertTrue(text("Allowed For, Always", in: app).waitForExistence(timeout: 20))
         XCTAssertFalse(app.buttons["Allow"].exists)
     }
 

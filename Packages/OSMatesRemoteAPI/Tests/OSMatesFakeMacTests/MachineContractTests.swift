@@ -20,6 +20,23 @@ import Testing
             hardware: .init(sharedFolders: [], usbDevices: []))
     }
 
+    static func recorded(_ picture: Data) -> FakeContents.Recorded {
+        let start = Date(timeIntervalSince1970: 1_790_000_000)
+        func step(_ id: String, _ action: Components.Schemas.ActivityStep.ActionPayload.Value1Payload)
+            -> Components.Schemas.ActivityStep
+        {
+            .init(
+                id: id, time: start, actor: .init(kind: .init(.agent), name: "Claude Code"), action: .init(action),
+                title: "A step", outcome: .init(.done))
+        }
+        return .init(
+            .init(
+                id: "r1", agent: "Claude Code", startedAt: start, endedAt: start + 60, stepCount: 2,
+                sizeBytes: Int64(picture.count)),
+            steps: [.init(step: step("1", .look), pictureId: "p1"), .init(step: step("2", .run))],
+            media: ["p1": picture])
+    }
+
     @Test(arguments: MachineContract.allCases) func theFakeMacKeepsIt(_ contract: MachineContract) async throws {
         let confirmation = P256.Signing.PrivateKey()
         var contents = FakeContents()
@@ -45,8 +62,11 @@ import Testing
             },
         ])
         try await contract.check(
-            .init(client: client, alpha: "a1", beta: "b1") {
-                mac.api.changeMac { $0.pace = .milliseconds(100) }
-            })
+            .init(
+                client: client, alpha: "a1", beta: "b1",
+                delayShutDown: { mac.api.changeMac { $0.pace = .milliseconds(100) } },
+                record: { picture in
+                    mac.api.changeMac { $0.recordings["a1"] = [Self.recorded(picture)] }
+                }))
     }
 }

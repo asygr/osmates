@@ -1,3 +1,4 @@
+import OSMatesMobileDomain
 import OSMatesMobilePresentation
 import SwiftUI
 
@@ -38,6 +39,7 @@ struct RootView: View {
                 savedMachine = navigation.savedMachine
             }
             .onAppear(perform: restore)
+            .onOpenURL { if let link = GlanceLink($0) { app.open(link) } }
             .onChange(of: app.opened) { showOpened() }
             .onChange(of: scenePhase, initial: true) { showOpened() }
             .onChange(of: app.own.questions.wantsNotifications, initial: true) {

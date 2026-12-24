@@ -127,6 +127,20 @@ public final class FakeAPI: UnimplementedOperations {
         return .noContent
     }
 
+    public func getDevice(_ input: Operations.GetDevice.Input) async throws -> Operations.GetDevice.Output {
+        .ok(.init(body: .json(try desk.listing(caller().id))))
+    }
+
+    public func addWatch(_ input: Operations.AddWatch.Input) async throws -> Operations.AddWatch.Output {
+        guard case .json(let request) = input.body else { throw ProblemError(400, .invalidRequest, "No Watch.") }
+        return .created(.init(body: .json(try desk.addWatch(request, to: caller().id))))
+    }
+
+    public func removeWatch(_ input: Operations.RemoveWatch.Input) async throws -> Operations.RemoveWatch.Output {
+        desk.removeWatch(input.path.watchId, of: try caller().id)
+        return .noContent
+    }
+
     public func listMachines(_ input: Operations.ListMachines.Input) async throws -> Operations.ListMachines.Output {
         let machines = state.withLock { $0.contents.machines.map(\.summary) }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }

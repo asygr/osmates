@@ -171,14 +171,6 @@ extension SavedFirst {
     }
 }
 
-extension Date {
-    // The time alone for today.
-    var shortMoment: String {
-        Calendar.current.isDateInToday(self)
-            ? formatted(.dateTime.hour().minute()) : formatted(.dateTime.month().day().hour().minute())
-    }
-}
-
 extension ActionModel.Request {
     // What the person confirms, beside Touch ID or the passcode.
     var reason: String {
@@ -230,20 +222,5 @@ extension MachineOrder {
             String(localized: "Delete a snapshot of “\(name)”", comment: "Confirmed with Touch ID")
         default: String(localized: "Change “\(name)”", comment: "Confirmed with Touch ID")
         }
-    }
-}
-
-extension MacProblem {
-    // The Mac's words, all of them.
-    var text: String { ([title, detail].compactMap(\.self) + fields.map(\.detail)).joined(separator: "\n") }
-}
-
-@MainActor extension MacFailure {
-    func text(mac: String) -> String {
-        if case .refused(let problem) = self { return problem.text }
-        if isWithoutAnswer {
-            return String(localized: "“\(mac)” didn’t answer.")
-        }
-        return String(localized: "“\(mac)” can’t be used now.")
     }
 }

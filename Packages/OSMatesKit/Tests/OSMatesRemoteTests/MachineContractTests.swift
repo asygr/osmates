@@ -23,18 +23,20 @@ import Testing
     }
 
     @Test(arguments: MachineContract.allCases) func thisMacKeepsIt(_ contract: MachineContract) async throws {
-        let mac = try await ContractMac()
+        let recorded = RecordedSession()
+        let mac = try await ContractMac(recorded: contract == .recordings ? recorded : nil)
         let (alpha, beta) = (try await mac.make("Alpha"), try await mac.make("Beta"))
         try await mac.start(alpha)
         try await contract.check(
-            .init(client: mac.client, alpha: alpha.description, beta: beta.description) {
-                mac.launcher.ignoresShutDown.withLock { $0 = true }
-            })
+            .init(
+                client: mac.client, alpha: alpha.description, beta: beta.description,
+                delayShutDown: { mac.launcher.ignoresShutDown.withLock { $0 = true } },
+                record: { try await recorded.record($0, on: alpha, named: "Alpha") }))
     }
 
     // A guest that asks its person about unsaved work stays on, and the job says so.
     @Test func shuttingDownNeverCutsThePower() async throws {
-        let mac = try await ContractMac(shutDownTimeout: .milliseconds(300))
+        let mac = try await ContractMac(shutDownTimeout: .seconds(1))
         let id = try await mac.make("Alpha")
         try await mac.start(id)
         mac.launcher.ignoresShutDown.withLock { $0 = true }
@@ -50,7 +52,7 @@ import Testing
 
     // One restart that finds the guest still on leaves it on too.
     @Test func restartingNeverCutsThePower() async throws {
-        let mac = try await ContractMac(shutDownTimeout: .milliseconds(300))
+        let mac = try await ContractMac(shutDownTimeout: .seconds(1))
         let id = try await mac.make("Alpha")
         try await mac.start(id)
         mac.launcher.ignoresShutDown.withLock { $0 = true }
@@ -239,6 +241,9 @@ import Testing
         let capabilities = try await mac.client.getMac().ok.body.json.capabilities.compactMap(\.known)
         #expect(Set(capabilities).isSuperset(of: [.createMachines, .cloneMachines, .snapshots, .settings]))
         #expect(!capabilities.contains(.moves) && !capabilities.contains(.receiveMachines))
+        #expect(!capabilities.contains(.recordings))
+        let recording = try await ContractMac(recorded: RecordedSession())
+        #expect(try await recording.client.getMac().ok.body.json.capabilities.contains { $0.known == .recordings })
     }
 
     // A person lets one Mac send machines, by the name it has in their store, and takes that back. A phone never does.

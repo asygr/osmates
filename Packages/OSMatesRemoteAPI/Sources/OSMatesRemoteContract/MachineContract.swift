@@ -8,7 +8,7 @@ import Testing
 public enum MachineContract: String, CaseIterable, Sendable {
     case pages, aMachineThatIsGone, whyNot, oneEffectForOneKey, turningOnAndOff, forcingOff, restarting, suspending
     case resuming, oneOrderAtATime, forcingOffDuringARestart
-    case snapshots, reverting, settings, network, growing, cloning, deleting, creations, jobs, usage, events
+    case snapshots, reverting, settings, network, growing, cloning, deleting, creations, jobs, usage, recordings, events
 
     // A Mac with two machines: “Alpha” runs, and “Beta” is off. Neither has a snapshot.
     public struct Mac: Sendable {
@@ -17,13 +17,19 @@ public enum MachineContract: String, CaseIterable, Sendable {
         public var beta: String
         // From here on, a guest that is asked to turn off stays on for a while.
         public var delayShutDown: @Sendable () -> Void
+        // An agent's session on Alpha is recorded: a look at the screen that gives this picture, then a command.
+        public var record: @Sendable (Data) async throws -> Void
 
         // `client` signs what has to be confirmed.
-        public init(client: Client, alpha: String, beta: String, delayShutDown: @escaping @Sendable () -> Void) {
+        public init(
+            client: Client, alpha: String, beta: String, delayShutDown: @escaping @Sendable () -> Void,
+            record: @escaping @Sendable (Data) async throws -> Void
+        ) {
             self.client = client
             self.alpha = alpha
             self.beta = beta
             self.delayShutDown = delayShutDown
+            self.record = record
         }
     }
 
@@ -50,6 +56,7 @@ public enum MachineContract: String, CaseIterable, Sendable {
         case .creations: try await mac.creations()
         case .jobs: try await mac.jobs()
         case .usage: try await mac.usage()
+        case .recordings: try await mac.recordings()
         case .events: try await mac.events()
         }
     }
@@ -469,6 +476,56 @@ extension MachineContract.Mac {
         let usage = try await client.getMachineUsage(path: .init(machineId: beta)).ok.body.json
         let disk = try await client.getSettings(path: .init(machineId: beta)).ok.body.json.diskBytes?.value
         #expect(usage.diskBytes == disk)
+    }
+
+    // MARK: - Recordings
+
+    fileprivate func recordings() async throws {
+        let none = try await client.listRecordings(path: .init(machineId: alpha)).ok.body.json
+        #expect(none.items.isEmpty && none.nextCursor == nil && !none.isRecording)
+        let picture = Data(0..<200)
+        try await record(picture)
+        let recording = try #require(
+            try await client.listRecordings(path: .init(machineId: alpha)).ok.body.json.items.first)
+        #expect(recording.agent == "Claude Code" && recording.stepCount == 2 && recording.endedAt != nil)
+        #expect(recording.videoId == nil && recording.sizeBytes >= picture.count)
+        #expect(try await client.listRecordings(path: .init(machineId: beta)).ok.body.json.items.isEmpty)
+
+        func steps(_ query: Operations.ListRecordingSteps.Input.Query) async throws -> Schemas.RecordingStepPage {
+            try await client.listRecordingSteps(
+                path: .init(machineId: alpha, recordingId: recording.id), query: query
+            ).ok.body.json
+        }
+        let first = try await steps(.init(limit: 1))
+        let second = try await steps(.init(limit: 1, cursor: first.nextCursor))
+        #expect((first.items + second.items).map(\.step.action.known) == [.look, .run] && second.nextCursor == nil)
+        #expect((first.items + second.items).allSatisfy { $0.step.actor.kind.known == .agent })
+        let media = try #require(first.items.first?.pictureId)
+
+        func get(_ id: String, range: String? = nil, ifRange: String? = nil) async throws
+            -> Operations.GetRecordingMedia.Output
+        {
+            try await client.getRecordingMedia(
+                path: .init(machineId: alpha, recordingId: recording.id, mediaId: id),
+                headers: .init(range: range, ifRange: ifRange))
+        }
+        let whole = try await get(media).ok
+        #expect(try await Data(collecting: whole.body.binary, upTo: 1024) == picture)
+        let tag = whole.headers.eTag
+        for (range, bytes) in [("bytes=10-19", 10..<20), ("bytes=190-", 190..<200), ("bytes=-5", 195..<200)] {
+            let part = try await get(media, range: range, ifRange: tag).partialContent
+            #expect(part.headers.contentRange == "bytes \(bytes.lowerBound)-\(bytes.upperBound - 1)/200", "\(range)")
+            #expect(try await Data(collecting: part.body.binary, upTo: 1024) == picture[bytes], "\(range)")
+        }
+        // Another version of the file is sent whole.
+        let other = try await get(media, range: "bytes=10-19", ifRange: "\"other\"").ok
+        #expect(try await Data(collecting: other.body.binary, upTo: 1024) == picture)
+        #expect(try await refusal { try await get(media, range: "bytes=200-").ok }.code.known == .invalidRequest)
+        #expect(try await refusal { try await get("no-such-file").ok }.code.known == .noSuchMedia)
+        #expect(
+            try await refusal {
+                try await client.listRecordingSteps(path: .init(machineId: beta, recordingId: recording.id)).ok
+            }.code.known == .noSuchRecording)
     }
 
     // MARK: - Events

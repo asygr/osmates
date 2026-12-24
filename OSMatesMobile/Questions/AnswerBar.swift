@@ -73,3 +73,15 @@ extension QuestionModel {
     // Without a passcode there is an alert that helps.
     var shownFailure: AnswerFailure? { failure == .refused(.cannotConfirm) ? nil : failure }
 }
+
+extension DeviceOwner.Proof {
+    // Under Allow: what comes after the tap.
+    var text: String {
+        switch self {
+        case .faceID: String(localized: "Allow asks for Face ID.")
+        case .touchID: String(localized: "Allow asks for Touch ID.")
+        case .opticID: String(localized: "Allow asks for Optic ID.")
+        case .passcode: String(localized: "Allow asks for your passcode.")
+        }
+    }
+}

@@ -524,6 +524,7 @@ let deviceCalls = DeviceCalls(
     access: deviceAccess,
     machines: DeviceMachines(
         service: supervisor, jobs: jobs, audit: reader, host: host, roaming: roaming, moves: moves,
+        recordings: recordingStore,
         arrived: { id, name, mac in await notices.arrived(id, name: name, from: mac) }),
     events: deviceEvents)
 gate.nameHolders(running: supervisor, jobs: jobs)

@@ -44,6 +44,9 @@
         case questionAllowed, questionDenied, questionAllowedElsewhere, questionDeniedOnMac, questionWithdrawn,
             questionReplaced, questionExpired, questionTimeUp
         case screenQuestion
+        case recordings, recordingsEmpty, recordingsOff, recordingsStale
+        case recording, recordingPictures, recordingLost
+        case watchNone, watchNoApp, watchNotOpened, watchReady, watchOn, watchMacAway
         case notificationsOn, notificationsOff, notificationsDenied, notificationsNoAccount, notificationsRestricted,
             notificationsUnavailable, notificationsNotInBuild, notificationsMacProblem, notificationsMacNotTold,
             notificationsNotTurnedOn, notificationsNotTurnedOff
@@ -82,7 +85,7 @@
             case .loading: .waiting
             case .stale, .machineStale, .snapshotsStale, .snapshotStale, .activityStale, .machineSettingsStale,
                 .screenMacAway, .questionSending, .questionSent, .questionUnconfirmed, .questionNotSent,
-                .questionOffline, .questionTimeUp, .questionsUnreachable:
+                .questionOffline, .questionTimeUp, .questionsUnreachable, .recordingsStale, .watchMacAway:
                 .dropped(.unreachable)
             case .connecting, .machineConnecting, .screenConnecting, .screenReconnecting: .dropped(nil)
             case .unreachable, .vpnNeeded, .macSettingsOffline, .machineUnreachable, .macRemovedHere,
@@ -125,6 +128,7 @@
                             if self == .noPasscode || self == .allowAgain || self == .questionNoPasscode {
                                 throw MacFailure.cannotConfirm
                             }
+                            if rawValue.hasPrefix("watch") { return }
                             try await Composition.confirmForDemo($0)
                         })
                 else { continue }
@@ -156,6 +160,7 @@
                 desk: desk(library, of: Self.mac),
                 service: StagedPairing(outcome: pairing ?? .waiting), device: device,
                 hasPasscode: { self != .noPasscode && self != .questionNoPasscode },
+                watch: watchLink.map { WatchPairing(link: $0, library: library) },
                 makeDemo: { try Composition.demo(agent: agent) })
         }
 
@@ -172,6 +177,7 @@
             switch self {
             case .snapshotsStale, .snapshotStale: "/snapshots"
             case .activityStale: "/activity"
+            case .recordingsStale: "/recordings"
             case .machineSettingsStale: "/settings"
             case _ where isAboutQuestions: "/questions"
             default: "/machines"
@@ -183,6 +189,9 @@
             case .creationStopped, .removeCreation: mac.failNextCreation()
             case .machineFailed: mac.failNextSuspend()
             case .notificationsMacProblem: mac.refuseNotifications()
+            case .recordingsEmpty: mac.forgetRecordings(isRecording: true)
+            case .recordingsOff: mac.forgetRecordings(isRecording: false)
+            case .recordingLost: mac.loseRecordedMedia()
             default: stageQuestions(mac)
             }
         }
@@ -343,6 +352,8 @@
                 .notificationsNotTurnedOff:
                 navigation.tab = .settings
                 navigation[pagesOf: .settings] = [.notifications]
+            case .watchNone, .watchNoApp, .watchNotOpened, .watchReady, .watchOn, .watchMacAway:
+                Task { await openWatch(navigation, app) }
             case .addMac: navigation.adding = app.addMac()
             case .scanner, .scannerOtherCode, .cameraOff, .cameraMissing:
                 let model = app.addMac()
@@ -374,7 +385,8 @@
                 .noPasscode,
                 .allowAgain, .snapshots, .snapshotsEmpty, .takeSnapshot, .takeSnapshotOff, .snapshot, .revertSnapshot,
                 .deleteSnapshot, .activity, .activityEmpty, .machineSettings, .machineSettingsOff, .growDisk,
-                .snapshotsStale, .snapshotStale, .activityStale, .machineSettingsStale:
+                .snapshotsStale, .snapshotStale, .activityStale, .machineSettingsStale, .recordings, .recordingsEmpty,
+                .recordingsOff, .recordingsStale, .recording, .recordingPictures, .recordingLost:
                 Task { await openWork(navigation, app, actions) }
             default: break
             }
@@ -534,6 +546,17 @@
                 await askAboutSnapshot(reference, app, actions)
             case .activity, .activityEmpty, .activityStale:
                 if let reference { await open(.activity(reference)) }
+            case .recordings, .recordingsEmpty, .recordingsOff, .recordingsStale:
+                if let reference { await open(.recordings(reference)) }
+            case .recording, .recordingPictures, .recordingLost:
+                guard let reference else { return }
+                let list = RecordingsModel(reference, in: app.library)
+                await list.read()
+                let wantsVideo = self != .recordingPictures
+                guard let recording = list.recordings.first(where: { ($0.videoID != nil) == wantsVideo }) else {
+                    return
+                }
+                await open(.recordings(reference), .recording(recording, of: reference))
             case .machineSettings, .machineSettingsOff, .machineSettingsStale:
                 if let reference { await open(.machineSettings(reference)) }
             default: break

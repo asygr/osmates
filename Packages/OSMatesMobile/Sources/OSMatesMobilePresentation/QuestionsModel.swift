@@ -59,6 +59,7 @@ public final class QuestionsModel {
     private let clock: () -> Date
     private var follower: Task<Void, Never>?
     private var timer: Task<Void, Never>?
+    @ObservationIgnored var listChanged: () -> Void = {}
 
     init(desk: QuestionDesk, clock: @escaping () -> Date = { .now }) {
         self.desk = desk
@@ -91,6 +92,7 @@ public final class QuestionsModel {
     }
 
     private func changed() {
+        defer { listChanged() }
         now = clock()
         let waiting = all.filter(isOpen)
         let new = waiting.last { !known.contains($0.reference) && knownMacs.contains($0.macID) }

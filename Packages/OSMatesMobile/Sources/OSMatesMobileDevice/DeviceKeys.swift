@@ -22,6 +22,15 @@ public struct DeviceKeySet: Sendable {
     }
 }
 
+extension WatchIntroduction {
+    public init(name: String, model: String?, keys: DeviceKeySet) {
+        self.init(
+            id: keys.tls.publicKey.thumbprint, name: name, model: model,
+            tlsKey: keys.tls.publicKey.x963Representation, answerKey: keys.answer.x963Representation,
+            sealingKey: keys.sealing.x963Representation)
+    }
+}
+
 public struct SigningKey: Sendable {
     public var publicKey: P256.Signing.PublicKey
     // Gives the raw 64 bytes.

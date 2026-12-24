@@ -32,6 +32,8 @@ public final class PairingDesk: Sendable {
         var pairedAt: Date
         // What signs its answers now. `again` changes these and nothing else.
         var keys: Schemas.DeviceKeys
+        // The iPhone that added this Watch.
+        var owner: String?
     }
 
     private struct Request {
@@ -121,11 +123,14 @@ public final class PairingDesk: Sendable {
         }
     }
 
+    // With the Watches it added.
     public func remove(_ device: String) {
         change { state in
-            guard state.devices.removeValue(forKey: device) != nil else { return }
-            state.removed.insert(device)
-            state.refusals[device] = nil
+            for id in state.devices.filter({ $0.key == device || $0.value.owner == device }).keys {
+                state.devices[id] = nil
+                state.removed.insert(id)
+                state.refusals[id] = nil
+            }
         }
     }
 
@@ -145,6 +150,11 @@ public final class PairingDesk: Sendable {
     // The device's ID is the thumbprint of its TLS key.
     public func isPaired(_ id: String) -> Bool { device(id) != nil }
 
+    // `.anyone` for a key the Mac doesn't know.
+    public func callerKind(of id: String) -> OperationRule.Caller {
+        device(id).map { $0.owner == nil ? .device : .watch } ?? .anyone
+    }
+
     // What a paired device signs its confirmations with.
     public func confirmationKey(of id: String) -> P256.Signing.PublicKey? { device(id)?.keys.confirmation?.signingKey }
 
@@ -161,6 +171,46 @@ public final class PairingDesk: Sendable {
     ) {
         let now = now()
         change { $0.devices[id] = Device(name: name, kind: kind, pairedAt: now, keys: keys) }
+    }
+
+    func addWatch(_ asked: Schemas.WatchRequest, to owner: String) throws -> Schemas.Device {
+        guard let id = asked.tlsKey.signingKey?.thumbprint, asked.answerKey.signingKey != nil,
+            asked.sealingKey.agreementKey != nil
+        else { throw ProblemError(400, .invalidRequest, "One of the keys isn't one.") }
+        let now = now()
+        return try change { state in
+            guard state.devices[owner]?.kind.known == .iPhone else {
+                throw ProblemError(409, .notAnIPhone, "Only an iPhone adds an Apple Watch.")
+            }
+            let keys = Schemas.DeviceKeys(answer: asked.answerKey, sealing: asked.sealingKey)
+            let others = state.devices.filter { $0.key != id }.values.flatMap(\.keys.thumbprints)
+            guard state.devices[id].map({ $0.owner == owner }) ?? true,
+                Set(others).isDisjoint(with: keys.thumbprints)
+            else { throw ProblemError(409, .keyInUse, "Another device has one of these keys.") }
+            state.devices[id] = Device(
+                name: asked.name, kind: .init(.appleWatch), pairedAt: now, keys: keys, owner: owner)
+            state.removed.remove(id)
+            return .init(
+                id: id, name: asked.name, kind: .init(.appleWatch), pairedAt: now, canConfirm: false, watches: [])
+        }
+    }
+
+    func removeWatch(_ id: String, of owner: String) {
+        guard device(id)?.owner == owner else { return }
+        remove(id)
+    }
+
+    func listing(_ id: String) throws -> Schemas.Device {
+        try state.withLock { state in
+            guard let device = state.devices[id] else {
+                throw ProblemError(401, .deviceNotPaired, "This Mac isn't paired with the device.")
+            }
+            let watches = state.devices.filter { $0.value.owner == id }
+                .map { Schemas.PairedWatch(id: $0.key, name: $0.value.name, pairedAt: $0.value.pairedAt) }
+            return .init(
+                id: id, name: device.name, kind: device.kind, pairedAt: device.pairedAt,
+                canConfirm: device.keys.confirmation != nil, watches: watches.sorted { $0.pairedAt < $1.pairedAt })
+        }
     }
 
     // What a device keeps of the Mac.

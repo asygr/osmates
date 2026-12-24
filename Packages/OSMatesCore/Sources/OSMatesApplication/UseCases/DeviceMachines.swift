@@ -12,13 +12,15 @@ public struct DeviceMachines: Sendable {
     let host: HostCapacity
     let roaming: Roaming?
     let moves: MachineMoves?
+    let recordings: DeviceRecordings?
     let arrived: Arrived
     // How long an order waits to hear that its job was refused at once.
     let refusalWait: Duration
 
     public init(
         service: VirtualMachineSupervisor, jobs: JobQueue, audit: any AuditService, host: HostCapacity,
-        roaming: Roaming? = nil, moves: MachineMoves? = nil, refusalWait: Duration = .milliseconds(400),
+        roaming: Roaming? = nil, moves: MachineMoves? = nil, recordings: (any RecordingStore)? = nil,
+        refusalWait: Duration = .milliseconds(400),
         arrived: @escaping Arrived = { _, _, _ in }
     ) {
         self.service = service
@@ -27,6 +29,7 @@ public struct DeviceMachines: Sendable {
         self.host = host
         self.roaming = roaming
         self.moves = moves
+        self.recordings = recordings.map { DeviceRecordings(store: $0, audit: audit) }
         self.refusalWait = refusalWait
         self.arrived = arrived
     }
@@ -35,6 +38,7 @@ public struct DeviceMachines: Sendable {
         var capabilities: [MacCapability] = [.createMachines, .cloneMachines, .snapshots, .settings]
         if await !targets().isEmpty { capabilities.append(.moves) }
         if roaming != nil, device?.sendsAs != nil { capabilities.append(.receiveMachines) }
+        if recordings != nil { capabilities.append(.recordings) }
         return capabilities
     }
 
@@ -101,7 +105,23 @@ public struct DeviceMachines: Sendable {
                     target.problem = target.problem ?? why
                     return target
                 })
+        case .recordings(let id, let after, let limit):
+            let (recordings, machine) = (try recorded(), try await find(id))
+            return .recordings(try await recordings.page(of: machine, after: after, limit: limit))
+        case .recordingSteps(let id, let recording, let after, let limit):
+            let (recordings, machine) = (try recorded(), try await find(id))
+            let page = try await recordings.steps(of: recording, on: machine, after: after, limit: limit)
+            return .recordingSteps(page.items, next: page.next)
+        case .recordingMedia(let id, let recording, let media, let offset, let count):
+            let (recordings, machine) = (try recorded(), try await find(id))
+            return .recordingMedia(
+                try await recordings.media(media, of: recording, on: machine, from: offset, count: count))
         }
+    }
+
+    private func recorded() throws -> DeviceRecordings {
+        guard let recordings else { throw DeviceRecordings.noSuchRecording }
+        return recordings
     }
 
     // A name can belong to another machine by the time it is asked about, so only an ID finds one.

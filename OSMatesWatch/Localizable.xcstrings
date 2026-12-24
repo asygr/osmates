@@ -1,0 +1,332 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ is paused" : {
+      "comment" : "An agent, while a person uses its machine"
+    },
+    "%@ is using it" : {
+      "comment" : "An agent and a machine"
+    },
+    "Add a Mac" : {
+
+    },
+    "Address" : {
+
+    },
+    "Administrator" : {
+
+    },
+    "Agent" : {
+
+    },
+    "Allow" : {
+
+    },
+    "Allowed on another device at %@" : {
+
+    },
+    "Allowed on this %@ at %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Allowed on this %1$@ at %2$@"
+          }
+        }
+      }
+    },
+    "Allowed on your Mac at %@" : {
+
+    },
+    "Allows it for: %@" : {
+
+    },
+    "Another device uses these keys. Remove it on your Mac, then try again." : {
+
+    },
+    "Answer Until" : {
+
+    },
+    "Apple Watch Is Locked" : {
+
+    },
+    "Calls itself “%@”" : {
+
+    },
+    "Can’t be reached" : {
+
+    },
+    "Can’t Read Your Macs" : {
+
+    },
+    "Can’t use this %@’s keys" : {
+
+    },
+    "Closed on your Mac at %@" : {
+
+    },
+    "Connecting…" : {
+
+    },
+    "Delete Machine" : {
+
+    },
+    "Demo Mac" : {
+
+    },
+    "Don’t Allow" : {
+
+    },
+    "Failed" : {
+
+    },
+    "Free up some space on your Apple Watch, then open OSMates again." : {
+
+    },
+    "From the Mac" : {
+
+    },
+    "From the Machine" : {
+
+    },
+    "In the Machine" : {
+
+    },
+    "It isn’t on your Mac anymore." : {
+
+    },
+    "Last updated %@" : {
+
+    },
+    "Leave Demo" : {
+
+    },
+    "Local Network is off" : {
+
+    },
+    "Mac" : {
+
+    },
+    "Machine" : {
+
+    },
+    "May have removed this %@" : {
+
+    },
+    "Needs an update of OSMates" : {
+
+    },
+    "No Machines" : {
+
+    },
+    "No network" : {
+
+    },
+    "Nobody answered in time" : {
+
+    },
+    "Not allowed on another device at %@" : {
+
+    },
+    "Not allowed on this %@ at %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Not allowed on this %1$@ at %2$@"
+          }
+        }
+      }
+    },
+    "Not allowed on your Mac at %@" : {
+
+    },
+    "Not on your Mac anymore" : {
+
+    },
+    "Not signed, so the name isn’t proven" : {
+
+    },
+    "Off" : {
+      "comment" : "The state of a machine"
+    },
+    "Offline" : {
+
+    },
+    "On the Mac" : {
+
+    },
+    "On your iPhone, open OSMates, then Settings > Apple Watch, and turn on your Mac." : {
+
+    },
+    "OSMates Can’t Open Its Folder" : {
+
+    },
+    "OSMates Can’t Use Its Keys" : {
+
+    },
+    "Paused" : {
+
+    },
+    "Question" : {
+
+    },
+    "Question Not Found" : {
+
+    },
+    "Questions" : {
+
+    },
+    "Read and Write" : {
+
+    },
+    "Read Only" : {
+
+    },
+    "Removed this %@" : {
+
+    },
+    "Replaced by a newer question" : {
+
+    },
+    "Restart your Apple Watch, then open OSMates again." : {
+
+    },
+    "Running" : {
+
+    },
+    "Runs in a virtual machine" : {
+
+    },
+    "Runs on another computer" : {
+
+    },
+    "Sending your answer…" : {
+
+    },
+    "Sent, waiting for your Mac" : {
+
+    },
+    "Shutting Down" : {
+
+    },
+    "Signed by %@" : {
+
+    },
+    "Signed by Apple" : {
+
+    },
+    "Signed by its developer" : {
+
+    },
+    "Snapshots" : {
+
+    },
+    "Starting" : {
+
+    },
+    "Suspended" : {
+
+    },
+    "The agent asked again. Answer the newer question." : {
+
+    },
+    "The agent doesn’t need it anymore" : {
+
+    },
+    "The agent got no permission. It can ask again." : {
+
+    },
+    "The agent may have asked again in other words." : {
+
+    },
+    "The Agent’s Reason" : {
+
+    },
+    "The time to answer is up" : {
+
+    },
+    "This app needs an update" : {
+
+    },
+    "This can’t be undone." : {
+
+    },
+    "This machine isn’t on your Mac anymore." : {
+
+    },
+    "This question isn’t on “%@” anymore." : {
+
+    },
+    "This recording isn’t on your Mac anymore." : {
+
+    },
+    "Time Left" : {
+
+    },
+    "To allow this, answer on your iPhone or Mac." : {
+
+    },
+    "To see how the question ended, look at “%@”." : {
+
+    },
+    "To the Mac" : {
+
+    },
+    "To the Machine" : {
+
+    },
+    "Try Again" : {
+
+    },
+    "Try the Demo" : {
+
+    },
+    "Unlock it, then open OSMates again." : {
+
+    },
+    "Unlock your Apple Watch, then open OSMates again." : {
+
+    },
+    "Update OSMates on your Mac to see this." : {
+
+    },
+    "Waiting to Start" : {
+
+    },
+    "What It Can Do" : {
+
+    },
+    "Your Mac can’t answer this now. Try again in a minute." : {
+
+    },
+    "Your Mac can’t tell which program this is" : {
+
+    },
+    "Your Mac didn’t say whether your answer came in time" : {
+
+    },
+    "Your Mac doesn’t have this picture or video anymore." : {
+
+    },
+    "Your Mac knows this device as something other than an iPhone." : {
+
+    },
+    "“%@” can’t be reached now. It gets your answer from iCloud." : {
+
+    },
+    "“%@” can’t be used now." : {
+
+    },
+    "“%@” didn’t answer." : {
+
+    },
+    "“%@” didn’t get your answer. Check the connection, then answer again." : {
+
+    },
+    "“%@” hasn’t said yet how the question ended." : {
+
+    }
+  },
+  "version" : "1.0"
+}

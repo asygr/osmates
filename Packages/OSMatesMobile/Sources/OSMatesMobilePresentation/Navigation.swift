@@ -17,13 +17,38 @@ public enum Route: Hashable, Sendable {
     case snapshot(MachineReference, id: String)
     case activity(MachineReference)
     case machineSettings(MachineReference)
+    case recordings(MachineReference)
+    case recording(Recording, of: MachineReference)
+    case watch
 }
 
-// Where a tapped notification leads.
-public enum OpenedNotification: Hashable, Sendable {
+// Where a tapped notification or widget leads.
+public enum OpenedPlace: Hashable, Sendable {
     case question(QuestionReference)
-    // One without a question that can be opened: it is over, or its words couldn't be read.
-    case list
+    // Also of a notification whose question is over or couldn't be read.
+    case questions
+    case machine(MachineReference)
+    case machines
+
+    init(_ link: GlanceLink) {
+        self =
+            switch link {
+            case .question(let question): .question(question)
+            case .questions: .questions
+            case .machine(let machine): .machine(machine)
+            case .machines: .machines
+            }
+    }
+}
+
+extension GlanceLink {
+    var macID: String? {
+        switch self {
+        case .question(let question): question.macID
+        case .machine(let machine): machine.macID
+        case .questions, .machines: nil
+        }
+    }
 }
 
 // A machine as it is, or one of its snapshots.
@@ -73,11 +98,20 @@ public final class Navigation {
     // Only when the person asks for it: a page never comes up by itself under their fingers.
     public func open(_ question: QuestionReference) { showQuestions([.question(question)]) }
 
-    public func open(_ notification: OpenedNotification) {
-        switch notification {
+    public func open(_ place: OpenedPlace) {
+        switch place {
         case .question(let question): open(question)
-        case .list: showQuestions([])
+        case .questions: showQuestions([])
+        case .machine(let machine): showMachines(machine)
+        case .machines: showMachines(nil)
         }
+    }
+
+    private func showMachines(_ machine: MachineReference?) {
+        fullScreen = nil
+        tab = .machines
+        pages[.machines] = nil
+        self.machine = machine
     }
 
     private func showQuestions(_ pages: [Route]) {

@@ -181,7 +181,7 @@ private struct TLSRequests {
         let id = key.thumbprint
         mac.transport.connect(
             as: Caller(
-                id: id, kind: mac.api.desk.isPaired(id) ? .device : .anyone, tlsKey: key,
+                id: id, kind: mac.api.desk.callerKind(of: id), tlsKey: key,
                 confirmationKey: mac.api.desk.confirmationKey(of: id)))
         guard let url = URL(string: "https://localhost") else { return }
         let (response, body) = try await mac.transport.send(request, body: body, baseURL: url, operationID: "")

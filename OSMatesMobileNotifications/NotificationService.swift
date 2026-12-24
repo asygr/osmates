@@ -4,6 +4,7 @@ import OSMatesMobileDomain
 import OSMatesMobileQuestions
 import Synchronization
 import UserNotifications
+import WidgetKit
 
 // Opens the sealed question a notification of iCloud names. It has the one key that opens, and none that answers.
 final class NotificationService: UNNotificationServiceExtension {
@@ -50,7 +51,24 @@ private final class Delivery: Sendable {
         notification.fill(content) { $0.text }
         // Before the new one is shown, so that both are never there.
         if case .closed(let question, _) = notification { await SystemNotices.remove(question) }
+        await tellWidgets(notification)
         deliver(content)
+    }
+
+    private func tellWidgets(_ notification: QuestionNotification) async {
+        guard BuildFeatures.current.appGroup != nil, let folder = try? BuildFeatures.current.folder() else { return }
+        let file = GlanceFile(folder: folder)
+        switch notification {
+        case .question(let question):
+            try? await file.change { glance in
+                guard !glance.questions.contains(where: { $0.id == question.reference }) else { return }
+                glance.questions.append(Glance.Question(question))
+            }
+        case .closed(let question, _):
+            try? await file.change { glance in glance.questions.removeAll { $0.id == question } }
+        case .over, .notMine, .unread: return
+        }
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     private func read(_ recordName: String?) async -> QuestionNotification {

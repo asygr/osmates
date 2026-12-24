@@ -7,28 +7,46 @@ public final class AppModel {
     // The Macs of this device. They stay connected beside the demo.
     public let own: LibraryModel
     public private(set) var demo: LibraryModel?
-    // What a notification the person tapped is about, until a window shows it.
-    public var opened: OpenedNotification?
+    // What a notification or a widget the person tapped is about, until a window shows it.
+    public var opened: OpenedPlace?
     private let makeDemo: () throws -> QuestionDesk
     private let service: any PairingService
     private let device: DeviceDescription
     let hasPasscode: () -> Bool
+    // Nil where there is no Apple Watch to speak of.
+    public let watch: WatchModel?
+    private let glances: GlanceKeeper?
 
     public init(
         desk: QuestionDesk, service: any PairingService, device: DeviceDescription,
-        hasPasscode: @escaping () -> Bool, makeDemo: @escaping () throws -> QuestionDesk
+        hasPasscode: @escaping () -> Bool, glances: GlanceKeeper? = nil, watch: WatchPairing? = nil,
+        makeDemo: @escaping () throws -> QuestionDesk
     ) {
         own = LibraryModel(desk: desk)
+        self.glances = glances
+        self.watch = watch.map { WatchModel($0) }
         self.service = service
         self.device = device
         self.hasPasscode = hasPasscode
         self.makeDemo = makeDemo
+        own.changed = { [weak self] in
+            self?.watch?.follow()
+            self?.showGlance()
+        }
+    }
+
+    private func showGlance() {
+        let library = library
+        Task { [glances] in await glances?.show(library) }
     }
 
     public var library: LibraryModel { demo ?? own }
     public var isDemo: Bool { demo != nil }
 
-    public func start() { own.start() }
+    public func start() {
+        own.start()
+        watch?.start()
+    }
 
     // A notification's button started the app without a window. No Mac is connected then but the one that gets the answer.
     public func startInBackground() async {
@@ -41,22 +59,29 @@ public final class AppModel {
         leaveDemo()
         start()
         guard let token, let question = await own.questions.open(token: token) else {
-            opened = .list
+            opened = .questions
             return
         }
         opened = .question(question)
     }
 
+    public func open(_ link: GlanceLink) {
+        if isDemo, let mac = link.macID, demo?.mac(mac) == nil { leaveDemo() }
+        opened = OpenedPlace(link)
+    }
+
     public func startDemo() {
         guard demo == nil, let desk = try? makeDemo() else { return }
         let model = LibraryModel(desk: desk)
-        model.start()
+        model.changed = { [weak self] in self?.showGlance() }
         demo = model
+        model.start()
     }
 
     public func leaveDemo() {
         guard let old = demo else { return }
         demo = nil
+        showGlance()
         Task { await old.stop() }
     }
 
@@ -86,6 +111,7 @@ public final class AppModel {
     }
 
     public func enterBackground() async {
+        await glances?.show(library)
         await own.enterBackground()
         await demo?.enterBackground()
     }

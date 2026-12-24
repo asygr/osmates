@@ -16,6 +16,7 @@ public struct ServedProblem: Error, Codable, Hashable, Sendable {
         case noAgent, nothingToUndo, noPicture, noDisplay, guestUnavailable
         case noSuchSnapshot, snapshotNameInUse, snapshotFailed, memoryNotSaved, diskFragmented
         case settingNeedsMachineOff, diskNotGrowable
+        case noSuchRecording, noSuchMedia
 
         // An edit of settings that are older than the Mac's is told apart from the other stale questions by its status.
         public var name: String { self == .settingsChanged ? Self.changedSinceShown.rawValue : rawValue }

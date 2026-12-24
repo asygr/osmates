@@ -312,14 +312,14 @@ actor MacKeeper {
         }
     }
 
-    // A Mac that doesn't have this part yet still shows its machines.
+    // A Mac that doesn't have this part yet, or keeps it from a Watch, still shows its machines.
     private func offered<Value: Sendable>(
         _ otherwise: Value, _ body: () async throws(MacFailure) -> Value
     ) async throws(MacFailure) -> Value {
         do throws(MacFailure) {
             return try await body()
         } catch {
-            guard error.isRefusal(MacProblem.noSuchOperation) else { throw error }
+            guard error.isNotOffered else { throw error }
             return otherwise
         }
     }
@@ -330,9 +330,7 @@ actor MacKeeper {
             put(try await link.job(id))
             return true
         } catch {
-            guard error.isRefusal(MacProblem.noSuchJob) || error.isRefusal(MacProblem.noSuchOperation) else {
-                throw error
-            }
+            guard error.isRefusal(MacProblem.noSuchJob) || error.isNotOffered else { throw error }
             snapshot.jobs.removeAll { $0.id == id }
             return false
         }
@@ -359,5 +357,11 @@ actor MacKeeper {
         snapshot.state = state
         if !state.isConnected { snapshot.isCurrent = false }
         await changed(snapshot)
+    }
+}
+
+extension MacFailure {
+    fileprivate var isNotOffered: Bool {
+        isRefusal(MacProblem.noSuchOperation) || isRefusal(MacProblem.callerNotAllowed)
     }
 }

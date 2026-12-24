@@ -66,6 +66,17 @@ public protocol MacLink: Sendable {
     func send(_ answer: SentAnswer) async throws(MacFailure) -> AgentQuestion
     // Whether the Mac pushes questions to this device through the iCloud account with this name.
     func setNotifications(_ isOn: Bool, account: String?) async throws(MacFailure) -> MacNotifications
+    func recordings(of machineID: String, after cursor: String?) async throws(MacFailure) -> RecordingPage
+    func steps(of recording: RecordingReference, after cursor: String?) async throws(MacFailure) -> RecordingStepPage
+    func picture(_ id: String, of recording: RecordingReference) async throws(MacFailure) -> MachinePicture
+    // As many of the video's bytes as there are. With `tag`, only of the file that had it.
+    func video(
+        _ id: String, of recording: RecordingReference, bytes: Range<Int64>, tag: String?
+    ) async throws(MacFailure) -> MediaPart
+    // The Apple Watches this iPhone added.
+    func watches() async throws(MacFailure) -> [PairedWatch]
+    func addWatch(_ watch: WatchIntroduction, key: OrderKey) async throws(MacFailure)
+    func removeWatch(_ id: String) async throws(MacFailure)
     // The Mac forgets this device.
     func removeThisDevice() async throws(MacFailure)
     func close()
@@ -177,6 +188,12 @@ public protocol PairingConversation: Sendable {
 public protocol MacStore: Sendable {
     func load() async throws -> [PairedMac]
     func save(_ macs: [PairedMac]) async throws
+}
+
+// What the widgets read, in the folder they share with the app.
+public protocol GlanceStore: Sendable {
+    func load() async throws -> Glance
+    func save(_ glance: Glance) async throws
 }
 
 public struct NetworkPath: Hashable, Sendable {

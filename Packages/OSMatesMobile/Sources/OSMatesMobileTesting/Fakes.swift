@@ -60,6 +60,17 @@ public final class ScriptedConnector: MacConnecting {
         }
     }
 
+    // The others can't be reached. Each of `count` Macs asks once.
+    public func answer(_ link: FakeLink, onlyAs id: String, of count: Int) {
+        for _ in 0..<count {
+            next.yield { mac in
+                guard mac.id == id else { return .failure(.unreachable) }
+                let details = MacDetails(name: mac.name, macOSVersion: "27.1", appVersion: "0.9.0", addresses: [])
+                return .success(MacConnection(link: link, address: mac.addresses[0], details: details))
+            }
+        }
+    }
+
     public func connect(to mac: PairedMac) async throws(MacFailure) -> MacConnection {
         asked.withLock { $0.append(mac) }
         var iterator = answers.makeAsyncIterator()
@@ -100,6 +111,11 @@ public final class FakeLink: MacLink {
         var answerEnd: AsyncStream<Void>.Continuation?
         var notifications: [(isOn: Bool, account: String?)] = []
         var notificationsProblem: MacProblem?
+        var recordings: [Recording] = []
+        var isRecording = false
+        var recordingSteps: [RecordingStep] = []
+        var media: [String: Data] = [:]
+        var watches: [PairedWatch] = []
     }
 
     public struct SentOrder: Hashable, Sendable {
@@ -402,6 +418,74 @@ public final class FakeLink: MacLink {
             return MacNotifications(
                 isOn: isOn && state.notificationsProblem == nil, problem: state.notificationsProblem)
         }
+    }
+
+    public func set(recordings: [Recording], isRecording: Bool) {
+        state.withLock { ($0.recordings, $0.isRecording) = (recordings, isRecording) }
+    }
+    public func set(steps: [RecordingStep], media: [String: Data] = [:]) {
+        state.withLock { ($0.recordingSteps, $0.media) = (steps, media) }
+    }
+    public func set(watches: [PairedWatch]) { state.withLock { $0.watches = watches } }
+    public var watchList: [PairedWatch] { state.withLock { $0.watches } }
+
+    // Two a page, as the activity.
+    private func page<Item: Identifiable>(_ items: [Item], after cursor: String?) -> ([Item], next: String?)
+    where Item.ID == String {
+        let start = cursor.flatMap { cursor in items.firstIndex { $0.id == cursor } }.map { $0 + 1 } ?? 0
+        let page = Array(items.dropFirst(start).prefix(2))
+        return (page, page.last?.id == items.last?.id ? nil : page.last?.id)
+    }
+
+    public func recordings(of machineID: String, after cursor: String?) async throws(MacFailure) -> RecordingPage {
+        try check()
+        let (recordings, isRecording) = state.withLock { ($0.recordings, $0.isRecording) }
+        let (items, next) = page(recordings, after: cursor)
+        return RecordingPage(items, next: next, isRecording: isRecording)
+    }
+
+    public func steps(
+        of recording: RecordingReference, after cursor: String?
+    ) async throws(MacFailure) -> RecordingStepPage {
+        try check()
+        let (items, next) = page(state.withLock { $0.recordingSteps }, after: cursor)
+        return RecordingStepPage(items, next: next)
+    }
+
+    private func media(_ id: String) throws(MacFailure) -> Data {
+        try check()
+        guard let data = state.withLock({ $0.media[id] }) else {
+            throw .refused(MacProblem(code: MacProblem.noSuchMedia, title: "No such file."))
+        }
+        return data
+    }
+
+    public func picture(_ id: String, of recording: RecordingReference) async throws(MacFailure) -> MachinePicture {
+        MachinePicture(png: try media(id), tag: nil)
+    }
+
+    public func video(
+        _ id: String, of recording: RecordingReference, bytes: Range<Int64>, tag: String?
+    ) async throws(MacFailure) -> MediaPart {
+        let data = try media(id)
+        return MediaPart(
+            data: Data(data.dropFirst(Int(bytes.lowerBound)).prefix(bytes.count)), totalBytes: Int64(data.count),
+            tag: "1")
+    }
+
+    public func watches() async throws(MacFailure) -> [PairedWatch] {
+        try check()
+        return state.withLock { $0.watches }
+    }
+
+    public func addWatch(_ watch: WatchIntroduction, key: OrderKey) async throws(MacFailure) {
+        try check()
+        state.withLock { $0.watches.append(PairedWatch(id: watch.id, name: watch.name)) }
+    }
+
+    public func removeWatch(_ id: String) async throws(MacFailure) {
+        try check()
+        state.withLock { $0.watches.removeAll { $0.id == id } }
     }
 
     public func removeThisDevice() async throws(MacFailure) {

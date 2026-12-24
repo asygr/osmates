@@ -463,23 +463,26 @@ build plugin. Nothing that ships depends on it.
 
 ### `OSMatesMobile`
 
-The sixth local package has what the iPhone and iPad app is made of below its views, for iOS and watchOS, so that an
-Apple Watch app and extensions can link it too. macOS is there for `swift test` alone. It depends on
+The sixth local package has what the iPhone, iPad and Apple Watch apps and their extensions are made of below their views,
+for iOS and watchOS. macOS is there for `swift test` alone. It depends on
 `Packages/OSMatesRemoteAPI` and on nothing of the Mac ([ADR-0264](adr/0264-iphone-and-ipad-app-in-this-repository.md)).
 
 - `OSMatesMobileDomain` holds a paired Mac, its addresses, machines, an agent's question and why a Mac can't be used. It
   depends on nothing.
 - `OSMatesMobileApplication` holds the ports, `MacLibrary` with the Macs of the device, `MacKeeper`, which keeps one of
   them connected while the app is in front, `MacPairing`, and `QuestionDesk`, which takes an answer to its Mac or to
-  iCloud and keeps it until the Mac says how the question ended. It depends on Domain.
+  iCloud and keeps it until the Mac says how the question ended. `WatchPairing` keeps the Watch's Macs as each Mac lists
+  them. It depends on Domain.
 - `OSMatesMobileDevice` keeps the device's keys in the Secure Enclave, makes the TLS certificate with swift-certificates
-  and writes the list of Macs. `BuildFeatures` says whether the build has iCloud. `MemoryKeys` takes the place of the
+  and writes the list of Macs and the `Glance` the widgets show. `BuildFeatures` says whether the build has iCloud and an
+  app group. `MemoryKeys` takes the place of the
   keys in tests.
 - `OSMatesMobileQuestions` checks and opens the Mac's question tokens, signs answers, carries both through CloudKit
   behind the port `QuestionRecords`, and fills notifications. The notification extension links it
   ([ADR-0274](adr/0274-questions-and-notifications-on-the-phone.md)).
 - `OSMatesMobileClient` is the generated client over `URLSession`, with the Mac's key pinned and this device's shown,
-  the search over a Mac's addresses, the pairing, and the signature for what the Mac wants confirmed.
+  the search over a Mac's addresses, the pairing, and the signature for what the Mac wants confirmed. `WatchSession` and
+  `PhoneSession` are the two ends of the way between an iPhone and its Watch.
 - `OSMatesMobileDemo` answers the same client with the fake Mac and its example machines.
 - `OSMatesMobilePresentation` holds the models and `Navigation`, where a window is. `ScreenModel` puts control, keys and
   the clipboard on top of `ScreenViewer`, and `PictureLayout` says where the picture stands and which pixel is under a
@@ -487,12 +490,19 @@ Apple Watch app and extensions can link it too. macOS is there for `swift test` 
 
 The `OSMatesMobile` target has the views, their words and `Composition`, the one place that names the adapters.
 `OSMatesMobileNotifications` is its notification service extension, which opens the sealed question a push names.
+`OSMatesMobileWidgets` draws the last `Glance` the app wrote into the app group and asks no Mac. `OSMatesWatch` is the
+Apple Watch app inside it, with its own `WatchComposition` and `WatchAppModel`, and `OSMatesWatchWidgets` its
+complications. `OSMatesMobileShared` has the words the apps and widgets have in common, and `OSMatesMobileGlances` the
+timelines of the widgets and complications ([ADR-0277](adr/0277-widgets-watch-and-recordings.md)).
 `PlacesView` shows the cases of `AppTab` as a tab bar in a compact width, and in a regular one as rows above the machines
 of a single sidebar. Both show the same pages and read the same `Navigation`, so a window that changes width keeps its
 machine, page and search.
 
 `Screen/` has a machine's screen. `ScreenCanvas` is UIKit, since it needs a scroll view's zoom, each finger and a real
 keyboard's keys. `ScreenPage` puts it over the whole window, in the column beside the list or in a window of its own.
+
+`Recordings/` plays a recording with `AVPlayerViewController`. AVFoundation can't show the device's certificate, so
+`RecordingLoader` reads the pieces the player asks for over the app's own connection.
 
 `SharedModuleImportsTests` checks the inner layers and that no module imports SwiftUI or UIKit.
 

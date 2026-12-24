@@ -30,7 +30,9 @@ struct ContractMac: Sendable {
     let calls: DeviceCalls
     let client: Client
 
-    init(shutDownTimeout: Duration = .seconds(30), trail: [AuditRecord] = []) async throws {
+    init(
+        shutDownTimeout: Duration = .seconds(30), trail: [AuditRecord] = [], recorded: RecordedSession? = nil
+    ) async throws {
         audit = FakeAuditService(
             entries: try trail.enumerated().map { index, record in
                 AuditEntry(
@@ -49,7 +51,8 @@ struct ContractMac: Sendable {
         let confirmation = P256.Signing.PrivateKey()
         phone = DeviceWorld.device(confirmation: confirmation.publicKey)
         devices = DeviceWorld([phone])
-        machines = DeviceMachines(service: supervisor, jobs: jobs, audit: audit, host: .fake)
+        machines = DeviceMachines(
+            service: supervisor, jobs: jobs, audit: recorded?.reader ?? audit, host: .fake, recordings: recorded?.store)
         calls = DeviceCalls(access: devices.access, machines: machines, events: events)
         try await devices.access.serve()
         let events = events

@@ -107,7 +107,8 @@ public final class DeviceEventLog: MachineEventSink {
         case .settingsChanged, .egressChanged, .diskGrown: [.settings, .summary]
         case .renamed, .hostNameChanged: [.summary, .settings]
         case .displayChanged: [.displays]
-        case .controlStarted, .controlPaused, .controlResumed, .controlEnded, .personTookControl:
+        case .controlStarted, .controlEnded: [.agent, .summary, .activity, .recordings]
+        case .controlPaused, .controlResumed, .personTookControl:
             [.agent, .summary, .activity]
         default: [.summary]
         }

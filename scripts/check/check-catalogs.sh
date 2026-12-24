@@ -2,8 +2,8 @@
 set -euo pipefail
 
 # Usage: check-catalogs.sh [<sources> <catalog>]
-# Fails when code uses a key its String Catalog lacks, for the app's, the worker's, the launcher's, the iPhone and iPad
-# app's, its notification extension's and OSMatesInterface's catalogs, or for the one given.
+# Fails when code uses a key its String Catalog lacks, for every catalog of the project or for the one given. A catalog
+# can have more than one folder of sources, separated by spaces.
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 INTERFACE=Packages/OSMatesKit/Sources/OSMatesInterface
@@ -11,8 +11,11 @@ CATALOGS=(
     OSMates OSMates/Localizable.xcstrings
     OSMatesWorker OSMatesWorker/Localizable.xcstrings
     OSMatesAppLauncher OSMatesAppLauncher/Localizable.xcstrings
-    OSMatesMobile OSMatesMobile/Localizable.xcstrings
+    "OSMatesMobile OSMatesMobileShared" OSMatesMobile/Localizable.xcstrings
     OSMatesMobileNotifications OSMatesMobileNotifications/Localizable.xcstrings
+    "OSMatesMobileWidgets OSMatesMobileGlances" OSMatesMobileWidgets/Localizable.xcstrings
+    "OSMatesWatch OSMatesMobileShared" OSMatesWatch/Localizable.xcstrings
+    "OSMatesWatchWidgets OSMatesMobileGlances" OSMatesWatchWidgets/Localizable.xcstrings
     "$INTERFACE" "$INTERFACE/Resources/Localizable.xcstrings"
 )
 
@@ -22,12 +25,13 @@ trap 'rm -rf "$WORK"' EXIT
 # By Xcode's own lightweight extraction, which writes an interpolation of a type it can't tell as %arg: catalog-keys.py
 # takes that for any format specifier the build writes.
 missing_keys() {
-    local sources="$1" catalog="$2" extracted missing
+    local catalog="$2" extracted missing sources
+    read -ra sources <<< "$1"
     extracted="$(mktemp -d "$WORK/extracted.XXXXXX")"
-    if ! find "$sources" -name '*.swift' -print0 |
+    if ! find "${sources[@]}" -name '*.swift' -print0 |
         xargs -0 xcrun xcstringstool extract --modern-localizable-strings --SwiftUI --output-format xcstrings \
             --output-directory "$extracted" > /dev/null; then
-        echo "error: no strings extracted from $sources" >&2
+        echo "error: no strings extracted from $1" >&2
         return 1
     fi
     if [[ ! -e "$extracted/Localizable.xcstrings" ]]; then return 0; fi

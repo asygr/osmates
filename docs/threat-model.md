@@ -795,6 +795,10 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   name, and reads no path of the Mac. Another Mac can have this one take a machine only once a person has let it, only
   from a store both use, and only when the store's signed pointer says that the asking Mac parked it last. For a machine
   that is already here or on its way, only the Mac at whose order it came may ask again.
+- A device's look at recordings: `osmatesd` alone opens the files, only plain ones named by the machine's own recordings,
+  up to 1 MiB at a time and only after the whole file's SHA-256 is the index's. It never gives out a cast, a tree or a
+  path, asks again before each piece whether the device is still paired, and can't change a recording for a device. What
+  a picture shows of the machine's screen goes to every paired device and signed-in browser, but no Watch.
 - The remote API's helper: it says to `osmatesd` which device a connection proved to be, what the document says of the
   operation, and that a signature covers the request it names, since it alone sees TLS and the body. Somebody who runs
   code in it can act as any paired device, and can leave out the confirmation of everything but a new Watch. Each new
@@ -1408,6 +1412,7 @@ output, events, the trail or a log; a line of output that holds it is left out
 | A recording's screens | ImageIO held to PNG at the index's size, from `OSMatesPlatform/PNGScreen.swift`, after the SHA-256 the index gives | the guest's display, as osmatesd wrote it | `OSMates.app` | its windows | none: Apple's code, held to PNG by `kCGImageSourceAllowableTypes` |
 | A recording's accessibility trees | `JSONDecoder` of `AccessibilityTree`, after the SHA-256 the index gives, held to a capture's shape and outlined without recursion, every string escaped | the guest's agent, as osmatesd wrote it | `OSMates.app` | its windows | none: Apple's code |
 | A recording's videos | AVFoundation, from the Video pane of `Packages/OSMatesKit/Sources/OSMatesInterface/Agents/StepPane.swift`, after the SHA-256 the video's end gives | the guest's display, as osmatesd encoded it | `OSMates.app` | its windows | none: Apple's code |
+| A recording's pictures and video on an iPhone or iPad | ImageIO and AVFoundation, from `OSMatesMobile/Recordings/`, over the pinned connection, after the SHA-256 on the Mac | the guest's display, as osmatesd wrote it | the iPhone and iPad app | its windows | none: Apple's code |
 | Crash reports into crash summaries and usage counts | `OSMatesDomain/IPSReport.swift`, `CrashSummary.swift` | any process of the person, through `~/Library/Logs/DiagnosticReports` | `OSMates.app` | its windows | `crash-summary` |
 | Reports waiting in the outbox | `OSMatesReports/FileReportOutbox.swift`, then `ReportEnvelope.decode` | processes of the person | `OSMates.app` | the round | none: `JSONDecoder` into `ReportEnvelope`, then its check, and the file must be what the encoder writes of it |
 | The last report to a team ([ADR-0239](adr/0239-macs-report-to-their-team.md)) | `OSMatesPlatform/FileTeamMacReportStore.swift`, then `TeamMacReport.decode` | processes of the person | `osmatesd` | that report, made again at the next round | none: `JSONDecoder` into `TeamMacReport` after a 256 KiB cap, then its check, and the file must be what the encoder writes of it |

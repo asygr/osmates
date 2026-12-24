@@ -11,6 +11,15 @@ public struct LocalNetworkCheck: Sendable {
 
     // One is enough: the setting is for the whole app.
     func isDenied(for addresses: [MacAddress]) async -> Bool {
+        // A Watch has no such setting, and its system fails every connection of this framework (TN3135).
+        #if os(watchOS)
+            return false
+        #else
+            return await withDenials(for: addresses)
+        #endif
+    }
+
+    private func withDenials(for addresses: [MacAddress]) async -> Bool {
         await withTaskGroup(of: Bool.self) { group in
             for address in addresses { group.addTask { await isDenied(for: address) } }
             defer { group.cancelAll() }

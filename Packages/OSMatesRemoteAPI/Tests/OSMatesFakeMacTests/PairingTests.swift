@@ -300,4 +300,53 @@ import Testing
         desk.open(.scan(secret: secret))
         #expect(await refusal(second, second.request(.scan, secret: secret)) == "keyInUse")
     }
+
+    // An iPhone's own Watch, by keys no other device has. It goes with the iPhone.
+    @Test func anIPhoneAddsItsWatch() async throws {
+        let (phone, confirmation) = (Phone(), P256.Signing.PrivateKey())
+        let desk = mac.api.desk
+        func connect(_ kind: Schemas.DeviceKind.Value1Payload) {
+            desk.pair(
+                phone.caller.id, name: "iPhone", kind: .init(kind),
+                keys: .init(
+                    answer: .init(phone.answer.publicKey), confirmation: .init(confirmation.publicKey)))
+            mac.transport.connect(
+                as: Caller(id: phone.caller.id, kind: .device, confirmationKey: confirmation.publicKey))
+        }
+        let client = mac.client([
+            ProblemMiddleware(),
+            ConfirmationMiddleware(macID: mac.id, keyID: confirmation.publicKey.thumbprint) {
+                try confirmation.signature(for: $0).rawRepresentation
+            },
+        ])
+        func add(_ request: Schemas.WatchRequest) async throws(RemoteFailure) -> Schemas.Device {
+            try await RemoteFailure.catching {
+                try await client.addWatch(
+                    headers: .init(idempotencyKey: "\"\(UUID().uuidString)\""), body: .json(request)
+                ).created.body.json
+            }
+        }
+        let tls = P256.Signing.PrivateKey()
+        func request(answer: P256.Signing.PublicKey = P256.Signing.PrivateKey().publicKey) -> Schemas.WatchRequest {
+            .init(
+                name: "Apple Watch", tlsKey: .init(tls.publicKey), answerKey: .init(answer),
+                sealingKey: .init(P256.KeyAgreement.PrivateKey().publicKey))
+        }
+        connect(.iPad)
+        #expect(
+            await #expect(throws: RemoteFailure.self) { try await add(request()) }?.problem?.code.known == .notAnIPhone)
+        connect(.iPhone)
+        let taken = await #expect(throws: RemoteFailure.self) { try await add(request(answer: phone.answer.publicKey)) }
+        #expect(taken?.problem?.code.known == .keyInUse)
+        let watch = try await add(request())
+        #expect(watch.id == tls.publicKey.thumbprint && watch.kind.known == .appleWatch && !watch.canConfirm)
+        #expect(desk.callerKind(of: watch.id) == .watch)
+        #expect(try await client.getDevice().ok.body.json.watches.map(\.id) == [watch.id])
+
+        _ = try await client.removeWatch(path: .init(watchId: watch.id)).noContent
+        #expect(!desk.isPaired(watch.id))
+        _ = try await add(request())
+        _ = try await client.removeDevice().noContent
+        #expect(!desk.isPaired(watch.id))
+    }
 }

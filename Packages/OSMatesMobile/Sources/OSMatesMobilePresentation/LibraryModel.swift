@@ -21,11 +21,14 @@ public final class LibraryModel {
     // Failures the person has seen.
     private var seenJobs: Set<String> = []
     private var follower: Task<Void, Never>?
+    // After the Macs or their questions changed.
+    @ObservationIgnored var changed: () -> Void = {}
 
     public init(desk: QuestionDesk) {
         library = desk.library
         pictures = PictureModel(library: library)
         questions = QuestionsModel(desk: desk)
+        questions.listChanged = { [weak self] in self?.changed() }
     }
 
     // Once for the model's life: the library has one reader.

@@ -38,6 +38,8 @@ OSMATES_DAEMON_ENTITLEMENTS = OSMatesDaemon/OSMatesDaemon.entitlements
 OSMATES_MOBILE_ICLOUD = NO
 OSMATES_ICLOUD_CONTAINER_YES = iCloud.com.osmates.OSMates
 OSMATES_ICLOUD_CONTAINER = $(OSMATES_ICLOUD_CONTAINER_$(OSMATES_MOBILE_ICLOUD))
+OSMATES_APP_GROUP_YES = group.com.osmates.OSMates
+OSMATES_APP_GROUP = $(OSMATES_APP_GROUP_$(OSMATES_MOBILE_ICLOUD))
 // The app's and the worker's About panels show it.
 OSMATES_COPYRIGHT = Copyright © 2026 TablePro. Released under the MIT License.
 

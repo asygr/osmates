@@ -109,6 +109,10 @@ struct PageStack<Root: View>: View {
                     case .snapshot(let machine, let id): SnapshotView(machine, id: id, in: app.library)
                     case .activity(let machine): ActivityView(machine, in: app.library)
                     case .machineSettings(let machine): MachineSettingsView(machine, in: app.library)
+                    case .recordings(let machine): RecordingsView(machine, in: app.library)
+                    case .recording(let recording, let machine):
+                        RecordingView(recording, of: machine, in: app.library)
+                    case .watch: if let watch = app.watch { WatchSettingsView(model: watch) }
                     }
                 }
         }

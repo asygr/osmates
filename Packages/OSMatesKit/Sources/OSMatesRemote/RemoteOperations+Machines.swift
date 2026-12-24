@@ -11,7 +11,7 @@ extension RemoteOperations {
 
     private var kind: OperationRule.Caller { RemoteCaller.current?.kind ?? .anyone }
 
-    private func read(_ read: MachineRead) async throws -> MachineAnswer {
+    func read(_ read: MachineRead) async throws -> MachineAnswer {
         try await machines(.machines(read, by: caller()))
     }
 
@@ -20,7 +20,7 @@ extension RemoteOperations {
         return try await machines(.order(order, run: run))
     }
 
-    private func machines(_ call: DeviceCall) async throws -> MachineAnswer {
+    func machines(_ call: DeviceCall) async throws -> MachineAnswer {
         switch try await answer(call) {
         case .machines(let answer): return answer
         case .problem(let problem): throw ProblemError(problem)

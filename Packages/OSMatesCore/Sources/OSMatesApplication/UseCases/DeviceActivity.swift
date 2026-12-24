@@ -129,7 +129,7 @@ extension ServedStep {
         }
     }
 
-    private static let tools: [String: (Action, String)] = [
+    static let tools: [String: (Action, String)] = [
         "screen_capture": (.look, "Looked at the screen"),
         "screen_text": (.look, "Looked for text on the screen"),
         "screen_elements": (.look, "Read the screen’s controls"),
@@ -202,7 +202,7 @@ extension ServedStep {
 }
 
 extension ServedStep.Outcome {
-    fileprivate init(_ result: AuditOutcome.Result?) {
+    init(_ result: AuditOutcome.Result?) {
         self =
             switch result {
             case .ok, nil: .done

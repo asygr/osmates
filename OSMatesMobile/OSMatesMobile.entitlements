@@ -16,7 +16,7 @@
 	<true/>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>group.com.osmates.OSMates</string>
+		<string>$(OSMATES_APP_GROUP)</string>
 	</array>
 </dict>
 </plist>
