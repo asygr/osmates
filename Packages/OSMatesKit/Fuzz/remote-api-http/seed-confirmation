@@ -1,0 +1,6 @@
+POST /v1/machines/m1/start-from-disk HTTP/1.1
+Host: studio
+Idempotency-Key: "2f9c1d3e-5b7a-4c8d-9e0f-1a2b3c4d5e6f"
+Signature-Input: osmates=("@method" "@path" "@query" "idempotency-key");created=1800000000;keyid="k";nonce="n";tag="osmates-confirm:m"
+Signature: osmates=:AAAA:
+

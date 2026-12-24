@@ -1437,8 +1437,15 @@
         "delete",
         "start",
         "suspend",
+        "start-from-disk",
+        "shut-down",
+        "restart",
+        "force-stop",
         "snapshot",
         "revert",
+        "delete-snapshot",
+        "undo-session",
+        "sign-in",
         "exec",
         "run",
         "transfer",
@@ -1454,7 +1461,8 @@
         "move-image-cache",
         "template-push",
         "template-pull",
-        "roam"
+        "roam",
+        "send"
       ],
       "type": "string"
     },
@@ -1898,6 +1906,63 @@
           },
           "required": [
             "roamed"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "stopped": {
+              "properties": {
+                "status": {
+                  "$ref": "#/$defs/VirtualMachineStatus"
+                }
+              },
+              "required": [
+                "status"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "stopped"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "snapshotDeleted": {
+              "properties": {
+                "record": {
+                  "$ref": "#/$defs/SnapshotRecord"
+                }
+              },
+              "required": [
+                "record"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "snapshotDeleted"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "signedIn": {
+              "properties": {
+                "verification": {
+                  "$ref": "#/$defs/Verification"
+                }
+              },
+              "required": [
+                "verification"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "signedIn"
           ],
           "type": "object"
         }

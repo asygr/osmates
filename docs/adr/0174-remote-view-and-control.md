@@ -581,3 +581,12 @@ date: 2026-11-10
   session and the viewer's format now all say BT.709's primaries and matrix with sRGB's curve, so no step changes a
   pixel. VideoToolbox still writes BT.709's curve into the stream, so each viewer names sRGB itself: `ViewSamples` in
   the format description, the page in its decoder's `colorSpace`.
+- 2026-12-23, a view ends with its socket. The gate that hands a viewer's input to the machine now also asks the kernel
+  whether the other end of the view's socket is closed, inside the same lock, so nothing sent before a device was
+  removed reaches the machine after it, also from a worker that was hung meanwhile. The remote API's screen
+  ([ADR-0267](0267-the-macs-end-of-a-machines-screen.md)) uses the same gate, the same canvas and the limit of two
+  viewers.
+- 2026-12-24, the page at the tailnet name is a client of the remote API's.
+  [ADR-0278](0278-the-browsers-page-is-a-client-of-the-remote-api.md) replaces its routes, its view, its control and its
+  own HTTP server as the amendments above have them. The name, the port, the certificate, the check before TLS, passkeys,
+  the cookie and Web Push stay.

@@ -18,16 +18,21 @@ public final class ViewInputGate: Sendable {
     // When the worker opened the view, on its own clock; marks count from here.
     public let opened: ContinuousClock.Instant
     private let now: @Sendable () -> ContinuousClock.Instant
+    // Whether the other process closed the view's socket. Its end is read here, where input is handed over: the message
+    // that says so waits behind the input that came before it, also in a worker that was hung.
+    private let hasLeft: @Sendable () -> Bool
     private let open = Mutex(true)
 
     public init(
-        opened: ContinuousClock.Instant = .now, now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }
+        opened: ContinuousClock.Instant = .now, now: @escaping @Sendable () -> ContinuousClock.Instant = { .now },
+        hasLeft: @escaping @Sendable () -> Bool = { false }
     ) {
         self.opened = opened
         self.now = now
+        self.hasLeft = hasLeft
     }
 
-    public var isOpen: Bool { open.withLock { $0 } }
+    public var isOpen: Bool { open.withLock { $0 } && !hasLeft() }
 
     // The mark the worker writes: milliseconds since the view opened.
     public var mark: UInt64 {
@@ -40,10 +45,14 @@ public final class ViewInputGate: Sendable {
             instant: opened + .milliseconds(Int64(clamping: mark)) + ViewInputAllowance.maximumAge, gate: self)
     }
 
+    public func deadline(at instant: ContinuousClock.Instant) -> InputDeadline {
+        InputDeadline(instant: instant, gate: self)
+    }
+
     // The hand-off is the held-state change and the submission, synchronous, with nothing awaited inside.
     public func admit(before deadline: ContinuousClock.Instant, _ handOff: () throws -> Void) throws -> Admission {
         try open.withLock { (isOpen: inout Bool) throws -> Admission in
-            guard isOpen else { return .closed }
+            guard isOpen, !hasLeft() else { return .closed }
             guard now() <= deadline else { return .expired }
             try handOff()
             return .delivered

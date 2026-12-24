@@ -1,0 +1,77 @@
+import OSMatesMobileDomain
+import OSMatesMobilePresentation
+import SwiftUI
+
+struct SettingsView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(Navigation.self) private var navigation
+    @AppStorage(ScreenSettings.touch) private var touch = TouchMode.standard
+    @AppStorage(ScreenSettings.sound) private var hasSound = false
+
+    var body: some View {
+        Form {
+            Section("Macs") {
+                ForEach(app.library.macs) { mac in
+                    NavigationLink(value: Route.mac(mac.id)) {
+                        VStack(alignment: .leading) {
+                            Text(verbatim: mac.mac.name)
+                            Text(verbatim: mac.status)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                Button("Add a Mac…") { navigation.adding = app.addMac() }
+            }
+            if !app.isDemo {
+                Section {
+                    NavigationLink("Notifications", value: Route.notifications)
+                    if app.watch?.hasWatch == true {
+                        NavigationLink(value: Route.watch) { Text(verbatim: "Apple Watch") }
+                    }
+                }
+            }
+            Section {
+                Picker("Touch", selection: $touch) {
+                    ForEach(TouchMode.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                Toggle("Play Sound", isOn: $hasSound)
+            } header: {
+                Text("Machine Screens")
+            } footer: {
+                Text(touch.explanation)
+            }
+            Section {
+                if app.isDemo {
+                    Button("Leave Demo") { app.leaveDemo() }
+                } else {
+                    Button("Try the Demo") {
+                        app.startDemo()
+                        navigation.tab = .machines
+                    }
+                }
+            } footer: {
+                Text("The demo shows a Mac with example machines. It needs no Mac of yours.")
+            }
+            Section {
+                NavigationLink("About OSMates", value: Route.about)
+            }
+        }
+        .navigationTitle("Settings")
+    }
+}
+
+@MainActor extension MacSnapshot {
+    var status: String {
+        switch state {
+        case .connected(let address):
+            switch address.kind {
+            case .localName, .localNetwork: String(localized: "Connected on this network")
+            case .vpn, .tailnetName: String(localized: "Connected over your VPN")
+            case .unknown: String(localized: "Connected")
+            }
+        case .connecting(after: nil), .paused: String(localized: "Connecting…")
+        case .connecting(after: let failure?), .failed(let failure): MacNotice(failure, mac: mac).shortText
+        }
+    }
+}

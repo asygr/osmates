@@ -1,4 +1,5 @@
 import Foundation
+import OSMatesApplication
 import OSMatesDomain
 
 // What a machine's Overview and Info inspector show: its row, what osmatesd and the guest last said of it, its last

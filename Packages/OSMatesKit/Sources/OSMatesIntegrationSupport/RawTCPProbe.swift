@@ -3,6 +3,9 @@ public enum RawTCPProbe {
     public static let source = #"""
         import struct
 
+        # A script that uses this may set another.
+        port = 7331
+
         def checksum(data):
             if len(data) % 2:
                 data += b"\0"
@@ -36,7 +39,7 @@ public enum RawTCPProbe {
             return 1220
 
         def segment(src, dst, sport, seq, ack, flags, payload=b""):
-            header = struct.pack("!HHIIBBHHH", sport, 7331, seq & 0xFFFFFFFF, ack & 0xFFFFFFFF,
+            header = struct.pack("!HHIIBBHHH", sport, port, seq & 0xFFFFFFFF, ack & 0xFFFFFFFF,
                                  5 << 4, flags, 65535, 0, 0)
             pseudo = src + dst + struct.pack("!I", len(header) + len(payload)) + b"\0\0\0\x06"
             value = checksum(pseudo + header + payload)

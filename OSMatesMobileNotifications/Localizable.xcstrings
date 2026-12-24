@@ -1,0 +1,278 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ on “%@”" : {
+      "comment" : "An agent and the Mac it runs on",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ on “%2$@”"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ trên “%2$@”"
+          }
+        }
+      }
+    },
+    "an unidentified program" : {
+      "comment" : "Names an agent within a question",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "một chương trình không xác định"
+          }
+        }
+      }
+    },
+    "Answered on another device." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã trả lời trên thiết bị khác."
+          }
+        }
+      }
+    },
+    "Answered on this device." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã trả lời trên thiết bị này."
+          }
+        }
+      }
+    },
+    "Answered on your Mac." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã trả lời trên máy Mac."
+          }
+        }
+      }
+    },
+    "Delete “%@”?" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xóa “%@”?"
+          }
+        }
+      }
+    },
+    "Let %@ attach a USB device to “%@”?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Let %1$@ attach a USB device to “%2$@”?"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép %1$@ gắn một thiết bị USB vào “%2$@”?"
+          }
+        }
+      }
+    },
+    "Let %@ connect “%@” to a blocked address?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Let %1$@ connect “%2$@” to a blocked address?"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép %1$@ kết nối “%2$@” đến một địa chỉ bị chặn?"
+          }
+        }
+      }
+    },
+    "Let %@ copy a file from your Mac?" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép %@ sao chép một tệp từ máy Mac?"
+          }
+        }
+      }
+    },
+    "Let %@ copy files from a folder of your Mac?" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép %@ sao chép tệp từ một thư mục của máy Mac?"
+          }
+        }
+      }
+    },
+    "Let %@ copy files into a folder of your Mac?" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép %@ sao chép tệp vào một thư mục của máy Mac?"
+          }
+        }
+      }
+    },
+    "Let %@ forward ports of your Mac to “%@”?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Let %1$@ forward ports of your Mac to “%2$@”?"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép %1$@ chuyển tiếp cổng của máy Mac đến “%2$@”?"
+          }
+        }
+      }
+    },
+    "Let %@ make virtual machines?" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép %@ tạo máy ảo?"
+          }
+        }
+      }
+    },
+    "Let %@ use “%@”?" : {
+      "comment" : "An agent, a virtual machine",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Let %1$@ use “%2$@”?"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép %1$@ dùng “%2$@”?"
+          }
+        }
+      }
+    },
+    "Let %@ write a file on your Mac?" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép %@ ghi một tệp vào máy Mac?"
+          }
+        }
+      }
+    },
+    "Nobody answered in time." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không ai trả lời kịp."
+          }
+        }
+      }
+    },
+    "The agent asked again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent đã hỏi lại."
+          }
+        }
+      }
+    },
+    "The agent doesn’t need it anymore." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent không cần nữa."
+          }
+        }
+      }
+    },
+    "This question is for another device." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Câu hỏi này dành cho thiết bị khác."
+          }
+        }
+      }
+    },
+    "This question is over." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Câu hỏi này đã kết thúc."
+          }
+        }
+      }
+    },
+    "token “%@”" : {
+      "comment" : "Names an agent by the token it uses",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mã thông báo “%@”"
+          }
+        }
+      }
+    },
+    "“%@” (unverified)" : {
+      "comment" : "An agent nobody signed",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” (chưa xác minh)"
+          }
+        }
+      }
+    },
+    "“%@” by %@" : {
+      "comment" : "An agent and its developer",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "“%1$@” by %2$@"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%1$@” của %2$@"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

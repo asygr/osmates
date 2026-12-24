@@ -1,5 +1,9 @@
 import CryptoKit
 import Foundation
+import HTTPTypes
+import Hummingbird
+import NIOCore
+import NIOEmbedded
 import OSMatesApplication
 import OSMatesDomain
 import OSMatesPlatform
@@ -7,18 +11,21 @@ import OSMatesTesting
 
 @testable import OSMatesRemote
 
-// A tailnet peer's request as NIOHTTP1 hands it over; the first byte's low bit adds a session. A cloud client's
-// request is begun before it, and `req-begun` in a body stands for its id (ADR-0103, ADR-0174, ADR-0194).
+// A tailnet peer's request to the page's name, with an osmatesd that admits everything; the first byte's low bit adds a
+// session. A cloud client's request is begun before it, and `req-begun` stands for its ID (ADR-0103, ADR-0278).
 enum TailnetHTTPFuzz {
+    // HTTPTypes has one too.
+    private typealias Field = OSMatesApplication.HTTPField
+
     static let site = fixed(TailnetName("studio.tail1234.ts.net"))
     static let host = TailnetListener.host(site)
     static let origin = TailnetListener.origin(site)
     static let passkey = fixed(RemoteDeviceID("key-0123456789ab"))
-    static let question = fixed(ApprovalID("apr-0123456789ab"))
     static let signer = FakePushSigner()
     static let key = P256.Signing.PrivateKey().publicKey.derRepresentation
-    static let screenStatuses: Set<Int> = [403, 405, 413, 415, 421]
-    static let statuses: Set<Int> = [200, 400, 401, 403, 404, 409, 426, 429, 503]
+    static let statuses: Set<Int> = [
+        200, 201, 202, 204, 304, 400, 401, 404, 405, 409, 410, 413, 415, 421, 429, 503,
+    ]
     static let document = "https://claude.ai/oauth/mcp-oauth-client-metadata"
     static let redirect = "https://claude.ai/api/mcp/auth_callback"
     static let clientDocument =
@@ -28,8 +35,31 @@ enum TailnetHTTPFuzz {
     static let query = [
         "response_type=code", "client_id=" + OAuthForm.escaped(document), "redirect_uri=" + OAuthForm.escaped(redirect),
         "code_challenge=" + challenge, "code_challenge_method=S256", "state=st",
-        "resource=" + OAuthForm.escaped(CloudListener.resource(site)),
     ].joined(separator: "&")
+
+    // Admits every request, and knows nothing that one asks for.
+    struct Daemon: DeviceCallService {
+        let calls = Shared<[DeviceCall]>([])
+
+        var requests: [DeviceRequest] {
+            calls.withLock { $0.compactMap { if case .begin(let request) = $0 { request } else { nil } } }
+        }
+
+        func answer(_ call: DeviceCall) async throws -> DeviceReply {
+            calls.withLock { $0.append(call) }
+            if case .begin = call { return .admission(.run(UUID())) }
+            return .refused(.noSuchQuestion)
+        }
+    }
+
+    // What the request reached, for the seeds' own test.
+    struct Reached {
+        var status = 0
+        var calls: [DeviceCall]
+        var requests: [DeviceRequest]
+        var helper: FakePasskeyHelper
+        var clients: FakeCloudClients
+    }
 
     static func fixed<Value>(_ value: Value?) -> Value {
         guard let value else { fatalError("tailnet-http: a fixed value doesn't parse") }
@@ -42,9 +72,9 @@ enum TailnetHTTPFuzz {
         let parts = text.components(separatedBy: "\n\n")
         var lines = (parts.first ?? "").split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
         let start = lines.isEmpty ? [] : lines.removeFirst().split(separator: " ", maxSplits: 1).map(String.init)
-        let fields = lines.compactMap { line -> HTTPField? in
+        let fields = lines.compactMap { line -> Field? in
             guard let colon = line.firstIndex(of: ":") else { return nil }
-            return HTTPField(
+            return Field(
                 String(line[..<colon]), line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces))
         }
         let head = HTTPHead(method: start.first ?? "", target: start.dropFirst().first ?? "", fields: fields)
@@ -54,197 +84,147 @@ enum TailnetHTTPFuzz {
     static let target = FuzzTarget(
         name: "tailnet-http", maximumSize: 4096,
         tokens: [
-            "GET /", "POST /", "/v1/web/me", "/v1/web/machines", "/v1/web/questions", "/v1/web/questions/",
-            "apr-0123456789ab", "/v1/web/passkeys/options", "/v1/web/passkeys", "/v1/web/session/options",
-            "/v1/web/session", "/v1/web/session/end", "/v1/web/push", "/v1/web/push/remove", "/passkeys/new",
-            "/approve/", "Host: studio.tail1234.ts.net:7332", "Origin: https://studio.tail1234.ts.net:7332",
-            "Content-Type: application/json", "Content-Length: ", "Cookie: __Host-osm=", "; ", #""code":"#,
-            #""ticket":"#, #""credential":"#, #""clientData":"#, #""authenticatorData":"#, #""publicKey":"#,
-            #""signature":"#, #""name":"#, #""allow":true"#, #""duration":"#, #""endpoint":"#,
-            "https://web.push.apple.com/", #""keys":{"p256dh":"#, #""auth":"#, "\n\n", "/v1/web/view", "?machine=",
-            "&machine=", "Upgrade: websocket", "%20", "/v1/web/control", "/v1/web/sign-in", "/v1/web/session-undo",
-            "/v1/web/undo", "/v1/web/power", #""machine":"dev""#, #""change":"pause""#, #""change":"end""#,
-            #""action":"shutDown""#, #""action":"start""#, #""snapshot":"0B5C6A2E-4D1F-4C83-9D2B-7A1E5F3C9B10""#,
-            #""assumingLocked":true"#, "/v1/web/oauth/request", "/v1/web/oauth/answer", "/v1/web/oauth/poll",
-            #""query":"#, #""request":"#, #""profile":"#, begun, #""allow":false"#, #""operator""#, #""full""#,
-            "response_type=code", "client_id=", "redirect_uri=", "code_challenge=", "code_challenge_method=S256",
-            "resource=", "state=", OAuthForm.escaped(document), OAuthForm.escaped(redirect),
+            "GET /", "POST /", "DELETE /", "/v1/session", "/v1/session/options", "/v1/passkeys", "/v1/passkeys/options",
+            "/v1/confirmations", "/v1/push-subscriptions", "/v1/authorizations", "/answer", "/v1/machines", "/views",
+            "/v1/questions", "/v1/pairings", "/v1/mac", "/hello", "apr-0123456789ab", "/passkeys/new", "/approve/",
+            "/view/", "/app/app.js", "%20", "%2F", "\n\n", "; ", begun, "Host: studio.tail1234.ts.net:7332",
+            "Origin: https://studio.tail1234.ts.net:7332", "Content-Type: application/json", "Content-Length: ",
+            "Cookie: __Host-osm=", "Idempotency-Key: ", "If-None-Match: ", #""code":"#, #""ticket":"#,
+            #""credential":{"#, #""clientDataJSON":"#, #""authenticatorData":"#, #""publicKey":"#, #""signature":"#,
+            #""name":"#, #""digest":"#, #""decision":{"isAllowed":true"#, #""duration":"#,
+            #""endpoint":"#, "https://web.push.apple.com/", #""keys":{"p256dh":"#, #""auth":"#, #""query":"#,
+            #""continues":true"#, #""profile":"#, #""operator""#, #""full""#, "response_type=code", "client_id=",
+            "redirect_uri=", "code_challenge=", "code_challenge_method=S256", "resource=", "state=",
+            OAuthForm.escaped(document), OAuthForm.escaped(redirect),
         ].map { Array($0.utf8) },
         seeds: seeds
     ) { bytes in
         let input = Array(bytes)
         let done = DispatchSemaphore(value: 0)
         Task {
-            await run(input)
+            do { _ = try await run(input) } catch { fatalError("tailnet-http: \(error)") }
             done.signal()
         }
         done.wait()
     }
 
-    // What the request reached, for the seeds' own test.
-    struct Reached {
-        var helper: FakePasskeyHelper
-        var clients: FakeCloudClients
-        // The passkey of a view's upgrade the endpoint took.
-        var admitted: RemoteDeviceID?
-        var status: Int?
-    }
-
-    @discardableResult static func run(_ input: [UInt8]) async -> Reached? {
+    @discardableResult static func run(_ input: [UInt8]) async throws -> Reached? {
         guard let first = input.first else { return nil }
         var (head, body) = request(input.dropFirst())
-        let helper = FakePasskeyHelper(
-            machines: [RemoteMachine(id: VirtualMachineID(), name: "dev", state: .running, system: .linux)],
-            questions: [
-                ApprovalRequest(
-                    id: question, sequence: 1, client: AgentClient(key: "team:T:agent", kind: .team, name: "agent"),
-                    subject: .machine(VirtualMachineID(), name: "dev", shares: []), createdAt: .now)
-            ])
-        let sessions = WebSessions()
-        await sessions.follow([
-            TailnetPasskey(
-                Passkey(
-                    id: passkey, name: "iPhone", site: site, credential: Data(repeating: 7, count: 16), publicKey: key,
-                    addedAt: .now))
-        ])
-        let cookie = await sessions.open(passkey)
-        if first & 1 == 1 {
-            head.fields.append(HTTPField("Cookie", "\(TailnetListener.cookie)=\(cookie)"))
-        }
-        let clients = FakeCloudClients()
+        let (daemon, helper, clients) = (Daemon(), FakePasskeyHelper(), FakeCloudClients())
+        let sessions = BrowserSessions(service: FixedCalls(), screens: FakeRemoteViewOpener()) { ViewSocket($0) }
+        sessions.follow(
+            [
+                TailnetPasskey(
+                    Passkey(
+                        id: passkey, name: "iPhone", site: site, credential: Data(repeating: 7, count: 16),
+                        publicKey: key, addedAt: .now))
+            ], sequence: 1)
+        let (cookie, session) = sessions.open(passkey, from: "100.64.0.9")
+        if first & 1 == 1 { head.fields.append(Field("Cookie", "\(TailnetListener.cookie)=\(cookie)")) }
+
         clients.answerConsents(with: .success("osc_fuzz"))
         let documents = FakeClientDocuments([document: Data(clientDocument.utf8)])
         let authorizer = CloudAuthorizer(site: site, service: clients, documents: documents, enabled: { true })
-        guard case .ask(let asked) = await authorizer.begin(query: query, as: passkey) else {
-            fatalError("tailnet-http: the client's request wasn't asked")
-        }
-        while let range = body.range(of: Data(begun.utf8)) {
-            body.replaceSubrange(range, with: Data(asked.request.utf8))
-        }
-        let views = FakeRemoteViewOpener()
-        let endpoint = WebEndpoint(
-            site: site, macName: "Studio", requests: helper, service: helper, sessions: sessions, signer: signer,
-            views: views, viewChannel: { ViewSocket($0) }, authorizer: authorizer)
+        let asked = try await authorizer.begin(query: query, as: passkey)
+        head.target.replace(begun, with: asked.id)
+        while let range = body.range(of: Data(begun.utf8)) { body.replaceSubrange(range, with: Data(asked.id.utf8)) }
 
-        let admitted = await endpoint.admitView(head)
-        if let admitted {
-            guard head.method == "GET", head.path == WebEndpoint.viewPath, head.values("Host").count == 1,
-                head.value("Host")?.lowercased() == host, head.values("Origin") == [origin]
-            else { fatalError("tailnet-http: a view's upgrade for another name or origin was taken") }
-            guard WebGate.cookie(in: head) == cookie, admitted.passkey == passkey else {
-                fatalError("tailnet-http: a view's upgrade was taken without its session")
-            }
-            guard (1...RemoteMachine.maximumReference).contains(admitted.machine.utf8.count) else {
-                fatalError("tailnet-http: a view's upgrade named no machine")
-            }
-        }
-        var reached = Reached(helper: helper, clients: clients, admitted: admitted?.passkey)
+        guard let request = parsed(head, body) else { return nil }
+        let page = try BrowserSite(
+            site, macName: "Studio", service: helper, calls: daemon, sessions: sessions, push: signer,
+            authorizer: authorizer, rates: RemoteRequestRates(limits: .init(strangers: .max)))
+        let isOpen = page.gate.refusal(of: BrowserGate.Head(request.head)) == nil
+        let isSignedIn = BrowserGate.session(in: BrowserGate.Head(request.head)) == cookie
+        let response = await page.respond(to: request, from: "100.64.0.9", on: NIOAsyncTestingChannel())
+        let answer = Collector()
+        // Without an end.
+        if response.headers[.contentType] != "text/event-stream" { try await response.body.write(answer) }
+        check(response, answer.data)
 
-        if let refusal = endpoint.screen(head) {
-            guard admitted == nil else { fatalError("tailnet-http: an upgrade the screen refuses was taken") }
-            guard screenStatuses.contains(refusal.status) else {
-                fatalError("tailnet-http: the screen answered \(refusal.status)")
-            }
-            check(refusal)
-            reached.status = refusal.status
-            return reached
-        }
-        guard head.values("Host").count == 1, head.value("Host")?.lowercased() == host else {
-            fatalError("tailnet-http: a request for another name passed the screen")
-        }
-        if head.method == "POST" {
-            guard head.values("Origin") == [origin],
-                head.value("Content-Type")?.lowercased().hasPrefix("application/json") == true
-            else { fatalError("tailnet-http: a POST without this origin or JSON passed the screen") }
-        }
-
-        let answer = await endpoint.answer(head, body: body)
-        guard statuses.contains(answer.status) else { fatalError("tailnet-http: an answer of \(answer.status)") }
-        check(answer)
-        reached.status = answer.status
-        let object = (try? JSONSerialization.jsonObject(with: answer.body)) as? [String: Any]
-        var redirects = [object?["redirect"] as? String].compactMap(\.self)
-        if case .redirect(let url) = await settled(authorizer, asked.request) {
-            redirects.append(url)
-        }
-        guard redirects.allSatisfy({ $0.hasPrefix(redirect + "?") }) else {
-            fatalError("tailnet-http: a redirect to another place than the client's redirect URI")
-        }
-        guard views.opened.isEmpty else { fatalError("tailnet-http: a request opened a view before its socket was up") }
-        if admitted != nil, answer.status != 426 {
-            fatalError("tailnet-http: a view's upgrade was taken that its request answers with \(answer.status)")
-        }
+        let reached = Reached(
+            status: response.status.code, calls: daemon.calls.withLock(\.self), requests: daemon.requests,
+            helper: helper, clients: clients)
+        let cookies = response.headers[values: .setCookie]
         guard helper.registrations.isEmpty, helper.signIns.isEmpty else {
             fatalError("tailnet-http: a passkey was added or signed in without its authenticator's signature")
         }
-        if helper.machineRequests > 0 {
-            guard head.method == "POST", WebEndpoint.controlPaths.contains(head.path) else {
-                fatalError("tailnet-http: a machine's control reached osmatesd from \(head.method) \(head.path)")
-            }
-            let machines =
-                helper.machineSignIns.map(\.0) + helper.controls.map(\.1) + helper.undoReads.map(\.0)
-                + helper.undos.map(\.0) + helper.powers.map(\.1)
-            guard machines.allSatisfy({ (1...RemoteMachine.maximumReference).contains($0.utf8.count) }) else {
-                fatalError("tailnet-http: a machine's control named a machine past the device protocol's bounds")
-            }
+        guard cookies.allSatisfy({ $0.hasPrefix("\(TailnetListener.cookie)=;") }) else {
+            fatalError("tailnet-http: a request without a passkey's signature got a session")
         }
-        let cookies = answer.fields.filter { $0.name == "Set-Cookie" }.map(\.value)
-        guard WebGate.cookie(in: head) == cookie else {
-            guard helper.reads.isEmpty, helper.subscriptions.isEmpty, helper.removed.isEmpty, helper.answers.isEmpty,
-                helper.machineRequests == 0, clients.calls.consents.isEmpty, documents.fetches == 1
-            else { fatalError("tailnet-http: a request without a session reached osmatesd") }
-            guard cookies.isEmpty else { fatalError("tailnet-http: a request without a session got a cookie") }
+        guard isOpen, isSignedIn else {
+            guard daemon.calls.withLock({ $0.isEmpty }), helper.subscriptions.isEmpty, helper.removed.isEmpty,
+                clients.calls.consents.isEmpty, documents.fetches == 1
+            else { fatalError("tailnet-http: a request without a session, or of another page, reached osmatesd") }
             return reached
         }
-        let devices =
-            helper.reads + helper.subscriptions.map(\.0) + helper.removed.map(\.0) + helper.answers.map(\.2)
-            + helper.machineSignIns.map(\.2) + helper.controls.map(\.2) + helper.undoReads.map(\.1)
-            + helper.undos.map(\.2) + helper.powers.map(\.2)
-        guard devices.allSatisfy({ $0 == passkey }) else {
-            fatalError("tailnet-http: a session's request reached osmatesd as another device")
+        guard reached.requests.allSatisfy({ $0.device == passkey && $0.session == session.id }) else {
+            fatalError("tailnet-http: a session's request reached osmatesd as another caller")
         }
-        guard helper.answers.allSatisfy({ $0.0 == question }) else {
-            fatalError("tailnet-http: an answer to a question nobody asked")
+        guard (helper.subscriptions.map(\.0) + helper.removed.map(\.0)).allSatisfy({ $0 == passkey }) else {
+            fatalError("tailnet-http: a subscription for another passkey")
         }
-        guard cookies.allSatisfy({ $0.hasPrefix("\(TailnetListener.cookie)=;") }) else {
-            fatalError("tailnet-http: a signed-in request got a new session")
-        }
-        if let consent = clients.calls.consents.first {
-            let continued = WebEndpoint.decode(WebEndpoint.ConsentBody.self, body)
-            guard clients.calls.consents.count == 1, head.method == "POST", head.path == "/v1/web/oauth/answer",
-                continued?.allow == true, continued?.request == asked.request
-            else { fatalError("tailnet-http: osmatesd was asked to allow a client without the page's Continue") }
-            guard consent.passkey == passkey, consent.client.clientID == document, consent.redirectURI == redirect,
-                consent.challenge == challenge
-            else { fatalError("tailnet-http: osmatesd was asked to allow another request than the one begun") }
-        }
+        try await check(clients, of: authorizer, asked.id, request, answer.data)
         return reached
     }
 
-    // The page's polls of the request begun, until the Mac's answer to a Continue is in.
-    static func settled(_ authorizer: CloudAuthorizer, _ id: String) async -> CloudAuthorizer.Step {
-        var step = await authorizer.poll(id, as: passkey)
-        // Within an input's time limit; the fake Mac answers at once.
-        let deadline = ContinuousClock.now + .seconds(2)
-        while step == .waiting, ContinuousClock.now < deadline {
-            try? await Task.sleep(for: .milliseconds(1))
-            step = await authorizer.poll(id, as: passkey)
+    // A Continue is the only way to osmatesd's question, about the very request the page began, and the browser is sent
+    // to the client's redirect URI alone.
+    private static func check(
+        _ clients: FakeCloudClients, of authorizer: CloudAuthorizer, _ id: String, _ request: Request, _ answer: Data
+    ) async throws {
+        let object = (try? JSONSerialization.jsonObject(with: answer)) as? [String: Any]
+        var redirects = [object?["redirect"] as? String].compactMap(\.self)
+        let shown = try await authorizer.request(id, as: passkey, waiting: .zero)
+        let last =
+            shown.step == .waitsForMac
+            ? try await authorizer.request(id, as: passkey, waiting: .seconds(2)).step : shown.step
+        guard last != .waitsForMac else { fatalError("tailnet-http: the Mac's answer never reached the page") }
+        if case .done(let url) = last { redirects.append(url) }
+        guard redirects.allSatisfy({ $0.hasPrefix(redirect + "?") }) else {
+            fatalError("tailnet-http: a redirect to another place than the client's redirect URI")
         }
-        guard step != .waiting else { fatalError("tailnet-http: the Mac's answer never reached the page") }
-        return step
+        guard let consent = clients.calls.consents.first else { return }
+        guard clients.calls.consents.count == 1, request.method == .post, request.uri.path.hasSuffix("/answer"),
+            consent.passkey == passkey, consent.client.clientID == document, consent.redirectURI == redirect,
+            consent.challenge == challenge
+        else { fatalError("tailnet-http: osmatesd was asked to allow another request than the one continued") }
     }
 
-    // Nothing is cached, every answer carries the page's policy, and an API's body is JSON.
-    static func check(_ answer: HTTPAnswer) {
-        guard answer.fields.contains(HTTPField("Cache-Control", "no-store")),
-            answer.fields.contains(where: {
-                $0.name == "Content-Security-Policy" && $0.value.hasPrefix("default-src 'none'")
-            })
+    private static func parsed(_ head: HTTPHead, _ body: Data) -> Request? {
+        guard let method = HTTPRequest.Method(rawValue: head.method), head.target.hasPrefix("/") else { return nil }
+        var made = HTTPRequest(method: method, scheme: "https", authority: nil, path: head.target)
+        for field in head.fields {
+            if made.authority == nil, field.name.lowercased() == "host" {
+                made.authority = field.value
+            } else if let name = HTTPTypes.HTTPField.Name(field.name) {
+                made.headerFields.append(HTTPTypes.HTTPField(name: name, value: field.value))
+            }
+        }
+        return Request(head: made, body: RequestBody(buffer: ByteBuffer(bytes: body)))
+    }
+
+    // Every answer carries the page's policy, and an API's body is JSON.
+    private static func check(_ response: Response, _ body: Data) {
+        guard statuses.contains(response.status.code) else {
+            fatalError("tailnet-http: an answer of \(response.status.code)")
+        }
+        guard response.headers[.contentSecurityPolicy]?.hasPrefix("default-src 'none'") == true,
+            response.headers[.cacheControl] != nil
         else { fatalError("tailnet-http: an answer without its policy") }
-        let type = answer.fields.first { $0.name == "Content-Type" }?.value ?? ""
-        if type.hasPrefix("application/json"), (try? JSONSerialization.jsonObject(with: answer.body)) == nil {
+        let type = response.headers[.contentType] ?? ""
+        if type.contains("json"), !type.contains("manifest"), !body.isEmpty,
+            (try? JSONSerialization.jsonObject(with: body)) == nil
+        {
             fatalError("tailnet-http: a JSON answer that isn't JSON")
         }
+    }
+
+    private final class Collector: ResponseBodyWriter {
+        private(set) var data = Data()
+
+        func write(_ buffer: ByteBuffer) async throws { data.append(contentsOf: buffer.readableBytesView) }
+        func finish(_ trailingHeaders: HTTPFields?) async throws {}
     }
 
     static func seed(_ label: String, session: Bool, _ text: String) -> FuzzSeed {
@@ -262,27 +242,38 @@ enum TailnetHTTPFuzz {
             GET /approve/apr-0123456789ab
             Host: studio.tail1234.ts.net:7332
 
+
             """),
         seed(
-            "me", session: false,
+            "file", session: false,
             """
-            GET /v1/web/me
+            GET /app/app.js
             Host: Studio.tail1234.ts.net:7332
+
+
+            """),
+        seed(
+            "session", session: false,
+            """
+            GET /v1/session
+            Host: studio.tail1234.ts.net:7332
             Origin: https://studio.tail1234.ts.net:7332
+
 
             """),
         seed(
             "machines-forged-cookie", session: false,
             """
-            GET /v1/web/machines
+            GET /v1/machines
             Host: studio.tail1234.ts.net:7332
             Cookie: theme=dark; __Host-osm=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+
 
             """),
         seed(
             "passkey-options", session: false,
             """
-            POST /v1/web/passkeys/options
+            POST /v1/passkeys/options
             Host: studio.tail1234.ts.net:7332
             Origin: https://studio.tail1234.ts.net:7332
             Content-Type: application/json
@@ -292,173 +283,137 @@ enum TailnetHTTPFuzz {
         seed(
             "registration", session: false,
             """
-            POST /v1/web/passkeys
+            POST /v1/passkeys
             Host: studio.tail1234.ts.net:7332
             Origin: https://studio.tail1234.ts.net:7332
             Content-Type: application/json
 
-            {"ticket":"\(base64)","code":"AAAAAAAAAAAAAAAAAAAAAA","name":"iPhone","credential":"\(base64)",\
-            "clientData":"\(base64)","authenticatorData":"\(base64)","publicKey":"\(base64)"}
+            {"ticket":"\(base64)","code":"AAAAAAAAAAAAAAAAAAAAAA","name":"iPhone",\
+            "credential":{"id":"BwcHBwcHBwcHBwcHBwcHBw","rawId":"BwcHBwcHBwcHBwcHBwcHBw","type":"public-key",\
+            "clientExtensionResults":{},"response":{"clientDataJSON":"\(base64)","authenticatorData":"\(base64)",\
+            "publicKey":"\(base64)"}}}
             """),
         seed(
             "sign-in", session: false,
             """
-            POST /v1/web/session
+            POST /v1/session
             Host: studio.tail1234.ts.net:7332
             Origin: https://studio.tail1234.ts.net:7332
             Content-Type: application/json; charset=utf-8
 
-            {"ticket":"\(base64)","credential":"BwcHBwcHBwcHBwcHBwcHBw","clientData":"\(base64)",\
-            "authenticatorData":"\(base64)","signature":"\(base64)"}
+            {"ticket":"\(base64)","credential":{"id":"BwcHBwcHBwcHBwcHBwcHBw","rawId":"BwcHBwcHBwcHBwcHBwcHBw",\
+            "type":"public-key","clientExtensionResults":{},"response":{"clientDataJSON":"\(base64)",\
+            "authenticatorData":"\(base64)","signature":"\(base64)"}}}
+            """),
+        seed(
+            "sign-out", session: true,
+            """
+            DELETE /v1/session
+            Host: studio.tail1234.ts.net:7332
+            Origin: https://studio.tail1234.ts.net:7332
+
+
             """),
         seed(
             "rebound-host", session: true,
             """
-            POST /v1/web/questions/apr-0123456789ab
+            POST /v1/questions/apr-0123456789ab/answer
             Host: attacker.example:7332
             Origin: https://attacker.example:7332
             Content-Type: application/json
 
-            {"allow":true}
+            {"digest":"d","decision":{"isAllowed":true}}
+            """),
+        seed(
+            "cross-site", session: true,
+            """
+            POST /v1/machines/dev/shutdown
+            Host: studio.tail1234.ts.net:7332
+            Origin: https://attacker.example
+
+
+            """),
+        seed(
+            "machines", session: true,
+            """
+            GET /v1/machines?cursor=
+            Host: studio.tail1234.ts.net:7332
+
+
             """),
         seed(
             "questions", session: true,
             """
-            GET /v1/web/questions
+            GET /v1/questions
             Host: studio.tail1234.ts.net:7332
+
 
             """),
         seed(
             "answer", session: true,
             """
-            POST /v1/web/questions/apr-0123456789ab
+            POST /v1/questions/apr-0123456789ab/answer
             Host: studio.tail1234.ts.net:7332
             Origin: https://studio.tail1234.ts.net:7332
             Content-Type: application/json
 
-            {"allow":true,"duration":"always"}
+            {"digest":"\(base64)","decision":{"isAllowed":true,"duration":"24h"}}
             """),
         seed(
-            "subscribe", session: true,
+            "confirmation", session: true,
             """
-            POST /v1/web/push
+            POST /v1/confirmations
             Host: studio.tail1234.ts.net:7332
             Origin: https://studio.tail1234.ts.net:7332
             Content-Type: application/json
 
-            {"endpoint":"https://web.push.apple.com/QGuQ",\
-            "keys":{"p256dh":"\(userAgentKey)","auth":"BTBZMqHH6r4Tts7J_aSIgg"}}
+            {"ticket":"\(base64)","credential":{"id":"BwcHBwcHBwcHBwcHBwcHBw","rawId":"BwcHBwcHBwcHBwcHBwcHBw",\
+            "type":"public-key","clientExtensionResults":{},"response":{"clientDataJSON":"\(base64)",\
+            "authenticatorData":"\(base64)","signature":"\(base64)"}}}
+            """),
+        seed(
+            "force-stop", session: true,
+            """
+            POST /v1/machines/dev/force-stop
+            Host: studio.tail1234.ts.net:7332
+            Origin: https://studio.tail1234.ts.net:7332
+            Idempotency-Key: "0B5C6A2E-4D1F-4C83-9D2B-7A1E5F3C9B10"
+
+
             """),
         seed(
             "view", session: true,
             """
-            GET /v1/web/view?machine=0B5C6A2E-4D1F-4C83-9D2B-7A1E5F3C9B10
-            Host: studio.tail1234.ts.net:7332
-            Origin: https://studio.tail1234.ts.net:7332
-            Upgrade: websocket
-
-            """),
-        seed(
-            "view-cross-site", session: true,
-            """
-            GET /v1/web/view?machine=dev
-            Host: studio.tail1234.ts.net:7332
-            Origin: https://attacker.example
-            Upgrade: websocket
-
-            """),
-        seed(
-            "view-no-session", session: false,
-            """
-            GET /v1/web/view?machine=dev&machine=other
+            POST /v1/machines/dev/views
             Host: studio.tail1234.ts.net:7332
             Origin: https://studio.tail1234.ts.net:7332
 
+
             """),
         seed(
-            "control", session: true,
+            "subscribe", session: true,
             """
-            POST /v1/web/control
+            POST /v1/push-subscriptions
             Host: studio.tail1234.ts.net:7332
             Origin: https://studio.tail1234.ts.net:7332
             Content-Type: application/json
 
-            {"machine":"dev","change":"pause"}
+            {"endpoint":"https://web.push.apple.com/QGuQ","expirationTime":null,"keys":{"p256dh":"\(userAgentKey)",\
+            "auth":"BTBZMqHH6r4Tts7J_aSIgg"}}
             """),
         seed(
-            "control-no-session", session: false,
+            "unsubscribe", session: true,
             """
-            POST /v1/web/control
+            DELETE /v1/push-subscriptions/\(base64)
             Host: studio.tail1234.ts.net:7332
             Origin: https://studio.tail1234.ts.net:7332
-            Content-Type: application/json
 
-            {"machine":"dev","change":"end"}
+
             """),
         seed(
-            "control-cross-site", session: true,
+            "authorization", session: true,
             """
-            POST /v1/web/power
-            Host: studio.tail1234.ts.net:7332
-            Origin: https://attacker.example
-            Content-Type: application/json
-
-            {"machine":"dev","action":"shutDown"}
-            """),
-        seed(
-            "machine-sign-in", session: true,
-            """
-            POST /v1/web/sign-in
-            Host: studio.tail1234.ts.net:7332
-            Origin: https://studio.tail1234.ts.net:7332
-            Content-Type: application/json
-
-            {"machine":"dev","assumingLocked":true}
-            """),
-        seed(
-            "session-undo", session: true,
-            """
-            POST /v1/web/session-undo
-            Host: studio.tail1234.ts.net:7332
-            Origin: https://studio.tail1234.ts.net:7332
-            Content-Type: application/json
-
-            {"machine":"dev"}
-            """),
-        seed(
-            "undo", session: true,
-            """
-            POST /v1/web/undo
-            Host: studio.tail1234.ts.net:7332
-            Origin: https://studio.tail1234.ts.net:7332
-            Content-Type: application/json
-
-            {"machine":"dev","snapshot":"0B5C6A2E-4D1F-4C83-9D2B-7A1E5F3C9B10"}
-            """),
-        seed(
-            "power", session: true,
-            """
-            POST /v1/web/power
-            Host: studio.tail1234.ts.net:7332
-            Origin: https://studio.tail1234.ts.net:7332
-            Content-Type: application/json
-
-            {"machine":"dev","action":"start"}
-            """),
-        seed(
-            "power-no-machine", session: true,
-            """
-            POST /v1/web/power
-            Host: studio.tail1234.ts.net:7332
-            Origin: https://studio.tail1234.ts.net:7332
-            Content-Type: application/json
-
-            {"machine":"","action":"suspend"}
-            """),
-        seed(
-            "oauth-request", session: true,
-            """
-            POST /v1/web/oauth/request
+            POST /v1/authorizations
             Host: studio.tail1234.ts.net:7332
             Origin: https://studio.tail1234.ts.net:7332
             Content-Type: application/json
@@ -466,54 +421,44 @@ enum TailnetHTTPFuzz {
             {"query":"\(query)"}
             """),
         seed(
-            "oauth-continue", session: true,
+            "authorization-continue", session: true,
             """
-            POST /v1/web/oauth/answer
+            POST /v1/authorizations/req-begun/answer
             Host: studio.tail1234.ts.net:7332
             Origin: https://studio.tail1234.ts.net:7332
             Content-Type: application/json
 
-            {"request":"\(begun)","allow":true,"profile":"full"}
+            {"continues":true,"profile":"full"}
             """),
         seed(
-            "oauth-continue-no-session", session: false,
+            "authorization-cancel", session: true,
             """
-            POST /v1/web/oauth/answer
+            POST /v1/authorizations/req-begun/answer
             Host: studio.tail1234.ts.net:7332
             Origin: https://studio.tail1234.ts.net:7332
             Content-Type: application/json
 
-            {"request":"\(begun)","allow":true}
+            {"continues":false}
             """),
         seed(
-            "oauth-deny", session: true,
+            "authorization-continue-no-session", session: false,
             """
-            POST /v1/web/oauth/answer
+            POST /v1/authorizations/req-begun/answer
             Host: studio.tail1234.ts.net:7332
             Origin: https://studio.tail1234.ts.net:7332
             Content-Type: application/json
 
-            {"request":"\(begun)","allow":false}
+            {"continues":true,"profile":"full"}
             """),
         seed(
-            "oauth-poll", session: true,
+            "pairing", session: true,
             """
-            POST /v1/web/oauth/poll
+            POST /v1/pairings
             Host: studio.tail1234.ts.net:7332
             Origin: https://studio.tail1234.ts.net:7332
             Content-Type: application/json
 
-            {"request":"\(begun)"}
-            """),
-        seed(
-            "sign-out", session: true,
-            """
-            POST /v1/web/session/end
-            Host: studio.tail1234.ts.net:7332
-            Origin: https://studio.tail1234.ts.net:7332
-            Content-Type: application/json
-
-            {}
+            {"method":"scan"}
             """),
     ]
 }

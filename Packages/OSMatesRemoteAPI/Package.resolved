@@ -1,0 +1,33 @@
+{
+  "originHash" : "6d5059d85385463bd8e97c614879f088d066179631203ba7d74d8f5fa4b2bc44",
+  "pins" : [
+    {
+      "identity" : "swift-http-structured-headers",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-http-structured-headers",
+      "state" : {
+        "revision" : "cfb78247f663f968bdc51d33cdcce9507a7c35a2",
+        "version" : "1.7.1"
+      }
+    },
+    {
+      "identity" : "swift-http-types",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-http-types",
+      "state" : {
+        "revision" : "622ede3abceeb0e842ff67f711a945042e6b911f",
+        "version" : "1.9.0"
+      }
+    },
+    {
+      "identity" : "swift-openapi-runtime",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-openapi-runtime",
+      "state" : {
+        "revision" : "b9ebb3f06f1dac717156a04f0919ad444cbcf8f5",
+        "version" : "1.13.4"
+      }
+    }
+  ],
+  "version" : 3
+}

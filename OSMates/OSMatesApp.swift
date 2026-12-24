@@ -5,6 +5,7 @@ import OSMatesClients
 import OSMatesContracts
 import OSMatesDomain
 import OSMatesInterface
+import OSMatesMacClient
 import OSMatesPlatform
 import OSMatesPresentation
 import OSMatesReports
@@ -65,11 +66,15 @@ struct OSMatesApp: App {
     @State private var remoteMacs: RemoteMacsModel
     @State private var viewers: RemoteViewersModel
     @State private var cloudConsents: CloudConsentsModel
+    @State private var pairedDevices: PairedDevicesModel
     @State private var account: AccountModel
     @State private var managedPolicy: ManagedPolicyModel
     private let daemon: DaemonServices
     // A paired Mac's view comes through this Mac's osmates-remoted (ADR-0174).
     private let remoteConnector: any RemoteMacConnector
+    // Other Macs over their remote API (ADR-0279).
+    private let otherMacs: OtherMacsClient?
+    @State private var knownMacs: KnownMacsModel?
     private let diagnostics: DiagnosticsFactory
     private let notifications: AppNotifications
 
@@ -82,6 +87,8 @@ struct OSMatesApp: App {
         daemon = DaemonServices(
             service: service, jobs: service, recordings: service, access: service, audit: service, credentials: service)
         remoteConnector = service
+        let otherMacs = OtherMacsClient.app(service: service)
+        self.otherMacs = otherMacs
         // On every launch, a command's too: an intent whose dependency is missing fails at run time (ADR-0180).
         let shortcuts = MachineShortcuts(
             service: Self.libraryService(service), jobs: service, agent: Self.launchAgent,
@@ -187,24 +194,32 @@ struct OSMatesApp: App {
         _remote = State(
             initialValue: RemoteSettingsModel(service: service, devices: service, passkeys: service, cloud: service))
         _roaming = State(
-            initialValue: RoamingSettingsModel(service: service, status: { (try? await service.status())?.roaming }))
+            initialValue: RoamingSettingsModel(
+                service: Self.roaming(service), status: { (try? await service.status())?.roaming }))
         // A cloud client waits for the person's approval here, in a window of its own (ADR-0194).
         let cloudConsents = CloudConsentsModel(
             service: service,
             alerts: CloudConsentsModel.Alerts(
                 announce: notifications.cloudClients.announce, withdraw: notifications.cloudClients.withdraw))
         _cloudConsents = State(initialValue: cloudConsents)
+        let pairedDevices = PairedDevicesModel(
+            service: Self.pairedDevices(service),
+            alerts: PairedDevicesModel.Alerts(
+                announce: notifications.devices.announce, withdraw: notifications.devices.withdraw))
+        _pairedDevices = State(initialValue: pairedDevices)
         // The app reads only its own helper's lines, parsed and written again there (ADR-0151 point 5).
         let lines: RemoteMacLines = { request in
             let (_, socket) = try await service.connectRemoteMac(request)
             return LineSocket(socket, limit: DeviceProtocol.maximumFrame)
         }
-        _pairing = State(initialValue: PairingModel(service: service, connect: lines))
-        let remoteMacs = RemoteMacsModel(
-            devices: service, connect: lines,
-            alerts: RemoteMacsModel.Alerts(
-                remind: notifications.approvals.remind,
-                withdraw: notifications.approvals.withdraw))
+        _pairing = State(initialValue: PairingModel(service: service, connect: lines, pairing: Self.pairing(otherMacs)))
+        let known: (any KnownMacService)? = Self.knownMacs(otherMacs == nil ? nil : service)
+        _knownMacs = State(initialValue: known.map { KnownMacsModel(service: $0) })
+        let remoteAlerts = RemoteMacsModel.Alerts(
+            remind: notifications.approvals.remind, withdraw: notifications.approvals.withdraw)
+        let remoteMacs =
+            Self.feed(otherMacs).map { RemoteMacsModel(feed: $0, alerts: remoteAlerts) }
+            ?? RemoteMacsModel(devices: service, connect: lines, alerts: remoteAlerts)
         _remoteMacs = State(initialValue: remoteMacs)
         let questions = AgentQuestions(approvals: approvals, remoteMacs: remoteMacs)
         _questions = State(initialValue: questions)
@@ -213,8 +228,10 @@ struct OSMatesApp: App {
         _viewers = State(initialValue: viewers)
         if !Self.endsBeforeWindows {
             remoteMacs.follow()
+            if let otherMacs { Task { await otherMacs.follow() } }
             viewers.follow()
             cloudConsents.follow()
+            pairedDevices.follow()
         }
         // Its first round a minute after a launch with windows, then a round a day (ADR-0126 point 10).
         if !Self.endsBeforeWindows, let reporter {
@@ -260,6 +277,42 @@ struct OSMatesApp: App {
             if UserDefaults.standard.bool(forKey: TestEmptyLibrary.key) {
                 return TestEmptyLibrary(service: service)
             }
+        #endif
+        return service
+    }
+
+    // A Debug app may show TestOtherMacs' Macs instead, for pictures of the states that need a second Mac.
+    private static func feed(_ client: OtherMacsClient?) -> (any OtherMacsFeed)? {
+        #if DEBUG
+            if let test = TestOtherMacs.named { return test }
+        #endif
+        return client?.feed
+    }
+
+    private static func pairing(_ client: OtherMacsClient?) -> (any OtherMacPairing)? {
+        #if DEBUG
+            if let test = TestOtherMacs.named { return test }
+        #endif
+        return client?.pairing
+    }
+
+    private static func knownMacs(_ service: (any KnownMacService)?) -> (any KnownMacService)? {
+        #if DEBUG
+            if let test = TestOtherMacs.named { return test }
+        #endif
+        return service
+    }
+
+    private static func pairedDevices(_ service: XPCVirtualMachineService) -> any PairedDeviceService {
+        #if DEBUG
+            if let test = TestOtherMacs.named { return test }
+        #endif
+        return service
+    }
+
+    private static func roaming(_ service: XPCVirtualMachineService) -> any RoamingService {
+        #if DEBUG
+            if let test = TestOtherMacs.named { return test }
         #endif
         return service
     }
@@ -421,6 +474,7 @@ struct OSMatesApp: App {
                     .environment(\.diagnostics, diagnostics)
                     .environment(questions)
                     .environment(cloudConsents)
+                    .environment(pairedDevices)
                     .environment(update)
                     .environment(reports)
                     .environment(remoteMacs)
@@ -481,6 +535,18 @@ struct OSMatesApp: App {
         Window("Cloud Client", id: CloudConsentWindow.id) {
             CloudConsentWindow()
                 .environment(cloudConsents)
+        }
+        .windowResizability(.contentSize)
+        .defaultPosition(.center)
+        .restorationBehavior(.disabled)
+        .defaultLaunchBehavior(.suppressed)
+        .handlesExternalEvents(matching: [])
+        .commandsRemoved()
+
+        // An iPhone or iPad that asks for this Mac, opened by its link or its notification.
+        Window("Device", id: DeviceQuestionWindow.id) {
+            DeviceQuestionWindow()
+                .environment(pairedDevices)
         }
         .windowResizability(.contentSize)
         .defaultPosition(.center)
@@ -551,7 +617,7 @@ struct OSMatesApp: App {
         // A paired Mac's machine, a window each, opened from Remote Macs and never at launch (ADR-0174).
         WindowGroup("Remote Machine", id: RemoteMachineWindow.id, for: RemoteMachineWindow.Key.self) { $key in
             if let key {
-                RemoteMachineWindow(key: key, connector: remoteConnector)
+                RemoteMachineWindow(key: key, connector: remoteConnector, otherMacs: otherMacs)
                     .environment(remoteMacs)
             }
         }
@@ -582,6 +648,8 @@ struct OSMatesApp: App {
                 .environment(commandLine)
                 .environment(reports)
                 .environment(remote)
+                .environment(pairedDevices)
+                .environment(knownMacs)
                 .environment(roaming)
                 .environment(pairing)
                 .environment(nearbyMacs)

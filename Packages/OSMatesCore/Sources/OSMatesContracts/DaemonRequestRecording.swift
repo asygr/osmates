@@ -15,6 +15,8 @@ extension DaemonRequest {
             case .readFile, .fileStatus, .fileDigest, .info, .sessionState, .loginFocus, .clipboardState,
                 .readClipboard, .readOutput, .waitForProcess, .accessibilityTree:
                 false
+            case .homeFiles(let request):
+                request.isWrite
             }
         default:
             !isReadOnly

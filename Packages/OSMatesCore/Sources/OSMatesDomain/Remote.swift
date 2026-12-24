@@ -415,12 +415,16 @@ public struct RemoteHelperState: Codable, Hashable, Sendable {
     public var passkeys: [TailnetPasskey]
     // The funnel config OSMates added and the grants whose tokens the helper may keep (ADR-0194).
     public var cloud: CloudHelperState
+    // The remote API's, while This Network is on.
+    public var api: DeviceListenerState
 
     public init(
         sequence: UInt64, settings: RemoteSettings, open: Set<RemoteSessionID> = [],
-        detached: [RemoteDetachedSession] = [], paired: [PairedMac] = [], pairingUntil: Date? = nil,
-        machineNetworks: [IPRange] = [], dials: [RemoteDial] = [], keyRequest: DeviceKeyRequest? = nil,
-        thisMac: DeviceFingerprint? = nil, passkeys: [TailnetPasskey] = [], cloud: CloudHelperState = CloudHelperState()
+        detached: [RemoteDetachedSession] = [], paired: [PairedMac] = [],
+        pairingUntil: Date? = nil, machineNetworks: [IPRange] = [],
+        dials: [RemoteDial] = [], keyRequest: DeviceKeyRequest? = nil, thisMac: DeviceFingerprint? = nil,
+        passkeys: [TailnetPasskey] = [], cloud: CloudHelperState = CloudHelperState(),
+        api: DeviceListenerState = DeviceListenerState()
     ) {
         self.sequence = sequence
         self.settings = settings
@@ -434,6 +438,7 @@ public struct RemoteHelperState: Codable, Hashable, Sendable {
         self.thisMac = thisMac
         self.passkeys = passkeys
         self.cloud = cloud
+        self.api = api
     }
 
     // The helper keeps running while it serves something, osmatesd waits for a dial or the device key, or a funnel

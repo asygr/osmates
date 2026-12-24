@@ -398,8 +398,8 @@ public enum ToolOutputs {
                 case .machine: try agents(MachineDetails.self, marking: GuestFields.configuration)
                 case .deleted: .object()
                 case .started: try started()
-                case .suspended: try plain(VirtualMachineStatus.self)
-                case .snapshot: try snapshot()
+                case .suspended, .stopped: try plain(VirtualMachineStatus.self)
+                case .snapshot, .snapshotDeleted: try snapshot()
                 case .reverted: try reverted()
                 case .process: try process()
                 case .run: try run()
@@ -417,6 +417,7 @@ public enum ToolOutputs {
                 case .pushed: try plain(ImagePushResult.self)
                 case .pulled: try plain(ImagePullResult.self)
                 case .roamed: try plain(RoamingMachineStatus.self)
+                case .signedIn: try plain(Verification.self)
                 }
             var object = try definition(of: result).adding("job", .string, required: alwaysAJob)
             object.title = kind.rawValue

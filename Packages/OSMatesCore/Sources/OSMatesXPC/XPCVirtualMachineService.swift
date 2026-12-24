@@ -984,6 +984,25 @@ extension XPCVirtualMachineService: RemoteViewOpener {
     }
 }
 
+extension XPCVirtualMachineService: DeviceScreenOpener {
+    public func openScreen(of machine: String, run: UUID) async throws -> FileHandle {
+        let response = try await connection.send(.openDeviceScreen(machine: machine, run: run))
+        guard case .remoteView = response.reply else { throw XPCTransportError.unexpectedReply("openDeviceScreen") }
+        return try MessageEnvelope.socket(from: response.attachment?.object)
+    }
+}
+
+extension XPCVirtualMachineService: DeviceTerminalOpener {
+    public func openTerminal(in machine: String, key: String, run: UUID) async throws -> (DeviceReply, FileHandle?) {
+        let response = try await connection.send(.openDeviceTerminal(machine: machine, key: key, run: run))
+        guard case .deviceReply(let reply) = response.reply else {
+            throw XPCTransportError.unexpectedReply("openDeviceTerminal")
+        }
+        guard case .terminal = reply else { return (reply, nil) }
+        return (reply, try MessageEnvelope.socket(from: response.attachment?.object))
+    }
+}
+
 // The browser at this Mac's tailnet name: the person's link, and osmates-remoted's passkeys and subscriptions (ADR-0174).
 extension XPCVirtualMachineService: RemotePasskeyService, RemotePasskeyHelperService {
     public func invitePasskey() async throws -> PasskeyInvite {
@@ -1012,8 +1031,8 @@ extension XPCVirtualMachineService: RemotePasskeyService, RemotePasskeyHelperSer
         try await perform(.addPushSubscription(passkey, subscription), "addPushSubscription")
     }
 
-    public func removePushSubscription(_ endpoint: String, for passkey: RemoteDeviceID) async throws {
-        try await perform(.removePushSubscription(passkey, endpoint: endpoint), "removePushSubscription")
+    public func removePushSubscription(_ subscription: String, for passkey: RemoteDeviceID) async throws {
+        try await perform(.removePushSubscription(passkey, id: subscription), "removePushSubscription")
     }
 }
 
@@ -1074,5 +1093,87 @@ extension XPCVirtualMachineService: CloudClientService, CloudClientHelperService
         try await send(.checkCloudToken(token), "checkCloudToken") {
             if case .cloudAccess(let access) = $0 { access } else { nil }
         }
+    }
+}
+
+extension XPCVirtualMachineService: PairedDeviceService, DeviceCallService {
+    public func answer(_ call: DeviceCall) async throws -> DeviceReply {
+        try await send(.deviceCall(call), "deviceCall") {
+            if case .deviceReply(let reply) = $0 { reply } else { nil }
+        }
+    }
+
+    public func pairedDevicesStatus(after sequence: UInt64?, waiting wait: Duration) async throws
+        -> PairedDevicesStatus
+    {
+        try await send(.pairedDevices(after: sequence, wait: wait), "pairedDevices") {
+            if case .pairedDevices(let status) = $0 { status } else { nil }
+        }
+    }
+
+    public func openDeviceWindow(_ method: DevicePairingMethod) async throws -> PairedDevicesStatus {
+        try await send(.openDeviceWindow(method), "openDeviceWindow") {
+            if case .pairedDevices(let status) = $0 { status } else { nil }
+        }
+    }
+
+    public func closeDeviceWindow() async throws {
+        try await perform(.closeDeviceWindow, "closeDeviceWindow")
+    }
+
+    public func answerDevicePairing(_ id: UUID, allow: Bool) async throws -> DevicePairingAnswer {
+        try await send(.answerDevicePairing(id, allow: allow), "answerDevicePairing") {
+            if case .devicePairingAnswered(let answer) = $0 { answer } else { nil }
+        }
+    }
+
+    public func allowArrivals(from device: RemoteDeviceID, as mac: String?) async throws {
+        try await perform(.allowArrivals(from: device, as: mac), "allowArrivals")
+    }
+
+    public func removePairedDevice(_ id: RemoteDeviceID) async throws -> DeviceReference {
+        try await send(.removePairedDevice(id), "removePairedDevice") {
+            if case .deviceReference(let device) = $0 { device } else { nil }
+        }
+    }
+}
+
+// The Macs this one is a device of (ADR-0279).
+extension XPCVirtualMachineService: KnownMacService, KnownMacConnector {
+    public func knownMacs(after sequence: UInt64?, waiting wait: Duration) async throws -> KnownMacList {
+        guard case .list(let list) = try await ask(.list(after: sequence, wait: wait)) else {
+            throw XPCTransportError.unexpectedReply("knownMacs")
+        }
+        return list
+    }
+
+    public func addKnownMac(_ mac: KnownMac) async throws { _ = try await ask(.add(mac)) }
+
+    public func updateKnownMac(_ mac: KnownMac) async throws { _ = try await ask(.update(mac)) }
+
+    public func forgetKnownMac(_ name: String) async throws -> DeviceReference {
+        guard case .forgotten(let mac) = try await ask(.forget(name)) else {
+            throw XPCTransportError.unexpectedReply("forgetKnownMac")
+        }
+        return mac
+    }
+
+    public func macDeviceKeys() async throws -> MacDeviceKeys {
+        guard case .keys(let keys) = try await ask(.keys) else {
+            throw XPCTransportError.unexpectedReply("macDeviceKeys")
+        }
+        return keys
+    }
+
+    public func connect(_ dial: KnownMacRequest.Dial) async throws -> FileHandle {
+        let response = try await connection.send(.knownMac(.connect(dial)))
+        guard case .knownMac(.connected) = response.reply else {
+            throw XPCTransportError.unexpectedReply("connectKnownMac")
+        }
+        return try MessageEnvelope.socket(from: response.attachment?.object)
+    }
+
+    private func ask(_ request: KnownMacRequest) async throws -> KnownMacReply {
+        try await send(.knownMac(request), request.name) { if case .knownMac(let reply) = $0 { reply } else { nil } }
     }
 }

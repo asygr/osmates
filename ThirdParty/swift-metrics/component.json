@@ -1,0 +1,18 @@
+{
+  "name": "SwiftMetrics",
+  "supplier": "Organization: Apple Inc.",
+  "version": {"packageResolved": "swift-metrics"},
+  "homepage": "https://github.com/apple/swift-metrics",
+  "source": {
+    "url": "https://github.com/apple/swift-metrics"
+  },
+  "files": {
+    "LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "NOTICE.txt": "6661d58c1dc691d43a31a3cb9c12f18d02e95ffb79e914aa12343591f96e771d"
+  },
+  "purl": "pkg:swift/github.com/apple/swift-metrics",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2018, 2019 The SwiftMetrics Project",
+  "notices": ["LICENSE.txt", "NOTICE.txt"],
+  "usage": ["linkedIntoOSMates"]
+}

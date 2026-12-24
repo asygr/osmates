@@ -1,0 +1,3 @@
+GET /v1/machines/m1/files?folder&other= HTTP/1.1
+Host: studio
+

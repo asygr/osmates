@@ -1,0 +1,17 @@
+{
+  "name": "Swift Distributed Tracing",
+  "supplier": "Organization: Apple Inc.",
+  "version": {"packageResolved": "swift-distributed-tracing"},
+  "homepage": "https://github.com/apple/swift-distributed-tracing",
+  "source": {
+    "url": "https://github.com/apple/swift-distributed-tracing"
+  },
+  "files": {
+    "LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+  },
+  "purl": "pkg:swift/github.com/apple/swift-distributed-tracing",
+  "license": "Apache-2.0",
+  "copyright": "Copyright (c) 2020-2023 Apple Inc. and the Swift Distributed Tracing project authors",
+  "notices": ["LICENSE.txt"],
+  "usage": ["linkedIntoOSMates"]
+}

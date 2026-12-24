@@ -211,6 +211,13 @@ import Testing
         try PackageResolved.decoded(from: Data(contentsOf: repository.appending(path: path)))
     }
 
+    // SwiftPM pins every package a dependency's manifest names. These serve products of Hummingbird, its traits or its
+    // tests that no program links, which the release checks.
+    static let unlinked: Set = [
+        "async-http-client", "swift-algorithms", "swift-configuration", "swift-nio-http2", "swift-nio-ssl",
+        "swift-numerics",
+    ]
+
     // A checkout without the private package resolves none of the pins only that package brings.
     @Test func everyPackageResolvedPinIsAComponent() throws {
         let pinned = try Set(Self.resolved(PackageResolved.path).pins.map(\.identity))
@@ -222,19 +229,48 @@ import Testing
         let needed = privatePackage ? named : named.subtracting(officialOnly)
 
         #expect(!pinned.isEmpty)
-        #expect(pinned.subtracting(named) == [])
+        #expect(pinned.subtracting(named) == Self.unlinked)
         #expect(needed.subtracting(pinned) == [])
     }
 
     // `swift test` resolves each package from its own Package.resolved.
-    @Test(arguments: ["Packages/OSMatesKit/Package.resolved", "Packages/OSMatesIntegration/Package.resolved"])
+    @Test(arguments: [
+        "Packages/OSMatesKit/Package.resolved", "Packages/OSMatesIntegration/Package.resolved",
+        "Packages/OSMatesRemoteAPI/Package.resolved", "Packages/OSMatesRemoteAPI/Tools/Package.resolved",
+        "Packages/OSMatesMobile/Package.resolved",
+    ])
     func thePackagesAndTheProjectPinWhatTheyShareAlike(_ path: String) throws {
         let project = try Self.resolved(PackageResolved.path)
         let shared = try Self.resolved(path).pins.filter { project.pin($0.identity) != nil }
 
         #expect(!shared.isEmpty)
         for pin in shared {
-            #expect(project.pin(pin.identity) == pin, "\(pin.identity)")
+            // SwiftPM keeps the address as one of the manifests that ask for it writes it, with .git or without.
+            let expected = try #require(project.pin(pin.identity))
+            #expect(expected.state == pin.state, "\(pin.identity)")
+            #expect(Self.address(expected) == Self.address(pin), "\(pin.identity)")
+        }
+    }
+
+    static func address(_ pin: PackageResolved.Pin) -> Substring {
+        pin.location.hasSuffix(".git") ? pin.location.dropLast(4) : pin.location[...]
+    }
+
+    // The iPhone and iPad app is made of that package and SwiftTerm, so its Licenses page has the notices of each pin.
+    // On Apple's systems Swift Crypto is CryptoKit, and only CryptoExtras, which the app doesn't link, has BoringSSL.
+    @Test func theMobileAppNamesEveryPackageItLinks() throws {
+        let pinned = try Set(Self.resolved("Packages/OSMatesMobile/Package.resolved").pins.map(\.identity))
+            .union(["swiftterm"])
+        let manifests = try Self.manifests()
+        let linked = manifests.filter { $0.usage.contains(.linkedIntoMobileApp) }
+        let brought = manifests.filter { Self.pinIdentity($0).map(pinned.contains) == true }
+
+        #expect(Set(linked.compactMap(Self.pinIdentity)) == pinned)
+        #expect(linked.map(\.id) == brought.map(\.id).filter { $0 != "boringssl" })
+        for manifest in linked {
+            #expect(LicensePolicy.osmates.allows(manifest.license, .linked), "\(manifest.id)")
+            // The copying script knows files, not a toolchain's notice.
+            #expect(manifest.notices.allSatisfy { if case .file = $0 { true } else { false } }, "\(manifest.id)")
         }
     }
 
@@ -373,7 +409,7 @@ import Testing
     @Test func onlyTheAccountClientsPackagesAreOfficialAppOnly() throws {
         #expect(
             try Self.manifests().filter(\.officialAppOnly).map(\.id) == [
-                "swift-http-types", "swift-openapi-runtime", "swift-openapi-urlsession",
+                "swift-openapi-urlsession"
             ])
     }
 

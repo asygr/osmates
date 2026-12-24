@@ -365,6 +365,27 @@ enum DeviceTLS {
     static let queue = DispatchQueue(label: "com.osmates.remote.verify")
 
     static func server(_ identity: DeviceIdentity, trust: DeviceTrust) -> NWProtocolTLS.Options {
+        server(identity, admits: trust.admits)
+    }
+
+    // Every connection proves its key: a resumed session would skip the verify block. No option asks for early data.
+    static func remoteAPI(
+        _ identity: DeviceIdentity, admits: @escaping @Sendable (DeviceFingerprint) -> Bool
+    ) -> NWProtocolTLS.Options {
+        let options = server(identity) { certificate in
+            guard let spki = DeviceKey.spki(of: certificate), DeviceKey.isSelfSigned(certificate) else { return false }
+            return admits(DeviceFingerprint(spki: spki))
+        }
+        let security = options.securityProtocolOptions
+        sec_protocol_options_set_tls_resumption_enabled(security, false)
+        sec_protocol_options_set_tls_tickets_enabled(security, false)
+        sec_protocol_options_add_tls_application_protocol(security, "http/1.1")
+        return options
+    }
+
+    private static func server(
+        _ identity: DeviceIdentity, admits: @escaping @Sendable (SecCertificate) -> Bool
+    ) -> NWProtocolTLS.Options {
         let options = NWProtocolTLS.Options()
         let security = options.securityProtocolOptions
         sec_protocol_options_set_min_tls_protocol_version(security, .TLSv13)
@@ -375,7 +396,7 @@ enum DeviceTLS {
         sec_protocol_options_set_verify_block(
             security,
             { _, peerTrust, complete in
-                complete(DeviceKey.leaf(of: peerTrust).map(trust.admits) ?? false)
+                complete(DeviceKey.leaf(of: peerTrust).map(admits) ?? false)
             }, queue)
         return options
     }

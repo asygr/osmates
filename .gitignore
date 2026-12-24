@@ -1,6 +1,7 @@
 # Build output
 /.build/
 Packages/*/.build/
+Packages/*/Tools/.build/
 .swiftpm/
 # The xcframeworks scripts/build/build-libtpms.sh and build-virgl.sh build
 Packages/OSMatesKit/Frameworks/

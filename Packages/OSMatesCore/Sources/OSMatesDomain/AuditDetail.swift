@@ -432,11 +432,15 @@ public enum AuditDetail {
         case .deleteMachine(let name): ["name": AuditValue(name)]
         case .startMachine(_, let readiness, let options):
             start(options).merging(["readiness": AuditValue(readiness.rawValue)]) { _, new in new }
-        case .suspend: [:]
+        case .suspend, .startFromDisk, .shutDown, .restart, .forceStop: [:]
         case .snapshot(_, let name, let memory, let force):
             (name.map { ["name": AuditValue($0), "memory": AuditValue(memory)] } ?? ["memory": AuditValue(memory)])
                 .merging(force ? ["force": AuditValue(true)] : [:]) { _, new in new }
         case .revert(_, let snapshot): ["snapshot": AuditValue(snapshot)]
+        case .deleteSnapshot(_, let snapshot, let force):
+            ["snapshot": AuditValue(snapshot)].merging(force ? ["force": AuditValue(true)] : [:]) { _, new in new }
+        case .undoSession(_, let snapshot): ["snapshot": AuditValue(snapshot.uuidString)]
+        case .signIn(_, let locked): ["assumingLocked": AuditValue(locked)]
         case .execute(_, let process, let input): exec(process, input: input)
         case .run(let request): run(request)
         case .transfer(let request): transfer(request)
@@ -463,6 +467,7 @@ public enum AuditDetail {
             image(request.reference, credential: request.credential)
                 .merging(request.name.map { ["name": AuditValue($0)] } ?? [:]) { _, new in new }
         case .roam(let request): roaming(request)
+        case .sendMachine(let send): ["mac": AuditValue(send.mac), "macName": AuditValue(send.macName)]
         }
     }
 
@@ -472,7 +477,8 @@ public enum AuditDetail {
         case .execute, .run, .createMachine, .resumeCreation, .clipboard, .pushTemplate, .pullTemplate: false
         case .cloneMachine, .deleteMachine, .startMachine, .suspend, .snapshot, .revert, .transfer, .compactDisk,
             .growDisk, .workspacePush, .workspaceDiff, .exportDisk, .moveMachine, .updateMacOS, .updateFirmware,
-            .moveImageCache, .roam:
+            .moveImageCache, .roam, .sendMachine, .startFromDisk, .shutDown, .restart, .forceStop, .deleteSnapshot,
+            .undoSession, .signIn:
             true
         }
     }
@@ -506,8 +512,8 @@ public enum AuditDetail {
             ["machineID": AuditValue(machine.id.description), "machineName": AuditValue(machine.name)]
         case .deleted(let creation): ["creation": AuditValue(creation)]
         case .started(let status, _, _): ["machineID": AuditValue(status.id.description)]
-        case .suspended(let status): ["machineID": AuditValue(status.id.description)]
-        case .snapshot(let snapshot): ["snapshot": AuditValue(snapshot.id.uuidString)]
+        case .suspended(let status), .stopped(let status): ["machineID": AuditValue(status.id.description)]
+        case .snapshot(let snapshot), .snapshotDeleted(let snapshot): ["snapshot": AuditValue(snapshot.id.uuidString)]
         case .reverted(let revert):
             revert.savedBefore.map { ["savedBefore": AuditValue($0.id.uuidString)] } ?? [:]
         case .process(let state): process(state)
@@ -522,6 +528,7 @@ public enum AuditDetail {
         case .workspace: [:]
         case .workspaceDiff(let diff): ["patch": AuditValue(diff.patchPath), "patchBytes": AuditValue(diff.patchBytes)]
         case .exported(let export): ["written": AuditValue(export.written)]
+        case .signedIn(let verification): ["status": AuditValue(verification.status.rawValue)]
         case .moved(let move): ["to": AuditValue(move.to), "copied": AuditValue(move.copiedBytes)]
         // The snapshot that goes back, and the versions before and after (ADR-0133).
         case .macOSUpdate(let update): macOSUpdate(update)
@@ -649,6 +656,19 @@ public enum AuditDetail {
         case .elementAction(let action):
             ["ref": AuditValue(action.ref), "action": AuditValue(String(describing: action.kind))]
                 .merging(action.value.map { ["valueCharacters": AuditValue($0.count)] } ?? [:]) { _, new in new }
+        case .homeFiles(let request): homeFiles(request)
+        }
+    }
+
+    // A path in the person's home stays out; a file's name and size are in the line of the device that moves it.
+    private static func homeFiles(_ request: HomeFileRequest) -> Detail {
+        let folder: Detail = ["folder": AuditValue(request.place.folder.rawValue)]
+        return switch request {
+        case .list, .finish, .discard: folder
+        case .read(_, let offset, let length, _):
+            folder.merging(["offset": AuditValue(offset), "bytes": AuditValue(length)]) { _, new in new }
+        case .write(_, _, let offset, let data, _, _):
+            folder.merging(["offset": AuditValue(offset), "bytes": AuditValue(data.count)]) { _, new in new }
         }
     }
 
@@ -673,6 +693,14 @@ public enum AuditDetail {
         case .setClipboard: "setClipboard"
         case .accessibilityTree: "accessibilityTree"
         case .elementAction: "elementAction"
+        case .homeFiles(let request):
+            switch request {
+            case .list: "listHomeFiles"
+            case .read: "readHomeFile"
+            case .write: "writeHomeFile"
+            case .finish: "finishHomeFile"
+            case .discard: "discardHomeFile"
+            }
         }
     }
 }

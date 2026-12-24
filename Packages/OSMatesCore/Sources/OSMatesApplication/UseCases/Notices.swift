@@ -158,7 +158,7 @@ public actor Notices: MachineEventSink, NoticeService {
             dropMemoryOver(id)
             for notice in [
                 NoticeID.ready(id), .creation(id), .hang(id), .login(id), .memory(id), .watchdog(id), .movedAway(id),
-                .rollback(id), .checkpoint(id),
+                .arrived(id), .rollback(id), .checkpoint(id),
             ] {
                 withdraw(notice)
             }
@@ -258,6 +258,13 @@ public actor Notices: MachineEventSink, NoticeService {
         default:
             break
         }
+    }
+
+    // Told each time, however soon after the last.
+    public func arrived(_ machine: VirtualMachineID, name: String, from mac: String) {
+        publish(
+            .arrived(machine), .arrived(machine: machine, name: name, from: mac),
+            repeatingAfter: ["arrived-\(UUID())"])
     }
 
     // MARK: - Creations

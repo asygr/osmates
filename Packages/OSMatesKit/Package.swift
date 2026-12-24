@@ -35,6 +35,8 @@ let package = Package(
         .library(name: "OSMatesSBOM", targets: ["OSMatesSBOM"]),
         .library(name: "OSMatesAudio", targets: ["OSMatesAudio"]),
         .library(name: "OSMatesVideo", targets: ["OSMatesVideo"]),
+        // The worker's end of the remote API's screens (ADR-0267).
+        .library(name: "OSMatesScreen", targets: ["OSMatesScreen"]),
         // For the app only: no other process sends reports (ADR-0126).
         .library(name: "OSMatesReports", targets: ["OSMatesReports"]),
         // For the build tool osmates-sbom and the tests; no shipped target links it (ADR-0087).
@@ -45,6 +47,8 @@ let package = Package(
         .library(name: "OSMatesIntegrationSupport", targets: ["OSMatesIntegrationSupport"]),
         // For osmates-remoted only: no other program links SwiftNIO (ADR-0150).
         .library(name: "OSMatesRemote", targets: ["OSMatesRemote"]),
+        // This Mac as a client of others' remote API, for the app, the command line and osmates-remoted (ADR-0279).
+        .library(name: "OSMatesMacClient", targets: ["OSMatesMacClient"]),
         // What a seamless window host and the worker say, which a launcher links without OSMatesCore (ADR-0249).
         .library(name: "OSMatesSeamlessWire", targets: ["OSMatesSeamlessWire"]),
         // osmatesd's launchers of the guests' apps and their service, which only osmatesd links (ADR-0249).
@@ -54,12 +58,22 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../OSMatesCore"),
+        // The app for iPhone and iPad, whose client of the remote API is the Mac's too (ADR-0279).
+        .package(path: "../OSMatesMobile"),
+        .package(path: "../OSMatesRemoteAPI"),
         .package(url: "https://github.com/apple/swift-nio.git", exact: "2.106.1"),
+        .package(url: "https://github.com/apple/swift-nio-extras.git", exact: "1.35.6"),
         .package(url: "https://github.com/apple/swift-nio-transport-services.git", exact: "1.28.1"),
         // X509 pulls swift-crypto's CryptoExtras, which builds BoringSSL (ADR-0151).
         .package(url: "https://github.com/apple/swift-certificates.git", exact: "1.23.0"),
         .package(url: "https://github.com/apple/swift-asn1.git", exact: "1.8.0"),
         .package(url: "https://github.com/apple/swift-crypto.git", exact: "5.3.0"),
+        // The HTTP server under the remote API's generated handlers (ADR-0263).
+        .package(url: "https://github.com/hummingbird-project/hummingbird.git", exact: "2.29.0", traits: []),
+        .package(url: "https://github.com/hummingbird-project/swift-openapi-hummingbird.git", exact: "2.1.0"),
+        .package(url: "https://github.com/apple/swift-openapi-runtime", exact: "1.13.4"),
+        .package(url: "https://github.com/apple/swift-http-types", exact: "1.9.0"),
+        .package(url: "https://github.com/apple/swift-log.git", exact: "1.18.0"),
     ],
     targets: [
         .target(name: "OSMatesEgress", dependencies: [core]),
@@ -100,9 +114,31 @@ let package = Package(
             name: "OSMatesVirglBridge", dependencies: ["CVirgl"],
             cSettings: [.treatWarning("unguarded-availability-new", as: .error)]),
         .target(name: "OSMatesVirgl", dependencies: [core, "OSMatesGPU", "OSMatesVirglBridge"]),
+        .target(
+            name: "OSMatesMacClient",
+            dependencies: [
+                core,
+                .product(name: "OSMatesRemoteAPI", package: "OSMatesRemoteAPI"),
+                .product(name: "OSMatesRemoteProtocol", package: "OSMatesRemoteAPI"),
+                .product(name: "OSMatesScreenViewer", package: "OSMatesRemoteAPI"),
+                .product(name: "OSMatesScreenWire", package: "OSMatesRemoteAPI"),
+                .product(name: "OSMatesMobileApplication", package: "OSMatesMobile"),
+                .product(name: "OSMatesMobileClient", package: "OSMatesMobile"),
+                .product(name: "OSMatesMobileDevice", package: "OSMatesMobile"),
+                .product(name: "OSMatesMobileDomain", package: "OSMatesMobile"),
+                .product(name: "OSMatesMobileQuestions", package: "OSMatesMobile"),
+                .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
+                .product(name: "HTTPTypes", package: "swift-http-types"),
+            ]),
         // Foundation Models' on-device model and its tools, behind the MachineDrafter port (ADR-0201).
         .target(name: "OSMatesLanguageModel", dependencies: [core]),
-        .target(name: "OSMatesPresentation", dependencies: [core, "OSMatesSBOM"]),
+        .target(
+            name: "OSMatesPresentation",
+            dependencies: [
+                core, "OSMatesSBOM",
+                .product(name: "OSMatesScreenViewer", package: "OSMatesRemoteAPI"),
+                .product(name: "OSMatesScreenWire", package: "OSMatesRemoteAPI"),
+            ]),
         .target(
             name: "OSMatesInterface",
             dependencies: [core, "OSMatesPresentation", "OSMatesSBOM"],
@@ -121,19 +157,38 @@ let package = Package(
         .target(name: "OSMatesAudio", dependencies: [core, "OSMatesAudioRealtime"]),
         // A recording's video, which the worker hands both engines (ADR-0101 point 13), and a view's picture (ADR-0174).
         .target(name: "OSMatesVideo", dependencies: [core]),
+        // A device's screen, sound and input in the worker, over the canvas a machine's views share (ADR-0267).
+        .target(
+            name: "OSMatesScreen",
+            dependencies: [
+                core, "OSMatesVideo", .product(name: "OSMatesScreenWire", package: "OSMatesRemoteAPI"),
+            ]),
         .target(name: "OSMatesReports", dependencies: [core]),
-        // SwiftNIO on Network.framework and swift-certificates, for osmates-remoted only (ADR-0150, ADR-0151).
+        // SwiftNIO on Network.framework, swift-certificates and Hummingbird, for osmates-remoted only (ADR-0150, ADR-0151,
+        // ADR-0263).
         .target(
             name: "OSMatesRemote",
             dependencies: [
                 core,
+                .product(name: "OSMatesBrowserPage", package: "OSMatesRemoteAPI"),
+                .product(name: "OSMatesRemoteAPI", package: "OSMatesRemoteAPI"),
+                .product(name: "OSMatesRemoteProtocol", package: "OSMatesRemoteAPI"),
+                .product(name: "OSMatesScreenWire", package: "OSMatesRemoteAPI"),
                 .product(name: "NIOCore", package: "swift-nio"),
                 .product(name: "NIOHTTP1", package: "swift-nio"),
                 .product(name: "NIOWebSocket", package: "swift-nio"),
                 .product(name: "NIOTransportServices", package: "swift-nio-transport-services"),
+                .product(name: "NIOHTTPTypes", package: "swift-nio-extras"),
+                .product(name: "NIOHTTPTypesHTTP1", package: "swift-nio-extras"),
                 .product(name: "X509", package: "swift-certificates"),
                 .product(name: "SwiftASN1", package: "swift-asn1"),
                 .product(name: "Crypto", package: "swift-crypto"),
+                .product(name: "Hummingbird", package: "hummingbird"),
+                .product(name: "HummingbirdCore", package: "hummingbird"),
+                .product(name: "OpenAPIHummingbird", package: "swift-openapi-hummingbird"),
+                .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
+                .product(name: "HTTPTypes", package: "swift-http-types"),
+                .product(name: "Logging", package: "swift-log"),
             ]),
         .target(name: "OSMatesThirdParty", dependencies: [core, "OSMatesSBOM"]),
         // No other module of OSMates: a launcher links it alone (ADR-0249 point 12).
@@ -188,7 +243,9 @@ let package = Package(
             ],
             resources: [.copy("Fixtures")]),
         // Apart from the image suites, whose waits its work would starve on CI's 3 cores (testing.md).
-        .testTarget(name: "OSMatesRoamingTests", dependencies: [core, "OSMatesImages", "OSMatesTesting"]),
+        .testTarget(
+            name: "OSMatesRoamingTests",
+            dependencies: [core, "OSMatesExpectations", "OSMatesImages", "OSMatesTesting"]),
         .testTarget(
             name: "OSMatesHypervisorTests",
             dependencies: [
@@ -247,6 +304,12 @@ let package = Package(
             name: "OSMatesAudioTests", dependencies: [core, "OSMatesAudio", "OSMatesAudioRealtime"]),
         .testTarget(
             name: "OSMatesVideoTests", dependencies: [core, "OSMatesVideo", "OSMatesExpectations", "OSMatesTesting"]),
+        .testTarget(
+            name: "OSMatesScreenTests",
+            dependencies: [
+                core, "OSMatesScreen", "OSMatesVideo", "OSMatesExpectations", "OSMatesTesting",
+                .product(name: "OSMatesScreenWire", package: "OSMatesRemoteAPI"),
+            ]),
         .testTarget(name: "OSMatesSSHTests", dependencies: [core]),
         .testTarget(
             name: "OSMatesSBOMTests", dependencies: [core, "OSMatesSBOM"], resources: [.copy("Fixtures")]),
@@ -254,10 +317,28 @@ let package = Package(
             name: "OSMatesRemoteTests",
             dependencies: [
                 // The page's keys, commands and words are checked against the app's own.
-                core, "OSMatesRemote", "OSMatesExpectations", "OSMatesInterface", "OSMatesPresentation",
-                "OSMatesTesting", .product(name: "NIOEmbedded", package: "swift-nio"),
+                core, "OSMatesRemote", "OSMatesExpectations", "OSMatesInterface", "OSMatesMacClient",
+                "OSMatesPresentation",
+                // The way of a screen from its machine's worker to a viewer is measured whole.
+                "OSMatesScreen", "OSMatesVideo", "OSMatesTesting",
+                .product(name: "OSMatesRemoteAPI", package: "OSMatesRemoteAPI"),
+                .product(name: "OSMatesRemoteContract", package: "OSMatesRemoteAPI"),
+                .product(name: "OSMatesRemoteProtocol", package: "OSMatesRemoteAPI"),
+                .product(name: "OSMatesMobileApplication", package: "OSMatesMobile"),
+                .product(name: "OSMatesMobileClient", package: "OSMatesMobile"),
+                .product(name: "OSMatesMobileDevice", package: "OSMatesMobile"),
+                .product(name: "OSMatesMobileDomain", package: "OSMatesMobile"),
+                .product(name: "OSMatesMobileKeys", package: "OSMatesMobile"),
+                .product(name: "OSMatesMobileQuestions", package: "OSMatesMobile"),
+                .product(name: "OSMatesScreenViewer", package: "OSMatesRemoteAPI"),
+                .product(name: "OSMatesScreenWire", package: "OSMatesRemoteAPI"),
+                .product(name: "NIOEmbedded", package: "swift-nio"),
                 .product(name: "X509", package: "swift-certificates"),
                 .product(name: "SwiftASN1", package: "swift-asn1"),
+                .product(name: "Crypto", package: "swift-crypto"),
+                .product(name: "Hummingbird", package: "hummingbird"),
+                .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
+                .product(name: "HTTPTypes", package: "swift-http-types"),
             ]),
         .testTarget(name: "OSMatesReportsTests", dependencies: [core, "OSMatesReports", "OSMatesTesting"]),
         // No OSMatesCore, as the launcher has none.

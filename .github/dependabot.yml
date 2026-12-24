@@ -8,7 +8,9 @@ updates:
     commit-message:
       prefix: ci
   # The Xcode project's Package.resolved has every Swift package's pin. Dependabot can't load the packages themselves,
-  # whose built libraries aren't in the repository, so their Package.resolved files need its pins by hand.
+  # whose built libraries aren't in the repository, so their Package.resolved files need its pins by hand, and so do the
+  # manifests of Packages/OSMatesRemoteAPI and Packages/OSMatesMobile. The
+  # generator and the YAML parser of Packages/OSMatesRemoteAPI/Tools aren't in the project: their versions change by hand.
   - package-ecosystem: swift
     directory: /
     schedule:

@@ -45,8 +45,12 @@ OSMates before the release; the component's `README.md` in [`ThirdParty`](../../
 
 Dependabot opens one pull request a week for each of Swift, the guest agent's crates and the TypeScript SDK
 (`.github/dependabot.yml`). Its Swift one changes only the Xcode project: give `Packages/OSMatesKit/Package.swift` the
-same versions, run `swift package resolve` in `Packages/OSMatesKit` and `Packages/OSMatesIntegration`, and compare the
-licenses in `ThirdParty`.
+same versions, and `Packages/OSMatesRemoteAPI/Package.swift` and `Packages/OSMatesMobile/Package.swift` those they have,
+run `swift package resolve` in `Packages/OSMatesKit`, `Packages/OSMatesIntegration`, `Packages/OSMatesRemoteAPI` and
+`Packages/OSMatesMobile`, and compare the licenses in `ThirdParty`. `Packages/OSMatesRemoteAPI/Tools` has the
+[OpenAPI generator](https://github.com/apple/swift-openapi-generator/releases) and Yams, which ship nowhere and aren't
+in the project: change them in its manifest, run `swift package update` there, then `make remote-api`.
+`ComponentManifestTests` checks that every pin the packages share with the project is the project's.
 
 ## Make a release
 
@@ -264,7 +268,7 @@ After building, it checks the five programs and the framework they share:
   names and their classes, which would then run as two copies
   ([ADR-0220](../adr/0220-shared-framework-and-arm64e-helpers.md)). `scripts/test/test-release.sh` holds
   `CORE_MODULES` to OSMatesCore's Swift targets.
-- A module of the framework is in every process, so the checks that keep `OSMatesReports`, SwiftNIO,
+- A module of the framework is in every process, so the checks that keep `OSMatesReports`, SwiftNIO, Hummingbird,
   swift-certificates, BoringSSL, `OSMatesPro`, the Debug switches and the test defaults out of a program keep them out
   of the framework too.
 - The app's App Intents metadata names the five intents and `MachineEntity` with four App Shortcuts on four intent types
@@ -277,11 +281,13 @@ the worker to it.
 
 `osmatesd` runs from its own bundle, `Contents/Helpers/osmatesd.app`, which must embed the installed
 `OSMates Daemon Developer ID` profile, and must claim exactly `D7HJ5TFYCU.com.osmates.OSMates.Daemon` in
-`keychain-access-groups` in each slice, with no `com.apple.developer.icloud*` or `com.apple.developer.ubiquity*`
-entitlement ([ADR-0260](../adr/0260-one-machine-on-several-macs.md) point 21). Every release's archive sets
+`keychain-access-groups` in each slice ([ADR-0260](../adr/0260-one-machine-on-several-macs.md) point 21), and CloudKit
+for `iCloud.com.osmates.OSMates` in Production with no other `com.apple.developer.icloud*` or
+`com.apple.developer.ubiquity*` entitlement
+([ADR-0281](../adr/0281-app-store-release-of-the-mobile-app.md)). Every release's archive sets
 `OSMATES_DAEMON_PROFILE` to the profile and `OSMATES_DAEMON_ENTITLEMENTS` to
 `OSMatesDaemon/OSMatesDaemonRelease.entitlements`, and `Configs/ExportOptions.plist` maps `com.osmates.OSMates.Daemon`
-to the profile. Other builds sign `osmatesd` with `OSMatesDaemon/OSMatesDaemon.entitlements`, which claims no group:
+to the profile. Other builds sign `osmatesd` with `OSMatesDaemon/OSMatesDaemon.entitlements`, which claims neither:
 macOS would not launch a build that claims one without the profile.
 
 `Contents/Helpers/osmatesd`, the program the LaunchAgents of builds before osmatesd's bundle name, must be the
@@ -370,12 +376,14 @@ What they hold, and the same credentials on a Mac that runs `make release`:
   entitlement, `com.apple.security.virtualization` or Enhanced Security's, which Xcode asks of a profile for a target
   that claims them, or when two installed profiles have the name.
 - `osmatesd`'s Developer ID provisioning profile `OSMates Daemon Developer ID`, which authorizes its keychain access
-  group ([ADR-0260](../adr/0260-one-machine-on-several-macs.md) point 21). On the developer portal's Identifiers page,
-  register the explicit App ID `com.osmates.OSMates.Daemon` with the Virtualization and Enhanced Security capabilities,
-  then make the profile the same way for it. The group needs no capability, and the App ID editor has no Keychain
-  Sharing one: every profile of an explicit App ID allows `D7HJ5TFYCU.*` in `keychain-access-groups`. Every release
-  checks it as it checks the worker's, with `D7HJ5TFYCU.com.osmates.OSMates.Daemon` in `keychain-access-groups` in place
-  of the USB entitlement.
+  group ([ADR-0260](../adr/0260-one-machine-on-several-macs.md) point 21) and CloudKit
+  ([ADR-0281](../adr/0281-app-store-release-of-the-mobile-app.md)). On the developer portal's Identifiers page, the
+  explicit App ID `com.osmates.OSMates.Daemon` has the iCloud capability with CloudKit support and the container
+  `iCloud.com.osmates.OSMates`, Virtualization and Enhanced Security; make the profile the same way for it, and again
+  after a change of its capabilities. The group needs no capability, and the App ID editor has no Keychain Sharing one:
+  every profile of an explicit App ID allows `D7HJ5TFYCU.*` in `keychain-access-groups`. Every release checks it as it
+  checks the worker's, with `D7HJ5TFYCU.com.osmates.OSMates.Daemon` in `keychain-access-groups` and the three iCloud
+  entitlements in place of the USB one.
 - The official app's Developer ID provisioning profile `OSMates Developer ID`, which authorizes its associated domains
   ([ADR-0212](../adr/0212-account-sign-in-and-entitlements.md)). Make it the same way for the App ID
   `com.osmates.OSMates`, with its Associated Domains and Enhanced Security capabilities. The release checks it as it
@@ -562,6 +570,72 @@ git push
 
 Remove the worktree with `git worktree remove --force <folder>` once the pull request merges; `--force` covers its
 submodule.
+
+## Release the iPhone and iPad app
+
+The workflow `mobile-release.yml` ([ADR-0281](../adr/0281-app-store-release-of-the-mobile-app.md)) runs by hand from
+`main` or a `v*` tag, apart from the Mac's release:
+
+```sh
+gh workflow run mobile-release.yml -R osmates/osmates --ref main -f action=<build, validate or upload>
+```
+
+| Action | Does |
+| --- | --- |
+| `build` | archives the app unsigned, with no secret, and checks the archive |
+| `validate` | signs and exports it, checks the signatures, and has App Store Connect check it |
+| `upload` | does the same, then uploads the build |
+
+The version is `MARKETING_VERSION`, and the build number the workflow's run number. After an upload, App Store Connect
+takes a while to process the build. A person then adds it to TestFlight or to the version, and submits that for review.
+
+On a Mac, `scripts/release/mobile.sh build --dry-run <build number>` does what `build` does, after `make libtpms virgl
+dxmt`. Without `--dry-run` it signs, with the certificate and the profiles below, and `mobile.sh validate` and
+`mobile.sh upload` read the key from `APP_STORE_API_KEY_PATH`, `APP_STORE_API_KEY_ID` and `APP_STORE_API_ISSUER_ID`. It
+archives with `OSMATES_MOBILE_ICLOUD=YES`, and refuses a program without a privacy manifest or the app group, with
+BoringSSL in it, with another version or build number, or signed for the development environment of CloudKit or push.
+
+The credentials are secrets of the environment `app-store`, whose deployment policy admits `main` and tags matching
+`v*`:
+
+| Secret | Holds |
+| --- | --- |
+| `APPLE_DISTRIBUTION_P12`, `APPLE_DISTRIBUTION_P12_PASSWORD` | the team's Apple Distribution identity with its key, as a base64 `.p12`, and its password |
+| `MOBILE_PROFILE_APP`, `MOBILE_PROFILE_NOTIFICATIONS`, `MOBILE_PROFILE_WIDGETS`, `MOBILE_PROFILE_WATCH`, `MOBILE_PROFILE_WATCH_COMPLICATIONS` | the App Store profile of each program below, base64 |
+| `APP_STORE_API_KEY_P8`, `APP_STORE_API_KEY_ID`, `APP_STORE_API_ISSUER_ID` | a team API key of App Store Connect with the Developer role, its ID and the team's issuer ID |
+
+Each program has an explicit App ID and a profile `OSMates App Store <bundle ID>`:
+
+| Bundle ID | Program | Capabilities of its App ID |
+| --- | --- | --- |
+| `com.osmates.OSMates.Mobile` | the app | App Groups, iCloud with CloudKit, Push Notifications, Time Sensitive Notifications |
+| `com.osmates.OSMates.Mobile.Notifications` | the notification extension | App Groups, iCloud with CloudKit |
+| `com.osmates.OSMates.Mobile.Widgets` | the widgets | App Groups |
+| `com.osmates.OSMates.Mobile.Watch` | the Apple Watch app | App Groups |
+| `com.osmates.OSMates.Mobile.Watch.Complications` | its complications | App Groups |
+
+The group is `group.com.osmates.OSMates` and the container `iCloud.com.osmates.OSMates`. The programs share keychain items
+through the group, so none has a keychain group of its own. Make a profile again after a change of its App ID's
+capabilities. Another program needs an App ID, its profile, `PROVISIONING_PROFILE_SPECIFIER =
+"$(OSMATES_MOBILE_PROFILE)"` and the entitlements setting of the others in its target, and a secret
+`MOBILE_PROFILE_<name>` that the workflow names twice. `scripts/test/test-mobile-release.sh` checks the last three.
+
+### Deploy the CloudKit schema
+
+`Configs/OSMates.ckdb` holds the container's record types. Before the first release that has the container, and after a
+change of that file or of a subscription in `OSMatesMobileQuestions/CloudKitRecords.swift`:
+
+1. Make a management token in [CloudKit Console](https://icloud.developer.apple.com/), in your account's
+   Settings, and put it in `CLOUDKIT_MANAGEMENT_TOKEN`: `read -rs CLOUDKIT_MANAGEMENT_TOKEN && export
+   CLOUDKIT_MANAGEMENT_TOKEN`.
+2. `scripts/release/cloudkit.sh develop` imports the file into Development.
+3. Build the app [for a device](building.md#iphone-ipad-and-apple-watch-on-a-device) with `OSMATES_MOBILE_ICLOUD=YES` at
+   the end of the `xcodebuild` line, install it and turn notifications on in Settings. That saves both subscriptions in
+   Development, and Production refuses one it never got from there.
+4. In CloudKit Console, open CloudKit Database > `iCloud.com.osmates.OSMates` > Deploy Schema Changes, read the list and
+   click Deploy. Apple has no command for it, and Production never loses a type or a field again.
+5. `scripts/release/cloudkit.sh check` fails when Production lacks a type, a field or an index of the file. An export
+   doesn't name subscriptions, so turn notifications on in the TestFlight build too.
 
 ## Homebrew tap
 

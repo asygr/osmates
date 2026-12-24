@@ -5,6 +5,10 @@ import Foundation
 import OSMatesApplication
 import OSMatesDomain
 import OSMatesMCP
+import OSMatesMacClient
+import OSMatesMobileClient
+import OSMatesMobileDevice
+import OSMatesMobileDomain
 import OSMatesPlatform
 import OSMatesRemote
 import OSMatesVision
@@ -96,6 +100,22 @@ let keychain = DeviceKeychain()
     }
 }
 
+// The remote API's `/mcp`, which the programs of paired Macs reach.
+let deviceEndpoint = MCPEndpoint(
+    rules: .devices, opener: opener, activity: { activity.clientActed() }, makeServer: makeServer)
+
+// This Mac as a client of others' remote API (ADR-0279).
+@Sendable func macDialing(_ identity: DeviceIdentity) throws(KeyFailure) -> MacDialing {
+    let system = ProcessInfo.processInfo.operatingSystemVersion
+    let agent = UserAgent(
+        appVersion: Bundle.main.releaseVersion, model: SystemHostFacts().facts().model,
+        system: "macOS \(system.majorVersion).\(system.minorVersion)")
+    return MacDialing(
+        relay: MacRelay(identity: try TLSIdentity(identity.identity), agent: agent), name: outgoingName,
+        lines: { LineSocket($0, limit: $1) }, screen: { SocketPairs.screen($0) },
+        answer: { try await daemon.dialed($0, $1, socket: $2) })
+}
+
 let trust = DeviceTrust()
 let network = RemoteHelper.Network(
     service: daemon,
@@ -104,7 +124,27 @@ let network = RemoteHelper.Network(
         let host = DeviceHost(
             name: macName, spki: identity.spki, service: daemon, requests: daemon, sessions: deviceSessions,
             trust: trust, activity: { activity.clientActed() }, views: daemon, viewChannel: { ViewSocket($0) })
-        return try await DeviceListener(security: .tls(identity), host: host, advertises: true, state: state)
+        let listener = try await DeviceListener(security: .tls(identity), host: host, advertises: true, state: state)
+        #if DEBUG
+            // The remote API's listener beside it, until it takes its place: a Debug build serves it on the port of
+            // `defaults write com.osmates.OSMates.Remote OSMATES_REMOTE_TEST_API_PORT -int <port>` (ADR-0263).
+            if let port = UInt16(exactly: UserDefaults.standard.integer(forKey: "OSMATES_REMOTE_TEST_API_PORT")),
+                port != 0
+            {
+                do {
+                    return ListenerPair(
+                        listener,
+                        try await RemoteAPIListener(
+                            port: port, identity: identity, state: state, service: daemon,
+                            agents: deviceEndpoint, screen: { SocketPairs.screen($0) },
+                            terminal: { try SocketPairs.stream($0) }))
+                } catch {
+                    let reason = String(describing: error)
+                    logger.error("The remote API can't listen on port \(port): \(reason, privacy: .public)")
+                }
+            }
+        #endif
+        return listener
     },
     dial: { dial, thisMac, answering in
         let identity: DeviceIdentity
@@ -122,6 +162,14 @@ let network = RemoteHelper.Network(
             try? await daemon.dialed(dial.id, .failed(refusal), socket: nil)
             return
         }
+        if case .known(let known) = dial.route {
+            do throws(KeyFailure) {
+                await (try macDialing(identity)).dial(dial, known, answering: answering)
+            } catch {
+                try? await daemon.dialed(dial.id, .keyRefused(.unreadable), socket: nil)
+            }
+            return
+        }
         let dialer = DeviceDialer(security: .tls(identity))
         await DeviceDialing(
             name: outgoingName, spki: identity.spki, service: daemon, connect: dialer.connect,
@@ -129,7 +177,7 @@ let network = RemoteHelper.Network(
         ).dial(dial, answering: answering)
     },
     key: { request, thisMac in await deviceKey(request, expected: thisMac) },
-    sessions: deviceSessions, nearby: BonjourNearbyMacs())
+    sessions: deviceSessions, agents: deviceEndpoint, nearby: BonjourNearbyMacs())
 
 // Cloud clients reach MCP through the person's own Funnel, with TLS ending here under the tailnet's certificate; each
 // name has one MCP endpoint, whose sessions a renewed certificate keeps.
@@ -141,24 +189,19 @@ let cloud = CloudService(
     listen: { identity, endpoint in try await CloudWebListener(security: .tls(identity), endpoint: endpoint) })
 let clientDocuments = URLSessionClientDocuments()
 
-// The browser's sessions outlive a listener that reloads Tailscale's renewed certificate.
-let webSessions = WebSessions()
+// The browsers' sessions outlive a listener that reloads Tailscale's renewed certificate.
+let browserSessions = BrowserSessions(service: daemon, screen: { SocketPairs.screen($0) })
 let pushSigner = KeychainPushSigner(keychain: keychain)
 let tailnet = TailnetService(
     source: TailscaleCommand(), service: daemon,
-    endpoint: { name in
-        WebEndpoint(
-            site: name, macName: macName, requests: daemon, service: daemon, sessions: webSessions,
-            signer: pushSigner, views: daemon, viewChannel: { ViewSocket($0) },
+    listen: { found, identity, machineNetworks in
+        try await BrowserListener(
+            found, identity: identity, macName: macName, service: daemon, sessions: browserSessions, push: pushSigner,
             authorizer: CloudAuthorizer(
-                site: name, service: daemon, documents: clientDocuments, enabled: { await cloud.isOn }),
-            activity: { activity.clientActed() })
+                site: found.name, service: daemon, documents: clientDocuments, enabled: { await cloud.isOn }),
+            machineNetworks: machineNetworks, activity: { activity.clientActed() })
     },
-    listen: { found, identity, endpoint, machineNetworks in
-        try await TailnetWebListener(
-            security: .tls(identity), addresses: found.addresses, endpoint: endpoint, machineNetworks: machineNetworks)
-    },
-    sessions: webSessions,
+    sessions: browserSessions,
     push: WebPushSender(macName: macName, requests: daemon, service: daemon, signer: pushSigner), cloud: cloud)
 
 // The listeners and the helper's life meet the MCP endpoints here (ADR-0004 rule 2).

@@ -1,0 +1,163 @@
+name: iPhone and iPad release
+
+# Started by hand (ADR-0281). "build" archives the app unsigned, in no environment and with no secret. "validate" signs
+# it and has App Store Connect check it. "upload" sends it to App Store Connect, where a person submits it for review.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "What to do with the app. Only upload sends a build to App Store Connect."
+        required: true
+        type: choice
+        default: build
+        options: [build, validate, upload]
+
+permissions: {}
+
+# One signed build at a time. An unsigned one never waits.
+concurrency:
+  group: ${{ inputs.action == 'build' && format('mobile-build-{0}', github.run_id) || 'mobile-release' }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+  # App Store Connect takes a build number once for each version.
+  BUILD: ${{ github.run_number }}
+
+jobs:
+  build:
+    name: Archive unsigned
+    if: inputs.action == 'build'
+    runs-on: xcode-27
+    permissions:
+      contents: read
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Xcode resolves every package of the project, and the Mac's name these frameworks. The app links none of them.
+      - name: Build libtpms, the GPU renderer and DXMT
+        run: |
+          brew install autoconf automake libtool meson ninja pkgconf cmake python@3.14 llvm spirv-llvm-translator \
+            spirv-tools bison
+          xcodebuild -downloadComponent MetalToolchain
+          make libtpms virgl dxmt
+          rm -rf .build/virgl .build/dxmt
+      - name: Archive
+        run: scripts/release/mobile.sh build --dry-run "$BUILD"
+
+  app-store:
+    name: Sign and send to App Store Connect
+    if: inputs.action != 'build'
+    runs-on: xcode-27
+    # Only main and v* tags reach its secrets.
+    environment: app-store
+    permissions:
+      contents: read
+    timeout-minutes: 180
+    steps:
+      - name: Check the environment's secrets
+        env:
+          APPLE_DISTRIBUTION_P12: ${{ secrets.APPLE_DISTRIBUTION_P12 != '' }}
+          APPLE_DISTRIBUTION_P12_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_P12_PASSWORD != '' }}
+          APP_STORE_API_KEY_P8: ${{ secrets.APP_STORE_API_KEY_P8 != '' }}
+          APP_STORE_API_KEY_ID: ${{ secrets.APP_STORE_API_KEY_ID != '' }}
+          APP_STORE_API_ISSUER_ID: ${{ secrets.APP_STORE_API_ISSUER_ID != '' }}
+          MOBILE_PROFILE_APP: ${{ secrets.MOBILE_PROFILE_APP != '' }}
+          MOBILE_PROFILE_NOTIFICATIONS: ${{ secrets.MOBILE_PROFILE_NOTIFICATIONS != '' }}
+          MOBILE_PROFILE_WATCH: ${{ secrets.MOBILE_PROFILE_WATCH != '' }}
+          MOBILE_PROFILE_WATCH_COMPLICATIONS: ${{ secrets.MOBILE_PROFILE_WATCH_COMPLICATIONS != '' }}
+          MOBILE_PROFILE_WIDGETS: ${{ secrets.MOBILE_PROFILE_WIDGETS != '' }}
+        run: |
+          missing=""
+          for name in "${!APPLE_DISTRIBUTION_@}" "${!APP_STORE_API_@}" "${!MOBILE_PROFILE_@}"; do
+            [[ "${!name}" == true ]] || missing+=" $name"
+          done
+          [[ -z "$missing" ]] || { echo "::error::The environment app-store lacks$missing"; exit 1; }
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Before any signing material is on the runner, and from source, as in release.yml.
+      - name: Build libtpms, the GPU renderer and DXMT
+        run: |
+          brew install autoconf automake libtool meson ninja pkgconf cmake python@3.14 llvm spirv-llvm-translator \
+            spirv-tools bison
+          xcodebuild -downloadComponent MetalToolchain
+          make libtpms virgl dxmt
+          rm -rf .build/virgl .build/dxmt
+
+      - name: Install the provisioning profiles
+        env:
+          MOBILE_PROFILE_APP: ${{ secrets.MOBILE_PROFILE_APP }}
+          MOBILE_PROFILE_NOTIFICATIONS: ${{ secrets.MOBILE_PROFILE_NOTIFICATIONS }}
+          MOBILE_PROFILE_WATCH: ${{ secrets.MOBILE_PROFILE_WATCH }}
+          MOBILE_PROFILE_WATCH_COMPLICATIONS: ${{ secrets.MOBILE_PROFILE_WATCH_COMPLICATIONS }}
+          MOBILE_PROFILE_WIDGETS: ${{ secrets.MOBILE_PROFILE_WIDGETS }}
+        run: |
+          folder="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          mkdir -p "$folder"
+          for name in "${!MOBILE_PROFILE_@}"; do
+            file="$RUNNER_TEMP/$name.mobileprovision"
+            printf '%s' "${!name}" | base64 --decode > "$file"
+            uuid="$(security cms -D -i "$file" | plutil -extract UUID raw -o - -)"
+            mv "$file" "$folder/$uuid.mobileprovision"
+          done
+
+      - name: Make the signing keychain
+        env:
+          APPLE_DISTRIBUTION_P12: ${{ secrets.APPLE_DISTRIBUTION_P12 }}
+          APPLE_DISTRIBUTION_P12_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_P12_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/mobile.keychain-db"
+          password="$(openssl rand -base64 32)"
+          echo "::add-mask::$password"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          printf '%s' "$APPLE_DISTRIBUTION_P12" | base64 --decode > "$RUNNER_TEMP/distribution.p12"
+          security import "$RUNNER_TEMP/distribution.p12" -k "$keychain" -f pkcs12 \
+            -P "$APPLE_DISTRIBUTION_P12_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/distribution.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" > /dev/null
+          # shellcheck disable=SC2046
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          echo "KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+
+      - name: Build and sign
+        run: scripts/release/mobile.sh build "$BUILD"
+
+      - name: Write the App Store Connect key
+        env:
+          APP_STORE_API_KEY_P8: ${{ secrets.APP_STORE_API_KEY_P8 }}
+        run: |
+          umask 077
+          mkdir -p "$RUNNER_TEMP/app-store"
+          printf '%s\n' "$APP_STORE_API_KEY_P8" > "$RUNNER_TEMP/app-store/AuthKey.p8"
+          echo "APP_STORE_API_KEY_PATH=$RUNNER_TEMP/app-store/AuthKey.p8" >> "$GITHUB_ENV"
+
+      - name: Validate
+        env:
+          APP_STORE_API_KEY_ID: ${{ secrets.APP_STORE_API_KEY_ID }}
+          APP_STORE_API_ISSUER_ID: ${{ secrets.APP_STORE_API_ISSUER_ID }}
+        run: scripts/release/mobile.sh validate
+
+      - name: Upload
+        if: inputs.action == 'upload'
+        env:
+          APP_STORE_API_KEY_ID: ${{ secrets.APP_STORE_API_KEY_ID }}
+          APP_STORE_API_ISSUER_ID: ${{ secrets.APP_STORE_API_ISSUER_ID }}
+        run: scripts/release/mobile.sh upload
+
+      - name: Remove the signing material
+        if: always()
+        run: |
+          [[ -z "${KEYCHAIN:-}" ]] || security delete-keychain "$KEYCHAIN" || true
+          rm -rf "$RUNNER_TEMP/distribution.p12" "$RUNNER_TEMP/app-store" \
+            "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"

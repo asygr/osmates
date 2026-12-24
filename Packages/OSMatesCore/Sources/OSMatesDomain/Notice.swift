@@ -29,6 +29,8 @@ public struct NoticeID: RawRepresentable, Codable, Hashable, Sendable, CustomStr
     public static func checkpoint(_ machine: VirtualMachineID) -> NoticeID {
         NoticeID(rawValue: "checkpoint-\(machine)")
     }
+    // A machine that another Mac sent here.
+    public static func arrived(_ machine: VirtualMachineID) -> NoticeID { NoticeID(rawValue: "arrived-\(machine)") }
     public static let room = NoticeID(rawValue: "room")
     // The Mac's memory, one notice whatever the machines (ADR-0170).
     public static let hostMemory = NoticeID(rawValue: "host-memory")
@@ -53,7 +55,7 @@ public struct NoticeID: RawRepresentable, Codable, Hashable, Sendable, CustomStr
         self == .room || self == .hostMemory || self == .update
             || [
                 "ready-", "creation-", "hang-", "login-", "memory-", "watchdog-", "macos-save-", "moved-away-",
-                "rollback-", "checkpoint-",
+                "rollback-", "checkpoint-", "arrived-",
             ].contains {
                 rawValue.hasPrefix($0)
             }
@@ -105,6 +107,8 @@ public enum NoticeSubject: Codable, Hashable, Sendable {
         machine: VirtualMachineID, name: String, store: String, held: UInt64, found: UInt64, answered: Bool)
     // A roaming machine's checkpoint at shutdown failed (ADR-0260 point 9).
     case roamingCheckpointFailed(machine: VirtualMachineID, name: String, explanation: Explanation)
+    // Another Mac that a person here let send machines moved this one to this Mac.
+    case arrived(machine: VirtualMachineID, name: String, from: String)
 }
 
 public struct Notice: Codable, Hashable, Sendable, Identifiable {
@@ -168,7 +172,8 @@ public struct Notice: Codable, Hashable, Sendable, Identifiable {
             .overMemoryBudget(let machine, _, _), .stoppedByWatchdog(let machine, _, _),
             .macOSUpdateNotSaved(let machine, _, _, _),
             .returnPathsChanged(let machine, _, _, _), .roamingMovedAway(let machine, _, _),
-            .roamingRollback(let machine, _, _, _, _, _), .roamingCheckpointFailed(let machine, _, _):
+            .roamingRollback(let machine, _, _, _, _, _), .roamingCheckpointFailed(let machine, _, _),
+            .arrived(let machine, _, _):
             machine
         case .roomRunningLow, .pausedForRoom, .macLowOnMemory, .updateAvailable:
             nil
@@ -220,6 +225,7 @@ public struct Notice: Codable, Hashable, Sendable, Identifiable {
         case .roamingMovedAway(_, let name, nil): words("“\(name)” moved to another Mac")
         case .roamingRollback(_, let name, _, _, _, _): words("“\(name)”’s store went back to an older checkpoint")
         case .roamingCheckpointFailed(_, let name, _): words("“\(name)” could not take a checkpoint")
+        case .arrived(_, let name, _): words("“\(name)” is on this Mac now")
         }
     }
 
@@ -272,6 +278,7 @@ public struct Notice: Codable, Hashable, Sendable, Identifiable {
                 Someone with “\(store)”’s credential put back checkpoint \(String(found)) over checkpoint \
                 \(String(held)). This Mac refused it and keeps checkpoint \(String(held)) as the newest.
                 """)
+        case .arrived(_, _, let mac): words("“\(mac)” moved it here.")
         }
     }
 

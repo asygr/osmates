@@ -1,0 +1,8 @@
+api-operation-id-removed err
+response-optional-property-removed err
+response-property-enum-value-removed err
+request-property-removed err
+request-parameter-removed err
+request-parameter-property-removed err
+optional-response-header-removed err
+response-non-success-status-removed err

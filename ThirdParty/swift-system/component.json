@@ -13,5 +13,5 @@
   "license": "Apache-2.0 WITH Swift-exception",
   "copyright": "Copyright (c) 2020 Apple Inc. and the Swift System project authors",
   "notices": ["LICENSE.txt"],
-  "usage": ["linkedIntoOSMates"]
+  "usage": ["linkedIntoOSMates", "linkedIntoMobileApp"]
 }

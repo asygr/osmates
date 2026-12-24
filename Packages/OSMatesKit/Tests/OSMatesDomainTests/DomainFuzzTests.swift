@@ -27,7 +27,7 @@ enum DomainFuzzTargets {
         PairingMessageFuzz.target, DeviceMessageFuzz.target, TemplateSealConsoleFuzz.target,
         SoftwareUpdateListingFuzz.target, VariableStoreLayoutFuzz.target, ViewMessageFuzz.target, WebAuthnFuzz.target,
         PowerShellStandardErrorFuzz.target, MachineImageFuzz.target, OAuthFormsFuzz.target, USBDescriptorsFuzz.target,
-        AuditExportFuzz.target, ImageSignatureFuzz.target, DisplayLayoutFuzz.target,
+        AuditExportFuzz.target, ImageSignatureFuzz.target, DisplayLayoutFuzz.target, RemoteAnswerFuzz.target,
     ]
     static let names = all.map(\.name)
 
@@ -71,6 +71,19 @@ enum DomainFuzzTargets {
         for target in DomainFuzzTargets.all {
             try FuzzCorpus.write(target.seeds, of: target.name)
         }
+    }
+
+    // The person's own answers are taken, and what the answer key may not say isn't.
+    @Test func remoteAnswerSeedsReachWhatTheyAimAt() throws {
+        var taken: [String: RemoteDecision] = [:]
+        for seed in RemoteAnswerFuzz.target.seeds {
+            if case .take(let answer) = RemoteAnswerFuzz.run(seed.bytes) { taken[seed.label] = answer.decision }
+        }
+        #expect(
+            taken == [
+                "claims-deny": .deny,
+                "claims-quick": RemoteDecision(isAllowed: true, duration: .session),
+            ])
     }
 
     @Test func everyTargetHasACorpus() throws {

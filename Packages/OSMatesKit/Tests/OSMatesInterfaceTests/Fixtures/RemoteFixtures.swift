@@ -1,7 +1,9 @@
 import AppKit
+import CryptoKit
 import Foundation
 import OSMatesApplication
 import OSMatesDomain
+import OSMatesExpectations
 import OSMatesInterface
 import OSMatesPresentation
 import OSMatesTesting
@@ -53,6 +55,22 @@ struct RemoteFixtures {
         pairing = PairingModel(service: devices) { _ in FakeLineChannel() }
         nearbyMacs = NearbyMacsModel(nearby: nearby)
         library = try await SettingsFixtures().library
+    }
+
+    static func pairedDevices(hasDevice: Bool) async throws -> PairedDevicesModel {
+        let key = DeviceTLSKey(P256.Signing.PrivateKey().publicKey)
+        let phone = PairedDevice(
+            id: key.id, name: "iPhone", kind: .iPhone, model: "iPhone18,1", fingerprint: key.fingerprint,
+            keys: PairedDeviceKeys(answer: JWK(P256.Signing.PrivateKey().publicKey)), pairedAt: now)
+        let access = DeviceAccess(
+            store: FakePairedDeviceStore(PairedDeviceBook(devices: hasDevice ? [phone] : [])),
+            keys: FakeMacRemoteKeyStore(), audit: FakeAuditRecorder(), surroundings: .studio)
+        _ = try await access.answer(.serving(DeviceListenerReport(key: key, port: 7341)))
+        let model = PairedDevicesModel(service: access)
+        let following = model.follow()
+        defer { following.cancel() }
+        try await eventually(timeout: .seconds(10)) { model.isServed }
+        return model
     }
 
     func pane() -> some View {

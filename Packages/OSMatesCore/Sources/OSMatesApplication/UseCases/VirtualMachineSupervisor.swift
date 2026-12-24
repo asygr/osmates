@@ -2110,13 +2110,16 @@ extension VirtualMachineSupervisor: VirtualMachineService {
     // A view's device, and whether its start went to the trail: an end goes there only after one.
     private struct RemoteViewSlot {
         var device: DeviceReference
+        var kind: RemoteViewKind
         var started = false
         var openedAt = ContinuousClock.now
     }
 
     // A running machine with a display and fewer than 2 views; the slot is taken before the worker is asked, so two
     // opens at once never make a third. The view's start and end are the device's in the trail.
-    public func openRemoteView(of name: String, for device: DeviceReference) async throws -> (
+    public func openRemoteView(
+        of name: String, for device: DeviceReference, as kind: RemoteViewKind = .view
+    ) async throws -> (
         opened: RemoteViewOpened, socket: FileHandle
     ) {
         let (configuration, record) = try await lookUp(name)
@@ -2132,11 +2135,11 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             throw ServiceError.remoteViewUnavailable(machine: shown, reason: .tooManyViews)
         }
         let view = UUID()
-        remoteViews[id, default: [:]][view] = RemoteViewSlot(device: device)
+        remoteViews[id, default: [:]][view] = RemoteViewSlot(device: device, kind: kind)
         do {
             let control = try runningMachine(id, allowingPaused: true)
             let socket = try await answered(by: id, call: "the view", within: Self.viewAnswer) {
-                try await control.openView(view, viewer: device.name)
+                try await control.openView(view, viewer: device.name, as: kind)
             }
             guard remoteViews[id]?[view] != nil else {
                 throw ServiceError.remoteViewUnavailable(machine: shown, reason: .notRunning)
@@ -2145,7 +2148,8 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             remoteViews[id]?[view]?.started = true
             viewersSequence += 1
             await audit?.session(
-                AuditActor(device: device), opened: true, detail: Self.viewDetail(view, of: id, name: shown))
+                AuditActor(device: device), opened: true,
+                detail: Self.viewDetail(view, kind, of: id, name: shown))
             return (RemoteViewOpened(view: view), socket)
         } catch {
             remoteViews[id]?[view] = nil
@@ -2180,7 +2184,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         }
         guard slot.started else { return }
         viewersSequence += 1
-        var detail = Self.viewDetail(view, of: id, name: name)
+        var detail = Self.viewDetail(view, slot.kind, of: id, name: name)
         detail["end"] = AuditValue(end.rawValue)
         await audit?.session(AuditActor(device: slot.device), opened: false, detail: detail)
     }
@@ -2191,9 +2195,12 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         }
     }
 
-    private static func viewDetail(_ view: UUID, of id: VirtualMachineID, name: String) -> [String: AuditValue] {
-        [
-            "route": AuditValue(DeviceProtocol.Route.view.rawValue), "view": AuditValue(view.uuidString),
+    private static func viewDetail(
+        _ view: UUID, _ kind: RemoteViewKind, of id: VirtualMachineID, name: String
+    ) -> [String: AuditValue] {
+        let route = kind == .view ? DeviceProtocol.Route.view.rawValue : "/v1/machines/{machineId}/views"
+        return [
+            "route": AuditValue(route), "view": AuditValue(view.uuidString),
             "machineID": AuditValue(id.description), "machineName": AuditValue(name),
         ]
     }
@@ -2888,10 +2895,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         }
         let addresses = SSHRoute.ipv4(info.addresses)
         let key = try await library.sshKey(of: machine)
-        let access = SSHAccess(
-            machine: machine.name, system: machine.operatingSystem, timing: timing.sshAccess,
-            guest: { request in try await self.guest(request, in: id) },
-            run: { command in try await self.run(command, in: id, machine: machine.name) })
+        let access = sshAccess(to: machine, timing: timing.sshAccess)
         let home = try await access.authorize("\(key.line) osmates \(machine.hostName)", as: user)
         // A renewal replaces the pin whatever it holds, even one that cannot be read.
         let pinned = renewHostKey ? nil : try await library.pinnedHostKeys(of: machine)
@@ -2909,6 +2913,73 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             name: machine.name, hostName: names[id]?.dialed ?? SSHHostNames.qualified(machine.hostName),
             system: machine.operatingSystem, home: home, addresses: addresses,
             configuration: library.sshConfiguration)
+    }
+
+    private func sshAccess(to machine: MachineConfiguration, timing: SSHAccess.Timing) -> SSHAccess {
+        SSHAccess(
+            machine: machine.name, system: machine.operatingSystem, timing: timing,
+            guest: { request in try await self.guest(request, in: machine.id) },
+            run: { command in try await self.run(command, in: machine.id, machine: machine.name) })
+    }
+
+    // A device's own connection to a running machine's sshd: the device's key in the account, the host keys as the
+    // person's ssh has them, and the stream through the guest agent (ADR-0276).
+    public func openDeviceTerminal(
+        in id: VirtualMachineID, key: SSHPublicKey, comment: String, as user: String
+    ) async throws -> DeviceTerminalOpening {
+        let machine = try await sshMachine(id, as: user)
+        let access = sshAccess(to: machine, timing: Self.deviceSSH)
+        let pinned = try await library.pinnedHostKeys(of: machine)
+        let keys = try await access.hostKeys(toPin: pinned == nil)
+        switch SSHHostKeyPin.check(pinned: pinned, read: keys) {
+        case .unpinned: try await library.pin(keys, for: machine)
+        case .matches: break
+        case .changed: return .hostKeysChanged(keys)
+        }
+        _ = try await access.authorize("\(key.line) \(comment)", as: user)
+        do {
+            return .open(
+                try await openGuestStream(of: id.description, port: 22), hostKeys: keys, hostName: machine.hostName)
+        } catch ServiceError.guestConnectFailed(_, let reason) {
+            throw ServiceError.sshUnavailable(
+                FailureReason("No SSH server answers in \(machine.name): \(reason)"))
+        }
+    }
+
+    // Pins what the guest has now, if those are the ones the person saw.
+    public func acceptHostKeys(_ fingerprints: Set<String>, of id: VirtualMachineID) async throws -> Bool {
+        let machine = try await sshMachine(id, as: nil)
+        let keys = try await sshAccess(to: machine, timing: Self.deviceSSH).hostKeys(toPin: false)
+        guard Set(keys.map(\.fingerprint)) == fingerprints else { return false }
+        try await library.pin(keys, for: machine)
+        return true
+    }
+
+    // False when the machine isn't there any more, and nothing is left to do.
+    public func removeSSHKeys(commented comment: String, of user: String, in id: VirtualMachineID) async throws -> Bool
+    {
+        guard try await library.machines().contains(where: { $0.id == id }) else { return false }
+        try await sshAccess(to: try await sshMachine(id, as: user), timing: Self.deviceSSH)
+            .removeKeys(commented: comment, of: user)
+        return true
+    }
+
+    // A phone waits for an answer, so it is asked to come again instead of a minute's wait for cloud-init.
+    private static let deviceSSH = SSHAccess.Timing(hostKeyWait: .seconds(15), pinsWhileSettingUp: false)
+
+    private func sshMachine(_ id: VirtualMachineID, as user: String?) async throws -> MachineConfiguration {
+        guard let machine = try await lookUp(id.description).0 else {
+            throw ServiceError.noSuchMachine(id.description)
+        }
+        guard machine.operatingSystem.hasGuestAgent else {
+            throw ServiceError.sshUnavailable(
+                .ssh(.freeBSD(machine.name, user: machine.account.user)))
+        }
+        if let user, !Self.isAccountName(user) {
+            throw ServiceError.sshUnavailable(.ssh(.noAccount(user: GuestText.printable(user), machine: machine.name)))
+        }
+        _ = try await startedMachine(id)
+        return machine
     }
 
     // ssh's %r, or --user: the guest's account database says whether the account exists.

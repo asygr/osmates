@@ -1,0 +1,3 @@
+// For xcodebuild -xcconfig, the one way to reach the packages' targets too. The workspace setting that gives the Mac's
+// packages arm64e (ADR-0181) also leaves arm64_32 out of the Watch's, which watchOS 26 needs.
+ARCHS[sdk=watchos*] = arm64 arm64_32

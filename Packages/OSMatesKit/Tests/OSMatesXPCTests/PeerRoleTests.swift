@@ -199,6 +199,19 @@ import Testing
         #expect(answer.allowedCallers == [.app] && !answer.isReadOnly)
     }
 
+    // So is a device's: a program that can run `osmates` can't let one in.
+    @Test func onlyTheAppAnswersADevice() {
+        let status = DaemonRequest.pairedDevices(after: nil, wait: .zero)
+        #expect(status.allowedCallers == [.app] && status.isReadOnly)
+        let changes: [DaemonRequest] = [
+            .openDeviceWindow(.scan), .closeDeviceWindow, .answerDevicePairing(UUID(), allow: true),
+            .removePairedDevice(RemoteDeviceID()), .allowArrivals(from: RemoteDeviceID(), as: "ab"),
+            .knownMac(.keys), .knownMac(.connect(.requests(mac: "Studio"))),
+            .knownMac(.connect(.screen(mac: "Studio", path: "/v1/view"))),
+        ]
+        #expect(changes.allSatisfy { $0.allowedCallers == [.app] && !$0.isReadOnly })
+    }
+
     // The person's notices are the app's alone, safe to send again, and reach no agent (ADR-0110 point 2).
     @Test func onlyTheAppFollowsNotices() async throws {
         let requests: [DaemonRequest] = [
@@ -739,14 +752,16 @@ import Testing
                     credential: Data([1]), publicKey: Data("key".utf8), signCount: 0)),
             .passkeySignedIn(.passkey(), signCount: 1),
             .addPushSubscription(.passkey(), DaemonRequestAuditTests.subscription),
-            .removePushSubscription(.passkey(), endpoint: "https://web.push.apple.com/a"),
+            .removePushSubscription(.passkey(), id: DaemonRequestAuditTests.subscription.id),
             // Cloud clients' authorization server (ADR-0194).
             .reportCloud(.off), .recordFunnel(nil),
             .registerCloudClient(
                 CloudRegistration(name: "C", redirectURIs: ["https://c.example/cb"], authMethod: .none)),
             .cloudClient("x"), .requestCloudConsent(DaemonRequestAuditTests.cloudConsent),
             .cloudToken(CloudTokenRequest(clientID: "c", grant: .refresh(token: "osr_x", scope: nil))),
-            .checkCloudToken(RemoteTokenDigest(of: "osa_x")),
+            .checkCloudToken(RemoteTokenDigest(of: "osa_x")), .deviceCall(.mac(nil)),
+            .openDeviceScreen(machine: "dev", run: UUID()),
+            .openDeviceTerminal(machine: "dev", key: "ecdsa-sha2-nistp256 AAAA", run: UUID()),
         ]
         for request in helpers {
             #expect(request.allowedCallers == [.remote], "\(request)")
@@ -762,6 +777,8 @@ import Testing
             .typePairingCode("042917"), .closePairingWindow,
             .connectRemoteMac(RemoteMacRequest(mac: "Studio", route: .events)), .allowDeviceKey, .renewDeviceKey,
             .invitePasskey, .cloudGrants, .revokeCloudGrant(CloudGrantID()),
+            .knownMac(.list(after: nil, wait: .zero)), .knownMac(.forget("Studio")),
+            .knownMac(.connect(.pair(address: "studio.local"))), .knownMac(.connect(.agent(mac: "Studio"))),
         ]
         for request in persons {
             #expect(request.allowedCallers == [.app, .person], "\(request)")

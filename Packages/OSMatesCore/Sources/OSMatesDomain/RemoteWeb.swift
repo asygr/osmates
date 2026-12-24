@@ -197,7 +197,7 @@ public struct PasskeyListing: Codable, Hashable, Sendable, Identifiable {
 }
 
 // A browser's Push API subscription: where to send, and the keys RFC 8291 encrypts to.
-public struct PushSubscription: Codable, Hashable, Sendable {
+public struct PushSubscription: Codable, Hashable, Sendable, Identifiable {
     public var endpoint: String
     // The browser's P-256 point, uncompressed.
     public var p256dh: Data
@@ -229,6 +229,9 @@ public struct PushSubscription: Codable, Hashable, Sendable {
     }
 
     public var url: URL? { URL(string: endpoint) }
+
+    // The same endpoint again has the same one, and it says nothing of the endpoint, which is a secret of the browser's.
+    public var id: String { Base64URL.encode(Data(SHA256.hash(data: Data(endpoint.utf8)))) }
 }
 
 // Settings > Remote > Add a Passkey…: a link that works once within 10 minutes; osmatesd keeps only its digest.
@@ -290,24 +293,6 @@ public struct TailnetPasskey: Codable, Hashable, Sendable {
         publicKey = passkey.publicKey
         signCount = passkey.signCount
         subscriptions = passkey.subscriptions
-    }
-}
-
-// A question as the browser shows it: what the app's sheet says, never the asking program's path or key.
-public struct WebQuestion: Codable, Hashable, Sendable {
-    public var id: ApprovalID
-    public var title: String
-    public var detail: String
-    // The preselected one first.
-    public var durations: [GrantDuration]
-    public var expiresAt: Date
-
-    public init(_ question: ApprovalRequest) {
-        id = question.id
-        title = GuestText.printable(question.title(in: .english))
-        detail = GuestText.printable(question.detail(in: .english))
-        durations = question.durations
-        expiresAt = question.expiresAt
     }
 }
 

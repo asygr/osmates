@@ -31,11 +31,15 @@ follow [Troubleshooting](troubleshooting.md).
 | `make lint` | Check the shell scripts, ADR indexing, formatting, String Catalog keys, schemas, local links and the agent with clippy. |
 | `make docs-reference` | Generate `docs/reference`: CLI and MCP reference, `api.json`, schemas and feature codes. |
 | `make api-baseline` | Fetch the last release's API reference into `.build/api-baseline`. |
+| `make remote-api` | Write the remote API's Swift code from `Packages/OSMatesRemoteAPI/openapi.yaml`. |
+| `make build-remote-api` | Build the remote API's package for iOS and watchOS, unsigned. Requires both platforms in Xcode. |
+| `make check-remote-api` | Compare the remote API's document with the last release's, and fail on a change that breaks its apps. |
+| `make build-mobile-app` | Build the iPhone and iPad app with its widgets and the Apple Watch app unsigned, Debug for the simulators with their UI tests and Release for devices, and sync their String Catalogs. Requires the iOS and watchOS platforms in Xcode and its Metal Toolchain (`xcodebuild -downloadComponent MetalToolchain`), for a shader of SwiftTerm's. |
 | `make cask-check` | Run Homebrew style, audit and livecheck on the cask. Requires Homebrew. |
 | `make tag TAG=v0.3.0-beta.1` | Check a release's tag and push it, which starts the release job. |
 | `make release TAG=v0.3.0-beta.1` | Build, sign and notarize that tag's release and appcast on this Mac in `.build/release/publish`, publishing nothing. |
 | `make sbom DMG=<image> TAG=<tag>` | Write the disk image's SPDX document and the source archives it names beside it. |
-| `make clean` | Remove `.build`, the package build folder, libtpms, the renderer, DXMT and the agent's `target` folder. |
+| `make clean` | Remove `.build`, the packages' build folders, libtpms, the renderer, DXMT and the agent's `target` folder. |
 
 ## Shared framework
 
@@ -67,6 +71,23 @@ The app, the worker, `osmatesd`, `osmates` and `osmates-remoted` run the modules
 - Run `osmates` from the bundle or through a link to it, as `~/.local/bin/osmates` and the Homebrew cask do: dyld
   resolves `@executable_path` from the link's target. A copy outside the bundle doesn't find the framework.
 
+## iPhone, iPad and Apple Watch on a device
+
+In Xcode, build these apps for a simulator. A build for a device goes through `xcodebuild` with
+`Configs/MobileDevice.xcconfig`:
+
+```sh
+xcodebuild -project OSMates.xcodeproj -scheme OSMatesMobile -destination generic/platform=iOS \
+    -derivedDataPath .build/mobile -skipPackagePluginValidation -allowProvisioningUpdates \
+    -xcconfig Configs/MobileDevice.xcconfig build
+xcrun devicectl device install app --device <name> .build/mobile/Build/Products/Debug-iphoneos/OSMates.app
+```
+
+The workspace setting `iOSPackagesShouldBuildARM64e`, which the Mac's helpers need
+([ADR-0181](../adr/0181-enhanced-security-for-mac-programs.md)), makes Xcode 27.1 build packages for watchOS as `arm64` and
+`arm64e`. The Apple Watch app is `arm64` and `arm64_32`, which Watches that stay on watchOS 26 run, so without the file
+the build stops at "Unable to resolve module dependency". No setting of the project reaches a package's targets.
+
 ## Editions
 
 OSMates comes as Free, Pro and Team, and `osmatesd` decides each Mac's edition
@@ -87,8 +108,8 @@ Without it, `osmatesd` reports that the build has no account, and refuses sign-i
 `accountUnavailable`.
 
 The committed `OSMates.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` pins the packages of both
-builds: those of the build from source, and swift-http-types, swift-openapi-runtime and swift-openapi-urlsession, which
-only the private package uses. Every build takes its versions from it alone, so keep all of them when you change a pin.
+builds: those of the build from source, and swift-openapi-urlsession, which only the private package uses. Every build
+takes its versions from it alone, so keep all of them when you change a pin.
 
 The official build, with access to `osmates/pro`:
 
@@ -136,9 +157,9 @@ that it can carry a profile. It gets one in every release, on either channel
   `OSMatesDaemon/OSMatesDaemon.entitlements`.
 - The release sets them to the Developer ID profile `OSMates Daemon Developer ID` and
   `OSMatesDaemon/OSMatesDaemonRelease.entitlements`, which adds `keychain-access-groups` with `osmatesd`'s own group,
-  `D7HJ5TFYCU.com.osmates.OSMates.Daemon`, and no iCloud entitlement.
-- macOS refuses to launch a program that claims an access group no profile allows, so leave both settings as they are
-  in any other build.
+  `D7HJ5TFYCU.com.osmates.OSMates.Daemon`, and CloudKit for `iCloud.com.osmates.OSMates` in Production.
+- macOS refuses to launch a program that claims an access group or a container no profile allows, so leave both settings
+  as they are in any other build.
 - `Contents/Helpers/osmatesd` is `OSMatesDaemonLauncher`, a C program signed with osmatesd's identifier that `execv`s
   `osmatesd.app`'s program beside it. The LaunchAgents of builds before osmatesd's bundle name it until the app
   registers them again.

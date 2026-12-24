@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import OSMatesApplication
 import OSMatesContracts
@@ -45,7 +46,7 @@ import Testing
             sessionEnded: { await supervisor.agentSessionEnded($0) })
     }
 
-    func router() -> Router {
+    func router(deviceCalls: (any DeviceCallService)? = nil) -> Router {
         let (access, supervisor, queue, files, remote) = (access, supervisor, queue, files, remote)
         let router = Router(
             person: DaemonListener.Services(
@@ -71,7 +72,7 @@ import Testing
                     )
                 },
                 helperConnected: { await remote.helperConnected() }, helperEnded: { await remote.helperEnded() },
-                views: views))
+                views: views, deviceCalls: deviceCalls))
         access.whenSessionEnds { await router.agentSessionEnded($0) }
         return router
     }
@@ -364,6 +365,48 @@ import Testing
         #expect(views.opened.map(\.1) == [Self.phone.reference])
         let call = try #require(recorder.calls.last)
         #expect(call.call.op == "openRemoteView" && call.by == AuditActor(device: Self.phone.reference))
+    }
+
+    // One that osmatesd admits as `run`, for the iPhone's one request.
+    private struct OneScreen: DeviceCallService {
+        let run: UUID
+        let device: DeviceReference
+
+        func answer(_ call: DeviceCall) async throws -> DeviceReply {
+            call == .screen(machine: "dev", run: run) ? .viewer(device) : .refused(.notAdmitted)
+        }
+    }
+
+    // A device of the remote API is no paired Mac, so `asDevice` knows none of them.
+    @Test func aScreenOpensForAnAdmittedRequestAndForTheHelperAlone() async throws {
+        let run = UUID()
+        let iPhone = DeviceReference(
+            id: DeviceTLSKey(P256.Signing.PrivateKey().publicKey).id, name: "Lan's iPhone",
+            fingerprint: DeviceFingerprint(spki: Data("iPhone".utf8)))
+        let router = router(deviceCalls: OneScreen(run: run, device: iPhone))
+        let helper = Peer(role: .remote, sessions: supervisor)
+        let (opened, attachment) = await router.respond(
+            to: .success((.openDeviceScreen(machine: "dev", run: run), nil)), from: helper, isFirst: helper.receive())
+        guard case .remoteView = opened else {
+            Issue.record("\(opened)")
+            return
+        }
+        #expect(attachment != nil, "the worker's socket")
+        #expect(views.opened.map(\.0) == ["dev"] && views.opened.map(\.1) == [iPhone] && views.kinds == [.screen])
+        #expect(recorder.calls.isEmpty, "the device's request is in the trail already")
+
+        for (request, peer) in [
+            (DaemonRequest.openDeviceScreen(machine: "dev", run: UUID()), helper),
+            (.openDeviceScreen(machine: "build-01", run: run), helper),
+            (.openDeviceScreen(machine: "dev", run: run), Peer(role: .app, sessions: supervisor)),
+            (.asDevice(iPhone.id, .openRemoteView(machine: "dev")), helper),
+        ] {
+            guard case .failure = await send(request, from: peer, router: router) else {
+                Issue.record("\(request.caseName) from \(peer.role)")
+                continue
+            }
+        }
+        #expect(views.opened.count == 1)
     }
 
     @Test func noTokenNonceCodeCookieOrChallengeInTheTrail() async throws {

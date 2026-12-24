@@ -76,7 +76,12 @@ The machine is the sandbox. What an agent does inside it is undone with a snapsh
    ended or was cancelled, or when what it asks changed. Its end gives nothing. `osmatesd` alone settles an answer, an end
    and a cancellation, in one order, so an operation runs at most once.
 10. **In OSMates.** When a question comes and no app follows questions, `osmatesd` opens the app hidden. Only the app,
-    its notification and a paired device answer.
+    its notification, a paired device and a signed-in browser answer. An answer with one tap, without Face ID, a
+    passcode or a passkey, exists for one thing: using a machine that shares no folder of the Mac, for the session,
+    from an unlocked iPhone, iPad or Watch. Such a machine holds nothing of the Mac's, and a snapshot takes back what an
+    agent did in it. Everything else, a longer answer too, is confirmed. A browser always confirms an Allow, since a
+    page can't say that the person is there. `osmatesd` decides which it is and refuses an unconfirmed Allow of
+    anything else.
 11. **Ahead of a run nobody watches.** `osmates agents allow` gives everything a question can: `--new-machines`, `--vm`,
     `--copy-from`, `--copy-into`, and with `--vm` `--forward`, `--destination`, `--usb`, `--delete` and `--view-only`.
     `agents revoke` takes the same options. A grant answers the open question it covers. The person may allow a wide or

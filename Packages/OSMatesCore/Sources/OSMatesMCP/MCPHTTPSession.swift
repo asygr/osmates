@@ -148,6 +148,8 @@ actor RemoteMCPSession {
     let key: String
     // An older client's Mcp-Session-Id.
     let mcpSession: String?
+    // The program a paired Mac named, which the session opens again as.
+    let client: AgentClient?
     // Where its client connected from, which a drain hands over.
     let address: String
     private let table = MCPRouteTable()
@@ -159,13 +161,14 @@ actor RemoteMCPSession {
 
     init(
         link: any RemoteSessionLink, era: RemoteEra, key: String, mcpSession: String?, address: String,
-        prefix: String, makeServer: MCPEndpoint.ServerMaker
+        client: AgentClient? = nil, prefix: String, makeServer: MCPEndpoint.ServerMaker
     ) {
         self.link = link
         self.era = era
         self.key = key
         self.mcpSession = mcpSession
         self.address = address
+        self.client = client
         self.prefix = prefix
         let table = table
         server = makeServer(link) { message, route in table.deliver(message, route) }
@@ -280,7 +283,7 @@ actor RemoteMCPSession {
         await link.close()
         return RemoteDetachedSession(
             id: link.session.id, credential: link.session.credential, era: era, address: address,
-            mcpSession: mcpSession, handoff: handoff, profile: link.session.profile)
+            mcpSession: mcpSession, handoff: handoff, profile: link.session.profile, client: client)
     }
 
     static func encoded(_ message: JSONValue) -> Data {

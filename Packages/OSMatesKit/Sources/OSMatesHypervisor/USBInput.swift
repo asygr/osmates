@@ -250,6 +250,9 @@ final class USBInput: Sendable {
         var horizontal: Int
 
         static let whole = Self(vertical: 1, horizontal: 1)
+
+        // The least of a notch that turns either wheel by no more than was asked.
+        var step: Double { 1 / Double(min(vertical, horizontal)) }
     }
 
     func wheelResolution(ofMouse: Bool) -> WheelResolution {
@@ -312,18 +315,20 @@ final class USBInput: Sendable {
 
     // Capture Pointer's motion, buttons and wheel, in at least one report; once the mouse moved the guest's pointer,
     // the tablet's point is no longer where it is.
-    func perform(_ report: MouseReport) async throws {
+    func perform(_ report: MouseReport, deadline: InputDeadline? = nil) async throws {
         let buttons = report.buttons.reduce(UInt8(0)) { $0 | Self.bit($1) }
         let wheels = Self.wheels(deltaX: report.wheelX, deltaY: report.wheelY, wheelResolution(ofMouse: true))
         let (xs, ys) = (Self.motion(report.deltaX), Self.motion(report.deltaY))
         for index in 0..<max(1, wheels.count, xs.count, ys.count) {
             try await mouseTurn()
             let wheel = index < wheels.count ? wheels[index] : (0, 0)
-            mouse.send(
-                Self.mouseReport(
-                    buttons: buttons, deltaX: index < xs.count ? xs[index] : 0,
-                    deltaY: index < ys.count ? ys[index] : 0,
-                    wheel: wheel.0, pan: wheel.1))
+            try Self.admit(deadline) {
+                mouse.send(
+                    Self.mouseReport(
+                        buttons: buttons, deltaX: index < xs.count ? xs[index] : 0,
+                        deltaY: index < ys.count ? ys[index] : 0,
+                        wheel: wheel.0, pan: wheel.1))
+            }
         }
         if report.deltaX != 0 || report.deltaY != 0 {
             forgetPointer()

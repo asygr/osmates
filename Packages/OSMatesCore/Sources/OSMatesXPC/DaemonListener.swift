@@ -78,6 +78,11 @@ public final class DaemonListener: Sendable {
         // Cloud clients at the Funnel name (ADR-0194).
         public var cloud: (any CloudClientService)?
         public var cloudHelper: (any CloudClientHelperService)?
+        // The remote API's devices: the person's list, and the helper's calls.
+        public var pairedDevices: (any PairedDeviceService)?
+        public var deviceCalls: (any DeviceCallService)?
+        public var deviceTerminals: (any DeviceTerminalOpener)?
+        public var knownMacs: KnownMacs?
 
         public init(
             service: any RemoteService, helper: any RemoteHelperService, devices: any RemoteDeviceService,
@@ -87,7 +92,10 @@ public final class DaemonListener: Sendable {
             open: @escaping Opener, helperConnected: @escaping @Sendable () async -> Void,
             helperEnded: @escaping @Sendable () async -> Void, passkeys: (any RemotePasskeyService)? = nil,
             passkeyHelper: (any RemotePasskeyHelperService)? = nil, views: (any RemoteViewHosting)? = nil,
-            cloud: (any CloudClientService)? = nil, cloudHelper: (any CloudClientHelperService)? = nil
+            cloud: (any CloudClientService)? = nil, cloudHelper: (any CloudClientHelperService)? = nil,
+            pairedDevices: (any PairedDeviceService)? = nil, deviceCalls: (any DeviceCallService)? = nil,
+            deviceTerminals: (any DeviceTerminalOpener)? = nil,
+            knownMacs: KnownMacs? = nil
         ) {
             self.service = service
             self.helper = helper
@@ -104,6 +112,10 @@ public final class DaemonListener: Sendable {
             self.views = views
             self.cloud = cloud
             self.cloudHelper = cloudHelper
+            self.pairedDevices = pairedDevices
+            self.deviceCalls = deviceCalls
+            self.deviceTerminals = deviceTerminals
+            self.knownMacs = knownMacs
         }
     }
 
@@ -1045,16 +1057,14 @@ struct Router: Sendable {
                 return (.done, nil)
             case .registerPasskey(let registration):
                 return (.deviceReference(try await passkeyHelper().registerPasskey(registration)), nil)
-            // A sign-in starts the passkey's session in the trail, as a paired Mac's connection does.
+            // The session it opens is told as a DeviceCall, with its end.
             case .passkeySignedIn(let passkey, let count):
-                let reference = try await passkeyHelper().passkeySignedIn(passkey, signCount: count)
-                await audit?.session(AuditActor(device: reference), opened: true, detail: ["route": AuditValue("web")])
-                return (.deviceReference(reference), nil)
+                return (.deviceReference(try await passkeyHelper().passkeySignedIn(passkey, signCount: count)), nil)
             case .addPushSubscription(let passkey, let subscription):
                 try await passkeyHelper().addPushSubscription(subscription, for: passkey)
                 return (.done, nil)
-            case .removePushSubscription(let passkey, let endpoint):
-                try await passkeyHelper().removePushSubscription(endpoint, for: passkey)
+            case .removePushSubscription(let passkey, let subscription):
+                try await passkeyHelper().removePushSubscription(subscription, for: passkey)
                 return (.done, nil)
             case .reportCloud(let state):
                 try await cloudHelper().reportCloud(state)
@@ -1082,6 +1092,41 @@ struct Router: Sendable {
             case .answerCloudConsent(let id, let allow):
                 try await cloudService().answerCloudConsent(id, allow: allow)
                 return (.done, nil)
+            case .deviceCall(let call):
+                guard let calls = try remoted().deviceCalls else { throw Self.noDevices }
+                return (.deviceReply(try await calls.answer(call)), nil)
+            // The device's request is in the trail already, and the screen's start and end go there as a view's do.
+            case .openDeviceScreen(let machine, let run):
+                guard let calls = try remoted().deviceCalls else { throw Self.noDevices }
+                guard case .viewer(let device) = try await calls.answer(.screen(machine: machine, run: run)) else {
+                    throw ServiceError.deviceNotAllowed("no request of its own is under way for this screen")
+                }
+                let (opened, socket) = try await viewHosting().openRemoteView(of: machine, for: device, as: .screen)
+                return (.remoteView(opened), try MessageEnvelope.attachment(for: socket))
+            case .openDeviceTerminal(let machine, let key, let run):
+                guard let opener = try remoted().deviceTerminals else { throw Self.noDevices }
+                let (reply, stream) = try await opener.openTerminal(in: machine, key: key, run: run)
+                return (.deviceReply(reply), try stream.map { try MessageEnvelope.attachment(for: $0) })
+            case .pairedDevices(let sequence, let wait):
+                return (
+                    .pairedDevices(
+                        try await pairedDevices().pairedDevicesStatus(after: sequence, waiting: wait)), nil
+                )
+            case .openDeviceWindow(let method):
+                return (.pairedDevices(try await pairedDevices().openDeviceWindow(method)), nil)
+            case .closeDeviceWindow:
+                try await pairedDevices().closeDeviceWindow()
+                return (.done, nil)
+            case .allowArrivals(let id, let mac):
+                try await pairedDevices().allowArrivals(from: id, as: mac)
+                return (.done, nil)
+            case .knownMac(let request):
+                let answer = try await answer(request, client: { process.flatMap(try self.remoted().clientAbove) })
+                return (.knownMac(answer.reply), try answer.socket.map(MessageEnvelope.attachment(for:)))
+            case .answerDevicePairing(let id, let allow):
+                return (.devicePairingAnswered(try await pairedDevices().answerDevicePairing(id, allow: allow)), nil)
+            case .removePairedDevice(let id):
+                return (.deviceReference(try await pairedDevices().removePairedDevice(id)), nil)
             case .machineAccess:
                 return (.access(try await access.machineAccess()), nil)
             case .acquireControl(let machine, let minutes, let wait):
@@ -1246,6 +1291,28 @@ extension Router {
         return remote
     }
 
+    private func answer(
+        _ request: KnownMacRequest, client: () throws -> AgentClient?
+    ) async throws -> (reply: KnownMacReply, socket: FileHandle?) {
+        guard let macs = try remoted().knownMacs else {
+            throw ServiceError.remoteUnavailable("this osmatesd connects to no other Mac")
+        }
+        switch request {
+        case .list(let sequence, let wait):
+            return (.list(try await macs.knownMacs(after: sequence, waiting: wait)), nil)
+        case .add(let mac): try await macs.addKnownMac(mac)
+        case .update(let mac): try await macs.updateKnownMac(mac)
+        case .forget(let name): return (.forgotten(try await macs.forgetKnownMac(name)), nil)
+        case .keys: return (.keys(try await macs.macDeviceKeys()), nil)
+        case .connect(let dial):
+            var above: AgentClient?
+            if case .agent = dial { above = try client() }
+            let (mac, socket) = try await macs.connect(dial, client: above)
+            return (.connected(mac), socket)
+        }
+        return (.done, nil)
+    }
+
     private func viewHosting() throws -> any RemoteViewHosting {
         guard let views = try remoted().views else {
             throw ServiceError.remoteUnavailable("this osmatesd serves no views to paired Macs")
@@ -1258,6 +1325,13 @@ extension Router {
             throw ServiceError.remoteUnavailable("this osmatesd serves no browser at the tailnet name")
         }
         return passkeys
+    }
+
+    private static let noDevices = ServiceError.remoteUnavailable("this osmatesd serves no remote API")
+
+    private func pairedDevices() throws -> any PairedDeviceService {
+        guard let devices = try remoted().pairedDevices else { throw Self.noDevices }
+        return devices
     }
 
     private func cloudService() throws -> any CloudClientService {
@@ -1303,7 +1377,8 @@ extension Router {
             // XPC sends a duplicate; osmatesd's copy closes with the handle once the reply is made (ADR-0084 point 10).
             case .openRemoteView(let machine):
                 do {
-                    let (opened, socket) = try await viewHosting().openRemoteView(of: machine, for: reference)
+                    let (opened, socket) = try await viewHosting().openRemoteView(
+                        of: machine, for: reference, as: .view)
                     attachment = try MessageEnvelope.attachment(for: socket)
                     reply = .remoteView(opened)
                 } catch let error as ServiceError {
@@ -1366,7 +1441,7 @@ extension Router {
                 reply = .approvals(try await person.access.approvals(after: sequence, waiting: wait))
             case .answerApproval(let id, let answer):
                 do {
-                    try await person.access.answer(id, with: answer)
+                    try await person.access.answer(id, with: answer, by: reference)
                     reply = .done
                 } catch let error as ServiceError {
                     reply = .failure(error)

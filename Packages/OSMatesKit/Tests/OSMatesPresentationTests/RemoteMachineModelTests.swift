@@ -53,11 +53,12 @@ import Testing
                 acceleratedGraphics: acceleratedGraphics),
             on: "Studio",
             connection: RemoteMachineModel.Connection(
-                open: {
-                    if let refusing { throw refusing }
-                    asked.opens.withLock { $0 += 1 }
-                    return asked.nextChannel.withLock { $0 } ?? channel
-                }, decoder: decoder,
+                view: .frames(
+                    open: {
+                        if let refusing { throw refusing }
+                        asked.opens.withLock { $0 += 1 }
+                        return asked.nextChannel.withLock { $0 } ?? channel
+                    }, decoder: decoder),
                 signIn: { locked in
                     asked.signIns.withLock { $0.append(locked) }
                     if let refusal = asked.refusal.withLock({ $0 }) { throw refusal }
@@ -286,7 +287,7 @@ import Testing
         let second = RemoteMachineModel(
             machine: model.machine, on: "Studio",
             connection: RemoteMachineModel.Connection(
-                open: { other }, decoder: FakeFrameDecoder(admitting: true), signIn: { _ in .verified },
+                view: .frames(open: { other }, decoder: FakeFrameDecoder(admitting: true)), signIn: { _ in .verified },
                 control: { _ in }, sessionUndo: { nil }, undoAgentSession: { _, _ in }, power: { _ in }))
         await second.open()
         other.workerSends(.ack(sequence: 1, dropped: false))

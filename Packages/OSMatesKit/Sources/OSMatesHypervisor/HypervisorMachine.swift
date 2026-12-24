@@ -1230,6 +1230,20 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         try await input.perform(actions, map: map, deadline: deadline)
     }
 
+    public func performViewPointer(_ report: MouseReport, deadline: InputDeadline) async throws {
+        try await input.perform(report, deadline: deadline)
+    }
+
+    public var takesRelativePointer: Bool { get async { spec.display != nil } }
+    public var viewsShowPointer: Bool { get async { true } }
+    public var scrollStep: Double {
+        get async { max(input.wheelResolution(ofMouse: false).step, input.wheelResolution(ofMouse: true).step) }
+    }
+
+    public func soundFeed() async -> (any MachineSoundFeed)? {
+        sound
+    }
+
     private func checkFrame(of actions: [InputAction], _ frame: FrameID?) throws -> TabletMap {
         let index = InputAction.frameDisplay(of: actions) ?? 0
         if frame != nil, displays.indices.contains(index) {

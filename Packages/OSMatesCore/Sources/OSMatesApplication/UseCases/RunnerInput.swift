@@ -258,7 +258,7 @@ extension VirtualMachineRunner {
             let seen = windowInputs.last(where: { !$0.points.isEmpty })?.points.last ?? pointer
             return .action(.buttonUp(button, at: seen ?? point))
         case .pointer(.mouse(let report)):
-            let before = windowInputs.compactMap(\.mouseButtons).last ?? mouseButtons
+            let before = windowInputs.compactMap(\.mouseButtons).last ?? mouseButtons[.window] ?? []
             guard !report.moves, !report.turnsTheWheel, report.buttons.isSubset(of: before),
                 report.buttons != before
             else { return nil }
@@ -282,8 +282,7 @@ extension VirtualMachineRunner {
                         heldByCallers.note(action, by: .window)
                         try? await send([action])
                     case .pointer(.mouse(let report)):
-                        mouseButtons = report.buttons
-                        try? await performWindowPointer(.mouse(report))
+                        try? await performWindowPointer(.mouse(withEveryButton(report, of: .window)))
                         if report.moves {
                             pointer = nil
                         }
@@ -294,6 +293,14 @@ extension VirtualMachineRunner {
             }
         }
         isSendingWindowInput = false
+    }
+
+    // In the input turn. The machine has one relative mouse, so a report without another caller's button would lift it.
+    func withEveryButton(_ report: MouseReport, of caller: InputCaller) -> MouseReport {
+        mouseButtons[caller] = report.buttons.isEmpty ? nil : report.buttons
+        var report = report
+        report.buttons = mouseButtons.values.reduce([]) { $0.union($1) }
+        return report
     }
 
     private func performWindowPointer(_ windowPointer: WindowPointer) async throws {

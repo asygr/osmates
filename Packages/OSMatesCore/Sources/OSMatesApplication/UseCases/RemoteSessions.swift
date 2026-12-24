@@ -124,7 +124,7 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
     private var managed: ManagedPolicy
     private var book: RemoteTokenBook?
     private var sessions: [RemoteSessionID: Entry] = [:]
-    private var sequence: UInt64 = 1
+    private var changes: UInt64 = 1
     // The latest state a helper applied: it asks for the next one only after it followed the last.
     private var applied: UInt64 = 0
     // This Network's: the paired Macs, the pairing window, what the helper reported and the dials it makes.
@@ -160,6 +160,10 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
     // Grants whose superseded refresh token came back, which the token request's answer ends.
     var replays: Set<CloudGrantID> = []
     let presentConsent: @Sendable () async -> Void
+    // The remote API's devices, whose listener is This Network's too.
+    let api: DeviceAccess?
+    // Those this Mac is a device of, which its new key ends.
+    let knownMacs: KnownMacs?
     private var serial: UInt64 = 0
     private var attachments: UInt64 = 0
     private var helpers = 0
@@ -173,7 +177,8 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
         clock: any Clock<Duration> = ContinuousClock(), now: @escaping @Sendable () -> Date = { .now },
         machineNetworks: @escaping @Sendable () -> [IPRange] = { [] },
         sessionEnded: @escaping @Sendable (AgentSessionID) async -> Void = { _ in },
-        presentConsent: @escaping @Sendable () async -> Void = {}, managed: ManagedPolicy = .unmanaged
+        presentConsent: @escaping @Sendable () async -> Void = {}, managed: ManagedPolicy = .unmanaged,
+        api: DeviceAccess? = nil, knownMacs: KnownMacs? = nil
     ) {
         self.managed = managed
         self.store = store
@@ -185,9 +190,18 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
         self.machineNetworks = machineNetworks
         ended = sessionEnded
         self.presentConsent = presentConsent
+        self.api = api
+        self.knownMacs = knownMacs
     }
 
     public func start() async {
+        api?.whenRemoved { [weak self] device in Task { await self?.endSessions(of: device) } }
+        api?.whenPasskeySigns { [weak self] passkey, count in
+            _ = try await self?.passkeySignedIn(passkey, signCount: count)
+        }
+        passkeysChanged()
+        await api?.start()
+        if let network = try? currentSettings().network { await api?.turned(on: network) }
         if needsHelper {
             await launcher.wake()
         }
@@ -232,8 +246,11 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
     }
 
     func changed() {
-        sequence += 1
+        changes += 1
     }
+
+    // Both only grow, so one number tells the helper of a change in either.
+    private var sequence: UInt64 { changes + (api?.revision ?? 0) }
 
     // MARK: - The person's
 
@@ -315,6 +332,9 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
             cloud = .starting
         }
         changed()
+        passkeysChanged()
+        await api?.turned(on: new.network)
+        if !new.network { await api?.stopped() }
         for (id, entry) in sessions {
             let wentOff =
                 switch entry.credential {
@@ -399,7 +419,7 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
         if let fingerprint = hello.fingerprint, try deviceBook().thisMac != fingerprint {
             try changeDevices { $0.thisMac = fingerprint }
         }
-        return try state()
+        return try await state()
     }
 
     public func helperState(after sequence: UInt64?, waiting wait: Duration) async throws -> RemoteHelperState {
@@ -411,10 +431,13 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
         while let after = sequence, self.sequence == after, ContinuousClock.now < deadline {
             try await Task.sleep(for: timing.poll)
         }
-        return try state()
+        return try await state()
     }
 
-    private func state() throws -> RemoteHelperState {
+    private func state() async throws -> RemoteHelperState {
+        // Before what it counts, so that a change in between is told again.
+        let sequence = sequence
+        let listener = try await api?.listenerState()
         let settings = try currentSettings()
         let at = now()
         return RemoteHelperState(
@@ -434,7 +457,8 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
             passkeys: settings.tailnet ? try deviceBook().passkeys.map(TailnetPasskey.init) : [],
             cloud: CloudHelperState(
                 funnel: try cloudClients().funnel,
-                grants: settings.cloudClients ? Set(try cloudClients().grants.map(\.grant.id)) : []))
+                grants: settings.cloudClients ? Set(try cloudClients().grants.map(\.grant.id)) : []),
+            api: settings.network ? listener ?? DeviceListenerState() : DeviceListenerState())
     }
 
     // A new machine network is in the next state; while This Network or the Tailnet listener is on and a helper runs,
@@ -460,6 +484,8 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
 
     public func helperEnded() async {
         helpers = max(0, helpers - 1)
+        guard helpers == 0 else { return }
+        await api?.helperEnded()
         guard helpers == 0, needsHelper else { return }
         let clock = ContinuousClock()
         if let lastWake, clock.now - lastWake < timing.wakeEvery { return }
@@ -539,7 +565,9 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
         guard try currentSettings().network else {
             throw ServiceError.remoteUnavailable(.remote(.networkOff))
         }
-        guard let mac = try deviceBook().paired.first(where: { $0.id == id }) else {
+        // Each of the two listeners' own.
+        let mac = id.isThumbprint ? api?.pairedMac(id) : try deviceBook().paired.first { $0.id == id }
+        guard let mac else {
             throw ServiceError.deviceNotAllowed("it isn't paired with this Mac")
         }
         return mac

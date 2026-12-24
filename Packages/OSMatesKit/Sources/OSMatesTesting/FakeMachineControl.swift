@@ -664,6 +664,7 @@ public final class FakeMachineControl: MachineControl {
         case .writeFile(let chunk): try await guest.write(chunk)
         case .fileStatus(let path): return .fileStatus(try await guest.status(ofFile: path))
         case .fileDigest(let path): return .fileDigest(try await guest.digest(ofFile: path))
+        case .homeFiles(let request): return .homeFiles(try await guest.homeFiles(request))
         case .info: return .info(try await guest.info())
         case .sessionState: return .session(try await guest.sessionState())
         case .loginFocus(let wait): return .loginFocus(try await guest.loginFocus(waiting: wait))
@@ -1393,7 +1394,7 @@ public final class FakeMachineControl: MachineControl {
     public let viewRefusal = Mutex<ServiceError?>(nil)
     public let viewHold = Mutex<(isOn: Bool, waiting: [CheckedContinuation<Void, Never>])>((false, []))
 
-    public func openView(_ view: UUID, viewer: String) async throws -> FileHandle {
+    public func openView(_ view: UUID, viewer: String, as kind: RemoteViewKind) async throws -> FileHandle {
         let held = viewHold.withLock { $0.isOn }
         if held {
             await withCheckedContinuation { continuation in viewHold.withLock { $0.waiting.append(continuation) } }

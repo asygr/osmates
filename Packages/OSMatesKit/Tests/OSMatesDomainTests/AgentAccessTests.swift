@@ -190,9 +190,9 @@ import Testing
             shown.map { $0.title(in: .english) } == [
                 "Let \(agent) make virtual machines?", "Let \(agent) use “dev”?",
                 "Let \(agent) copy files from “My Code”?", "Let \(agent) copy files into “out”?",
-                "Let \(agent) copy “notes.txt” from this Mac?", "Let \(agent) write “.zshrc” on this Mac?",
+                "Let \(agent) copy “notes.txt” from your Mac?", "Let \(agent) write “.zshrc” on your Mac?",
                 "Let \(agent) copy files from “me”?",
-                "Let \(agent) forward 2 ports of this Mac to “dev”?", "Let \(agent) connect “dev” to example.com?",
+                "Let \(agent) forward 2 ports of your Mac to “dev”?", "Let \(agent) connect “dev” to example.com?",
                 "Let \(agent) attach “Receiver” to “dev”?", "Delete “dev”?",
             ])
         #expect(

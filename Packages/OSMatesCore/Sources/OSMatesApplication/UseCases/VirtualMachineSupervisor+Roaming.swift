@@ -18,18 +18,18 @@ extension VirtualMachineSupervisor {
         return changes.map { DiskChangeTracking(bundle: library.bundle(of: machine).url, changes: $0) }
     }
 
-    // A roam job of a roaming machine of the library, by its name or roaming ID, or of the one an enable starts, which
-    // the listing shows with its events while it runs, whoever started it, and its end with where it left the machine.
-    // A move here of a machine the library doesn't have shows in none, nor in a machine that doesn't roam and has its
-    // name.
+    // A roam job of a roaming machine of the library, by its name, ID or roaming ID, or of the one an enable starts,
+    // which the listing shows with its events while it runs, whoever started it, and its end with where it left the
+    // machine. A move here of a machine the library doesn't have shows in none, nor in a machine that doesn't roam and
+    // has its name.
     func roam(
-        job: JobID, request: RoamingRequest, _ work: @Sendable () async throws -> RoamingMachineStatus
+        job: JobID, machine name: String?, enables: Bool = false,
+        _ work: @Sendable () async throws -> RoamingMachineStatus
     ) async throws -> RoamingMachineStatus {
-        let enables = if case .enable = request { true } else { false }
-        guard let name = request.machine,
-            let machine = try? await library.machines().first(where: {
-                $0.roaming?.roamingID == name || ($0.name == name && ($0.roaming != nil || enables))
-            })
+        let machines = ((try? await library.machines()) ?? []).filter { $0.roaming != nil || enables }
+        guard let name,
+            let machine = machines.first(where: { $0.roaming?.roamingID == name })
+                ?? MachineReference(name).resolve(machines)
         else { return try await work() }
         roamJobs[machine.id] = job
         append(.roamStarted(job: job), for: machine.id, name: machine.name)

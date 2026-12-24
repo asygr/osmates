@@ -1,0 +1,3217 @@
+openapi: 3.1.0
+info:
+  title: OSMates remote API
+  version: 1.0.0
+  description: |
+    One Mac, as its paired iPhones, iPads, Apple Watches and Macs and its signed-in browsers use it. docs/remote-protocol.md holds
+    what this document can't: pairing, keys, sockets, confirmation, limits and what counts as a breaking change.
+
+    Every operation says:
+    - `x-risk`: `none`, or `confirm` when the Mac refuses it without fresh proof that the person confirmed it with
+      Face ID, Touch ID, a passcode or a passkey.
+    - `x-callers`: who may call it. `device` is a paired iPhone, iPad or Mac, `mac` a paired Mac only, `watch` a paired
+      Apple Watch, `browser` a session opened with a passkey, `anyone` a caller the Mac doesn't know yet.
+    - `x-problems`: the codes of its own, next to those any operation can give (docs/remote-protocol.md, Errors).
+    - `x-repeat: safe`, when it may be sent twice. A POST, and an operation that needs a confirmation, either says so or
+      takes an Idempotency-Key.
+    - `x-audited`, on a GET: whether it brings the guest's data out, so that the Mac's audit trail has it. The trail has
+      every other operation.
+
+    An enumeration that may grow is an `anyOf` of its known values and any string. One that can't is marked `x-closed`,
+    and is only ever sent to the Mac. An object the Mac answers with may gain fields. Neither is a breaking change, and
+    no reader may fail on one.
+
+    An object sent to the Mac has `additionalProperties: false`: a Mac refuses a field it doesn't know, so an option of a
+    later app is never dropped in silence. A field added later says in its description what announces it to the client.
+    `x-open` marks those another standard defines.
+
+    `x-sent-by`, `mac` or `device`, is on a schema no operation can name: what is inside a signed token or an event. What
+    holds for answers holds for what the Mac sends, and what holds for requests for what a device sends.
+
+    A member added to a question later says with `x-widens` whether it changes what an Allow gives (docs/remote-protocol.md,
+    Questions and answers).
+servers:
+  - url: /
+    description: The Mac, at whichever of its addresses answered first.
+security:
+  - deviceKey: []
+  - session: []
+
+paths:
+  # The Mac
+
+  /hello:
+    get:
+      operationId: getHello
+      summary: The first request on every address
+      description: Stays outside the version path for good. Says nothing that names the Mac or the person.
+      tags: [mac]
+      security: []
+      x-risk: none
+      x-callers: [anyone, device, watch, browser]
+      x-audited: false
+      responses:
+        "200":
+          description: What this Mac speaks, and whether it knows the caller.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Hello" } } }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/mac:
+    get:
+      operationId: getMac
+      summary: This Mac, what it can do and where it is reached
+      tags: [mac]
+      x-risk: none
+      x-callers: [device, watch, browser]
+      x-audited: false
+      responses:
+        "200":
+          description: The Mac.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Mac" } } }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/events:
+    get:
+      operationId: streamEvents
+      summary: What changed, as it changes
+      description: |
+        Server-Sent Events. `data` is an Event, `event` an EventKind and `id` is where to resume. An event names what
+        changed and the client reads it again. A client opens the stream first, waits for `caughtUp`, then reads.
+      tags: [mac]
+      x-risk: none
+      x-callers: [device, watch, browser]
+      x-audited: false
+      parameters:
+        - name: Last-Event-ID
+          in: header
+          description: The `id` of the last event the client handled.
+          schema: { type: string, maxLength: 128 }
+      responses:
+        "200":
+          description: Events until the client leaves, its access ends or the Mac stops.
+          content: { text/event-stream: {} }
+        default: { $ref: "#/components/responses/Problem" }
+
+  # Pairing and the caller itself
+
+  /v1/pairings:
+    post:
+      operationId: startPairing
+      summary: Asks the person at the Mac to allow this device
+      description: |
+        The one operation, with its followers, that a key the Mac doesn't know may call, and only by the method the
+        person opened on the Mac. Another method answers `pairingClosed`. A paired device calls it with `again` to replace
+        its keys, for example after its passcode was removed. The same key asking twice gets the same pairing.
+      tags: [pairing]
+      security: [{ deviceKey: [] }]
+      x-risk: none
+      x-callers: [anyone, device]
+      x-repeat: safe
+      x-problems: [pairingClosed, pairingSecretWrong, pairingBusy, keyInUse]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/PairingRequest" } } }
+      responses:
+        "201":
+          description: The Mac asks the person.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Pairing" } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/pairings/{pairingId}:
+    parameters: [{ $ref: "#/components/parameters/PairingId" }]
+    get:
+      operationId: getPairing
+      summary: The pairing, once it changes or the wait ends
+      tags: [pairing]
+      security: [{ deviceKey: [] }]
+      x-risk: none
+      x-callers: [anyone, device]
+      x-audited: false
+      x-problems: [noSuchPairing]
+      parameters: [{ $ref: "#/components/parameters/Wait" }]
+      responses:
+        "200":
+          description: The pairing.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Pairing" } } }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: cancelPairing
+      summary: Takes the question on the Mac away
+      tags: [pairing]
+      security: [{ deviceKey: [] }]
+      x-risk: none
+      x-callers: [anyone, device]
+      responses:
+        "204": { description: Gone. }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/pairings/{pairingId}/nonce:
+    parameters: [{ $ref: "#/components/parameters/PairingId" }]
+    post:
+      operationId: revealPairingNonce
+      summary: Opens the commitment, after which both sides show the digits
+      tags: [pairing]
+      security: [{ deviceKey: [] }]
+      x-risk: none
+      x-callers: [anyone, device]
+      x-repeat: safe
+      x-problems: [noSuchPairing, commitmentBroken]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [nonce]
+              properties: { nonce: { $ref: "#/components/schemas/Nonce" } }
+      responses:
+        "200":
+          description: The pairing, now shown on the Mac.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Pairing" } } }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/devices/self:
+    get:
+      operationId: getDevice
+      summary: The caller as the Mac keeps it
+      tags: [devices]
+      x-risk: none
+      x-callers: [device, watch]
+      x-audited: false
+      responses:
+        "200":
+          description: The device.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Device" } } }
+        default: { $ref: "#/components/responses/Problem" }
+    patch:
+      operationId: updateDevice
+      summary: Renames the caller
+      tags: [devices]
+      x-risk: none
+      x-callers: [device]
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties: { name: { $ref: "#/components/schemas/Name" } }
+      responses:
+        "200":
+          description: The device.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Device" } } }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: removeDevice
+      summary: Unpairs the caller, and the Apple Watches it added
+      description: No operation removes another device. That stays on the Mac.
+      tags: [devices]
+      x-risk: none
+      x-callers: [device]
+      responses:
+        "204": { description: Unpaired. The connection closes after this answer. }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/devices/self/notifications:
+    get:
+      operationId: getNotifications
+      summary: Whether questions are pushed to the caller, and why not
+      tags: [devices]
+      x-risk: none
+      x-callers: [device, watch]
+      x-audited: false
+      responses:
+        "200":
+          description: What happens now.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Notifications" } } }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: setNotifications
+      summary: Whether questions are pushed to the caller through iCloud
+      tags: [devices]
+      x-risk: none
+      x-callers: [device, watch]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/NotificationsRequest" } } }
+      responses:
+        "200":
+          description: What will happen.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Notifications" } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/devices/self/watches:
+    post:
+      operationId: addWatch
+      summary: Pairs the Apple Watch of the iPhone that asks
+      tags: [devices]
+      x-risk: confirm
+      x-callers: [device]
+      x-problems: [keyInUse, notAnIPhone]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/WatchRequest" } } }
+      responses:
+        "201":
+          description: The watch, paired.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Device" } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/devices/self/watches/{watchId}:
+    parameters: [{ name: watchId, in: path, required: true, schema: { $ref: "#/components/schemas/Id" } }]
+    delete:
+      operationId: removeWatch
+      summary: Unpairs an Apple Watch the caller added
+      tags: [devices]
+      x-risk: none
+      x-callers: [device]
+      responses:
+        "204": { description: Unpaired. }
+        default: { $ref: "#/components/responses/Problem" }
+
+  # Jobs
+
+  /v1/jobs:
+    get:
+      operationId: listJobs
+      summary: Work under way, and what ended in the last hour
+      tags: [jobs]
+      x-risk: none
+      x-callers: [device, browser]
+      x-audited: false
+      parameters:
+        - name: machineId
+          in: query
+          schema: { $ref: "#/components/schemas/Id" }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: Jobs, newest first.
+          content: { application/json: { schema: { $ref: "#/components/schemas/JobPage" } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/jobs/{jobId}:
+    parameters: [{ $ref: "#/components/parameters/JobId" }]
+    get:
+      operationId: getJob
+      summary: One job, once it changes or the wait ends
+      description: |
+        A job is forgotten an hour after it ended, and when the Mac's service restarts. One that isn't known didn't fail:
+        read the machine again. A `move` is kept through a restart, goes on under the same ID, and is forgotten only an
+        hour after the machine has a place.
+      tags: [jobs]
+      x-risk: none
+      x-callers: [device, browser]
+      x-audited: false
+      x-problems: [noSuchJob]
+      parameters: [{ $ref: "#/components/parameters/Wait" }]
+      responses:
+        "200":
+          description: The job.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Job" } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/jobs/{jobId}/cancel:
+    parameters: [{ $ref: "#/components/parameters/JobId" }]
+    post:
+      operationId: cancelJob
+      summary: Stops a job that loses nothing by it
+      description: |
+        A job that ended stays as it is. An installation is refused with `cancelDeletesMachine`: deleteCreation stops
+        it, with a confirmation.
+      tags: [jobs]
+      x-risk: none
+      x-callers: [device, browser]
+      x-repeat: safe
+      x-problems: [noSuchJob, notCancellable, cancelDeletesMachine]
+      responses:
+        "200":
+          description: The job, cancelled or ended.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Job" } } }
+        default: { $ref: "#/components/responses/Problem" }
+
+  # Machines
+
+  /v1/machines:
+    get:
+      operationId: listMachines
+      summary: The machines of this Mac
+      tags: [machines]
+      x-risk: none
+      x-callers: [device, watch, browser]
+      x-audited: false
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: Machines, by name.
+          content: { application/json: { schema: { $ref: "#/components/schemas/MachinePage" } } }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: createMachine
+      summary: Creates a machine from a system of the catalog
+      tags: [creations]
+      x-risk: none
+      x-callers: [device, browser]
+      x-problems: [invalidRequest, machineExists, creationExists, insufficientSpace, imageUnavailable, noSuchSystem]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/NewMachine" } } }
+      responses:
+        "202":
+          description: Being created.
+          headers: { Location: { $ref: "#/components/headers/Location" } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/Creation" } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/machines/{machineId}:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }]
+    get:
+      operationId: getMachine
+      summary: One machine
+      tags: [machines]
+      x-risk: none
+      x-callers: [device, watch, browser]
+      x-audited: false
+      responses:
+        "200":
+          description: The machine.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Machine" } } }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: deleteMachine
+      summary: Deletes a machine that is off, its disk, its snapshots and its kept password
+      tags: [machines]
+      x-risk: confirm
+      x-callers: [device, browser]
+      x-problems: [machineRunning, changedSinceShown]
+      parameters:
+        - name: snapshotCount
+          in: query
+          required: true
+          description: The number of snapshots the person was told of. Another number is refused.
+          schema: { type: integer, minimum: 0 }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      responses:
+        "202": { $ref: "#/components/responses/JobStarted" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/machines/{machineId}/picture:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }]
+    get:
+      operationId: getMachinePicture
+      summary: A small picture of the machine's screen
+      tags: [machines]
+      x-risk: none
+      x-callers: [device, browser]
+      x-audited: false
+      x-problems: [noPicture]
+      parameters: [{ $ref: "#/components/parameters/IfNoneMatch" }]
+      responses:
+        "200": { $ref: "#/components/responses/Picture" }
+        "304": { description: The picture the client has. }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/machines/{machineId}/usage:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }]
+    get:
+      operationId: getMachineUsage
+      summary: What the machine takes on the Mac's disk
+      description: On its own because it can take seconds.
+      tags: [machines]
+      x-risk: none
+      x-callers: [device, browser]
+      x-audited: false
+      responses:
+        "200":
+          description: Sizes.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Usage" } } }
+        default: { $ref: "#/components/responses/Problem" }
+
+  # Power
+
+  /v1/machines/{machineId}/start:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }]
+    post:
+      operationId: startMachine
+      summary: Starts the machine, or resumes its saved memory
+      tags: [power]
+      x-risk: none
+      x-callers: [device, browser]
+      x-problems: [insufficientSpace, macOSMachineLimit, suspensionNotRestored, suspensionUnreadable, machineOffline, machineInUse, isTemplate]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      responses:
+        "202": { $ref: "#/components/responses/JobStarted" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/machines/{machineId}/start-from-disk:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }]
+    post:
+      operationId: startMachineFromDisk
+      summary: Discards a suspended machine's saved memory, and starts it
+      tags: [power]
+      x-risk: confirm
+      x-callers: [device, browser]
+      x-problems: [insufficientSpace, macOSMachineLimit, machineOffline, machineInUse, isTemplate]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      responses:
+        "202": { $ref: "#/components/responses/JobStarted" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/machines/{machineId}/suspend:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }]
+    post:
+      operationId: suspendMachine
+      summary: Saves the machine's memory and stops it
+      tags: [power]
+      x-risk: none
+      x-callers: [device, browser]
+      x-problems: [cannotSuspend, machineNotRunning]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      responses:
+        "202": { $ref: "#/components/responses/JobStarted" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/machines/{machineId}/shut-down:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }]
+    post:
+      operationId: shutDownMachine
+      summary: Asks the guest to shut down
+      tags: [power]
+      x-risk: none
+      x-callers: [device, browser]
+      x-problems: [machineSuspended, machineNotRunning]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      responses:
+        "202": { $ref: "#/components/responses/JobStarted" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/machines/{machineId}/restart:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }]
+    post:
+      operationId: restartMachine
+      summary: Asks the guest to shut down, then starts it
+      tags: [power]
+      x-risk: none
+      x-callers: [device, browser]
+      x-problems: [machineSuspended, machineNotRunning]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      responses:
+        "202": { $ref: "#/components/responses/JobStarted" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/machines/{machineId}/force-stop:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }]
+    post:
+      operationId: forceStopMachine
+      summary: Turns the machine off at once
+      tags: [power]
+      x-risk: confirm
+      x-callers: [device, browser]
+      x-problems: [machineNotRunning]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      responses:
+        "202": { $ref: "#/components/responses/JobStarted" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/machines/{machineId}/resume:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }]
+    post:
+      operationId: resumeMachine
+      summary: Continues a machine paused by a person or by the Mac's sleep
+      description: One that already runs is answered as it is.
+      tags: [power]
+      x-risk: none
+      x-callers: [device, browser]
+      x-repeat: safe
+      x-problems: [notPaused, notPausedByPerson]
+      responses:
+        "200":
+          description: The machine.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Machine" } } }
+        default: { $ref: "#/components/responses/Problem" }
+
+  # Creating
+
+  /v1/catalog:
+    get:
+      operationId: listSystems
+      summary: What a new machine can be made from, with the Mac's limits
+      tags: [creations]
+      x-risk: none
+      x-callers: [device, browser]
+      x-audited: false
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: Systems, then this Mac's templates.
+          content: { application/json: { schema: { $ref: "#/components/schemas/SystemPage" } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/catalog/{systemId}/estimate:
+    parameters: [{ name: systemId, in: path, required: true, schema: { $ref: "#/components/schemas/Id" } }]
+    get:
+      operationId: estimateMachine
+      summary: The space and the download a new machine takes
+      tags: [creations]
+      x-risk: none
+      x-callers: [device, browser]
+      x-audited: false
+      x-problems: [noSuchSystem]
+      parameters:
+        - { name: diskBytes, in: query, schema: { $ref: "#/components/schemas/Bytes" } }
+        - { name: volumeId, in: query, schema: { $ref: "#/components/schemas/Id" } }
+      responses:
+        "200":
+          description: The estimate.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Estimate" } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/creations:
+    get:
+      operationId: listCreations
+      summary: Machines being created, and those that stopped on the way
+      tags: [creations]
+      x-risk: none
+      x-callers: [device, browser]
+      x-audited: false
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: Creations, newest first.
+          content: { application/json: { schema: { $ref: "#/components/schemas/CreationPage" } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/creations/{creationId}:
+    parameters: [{ $ref: "#/components/parameters/CreationId" }]
+    get:
+      operationId: getCreation
+      summary: One creation
+      tags: [creations]
+      x-risk: none
+      x-callers: [device, browser]
+      x-audited: false
+      x-problems: [noSuchCreation]
+      responses:
+        "200":
+          description: The creation. Once done it names its machine.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Creation" } } }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: deleteCreation
+      summary: Stops creating, and deletes what is there
+      tags: [creations]
+      x-risk: confirm
+      x-callers: [device, browser]
+      x-problems: [noSuchCreation]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      responses:
+        "204": { description: Gone. }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/creations/{creationId}/resume:
+    parameters: [{ $ref: "#/components/parameters/CreationId" }]
+    post:
+      operationId: resumeCreation
+      summary: Goes on with a creation that stopped
+      tags: [creations]
+      x-risk: none
+      x-callers: [device, browser]
+      x-repeat: safe
+      x-problems: [noSuchCreation, creationNeedsMac]
+      responses:
+        "202":
+          description: Being created again.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Creation" } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/machines/{machineId}/clones:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }]
+    post:
+      operationId: cloneMachine
+      summary: Makes a new machine from this one, or from one of its snapshots
+      description: |
+        A copy never takes the TPM along. That would copy what protects BitLocker and Windows Hello, and only the Mac's
+        own person does it, at the Mac.
+      tags: [creations]
+      x-risk: none
+      x-callers: [device, browser]
+      x-problems: [machineExists, invalidRequest, newTPMNeeded, noSuchSnapshot, insufficientSpace, diskFragmented]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CloneRequest" } } }
+      responses:
+        "202": { $ref: "#/components/responses/JobStarted" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  # Moving between Macs
+
+  /v1/machines/{machineId}/move-targets:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }]
+    get:
+      operationId: listMoveTargets
+      summary: The Macs this machine can move to, and why it can't move to others
+      tags: [moves]
+      x-risk: none
+      x-callers: [device, browser]
+      x-audited: false
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: The Macs this Mac is paired with.
+          content: { application/json: { schema: { $ref: "#/components/schemas/MoveTargetPage" } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/machines/{machineId}/moves:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }]
+    post:
+      operationId: moveMachine
+      summary: Moves a machine that is off to another Mac
+      description: |
+        This Mac owns the whole job and asks the other one. It writes each step to disk before it takes it, and goes on
+        with the same job after a restart. If the other Mac doesn't take the machine, this Mac takes it back. When it
+        can't, the job fails and the machine is `parked`, with `takeBack` in its actions.
+      tags: [moves]
+      x-risk: confirm
+      x-callers: [device, browser]
+      x-problems: [machineRunning, machineSuspended, moveUnavailable, noSuchTarget]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [targetMacId]
+              properties:
+                targetMacId: { $ref: "#/components/schemas/Id" }
+                volumeId: { $ref: "#/components/schemas/Id" }
+      responses:
+        "202": { $ref: "#/components/responses/JobStarted" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/machines/{machineId}/take-back:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }]
+    post:
+      operationId: takeMachineBack
+      summary: Brings a parked machine, which is on no Mac, to this one
+      tags: [moves]
+      x-risk: none
+      x-callers: [device, browser]
+      x-problems: [notParked, insufficientSpace, moveUnavailable]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      responses:
+        "202": { $ref: "#/components/responses/JobStarted" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/arrivals:
+    post:
+      operationId: receiveMachine
+      summary: Asked by the Mac a machine leaves, takes it from the store both Macs use
+      description: |
+        Works only once a person at this Mac let that Mac send machines here, in Settings > Remote. Until then it answers
+        `arrivalsOff`. The store has to say that the asking Mac was the machine's last one. A person at this Mac is told of
+        each arrival.
+      tags: [moves]
+      x-risk: none
+      x-callers: [mac]
+      x-problems: [arrivalsOff, machineExists, insufficientSpace, moveUnavailable]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [machineId, storeId]
+              properties:
+                machineId: { $ref: "#/components/schemas/Id" }
+                storeId: { $ref: "#/components/schemas/Id" }
+                volumeId: { $ref: "#/components/schemas/Id" }
+      responses:
+        "202": { $ref: "#/components/responses/JobStarted" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  # The agent that uses the machine
+
+  /v1/machines/{machineId}/agent/pause:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }]
+    post:
+      operationId: takeControl
+      summary: Pauses the agent, so the person can use the machine
+      tags: [agent]
+      x-risk: none
+      x-callers: [device, browser]
+      x-repeat: safe
+      x-problems: [noAgent]
+      responses:
+        "200": { $ref: "#/components/responses/Agent" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/machines/{machineId}/agent/resume:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }]
+    post:
+      operationId: returnControl
+      summary: Lets the agent go on
+      tags: [agent]
+      x-risk: none
+      x-callers: [device, browser]
+      x-repeat: safe
+      x-problems: [noAgent]
+      responses:
+        "200": { $ref: "#/components/responses/Agent" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/machines/{machineId}/agent/end:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }]
+    post:
+      operationId: endAgentSession
+      summary: Ends the agent's session on this machine
+      tags: [agent]
+      x-risk: none
+      x-callers: [device, browser]
+      x-repeat: safe
+      responses:
+        "204": { description: No agent uses the machine. }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/machines/{machineId}/agent/undo:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }]
+    get:
+      operationId: getSessionUndo
+      summary: What undoing the last agent session would return to
+      tags: [agent]
+      x-risk: none
+      x-callers: [device, browser]
+      x-audited: false
+      x-problems: [nothingToUndo]
+      responses:
+        "200":
+          description: The snapshot from before the session.
+          content: { application/json: { schema: { $ref: "#/components/schemas/SessionUndo" } } }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: undoAgentSession
+      summary: Returns the machine's disks to before the session
+      tags: [agent]
+      x-risk: confirm
+      x-callers: [device, browser]
+      x-problems: [nothingToUndo, changedSinceShown]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [snapshotId]
+              properties:
+                snapshotId:
+                  description: The snapshot the person was shown. A newer one is refused.
+                  $ref: "#/components/schemas/Id"
+      responses:
+        "202": { $ref: "#/components/responses/JobStarted" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/machines/{machineId}/activity:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }]
+    get:
+      operationId: listActivity
+      summary: What agents and people did with the machine
+      tags: [agent]
+      x-risk: none
+      x-callers: [device, browser]
+      x-audited: false
+      parameters:
+        - { name: sessionId, in: query, schema: { $ref: "#/components/schemas/Id" } }
+        - name: actor
+          in: query
+          description: Only the acts of agents, people or OSMates itself.
+          schema: { $ref: "#/components/schemas/ActorKind" }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: Steps, newest first.
+          content: { application/json: { schema: { $ref: "#/components/schemas/ActivityPage" } } }
+        default: { $ref: "#/components/responses/Problem" }
+
+  # The screen, the clipboard and signing in
+
+  /v1/machines/{machineId}/views:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }]
+    post:
+      operationId: openView
+      summary: Takes a place at the machine's screen
+      description: |
+        A refused WebSocket tells the client no reason, so the refusal comes here. A machine at its login window, or
+        without a guest agent yet, still opens, and the socket's Status message says why there is no picture.
+      tags: [screen]
+      x-risk: none
+      x-callers: [device, browser]
+      x-repeat: safe
+      x-problems: [machineNotRunning, noDisplay, tooManyViews]
+      responses:
+        "201":
+          description: One ticket for one socket, protocol `v1.screen.osmates.com`.
+          content: { application/json: { schema: { $ref: "#/components/schemas/SocketTicket" } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/sockets/{ticketId}:
+    parameters: [{ name: ticketId, in: path, required: true, schema: { $ref: "#/components/schemas/Id" } }]
+    get:
+      operationId: openSocket
+      summary: The WebSocket of a ticket
+      description: |
+        Only as an RFC 6455 upgrade by the caller that got the ticket, once. docs/remote-protocol.md has the rules of
+        both sockets.
+      tags: [screen]
+      x-risk: none
+      x-callers: [device, browser]
+      x-audited: false
+      x-problems: [noSuchTicket]
+      responses:
+        "101": { description: A WebSocket of the ticket's protocol. }
+        "426": { description: The request asked for no WebSocket. }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/machines/{machineId}/clipboard:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }]
+    get:
+      operationId: getClipboard
+      summary: The text on the machine's clipboard
+      description: For text above 256 KiB, or without an open view. Text a guest app marks as secret is left out.
+      tags: [screen]
+      x-risk: none
+      x-callers: [device, browser]
+      x-audited: true
+      x-problems: [clipboardEmpty, clipboardOff, guestUnavailable]
+      responses:
+        "200":
+          description: At most 16 MiB of UTF-8.
+          content: { text/plain: { schema: { type: string } } }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: setClipboard
+      summary: Puts text on the machine's clipboard
+      tags: [screen]
+      x-risk: none
+      x-callers: [device, browser]
+      x-problems: [clipboardOff, guestUnavailable, controlNeeded, tooLarge]
+      requestBody:
+        required: true
+        content: { text/plain: { schema: { type: string } } }
+      responses:
+        "204": { description: Set. }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/machines/{machineId}/sign-in:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }]
+    post:
+      operationId: signIn
+      summary: Signs in with the password this Mac keeps
+      description: The password never leaves the Mac, and a client never sends one.
+      tags: [screen]
+      x-risk: confirm
+      x-callers: [device, browser]
+      x-problems: [noKeptPassword, guestUnavailable, machineNotRunning]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: false
+        content: { application/json: { schema: { $ref: "#/components/schemas/SignInRequest" } } }
+      responses:
+        "202": { $ref: "#/components/responses/JobStarted" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  # Snapshots
+
+  /v1/machines/{machineId}/snapshots:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }]
+    get:
+      operationId: listSnapshots
+      summary: The machine's snapshots
+      tags: [snapshots]
+      x-risk: none
+      x-callers: [device, browser]
+      x-audited: false
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: Snapshots, newest first.
+          content: { application/json: { schema: { $ref: "#/components/schemas/SnapshotPage" } } }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: takeSnapshot
+      summary: Takes a snapshot
+      tags: [snapshots]
+      x-risk: none
+      x-callers: [device, browser]
+      x-problems: [snapshotNameInUse, invalidRequest, memoryNotSaved, insufficientSpace, diskFragmented, isTemplate]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [includesMemory]
+              properties:
+                name: { $ref: "#/components/schemas/SnapshotName" }
+                includesMemory: { type: boolean }
+                acceptsStall: { $ref: "#/components/schemas/AcceptsStall" }
+      responses:
+        "202": { $ref: "#/components/responses/JobStarted" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/machines/{machineId}/snapshots/{snapshotId}:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }, { $ref: "#/components/parameters/SnapshotId" }]
+    get:
+      operationId: getSnapshot
+      summary: One snapshot
+      tags: [snapshots]
+      x-risk: none
+      x-callers: [device, browser]
+      x-audited: false
+      x-problems: [noSuchSnapshot]
+      responses:
+        "200":
+          description: The snapshot.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Snapshot" } } }
+        default: { $ref: "#/components/responses/Problem" }
+    patch:
+      operationId: updateSnapshot
+      summary: Renames a snapshot
+      tags: [snapshots]
+      x-risk: none
+      x-callers: [device, browser]
+      x-problems: [noSuchSnapshot, snapshotNameInUse, invalidRequest]
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: { $ref: "#/components/schemas/SnapshotName" }
+      responses:
+        "200":
+          description: The snapshot.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Snapshot" } } }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: deleteSnapshot
+      summary: Deletes a snapshot
+      tags: [snapshots]
+      x-risk: confirm
+      x-callers: [device, browser]
+      x-problems: [noSuchSnapshot, diskFragmented]
+      parameters:
+        - name: acceptsStall
+          in: query
+          description: As in takeSnapshot.
+          schema: { type: boolean, default: false }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      responses:
+        "202": { $ref: "#/components/responses/JobStarted" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/machines/{machineId}/snapshots/{snapshotId}/keep:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }, { $ref: "#/components/parameters/SnapshotId" }]
+    put:
+      operationId: keepSnapshot
+      summary: Keeps a snapshot from being deleted by itself
+      tags: [snapshots]
+      x-risk: none
+      x-callers: [device, browser]
+      x-problems: [noSuchSnapshot]
+      responses:
+        "200":
+          description: The snapshot.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Snapshot" } } }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: releaseSnapshot
+      summary: Lets OSMates delete a kept snapshot by itself again
+      description: Needs a confirmation as deleteSnapshot does, because the next clean-up may delete it.
+      tags: [snapshots]
+      x-risk: confirm
+      x-callers: [device, browser]
+      x-repeat: safe
+      x-problems: [noSuchSnapshot]
+      responses:
+        "200":
+          description: The snapshot.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Snapshot" } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/machines/{machineId}/snapshots/{snapshotId}/picture:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }, { $ref: "#/components/parameters/SnapshotId" }]
+    get:
+      operationId: getSnapshotPicture
+      summary: The screen when the snapshot was taken
+      tags: [snapshots]
+      x-risk: none
+      x-callers: [device, browser]
+      x-audited: false
+      x-problems: [noSuchSnapshot, noPicture]
+      parameters:
+        - { $ref: "#/components/parameters/IfNoneMatch" }
+        - name: size
+          in: query
+          description: Small is at most 960 pixels on its longer side.
+          schema: { type: string, x-closed: true, enum: [small, full], default: small }
+      responses:
+        "200": { $ref: "#/components/responses/Picture" }
+        "304": { description: The picture the client has. }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/machines/{machineId}/snapshots/{snapshotId}/revert:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }, { $ref: "#/components/parameters/SnapshotId" }]
+    post:
+      operationId: revertSnapshot
+      summary: Returns the machine to a snapshot
+      tags: [snapshots]
+      x-risk: confirm
+      x-callers: [device, browser]
+      x-problems: [noSuchSnapshot, changedSinceShown, insufficientSpace]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [savesFirst]
+              properties:
+                savesFirst:
+                  description: What the person was told is saved before. When the Mac would do otherwise, it refuses.
+                  $ref: "#/components/schemas/SavedFirst"
+      responses:
+        "202": { $ref: "#/components/responses/JobStarted" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  # Settings
+
+  /v1/machines/{machineId}/settings:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }]
+    get:
+      operationId: getSettings
+      summary: Each setting with its value, its range, and whether it can change now
+      tags: [settings]
+      x-risk: none
+      x-callers: [device, browser]
+      x-audited: false
+      responses:
+        "200":
+          description: The settings.
+          headers: { ETag: { $ref: "#/components/headers/ETag" } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/Settings" } } }
+        default: { $ref: "#/components/responses/Problem" }
+    patch:
+      operationId: updateSettings
+      summary: Changes settings, all of them or none
+      tags: [settings]
+      x-risk: none
+      x-callers: [device, browser]
+      x-problems: [changedSinceShown, invalidRequest, settingNeedsMachineOff, machineExists]
+      parameters: [{ $ref: "#/components/parameters/IfMatch" }]
+      requestBody:
+        required: true
+        content: { application/merge-patch+json: { schema: { $ref: "#/components/schemas/SettingsPatch" } } }
+      responses:
+        "200":
+          description: The settings.
+          headers: { ETag: { $ref: "#/components/headers/ETag" } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/Settings" } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/machines/{machineId}/network:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }]
+    put:
+      operationId: changeNetwork
+      summary: Changes the machine's network, or what it may reach
+      description: |
+        On its own because it can let a machine out that was kept in, which an agent's question about the same thing also
+        needs a confirmation for. getSettings has the values and the ETag.
+      tags: [settings]
+      x-risk: confirm
+      x-callers: [device, browser]
+      x-problems: [changedSinceShown, invalidRequest, settingNeedsMachineOff]
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/NetworkChange" } } }
+      responses:
+        "200":
+          description: The settings.
+          headers: { ETag: { $ref: "#/components/headers/ETag" } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/Settings" } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/machines/{machineId}/disk/growth:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }]
+    post:
+      operationId: growDisk
+      summary: Makes the disk larger. It never gets smaller again
+      tags: [settings]
+      x-risk: none
+      x-callers: [device, browser]
+      x-problems: [settingNeedsMachineOff, invalidRequest, diskNotGrowable, insufficientSpace]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [diskBytes]
+              properties: { diskBytes: { $ref: "#/components/schemas/Bytes" } }
+      responses:
+        "202": { $ref: "#/components/responses/JobStarted" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  # Terminal
+
+  /v1/machines/{machineId}/terminals:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }]
+    post:
+      operationId: openTerminal
+      summary: Puts the device's SSH key in the machine, and takes a place at its SSH port
+      tags: [terminal]
+      x-risk: none
+      x-callers: [device]
+      x-repeat: safe
+      x-problems: [machineNotRunning, sshOff, guestUnavailable, hostKeyChanged, tooManyTerminals]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [publicKey]
+              properties:
+                publicKey:
+                  type: string
+                  description: One line in OpenSSH's format, type `ecdsa-sha2-nistp256`, without options.
+                  maxLength: 512
+      responses:
+        "201":
+          description: One ticket for one socket, protocol `v1.ssh.osmates.com`.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Terminal" } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/machines/{machineId}/ssh/host-keys:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }]
+    put:
+      operationId: acceptHostKeys
+      summary: Pins the machine's new SSH host keys
+      tags: [terminal]
+      x-risk: confirm
+      x-callers: [device]
+      x-problems: [machineNotRunning, sshOff, guestUnavailable, changedSinceShown]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [fingerprints]
+              properties:
+                fingerprints:
+                  type: array
+                  description: Those `hostKeyChanged` gave.
+                  maxItems: 8
+                  items: { type: string }
+      responses:
+        "204": { description: Pinned. }
+        default: { $ref: "#/components/responses/Problem" }
+
+  # Files
+
+  /v1/machines/{machineId}/files:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }]
+    get:
+      operationId: listFiles
+      summary: A folder of the signed-in account
+      tags: [files]
+      x-risk: none
+      x-callers: [device, browser]
+      x-audited: false
+      x-problems: [guestUnavailable, guestNotSignedIn, guestRefused, noSuchFile, outsideHome]
+      parameters:
+        - { $ref: "#/components/parameters/Folder" }
+        - { $ref: "#/components/parameters/FilePath" }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: Folders, then files, by name.
+          content: { application/json: { schema: { $ref: "#/components/schemas/FilePage" } } }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: uploadFile
+      summary: Writes a new file in the machine
+      description: |
+        The body is the file. An existing name gets a number, as Finder does it, and the answer says the name used.
+        An upload that broke starts again with the same key.
+      tags: [files]
+      x-risk: none
+      x-callers: [device, browser]
+      x-problems:
+        [guestUnavailable, guestNotSignedIn, guestRefused, noSuchFile, outsideHome, insufficientSpace, uploadStopped]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+        - { $ref: "#/components/parameters/Folder" }
+        - { $ref: "#/components/parameters/FilePath" }
+        - name: name
+          in: query
+          required: true
+          description: At most 255 bytes, no slash, not `.` or `..`.
+          schema: { type: string, minLength: 1, maxLength: 255 }
+      requestBody:
+        required: true
+        content: { application/octet-stream: {} }
+      responses:
+        "201":
+          description: The file as written.
+          content: { application/json: { schema: { $ref: "#/components/schemas/File" } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/machines/{machineId}/files/content:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }]
+    get:
+      operationId: downloadFile
+      summary: A file's bytes
+      tags: [files]
+      x-risk: none
+      x-callers: [device, browser]
+      x-audited: true
+      x-problems: [guestUnavailable, guestNotSignedIn, guestRefused, noSuchFile, outsideHome]
+      parameters:
+        - { $ref: "#/components/parameters/Folder" }
+        - name: path
+          in: query
+          required: true
+          description: From the folder, with `/` between names.
+          schema: { type: string, minLength: 1, maxLength: 4096 }
+        - { $ref: "#/components/parameters/Range" }
+        - { $ref: "#/components/parameters/IfRange" }
+      responses:
+        "200": { $ref: "#/components/responses/Bytes" }
+        "206": { $ref: "#/components/responses/PartialBytes" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  # Recordings
+
+  /v1/machines/{machineId}/recordings:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }]
+    get:
+      operationId: listRecordings
+      summary: The recorded agent sessions
+      tags: [recordings]
+      x-risk: none
+      x-callers: [device, browser]
+      x-audited: false
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: Recordings, newest first, and whether new ones are made.
+          content: { application/json: { schema: { $ref: "#/components/schemas/RecordingPage" } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/machines/{machineId}/recordings/{recordingId}/steps:
+    parameters: [{ $ref: "#/components/parameters/MachineId" }, { $ref: "#/components/parameters/RecordingId" }]
+    get:
+      operationId: listRecordingSteps
+      summary: What the agent did, step by step
+      tags: [recordings]
+      x-risk: none
+      x-callers: [device, browser]
+      x-audited: false
+      x-problems: [noSuchRecording]
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: Steps, oldest first.
+          content: { application/json: { schema: { $ref: "#/components/schemas/RecordingStepPage" } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/machines/{machineId}/recordings/{recordingId}/media/{mediaId}:
+    parameters:
+      - { $ref: "#/components/parameters/MachineId" }
+      - { $ref: "#/components/parameters/RecordingId" }
+      - { name: mediaId, in: path, required: true, schema: { $ref: "#/components/schemas/Id" } }
+    get:
+      operationId: getRecordingMedia
+      summary: A picture or a video of a recording
+      tags: [recordings]
+      x-risk: none
+      x-callers: [device, browser]
+      x-audited: true
+      x-problems: [noSuchRecording, noSuchMedia]
+      parameters:
+        - { $ref: "#/components/parameters/Range" }
+        - { $ref: "#/components/parameters/IfRange" }
+      responses:
+        "200": { $ref: "#/components/responses/Bytes" }
+        "206": { $ref: "#/components/responses/PartialBytes" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  # Questions
+
+  /v1/questions:
+    get:
+      operationId: listQuestions
+      summary: What agents wait to hear, and what was answered lately
+      tags: [questions]
+      x-risk: none
+      x-callers: [device, watch, browser]
+      x-audited: false
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: Pending questions, oldest first, then the closed ones the Mac still keeps.
+          content: { application/json: { schema: { $ref: "#/components/schemas/QuestionPage" } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/questions/{questionId}:
+    parameters: [{ $ref: "#/components/parameters/QuestionId" }]
+    get:
+      operationId: getQuestion
+      summary: One question
+      tags: [questions]
+      x-risk: none
+      x-callers: [device, watch, browser]
+      x-audited: false
+      x-problems: [noSuchQuestion]
+      responses:
+        "200":
+          description: The question.
+          content: { application/json: { schema: { $ref: "#/components/schemas/QuestionEntry" } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/questions/{questionId}/answer:
+    parameters: [{ $ref: "#/components/parameters/QuestionId" }]
+    post:
+      operationId: answerQuestion
+      summary: Don't Allow, or the quick Allow a question may offer
+      description: |
+        A device or a Watch sends `application/jose`: the token it would also leave in iCloud, signed with its answer key
+        (docs/remote-protocol.md). A browser sends JSON. Either one in the other's form is refused with `badToken`. An Allow beyond
+        the question's `quickAllow`, and any Allow of a browser, is refused with `notOffered`. The same answer again is a success.
+      tags: [questions]
+      x-risk: none
+      x-callers: [device, watch, browser]
+      x-repeat: safe
+      x-problems: [noSuchQuestion, questionClosed, questionExpired, questionChanged, notOffered, badToken]
+      requestBody: { $ref: "#/components/requestBodies/Answer" }
+      responses:
+        "200":
+          description: The question, closed.
+          content: { application/json: { schema: { $ref: "#/components/schemas/QuestionEntry" } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/questions/{questionId}/confirmed-answer:
+    parameters: [{ $ref: "#/components/parameters/QuestionId" }]
+    post:
+      operationId: confirmAnswer
+      summary: Any Allow the question offers
+      description: |
+        A device sends `application/jose`, a token signed with its confirmation key, which is the proof itself: a token
+        with another signature is refused with `badToken`. A browser sends JSON and confirms with its passkey as for any
+        other operation. JSON from a device, and a token from a browser, are refused with `badToken`.
+      tags: [questions]
+      x-risk: confirm
+      x-callers: [device, browser]
+      x-repeat: safe
+      x-problems: [noSuchQuestion, questionClosed, questionExpired, questionChanged, notOffered, badToken]
+      requestBody: { $ref: "#/components/requestBodies/Answer" }
+      responses:
+        "200":
+          description: The question, closed.
+          content: { application/json: { schema: { $ref: "#/components/schemas/QuestionEntry" } } }
+        default: { $ref: "#/components/responses/Problem" }
+
+  # Browsers
+
+  /v1/passkeys/options:
+    post:
+      operationId: getPasskeyOptions
+      summary: What the browser needs to make a passkey
+      tags: [browser]
+      security: []
+      x-risk: none
+      x-callers: [anyone, browser]
+      x-repeat: safe
+      x-problems: [inviteInvalid]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code]
+              properties: { code: { $ref: "#/components/schemas/InviteCode" } }
+      responses:
+        "200": { $ref: "#/components/responses/WebAuthnOptions" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/passkeys:
+    post:
+      operationId: addPasskey
+      summary: Adds a passkey with a link the person made on the Mac, and signs in
+      tags: [browser]
+      security: []
+      x-risk: none
+      x-callers: [anyone, browser]
+      x-repeat: safe
+      x-problems: [inviteInvalid, ticketExpired, passkeyInvalid]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code, ticket, name, credential]
+              properties:
+                code: { $ref: "#/components/schemas/InviteCode" }
+                ticket: { $ref: "#/components/schemas/Id" }
+                name: { $ref: "#/components/schemas/Name" }
+                credential: { $ref: "#/components/schemas/WebAuthnCredential" }
+      responses:
+        "200": { $ref: "#/components/responses/SignedIn" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/session/options:
+    post:
+      operationId: getSessionOptions
+      summary: What the browser needs to sign in
+      tags: [browser]
+      security: []
+      x-risk: none
+      x-callers: [anyone, browser]
+      x-repeat: safe
+      responses:
+        "200": { $ref: "#/components/responses/WebAuthnOptions" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/session:
+    get:
+      operationId: getSession
+      summary: Whether this browser is signed in
+      tags: [browser]
+      security: []
+      x-risk: none
+      x-callers: [anyone, browser]
+      x-audited: false
+      responses:
+        "200":
+          description: The session.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Session" } } }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: signInWithPasskey
+      summary: Signs in
+      tags: [browser]
+      security: []
+      x-risk: none
+      x-callers: [anyone, browser]
+      x-repeat: safe
+      x-problems: [ticketExpired, passkeyInvalid]
+      requestBody: { $ref: "#/components/requestBodies/Assertion" }
+      responses:
+        "200": { $ref: "#/components/responses/SignedIn" }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: signOut
+      summary: Signs out, and closes this session's sockets
+      tags: [browser]
+      security: [{ session: [] }]
+      x-risk: none
+      x-callers: [browser]
+      responses:
+        "204": { description: Signed out. }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/confirmations:
+    post:
+      operationId: confirmWithPasskey
+      summary: Confirms the one request a `confirmationRequired` answer was about
+      description: The browser then sends that request again, byte for byte, within two minutes.
+      tags: [browser]
+      security: [{ session: [] }]
+      x-risk: none
+      x-callers: [browser]
+      x-repeat: safe
+      x-problems: [ticketExpired, passkeyInvalid]
+      requestBody: { $ref: "#/components/requestBodies/Assertion" }
+      responses:
+        "204": { description: "Confirmed, once." }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/push-subscriptions:
+    get:
+      operationId: getPushKey
+      summary: The key a browser subscribes with
+      tags: [browser]
+      security: [{ session: [] }]
+      x-risk: none
+      x-callers: [browser]
+      x-audited: false
+      x-problems: [notificationsUnavailable]
+      responses:
+        "200":
+          description: The key.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [publicKey]
+                properties:
+                  publicKey: { type: string, description: "The VAPID key, RFC 8292, in base64url." }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: addPushSubscription
+      summary: Pushes questions to this browser
+      tags: [browser]
+      security: [{ session: [] }]
+      x-risk: none
+      x-callers: [browser]
+      x-repeat: safe
+      x-problems: [pushServiceUnknown, invalidRequest]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/PushSubscription" } } }
+      responses:
+        "201":
+          description: Subscribed. The same endpoint again keeps its ID.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties: { id: { $ref: "#/components/schemas/Id" } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/push-subscriptions/{subscriptionId}:
+    parameters: [{ name: subscriptionId, in: path, required: true, schema: { $ref: "#/components/schemas/Id" } }]
+    delete:
+      operationId: removePushSubscription
+      summary: Stops pushing to a browser of this passkey
+      tags: [browser]
+      security: [{ session: [] }]
+      x-risk: none
+      x-callers: [browser]
+      responses:
+        "204": { description: Gone. }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/authorizations:
+    post:
+      operationId: startAuthorization
+      summary: Reads a cloud client's OAuth request
+      tags: [browser]
+      security: [{ session: [] }]
+      x-risk: none
+      x-callers: [browser]
+      x-repeat: safe
+      x-problems: [cloudClientsOff, clientRequestInvalid]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [query]
+              properties:
+                query:
+                  type: string
+                  description: What the client put after `?` at /oauth/authorize.
+                  maxLength: 8192
+      responses:
+        "201": { $ref: "#/components/responses/Authorization" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/authorizations/{authorizationId}:
+    parameters: [{ $ref: "#/components/parameters/AuthorizationId" }]
+    get:
+      operationId: getAuthorization
+      summary: The request, once the Mac answered or the wait ends
+      tags: [browser]
+      security: [{ session: [] }]
+      x-risk: none
+      x-callers: [browser]
+      x-audited: false
+      x-problems: [clientRequestInvalid]
+      parameters: [{ $ref: "#/components/parameters/Wait" }]
+      responses:
+        "200": { $ref: "#/components/responses/Authorization" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/authorizations/{authorizationId}/answer:
+    parameters: [{ $ref: "#/components/parameters/AuthorizationId" }]
+    post:
+      operationId: answerAuthorization
+      summary: Continue, which the Mac then asks about itself, or Don't Allow
+      tags: [browser]
+      security: [{ session: [] }]
+      x-risk: none
+      x-callers: [browser]
+      x-repeat: safe
+      x-problems: [clientRequestInvalid]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [continues]
+              properties:
+                continues: { type: boolean }
+                profile: { type: string, description: One of the request's profiles. }
+      responses:
+        "200": { $ref: "#/components/responses/Authorization" }
+        default: { $ref: "#/components/responses/Problem" }
+
+components:
+  securitySchemes:
+    deviceKey:
+      type: mutualTLS
+      description: TLS 1.3 with the device's own P-256 key in a self-signed certificate. The Mac knows devices by the key.
+    session:
+      type: apiKey
+      in: cookie
+      name: __Host-osm
+      description: |
+        Set by signInWithPasskey and addPasskey: `Secure; HttpOnly; SameSite=Strict; Path=/`. Only at the Mac's tailnet
+        name, with the page's exact Origin on every request that isn't a GET, and on a socket (docs/remote-protocol.md, Browsers).
+
+  headers:
+    ETag:
+      required: true
+      schema: { type: string }
+    LastModified:
+      description: When the picture was taken.
+      schema: { type: string }
+    Location:
+      required: true
+      description: The resource to follow.
+      schema: { type: string }
+    ContentRange:
+      required: true
+      schema: { type: string }
+    NoSniff:
+      required: true
+      description: Always `nosniff`. The bytes are a guest's, and a browser reads them at the page's own origin.
+      schema: { type: string }
+    Attachment:
+      required: true
+      description: Always `attachment`, with the name as RFC 6266 has it.
+      schema: { type: string }
+
+  parameters:
+    MachineId: { name: machineId, in: path, required: true, schema: { $ref: "#/components/schemas/Id" } }
+    SnapshotId: { name: snapshotId, in: path, required: true, schema: { $ref: "#/components/schemas/Id" } }
+    CreationId: { name: creationId, in: path, required: true, schema: { $ref: "#/components/schemas/Id" } }
+    RecordingId: { name: recordingId, in: path, required: true, schema: { $ref: "#/components/schemas/Id" } }
+    QuestionId: { name: questionId, in: path, required: true, schema: { $ref: "#/components/schemas/Id" } }
+    PairingId: { name: pairingId, in: path, required: true, schema: { $ref: "#/components/schemas/Id" } }
+    AuthorizationId: { name: authorizationId, in: path, required: true, schema: { $ref: "#/components/schemas/Id" } }
+    JobId: { name: jobId, in: path, required: true, schema: { $ref: "#/components/schemas/Id" } }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        draft-ietf-httpapi-idempotency-key-header: a random UUID as a quoted string. The Mac keeps the answer for 24
+        hours for the caller, and gives it again to the same request with the same key.
+      schema: { type: string, pattern: '^"[A-Za-z0-9-]{16,64}"$' }
+    Limit:
+      name: limit
+      in: query
+      description: The most items wanted. A page may hold fewer and still have a next one.
+      schema: { type: integer, minimum: 1, maximum: 200, default: 100 }
+    Cursor:
+      name: cursor
+      in: query
+      description: The `nextCursor` of the page before.
+      schema: { type: string, maxLength: 2048 }
+    Wait:
+      name: wait
+      in: query
+      description: Seconds to hold the answer until something changes.
+      schema: { type: integer, minimum: 0, maximum: 30, default: 0 }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: The ETag of the settings the person saw.
+      schema: { type: string }
+    IfNoneMatch: { name: If-None-Match, in: header, schema: { type: string } }
+    Range:
+      name: Range
+      in: header
+      description: One range of bytes, RFC 9110.
+      schema: { type: string }
+    IfRange: { name: If-Range, in: header, schema: { type: string } }
+    Folder:
+      name: folder
+      in: query
+      required: true
+      description: A place in the home folder of the account signed in to the machine.
+      schema: { $ref: "#/components/schemas/FolderKind" }
+    FilePath:
+      name: path
+      in: query
+      description: From the folder, with `/` between names. The guest resolves links, and refuses what leaves the home folder.
+      schema: { type: string, maxLength: 4096 }
+
+  requestBodies:
+    Answer:
+      required: true
+      content:
+        application/jose:
+          schema: { type: string, format: binary, description: "One compact JWE, whose content is an AnswerClaims token." }
+        application/json: { schema: { $ref: "#/components/schemas/BrowserAnswer" } }
+    Assertion:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [ticket, credential]
+            properties:
+              ticket: { $ref: "#/components/schemas/Id" }
+              credential: { $ref: "#/components/schemas/WebAuthnCredential" }
+
+  responses:
+    Problem:
+      description: |
+        Any refusal or failure, RFC 9457. Never 403 or 407: over mutual TLS, URLSession replaces both with an error of
+        its own and drops the body.
+      headers:
+        WWW-Authenticate:
+          description: With every 401.
+          schema: { type: string }
+        Accept-Signature:
+          description: With `confirmationRequired`, the RFC 9421 signature a device has to send.
+          schema: { type: string }
+        Retry-After:
+          description: Seconds, with 429 and 503.
+          schema: { type: integer }
+      content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+    JobStarted:
+      description: Under way.
+      headers: { Location: { $ref: "#/components/headers/Location" } }
+      content: { application/json: { schema: { $ref: "#/components/schemas/Job" } } }
+    Picture:
+      description: A PNG.
+      headers:
+        ETag: { $ref: "#/components/headers/ETag" }
+        Last-Modified: { $ref: "#/components/headers/LastModified" }
+      content: { image/png: {} }
+    Bytes:
+      description: All of it.
+      headers:
+        ETag: { $ref: "#/components/headers/ETag" }
+        X-Content-Type-Options: { $ref: "#/components/headers/NoSniff" }
+        Content-Disposition: { $ref: "#/components/headers/Attachment" }
+      content: { application/octet-stream: {} }
+    PartialBytes:
+      description: The range asked for.
+      headers:
+        ETag: { $ref: "#/components/headers/ETag" }
+        X-Content-Type-Options: { $ref: "#/components/headers/NoSniff" }
+        Content-Disposition: { $ref: "#/components/headers/Attachment" }
+        Content-Range: { $ref: "#/components/headers/ContentRange" }
+      content: { application/octet-stream: {} }
+    Agent:
+      description: The agent's hold on the machine.
+      content: { application/json: { schema: { $ref: "#/components/schemas/AgentHold" } } }
+    WebAuthnOptions:
+      description: A ticket for one use within two minutes, and what the browser's WebAuthn call takes.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [ticket, publicKey]
+            properties:
+              ticket: { $ref: "#/components/schemas/Id" }
+              publicKey:
+                type: object
+                description: WebAuthn's PublicKeyCredentialCreationOptionsJSON or PublicKeyCredentialRequestOptionsJSON.
+                additionalProperties: true
+    SignedIn:
+      description: Signed in.
+      headers:
+        Set-Cookie:
+          required: true
+          schema: { type: string }
+      content: { application/json: { schema: { $ref: "#/components/schemas/Session" } } }
+    Authorization:
+      description: Where the request stands.
+      content: { application/json: { schema: { $ref: "#/components/schemas/Authorization" } } }
+
+  schemas:
+    # Values
+
+    Id: { type: string, minLength: 1, maxLength: 128, description: Opaque. Never made or read by a client. }
+    Name: { type: string, minLength: 1, maxLength: 64, description: "Unicode scalars, all printable." }
+    SnapshotName: { type: string, minLength: 1, maxLength: 100 }
+    Bytes: { type: integer, format: int64, minimum: 0 }
+    Time: { type: string, format: date-time, description: "RFC 3339 in UTC, whole seconds, ending in Z. The generated Swift code reads no fractions." }
+    Fraction: { type: number, format: double, minimum: 0, maximum: 1 }
+    Nonce: { type: string, minLength: 43, maxLength: 43, description: "32 random bytes in base64url." }
+    InviteCode: { type: string, minLength: 22, maxLength: 22 }
+    SignInRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        isLocked:
+          type: boolean
+          description: >-
+            The person sees the machine's lock screen. Without it nothing is typed when the machine can't tell, because
+            the password would go to whatever has the keyboard.
+    PublicKey:
+      type: object
+      x-open: true
+      description: A P-256 public key as a JSON Web Key, RFC 7517.
+      required: [kty, crv, x, y]
+      properties:
+        kty: { type: string, const: EC }
+        crv: { type: string, const: P-256 }
+        x: { type: string }
+        y: { type: string }
+    Words:
+      type: array
+      description: |
+        A sentence in parts, so a client can show which of it OSMates didn't write. Joined, the parts read as text.
+      items: { $ref: "#/components/schemas/WordsPart" }
+    WordsPart:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string }
+        quotes:
+          description: Whose words these are. Without it, OSMates' own.
+          anyOf: [{ type: string, enum: [guest, agent] }, { type: string }]
+
+    Problem:
+      type: object
+      description: RFC 9457, with members of our own from `code` on.
+      required: [type, title, status, code]
+      properties:
+        type: { type: string, description: "tag:osmates.com,2026:problem/ and the code." }
+        title: { type: string, description: One sentence for the person. }
+        status: { type: integer }
+        detail: { type: string, description: What to do about it. }
+        code: { $ref: "#/components/schemas/ProblemCode" }
+        words: { $ref: "#/components/schemas/Words", description: The title in parts, when it quotes a guest or an agent. }
+        kind:
+          description: Whether waiting or other input helps.
+          anyOf: [{ type: string, enum: [failed, temporary, wrongInput] }, { type: string }]
+        errors:
+          type: array
+          description: Every field that is wrong, at once.
+          items: { $ref: "#/components/schemas/FieldError" }
+        actions:
+          type: array
+          description: What would help, of the things this caller can do.
+          items: { $ref: "#/components/schemas/ActionKind" }
+        machineId: { $ref: "#/components/schemas/Id" }
+        jobId: { $ref: "#/components/schemas/Id", description: "The job that stands in the way, or that has to be stopped." }
+        closing: { $ref: "#/components/schemas/Closing", description: "With `questionClosed`." }
+        fingerprints:
+          type: array
+          description: With `hostKeyChanged`, the new keys in OpenSSH's SHA256 form.
+          items: { type: string }
+        confirmation:
+          type: object
+          description: With `confirmationRequired`, for a browser. A device reads Accept-Signature.
+          required: [ticket, publicKey]
+          properties:
+            ticket: { $ref: "#/components/schemas/Id" }
+            publicKey: { type: object, description: "PublicKeyCredentialRequestOptionsJSON.", additionalProperties: true }
+
+    FieldError:
+      type: object
+      required: [pointer, detail]
+      properties:
+        pointer: { type: string, description: "JSON Pointer into the body, RFC 6901." }
+        detail: { type: string }
+
+    ProblemCode:
+      description: Stable. A code keeps its meaning, and one is never reused.
+      anyOf:
+        - type: string
+          enum:
+            # Any operation
+            - deviceNotPaired
+            - signInNeeded
+            - callerNotAllowed
+            - confirmationRequired
+            - confirmationInvalid
+            - turnedOff
+            - tooManyRequests
+            - invalidRequest
+            - tooLarge
+            - noSuchOperation
+            - idempotencyKeyMissing
+            - idempotencyKeyReused
+            - idempotencyKeyInUse
+            - changedSinceShown
+            - editionRequired
+            - managedOff
+            - updatePending
+            - clientTooOld
+            - serviceUnavailable
+            - auditUnavailable
+            - internalError
+            # Any operation on a machine
+            - noSuchMachine
+            - machineBusy
+            - machineNotAnswering
+            - machineNotRunning
+            - machineRunning
+            - machinePaused
+            - machineSuspended
+            - machineOffline
+            - machineInUse
+            - isTemplate
+            - insufficientSpace
+            # Pairing and devices
+            - pairingClosed
+            - pairingSecretWrong
+            - pairingBusy
+            - commitmentBroken
+            - noSuchPairing
+            - keyInUse
+            - notAnIPhone
+            # Jobs
+            - noSuchJob
+            - notCancellable
+            - cancelDeletesMachine
+            # Power
+            - macOSMachineLimit
+            - suspensionNotRestored
+            - suspensionUnreadable
+            - cannotSuspend
+            - notPaused
+            - notPausedByPerson
+            # Creating, cloning and moving
+            - machineExists
+            - creationExists
+            - imageUnavailable
+            - noSuchSystem
+            - noSuchCreation
+            - creationNeedsMac
+            - creationFailed
+            - newTPMNeeded
+            - moveUnavailable
+            - noSuchTarget
+            - notParked
+            - arrivalsOff
+            # Agent
+            - noAgent
+            - nothingToUndo
+            # Screen
+            - noPicture
+            - noDisplay
+            - tooManyViews
+            - noSuchTicket
+            - controlNeeded
+            - clipboardOff
+            - clipboardEmpty
+            - noKeptPassword
+            # Guest
+            - guestUnavailable
+            - guestNotSignedIn
+            - guestRefused
+            - noSuchFile
+            - outsideHome
+            - uploadStopped
+            # Snapshots and settings
+            - noSuchSnapshot
+            - snapshotNameInUse
+            - snapshotFailed
+            - memoryNotSaved
+            - diskFragmented
+            - settingNeedsMachineOff
+            - diskNotGrowable
+            # Terminal
+            - sshOff
+            - hostKeyChanged
+            - tooManyTerminals
+            # Recordings
+            - noSuchRecording
+            - noSuchMedia
+            # Questions
+            - noSuchQuestion
+            - questionClosed
+            - questionExpired
+            - questionChanged
+            - notOffered
+            - badToken
+            # Browsers
+            - inviteInvalid
+            - ticketExpired
+            - passkeyInvalid
+            - notificationsUnavailable
+            - pushServiceUnknown
+            - cloudClientsOff
+            - clientRequestInvalid
+        - type: string
+
+    # The Mac
+
+    Hello:
+      type: object
+      required: [apiVersions, isPaired]
+      properties:
+        apiVersions:
+          type: array
+          description: The versions this Mac speaks. 1 is this document.
+          items: { type: integer }
+        isPaired: { type: boolean, description: The Mac knows the key or the session that asks. }
+    Mac:
+      type: object
+      required: [id, name, macOSVersion, appVersion, capabilities, addresses, limits, volumes]
+      properties:
+        id: { $ref: "#/components/schemas/Id", description: "RFC 7638 thumbprint of the Mac's signing key." }
+        name: { type: string }
+        model: { type: string, description: "As in Mac16,11." }
+        macOSVersion: { type: string }
+        appVersion: { type: string }
+        capabilities:
+          type: array
+          description: What this Mac does for this caller now. Without one, the client hides the feature.
+          items: { $ref: "#/components/schemas/Capability" }
+        addresses:
+          type: array
+          description: Where it is reached now. A device keeps the newest list.
+          items: { $ref: "#/components/schemas/Address" }
+        limits: { $ref: "#/components/schemas/Limits" }
+        volumes:
+          type: array
+          items: { $ref: "#/components/schemas/Volume" }
+    Capability:
+      anyOf:
+        - type: string
+          enum:
+            - createMachines
+            - cloneMachines
+            - snapshots
+            - settings
+            - files
+            - terminal
+            - clipboard
+            - sound
+            - hevc
+            - recordings
+            - moves
+            - receiveMachines
+            - notifications
+        - type: string
+    Address:
+      type: object
+      required: [host, port, kind]
+      properties:
+        host: { type: string, description: "A name or an IP address, without brackets." }
+        port: { type: integer, minimum: 1, maximum: 65535 }
+        kind:
+          anyOf: [{ type: string, enum: [localName, localNetwork, vpn, tailnetName] }, { type: string }]
+    Limits:
+      type: object
+      required: [cpuCount, memoryBytes, runningMacOSMachines, viewsPerMachine]
+      properties:
+        cpuCount: { type: integer, description: The most one machine gets. }
+        memoryBytes: { $ref: "#/components/schemas/Bytes", description: The most one machine gets. }
+        runningMacOSMachines: { type: integer }
+        viewsPerMachine: { type: integer }
+    Volume:
+      type: object
+      required: [id, name, isAttached, isDefault]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        name: { type: string }
+        isAttached: { type: boolean }
+        isDefault: { type: boolean, description: New machines go here. }
+        availableBytes: { $ref: "#/components/schemas/Bytes" }
+    EventKind:
+      description: |
+        The name of a server-sent event. A client skips one it doesn't know.
+
+        | event | set in data |
+        |---|---|
+        | heartbeat | nothing, and no `id` |
+        | caughtUp | nothing |
+        | resync | nothing: forget everything and read again |
+        | stopping | nothing: the Mac ends this stream and its sockets |
+        | macChanged | nothing |
+        | machineCreated, machineDeleted | machineId |
+        | machineChanged | machineId, changed |
+        | creationChanged | creationId |
+        | questionChanged | questionId |
+        | jobChanged | jobId, machineId |
+      x-sent-by: mac
+      anyOf:
+        - type: string
+          enum:
+            - heartbeat
+            - caughtUp
+            - resync
+            - stopping
+            - macChanged
+            - machineCreated
+            - machineDeleted
+            - machineChanged
+            - creationChanged
+            - questionChanged
+            - jobChanged
+        - type: string
+    Event:
+      type: object
+      description: The data of each server-sent event. EventKind says which kind sets what.
+      x-sent-by: mac
+      properties:
+        machineId: { $ref: "#/components/schemas/Id" }
+        creationId: { $ref: "#/components/schemas/Id" }
+        questionId: { $ref: "#/components/schemas/Id" }
+        jobId: { $ref: "#/components/schemas/Id" }
+        changed:
+          type: array
+          description: Parts of a machine. An unknown one means read the machine again.
+          items:
+            anyOf:
+              - { type: string, enum: [summary, settings, snapshots, agent, displays, activity, recordings] }
+              - { type: string }
+
+    # Pairing and devices
+
+    PairingRequest:
+      type: object
+      additionalProperties: false
+      required: [method, device, keys]
+      properties:
+        method:
+          description: |
+            `scan` carries the secret of the QR code, `compare` a commitment, and `again` neither: a key the Mac already
+            knows asks to replace its other keys.
+          type: string
+          x-closed: true
+          enum: [scan, compare, again]
+        secret: { $ref: "#/components/schemas/Nonce", description: "With `scan`." }
+        commitment: { $ref: "#/components/schemas/Nonce", description: "With `compare`: SHA-256 of the device's nonce." }
+        device: { $ref: "#/components/schemas/DeviceDescription" }
+        keys: { $ref: "#/components/schemas/DeviceKeys" }
+    DeviceDescription:
+      type: object
+      additionalProperties: false
+      required: [name, kind]
+      properties:
+        name:
+          description: The device's own word, and no proof. The digits say which device asks.
+          $ref: "#/components/schemas/Name"
+        kind: { $ref: "#/components/schemas/DeviceKind" }
+        model: { type: string, maxLength: 64, description: "As in iPhone18,1." }
+    DeviceKind:
+      anyOf: [{ type: string, enum: [iPhone, iPad, appleWatch, mac] }, { type: string }]
+    DeviceKeys:
+      type: object
+      additionalProperties: false
+      required: [answer]
+      properties:
+        answer: { $ref: "#/components/schemas/PublicKey", description: Signs answers. }
+        sealing: { $ref: "#/components/schemas/PublicKey", description: Opens questions from iCloud. Left out by a Mac. }
+        confirmation:
+          description: Signs only after the person confirmed. Left out by a Watch and by a device without a passcode.
+          $ref: "#/components/schemas/PublicKey"
+    Pairing:
+      type: object
+      required: [id, state, expiresAt]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        state:
+          description: "`nonce` waits for revealPairingNonce, `person` for the person at the Mac."
+          anyOf: [{ type: string, enum: [nonce, person, allowed, refused, expired] }, { type: string }]
+        expiresAt: { $ref: "#/components/schemas/Time" }
+        macNonce:
+          description: Makes the six digits both sides show (docs/remote-protocol.md). Left out with `again`.
+          $ref: "#/components/schemas/Nonce"
+        mac: { $ref: "#/components/schemas/PairedMac", description: "With `allowed`." }
+        device: { $ref: "#/components/schemas/Device", description: "With `allowed`." }
+    PairedMac:
+      type: object
+      required: [id, name, signingKey, sealingKey]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        name: { type: string }
+        signingKey: { $ref: "#/components/schemas/PublicKey", description: Signs questions. }
+        sealingKey: { $ref: "#/components/schemas/PublicKey", description: Opens answers. }
+    Device:
+      type: object
+      required: [id, name, kind, pairedAt, canConfirm, watches]
+      properties:
+        id: { $ref: "#/components/schemas/Id", description: "RFC 7638 thumbprint of its TLS key. It stays when `again` replaces the other keys." }
+        name: { type: string }
+        kind: { $ref: "#/components/schemas/DeviceKind" }
+        pairedAt: { $ref: "#/components/schemas/Time" }
+        canConfirm: { type: boolean, description: The Mac has its confirmation key. }
+        appVersion: { type: string, description: "From the last User-Agent. For words and lists, never for access." }
+        systemVersion: { type: string, description: The same. }
+        watches: { type: array, items: { $ref: "#/components/schemas/PairedWatch" } }
+    PairedWatch:
+      type: object
+      required: [id, name, pairedAt]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        name: { type: string }
+        pairedAt: { $ref: "#/components/schemas/Time" }
+    WatchRequest:
+      type: object
+      additionalProperties: false
+      required: [name, tlsKey, answerKey, sealingKey]
+      properties:
+        name: { $ref: "#/components/schemas/Name" }
+        model: { type: string, maxLength: 64 }
+        tlsKey: { $ref: "#/components/schemas/PublicKey", description: The key of the Watch's own certificate. }
+        answerKey: { $ref: "#/components/schemas/PublicKey" }
+        sealingKey: { $ref: "#/components/schemas/PublicKey" }
+    NotificationsRequest:
+      type: object
+      additionalProperties: false
+      required: [questions]
+      properties:
+        questions: { type: boolean }
+        cloudAccount:
+          type: string
+          maxLength: 64
+          description: SHA-256, in base64url, of the CloudKit user record name, to tell another Apple Account.
+    Notifications:
+      type: object
+      required: [questions]
+      properties:
+        questions: { type: boolean, description: The Mac pushes questions to this device. }
+        problem: { $ref: "#/components/schemas/Problem", description: "Why it can't, when it was asked to." }
+
+    # Jobs
+
+    Job:
+      type: object
+      required: [id, kind, title, state, canCancel, createdAt, updatedAt]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        kind: { $ref: "#/components/schemas/JobKind" }
+        title: { type: string, description: "The Mac's words, as in Taking a Snapshot. For a kind the client doesn't know." }
+        state:
+          anyOf: [{ type: string, enum: [running, succeeded, failed, cancelled] }, { type: string }]
+        machineId: { $ref: "#/components/schemas/Id" }
+        creationId: { $ref: "#/components/schemas/Id" }
+        fraction: { $ref: "#/components/schemas/Fraction" }
+        step: { $ref: "#/components/schemas/Step" }
+        canCancel: { type: boolean, description: cancelJob would stop it now. }
+        problem: { $ref: "#/components/schemas/Problem", description: "With `failed`." }
+        result: { $ref: "#/components/schemas/JobResult", description: "With `succeeded`." }
+        createdAt: { $ref: "#/components/schemas/Time" }
+        updatedAt: { $ref: "#/components/schemas/Time" }
+    JobKind:
+      anyOf:
+        - type: string
+          enum:
+            - start
+            - startFromDisk
+            - suspend
+            - shutDown
+            - restart
+            - forceStop
+            - create
+            - clone
+            - delete
+            - snapshot
+            - revert
+            - deleteSnapshot
+            - undo
+            - growDisk
+            - compactDisk
+            - signIn
+            - move
+            - receive
+            - update
+        - type: string
+    Step:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          anyOf:
+            - type: string
+              enum:
+                - preparing
+                - waiting
+                - downloading
+                - verifying
+                - expanding
+                - copying
+                - installing
+                - installingDesktop
+                - installingGuestAgent
+                - startingSystem
+                - shuttingDown
+                - saving
+                - sending
+                - receiving
+                - finishing
+                - stopping
+            - type: string
+        title: { type: string, description: "The Mac's words, for a kind the client doesn't know." }
+        doneBytes: { $ref: "#/components/schemas/Bytes" }
+        totalBytes: { $ref: "#/components/schemas/Bytes" }
+        waitsFor: { type: array, description: The machines that have to stop first., items: { type: string } }
+    JobResult:
+      type: object
+      properties:
+        machineId: { $ref: "#/components/schemas/Id", description: The machine made. }
+        snapshotId: { $ref: "#/components/schemas/Id", description: The snapshot taken. }
+        savedSnapshotId: { $ref: "#/components/schemas/Id", description: What was saved before a revert or an undo. }
+    JobPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Job" } }
+        nextCursor: { type: string }
+
+    # Machines
+
+    MachineState:
+      anyOf:
+        - type: string
+          enum: [starting, waitingToStart, running, paused, stopping, off, failed, suspended, offline]
+        - type: string
+    System:
+      description: The kind of operating system.
+      anyOf: [{ type: string, enum: [linux, macOS, windows, freeBSD] }, { type: string }]
+    MachineSummary:
+      type: object
+      required: [id, name, state, actions, isTemplate]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        name: { type: string }
+        state: { $ref: "#/components/schemas/MachineState" }
+        stateTitle: { type: string, description: "The Mac's words for the state, with what overlays it." }
+        stateProblem: { $ref: "#/components/schemas/Problem", description: "Why it failed, is paused or is offline." }
+        system: { $ref: "#/components/schemas/System" }
+        systemTitle: { type: string, description: "As in Windows 11 for Arm. From the catalog, not from the guest." }
+        cpuCount: { type: integer }
+        memoryBytes: { $ref: "#/components/schemas/Bytes" }
+        diskBytes: { $ref: "#/components/schemas/Bytes" }
+        isTemplate: { type: boolean }
+        isTemporary: { type: boolean, description: It goes away when it stops. }
+        agent: { $ref: "#/components/schemas/AgentHold" }
+        jobIds: { type: array, items: { $ref: "#/components/schemas/Id" } }
+        place: { $ref: "#/components/schemas/Place" }
+        actions:
+          type: array
+          description: Every action this caller could ever take on this machine. One that isn't listed is not offered.
+          items: { $ref: "#/components/schemas/Action" }
+    MachinePage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/MachineSummary" } }
+        nextCursor: { type: string }
+    Machine:
+      type: object
+      required: [summary, displays, keyCombinations, hardware, guest]
+      properties:
+        summary: { $ref: "#/components/schemas/MachineSummary" }
+        displays: { type: array, items: { $ref: "#/components/schemas/Display" } }
+        keyCombinations:
+          type: array
+          description: Send Keys, in the Mac app's words and order.
+          items: { $ref: "#/components/schemas/KeyCombination" }
+        guest: { $ref: "#/components/schemas/Guest" }
+        hardware: { $ref: "#/components/schemas/Hardware" }
+        snapshotCount: { type: integer }
+        lastStep: { $ref: "#/components/schemas/ActivityStep" }
+        forceStopWarning:
+          description: What a forced stop would do to it now.
+          anyOf: [{ type: string, enum: [losesUnsavedWork, breaksShutdown, breaksUpdate] }, { type: string }]
+    Display:
+      type: object
+      required: [id, width, height, isPrimary]
+      properties:
+        id: { type: integer, description: The number the screen socket uses. }
+        width: { type: integer }
+        height: { type: integer }
+        isPrimary: { type: boolean }
+    KeyCombination:
+      type: object
+      required: [title, usages]
+      properties:
+        title: { type: string }
+        usages:
+          type: array
+          description: USB HID keyboard usages, pressed in order and let go the other way.
+          items: { type: integer }
+    Action:
+      type: object
+      required: [kind, isAvailable, risk]
+      properties:
+        kind: { $ref: "#/components/schemas/ActionKind" }
+        isAvailable: { type: boolean }
+        risk: { $ref: "#/components/schemas/Risk" }
+        problem: { $ref: "#/components/schemas/Problem", description: "Why not now." }
+    ActionKind:
+      anyOf:
+        - type: string
+          enum:
+            - open
+            - start
+            - startFromDisk
+            - cancelStart
+            - suspend
+            - resume
+            - restart
+            - shutDown
+            - forceStop
+            - signIn
+            - takeControl
+            - returnControl
+            - endSession
+            - undoSession
+            - takeSnapshot
+            - takeSnapshotWithoutMemory
+            - revert
+            - deleteSnapshot
+            - clone
+            - rename
+            - changeSettings
+            - changeNetwork
+            - growDisk
+            - delete
+            - move
+            - takeBack
+            - openTerminal
+            - acceptHostKeys
+            - sendFiles
+            - getFiles
+            - readClipboard
+            - writeClipboard
+            - resumeCreation
+            - deleteCreation
+        - type: string
+    Risk:
+      description: A client that doesn't know a level treats it as `confirm`.
+      anyOf: [{ type: string, enum: [ordinary, confirm] }, { type: string }]
+    Place:
+      type: object
+      description: Set when the machine moves between Macs.
+      required: [kind, title]
+      properties:
+        kind:
+          anyOf:
+            - { type: string, enum: [thisMac, otherMac, parked, leaving, arriving, preparing, missing] }
+            - { type: string }
+        title: { type: string, description: "The Mac's words, as in Moved to Mac Studio." }
+        macName: { type: string }
+        since: { $ref: "#/components/schemas/Time" }
+    Guest:
+      type: object
+      required: [agentState]
+      properties:
+        agentState:
+          anyOf: [{ type: string, enum: [missing, starting, running, outdated] }, { type: string }]
+        userName: { type: string, description: The account signed in. }
+        isLocked: { type: boolean }
+        version: { type: string, description: What the guest says it runs. }
+        growth: { $ref: "#/components/schemas/Problem", description: "Why the guest doesn't use a grown disk yet." }
+    Hardware:
+      type: object
+      description: What a remote client may see and not change.
+      required: [sharedFolders, usbDevices]
+      properties:
+        sharedFolders: { type: array, items: { $ref: "#/components/schemas/SharedFolder" } }
+        usbDevices: { type: array, items: { $ref: "#/components/schemas/USBDevice" } }
+        camera: { type: boolean }
+        microphone: { type: boolean }
+        secureBoot: { type: boolean }
+        tpm: { type: boolean }
+        nestedVirtualization: { type: boolean }
+    SharedFolder:
+      type: object
+      required: [name, isReadOnly]
+      properties:
+        name: { type: string }
+        isReadOnly: { type: boolean }
+    USBDevice:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        isAttached: { type: boolean, description: Known only while the machine runs. }
+    Usage:
+      type: object
+      required: [diskBytes, usedBytes]
+      properties:
+        diskBytes: { $ref: "#/components/schemas/Bytes" }
+        usedBytes: { $ref: "#/components/schemas/Bytes" }
+        snapshotBytes: { $ref: "#/components/schemas/Bytes" }
+
+    # Creating and moving
+
+    CatalogSystem:
+      type: object
+      required: [id, title, kind, password, takesUserName, isAvailable]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        title: { type: string }
+        system: { $ref: "#/components/schemas/System" }
+        kind:
+          description: A template is cloned, and takes no hardware.
+          anyOf: [{ type: string, enum: [system, desktop, template] }, { type: string }]
+        machineId: { $ref: "#/components/schemas/Id", description: The template's machine. }
+        isAvailable: { type: boolean }
+        problem: { $ref: "#/components/schemas/Problem", description: "Why not from here, as when it needs a file on the Mac." }
+        password:
+          anyOf: [{ type: string, enum: [notAsked, optional, required] }, { type: string }]
+        takesUserName: { type: boolean }
+        cpuCount: { $ref: "#/components/schemas/IntegerRange" }
+        memoryBytes: { $ref: "#/components/schemas/IntegerRange" }
+        diskBytes: { $ref: "#/components/schemas/IntegerRange" }
+    IntegerRange:
+      type: object
+      required: [minimum, maximum, step, default]
+      properties:
+        minimum: { type: integer, format: int64 }
+        maximum: { type: integer, format: int64 }
+        step: { type: integer, format: int64 }
+        default: { type: integer, format: int64 }
+    SystemPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/CatalogSystem" } }
+        nextCursor: { type: string }
+    Estimate:
+      type: object
+      required: [neededBytes, availableBytes, downloadBytes]
+      properties:
+        neededBytes: { $ref: "#/components/schemas/Bytes" }
+        availableBytes: { $ref: "#/components/schemas/Bytes" }
+        downloadBytes: { $ref: "#/components/schemas/Bytes" }
+    NewMachine:
+      type: object
+      additionalProperties: false
+      required: [systemId, name]
+      properties:
+        systemId: { $ref: "#/components/schemas/Id" }
+        name: { $ref: "#/components/schemas/Name" }
+        cpuCount: { type: integer }
+        memoryBytes: { $ref: "#/components/schemas/Bytes" }
+        diskBytes: { $ref: "#/components/schemas/Bytes" }
+        userName: { type: string, maxLength: 32 }
+        password: { type: string, maxLength: 256, writeOnly: true, description: "Never logged, never sent back, and never kept in a hash without a key." }
+        volumeId: { $ref: "#/components/schemas/Id" }
+        startsWhenReady: { type: boolean, default: true }
+    AcceptsStall:
+      type: boolean
+      default: false
+      description: |
+        The person was told what `diskFragmented` says, that Windows may stop answering for a while, and wants it anyway.
+    CloneRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { $ref: "#/components/schemas/Name" }
+        snapshotId: { $ref: "#/components/schemas/Id" }
+        replacesTPM:
+          type: boolean
+          default: false
+          description: |
+            The person was told that the copy gets a new TPM, so BitLocker asks for its recovery key and Windows Hello is
+            set up again. Without it a machine with a TPM answers `newTPMNeeded`.
+        acceptsStall: { $ref: "#/components/schemas/AcceptsStall" }
+    Creation:
+      type: object
+      required: [id, name, state, createdAt]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        name: { type: string }
+        systemTitle: { type: string }
+        state:
+          anyOf: [{ type: string, enum: [running, stopped, done] }, { type: string }]
+        jobId: { $ref: "#/components/schemas/Id" }
+        step: { $ref: "#/components/schemas/Step" }
+        fraction: { $ref: "#/components/schemas/Fraction" }
+        problem: { $ref: "#/components/schemas/Problem", description: "Why it stopped, and whether it can go on." }
+        machineId: { $ref: "#/components/schemas/Id", description: "With `done`." }
+        createdAt: { $ref: "#/components/schemas/Time" }
+    CreationPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Creation" } }
+        nextCursor: { type: string }
+    MoveTarget:
+      type: object
+      required: [macId, name, isAvailable]
+      properties:
+        macId: { $ref: "#/components/schemas/Id" }
+        name: { type: string }
+        isAvailable: { type: boolean }
+        problem: { $ref: "#/components/schemas/Problem" }
+        bytesToSend: { $ref: "#/components/schemas/Bytes", description: At most. }
+    MoveTargetPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/MoveTarget" } }
+        nextCursor: { type: string }
+
+    # Agents
+
+    AgentHold:
+      type: object
+      required: [name, isPaused]
+      properties:
+        name: { type: string }
+        isPaused: { type: boolean, description: A person took control. }
+        sessionId: { $ref: "#/components/schemas/Id" }
+        since: { $ref: "#/components/schemas/Time" }
+    SessionUndo:
+      type: object
+      required: [snapshotId, agent, returnsTo, savesFirst, turnsOff]
+      properties:
+        snapshotId: { $ref: "#/components/schemas/Id" }
+        agent: { type: string }
+        sessionId: { $ref: "#/components/schemas/Id" }
+        returnsTo: { $ref: "#/components/schemas/Time" }
+        savesFirst: { $ref: "#/components/schemas/SavedFirst" }
+        turnsOff: { type: boolean, description: "The machine runs, and is turned off without shutting down." }
+        copiedFiles: { type: boolean, description: "The agent copied files to the Mac, which stay there." }
+    ActorKind:
+      anyOf: [{ type: string, enum: [agent, person, osmates] }, { type: string }]
+    ActivityStep:
+      type: object
+      required: [id, time, actor, action, title, outcome]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        time: { $ref: "#/components/schemas/Time" }
+        sessionId: { $ref: "#/components/schemas/Id", description: The agent's session it belongs to. }
+        actor:
+          type: object
+          required: [kind, name]
+          properties:
+            kind: { $ref: "#/components/schemas/ActorKind" }
+            name: { type: string }
+        action:
+          anyOf:
+            - type: string
+              enum:
+                - look
+                - click
+                - type
+                - useControl
+                - run
+                - readFile
+                - writeFile
+                - copyFile
+                - useClipboard
+                - takeSnapshot
+                - revert
+                - power
+                - changeSettings
+                - changeNetwork
+                - startSession
+                - endSession
+                - takeControl
+                - returnControl
+                - ask
+                - answer
+                - create
+                - clone
+                - delete
+                - move
+                - signIn
+            - type: string
+        title: { type: string, description: "The Mac's words. Never an argument, a typed text or a control's name." }
+        count: { type: integer, description: Clicks or characters. }
+        program: { type: string, description: The name of the program run. }
+        outcome:
+          anyOf: [{ type: string, enum: [done, failed, refused, asked] }, { type: string }]
+        problem: { $ref: "#/components/schemas/Problem" }
+    ActivityPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ActivityStep" } }
+        nextCursor: { type: string }
+
+    # Sockets
+
+    SocketTicket:
+      type: object
+      required: [path, protocol, expiresAt]
+      properties:
+        path: { type: string, description: Opened on the address the ticket came from. }
+        protocol: { type: string, description: The Sec-WebSocket-Protocol to offer. }
+        expiresAt: { $ref: "#/components/schemas/Time" }
+    Terminal:
+      type: object
+      required: [socket, userName, hostKeys]
+      properties:
+        socket: { $ref: "#/components/schemas/SocketTicket" }
+        userName: { type: string }
+        hostName: { type: string, description: For the title. }
+        hostKeys:
+          type: array
+          description: The keys the machine may show, in OpenSSH's format. The client refuses any other.
+          items: { type: string }
+
+    # Snapshots
+
+    SavedFirst:
+      description: What is saved before the machine goes back.
+      anyOf: [{ type: string, enum: [nothing, disk, diskAndMemory] }, { type: string }]
+    Snapshot:
+      type: object
+      required: [id, title, createdAt, contents, origin, isKept, hasPicture]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        name: { type: string, description: What a person or an agent called it. }
+        title: { type: string, description: "The name, or the Mac's words for one it took by itself." }
+        createdAt: { $ref: "#/components/schemas/Time" }
+        contents:
+          anyOf: [{ type: string, enum: [disk, diskAndMemory, diskAfterPowerCut] }, { type: string }]
+        origin:
+          anyOf:
+            - type: string
+              enum:
+                - person
+                - agent
+                - agentSession
+                - guest
+                - schedule
+                - beforeRevert
+                - beforeUpdate
+                - beforeDrivers
+                - beforeSystemUpdate
+                - move
+            - type: string
+        isKept: { type: boolean }
+        hasPicture: { type: boolean }
+        reclaimableBytes:
+          description: What deleting it frees at least. Blocks shared with the disk don't count.
+          $ref: "#/components/schemas/Bytes"
+    SnapshotPage:
+      type: object
+      required: [items, savesFirst, turnsOff]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Snapshot" } }
+        nextCursor: { type: string }
+        savesFirst: { $ref: "#/components/schemas/SavedFirst" }
+        turnsOff:
+          type: boolean
+          description: The machine runs, and a revert turns it off without shutting down, whatever it does afterwards.
+        savesFirstProblem: { $ref: "#/components/schemas/Problem", description: "Why nothing would be saved." }
+
+    # Settings
+
+    Editable:
+      type: object
+      description: Whether a setting can change now.
+      required: [changes, isEditable]
+      properties:
+        changes:
+          anyOf: [{ type: string, enum: [anyTime, whileOff, onMac] }, { type: string }]
+        isEditable: { type: boolean }
+        problem: { $ref: "#/components/schemas/Problem" }
+    TextSetting:
+      type: object
+      required: [value, editing]
+      properties:
+        value: { type: string }
+        editing: { $ref: "#/components/schemas/Editable" }
+    SwitchSetting:
+      type: object
+      required: [value, editing]
+      properties:
+        value: { type: boolean }
+        editing: { $ref: "#/components/schemas/Editable" }
+    NumberSetting:
+      type: object
+      required: [value, range, editing]
+      properties:
+        value: { type: integer, format: int64 }
+        range: { $ref: "#/components/schemas/IntegerRange" }
+        editing: { $ref: "#/components/schemas/Editable" }
+    Choice:
+      type: object
+      required: [value, title]
+      properties:
+        value: { type: string }
+        title: { type: string }
+    ChoiceSetting:
+      type: object
+      required: [value, choices, editing]
+      properties:
+        value: { type: string }
+        choices: { type: array, items: { $ref: "#/components/schemas/Choice" } }
+        editing: { $ref: "#/components/schemas/Editable" }
+    Settings:
+      type: object
+      description: One that this machine doesn't have is left out.
+      required: [name]
+      properties:
+        name: { $ref: "#/components/schemas/TextSetting" }
+        startsAtLogin: { $ref: "#/components/schemas/SwitchSetting" }
+        cpuCount: { $ref: "#/components/schemas/NumberSetting" }
+        memoryBytes: { $ref: "#/components/schemas/NumberSetting" }
+        diskBytes: { $ref: "#/components/schemas/NumberSetting", description: Changed by growDisk. }
+        displayCount: { $ref: "#/components/schemas/NumberSetting" }
+        network: { $ref: "#/components/schemas/ChoiceSetting", description: Changed by changeNetwork. }
+        internetAccess: { $ref: "#/components/schemas/ChoiceSetting", description: Changed by changeNetwork. }
+        sound: { $ref: "#/components/schemas/SwitchSetting" }
+    SettingsPatch:
+      type: object
+      description: |
+        A JSON Merge Patch, RFC 7396. A mix of settings that change any time and settings that need the machine off is
+        fine while it is off, and refused as a whole while it isn't.
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { $ref: "#/components/schemas/Name" }
+        startsAtLogin: { type: boolean }
+        cpuCount: { type: integer }
+        memoryBytes: { $ref: "#/components/schemas/Bytes" }
+        displayCount: { type: integer }
+        sound: { type: boolean }
+    NetworkChange:
+      type: object
+      description: One left out stays as it is.
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        network: { type: string, description: A value of the setting's choices. }
+        internetAccess: { type: string, description: The same. }
+
+    # Files
+
+    FolderKind:
+      anyOf: [{ type: string, enum: [downloads, desktop, documents, home] }, { type: string }]
+    File:
+      type: object
+      required: [name, kind]
+      properties:
+        name: { type: string }
+        kind:
+          anyOf: [{ type: string, enum: [file, folder, link] }, { type: string }]
+        sizeBytes: { $ref: "#/components/schemas/Bytes" }
+        modifiedAt: { $ref: "#/components/schemas/Time" }
+    FilePage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/File" } }
+        nextCursor: { type: string }
+
+    # Recordings
+
+    Recording:
+      type: object
+      required: [id, agent, startedAt, stepCount, sizeBytes, videos]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        agent: { type: string }
+        sessionId: { $ref: "#/components/schemas/Id" }
+        startedAt: { $ref: "#/components/schemas/Time" }
+        endedAt: { $ref: "#/components/schemas/Time" }
+        endReason:
+          description: |
+            Left out while it is recorded. A recording that reached its longest length goes on in the next one. One that
+            was interrupted lost its end when OSMates stopped.
+          anyOf:
+            - type: string
+              enum: [sessionEnded, recordingTurnedOff, machineDeleted, limitReached, osmatesStopped, interrupted]
+            - { type: string }
+        stepCount: { type: integer }
+        sizeBytes: { $ref: "#/components/schemas/Bytes" }
+        videos:
+          type: array
+          description: |
+            The finished ones, in order. Another begins each time a person gives the machine back to the agent. Without
+            any it is pictures.
+          items: { $ref: "#/components/schemas/RecordingVideo" }
+    RecordingVideo:
+      type: object
+      required: [id, startedAt]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        startedAt: { $ref: "#/components/schemas/Time" }
+        seconds: { type: number, description: Left out when OSMates stopped before the video had its end. }
+    RecordingPage:
+      type: object
+      required: [items, isRecording]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Recording" } }
+        nextCursor: { type: string }
+        isRecording: { type: boolean, description: New sessions are recorded. Turned on at the Mac. }
+    RecordingStep:
+      type: object
+      required: [step]
+      properties:
+        step: { $ref: "#/components/schemas/ActivityStep" }
+        pictureId: { $ref: "#/components/schemas/Id" }
+        videoId: { $ref: "#/components/schemas/Id", description: The video that shows it. Left out when none does. }
+        videoSeconds: { type: number, description: Where in that video. Comes with videoId. }
+    RecordingStepPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/RecordingStep" } }
+        nextCursor: { type: string }
+
+    # Questions
+
+    GrantDuration:
+      description: "`once` is for this one act, `session` until the agent's session ends."
+      anyOf: [{ type: string, enum: [once, session, 24h, always] }, { type: string }]
+    Asker:
+      type: object
+      description: The program that asks. Its path and its key are never here.
+      required: [name, identity]
+      properties:
+        name: { type: string }
+        identity:
+          description: How sure the Mac is of the name.
+          anyOf:
+            - { type: string, enum: [signed, apple, adHoc, unsigned, unidentified, guest, remote] }
+            - { type: string }
+        signer: { type: string, description: Who signed it. }
+        reportedName: { type: string, description: "What it calls itself, when that differs." }
+        device: { type: string, description: "The Mac it runs on, when it isn't this one." }
+    Share:
+      type: object
+      description: A folder of the Mac.
+      required: [folder, isReadOnly]
+      properties:
+        folder: { type: string }
+        isReadOnly: { type: boolean }
+    Question:
+      type: object
+      description: |
+        What a person is asked. A question never changes: when its agent asks the same in other words, it closes as
+        `replaced` and a new one comes. `kind` names the member that holds its details, except for `newMachines`, which
+        has none. A client words the kinds it knows itself, in the person's language. One that doesn't know the kind, or a
+        name in `critical`, shows `title`, `summary`, Don't Allow, and "Answer on your Mac".
+      required: [id, kind, title, summary, agent, durations, risk, askedAt, expiresAt]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        kind:
+          anyOf:
+            - type: string
+              enum: [newMachines, machine, folder, file, forward, destination, usb, deleteMachine]
+            - type: string
+        title: { type: string, description: "The Mac's words, in English. Never a path, an address or the agent's reason." }
+        summary:
+          type: string
+          description: |
+            Everything an Allow gives, in the Mac's words. It may hold paths, addresses and an agent's words, so it stays
+            out of notifications.
+        critical:
+          type: array
+          description: |
+            Members, as in `machine.camera`, that change what an Allow gives and came after version 1.0 of this
+            document. A client that doesn't know one offers no Allow, as RFC 7515 has it for `crit`.
+          items: { type: string }
+        agent: { $ref: "#/components/schemas/Asker" }
+        machineId: { $ref: "#/components/schemas/Id" }
+        machineName: { type: string }
+        durations:
+          type: array
+          description: What an Allow may last, the one to preselect first. Every Allow names one.
+          items: { $ref: "#/components/schemas/GrantDuration" }
+        risk: { $ref: "#/components/schemas/Risk", description: What any Allow takes at least. }
+        quickAllow:
+          description: |
+            How long the one Allow lasts that a device gives without its confirmation key. Without it, every Allow needs
+            one. A browser confirms every Allow.
+          $ref: "#/components/schemas/GrantDuration"
+        askedAt: { $ref: "#/components/schemas/Time" }
+        expiresAt: { $ref: "#/components/schemas/Time" }
+        machine:
+          type: object
+          required: [shares]
+          properties:
+            shares: { type: array, description: "The Mac's folders it reaches.", items: { $ref: "#/components/schemas/Share" } }
+        folder: { $ref: "#/components/schemas/MacItem" }
+        file: { $ref: "#/components/schemas/MacItem" }
+        forward:
+          type: object
+          required: [forwards]
+          properties:
+            forwards:
+              type: array
+              items: { $ref: "#/components/schemas/PortForward" }
+        destination:
+          type: object
+          required: [rule, reason]
+          properties:
+            rule: { type: string, description: "As in tcp example.com:443." }
+            reason: { type: string, description: The agent's words. }
+        usb:
+          type: object
+          required: [name, vendorId, productId]
+          properties:
+            name: { type: string }
+            vendorId: { type: integer }
+            productId: { type: integer }
+            serial: { type: string }
+        deleteMachine:
+          type: object
+          required: [snapshotCount]
+          properties: { snapshotCount: { type: integer } }
+    MacItem:
+      type: object
+      description: A folder of the Mac with what it holds, or one item. A folder offered only `once` is wide or hidden.
+      required: [path, access]
+      properties:
+        path: { type: string }
+        access:
+          description: "`from` copies out of it, `into` writes to it."
+          anyOf: [{ type: string, enum: [from, into] }, { type: string }]
+    PortForward:
+      type: object
+      required: [transport, macPort, guestPort]
+      properties:
+        transport: { type: string, description: tcp or udp. }
+        macPort: { type: integer }
+        guestAddress: { type: string }
+        guestPort: { type: integer }
+    Decision:
+      type: object
+      required: [isAllowed]
+      properties:
+        isAllowed: { type: boolean }
+        duration: { $ref: "#/components/schemas/GrantDuration" }
+    GivenDecision:
+      type: object
+      description: |
+        A Decision as a person gives it. On its own so the Mac refuses a member it doesn't know, where a client has to
+        skip one in a Decision it reads.
+      additionalProperties: false
+      required: [isAllowed]
+      properties:
+        isAllowed: { type: boolean }
+        duration: { $ref: "#/components/schemas/GrantDuration", description: "With every Allow, and with nothing else." }
+    BrowserAnswer:
+      type: object
+      additionalProperties: false
+      required: [digest, decision]
+      properties:
+        digest: { type: string, description: The entry's digest the person was shown. }
+        decision: { $ref: "#/components/schemas/GivenDecision" }
+    Closing:
+      type: object
+      description: How a question ended.
+      required: [reason, at]
+      properties:
+        reason:
+          anyOf:
+            - { type: string, enum: [allowed, denied, expired, withdrawn, replaced] }
+            - { type: string }
+        at: { $ref: "#/components/schemas/Time" }
+        by: { type: string, description: "The device or browser that answered. Left out for the Mac itself." }
+        isByCaller: { type: boolean }
+        decision: { $ref: "#/components/schemas/Decision" }
+    QuestionEntry:
+      type: object
+      required: [question, digest]
+      properties:
+        question: { $ref: "#/components/schemas/Question" }
+        token:
+          type: string
+          description: |
+            For a device, the question as the Mac signed it for this device: a compact JWS of QuestionClaims, the same
+            that goes to iCloud. The app shows this one.
+        digest: { type: string, description: "SHA-256 of the token in base64url. For a browser, of the question." }
+        closing: { $ref: "#/components/schemas/Closing", description: Set once it ended. }
+    QuestionPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/QuestionEntry" } }
+        nextCursor: { type: string }
+
+    # Inside signed tokens (docs/remote-protocol.md, Questions and answers)
+
+    QuestionClaims:
+      type: object
+      x-sent-by: mac
+      required: [iss, aud, jti, iat, exp, question]
+      properties:
+        iss: { type: string, description: "The Mac's ID." }
+        aud: { type: string, description: "The device's ID." }
+        jti: { type: string, description: "The question's ID, and the name of its iCloud record." }
+        iat: { type: integer, format: int64 }
+        exp: { type: integer, format: int64 }
+        question: { $ref: "#/components/schemas/Question" }
+    ClosingClaims:
+      type: object
+      x-sent-by: mac
+      required: [iss, aud, jti, iat, closing]
+      properties:
+        iss: { type: string }
+        aud: { type: string }
+        jti: { type: string, description: "The question's ID." }
+        iat: { type: integer, format: int64 }
+        closing: { $ref: "#/components/schemas/Closing" }
+    AnswerClaims:
+      type: object
+      x-sent-by: device
+      additionalProperties: false
+      required: [iss, aud, jti, iat, question, digest, decision]
+      properties:
+        iss: { type: string, description: "The device's ID." }
+        aud: { type: string, description: "The Mac's ID." }
+        jti: { type: string, description: "The answer's own ID. The same one again is a repeat." }
+        iat: { type: integer, format: int64 }
+        question: { type: string, description: "The question's ID." }
+        digest: { type: string, description: "SHA-256 of the question's token, in base64url." }
+        decision: { $ref: "#/components/schemas/GivenDecision" }
+
+    # Browsers
+
+    WebAuthnCredential:
+      type: object
+      x-open: true
+      description: What PublicKeyCredential.toJSON() gives, a RegistrationResponseJSON or an AuthenticationResponseJSON.
+      required: [id, rawId, type, response]
+      properties:
+        id: { type: string }
+        rawId: { type: string }
+        type: { type: string }
+        response: { type: object, additionalProperties: true }
+    Session:
+      type: object
+      required: [isSignedIn]
+      properties:
+        isSignedIn: { type: boolean }
+        expiresAt: { $ref: "#/components/schemas/Time" }
+    PushSubscription:
+      type: object
+      x-open: true
+      description: What PushSubscription.toJSON() gives.
+      required: [endpoint, keys]
+      properties:
+        endpoint: { type: string, format: uri, maxLength: 2048 }
+        keys:
+          type: object
+          required: [p256dh, auth]
+          properties:
+            p256dh: { type: string }
+            auth: { type: string }
+    Authorization:
+      type: object
+      required: [id, state]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        state:
+          anyOf: [{ type: string, enum: [asks, waitsForMac, done] }, { type: string }]
+        clientName: { type: string }
+        clientHost: { type: string, description: Where the client gets its code. }
+        documentHost: { type: string, description: "Who published the client's name, when a document on the internet did." }
+        isOnThisComputer:
+          type: boolean
+          description: The client gets its code on the computer of this browser, where any program can say it is the client.
+        profiles:
+          type: array
+          description: What the client may be given.
+          items: { $ref: "#/components/schemas/Choice" }
+        redirect: { type: string, description: "With `done`: where the browser goes, with the code or the refusal." }

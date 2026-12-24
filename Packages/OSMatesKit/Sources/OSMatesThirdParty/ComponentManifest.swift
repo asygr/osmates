@@ -62,6 +62,8 @@ public struct ComponentManifest: Hashable, Sendable {
         case downloadedOnFirstUse
         // A version of its own when the agents link it at another than the manifest's, as libunwind from two LLVMs.
         case linkedIntoAgent([GuestOperatingSystem], version: Version?)
+        // The iPhone and iPad app, which the Mac app's document leaves out. Its Licenses page has the notices.
+        case linkedIntoMobileApp
     }
 
     public var id: String
@@ -162,6 +164,7 @@ extension ComponentManifest: Decodable {
                 let known: [String: Usage] = [
                     "linkedIntoOSMates": .linkedIntoOSMates, "loadedByOSMates": .loadedByOSMates,
                     "inOSMates": .inOSMates, "onAnswerDisc": .onAnswerDisc,
+                    "linkedIntoMobileApp": .linkedIntoMobileApp,
                     "downloadedOnFirstUse": .downloadedOnFirstUse,
                 ]
                 guard let value = known[named] else { throw ThirdPartyError.unknownUsage("", named) }

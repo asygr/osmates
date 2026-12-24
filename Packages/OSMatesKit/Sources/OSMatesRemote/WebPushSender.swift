@@ -148,7 +148,7 @@ public actor WebPushSender {
                     HTTPField("TTL", String(WebPush.timeToLive)), HTTPField("Urgency", "high"),
                 ])
             if WebPush.isGone(status: status) {
-                try? await service.removePushSubscription(subscription.endpoint, for: passkey)
+                try? await service.removePushSubscription(subscription.id, for: passkey)
             } else if !(200..<300).contains(status) {
                 Self.logger.error("A push service answered \(status, privacy: .public)")
             }

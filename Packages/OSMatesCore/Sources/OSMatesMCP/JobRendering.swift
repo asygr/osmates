@@ -141,6 +141,15 @@ extension VirtualMachineToolbox {
             return MCPToolResult(
                 content: [.text("Suspended \(status.name).\(saved) vm_start resumes it.")],
                 structuredContent: (try? JSONValue(encoding: status)) ?? [:])
+        // A device's jobs alone, which no agent's session sees.
+        case .stopped(let status):
+            return MCPToolResult(
+                content: [.text("\(status.name) is off.")], structuredContent: (try? JSONValue(encoding: status)) ?? [:]
+            )
+        case .snapshotDeleted(let snapshot):
+            return MCPToolResult(
+                content: [.text("Deleted snapshot \"\(snapshot.name)\" of \(machine).")],
+                structuredContent: (try? GuestData.json(snapshot, marking: GuestFields.snapshot)) ?? [:])
         case .snapshot(let snapshot):
             return MCPToolResult(
                 content: [
@@ -224,6 +233,11 @@ extension VirtualMachineToolbox {
             let line = "Moved \(move.machine) from \(move.from) to \(move.to)." + (move.note.map { " \($0)" } ?? "")
             return MCPToolResult(
                 content: [.text(line)], structuredContent: (try? JSONValue(encoding: move)) ?? [:])
+        // A device's order alone.
+        case .signedIn(let verification):
+            return MCPToolResult(
+                content: [.text(verification.description)],
+                structuredContent: (try? JSONValue(encoding: verification)) ?? [:])
         // The person's job alone, which no agent's session sees; the title in it is the guest's words (ADR-0133).
         case .macOSUpdate(let update):
             return MCPToolResult(

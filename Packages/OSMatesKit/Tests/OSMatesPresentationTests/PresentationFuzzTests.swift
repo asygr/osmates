@@ -67,6 +67,7 @@ enum PresentationFuzzTargets {
 // At most one handler takes an osmates:// link, and only the link it would make itself (ADR-0164).
 enum AppLinksFuzz {
     static let machine = VirtualMachineID(UUID(uuid: (0x6F, 0x1C, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1)))
+    static let device = UUID(uuid: (0x9E, 0x2D, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1))
 
     static let target = FuzzTarget(
         name: "app-links", maximumSize: 1024,
@@ -75,6 +76,7 @@ enum AppLinksFuzz {
             "/activity", "/recordings", "/agent", "?pane=", "#", "@", ":80", "%2F", "%00", machine.description, "?",
             "&", "=", "~", ".", "%7E", "+", "cloud-client/", "cns-",
             "cns-0123456789ab", "account", "/sign-in", "sign-in", "%2D",
+            "device/", device.uuidString,
         ].map { Array($0.utf8) },
         seeds: seeds
     ) { bytes in
@@ -83,8 +85,9 @@ enum AppLinksFuzz {
         let update = UpdateModel.isLink(url)
         let account = AccountLink(url)
         let link = AppLink(url)
+        let device = PairedDevicesModel.question(in: url)
         guard
-            [consent != nil, update, account != nil, link != nil].count(where: \.self) <= 1
+            [consent != nil, update, account != nil, link != nil, device != nil].count(where: \.self) <= 1
         else {
             fatalError("app-links: more than one reader takes \(url.absoluteString)")
         }
@@ -109,6 +112,9 @@ enum AppLinksFuzz {
         if let link, AppLink(link.url) != link {
             fatalError("app-links: a machine's link that reads back otherwise")
         }
+        if let device, PairedDevicesModel.link(to: device).absoluteString != url.absoluteString {
+            fatalError("app-links: a device's question's link that reads back otherwise")
+        }
         guard UpdateModel.isLink(UpdateModel.link) else { fatalError("app-links: the update's own link is refused") }
     }
 
@@ -124,6 +130,8 @@ enum AppLinksFuzz {
             ("cloud-consent", "osmates://cloud-client/cns-0123456789ab"),
             ("cloud-consent-uppercase", "osmates://cloud-client/cns-0123456789AB"),
             ("cloud-consent-trailing", "osmates://cloud-client/cns-0123456789ab/"),
+            ("device", PairedDevicesModel.link(to: device).absoluteString),
+            ("device-trailing", PairedDevicesModel.link(to: device).absoluteString + "/"),
             ("update", UpdateModel.link.absoluteString),
             ("account", AccountLink.settings.url.absoluteString),
             ("account-sign-in", AccountLink.signIn.url.absoluteString),

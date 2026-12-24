@@ -21,6 +21,13 @@ import Testing
         _ = data.withUnsafeBytes { Darwin.write(socket, $0.baseAddress, data.count) }
     }
 
+    // As `ViewSocket.close()`. A process another test starts holds a copy of the descriptor for its first moments, so a
+    // close alone may count later.
+    func leave(_ socket: Int32) {
+        shutdown(socket, SHUT_RDWR)
+        close(socket)
+    }
+
     @Test func messagesComeWholeHoweverTheBytesArrive() async throws {
         let (socket, peer) = pair()
         defer { close(peer) }
@@ -64,5 +71,49 @@ import Testing
         _ = drained.withUnsafeMutableBytes { Darwin.read(peer, $0.baseAddress, $0.count) }
         await room.value
         socket.close()
+    }
+
+    // Nobody reads: the end is known all the same, behind what the other process still wrote.
+    @Test func theOtherEndsCloseIsKnownAtOnce() {
+        let (socket, peer) = pair()
+        write(ViewMessage.mark(milliseconds: 1).encoded, to: peer)
+        #expect(!socket.isClosed)
+        leave(peer)
+        #expect(socket.isClosed)
+
+        let (own, other) = pair()
+        defer { close(other) }
+        own.close()
+        #expect(own.isClosed)
+    }
+
+    // Its reader has stopped behind what waits, as in a worker that hangs.
+    @Test func theCloseIsKnownBehindWhatWaits() async throws {
+        let (socket, peer) = pair(limit: 5)
+        for number in 0..<100 as Range<UInt64> { write(ViewMessage.mark(milliseconds: number).encoded, to: peer) }
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(!socket.isClosed)
+        leave(peer)
+        #expect(socket.isClosed)
+    }
+
+    // A picture of a screen is larger than any view's message.
+    @Test func aScreensPairTakesItsLargestMessage() async throws {
+        let (local, remote) = try SocketPairs.screens()
+        let other = SocketPairs.screen(remote)
+        let message = ScreenLink.send(Data(repeating: 5, count: 8 << 20)).encoded
+        let writing = Task {
+            var rest = message
+            while !rest.isEmpty, let count = local.write(rest) {
+                rest = Data(rest.dropFirst(count))
+                if count == 0 { try await Task.sleep(for: .milliseconds(1)) }
+            }
+        }
+        var messages = other.messages.makeAsyncIterator()
+        #expect(await messages.next() == message)
+        try await writing.value
+        local.close()
+        #expect(other.isClosed)
+        other.close()
     }
 }

@@ -89,6 +89,11 @@ public final class FakeViewChannel: ViewChannel, Sendable {
         continuation.finish()
     }
 
+    // It closes, and the worker, which hangs, has yet to read what came before.
+    public func viewerLeavesUnread() {
+        state.withLock { $0.peerGone = true }
+    }
+
     public func write(_ bytes: Data) -> Int? {
         state.withLock { state in
             guard !state.closed, !state.peerGone else { return nil }
@@ -104,6 +109,8 @@ public final class FakeViewChannel: ViewChannel, Sendable {
     public func whenWritable(_ handler: @escaping @Sendable () -> Void) {
         state.withLock { $0.waiting.append(handler) }
     }
+
+    public var isClosed: Bool { state.withLock { $0.closed || $0.peerGone } }
 
     public func makeRoom(_ bytes: Int? = nil) {
         let waiting = state.withLock { state -> [@Sendable () -> Void] in
@@ -128,7 +135,6 @@ public final class FakeViewChannel: ViewChannel, Sendable {
         }
     }
 
-    public var isClosed: Bool { state.withLock { $0.closed } }
     public var writtenBytes: Int { state.withLock { $0.written.count } }
 
     // Every whole message the worker wrote, in order.
@@ -146,22 +152,34 @@ public final class FakeViewChannel: ViewChannel, Sendable {
 }
 
 // osmatesd as the helper opens views through it: one end of a socket pair each, the worker's end kept for the test.
-public final class FakeRemoteViewOpener: RemoteViewOpener, Sendable {
+public final class FakeRemoteViewOpener: RemoteViewOpener, DeviceScreenOpener, Sendable {
     private let state = Mutex(
-        (opened: [(String, RemoteDeviceID)](), workers: [FileHandle](), refusal: ServiceError?.none))
+        (
+            opened: [(String, RemoteDeviceID)](), screens: [(machine: String, run: UUID)](), workers: [FileHandle](),
+            refusal: ServiceError?.none
+        ))
 
     public init() {}
 
     public func openView(of machine: String, as device: RemoteDeviceID) async throws -> FileHandle {
+        let socket = try open()
+        state.withLock { $0.opened.append((machine, device)) }
+        return socket
+    }
+
+    public func openScreen(of machine: String, run: UUID) async throws -> FileHandle {
+        let socket = try open()
+        state.withLock { $0.screens.append((machine, run)) }
+        return socket
+    }
+
+    private func open() throws -> FileHandle {
         if let refusal = state.withLock({ $0.refusal }) { throw refusal }
         var descriptors: [Int32] = [-1, -1]
         guard socketpair(AF_UNIX, SOCK_STREAM, 0, &descriptors) == 0 else {
             throw ServiceError.controlFailed("socketpair failed")
         }
-        state.withLock { state in
-            state.opened.append((machine, device))
-            state.workers.append(FileHandle(fileDescriptor: descriptors[1], closeOnDealloc: true))
-        }
+        state.withLock { $0.workers.append(FileHandle(fileDescriptor: descriptors[1], closeOnDealloc: true)) }
         return FileHandle(fileDescriptor: descriptors[0], closeOnDealloc: true)
     }
 
@@ -170,6 +188,7 @@ public final class FakeRemoteViewOpener: RemoteViewOpener, Sendable {
     }
 
     public var opened: [(String, RemoteDeviceID)] { state.withLock { $0.opened } }
+    public var screens: [(machine: String, run: UUID)] { state.withLock { $0.screens } }
 
     // The worker's end of each view, in order.
     public var workers: [FileHandle] { state.withLock { $0.workers } }
@@ -178,15 +197,23 @@ public final class FakeRemoteViewOpener: RemoteViewOpener, Sendable {
 // osmatesd's side of a device's views, for the router's tests: each open's machine and device, and a socket.
 public final class FakeRemoteViewHosting: RemoteViewHosting, Sendable {
     private let state = Mutex(
-        (opened: [(String, DeviceReference)](), refusal: ServiceError?.none, viewers: RemoteViewers()))
+        (
+            opened: [(String, DeviceReference)](), kinds: [RemoteViewKind](), refusal: ServiceError?.none,
+            viewers: RemoteViewers()
+        ))
 
     public init() {}
 
-    public func openRemoteView(of machine: String, for device: DeviceReference) async throws -> (
+    public func openRemoteView(
+        of machine: String, for device: DeviceReference, as kind: RemoteViewKind
+    ) async throws -> (
         opened: RemoteViewOpened, socket: FileHandle
     ) {
         if let refusal = state.withLock({ $0.refusal }) { throw refusal }
-        state.withLock { $0.opened.append((machine, device)) }
+        state.withLock { state in
+            state.opened.append((machine, device))
+            state.kinds.append(kind)
+        }
         var descriptors: [Int32] = [-1, -1]
         guard socketpair(AF_UNIX, SOCK_STREAM, 0, &descriptors) == 0 else {
             throw ServiceError.controlFailed("socketpair failed")
@@ -200,10 +227,32 @@ public final class FakeRemoteViewHosting: RemoteViewHosting, Sendable {
     }
 
     public var opened: [(String, DeviceReference)] { state.withLock { $0.opened } }
+    public var kinds: [RemoteViewKind] { state.withLock { $0.kinds } }
 
     public func viewers(after sequence: UInt64?, waiting wait: Duration) async throws -> RemoteViewers {
         state.withLock { $0.viewers }
     }
+}
+
+// What a machine plays, as a test says it.
+public final class FakeSoundFeed: MachineSoundFeed, Sendable {
+    private let listeners = Mutex<[UUID: @Sendable (Data) -> Void]>([:])
+
+    public init() {}
+
+    public func listen(_ listener: UUID, _ take: @escaping @Sendable (Data) -> Void) {
+        listeners.withLock { $0[listener] = take }
+    }
+
+    public func leave(_ listener: UUID) {
+        listeners.withLock { _ = $0.removeValue(forKey: listener) }
+    }
+
+    public func play(_ samples: Data) {
+        for take in listeners.withLock({ Array($0.values) }) { take(samples) }
+    }
+
+    public var listenerCount: Int { listeners.withLock { $0.count } }
 }
 
 // A guest's capture connection as tests play it: the events the test sends, and the credits and full requests the

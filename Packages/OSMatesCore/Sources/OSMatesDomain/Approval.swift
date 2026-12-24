@@ -93,14 +93,14 @@ public enum ApprovalSubject: Codable, Hashable, Sendable {
         case .folder(let path, .into, _):
             return words("Let \(agent) copy files into “\(Self.shownName(path))”?")
         case .file(let path, .from):
-            return words("Let \(agent) copy “\(Self.shownName(path))” from this Mac?")
+            return words("Let \(agent) copy “\(Self.shownName(path))” from your Mac?")
         case .file(let path, .into):
-            return words("Let \(agent) write “\(Self.shownName(path))” on this Mac?")
+            return words("Let \(agent) write “\(Self.shownName(path))” on your Mac?")
         case .forward(_, let name, let forwards):
             guard let forward = forwards.first, forwards.count == 1 else {
-                return words("Let \(agent) forward \(forwards.count) ports of this Mac to “\(name)”?")
+                return words("Let \(agent) forward \(forwards.count) ports of your Mac to “\(name)”?")
             }
-            return words("Let \(agent) forward port \(String(forward.hostPort)) of this Mac to “\(name)”?")
+            return words("Let \(agent) forward port \(String(forward.hostPort)) of your Mac to “\(name)”?")
         case .destination(_, let name, let rule, _):
             return words("Let \(agent) connect “\(name)” to \(rule.description)?")
         case .usb(_, let name, let device):
@@ -124,7 +124,7 @@ public enum ApprovalSubject: Codable, Hashable, Sendable {
             return words(
                 """
                 It can see the screen, type, run programs, change files inside, and start or stop it. It also reaches \
-                the folders of this Mac the machine shares: \(folders).
+                the folders of your Mac the machine shares: \(folders).
                 """)
         case .folder(let path, _, onlyOnce: true), .file(let path, _): return GuestText.inlineEscaped(path)
         case .folder(let path, _, _):
@@ -137,11 +137,9 @@ public enum ApprovalSubject: Codable, Hashable, Sendable {
                         forward.guest == .localhost ? "\(forward.guestPort)" : forward.guest.endpoint(forward.guestPort)
                     return "\(forward.hostPort)\(transport)\u{A0}→\u{A0}\(guest)"
                 })
-            return words("Programs on this Mac will reach the machine there: \(list).")
-        case .destination(_, _, _, let reason):
-            let shown = GuestText.inlineEscaped(reason.trimmingCharacters(in: .whitespacesAndNewlines))
-            return words("Its reason: “\(shown)”")
-        case .usb: return words("This Mac can’t use the device until it is detached.")
+            return words("Programs on your Mac will reach the machine there: \(list).")
+        case .destination(_, _, _, let reason): return words("Its reason: “\(Self.shownReason(reason))”")
+        case .usb: return words("Your Mac can’t use the device until it is detached.")
         case .deleteMachine(_, _, let snapshots):
             let agent = client.displayName(in: words)
             guard snapshots > 0 else {
@@ -150,6 +148,10 @@ public enum ApprovalSubject: Codable, Hashable, Sendable {
             return words(
                 "\(agent) asks. Its disk and every snapshot (\(snapshots)) are deleted too, and this can’t be undone.")
         }
+    }
+
+    static func shownReason(_ reason: String) -> String {
+        GuestText.inlineEscaped(reason.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
     // The model names the path.
@@ -169,6 +171,36 @@ public enum ApprovalState: String, Codable, Hashable, Sendable, CaseIterable {
     public var isFinal: Bool { self != .pending }
 }
 
+// How a question ended, for those who didn't answer it.
+public struct ApprovalClosing: Codable, Hashable, Sendable {
+    public enum Reason: String, Codable, Hashable, Sendable, CaseIterable {
+        case allowed, denied, expired
+        // Nothing waits for it any more, or its machine went.
+        case withdrawn
+        // Its agent asked the same in other words.
+        case replaced
+    }
+
+    public var reason: Reason
+    public var at: Date
+    // The device or browser that answered. Nil for this Mac.
+    public var by: DeviceReference?
+    // Nil where a grant the person made answered it.
+    public var decision: RemoteDecision?
+    // Of the signed answer, which the same answer again is known by.
+    public var digest: String?
+
+    public init(
+        reason: Reason, at: Date, by: DeviceReference? = nil, decision: RemoteDecision? = nil, digest: String? = nil
+    ) {
+        self.reason = reason
+        self.at = at
+        self.by = by
+        self.decision = decision
+        self.digest = digest
+    }
+}
+
 // One per client and what it asks, whichever of its sessions ask.
 public struct ApprovalRequest: Codable, Hashable, Sendable, Identifiable {
     // How long a question waits for the person, and how long a refusal holds without asking again.
@@ -185,6 +217,8 @@ public struct ApprovalRequest: Codable, Hashable, Sendable, Identifiable {
     public var createdAt: Date
     public var expiresAt: Date
     public var state: ApprovalState
+    // Set with a final state.
+    public private(set) var closing: ApprovalClosing?
 
     public init(
         id: ApprovalID = ApprovalID(), sequence: UInt64, client: AgentClient, subject: ApprovalSubject,
@@ -197,6 +231,16 @@ public struct ApprovalRequest: Codable, Hashable, Sendable, Identifiable {
         self.createdAt = createdAt
         expiresAt = createdAt.addingTimeInterval(Self.lifetime)
         self.state = state
+    }
+
+    public mutating func close(_ closing: ApprovalClosing) {
+        self.closing = closing
+        state =
+            switch closing.reason {
+            case .allowed: .allowed
+            case .denied: .denied
+            case .expired, .withdrawn, .replaced: .expired
+            }
     }
 
     public var durations: [GrantDuration] { subject.durations(for: client) }
@@ -230,7 +274,7 @@ public struct ApprovalTicket: Codable, Hashable, Sendable {
 }
 
 extension ApprovalSubject: EncodedCases {
-    public enum EncodedCase: String, CaseIterable, Hashable, Sendable {
+    public enum EncodedCase: String, Codable, CaseIterable, Hashable, Sendable {
         case newMachines, machine, folder, file, forward, destination, usb, deleteMachine
     }
 

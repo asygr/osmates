@@ -2,9 +2,11 @@
 set -euo pipefail
 
 # Usage: sync-strings.sh <derived data> [configuration]
+#        sync-strings.sh <derived data> <configuration>-iphonesimulator|<configuration>-watchsimulator
 # Brings each String Catalog in step with the strings its target's last build extracted, as an Xcode IDE build does and
 # a command-line build does not: keys new in code are added, keys gone from code are marked stale or, with no
-# translation, removed. `make build` runs it after xcodebuild.
+# translation, removed. `make build` runs it after xcodebuild for the Mac app's, and `make build-mobile-app` for those of
+# the iPhone, iPad and Apple Watch apps.
 
 [[ $# -ge 1 && $# -le 2 ]] || {
     echo "usage: $0 <derived data> [configuration]" >&2
@@ -17,13 +19,26 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 # A target's catalogs, then the targets whose strings they hold, each in its project's build folder. Xcode builds a
 # package's target in <target>-t.build. OSMatesDomain's sentences are translated in OSMatesInterface's catalog (ADR-0275).
 # The App Intents metadata's strings name their table: parameter summaries go to Localizable, phrases to AppShortcuts.
-CATALOGS=(
-    "OSMates/Localizable.xcstrings OSMates/AppShortcuts.xcstrings" "OSMates.build/OSMates"
-    "OSMatesWorker/Localizable.xcstrings" "OSMates.build/OSMatesWorker"
-    "OSMatesAppLauncher/Localizable.xcstrings" "OSMates.build/OSMatesAppLauncher"
-    "Packages/OSMatesKit/Sources/OSMatesInterface/Resources/Localizable.xcstrings"
-    "OSMatesKit.build/OSMatesInterface OSMatesCore.build/OSMatesDomain"
-)
+if [[ "$CONFIGURATION" == *-iphonesimulator ]]; then
+    CATALOGS=(
+        "OSMatesMobile/Localizable.xcstrings" "OSMates.build/OSMatesMobile"
+        "OSMatesMobileNotifications/Localizable.xcstrings" "OSMates.build/OSMatesMobileNotifications"
+        "OSMatesMobileWidgets/Localizable.xcstrings" "OSMates.build/OSMatesMobileWidgets"
+    )
+elif [[ "$CONFIGURATION" == *-watchsimulator ]]; then
+    CATALOGS=(
+        "OSMatesWatch/Localizable.xcstrings" "OSMates.build/OSMatesWatch"
+        "OSMatesWatchWidgets/Localizable.xcstrings" "OSMates.build/OSMatesWatchWidgets"
+    )
+else
+    CATALOGS=(
+        "OSMates/Localizable.xcstrings OSMates/AppShortcuts.xcstrings" "OSMates.build/OSMates"
+        "OSMatesWorker/Localizable.xcstrings" "OSMates.build/OSMatesWorker"
+        "OSMatesAppLauncher/Localizable.xcstrings" "OSMates.build/OSMatesAppLauncher"
+        "Packages/OSMatesKit/Sources/OSMatesInterface/Resources/Localizable.xcstrings"
+        "OSMatesKit.build/OSMatesInterface OSMatesCore.build/OSMatesDomain"
+    )
+fi
 
 for ((i = 0; i < ${#CATALOGS[@]}; i += 2)); do
     catalogs=()

@@ -1,0 +1,18 @@
+{
+  "name": "Swift Service Lifecycle",
+  "supplier": "Organization: Swift Server Workgroup",
+  "version": {"packageResolved": "swift-service-lifecycle"},
+  "homepage": "https://github.com/swift-server/swift-service-lifecycle",
+  "source": {
+    "url": "https://github.com/swift-server/swift-service-lifecycle"
+  },
+  "files": {
+    "LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "NOTICE.txt": "e0583b716a12a866a2a1d7456c26a17d18e1ec70f0ecaf2c62ed77180d1db043"
+  },
+  "purl": "pkg:swift/github.com/swift-server/swift-service-lifecycle",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2019-2023 The ServiceLifecycle Project",
+  "notices": ["LICENSE.txt", "NOTICE.txt"],
+  "usage": ["linkedIntoOSMates"]
+}

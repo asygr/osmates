@@ -1,6 +1,7 @@
 import Foundation
 import OSMatesApplication
 import OSMatesDomain
+import Synchronization
 import Testing
 
 @testable import OSMatesHypervisor
@@ -12,7 +13,7 @@ import Testing
     let point = DisplayPoint(x: 5, y: 5)
 
     init() {
-        USBInputTests.configure(input, armed: false)
+        USBInputTests.configureAll(input)
     }
 
     @Test func aClosedGateQueuesNoPressMoveOrScrollAndAReleaseStillGoes() async throws {
@@ -46,6 +47,33 @@ import Testing
 
         #expect(input.keyboard.currentReport.allSatisfy { $0 == 0 })
         #expect(input.keyboard.backlog.waiting == 0)
+    }
+
+    @Test(arguments: [true, false]) func aMouseReportPastTheGateGoesNowhere(_ isClosed: Bool) async throws {
+        let gate = isClosed ? ViewInputGate() : ViewInputGate(opened: .now - .seconds(20))
+        let deadline = gate.deadline(after: 0)
+        if isClosed { gate.close() }
+        for report in [MouseReport(deltaX: 5), MouseReport(buttons: [.left]), MouseReport(wheelY: 1)] {
+            await #expect(throws: InputError.inputExpired, "\(report)") {
+                try await input.perform(report, deadline: deadline)
+            }
+        }
+        #expect(input.mouse.backlog.waiting == 0 && input.mouse.backlog.taken == 0)
+    }
+
+    // The viewer goes between the first and the second of the four reports.
+    @Test func aLongMotionStopsWhereTheViewerLeft() async throws {
+        let asked = Mutex(0)
+        let gate = ViewInputGate(hasLeft: {
+            asked.withLock { asked in
+                asked += 1
+                return asked > 1
+            }
+        })
+        await #expect(throws: InputError.inputExpired) {
+            try await input.perform(MouseReport(deltaX: 100_000), deadline: gate.deadline(at: .now + .seconds(10)))
+        }
+        #expect(USBInputTests.drain(input.mouse) == [USBInput.mouseReport(buttons: 0, deltaX: 32767)])
     }
 
     // The view's time stands still, so a loaded Mac's slow turns do not run out the item's 10 seconds.

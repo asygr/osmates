@@ -1,6 +1,13 @@
 // Usages on the Keyboard/Keypad page (HID Usage Tables 1.5, chapter 10), which the engine's USB keyboard reports and
 // from which the guest agent's keyboard takes its Linux key codes (ADR-0175).
 public enum KeyboardUsage {
+    private static let keys = Dictionary(uniqueKeysWithValues: Key.allCases.map { (of($0), $0) })
+
+    // Nil for a key no machine's keyboard has.
+    public static func key(of usage: UInt16) -> Key? {
+        UInt8(exactly: usage).flatMap { keys[$0] }
+    }
+
     public static func of(_ key: Key) -> UInt8 {
         switch key {
         case .a: 0x04

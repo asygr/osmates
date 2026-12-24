@@ -1,0 +1,6 @@
+POST /v1/questions/q1/answer HTTP/1.1
+Host: studio
+Content-Type: application/jose
+Content-Length: 6
+
+a..b.c

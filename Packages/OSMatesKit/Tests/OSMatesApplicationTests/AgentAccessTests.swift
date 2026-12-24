@@ -328,7 +328,7 @@ import Testing
         let mouse = USBDeviceKey(vendorID: 0x046D, productID: 0xC52B, serial: "1", name: "Receiver")
 
         for (operation, title) in [
-            (AgentOperation.forward(dev, adding: [web]), "forward port 8080 of this Mac to “dev”?"),
+            (AgentOperation.forward(dev, adding: [web]), "forward port 8080 of your Mac to “dev”?"),
             (.egress(dev, requesting: EgressRequest(rule: rule, reason: "packages")), "connect “dev” to example.com?"),
             (.usb(dev, attaching: mouse), "attach “Receiver” to “dev”?"),
             (.delete(dev, by: session.client.key), "Delete “dev”?"),

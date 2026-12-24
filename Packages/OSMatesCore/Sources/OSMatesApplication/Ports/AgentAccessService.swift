@@ -11,10 +11,18 @@ public protocol AgentAccessService: Sendable {
     // Questions after `sequence`, open or answered, waiting up to `wait` for the first.
     func approvals(after sequence: UInt64?, waiting wait: Duration) async throws -> [ApprovalRequest]
     func answer(_ id: ApprovalID, with answer: ApprovalAnswer) async throws
+    // By a paired Mac or a browser, which the others are told of.
+    func answer(_ id: ApprovalID, with answer: ApprovalAnswer, by device: DeviceReference) async throws
     // Whether the question is over. One nothing waits for ends after 30 seconds, unless the last wait keeps it open.
     func waitForApproval(_ id: ApprovalID, waiting wait: Duration, keepingOpen: Bool) async throws -> Bool
     // What this session's client may do with each machine.
     func machineAccess() async throws -> [VirtualMachineID: MachineAccess]
+}
+
+extension AgentAccessService {
+    public func answer(_ id: ApprovalID, with answer: ApprovalAnswer, by device: DeviceReference) async throws {
+        try await self.answer(id, with: answer)
+    }
 }
 
 // What the person sees of agents: the clients, the grants and the questions open now.

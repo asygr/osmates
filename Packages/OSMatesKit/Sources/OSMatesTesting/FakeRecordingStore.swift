@@ -103,6 +103,13 @@ public final class FakeRecordingStore: RecordingStore, Sendable {
         return UInt64(data.count)
     }
 
+    public func read(
+        _ file: String, from offset: UInt64, count: Int, of id: RecordingID, machine: VirtualMachineID
+    ) throws -> Data {
+        guard let data = self.data(file, of: id) else { throw Failure(description: "no file \(file)") }
+        return Data(data.dropFirst(Int(offset)).prefix(count))
+    }
+
     public func list() throws -> [StoredRecording] {
         if let reason = state.withLock({ $0.listingFailure }) { throw Failure(description: reason) }
         return state.withLock { state in

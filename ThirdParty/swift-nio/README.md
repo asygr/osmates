@@ -1,9 +1,11 @@
 # SwiftNIO
 
 The event loops, channels and HTTP/1.1 codec under `osmates-remoted`'s listeners
-([ADR-0150](../../docs/adr/0150-local-mcp-over-authenticated-http.md)), a Swift
-package only the helper links: NIOCore, NIOPosix, NIOHTTP1 with its copy of llhttp, NIOWebSocket with its copy of
-FreeBSD's `sha1.c`, and what they take in. The build reads its version from the project's `Package.resolved`.
+([ADR-0150](../../docs/adr/0150-local-mcp-over-authenticated-http.md)), a Swift package of which the Mac app links nothing else: NIOCore,
+NIOPosix, NIOHTTP1 with its copy of llhttp, NIOWebSocket with its copy of FreeBSD's `sha1.c`, the file system module
+Hummingbird takes in, and what they take in. The iPhone and iPad app links NIOCore and NIOPosix under its terminal
+([ADR-0276](../../docs/adr/0276-terminal-and-files-of-a-machine-on-the-phone.md)). The build reads the version from the
+project's `Package.resolved`.
 
 - License: Apache-2.0, in `LICENSE.txt`, with the project's `NOTICE.txt`; NIOHTTP1's llhttp is MIT, in
   `LICENSE-llhttp.txt`, the file `Sources/CNIOLLHTTP/LICENSE` of the package, unchanged; NIOCore's atomics are built

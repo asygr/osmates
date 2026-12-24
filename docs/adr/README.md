@@ -269,7 +269,23 @@ and 0137 to 0140 were never used.
 | 0259 | [Dialogs are as tall as what they ask, and Agents are plain pages](0259-dialogs-and-agents-pages-are-plain-pages.md) | accepted |
 | 0260 | [A Windows or Linux machine moves between a person's Macs, on one Mac at a time, through their own S3-compatible bucket, and a Windows machine's TPM state is sealed at rest and chosen at each clone](0260-one-machine-on-several-macs.md) | proposed |
 | 0261 | [A change to another project's code is a commit on OSMates' fork of it, stays in the fork, and the build takes that commit](0261-fork-changes-stay-in-forks.md) | accepted |
+| 0262 | [The remote API is one OpenAPI document, with its Swift code in the repository, for every device](0262-one-remote-api-from-an-openapi-document.md) | proposed |
+| 0263 | [The remote API's server is Hummingbird's HTTP on Network.framework, behind OSMates' own accept](0263-the-remote-apis-server.md) | proposed |
+| 0264 | [The iPhone and iPad app is a target of this project, over a package a Watch app can share](0264-iphone-and-ipad-app-in-this-repository.md) | proposed |
+| 0265 | [A machine's screen, sound and input go over one WebSocket in a small format of our own, in a module without dependencies](0265-the-screens-messages-are-a-format-of-our-own.md) | proposed |
+| 0266 | [`osmatesd` decides on every request of the remote API, and the helper carries it](0266-osmatesd-decides-for-the-remote-api.md) | proposed |
+| 0267 | [The worker speaks the screen's messages, and the remote helper carries them and tells when each came](0267-the-macs-end-of-a-machines-screen.md) | proposed |
+| 0268 | [One viewer module for iOS and macOS shows a machine's screen and sends input to it](0268-one-viewer-module-for-ios-and-macos.md) | proposed |
+| 0269 | [The Mac says what a device may do and how far it is, and the device sends each order under one key](0269-devices-orders-and-jobs.md) | proposed |
 | 0270 | [Checks hold what breaks a user or a release, with standard tools where one exists](0270-standard-checks-in-place-of-home-made-ones.md) | accepted |
 | 0271 | [A Shut Down a person chooses only asks the guest, wherever it is chosen](0271-a-persons-shut-down-only-asks.md) | accepted |
+| 0272 | [A move to another Mac is written down step by step, and a machine that doesn't arrive comes back](0272-a-move-is-written-down-and-comes-back.md) | proposed |
+| 0273 | [`osmatesd` signs an agent's questions, judges a device's answers, and owns the iCloud container](0273-questions-on-a-persons-devices.md) | proposed |
+| 0274 | [The phone answers a question by one signed token, over the Mac's connection or iCloud](0274-questions-and-notifications-on-the-phone.md) | proposed |
 | 0275 | [A failure carries its cause, and the app words it in the language of the person who reads](0275-failures-carry-their-cause.md) | proposed |
+| 0276 | [A device's terminal is SSH with its own key, and its files go through the guest agent](0276-terminal-and-files-of-a-machine-on-the-phone.md) | proposed |
+| 0277 | [Widgets show the app's last news, the Watch has keys of its own, and recordings are only looked at](0277-widgets-watch-and-recordings.md) | proposed |
+| 0278 | [The browser's page is a client of the remote API, in plain modules, and `osmatesd` decides for its session](0278-the-browsers-page-is-a-client-of-the-remote-api.md) | proposed |
+| 0279 | [A Mac is a client of another Mac's remote API through its remote helper, with the iPhone app's client](0279-a-mac-is-a-client-of-another.md) | proposed |
+| 0281 | [The iPhone and iPad app goes to App Store Connect by hand from GitHub Actions, and a release signs CloudKit](0281-app-store-release-of-the-mobile-app.md) | proposed |
 | 0282 | [One yes for each machine, and after it only what crosses into the Mac or can't be undone asks](0282-one-yes-for-each-machine.md) | accepted |

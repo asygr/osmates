@@ -1093,11 +1093,13 @@ date: 2026-12-17
     - **The wrapper:** `Contents/Helpers/osmatesd.app`, its program `Contents/MacOS/osmatesd`, its bundle ID
       `com.osmates.OSMates.Daemon`, the signing identifier osmatesd has today, so the requirement each XPC peer makes
       of it stays.
-    - **The App ID** `com.osmates.OSMates.Daemon` has the Virtualization and Enhanced Security capabilities, as Xcode
-      refuses a profile without the entitlements of each that osmatesd claims, and its Developer ID profile is
-      `OSMates Daemon Developer ID`. osmatesd claims `keychain-access-groups` with its own group alone, and no iCloud
-      entitlement. TN3137 says a provisioning profile must authorize the group. The group needs no capability: every
-      profile of an explicit App ID allows `D7HJ5TFYCU.*`, which covers it (TN3125).
+    - **The App ID** `com.osmates.OSMates.Daemon` has the iCloud, Virtualization and Enhanced Security capabilities, as
+      Xcode refuses a profile without the entitlements of each that osmatesd claims, and its Developer ID profile is
+      `OSMates Daemon Developer ID`. osmatesd claims `keychain-access-groups` with its own group alone, and CloudKit for
+      `iCloud.com.osmates.OSMates` in Production alone
+      ([ADR-0281](0281-app-store-release-of-the-mobile-app.md) point 6). TN3137 says a provisioning profile must
+      authorize the group. The group needs no capability: every profile of an explicit App ID allows `D7HJ5TFYCU.*`,
+      which covers it (TN3125).
     - **Its paths:**
       - The BundleProgram of `com.osmates.OSMates.Daemon` and `com.osmates.OSMates.Login` becomes
         `Contents/Helpers/osmatesd.app/Contents/MacOS/osmatesd` (ADR-0093 point 4, ADR-0123 point 3), and its rpath

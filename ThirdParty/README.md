@@ -12,6 +12,12 @@ Each component has a folder here:
 - `component.json`: the one place for its facts, which the build reads into the app's SPDX document and
   Help > Acknowledgments.
 
+## Two apps
+
+The Mac app and the iPhone and iPad app link different sets, which `usage` tells apart. The Mac app's SBOM and Help >
+Acknowledgments leave out what only has `linkedIntoMobileApp`. `scripts/build/copy-mobile-licenses.sh` copies the notices
+of every component with that usage into the iPhone and iPad app, for its Licenses page.
+
 ## Forks
 
 OSMates changes another project's code only in a fork in the `osmates` GitHub organization, never with patch files
@@ -60,9 +66,10 @@ The app carries these Windows guest components unchanged:
 The app updates itself with [Sparkle](https://github.com/sparkle-project/Sparkle).
 Sparkle uses MIT and the other licenses in its `LICENSE`, including bsdiff's BSD license.
 The command-line tool links Swift Argument Parser under Apache 2.0 with its Runtime Library Exception.
-In the official app, `osmatesd` links Swift OpenAPI Generator Runtime, its URLSession transport and Swift HTTP Types,
-under Apache 2.0, for its account client.
-The transport brings in Swift Collections, under Apache 2.0 with its Runtime Library Exception.
+`osmates-remoted` links SwiftNIO and, for the remote API, Hummingbird, Swift OpenAPI Generator Runtime, Swift HTTP Types
+and what they take in, under Apache 2.0, some with its Runtime Library Exception.
+In the official app, `osmatesd` links Swift OpenAPI Generator Runtime, its URLSession transport and Swift HTTP Types too,
+for its account client.
 `osmatesd` and `osmates-remoted` link swift-certificates, SwiftASN1, Swift Crypto and the BoringSSL it builds, under
 Apache 2.0.
 The worker links libtpms and OpenSSL's libcrypto.
@@ -99,8 +106,8 @@ Unicode CLDR's `windowsZones` maps your Mac's time zone to Windows' under Unicod
 | `licenseComments` | why the expression is what it is, when that is not plain |
 | `copyright` | the copyright notice |
 | `notices` | the files the window shows, in order, or `{"toolchain": "rust"}` for Rust's `COPYRIGHT-library` |
-| `usage` | `linkedIntoOSMates`, `loadedByOSMates`, `inOSMates`, `onAnswerDisc`, `downloadedOnFirstUse`, or `{"linkedIntoAgent": [<systems>]}` with a `version` of its own when the agents link it at another |
-| `officialAppOnly` | `true` for what only the official app's private package links; the SBOM names it only in a build that carries the license agreement |
+| `usage` | `linkedIntoOSMates`, `loadedByOSMates`, `inOSMates`, `onAnswerDisc`, `downloadedOnFirstUse`, `linkedIntoMobileApp`, or `{"linkedIntoAgent": [<systems>]}` with a `version` of its own when the agents link it at another |
+| `officialAppOnly` | `true` for what of the Mac app only the official app's private package links; the SBOM names it only in a build that carries the license agreement |
 | `binaryTargets` | what it goes into: binary targets of `Packages/OSMatesKit/Package.swift`, or the frameworks and programs the app's bundles embed |
 | `checkedWith` | the `rust` and `llvm-mingw` releases its facts were last checked with |
 
@@ -108,7 +115,8 @@ A script that downloads what the app links or carries reads the pin from the man
 reads OpenSSL's and libtpms', `scripts/build/build-guest-agent.sh` WinFsp's installer and
 `scripts/build/build-pipewire-helper.sh` glibc's and PipeWire's packages. `ComponentManifestTests` fails
 when a folder has no manifest, a notice or a listed file is missing or changed, a binary target, an xcframework or
-program the Xcode project embeds or a `Package.resolved` pin has no component, `build-libtpms.sh`, `build-virgl.sh` or
+program the Xcode project embeds or a `Package.resolved` pin has no component and isn't in the test's list of packages
+that no program links, `build-libtpms.sh`, `build-virgl.sh` or
 `build-guest-agent.sh` pins a version of its own, the Rust or llvm-mingw pin
 moves before `checkedWith` does, the agent's `Cargo.lock` gains a crate that compiles C, a folder carries
 patches, or a fork's source is not GitHub's archive of its commit. `WindowsDriverTests` and

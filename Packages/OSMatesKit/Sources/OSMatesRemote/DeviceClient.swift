@@ -66,6 +66,8 @@ public struct DeviceDialing: Sendable {
 
     // `answering` runs before the socket goes to osmatesd, whose state then drops the dial.
     public func dial(_ dial: RemoteDial, answering: @escaping @Sendable () async -> Void = {}) async {
+        // OSMatesMacClient's.
+        if case .known = dial.route { return }
         let connection: DeviceConnection
         do {
             connection = try await connect(dial)
@@ -80,6 +82,7 @@ public struct DeviceDialing: Sendable {
         case .events: await events(dial, connection.channel, reader: reader, answering: answering)
         case .mcp(let hello): await mcp(dial, hello, connection.channel, reader: reader, answering: answering)
         case .view: await view(dial, connection.channel, reader: reader, answering: answering)
+        case .known: await connection.channel.close(.normal)
         }
     }
 

@@ -16,6 +16,7 @@ struct LibraryView: View {
     @Environment(WindowRequests.self) private var requests
     @Environment(AgentQuestions.self) private var questions
     @Environment(CloudConsentsModel.self) private var cloudConsents
+    @Environment(PairedDevicesModel.self) private var pairedDevices
     @Environment(RemoteMacsModel.self) private var remoteMacs
     @Environment(UpdateModel.self) private var update
     @Environment(ActivityModel.self) private var activity
@@ -251,6 +252,12 @@ struct LibraryView: View {
         if CloudConsentID(url: url) != nil {
             if cloudConsents.open(url) {
                 openWindow(id: CloudConsentWindow.id)
+            }
+            return
+        }
+        if let question = PairedDevicesModel.question(in: url) {
+            if pairedDevices.question?.id == question {
+                openWindow(id: DeviceQuestionWindow.id)
             }
             return
         }

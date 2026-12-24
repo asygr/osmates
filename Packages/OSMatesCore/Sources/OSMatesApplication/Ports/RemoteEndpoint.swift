@@ -123,6 +123,14 @@ public protocol CloudMCPEndpoint: RemoteEndpoint {
     func keepGrants(_ grants: Set<CloudGrantID>) async
 }
 
+// `/mcp` for the agents of paired Macs. The connection says which Mac asks, and that Mac which of its programs does
+// (docs/remote-protocol.md, An agent on another Mac).
+public protocol DeviceMCPEndpoint: RemoteSessionHolder {
+    func respond(
+        to head: HTTPHead, body: Data, peer: String, of client: AgentClient, on mac: RemoteDeviceID
+    ) async -> HTTPReply
+}
+
 // A listener the helper started, which it closes when Local goes off or it drains.
 public protocol RemoteListener: Sendable {
     func close() async

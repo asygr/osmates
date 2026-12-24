@@ -348,11 +348,11 @@ public actor VirtualMachineRunner {
     var heldByCallers = CallersHeldInput()
     // The key each caller's mapped keyDown pressed, which its keyUp lifts (ADR-0115).
     var shortcutKeys: [InputCaller: [Key: Key]] = [:]
-    // The person's input on the machine's window that waits for the input turn, oldest first (ADR-0043), and the
-    // relative mouse's buttons last sent (ADR-0113).
+    // The person's input on the machine's window that waits for the input turn, oldest first (ADR-0043).
     var windowInputs: [WindowInput] = []
     var isSendingWindowInput = false
-    var mouseButtons: Set<MouseButton> = []
+    // The relative mouse's buttons that the window and each screen hold (ADR-0113).
+    var mouseButtons: [InputCaller: Set<MouseButton>] = [:]
     private let changeTurns = TurnQueue()
     let lifecycleTurns = TurnQueue()
     // A person's pause past its checks, which a shutdown waits for and lifts.
@@ -521,6 +521,10 @@ public actor VirtualMachineRunner {
     // A view's socket pair: this end for the view, the other for osmatesd to hand on (ADR-0174).
     let viewChannels: (@Sendable () throws -> (local: any ViewChannel, remote: FileHandle))?
     var views: [UUID: RunnerView] = [:]
+    // The remote API's views, and their sockets' pair.
+    let screenHost: (any ScreenHosting)?
+    let screenChannels: (@Sendable () throws -> (local: any ViewChannel, remote: FileHandle))?
+    var screens: [UUID: RunnerScreen] = [:]
     var viewsAgentPointer: ViewPoint?
 
     public init(
@@ -546,6 +550,8 @@ public actor VirtualMachineRunner {
         socketPairs: (@Sendable () throws -> (local: any HostStream, remote: FileHandle))? = nil,
         forwardTiming: PortForwarding.Timing = PortForwarding.Timing(),
         viewChannels: (@Sendable () throws -> (local: any ViewChannel, remote: FileHandle))? = nil,
+        screenHost: (any ScreenHosting)? = nil,
+        screenChannels: (@Sendable () throws -> (local: any ViewChannel, remote: FileHandle))? = nil,
         showWindow: @escaping @Sendable () async -> Void = {},
         seamless: SeamlessWindows? = nil,
         shareEvents: ShareEventReplay.Host? = nil,
@@ -603,6 +609,8 @@ public actor VirtualMachineRunner {
         self.socketPairs = socketPairs
         self.forwardTiming = forwardTiming
         self.viewChannels = viewChannels
+        self.screenHost = screenHost
+        self.screenChannels = screenChannels
     }
 
     // An installation rejoins from here on, before its machine runs (ADR-0063).
@@ -946,6 +954,7 @@ public actor VirtualMachineRunner {
             letGoOfCallersInputAfterTheTurn()
             await forEachResizing { await $0.guestPaused() }
         }
+        showChangeInScreens()
         await report(.paused, detail: .hold(reason))
         pauseAnswered(change)
     }
@@ -954,6 +963,7 @@ public actor VirtualMachineRunner {
         guard pauseReason != nil else { return }
         pauseReason = nil
         heldScreen = nil
+        showChangeInScreens()
         let now = guestNow
         quiet.hold(isTakingSnapshot ? .takingSnapshot : nil, at: now)
         hostSleep.paused(nil, at: now)

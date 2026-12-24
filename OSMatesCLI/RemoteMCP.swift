@@ -2,12 +2,14 @@ import Darwin
 import Foundation
 import OSMatesClients
 import OSMatesDomain
+import OSMatesMacClient
 import OSMatesPlatform
 import OSMatesXPC
 
 // `osmates mcp --mac` (ADR-0151 point 6).
 enum RemoteMCP {
     static func run(mac: String, profile: AgentProfile) async throws {
+        if MacClientSwitch.isOn { return try await OtherMacsCommand.serve(mac: mac, profile: profile) }
         let service = makeService()
         let relay = RemoteMCPRelay { resuming in
             let (connection, socket) = try await service.connectRemoteMac(

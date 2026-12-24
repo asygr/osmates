@@ -1,0 +1,18 @@
+{
+  "name": "SwiftNIO Extras",
+  "supplier": "Organization: Apple Inc.",
+  "version": {"packageResolved": "swift-nio-extras"},
+  "homepage": "https://github.com/apple/swift-nio-extras",
+  "source": {
+    "url": "https://github.com/apple/swift-nio-extras"
+  },
+  "files": {
+    "LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "NOTICE.txt": "722817c4c450c062f1f6e7b9df36733c0f6983aaad3e5e4aa5d76fe23d90010a"
+  },
+  "purl": "pkg:swift/github.com/apple/swift-nio-extras",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2017, 2018 The SwiftNIO Project",
+  "notices": ["LICENSE.txt", "NOTICE.txt"],
+  "usage": ["linkedIntoOSMates"]
+}

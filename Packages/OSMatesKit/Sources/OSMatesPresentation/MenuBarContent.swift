@@ -1,4 +1,5 @@
 import Foundation
+import OSMatesApplication
 import OSMatesDomain
 
 // What the menu bar extra lists: the agents' questions, this Mac's and its paired Macs', each machine a worker runs or

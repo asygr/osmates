@@ -7,8 +7,8 @@ public enum NetworkListener {
     public static let serviceType = "_osmates._tcp"
 }
 
-// A device that is the person on this Mac, by an id this Mac gives it: `mac-` for a paired Mac, `key-` for a passkey,
-// and 12 lowercase hexadecimal digits.
+// A device that is the person on this Mac: `mac-` for a paired Mac or `key-` for a passkey with 12 lowercase hexadecimal
+// digits this Mac gives it, or for a device of the remote API the RFC 7638 thumbprint of its TLS key.
 public struct RemoteDeviceID: Hashable, Sendable, Codable, LosslessStringConvertible, Comparable {
     static let macPrefix = "mac-"
     static let passkeyPrefix = "key-"
@@ -27,14 +27,29 @@ public struct RemoteDeviceID: Hashable, Sendable, Codable, LosslessStringConvert
         self.rawValue = rawValue
     }
 
+    // `point` is a P-256 key's 64 bytes, x and y.
+    init(thumbprintOf point: Data) {
+        self.init(unchecked: JWK(point: point).thumbprint)
+    }
+
     public init?(_ description: String) {
-        guard description.hasPrefix(Self.macPrefix) || description.hasPrefix(Self.passkeyPrefix),
-            description.dropFirst(4).isASCIIHex(count: 12, allowingUppercase: false)
-        else { return nil }
+        guard Self.isGiven(description) || Self.isThumbprint(description) else { return nil }
         rawValue = description
     }
 
+    private static func isGiven(_ text: String) -> Bool {
+        (text.hasPrefix(macPrefix) || text.hasPrefix(passkeyPrefix))
+            && text.dropFirst(4).isASCIIHex(count: 12, allowingUppercase: false)
+    }
+
+    // 32 bytes in the one base64url form they have.
+    private static func isThumbprint(_ text: String) -> Bool {
+        text.utf8.count == 43 && Base64URL.decode(text).map(Base64URL.encode) == text
+    }
+
     public var isPasskey: Bool { rawValue.hasPrefix(Self.passkeyPrefix) }
+    // A device of the remote API, never a Mac of today's pairing or a passkey.
+    public var isThumbprint: Bool { Self.isThumbprint(rawValue) }
 
     public var description: String { rawValue }
 
@@ -112,6 +127,12 @@ public enum DeviceName {
         let printable = GuestText.printable(name).trimmingCharacters(in: .whitespaces)
         guard !printable.isEmpty, printable.count <= maximumLength, printable == name else { return nil }
         return printable
+    }
+
+    // As a device of the remote API may call itself, or say its model: 1 to 64 Unicode scalars, all printable.
+    public static func isSayable(_ name: String) -> Bool {
+        (1...maximumLength).contains(name.unicodeScalars.count) && GuestText.printable(name) == name
+            && !name.allSatisfy(\.isWhitespace)
     }
 
     // This Mac's own, cut to fit.
@@ -204,7 +225,7 @@ public struct RemoteDeviceBook: Codable, Hashable, Sendable {
 
     // By id or name: ids are unique, and a name two lists hold needs its id.
     public func find(_ name: String) throws(RemoteDeviceProblem) -> DeviceMatch {
-        if let id = RemoteDeviceID(name) {
+        if let id = RemoteDeviceID(name), !id.isThumbprint {
             if let mac = paired.first(where: { $0.id == id }) { return .paired(mac) }
             if let mac = reached.first(where: { $0.id == id }) { return .reached(mac) }
             if let passkey = passkeys.first(where: { $0.id == id }) { return .passkey(passkey) }
@@ -548,6 +569,8 @@ public enum RemoteDialRoute: Codable, Hashable, Sendable {
     case events
     case mcp(DeviceMCPHello)
     case view(machine: String)
+    // Over the other Mac's remote API.
+    case known(KnownMacDial)
 }
 
 // A dial in osmatesd's state for the helper: where, the key to pin unless it pairs, and what for.
@@ -577,6 +600,8 @@ public struct RemoteDial: Codable, Hashable, Sendable {
 public enum RemoteDialOutcome: Codable, Hashable, Sendable {
     // The host's session for MCP, which a cut connection takes back within 2 minutes.
     case connected(session: RemoteSessionID?)
+    // What the other Mac said of a machine this one sends there, without a socket.
+    case answered(ArrivalAnswer)
     // A ServiceError's code and text, as the host or this helper refused it.
     case failed(DeviceRefusal)
     // This Mac's device key doesn't serve without the person, whether or not This Network is on.

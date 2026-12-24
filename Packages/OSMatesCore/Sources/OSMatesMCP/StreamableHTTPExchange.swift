@@ -25,16 +25,19 @@ public struct MCPEndpointRules: Hashable, Sendable {
         case tokens
         // A cloud client's `osa_` access tokens at this Funnel name, refused with RFC 9728's challenge (ADR-0194).
         case cloud(TailnetName)
+        // None: a paired Mac's client certificate said who it is.
+        case devices
     }
 
     public var path: String
-    // Host values it answers to; any other is a name rebound to this Mac, answered 421.
-    public var hosts: Set<String>
+    // Host values it answers to; any other is a name rebound to this Mac, answered 421. Nil for a client that pins this
+    // Mac's key and connects by address.
+    public var hosts: Set<String>?
     // An Origin outside these is 403; a request without one, as clients that are not browsers send, passes.
     public var origins: Set<String>
     public var credentials: Credentials
 
-    public init(path: String, hosts: Set<String>, origins: Set<String>, credentials: Credentials = .tokens) {
+    public init(path: String, hosts: Set<String>?, origins: Set<String>, credentials: Credentials = .tokens) {
         self.path = path
         self.hosts = hosts
         self.origins = origins
@@ -43,6 +46,9 @@ public struct MCPEndpointRules: Hashable, Sendable {
 
     public static let local = MCPEndpointRules(
         path: LocalListener.path, hosts: LocalListener.hosts, origins: LocalListener.origins)
+
+    // Programs send no Origin, so a page's request is refused.
+    public static let devices = MCPEndpointRules(path: "/mcp", hosts: nil, origins: [], credentials: .devices)
 
     public static func cloud(_ name: TailnetName) -> MCPEndpointRules {
         MCPEndpointRules(
@@ -55,6 +61,7 @@ public struct MCPEndpointRules: Hashable, Sendable {
         switch credentials {
         case .tokens: StreamableHTTPExchange.bearer(head)
         case .cloud: StreamableHTTPExchange.bearer(head, prefix: CloudSecret.access)
+        case .devices: nil
         }
     }
 
@@ -63,6 +70,7 @@ public struct MCPEndpointRules: Hashable, Sendable {
     public func unauthorized(refused: Bool) -> HTTPAnswer {
         switch credentials {
         case .tokens: StreamableHTTPExchange.unauthorized
+        case .devices: HTTPAnswer(status: 401)
         case .cloud(let name):
             HTTPAnswer(
                 status: 401,
@@ -90,9 +98,11 @@ public enum StreamableHTTPExchange {
 
     // Host, path, Origin and method, before anything else is read; nil lets the request on.
     public static func screen(_ head: HTTPHead, rules: MCPEndpointRules) -> HTTPAnswer? {
-        let hosts = head.values("Host")
-        guard hosts.count == 1, let host = hosts.first, rules.hosts.contains(host.lowercased()) else {
-            return HTTPAnswer(status: 421)
+        if let own = rules.hosts {
+            let hosts = head.values("Host")
+            guard hosts.count == 1, let host = hosts.first, own.contains(host.lowercased()) else {
+                return HTTPAnswer(status: 421)
+            }
         }
         guard head.path == rules.path else {
             return HTTPAnswer(status: 404)
@@ -230,6 +240,18 @@ public enum StreamableHTTPExchange {
         ("tools/call", "name"), ("resources/read", "uri"), ("prompts/get", "name"), ("tasks/get", "taskId"),
         ("tasks/update", "taskId"), ("tasks/cancel", "taskId"),
     ]
+
+    // What a request's Mcp-Name has to say, as its client writes it.
+    public static func name(of method: String, _ params: JSONValue?) -> String? {
+        named.first { $0.method == method }.flatMap { params?[$0.member]?.stringValue }
+    }
+
+    public static func encodedName(_ name: String) -> String {
+        let isPlain =
+            name.utf8.allSatisfy { (0x20...0x7E).contains($0) } && !name.hasPrefix(base64Prefix)
+            && name.first != " " && name.last != " "
+        return isPlain ? name : base64Prefix + Data(name.utf8).base64EncodedString() + base64Suffix
+    }
 
     // The 2026-07-28 headers against the body; nil when they agree.
     static func mismatch(_ head: HTTPHead, _ message: JSONRPCMessage, version: String) -> String? {

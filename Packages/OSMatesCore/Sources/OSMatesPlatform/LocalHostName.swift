@@ -5,4 +5,9 @@ public enum LocalHostName {
     public static func current() -> String {
         SCDynamicStoreCopyLocalHostName(nil) as String? ?? ""
     }
+
+    // As About This Mac shows it.
+    public static func computer() -> String {
+        SCDynamicStoreCopyComputerName(nil, nil) as String? ?? ""
+    }
 }

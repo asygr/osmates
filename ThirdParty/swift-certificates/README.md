@@ -5,7 +5,8 @@ subject `OSMates device` and a random serial, which This Network's listener and 
 ([ADR-0151](../../docs/adr/0151-mac-pairing-and-remote-machine-control.md)).
 `osmatesd` links it too, for its credential authority's certificates and revocation list
 ([ADR-0160](../../docs/adr/0160-proxy-credentials.md)) and a boot loader's Authenticode signatures
-([ADR-0167](../../docs/adr/0167-secure-boot-for-signed-linux-loaders.md)); nothing else of OSMates does. Its `X509`
+([ADR-0167](../../docs/adr/0167-secure-boot-for-signed-linux-loaders.md)), and the iPhone and iPad app
+for its self-signed certificate; nothing else of OSMates does. Its `X509`
 takes in swift-asn1 and swift-crypto's `Crypto` and `CryptoExtras`, which builds BoringSSL. The build reads its
 version from the project's `Package.resolved`.
 

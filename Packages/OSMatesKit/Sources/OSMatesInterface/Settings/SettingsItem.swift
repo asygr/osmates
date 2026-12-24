@@ -7,7 +7,7 @@ public enum SettingsItem: String, SettingsIndexEntry {
     case edition, signIn, coverage, editionFeatures
     case agentApps
     case commandLineLink, commandLinePath, sshByName, sshQualifiedNames
-    case remoteThisMac, remoteThisNetwork, pairedMacs, tailnetBrowser, cloudClients, remoteTokens
+    case remoteThisMac, remoteThisNetwork, pairedDevices, pairedMacs, tailnetBrowser, cloudClients, remoteTokens
     case roamingStores, roamingMacs, checkpointAtShutdown
     case backUpMachines, downloadedImages
     case version, automaticChecks, automaticDownloads, betaVersions, newerRelease, checkNow
@@ -19,7 +19,9 @@ public enum SettingsItem: String, SettingsIndexEntry {
         case .edition, .signIn, .coverage, .editionFeatures: .account
         case .agentApps: .agents
         case .commandLineLink, .commandLinePath, .sshByName, .sshQualifiedNames: .commandLine
-        case .remoteThisMac, .remoteThisNetwork, .pairedMacs, .tailnetBrowser, .cloudClients, .remoteTokens: .remote
+        case .remoteThisMac, .remoteThisNetwork, .pairedDevices, .pairedMacs, .tailnetBrowser, .cloudClients,
+            .remoteTokens:
+            .remote
         case .roamingStores, .roamingMacs, .checkpointAtShutdown: .roaming
         case .backUpMachines, .downloadedImages: .storage
         case .version, .automaticChecks, .automaticDownloads, .betaVersions, .newerRelease, .checkNow: .updates
@@ -35,7 +37,8 @@ public enum SettingsItem: String, SettingsIndexEntry {
             .row
         case .recoveryKey, .backgroundService, .edition, .signIn, .coverage, .editionFeatures, .agentApps,
             .sshQualifiedNames,
-            .remoteThisMac, .remoteThisNetwork, .pairedMacs, .tailnetBrowser, .cloudClients, .remoteTokens,
+            .remoteThisMac, .remoteThisNetwork, .pairedDevices, .pairedMacs, .tailnetBrowser, .cloudClients,
+            .remoteTokens,
             .downloadedImages, .newerRelease, .checkNow, .sentReports, .roamingStores, .roamingMacs:
             .section
         }
@@ -60,6 +63,7 @@ public enum SettingsItem: String, SettingsIndexEntry {
         case .sshQualifiedNames: LocalizedStringResource("Reached with .osmates", bundle: Self.bundle)
         case .remoteThisMac: LocalizedStringResource("Serve MCP over HTTP on this Mac", bundle: Self.bundle)
         case .remoteThisNetwork: LocalizedStringResource("Let your other Macs connect", bundle: Self.bundle)
+        case .pairedDevices: LocalizedStringResource("iPhone and iPad", bundle: Self.bundle)
         case .pairedMacs: LocalizedStringResource("Paired Macs", bundle: Self.bundle)
         case .tailnetBrowser: LocalizedStringResource("Let browsers in your tailnet sign in", bundle: Self.bundle)
         case .cloudClients: LocalizedStringResource("Let cloud clients connect", bundle: Self.bundle)
@@ -204,6 +208,13 @@ public enum SettingsItem: String, SettingsIndexEntry {
                 LocalizedStringResource("keys", bundle: Self.bundle),
                 LocalizedStringResource("fingerprint", bundle: Self.bundle),
                 LocalizedStringResource("device key", bundle: Self.bundle),
+            ]
+        case .pairedDevices:
+            [
+                LocalizedStringResource("pair", bundle: Self.bundle),
+                LocalizedStringResource("phones", bundle: Self.bundle),
+                LocalizedStringResource("QR code", bundle: Self.bundle),
+                LocalizedStringResource("Apple Watch", bundle: Self.bundle),
             ]
         case .pairedMacs:
             [

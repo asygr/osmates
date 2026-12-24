@@ -135,6 +135,15 @@ public final class FileRecordingStore: RecordingStore, Sendable {
         return UInt64(status.st_size)
     }
 
+    public func read(
+        _ file: String, from offset: UInt64, count: Int, of id: RecordingID, machine: VirtualMachineID
+    ) throws -> Data {
+        let handle = try Self.plainFile(
+            folder(of: id, machine: machine).appending(path: file).path(percentEncoded: false))
+        try handle.seek(toOffset: offset)
+        return try handle.read(upToCount: count) ?? Data()
+    }
+
     public func list() throws -> [StoredRecording] {
         let manager = FileManager.default
         guard manager.fileExists(atPath: folder.path(percentEncoded: false)) else { return [] }

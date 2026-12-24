@@ -3,20 +3,27 @@ import AppKit
 import OSMatesDomain
 import OSMatesPlatform
 import OSMatesPresentation
+import OSMatesScreenViewer
 import SwiftUI
 
 // The view's video in an AVSampleBufferDisplayLayer, which SwiftUI has no view for. Flipped, so its points run from
 // the top left as the display's pixels do.
 @MainActor
 final class RemoteDisplayView: NSView {
-    let videoLayer = AVSampleBufferDisplayLayer()
+    let videoLayer: AVSampleBufferDisplayLayer
     var focusChanged: ((Bool) -> Void)?
     var windowChanged: ((NSWindow?) -> Void)?
-    var boundsChanged: ((NSRect) -> Void)?
+    // With the screen's points in pixels, and its refresh rate.
+    var boundsChanged: ((NSRect, _ scale: CGFloat, _ framesPerSecond: Int) -> Void)?
+    // Over the display. Nil leaves the Mac's own.
+    var machineCursor: NSCursor? {
+        didSet { if machineCursor !== oldValue { window?.invalidateCursorRects(for: self) } }
+    }
     private var tracking: NSTrackingArea?
 
-    override init(frame: NSRect) {
-        super.init(frame: frame)
+    init(layer videoLayer: AVSampleBufferDisplayLayer = AVSampleBufferDisplayLayer()) {
+        self.videoLayer = videoLayer
+        super.init(frame: .zero)
         videoLayer.videoGravity = .resizeAspect
         layer = videoLayer
         wantsLayer = true
@@ -50,7 +57,21 @@ final class RemoteDisplayView: NSView {
 
     override func layout() {
         super.layout()
-        boundsChanged?(bounds)
+        sayBounds()
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        sayBounds()
+    }
+
+    private func sayBounds() {
+        boundsChanged?(bounds, window?.backingScaleFactor ?? 1, window?.screen?.maximumFramesPerSecond ?? 60)
+    }
+
+    override func resetCursorRects() {
+        super.resetCursorRects()
+        if let machineCursor { addCursorRect(bounds, cursor: machineCursor) }
     }
 
     // Moves reach the capture while the window is key.
@@ -69,6 +90,13 @@ final class RemoteDisplayView: NSView {
 struct RemoteDisplay: NSViewRepresentable {
     let view: RemoteDisplayView
     let help: String
+    var pointer: Pointer?
+
+    struct Pointer: Equatable {
+        var look: ScreenPointer.Look
+        // Points of the view for a pixel of the machine's.
+        var scale: Double
+    }
 
     func makeNSView(context: Context) -> RemoteDisplayView {
         view.toolTip = help
@@ -78,6 +106,32 @@ struct RemoteDisplay: NSViewRepresentable {
 
     func updateNSView(_ view: RemoteDisplayView, context: Context) {
         view.toolTip = help
+        guard context.coordinator.pointer != pointer else { return }
+        context.coordinator.pointer = pointer
+        view.machineCursor = pointer.flatMap(Self.cursor)
+    }
+
+    func makeCoordinator() -> Shown { Shown() }
+
+    @MainActor final class Shown {
+        var pointer: Pointer?
+    }
+
+    // The machine's own pointer takes the place of the Mac's, so that one shows and not two.
+    private static func cursor(_ pointer: Pointer) -> NSCursor? {
+        switch pointer.look {
+        case .own: return nil
+        case .image(let shown):
+            guard let bitmap = NSBitmapImageRep(data: shown.png) else { return nil }
+            let scale = pointer.scale
+            let image = NSImage(
+                size: NSSize(width: Double(bitmap.pixelsWide) * scale, height: Double(bitmap.pixelsHigh) * scale))
+            image.addRepresentation(bitmap)
+            return NSCursor(
+                image: image, hotSpot: NSPoint(x: Double(shown.hotX) * scale, y: Double(shown.hotY) * scale))
+        case .hidden, .inPicture:
+            return NSCursor(image: NSImage(size: NSSize(width: 1, height: 1)), hotSpot: .zero)
+        }
     }
 }
 
@@ -116,8 +170,10 @@ final class RemoteInputCapture {
             apply(state.focusChanged(displayHasFocus: focused))
         }
         view.windowChanged = { [weak self] window in self?.follow(window) }
-        view.boundsChanged = { [weak model] bounds in
+        view.boundsChanged = { [weak model] bounds, scale, framesPerSecond in
             model?.bounds = ViewRect(x: 0, y: 0, width: bounds.width, height: bounds.height)
+            model?.show(
+                width: bounds.width, height: bounds.height, scale: scale, framesPerSecond: framesPerSecond)
         }
         model.onStall = { [weak self] in self?.release() }
         follow(view.window)

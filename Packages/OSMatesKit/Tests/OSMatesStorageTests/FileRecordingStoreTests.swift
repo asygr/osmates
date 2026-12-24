@@ -40,6 +40,24 @@ import Testing
         return id
     }
 
+    @Test func readsAPartOfAFileAndNoLink() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = store
+        try store.prepare()
+        let id = try open(store)
+        _ = try store.writeOnce(Data(0..<10), named: "video-1.mp4", of: id, machine: Self.machine.id)
+        func read(_ file: String, _ offset: UInt64) throws -> Data {
+            try store.read(file, from: offset, count: 4, of: id, machine: Self.machine.id)
+        }
+        #expect(try read("video-1.mp4", 3) == Data(3..<7))
+        #expect(try read("video-1.mp4", 8) == Data(8..<10))
+        #expect(try read("video-1.mp4", 10).isEmpty)
+        let recording = store.folder(of: id, machine: Self.machine.id)
+        try FileManager.default.createSymbolicLink(
+            at: recording.appending(path: "video-2.mp4"), withDestinationURL: recording.appending(path: "video-1.mp4"))
+        #expect(throws: (any Error).self) { try read("video-2.mp4", 0) }
+    }
+
     @Test func makesAFolderOnlyItsOwnerReadsAndBackupsLeaveOut() throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         let store = store

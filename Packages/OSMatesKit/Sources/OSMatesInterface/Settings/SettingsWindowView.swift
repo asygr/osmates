@@ -26,6 +26,7 @@ extension View {
 public struct SettingsWindowView: View {
     @Environment(SettingsNavigation.self) private var navigation
     @Environment(AgentAppsModel.self) private var agentApps: AgentAppsModel?
+    @Environment(PairedDevicesModel.self) private var devices: PairedDevicesModel?
     private let notificationsAreOff: Bool
     private let licenseAgreement: URL
     private let privacyPolicy: URL
@@ -50,7 +51,10 @@ public struct SettingsWindowView: View {
     }
 
     private var search: SettingsSearch<SettingsItem> {
-        SettingsSearch(extraWords: [.agentApps: agentApps?.apps.map(\.name) ?? []])
+        // The section shows only while the Mac serves the remote API.
+        SettingsSearch(
+            entries: SettingsItem.allCases.filter { $0 != .pairedDevices || devices?.isServed == true },
+            extraWords: [.agentApps: agentApps?.apps.map(\.name) ?? []])
     }
 
     @ViewBuilder private func pane(_ pane: SettingsPane) -> some View {

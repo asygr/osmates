@@ -1,4 +1,5 @@
 import Foundation
+import OSMatesApplication
 import OSMatesDomain
 
 // What a machine does now: one phase and what qualifies it, the overlays in the order a status line names them. Every

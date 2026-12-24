@@ -10,6 +10,10 @@ import SwiftUI
 public struct RemoteSettingsView: View {
     @Environment(RemoteSettingsModel.self) private var model
     @Environment(PairingModel.self) private var pairing
+    @Environment(PairedDevicesModel.self) private var devices: PairedDevicesModel?
+    // While this Mac reaches others over their remote API (ADR-0279).
+    @Environment(KnownMacsModel.self) private var known: KnownMacsModel?
+    @Environment(RoamingSettingsModel.self) private var roaming: RoamingSettingsModel?
     @Environment(LibraryModel.self) private var library
     @Environment(ManagedPolicyModel.self) private var policy: ManagedPolicyModel?
     @State private var isMakingToken = false
@@ -21,6 +25,8 @@ public struct RemoteSettingsView: View {
     @State private var isAddingPasskey = false
     @State private var removing: DeviceReference?
     @State private var revokingClient: CloudGrant?
+    @State private var isAddingDevice = false
+    @State private var isAddingMac = false
 
     public init() {}
 
@@ -39,7 +45,16 @@ public struct RemoteSettingsView: View {
             }
             thisMac
             thisNetwork
-            pairedMacs
+            if let devices, devices.isServed {
+                PairedDevicesSection(devices: devices) { isAddingDevice = true }
+            }
+            if let known {
+                KnownMacsSection(
+                    known: known, devices: devices, roaming: roaming, connect: { isConnecting = true },
+                    pair: { isAddingMac = true })
+            } else {
+                pairedMacs
+            }
             tailnetBrowser
             cloudClients
             tokens
@@ -69,6 +84,14 @@ public struct RemoteSettingsView: View {
             Text(
                 "Its browsers are signed out now and get no more notifications. Add it again to sign in.",
                 bundle: .module)
+        }
+        .sheet(isPresented: $isAddingDevice, onDismiss: addingClosed) {
+            AddDeviceSheet()
+                .environment(devices)
+        }
+        .sheet(isPresented: $isAddingMac, onDismiss: addingClosed) {
+            AddDeviceSheet(isMac: true)
+                .environment(devices)
         }
         .sheet(isPresented: $isPairing, onDismiss: pairingClosed) {
             PairingSheet()
@@ -157,6 +180,7 @@ public struct RemoteSettingsView: View {
         } message: { failure in
             Text(verbatim: failure.shownSuggestion)
         }
+        .modifier(DeviceFailureAlert(devices: devices))
         .task { await model.follow() }
         .task { await policy?.refresh() }
     }
@@ -496,6 +520,10 @@ public struct RemoteSettingsView: View {
             guard case .running = item.state else { return false }
             return item.configuration?.keepsMacAwake == true
         }
+    }
+
+    private func addingClosed() {
+        Task { await devices?.endAdding() }
     }
 
     private func pairingClosed() {

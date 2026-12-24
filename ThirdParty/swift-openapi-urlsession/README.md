@@ -1,10 +1,13 @@
 # Swift OpenAPI URLSession Transport
 
 The transport that sends the official app's generated `/v2` client through `URLSession`, for the account client
-([ADR-0212](../../docs/adr/0212-account-sign-in-and-entitlements.md)). Only `osmatesd` of the official app links it,
-through the private package `Packages/OSMatesEdition/Pro`, whose manifest names it. With `officialAppOnly`, the SBOM
+([ADR-0212](../../docs/adr/0212-account-sign-in-and-entitlements.md)). On the Mac only `osmatesd` of the official
+app links it, through the private package `Packages/OSMatesEdition/Pro`, whose manifest names it. With `officialAppOnly`, the SBOM
 and Help > Acknowledgments of a build without that package leave it out. It brings in swift-collections'
 `DequeModule`. The build reads its version from the project's `Package.resolved`.
+
+The iPhone and iPad app links it in every build, for the remote API
+([ADR-0262](../../docs/adr/0262-one-remote-api-from-an-openapi-document.md)).
 
 - License: Apache-2.0, in `LICENSE.txt`, with the project's `NOTICE.txt`.
 

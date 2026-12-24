@@ -32,7 +32,8 @@ import Testing
     @Test func aPaneNameListsAllItHolds() {
         #expect(
             found("remote") == [
-                .remoteThisMac, .remoteThisNetwork, .pairedMacs, .tailnetBrowser, .cloudClients, .remoteTokens,
+                .remoteThisMac, .remoteThisNetwork, .pairedDevices, .pairedMacs, .tailnetBrowser, .cloudClients,
+                .remoteTokens,
             ])
         #expect(found("general") == [.menuBarExtra, .quitChoice, .recoveryKey, .backgroundService])
         #expect(found("privacy") == [.crashReports, .usageStatistics, .sentReports])
@@ -45,6 +46,13 @@ import Testing
     @Test func aPaneNameNarrowsWithAnotherWord() {
         #expect(found("updates beta") == [.betaVersions])
         #expect(found("privacy usage") == [.usageStatistics])
+    }
+
+    @Test func onlyWhatThePanesShowIsFound() {
+        let shown = SettingsItem.allCases.filter { $0 != .pairedDevices }
+        let search = SettingsSearch(entries: shown, locale: Locale(identifier: "en_US"))
+        #expect(found("ipad") == [.pairedDevices])
+        #expect(search.results(for: "ipad").isEmpty)
     }
 
     @Test func nothingIsFoundForAnUnknownWord() {

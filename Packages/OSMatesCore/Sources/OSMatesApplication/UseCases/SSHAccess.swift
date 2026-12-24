@@ -9,10 +9,15 @@ public struct SSHAccess: Sendable {
         // is asked meanwhile.
         public var hostKeyWait: Duration
         public var poll: Duration
+        // False for one that would rather ask again than pin keys cloud-init may still replace.
+        public var pinsWhileSettingUp: Bool
 
-        public init(hostKeyWait: Duration = .seconds(60), poll: Duration = .seconds(1)) {
+        public init(
+            hostKeyWait: Duration = .seconds(60), poll: Duration = .seconds(1), pinsWhileSettingUp: Bool = true
+        ) {
             self.hostKeyWait = hostKeyWait
             self.poll = poll
+            self.pinsWhileSettingUp = pinsWhileSettingUp
         }
     }
 
@@ -76,6 +81,44 @@ public struct SSHAccess: Sendable {
         & icacls.exe $file /inheritance:r /grant '*S-1-5-32-544:F' /grant '*S-1-5-18:F' | Out-Null
         if ($LASTEXITCODE -ne 0) { exit 5 }
         """
+
+    // Run as the account, or as LocalSystem, with the end of the lines on standard input: they go, the rest stays as it
+    // is, and so do the file's owner and rights.
+    static let unixRemoval = """
+        umask 077
+        f="$HOME/.ssh/authorized_keys"
+        IFS= read -r mark || exit 1
+        [ -n "$mark" ] || exit 1
+        [ -f "$f" ] || exit 0
+        kept=$(mktemp "$HOME/.ssh/osmates.XXXXXX") || exit 1
+        awk -v mark=" $mark" 'length($0) < length(mark) || substr($0, length($0) - length(mark) + 1) != mark' \\
+          "$f" > "$kept" && cat "$kept" > "$f"
+        status=$?
+        rm -f "$kept"
+        exit $status
+        """
+
+    static let windowsRemoval = """
+        $ErrorActionPreference = 'Stop'
+        $mark = ' ' + [Console]::In.ReadLine()
+        if ($mark.Length -lt 2) { exit 1 }
+        $file = Join-Path $env:ProgramData 'ssh\\administrators_authorized_keys'
+        if (-not (Test-Path -LiteralPath $file)) { exit 0 }
+        $lines = @(Get-Content -LiteralPath $file | Where-Object { -not $_.EndsWith($mark) })
+        Set-Content -LiteralPath $file -Value $lines -Encoding ascii
+        """
+
+    // Every line of the account whose comment is `comment`.
+    public func removeKeys(commented comment: String, of user: String) async throws {
+        let result =
+            switch system {
+            case .linux, .macOS, .freeBSD:
+                try await run(["/bin/sh", "-c", Self.unixRemoval], as: user, input: comment + "\n")
+            case .windows:
+                try await run(GuestCommand.powerShell(Self.windowsRemoval), input: comment + "\n")
+            }
+        guard result.exitCode == 0 else { throw failure(.removeKey, result) }
+    }
 
     // The machine's key for the account ssh logs in as, added where it is missing; returns the account's home.
     public func authorize(_ line: String, as user: String) async throws -> String {
@@ -143,7 +186,9 @@ public struct SSHAccess: Sendable {
     // its sshd would at its first start; a Linux guest has a minute to make them.
     public func hostKeys(toPin: Bool) async throws -> [SSHPublicKey] {
         if toPin, system == .linux {
-            await settleCloudInit()
+            guard await settleCloudInit() || timing.pinsWhileSettingUp else {
+                throw ServiceError.guestAgentUnavailable(FailureReason("\(machine) is still setting itself up."))
+            }
         }
         var keys = try await readHostKeys()
         if keys.isEmpty, system == .macOS {
@@ -163,9 +208,11 @@ public struct SSHAccess: Sendable {
     }
 
     // A clone's agent may answer before cloud-init's ssh module, which runs again for the new instance, replaced the
-    // host keys its disk carries. Without cloud-init, or after the wait, the keys are read as they are.
-    private func settleCloudInit() async {
-        _ = try? await run(["/usr/bin/cloud-init", "status", "--wait"], timeout: timing.hostKeyWait)
+    // host keys its disk carries. Without cloud-init, or after the wait, the keys are read as they are. False after the
+    // wait.
+    private func settleCloudInit() async -> Bool {
+        let result = try? await run(["/usr/bin/cloud-init", "status", "--wait"], timeout: timing.hostKeyWait)
+        return result?.timedOut != true
     }
 
     // A missing file is skipped, and so is one that is not a single key line.
@@ -203,4 +250,10 @@ public struct SSHAccess: Sendable {
             result.timedOut ? .timedOut : result.exitCode.map { .exited($0) } ?? .signal
         return .sshUnavailable(.ssh(.stepFailed(step, machine: machine, end, said: said)))
     }
+}
+
+public enum DeviceTerminalOpening: Sendable {
+    case open(FileHandle, hostKeys: [SSHPublicKey], hostName: String)
+    // Nothing was changed in the machine.
+    case hostKeysChanged([SSHPublicKey])
 }

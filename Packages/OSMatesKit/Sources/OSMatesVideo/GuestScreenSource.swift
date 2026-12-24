@@ -5,7 +5,7 @@ import os
 
 // A Virtualization.framework machine's picture for its views, from the guest's own capture, paced by the views'
 // reservations and restarted by token after each resize span (ADR-0174 points 4 and 8).
-public actor GuestScreenSource: ViewSource {
+public actor GuestScreenSource: ViewSource, CanvasSource {
     public struct Timing: Sendable {
         public var reconnect: Duration
         public var retry: Duration
@@ -71,6 +71,27 @@ public actor GuestScreenSource: ViewSource {
     }
 
     public func open(_ view: UUID, write: @escaping @Sendable (ViewMessage) -> Void) async throws -> any ViewPicture {
+        let hub = await readyHub()
+        let stream = await hub.attach(view, write: write)
+        startWatching()
+        connectIfNeeded()
+        return HubPicture(view: view, hub: hub, stream: stream) { [weak self] in await self?.viewEnded() }
+    }
+
+    public func attach(
+        _ view: UUID, _ make: @Sendable (any ViewCanvas, @escaping @Sendable () -> Void) -> any CanvasViewer
+    ) async -> @Sendable () async -> Void {
+        let hub = await readyHub()
+        await hub.attach(view, make)
+        startWatching()
+        connectIfNeeded()
+        return { [weak self] in
+            await hub.detach(view)
+            await self?.viewEnded()
+        }
+    }
+
+    private func readyHub() async -> ViewHub {
         let hub = madeHub()
         lingering?.cancel()
         lingering = nil
@@ -80,10 +101,7 @@ public actor GuestScreenSource: ViewSource {
         if capture == nil, format == nil {
             await hub.hold(.agentNotUp)
         }
-        let stream = await hub.attach(view, write: write)
-        startWatching()
-        connectIfNeeded()
-        return HubPicture(view: view, hub: hub, stream: stream) { [weak self] in await self?.viewEnded() }
+        return hub
     }
 
     private func madeHub() -> ViewHub {

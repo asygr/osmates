@@ -14,6 +14,10 @@ Use these rules to place code, keep the interface consistent and change the API 
 | Behavior that coordinates machines, workers or networks | a use case in `OSMatesApplication/UseCases` |
 | Something a use case needs from the outside world | a port in `OSMatesApplication/Ports`, implemented by an adapter and faked in `OSMatesTesting` |
 | A message between processes | `OSMatesContracts`; the bootstrap of [ADR-0093](../adr/0093-daemon-updates-restore-running-machines.md) in `UpdateBootstrap.swift`, `BootstrapMessages.swift` and `Packages/OSMatesKit/Tests/OSMatesXPCTests/Fixtures/update-bootstrap.json` stays as it is from the first release on |
+| An operation, field or code of the remote API | `Packages/OSMatesRemoteAPI/openapi.yaml`, then `make remote-api`, and [the remote protocol](../remote-protocol.md) for what the document can't say; only additions once a release has the document, which `make check-remote-api` checks ([ADR-0262](../adr/0262-one-remote-api-from-an-openapi-document.md)) |
+| What an iPhone, iPad or Apple Watch and the Mac have to work out alike | `OSMatesRemoteProtocol` in `Packages/OSMatesRemoteAPI`, which builds for all three |
+| A message or a limit of the screen's socket | `OSMatesScreenWire` in `Packages/OSMatesRemoteAPI`, `Browser/app/screen-wire.js`, rows in `Vectors/screen.txt` and [the remote protocol](../remote-protocol.md#51-the-screen-v1screenosmatescom); only new types and new last fields once a release has it ([ADR-0265](../adr/0265-the-screens-messages-are-a-format-of-our-own.md)) |
+| The iPhone, iPad and Apple Watch apps | its state, rules and adapters in `Packages/OSMatesMobile`, by the same layers, without SwiftUI and UIKit; its views and words in `OSMatesMobile`, `OSMatesWatch` and the widgets' targets, words two of them need in `OSMatesMobileShared`, with a case in `Debug/StagedScene.swift` or `StagedWatchScene.swift` for a state that is hard to reach and a `#Preview` timeline for a widget's ([ADR-0264](../adr/0264-iphone-and-ipad-app-in-this-repository.md)) |
 | Code that calls an Apple framework | the adapter module for that framework |
 | A program of the Mac that host code waits for | `ChildProcess.run` in `OSMatesProcess`, which holds no Swift concurrency thread while the program runs and ends it at its limit or a cancel, or `ChildProcess.succeeding` for a tool run for what it prints; no wait on a pipe, a group or `waitUntilExit` in async code. A failure is a `ToolFailure`, and a catch maps to its own error only what its rule recognizes; anything else leaves with the command, how it ended and what the tool said, and the place joins the table of [ADR-0244](../adr/0244-system-tool-failures-keep-their-words.md) with a test |
 | Code on a Core Audio realtime thread | `OSMatesAudioRealtime`, in C and Objective-C, which the SDK's realtime-safe initializers need, and nothing that blocks: the target treats function-effect warnings as errors ([ADR-0099](../adr/0099-engine-uses-usb-audio.md)) |
@@ -105,14 +109,16 @@ with system controls and public APIs, in the design language of the newest macOS
 ### Strings and translations
 
 OSMates is written in English and translated into Vietnamese in String Catalogs: the app's, the worker's, the
-launcher's and `OSMatesInterface`'s, which holds most of the text. `InfoPlist.xcstrings` of the app and the worker
-translates the permission questions and file kinds of their Info.plist, and `AppShortcuts.xcstrings` the phrases for
-Siri.
+launcher's and `OSMatesInterface`'s, which holds most of the text, and one for each of the iPhone, iPad and Apple Watch
+apps and their extensions. `InfoPlist.xcstrings` of the app, the worker and the iPhone and iPad app translates the
+permission questions and file kinds of their Info.plist, and `AppShortcuts.xcstrings` the phrases for Siri.
 
-osmatesd sends the cause of a failure, a notice or a pause, and the app words it with `Explanation.shown` or
+osmatesd sends the cause of a failure, a notice or a pause, and the Mac app words it with `Explanation.shown` or
 `description(in: .app)` ([ADR-0275](../adr/0275-failures-carry-their-cause.md)). The sentence is beside its case in
 `OSMatesDomain`, as `words("…")` of the `Wording` the function takes, and its translation in `OSMatesInterface`'s
 catalog. Without a wording it is English in a fixed format, for logs, the audit trail, MCP, JSON and the command line.
+The iPhone, iPad and Apple Watch apps get a code and word it in `OSMatesMobileShared/FailureWords.swift`, which doesn't
+compile while a code of the remote API has no words.
 
 macOS picks the language, and OSMates has no setting for it. A package's text follows the languages of the app that
 shows it, so the app, the worker and the launcher each list theirs as `CFBundleLocalizations`. The worker and the

@@ -153,3 +153,9 @@ date: 2026-11-12
 - A consent page on the Funnel name: anyone on the internet would reach the passkey prompt and the page's code.
 - The approval on the page alone: a stolen phone with its passkey would approve a client without the Mac.
 - Grants kept in the helper: `osmatesd` decides tokens, so a fault in the helper can't issue one.
+
+## Amendments
+
+- 2026-12-24, [ADR-0278](0278-the-browsers-page-is-a-client-of-the-remote-api.md): the authorization page uses the remote
+  API's `/v1/authorizations`, and waits up to 30 s in one request in place of a poll every 2 seconds. An answer sent
+  twice counts once.

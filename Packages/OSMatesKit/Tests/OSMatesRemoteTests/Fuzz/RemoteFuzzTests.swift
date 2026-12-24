@@ -2,9 +2,12 @@ import Foundation
 import OSMatesTesting
 import Testing
 
-// ADR-0103, ADR-0174, ADR-0194.
+// ADR-0103, ADR-0174, ADR-0194, ADR-0263, ADR-0265, ADR-0279.
 enum RemoteFuzzTargets {
-    static let all: [FuzzTarget] = [TailnetHTTPFuzz.target, CloudHTTPFuzz.target]
+    static let all: [FuzzTarget] = [
+        TailnetHTTPFuzz.target, CloudHTTPFuzz.target, RemoteAPIFuzz.target, ScreenMessagesFuzz.target,
+        RelayMessagesFuzz.target,
+    ]
     static let names = all.map(\.name)
 
     static func named(_ name: String) -> FuzzTarget {
@@ -55,42 +58,26 @@ enum RemoteFuzzTargets {
         }
     }
 
-    // A signed-in seed reaches osmatesd as its passkey, a view's upgrade is taken and a Continue asks the Mac, so the
-    // target's checks of a session run.
+    // A signed-in seed reaches osmatesd as its passkey and a Continue asks the Mac, so the target's checks of a session
+    // run.
     @Test(.timeLimit(.minutes(1))) func tailnetSeedsReachWhatTheyAimAt() async throws {
-        func seed(_ label: String) throws -> [UInt8] {
-            try #require(TailnetHTTPFuzz.seeds.first { $0.label == label }).bytes
+        func run(_ label: String) async throws -> TailnetHTTPFuzz.Reached {
+            let seed = try #require(TailnetHTTPFuzz.seeds.first { $0.label == label })
+            return try #require(try await TailnetHTTPFuzz.run(seed.bytes))
         }
-        let questions = try #require(await TailnetHTTPFuzz.run(try seed("questions")))
-        #expect(questions.helper.reads == [TailnetHTTPFuzz.passkey])
-        let answered = try #require(await TailnetHTTPFuzz.run(try seed("answer")))
-        #expect(answered.helper.answers.map(\.0) == [TailnetHTTPFuzz.question])
-        let subscribed = try #require(await TailnetHTTPFuzz.run(try seed("subscribe")))
-        #expect(subscribed.helper.subscriptions.count == 1)
-        let forged = try #require(await TailnetHTTPFuzz.run(try seed("machines-forged-cookie")))
-        #expect(forged.helper.reads.isEmpty)
-        let view = try #require(await TailnetHTTPFuzz.run(try seed("view")))
-        #expect(view.admitted == TailnetHTTPFuzz.passkey)
-        for label in ["view-cross-site", "view-no-session"] {
-            #expect(try #require(await TailnetHTTPFuzz.run(try seed(label))).admitted == nil, "\(label)")
+        // Reading is not recorded, so it begins no request.
+        for label in ["machines", "questions"] { #expect(try await run(label).calls.count == 1, "\(label)") }
+        for (label, operation) in [
+            ("answer", "answerQuestion"), ("force-stop", "forceStopMachine"), ("view", "openView"),
+        ] { #expect(try await run(label).requests.map(\.operation) == [operation], "\(label)") }
+        for label in ["machines-forged-cookie", "cross-site", "rebound-host", "pairing", "registration", "sign-in"] {
+            #expect(try await run(label).requests.isEmpty, "\(label)")
         }
-        let controlled = try #require(await TailnetHTTPFuzz.run(try seed("control")))
-        #expect(controlled.helper.controls.map(\.2) == [TailnetHTTPFuzz.passkey])
-        let signedIn = try #require(await TailnetHTTPFuzz.run(try seed("machine-sign-in")))
-        #expect(signedIn.helper.machineSignIns.map(\.1) == [true])
-        for label in ["session-undo", "undo", "power"] {
-            #expect(try #require(await TailnetHTTPFuzz.run(try seed(label))).helper.machineRequests == 1, "\(label)")
-        }
-        for label in ["control-no-session", "control-cross-site", "power-no-machine"] {
-            #expect(try #require(await TailnetHTTPFuzz.run(try seed(label))).helper.machineRequests == 0, "\(label)")
-        }
-        let continued = try #require(await TailnetHTTPFuzz.run(try seed("oauth-continue")))
-        #expect(continued.clients.calls.consents.map(\.profile) == [.full] && continued.status == 200)
-        let asked = try #require(await TailnetHTTPFuzz.run(try seed("oauth-request")))
-        #expect(asked.status == 200)
-        for label in ["oauth-request", "oauth-continue-no-session", "oauth-deny", "oauth-poll"] {
-            let run = try #require(await TailnetHTTPFuzz.run(try seed(label)))
-            #expect(run.clients.calls.consents.isEmpty, "\(label)")
+        #expect(try await run("subscribe").helper.subscriptions.count == 1)
+        #expect(try await run("authorization").status == 201)
+        #expect(try await run("authorization-continue").clients.calls.consents.map(\.profile) == [.full])
+        for label in ["authorization", "authorization-continue-no-session", "authorization-cancel"] {
+            #expect(try await run(label).clients.calls.consents.isEmpty, "\(label)")
         }
     }
 
@@ -107,6 +94,34 @@ enum RemoteFuzzTargets {
         #expect(token.clients.calls.tokens.count == 1 && token.status == 400)
         let registered = try #require(await CloudHTTPFuzz.run(try seed("register")))
         #expect(registered.clients.calls.registrations.count == 1 && registered.status == 201)
+    }
+
+    // A seed that is a whole request gets the answer it is there for.
+    @Test(.timeLimit(.minutes(1))) func remoteAPISeedsReachWhatTheyAimAt() async throws {
+        let statuses = [
+            "hello": [200], "hello-paired": [200], "two-requests": [200, 401], "mac-unknown": [401], "mac": [409],
+            "pairing": [400], "pairing-whole": [409], "confirmation": [409], "pairing-wrong": [400], "chunked": [409],
+            "upload": [409], "query-without-value": [400], "no-route": [404], "mcp": [202],
+            "mcp-without-its-program": [400], "mcp-of-a-token": [400], "mcp-from-a-phone": [404], "questions": [409],
+            "answer": [409], "answer-as-json": [400],
+            "long-header": [431], "garbage": [400], "half-a-body": [],
+        ]
+        #expect(Set(RemoteAPIFuzz.seeds.map(\.label)) == Set(statuses.keys))
+        for seed in RemoteAPIFuzz.seeds {
+            #expect(try await RemoteAPIFuzz.run(seed.bytes) == statuses[seed.label], "\(seed.label)")
+        }
+    }
+
+    @Test func relaySeedsAreTaken() {
+        for seed in RelayMessagesFuzz.seeds { #expect(RelayMessagesFuzz.reads(seed.bytes), "\(seed.label)") }
+    }
+
+    @Test func screenSeedsAreTheVectors() throws {
+        #expect(ScreenMessagesFuzz.seeds.count > 60)
+        let corpus = try FuzzCorpus.inputs(of: "screen-messages").filter { $0.name.hasPrefix("seed-") }
+        #expect(
+            Dictionary(uniqueKeysWithValues: corpus.map { ($0.name, $0.bytes) })
+                == Dictionary(uniqueKeysWithValues: ScreenMessagesFuzz.seeds.map { ("seed-\($0.label)", $0.bytes) }))
     }
 
     @Test func everyCorpusHasATarget() throws {

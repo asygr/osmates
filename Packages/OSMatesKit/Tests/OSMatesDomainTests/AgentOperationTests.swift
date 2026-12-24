@@ -8,6 +8,8 @@ import Testing
     let process = GuestProcessRequest(["whoami"])
     var use: ApprovalSubject { .machine(dev.id, name: "dev", shares: []) }
 
+    let home = HomePlace(user: "ana", folder: .downloads)
+
     func classify(_ job: JobRequest, media: String? = nil) throws -> [AgentOperation] {
         let machines = ["dev": dev, "lab": spec]
         return try AgentOperation.classify(
@@ -38,6 +40,8 @@ import Testing
             (.signalProcess(process: "ab", signal: .terminate), .execute, false),
             (.releaseProcess(process: "ab"), .execute, false),
             (.fileDigest(path: "/etc/hosts"), .readFiles, false),
+            (.homeFiles(.list(home, limit: 1, after: nil)), .readFiles, false),
+            (.homeFiles(.discard(home, upload: "0a")), .writeFiles, true),
             (.info, .observe, false),
             (.sessionState, .observe, false),
             (.loginFocus(wait: .seconds(3)), .observe, false),
@@ -143,6 +147,18 @@ import Testing
         }
         #expect(throws: AgentOperationError.personOnly("Pulling a template from a registry")) {
             try classify(.pullTemplate(ImagePullRequest(reference: reference)))
+        }
+    }
+
+    // Those that only a device's order starts, among them one that cuts a machine's power.
+    @Test(arguments: [
+        JobRequest.startFromDisk(machine: "dev"), .shutDown(machine: "dev"), .restart(machine: "dev"),
+        .forceStop(machine: "dev"), .deleteSnapshot(machine: "dev", snapshot: "clean"),
+        .undoSession(machine: "dev", snapshot: UUID()),
+        .sendMachine(MachineSend(machine: "dev", mac: "mac-2", macName: "MacBook")),
+    ]) func aDevicesJobsAreNotAnAgents(_ job: JobRequest) {
+        #expect(throws: AgentOperationError.self) {
+            try classify(job)
         }
     }
 

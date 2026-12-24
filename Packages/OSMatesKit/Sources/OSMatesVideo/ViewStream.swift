@@ -52,7 +52,7 @@ public struct ViewEncoderSettings: Hashable, Sendable {
 // One view's encoding: admission by `ViewLedger`, the rate and size by `ViewRate`, a session of the encoder made off the
 // cooperative pool and replaced at a new size or when it goes silent, and what goes out written in order through
 // `write` (ADR-0174).
-public actor ViewStream {
+public actor ViewStream: CanvasViewer {
     public typealias MakeEncoder =
         @Sendable (ViewEncoderSettings, @escaping LowLatencyEncoder.Handler) throws -> any ViewEncoder
 
@@ -82,7 +82,7 @@ public actor ViewStream {
     private let write: @Sendable (ViewMessage) -> Void
     private let freed: @Sendable () -> Void
     private let now: @Sendable () -> Duration
-    private let interval: Duration
+    public let interval: Duration
     private let makeEncoder: MakeEncoder
     private let encoderLimit: Duration
     private var ledger = ViewLedger()

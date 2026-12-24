@@ -1,0 +1,18 @@
+{
+  "name": "SwiftLog",
+  "supplier": "Organization: Apple Inc.",
+  "version": {"packageResolved": "swift-log"},
+  "homepage": "https://github.com/apple/swift-log",
+  "source": {
+    "url": "https://github.com/apple/swift-log"
+  },
+  "files": {
+    "LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "NOTICE.txt": "879b241d49b407215a0ad8e1c6a71c358d7b29591b090cf379d37a5f50cff918"
+  },
+  "purl": "pkg:swift/github.com/apple/swift-log",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2018, 2019 The SwiftLog Project",
+  "notices": ["LICENSE.txt", "NOTICE.txt"],
+  "usage": ["linkedIntoOSMates"]
+}

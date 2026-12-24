@@ -3,18 +3,11 @@ import OSMatesApplication
 import OSMatesDomain
 import os
 
-// A Tailnet listener the service keeps in step with osmatesd's machine networks.
-public protocol TailnetListening: RemoteListener {
-    func update(machineNetworks: [IPRange]) async
-}
-
-extension TailnetWebListener: TailnetListening {}
-
 // The browser at this Mac's tailnet name, while the person has it on: Tailscale's name and certificate, the listener,
 // its sessions and Web Push. Tailscale is asked for nothing while it is off (ADR-0174).
 public actor TailnetService {
     public typealias Listen =
-        @Sendable (TailnetSelf, TailnetIdentity, any TailnetEndpoint, [IPRange]) async throws -> any TailnetListening
+        @Sendable (TailnetSelf, TailnetIdentity, [IPRange]) async throws -> any TailnetListening
     public typealias Identity = @Sendable (String, TailnetName) throws -> TailnetIdentity
 
     public struct Timing: Sendable {
@@ -33,10 +26,9 @@ public actor TailnetService {
 
     private let source: any TailnetSource
     private let service: any RemotePasskeyHelperService
-    private let endpoint: @Sendable (TailnetName) -> any TailnetEndpoint
     private let listen: Listen
     private let identity: Identity
-    private let sessions: WebSessions
+    private let sessions: BrowserSessions
     private let push: WebPushSender?
     // Cloud Clients serve under the same name and certificate (ADR-0194).
     private let cloud: CloudService?
@@ -47,17 +39,17 @@ public actor TailnetService {
     private var serving: (name: TailnetName, listener: any TailnetListening, notValidAfter: Date)?
     private var starting: Task<Void, Never>?
     private var renewing: Task<Void, Never>?
+    private var sweeping: Task<Void, Never>?
     private var reported: TailnetState?
 
     public init(
         source: any TailnetSource, service: any RemotePasskeyHelperService,
-        endpoint: @escaping @Sendable (TailnetName) -> any TailnetEndpoint, listen: @escaping Listen,
-        identity: @escaping Identity = { try TailnetIdentity(pem: $0, name: $1) }, sessions: WebSessions,
+        listen: @escaping Listen,
+        identity: @escaping Identity = { try TailnetIdentity(pem: $0, name: $1) }, sessions: BrowserSessions,
         push: WebPushSender?, cloud: CloudService? = nil, timing: Timing = Timing()
     ) {
         self.source = source
         self.service = service
-        self.endpoint = endpoint
         self.listen = listen
         self.identity = identity
         self.sessions = sessions
@@ -71,7 +63,7 @@ public actor TailnetService {
     public func follow(_ state: RemoteHelperState) async {
         machineNetworks = state.machineNetworks
         passkeys = state.passkeys
-        await sessions.follow(state.passkeys)
+        sessions.follow(state.passkeys, sequence: state.sequence)
         if state.settings.tailnet {
             on = true
             await serving?.listener.update(machineNetworks: machineNetworks)
@@ -92,9 +84,11 @@ public actor TailnetService {
         starting = nil
         renewing?.cancel()
         renewing = nil
+        sweeping?.cancel()
+        sweeping = nil
         await serving?.listener.close()
         serving = nil
-        await sessions.endAll()
+        sessions.endAll()
         await push?.stop()
         await cloud?.tailnet(nil, nil)
     }
@@ -130,7 +124,7 @@ public actor TailnetService {
         guard on, !Task.isCancelled else { return }
         let listener: any TailnetListening
         do {
-            listener = try await listen(found, made, endpoint(found.name), machineNetworks)
+            listener = try await listen(found, made, machineNetworks)
         } catch {
             throw TailnetProblem.cannotListen(String(describing: error))
         }
@@ -143,6 +137,8 @@ public actor TailnetService {
         await report(.serving(found.name))
         await push?.follow(passkeys, serving: found.name)
         await cloud?.tailnet(found, made)
+        sweeping?.cancel()
+        sweeping = Task { [sessions] in await sessions.keepSweeping() }
         renewing?.cancel()
         renewing = Task { await self.keepRenewing() }
     }
@@ -159,7 +155,7 @@ public actor TailnetService {
                 guard made.notValidAfter > current.notValidAfter || found.name != current.name else { continue }
                 await current.listener.close()
                 serving = nil
-                let listener = try await listen(found, made, endpoint(found.name), machineNetworks)
+                let listener = try await listen(found, made, machineNetworks)
                 serving = (found.name, listener, made.notValidAfter)
                 await report(.serving(found.name))
                 await push?.follow(passkeys, serving: found.name)

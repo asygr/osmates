@@ -22,11 +22,17 @@ VIRGL_INPUTS  := scripts/build/virgl-requirements.txt \
 	$(foreach id,angle libepoxy virglrenderer venus-protocol directx-native mesa vulkan-loader,ThirdParty/$(id)/component.json)
 DXMT          := $(PACKAGE)/Frameworks/libdxmt-native.xcframework
 DXMT_INPUTS   := $(foreach id,dxmt directx-native llvm,ThirdParty/$(id)/component.json)
+REMOTE_API    := Packages/OSMatesRemoteAPI
+MOBILE        := Packages/OSMatesMobile
 SWIFT_SOURCES := OSMates OSMatesWorker OSMatesDaemon OSMatesCLI OSMatesRemoteHelper OSMatesSBOMTool OSMatesUITests \
-	OSMatesAppLauncher \
+	OSMatesAppLauncher OSMatesMobile OSMatesMobileShared OSMatesMobileNotifications OSMatesMobileWidgets \
+	OSMatesMobileGlances OSMatesMobileUITests OSMatesWatch OSMatesWatchWidgets OSMatesWatchUITests \
+	$(MOBILE)/Package.swift $(MOBILE)/Sources $(MOBILE)/Tests \
 	Packages/OSMatesCore/Package.swift Packages/OSMatesCore/Sources $(PACKAGE)/Package.swift $(PACKAGE)/Sources \
 	$(PACKAGE)/Tests $(INTEGRATION)/Package.swift $(INTEGRATION)/Tests Packages/OSMatesEdition/Package.swift \
-	Packages/OSMatesEdition/Sources osmates-agent/macos/capture \
+	Packages/OSMatesEdition/Sources $(REMOTE_API)/Package.swift $(REMOTE_API)/Sources $(REMOTE_API)/Tests \
+	$(REMOTE_API)/Tools/Package.swift $(REMOTE_API)/Tools/Plugins $(REMOTE_API)/Tools/Sources \
+	$(REMOTE_API)/Tools/Tests osmates-agent/macos/capture \
 	scripts/test/metal-probe
 AGENT         := osmates-agent
 AGENT_VARIANT := .build/agent-variant
@@ -69,8 +75,10 @@ BENCH_APP     := $(DERIVED_DATA)/Build/Products/Release/OSMates.app
 CONFORMANCE_MACHINE ?=
 
 # What `make test` runs, in turn; `make check` leaves out the fuzz corpus and the roaming sweep.
-TEST_GOALS    := test-swift test-repository test-fuzz-corpus test-roaming-model test-agent test-scripts test-sdk
-SCRIPT_CHECKS := test-appcast.sh test-cask.sh test-release.sh test-announce.sh test-check-catalogs.sh test-benchmark.sh
+TEST_GOALS    := test-swift test-repository test-fuzz-corpus test-roaming-model test-agent test-scripts test-sdk \
+                 test-remote-api test-mobile-app
+SCRIPT_CHECKS := test-appcast.sh test-cask.sh test-release.sh test-mobile-release.sh test-announce.sh test-check-catalogs.sh \
+                 test-benchmark.sh test-api-baseline.sh
 SDK_CHECKS    := test-sdk-python.sh test-sdk-typescript.sh test-vagrant.sh test-hermes.sh
 
 # How long `make hdr-look` shows its pattern, in seconds.
@@ -126,6 +134,7 @@ OUT           ?= .build/dmg/OSMates.dmg
 
 .PHONY: help all build edition build-tests agent agent-variant update-variant libtpms virgl dxmt test test-build \
 	test-swift test-repository test-fuzz-corpus test-roaming-model test-agent test-scripts test-sdk \
+	test-remote-api remote-api build-remote-api check-remote-api test-mobile-app build-mobile-app uitest-mobile-app \
 	hdr-look fuzz fuzz-names fuzz-swift fuzz-agent integration windows-base macos-base \
 	uitest contract soak soak-week benchmark mcp-conformance format lint check clean integration-locked \
 	windows-base-locked macos-base-locked uitest-locked contract-locked soak-locked soak-week-locked benchmark-locked \
@@ -171,7 +180,38 @@ docs-reference: build ## Generate the CLI, MCP and schema reference.
 
 ## The reference of the last release, which APIBaselineTests compare docs/reference with (ADR-0130).
 api-baseline: ## Fetch the last release’s API reference.
-	scripts/check/api-baseline.sh .build/api-baseline
+	scripts/check/api-baseline.sh reference .build/api-baseline
+
+remote-api: ## Write the remote API’s Swift code from its OpenAPI document.
+	scripts/build/remote-api.sh write
+
+## What Xcode makes of the package for an iPhone or iPad and for an Apple Watch, whose app links it too.
+build-remote-api: ## Build the remote API’s package for iOS and watchOS, unsigned.
+	cd $(REMOTE_API) && for platform in iOS watchOS; do \
+		xcodebuild build -scheme OSMatesRemoteAPI-Package -destination "generic/platform=$$platform" \
+			-derivedDataPath "$(CURDIR)/.build/remote-api" $(XCODEBUILD_PACKAGES) -quiet \
+			CODE_SIGNING_ALLOWED=NO || exit 1; \
+	done
+
+## The iPhone and iPad app with its widgets and the Apple Watch app in it, unsigned, for the simulators and for devices,
+## and their String Catalogs in step with the build.
+MOBILE_BUILD := xcodebuild -project $(PROJECT) -derivedDataPath $(CURDIR)/.build/mobile $(XCODEBUILD_PACKAGES) -quiet \
+	-skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO
+build-mobile-app: ## Build the iPhone, iPad and Apple Watch apps, unsigned.
+	$(MOBILE_BUILD) -scheme OSMatesMobile -destination "generic/platform=iOS Simulator" build-for-testing
+	$(MOBILE_BUILD) -scheme OSMatesWatch -destination "generic/platform=watchOS Simulator" build-for-testing
+	scripts/build/sync-strings.sh .build/mobile Debug-iphonesimulator
+	scripts/build/sync-strings.sh .build/mobile Debug-watchsimulator
+	$(MOBILE_BUILD) -scheme OSMatesMobile -configuration Release -destination "generic/platform=iOS" \
+		-xcconfig Configs/MobileDevice.xcconfig build
+
+## The app's UI tests on simulators of its own, which it makes and deletes, without a window.
+uitest-mobile-app: ## Run the iPhone, iPad and Apple Watch apps’ UI tests in the simulator.
+	scripts/test/uitest-mobile.sh
+
+check-remote-api: ## Compare the remote API’s document with the last release’s, a beta’s too.
+	scripts/check/api-baseline.sh remote-api .build/remote-api-baseline
+	scripts/check/check-breaking.sh .build/remote-api-baseline/$(REMOTE_API)/openapi.yaml
 
 agent: ## Build the guest agents.
 	scripts/build/build-guest-agent.sh .build/agent
@@ -212,7 +252,7 @@ $(DXMT): scripts/build/build-dxmt.sh $(DXMT_INPUTS)
 	scripts/build/build-dxmt.sh $@
 
 ## Each goal of TEST_GOALS, the next one also after one fails; make test fails at the end if any did.
-test: ## Run the unit, repository, fuzz corpus, roaming model, agent, script and SDK tests.
+test: ## Run the unit, repository, fuzz corpus, roaming model, agent, script, SDK and remote API tests.
 	@$(MAKE) --no-print-directory -k $(TEST_GOALS)
 
 ## The package's tests, built once for the goals that run them.
@@ -239,13 +279,25 @@ ROAMING_SEEDS ?= 1-200
 test-roaming-model: test-build ## Run the roaming model’s random runs over many seeds.
 	OSMATES_ROAMING_SEEDS=$(ROAMING_SEEDS) $(SWIFT_TESTS) roaming-model
 
+## The document's rules, that the Swift code in the repository is what it gives, both packages' tests, the browser's
+## reader of the screen's messages, and that check-breaking.sh finds what breaks.
+test-remote-api: ## Run the remote API’s tests and check its generated code.
+	scripts/build/remote-api.sh check
+	$(SWIFT_TESTS) remote-api
+	scripts/test/test-browser-page.sh
+	scripts/test/test-check-breaking.py
+
+## The iPhone and iPad app's package on the Mac: its client talks TLS to a fake Mac on this Mac's loopback.
+test-mobile-app: ## Run the tests of the iPhone and iPad app’s package.
+	$(SWIFT_TESTS) mobile-app
+
 ## cargo test, which replays the agent's fuzz corpus (ADR-0103), then the tests of the agent's macOS capture package and
 ## of scripts/test/metal-probe; none of them needs the package's build.
 test-agent: ## Run the agent’s cargo test and the capture and Metal packages’ tests.
 	cd $(AGENT) && cargo test --locked
 	$(SWIFT_TESTS) agent-packages
 
-## The release, appcast, cask, announcement, String Catalog and benchmark scripts against fakes.
+## The release, appcast, cask, announcement, String Catalog, benchmark and API baseline scripts against fakes.
 test-scripts: ## Run the release, appcast and other script checks.
 	@failed=; for script in $(SCRIPT_CHECKS); do scripts/test/$$script || failed="$$failed $$script"; done; \
 		[ -z "$$failed" ] || { echo "make test-scripts: failed:$$failed" >&2; exit 1; }
@@ -583,7 +635,8 @@ check: ## Run lint and every test goal but the fuzz corpus and the roaming sweep
 	@$(MAKE) --no-print-directory -k lint $(filter-out test-fuzz-corpus test-roaming-model,$(TEST_GOALS))
 
 clean: ## Remove build outputs.
-	rm -rf .build $(PACKAGE)/.build $(INTEGRATION)/.build $(LIBTPMS) $(VIRGL) $(ANGLE) $(VULKAN) $(DXMT) $(AGENT)/target
+	rm -rf .build $(PACKAGE)/.build $(INTEGRATION)/.build $(LIBTPMS) $(VIRGL) $(ANGLE) $(VULKAN) $(DXMT) $(AGENT)/target \
+		$(REMOTE_API)/.build $(REMOTE_API)/Tools/.build $(MOBILE)/.build
 
 help: ## List all named targets.
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  %-22s %s\n", $$1, $$2}' $(MAKEFILE_LIST)

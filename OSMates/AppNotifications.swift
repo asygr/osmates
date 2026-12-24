@@ -11,10 +11,12 @@ final class AppNotifications: NSObject, UNUserNotificationCenterDelegate {
     let update: UpdateNotifications
     let notices: NoticeNotifications
     let cloudClients: CloudConsentNotifier
+    let devices: DeviceQuestionNotifier
 
     override init() {
         approvals = ApprovalNotifier(authorization: authorization)
         cloudClients = CloudConsentNotifier(authorization: authorization)
+        devices = DeviceQuestionNotifier(authorization: authorization)
         update = UpdateNotifications(authorization: authorization)
         notices = NoticeNotifications(authorization: authorization, diffs: diffs)
         super.init()
@@ -22,7 +24,7 @@ final class AppNotifications: NSObject, UNUserNotificationCenterDelegate {
         center.setNotificationCategories(
             Set([
                 WorkspaceNotifications.category, UpdateNotifications.category, UpdateNotifications.problemCategory,
-                CloudConsentNotifier.category,
+                CloudConsentNotifier.category, DeviceQuestionNotifier.category,
             ])
             .union(ApprovalNotifier.categories)
             .union(NoticeNotifications.categories))
@@ -45,6 +47,7 @@ final class AppNotifications: NSObject, UNUserNotificationCenterDelegate {
         switch category {
         case ApprovalNotifier.identifier, ApprovalNotifier.deletionIdentifier: approvals.respond(to: action, info: info)
         case CloudConsentNotifier.identifier: cloudClients.respond(info: info)
+        case DeviceQuestionNotifier.identifier: devices.respond(info: info)
         case WorkspaceNotifications.identifier: diffs.respond(info: info)
         case UpdateNotifications.identifier, UpdateNotifications.problemIdentifier: update.respond()
         // Its own task: an action may wait for the library to load.
@@ -62,7 +65,7 @@ final class AppNotifications: NSObject, UNUserNotificationCenterDelegate {
         switch request.content.categoryIdentifier {
         case ApprovalNotifier.identifier, ApprovalNotifier.deletionIdentifier, WorkspaceNotifications.identifier,
             Notice.returnPathsCategory, UpdateNotifications.identifier, UpdateNotifications.problemIdentifier,
-            CloudConsentNotifier.identifier:
+            CloudConsentNotifier.identifier, DeviceQuestionNotifier.identifier:
             return [.banner, .list]
         default:
             let id = NoticeID(rawValue: request.identifier)

@@ -2,6 +2,7 @@ import Dispatch
 import Foundation
 import OSMatesApplication
 import OSMatesDomain
+import Synchronization
 import os
 
 // A machine's sound between its USB audio device and the Mac (ADR-0099). @unchecked Sendable: `lock` guards the state,
@@ -22,6 +23,8 @@ final class MachineSound: @unchecked Sendable {
     private let now: @Sendable () -> Duration
     private let perform: @Sendable (@escaping @Sendable () -> Void) -> Void
     private let queue: DispatchQueue?
+    // Apart from `lock`: a listener's own work never waits behind the Mac's streams.
+    private let listeners = Mutex<[UUID: @Sendable (Data) -> Void]>([:])
     // Guards everything below.
     private let lock = NSLock()
     private var settings: SoundSettings
@@ -186,6 +189,7 @@ final class MachineSound: @unchecked Sendable {
             }
         }
         if start { perform { [self] in startOutput() } }
+        for take in listeners.withLock({ Array($0.values) }) { take(data) }
     }
 
     // The speaker's feedback, frames a packet in Q16.16.
@@ -455,5 +459,16 @@ final class MachineSound: @unchecked Sendable {
             return current
         }
         if let changed { report(.sound(changed)) }
+    }
+}
+
+// Muting silences the Mac's own output alone: a viewer elsewhere hears the machine.
+extension MachineSound: MachineSoundFeed {
+    func listen(_ listener: UUID, _ take: @escaping @Sendable (Data) -> Void) {
+        listeners.withLock { $0[listener] = take }
+    }
+
+    func leave(_ listener: UUID) {
+        listeners.withLock { _ = $0.removeValue(forKey: listener) }
     }
 }

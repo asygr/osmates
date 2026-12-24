@@ -1,0 +1,7 @@
+POST /mcp HTTP/1.1
+Host: studio
+OSMates-Agent: identity=signed, key=%"remote:a", name=%"A"
+Content-Type: application/json
+Content-Length: 2
+
+{}
