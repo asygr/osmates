@@ -36,6 +36,7 @@ public struct FuzzCampaign: Codable, Sendable {
         for target: FuzzTarget, environment: [String: String] = ProcessInfo.processInfo.environment,
         corpus: URL? = nil
     ) throws -> FuzzCampaign? {
+        ExitTestParent.claim()
         let named = (environment["OSMATES_FUZZ_TARGETS"] ?? "").split(separator: ",").map {
             $0.trimmingCharacters(in: .whitespaces)
         }

@@ -23,6 +23,10 @@ public enum AgentWords {
         String(localized: "Allow", bundle: .module)
     }
 
+    static var allowOnce: String {
+        String(localized: "Allow Once", bundle: .module)
+    }
+
     public static var dontAllow: String {
         String(localized: "Don’t Allow", bundle: .module)
     }
