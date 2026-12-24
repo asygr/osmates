@@ -2847,7 +2847,7 @@
           "type": "integer"
         },
         "problem": {
-          "type": "string"
+          "$ref": "#/$defs/StatedReason"
         },
         "retries": {
           "type": "boolean"
@@ -3741,6 +3741,9 @@
       ],
       "type": "object"
     },
+    "StatedReason": {
+      "type": "string"
+    },
     "Suspension": {
       "properties": {
         "bytes": {
@@ -3891,7 +3894,7 @@
           "$ref": "#/$defs/ControlSummary"
         },
         "detail": {
-          "type": "string"
+          "$ref": "#/$defs/StatedReason"
         },
         "display": {
           "$ref": "#/$defs/DisplaySpec"
@@ -4230,7 +4233,7 @@
           "$ref": "#/$defs/GitObjectFormat"
         },
         "outstanding": {
-          "type": "string"
+          "$ref": "#/$defs/StatedReason"
         },
         "pushedAt": {
           "format": "date-time",

@@ -1196,9 +1196,6 @@
       ],
       "type": "string"
     },
-    "HostText": {
-      "type": "string"
-    },
     "IPv4Address": {
       "format": "ipv4",
       "type": "string"
@@ -2619,7 +2616,7 @@
           "type": "boolean"
         },
         "reason": {
-          "type": "string"
+          "$ref": "#/$defs/StatedReason"
         },
         "windows": {
           "type": "integer"
@@ -3189,6 +3186,9 @@
       ],
       "type": "object"
     },
+    "StatedReason": {
+      "type": "string"
+    },
     "Suspension": {
       "properties": {
         "bytes": {
@@ -3289,7 +3289,7 @@
           "$ref": "#/$defs/ControlSummary"
         },
         "detail": {
-          "type": "string"
+          "$ref": "#/$defs/StatedReason"
         },
         "display": {
           "$ref": "#/$defs/DisplaySpec"
@@ -3823,7 +3823,7 @@
           "type": "object"
         },
         "problem": {
-          "$ref": "#/$defs/HostText"
+          "$ref": "#/$defs/StatedReason"
         },
         "readiness": {
           "properties": {

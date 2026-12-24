@@ -154,7 +154,7 @@
           "$ref": "#/$defs/MachineCreation"
         },
         "pauseReason": {
-          "type": "string"
+          "$ref": "#/$defs/StatedReason"
         },
         "state": {
           "$ref": "#/$defs/CreationState"
@@ -1584,6 +1584,9 @@
       ],
       "type": "object"
     },
+    "StatedReason": {
+      "type": "string"
+    },
     "Suspension": {
       "properties": {
         "bytes": {
@@ -1727,7 +1730,7 @@
           "$ref": "#/$defs/ControlSummary"
         },
         "detail": {
-          "type": "string"
+          "$ref": "#/$defs/StatedReason"
         },
         "display": {
           "$ref": "#/$defs/DisplaySpec"

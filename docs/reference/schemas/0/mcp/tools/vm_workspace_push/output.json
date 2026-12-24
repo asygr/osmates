@@ -7,6 +7,9 @@
       ],
       "type": "string"
     },
+    "StatedReason": {
+      "type": "string"
+    },
     "WorkspaceDiffSummary": {
       "properties": {
         "changes": {
@@ -116,7 +119,7 @@
           "$ref": "#/$defs/GitObjectFormat"
         },
         "outstanding": {
-          "type": "string"
+          "$ref": "#/$defs/StatedReason"
         },
         "pushedAt": {
           "format": "date-time",
