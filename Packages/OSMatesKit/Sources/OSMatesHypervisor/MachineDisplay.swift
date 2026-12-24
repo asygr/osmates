@@ -51,8 +51,10 @@ extension VirtioGPU: PresentedDisplay {}
 // shows one size, and a guest restart starts one too (ADR-0108). The GPU's first drawn frame in a boot is reported, then
 // the ramfb shown for `fallbackDelay` as Windows' basic display, and the GPU drawn again after it (ADR-0114). A display
 // after the first has no ramfb: it shows its scanout once the guest's driver sets it up, and nothing before (ADR-0188).
+// Linux gives the ramfb up for good to its GPU driver, so a screen it turns off is black at its last size.
 final class MachineDisplay: Sendable {
     let ramfb: Ramfb?
+    private let isBlackWhenOff: Bool
     private let now: @Sendable () -> ContinuousClock.Instant
     private let state: Mutex<State>
     // A frame the view has not drawn yet, which wakes it once.
@@ -110,6 +112,9 @@ final class MachineDisplay: Sendable {
         var epoch: DisplayEpoch
         var noted: (width: Int, height: Int)?
         var epochStarts: UInt64 = 0
+        // Whether the guest's screen is off, and how many times it went off, each a frame.
+        var isOff = false
+        var turnedOff: UInt64 = 0
         // The GPU drew in this boot, since when the ramfb shows, and the source last reported (ADR-0114).
         var drewThisBoot = false
         var firmwareSince: ContinuousClock.Instant?
@@ -124,12 +129,14 @@ final class MachineDisplay: Sendable {
         case lastFrame
         // A scanout the guest has not drawn on, or the GPU's while the ramfb has no mode.
         case scanout
+        // The guest turned its screen off.
+        case off
         // Nothing yet: the machine's own size stands in.
         case nothing
 
         var isGPU: Bool {
             switch self {
-            case .drawnScanout, .lastFrame, .scanout: true
+            case .drawnScanout, .lastFrame, .scanout, .off: true
             case .ramfb, .nothing: false
             }
         }
@@ -160,10 +167,11 @@ final class MachineDisplay: Sendable {
     static let frameInterval = Duration.milliseconds(10)
 
     init(
-        ramfb: Ramfb?, scale: Int = 1, epoch: DisplayEpoch = .random(),
+        ramfb: Ramfb?, scale: Int = 1, isBlackWhenOff: Bool = false, epoch: DisplayEpoch = .random(),
         now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }
     ) {
         self.ramfb = ramfb
+        self.isBlackWhenOff = isBlackWhenOff
         self.now = now
         state = Mutex(State(scale: scale, epoch: epoch))
         port = Mutex(Port(access: ramfb != nil ? .takes : .waitsForAgent))
@@ -467,9 +475,16 @@ final class MachineDisplay: Sendable {
                 let isResizing = scanout.map { $0 != last } ?? true
                 let isKept = state.lastImage.map { $0.width == last.width && $0.height == last.height } ?? false
                 choice = isResizing || isKept ? (.lastFrame, last, isResizing) : (.scanout, last, false)
+            } else if isBlackWhenOff, ramfb != nil, scanout == nil, state.drewThisBoot, let last = state.lastSize {
+                choice = (.off, last, false)
             } else {
                 choice = scanout.map { (.scanout, $0, false) } ?? ramfbSize.map { (.ramfb, $0, false) }
             }
+            let isOff = choice?.source == .off
+            if isOff, !state.isOff {
+                state.turnedOff += 1
+            }
+            state.isOff = isOff
             guard let shown = choice ?? standIn.map({ (.nothing, $0, false) }) else { return nil }
             Self.note(shown.size, in: &state)
             return Decision(
@@ -520,6 +535,8 @@ final class MachineDisplay: Sendable {
             return state.withLock { $0.gpu }?.image(cursor: cursor)
         case .lastFrame:
             return state.withLock { $0.lastImage }
+        case .off:
+            return state.withLock { $0.lastSize }.flatMap { Self.black(width: $0.width, height: $0.height) }
         case .nothing:
             return nil
         }
@@ -539,7 +556,7 @@ final class MachineDisplay: Sendable {
         case .scanout:
             let gpu = state.withLock { $0.gpu }
             return await gpu?.read()
-        case .ramfb, .lastFrame, .nothing:
+        case .ramfb, .lastFrame, .off, .nothing:
             return image(of: source)
         }
     }
@@ -573,7 +590,8 @@ final class MachineDisplay: Sendable {
     }
 
     var windowSource: WindowSource {
-        guard let source = state.withLock({ $0.gpu })?.scanoutSource, let decision = decide(), decision.source.isGPU
+        guard let source = state.withLock({ $0.gpu })?.scanoutSource, let decision = decide(), decision.source.isGPU,
+            decision.source != .off
         else { return .image }
         return .scanout(source, isLive: decision.source != .lastFrame)
     }
@@ -603,15 +621,15 @@ final class MachineDisplay: Sendable {
     }
 
     // Every change to what the display shows: the GPU's frames and its cursor's moves, or without `cursor` its frames
-    // alone, changes to the ramfb's pixels, and each epoch's start.
+    // alone, changes to the ramfb's pixels, each time the screen goes off, and each epoch's start.
     private func number(cursor: Bool = true) -> UInt64 {
         let time = now()
-        let (gpu, ramfbChanges, epochStarts) = state.withLock { state in
+        let (gpu, ramfbChanges, starts) = state.withLock { state in
             compareRamfb(&state, at: time)
-            return (state.gpu, state.ramfbChanges, state.epochStarts)
+            return (state.gpu, state.ramfbChanges, state.epochStarts + state.turnedOff)
         }
         let frames = cursor ? gpu?.frameCount : gpu?.pictureCount
-        return UInt64(frames ?? 0) + ramfbChanges + epochStarts
+        return UInt64(frames ?? 0) + ramfbChanges + starts
     }
 
     var frame: FrameID {
@@ -706,10 +724,17 @@ final class MachineDisplay: Sendable {
             if let image = await gpu?.read(maxPixelSize: maxPixelSize) {
                 return image
             }
-        case .ramfb?, .lastFrame?, .nothing?, nil:
+        case .ramfb?, .lastFrame?, .off?, .nothing?, nil:
             break
         }
         return await readImage()
+    }
+
+    private static func black(width: Int, height: Int) -> CGImage? {
+        CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)?.makeImage()
     }
 
     private static func encoded(_ shown: CGImage, maxPixelSize: Int?) -> (data: Data, width: Int, height: Int)? {
