@@ -240,8 +240,7 @@ extension VirtualMachineRunnerTests {
         await stop.value
         await run.value
 
-        // Had the stall's clock run while it was held, the cut would come with the resume.
-        #expect(ContinuousClock.now - resumed >= .milliseconds(500), "the stall's clock stood still")
+        #expect(resumed.duration(to: .now) >= .milliseconds(800), "the stall's clock stood still")
         #expect(machine.stops == 1)
         #expect(coordinator.reports.last == .init(state: .stopped, detail: VirtualMachineRunner.stallCut(.seconds(2))))
     }
