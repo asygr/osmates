@@ -6427,6 +6427,187 @@
             ],
             "title": "roamed",
             "type": "object"
+          },
+          {
+            "properties": {
+              "canSuspend": {
+                "type": "boolean"
+              },
+              "control": {
+                "$ref": "#/$defs/ControlSummary"
+              },
+              "detail": {
+                "type": "string"
+              },
+              "display": {
+                "$ref": "#/$defs/DisplaySpec"
+              },
+              "failure": {
+                "$ref": "#/$defs/Explanation"
+              },
+              "hostName": {
+                "type": "string"
+              },
+              "id": {
+                "$ref": "#/$defs/VirtualMachineID"
+              },
+              "job": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "pauseReason": {
+                "$ref": "#/$defs/PauseReason"
+              },
+              "shutDownObstacle": {
+                "$ref": "#/$defs/ShutDownObstacle"
+              },
+              "shutDownRequest": {
+                "$ref": "#/$defs/ShutDownRequest"
+              },
+              "shutdownWait": {
+                "$ref": "#/$defs/ShutdownWait"
+              },
+              "startWait": {
+                "$ref": "#/$defs/StartWait"
+              },
+              "state": {
+                "$ref": "#/$defs/VirtualMachineState"
+              },
+              "suspension": {
+                "$ref": "#/$defs/Suspension"
+              },
+              "updatedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "workerBuild": {
+                "type": "string"
+              },
+              "workerProcessIdentifier": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "canSuspend",
+              "id",
+              "job",
+              "name",
+              "state",
+              "updatedAt"
+            ],
+            "title": "stopped",
+            "type": "object"
+          },
+          {
+            "properties": {
+              "createdAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "disc": {
+                "format": "uri",
+                "type": "string"
+              },
+              "discController": {
+                "type": "boolean"
+              },
+              "firmware": {
+                "$ref": "#/$defs/FirmwareRecord"
+              },
+              "frameworkSound": {
+                "$ref": "#/$defs/FrameworkSound"
+              },
+              "guestTools": {
+                "type": "boolean"
+              },
+              "hardware": {
+                "$ref": "#/$defs/MachineHardware"
+              },
+              "hostBuild": {
+                "type": "string"
+              },
+              "id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "includesMemory": {
+                "type": "boolean"
+              },
+              "isCrashConsistent": {
+                "type": "boolean"
+              },
+              "isKept": {
+                "type": "boolean"
+              },
+              "job": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "networkPath": {
+                "$ref": "#/$defs/SavedNetworkPath"
+              },
+              "origin": {
+                "$ref": "#/$defs/SnapshotOrigin"
+              },
+              "partitionGrowth": {
+                "properties": {
+                  "diskSize": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "failures": {
+                    "type": "integer"
+                  },
+                  "problem": {
+                    "properties": {
+                      "guestData": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "guestData"
+                    ],
+                    "type": "object"
+                  },
+                  "retries": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "diskSize",
+                  "failures",
+                  "retries"
+                ],
+                "type": "object"
+              },
+              "rosetta": {
+                "type": "boolean"
+              },
+              "windowsDrivers": {
+                "$ref": "#/$defs/WindowsDriverRecord"
+              },
+              "withoutNetwork": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "createdAt",
+              "hardware",
+              "id",
+              "includesMemory",
+              "isCrashConsistent",
+              "isKept",
+              "job",
+              "name",
+              "origin",
+              "withoutNetwork"
+            ],
+            "title": "snapshotDeleted",
+            "type": "object"
           }
         ],
         "type": "object"

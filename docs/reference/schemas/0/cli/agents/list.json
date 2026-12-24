@@ -78,6 +78,40 @@
     "AgentSessionID": {
       "type": "string"
     },
+    "ApprovalClosing": {
+      "properties": {
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "by": {
+          "$ref": "#/$defs/DeviceReference"
+        },
+        "decision": {
+          "$ref": "#/$defs/RemoteDecision"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "reason": {
+          "$ref": "#/$defs/ApprovalClosing.Reason"
+        }
+      },
+      "required": [
+        "at",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "ApprovalClosing.Reason": {
+      "enum": [
+        "allowed",
+        "denied",
+        "expired",
+        "withdrawn"
+      ],
+      "type": "string"
+    },
     "ApprovalID": {
       "type": "string"
     },
@@ -85,6 +119,9 @@
       "properties": {
         "client": {
           "$ref": "#/$defs/AgentClient"
+        },
+        "closing": {
+          "$ref": "#/$defs/ApprovalClosing"
         },
         "createdAt": {
           "format": "date-time",
@@ -352,6 +389,28 @@
       ],
       "type": "object"
     },
+    "DeviceFingerprint": {
+      "type": "string"
+    },
+    "DeviceReference": {
+      "properties": {
+        "fingerprint": {
+          "$ref": "#/$defs/DeviceFingerprint"
+        },
+        "id": {
+          "$ref": "#/$defs/RemoteDeviceID"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "fingerprint",
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
     "EgressQuestion": {
       "properties": {
         "machine": {
@@ -422,6 +481,14 @@
       "enum": [
         "tcp",
         "udp"
+      ],
+      "type": "string"
+    },
+    "GrantDuration": {
+      "enum": [
+        "session",
+        "24h",
+        "always"
       ],
       "type": "string"
     },
@@ -593,6 +660,29 @@
         "transport"
       ],
       "type": "object"
+    },
+    "RemoteDecision": {
+      "properties": {
+        "duration": {
+          "$ref": "#/$defs/GrantDuration"
+        },
+        "isAllowed": {
+          "type": "boolean"
+        },
+        "scopes": {
+          "items": {
+            "$ref": "#/$defs/AgentScope"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "isAllowed"
+      ],
+      "type": "object"
+    },
+    "RemoteDeviceID": {
+      "type": "string"
     },
     "SharedFolder": {
       "properties": {
