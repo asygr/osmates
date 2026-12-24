@@ -70,12 +70,14 @@ import Testing
     }
 
     // `vm sign-in` refuses a Linux guest, so its words say what a person does instead (ADR-0146).
-    @Test func aLinuxLoginScreenSaysToRestart() {
+    @Test func aLinuxLoginScreenSaysToSignInAtTheWindow() {
         let greeter = ServiceError.guestNotSignedIn(
             machine: "deb", atScreen: nil, system: .linux, loginScreen: true
         ).explanation
         #expect(greeter.problem == "Nobody is signed in at deb's screen.")
-        #expect(greeter.suggestion == "Restart the machine: its desktop signs in by itself when it starts.")
+        #expect(
+            greeter.suggestion
+                == "Sign in at the machine's window, or restart it: its desktop signs in by itself when it starts.")
         #expect((greeter.kind, greeter.actions) == (.failed, []))
         let windows = ServiceError.guestNotSignedIn(machine: "win", atScreen: nil, system: .windows).explanation
         #expect(windows.suggestion == "Sign in first.")
