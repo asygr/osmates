@@ -167,7 +167,6 @@ public struct AgentQuestionView: View {
                 } label: {
                     Text(verbatim: AgentWords.allowMore(count: choices.scopes.intersection(more).count))
                 }
-                .accessibilityIdentifier("question.more")
             }
         }
     }

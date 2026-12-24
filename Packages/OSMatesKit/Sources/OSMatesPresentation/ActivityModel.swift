@@ -156,6 +156,15 @@ public struct ActivityRow: Identifiable, Hashable, Sendable {
         }
     }
 
+    // A record names its machine as its caller did, often by the identifier alone.
+    func naming(_ name: (VirtualMachineID) -> String?) -> ActivityRow {
+        guard let machine, machine.name == nil, let id = machine.id, let name = name(id) else { return self }
+        var row = self
+        row.machine = AuditMachine(id: id, name: name)
+        row.words += " " + name
+        return row
+    }
+
     // A call takes its result's outcome, and its job end's when the program failed or was cancelled.
     mutating func join(_ text: String, _ parsed: AuditParsedLine) {
         lines.append(text)
@@ -716,6 +725,9 @@ public final class ActivityModel {
             libraryRevision += 1
             machines = MachineFilter(library: read, trail: [])
             updateKnown()
+            if isLoaded {
+                publish()
+            }
         }
         if var machine = filter.machine, let id = machine.id {
             machine.names.formUnion(library.filter { $0.id == id }.map(\.name))
@@ -918,8 +930,9 @@ public final class ActivityModel {
         let generation = asked
         let today = now()
         let source = MachineSource(seen: seen, library: library, revision: libraryRevision)
+        let names = Dictionary(library.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         making?.cancel()
-        if isNewest, shown.filter == filter, shown.sort == sort, shown.epoch == epoch,
+        if isNewest, shown.filter == filter, shown.sort == sort, shown.epoch == epoch, shown.names == names,
             shown.freshCount == loaded.freshCount, shown.replaced == loaded.replaced,
             shown.pages <= loaded.history.count, Calendar.current.isDate(today, inSameDayAs: shown.today)
         {
@@ -933,7 +946,7 @@ public final class ActivityModel {
             // Detached, so the rows it holds are let go off the main actor.
             making = Task.detached(priority: .userInitiated) {
                 let made = await ActivityListing.make(
-                    from: loaded, epoch: epoch, filter: filter, sort: sort, today: today, after: shown,
+                    from: loaded, epoch: epoch, names: names, filter: filter, sort: sort, today: today, after: shown,
                     generation: generation)
                 await self.show(made, generation, known: source.known(of: made))
             }
