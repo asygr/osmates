@@ -43,7 +43,7 @@ fine = {
     "a confirmation where none was": after(start, "x-risk: none", "x-risk: confirm"),
     "a confirmation where there is no key": after("operationId: takeControl\n", "x-risk: none", "x-risk: confirm"),
     "a confirmation for a PATCH, once it may be sent twice": after("operationId: updateSettings\n", "x-risk: none", "x-risk: confirm\n      x-repeat: safe"),
-    "a new member of a question that says what it widens": after("    Access:\n", "        needed: {", "        camera: { type: boolean, x-widens: true }\n        needed: {"),
+    "a new member of a question that says what it widens": after("    Question:\n", "            shares: {", "            camera: { type: boolean, x-widens: true }\n            shares: {"),
     "a new caller": after("operationId: startMachine\n", "x-callers: [device, browser]", "x-callers: [device, watch, browser]"),
 }
 breaking = {
@@ -58,7 +58,7 @@ breaking = {
     "an enumeration closed": after("    MachineState:\n", "        - type: string\n    System:", "    System:"),
     "a known state gone": after("    MachineState:\n", "suspended, offline]", "suspended]"),
     "a problem code gone": after("    ProblemCode:\n", "            - noKeptPassword\n", ""),
-    "a member of a question that doesn't say": after("    Access:\n", "        needed: {", "        camera: { type: boolean }\n        needed: {"),
+    "a member of a question that doesn't say": after("    Question:\n", "            shares: {", "            camera: { type: boolean }\n            shares: {"),
     "a request object that takes anything": after("    CloneRequest:\n", "      additionalProperties: false\n", ""),
     "an event gone": after("    EventKind:\n", "            - jobChanged\n", ""),
     "an event renamed": after("    EventKind:\n", "            - questionChanged\n", "            - askChanged\n"),
