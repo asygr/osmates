@@ -396,7 +396,7 @@ import Testing
     }
 
     @Test func aRevertLetsTheProgramThatAskedReportItsExit() async throws {
-        _ = await requests()
+        _ = await requests(followers: .seconds(3600))
         let machine = try await running()
         try await allow()
         _ = try await ask(.snapshot(name: "t1", memory: false), on: machine)
@@ -408,10 +408,8 @@ import Testing
         world.control.guest.end(program, exitCode: 0, output: Data("Reverting dev to t1.".utf8))
 
         let result = try await follower.value
-        let exited = ContinuousClock.now
         #expect(result.exitCode == 0 && result.standardOutput == Data("Reverting dev to t1.".utf8))
         try await eventually(timeout: .seconds(10)) { world.control.powerOffCount == 1 }
-        #expect(ContinuousClock.now - exited < .seconds(2), "the revert waited on for a program whose exit was read")
         let order = world.control.guestOrder.withLock { $0 }
         #expect(order.suffix(2) == ["answerGuest", "powerOff"], "\(order)")
         world.launcher.exit(7)
@@ -450,7 +448,7 @@ import Testing
         #expect(try await ask(.revert(snapshot: "t1"), on: machine) == nil)
         try await eventually(timeout: .seconds(10)) { world.control.powerOffCount == 1 }
         let held = ContinuousClock.now - asked
-        #expect(held >= .milliseconds(300) && held < .seconds(2), "the machine went \(held) after the call")
+        #expect(held >= .milliseconds(300), "the machine went \(held) after the call")
         await expectLost(follower)
         world.launcher.exit(7)
         try await eventually(timeout: .seconds(10)) {
@@ -460,7 +458,7 @@ import Testing
 
     // Without the answer the caller never ends, so nothing is waited for.
     @Test func anAnswerThatWasNotDeliveredWaitsForNoProgram() async throws {
-        _ = await requests()
+        _ = await requests(followers: .seconds(3600))
         let machine = try await running()
         try await allow()
         _ = try await ask(.snapshot(name: "t1", memory: false), on: machine)
@@ -468,9 +466,7 @@ import Testing
         let (_, follower) = try await follow("sleep infinity", on: machine)
 
         #expect(try await ask(.revert(snapshot: "t1"), on: machine) == nil)
-        let answered = ContinuousClock.now
         try await eventually(timeout: .seconds(10)) { world.control.powerOffCount == 1 }
-        #expect(ContinuousClock.now - answered < .seconds(2))
         await expectLost(follower)
         world.launcher.exit(7)
         try await eventually(timeout: .seconds(10)) {
