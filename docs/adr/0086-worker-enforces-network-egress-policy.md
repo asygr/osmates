@@ -449,6 +449,9 @@ What the platforms give:
   network it does not know the server's MAC before the server's first reply (point 10), so a NAK of its own would
   be a frame the network never sent. The filter sends none, and renewal from ciaddr stays closed on a new network
   in every mode. Virtualization.framework runs still bind a new network for a join.
+- 2026-12-24: Point 2. A resume or a memory revert is a new worker on a new network, so a Windows guest that renewed the
+  address it held had no IPv4 after it. The guest agent now runs `ipconfig /release` and `/renew` in Windows once the
+  link is back after a restore or a join on a new network, and the guest asks from 0.0.0.0. The filter's checks stay.
 
 - [ADR-0042](0042-virtio-net.md) point 4: the engine's link is a port of the worker's filter in front of the vmnet interface;
 - [ADR-0078](0078-network-start-and-readiness.md) decisions 2, 4, 8 and 10: a Virtualization.framework machine on a filtered path has a vmnet
