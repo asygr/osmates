@@ -200,12 +200,10 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
     case undoAgentSession(machine: String, expecting: SnapshotRecord.ID)
     case approvals(after: UInt64?, wait: Duration)
     case answerApproval(ApprovalID, ApprovalAnswer)
-    case waitForApproval(ApprovalID, wait: Duration)
+    case waitForApproval(ApprovalID, wait: Duration, keepingOpen: Bool)
     case permissions
     case grant(GrantRequest)
     case revoke(RevokeRequest)
-    // The person's bound on a client's sessions; the reply is `.permissions` (ADR-0143).
-    case setClientProfile(ClientProfileRequest)
 
     // The machines an update marked, as this osmatesd brings them back (ADR-0093 point 10).
     case bringBackStatus
@@ -402,7 +400,7 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
         case .credentials, .addCredential, .changeCredential, .removeCredential, .grantCredential, .revokeCredential,
             .trustCredentialAuthority:
             [.app, .person]
-        case .permissions, .grant, .revoke, .setClientProfile, .sshEndpoint, .openGuestStream, .editSnapshot,
+        case .permissions, .grant, .revoke, .sshEndpoint, .openGuestStream, .editSnapshot,
             .bringBackStatus,
             .auditRecords, .auditMachines, .verifyAudit, .recordings, .recordingIndex, .daemonLog, .setMachineBackups,
             .makeTemplate, .removeTemplate, .auditExportSchedule, .changeAuditExportSchedule:
@@ -521,9 +519,9 @@ public indirect enum DaemonReply: Codable, Equatable, Sendable {
     // Carries the shared network's system object as an attachment when sharedNetwork is set.
     case assignment(MachineAssignment)
     case lease(MachineLease?)
-    case access([MachineAccess])
+    case access([VirtualMachineID: MachineAccess])
     case approvals([ApprovalRequest])
-    case approvalOutcome(ApprovalOutcome)
+    case approvalIsOver(Bool)
     case permissions(AgentPermissions)
     case grant(PermissionGrant)
     case count(Int)

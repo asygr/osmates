@@ -1,22 +1,20 @@
 import Foundation
 import OSMatesDomain
 
-// Permissions, questions and what a session may do (ADR-0077). The person reads and changes grants; only the app
+// Permissions, questions and what a session may do (ADR-0282). The person reads and changes grants; only the app
 // lists and answers questions; an agent's session waits for its own questions and reads its own access.
 public protocol AgentAccessService: Sendable {
     func permissions() async throws -> AgentPermissions
-    // `client` is a client's key, its name or a path to its executable.
     func grant(_ request: GrantRequest) async throws -> PermissionGrant
-    // Returns how many grants changed.
+    // Returns how many grants went.
     func revoke(_ request: RevokeRequest) async throws -> Int
-    // The person's bound on every session of a client (ADR-0143); returns what the person sees then.
-    func setClientProfile(_ request: ClientProfileRequest) async throws -> AgentPermissions
     // Questions after `sequence`, open or answered, waiting up to `wait` for the first.
     func approvals(after sequence: UInt64?, waiting wait: Duration) async throws -> [ApprovalRequest]
     func answer(_ id: ApprovalID, with answer: ApprovalAnswer) async throws
-    func waitForApproval(_ id: ApprovalID, waiting wait: Duration) async throws -> ApprovalOutcome
+    // Whether the question is over. One nothing waits for ends after 30 seconds, unless the last wait keeps it open.
+    func waitForApproval(_ id: ApprovalID, waiting wait: Duration, keepingOpen: Bool) async throws -> Bool
     // What this session's client may do with each machine.
-    func machineAccess() async throws -> [MachineAccess]
+    func machineAccess() async throws -> [VirtualMachineID: MachineAccess]
 }
 
 // What the person sees of agents: the clients, the grants and the questions open now.
@@ -26,35 +24,29 @@ public struct AgentPermissions: Codable, Hashable, Sendable {
     public var questions: [ApprovalRequest]
     // Names of the machines grants and questions name, by identifier.
     public var machineNames: [VirtualMachineID: String]
-    // What each machine's creator may do on it by having made it (ADR-0107 point 5).
-    public var creatorAccess: [CreatorAccess]
+    // Machines a client may use because it made them (ADR-0107 point 5).
+    public var made: [MadeMachine]
 
     public init(
         clients: [KnownClient] = [], grants: [PermissionGrant] = [], questions: [ApprovalRequest] = [],
-        machineNames: [VirtualMachineID: String] = [:], creatorAccess: [CreatorAccess] = []
+        machineNames: [VirtualMachineID: String] = [:], made: [MadeMachine] = []
     ) {
         self.clients = clients
         self.grants = grants
         self.questions = questions
         self.machineNames = machineNames
-        self.creatorAccess = creatorAccess
+        self.made = made
     }
 }
 
-// A machine an agent's client made, and what that gives it now: on an original, every scope but copies with the Mac
-// and the network while the client may create machines; on a clone, what it may do on the origin.
-public struct CreatorAccess: Codable, Hashable, Sendable {
+public struct MadeMachine: Codable, Hashable, Sendable {
     public var machine: VirtualMachineID
     // The client's key.
     public var client: String
-    public var scopes: Set<AgentScope>
-    public var origin: VirtualMachineID?
 
-    public init(machine: VirtualMachineID, client: String, scopes: Set<AgentScope>, origin: VirtualMachineID? = nil) {
+    public init(machine: VirtualMachineID, client: String) {
         self.machine = machine
         self.client = client
-        self.scopes = scopes
-        self.origin = origin
     }
 }
 
@@ -64,32 +56,14 @@ public enum GuestClient {
     public static let name = "guest"
 }
 
-// `client` as a grant names it: its key, a name only one client has, or the path of its executable.
-public struct ClientProfileRequest: Codable, Hashable, Sendable {
-    public var client: String
-    public var profile: AgentProfile
-
-    public init(client: String, profile: AgentProfile) {
-        self.client = client
-        self.profile = profile
-    }
-}
-
 public struct RevokeRequest: Codable, Hashable, Sendable {
-    public enum Target: Codable, Hashable, Sendable {
-        case everything
-        case machine(String)
-        case newMachines
-    }
-
+    // As a grant names it, and every client a name fits.
     public var client: String
-    public var target: Target
-    // No scopes revokes them all.
-    public var scopes: Set<AgentScope>
+    // Nil takes everything.
+    public var target: PermissionTarget?
 
-    public init(client: String, target: Target = .everything, scopes: Set<AgentScope> = []) {
+    public init(client: String, target: PermissionTarget? = nil) {
         self.client = client
         self.target = target
-        self.scopes = scopes
     }
 }

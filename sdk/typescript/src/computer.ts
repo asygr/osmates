@@ -1,6 +1,5 @@
 import type { Machine } from './client.ts';
 import {
-    ApprovalExpiredError,
     ApprovalPendingError,
     ApprovalRefusedError,
     ControlEndedError,
@@ -18,7 +17,6 @@ export const PHRASES: Readonly<Record<string, string>> = {
     controlHeld: "Another agent's session drives this machine.",
     controlEnded: "The person ended this agent's session on the machine.",
     approvalRefused: 'The person on the Mac did not allow it.',
-    approvalExpired: "Nobody answered OSMates' question on the Mac.",
     approvalPending: "Nobody answered OSMates' question on the Mac.",
     notPermitted: 'OSMates does not allow this agent to do that.',
     machineNotRunning: 'The machine is not running.',
@@ -58,7 +56,7 @@ export const READS: ReadonlySet<string> = new Set(['screenshot', 'zoom', 'cursor
 export const MAX_WAIT = 300;
 
 const leaseErrors = [ControlPausedError, ControlHeldError, ControlEndedError, ApprovalRefusedError, NotPermittedError];
-const refusals = [ApprovalRefusedError, ApprovalExpiredError, ApprovalPendingError, NotPermittedError];
+const refusals = [ApprovalRefusedError, ApprovalPendingError, NotPermittedError];
 
 export class ComputerError extends Error {
     readonly phrase: string;

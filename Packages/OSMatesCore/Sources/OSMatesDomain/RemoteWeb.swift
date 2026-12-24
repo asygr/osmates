@@ -296,18 +296,16 @@ public struct TailnetPasskey: Codable, Hashable, Sendable {
 // A question as the browser shows it: what the app's sheet says, never the asking program's path or key.
 public struct WebQuestion: Codable, Hashable, Sendable {
     public var id: ApprovalID
-    public var summary: String
-    public var client: String
-    public var machine: String?
-    // For This Session, For 24 Hours or Always, when the question offers them; Allow alone otherwise.
+    public var title: String
+    public var detail: String
+    // The preselected one first.
     public var durations: [GrantDuration]
     public var expiresAt: Date
 
     public init(_ question: ApprovalRequest) {
         id = question.id
-        summary = GuestText.printable(question.subject.summary)
-        client = GuestText.printable(question.client.name)
-        machine = question.subject.machineName.map(GuestText.printable)
+        title = GuestText.printable(question.title(in: .english))
+        detail = GuestText.printable(question.detail(in: .english))
         durations = question.durations
         expiresAt = question.expiresAt
     }

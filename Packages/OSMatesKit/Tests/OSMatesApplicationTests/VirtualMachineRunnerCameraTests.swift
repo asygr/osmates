@@ -79,7 +79,7 @@ extension AgentGateTests {
         var machine = try await windowsMachine(sound: .standard)
         machine.camera = CameraSettings(on: true, device: "Alice’s iPhone Camera")
         try await world.store.update(machine)
-        try await world.grant([.observe], on: .machine("dev"))
+        try await world.allowUse()
         #expect(try await world.supervisor.info(of: "dev").configuration?.camera?.device == "Alice’s iPhone Camera")
         let gate = world.gate(try await world.session())
 

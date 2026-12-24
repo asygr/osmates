@@ -1129,7 +1129,7 @@
           "type": "integer"
         },
         "problem": {
-          "type": "string"
+          "$ref": "#/$defs/StatedReason"
         },
         "retries": {
           "type": "boolean"
@@ -1408,6 +1408,9 @@
         "muted"
       ],
       "type": "object"
+    },
+    "StatedReason": {
+      "type": "string"
     },
     "USBDeviceKey": {
       "properties": {
@@ -1692,7 +1695,7 @@
           "$ref": "#/$defs/GitObjectFormat"
         },
         "outstanding": {
-          "type": "string"
+          "$ref": "#/$defs/StatedReason"
         },
         "pushedAt": {
           "format": "date-time",

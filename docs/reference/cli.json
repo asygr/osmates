@@ -11205,11 +11205,11 @@
         "arguments": [],
         "commandName": "agents",
         "defaultSubcommand": "list",
-        "discussion": "OSMates knows an agent by the program that runs `osmates mcp` or `osmates agent`, from its signature. A new one can do nothing until you allow it, in the window OSMates shows when it asks, or here. A profile bounds every session of it, whatever you allow.",
+        "discussion": "OSMates knows an agent by the program that runs `osmates mcp` or `osmates agent`, from its signature. A new one asks you before it makes a machine, uses one it did not make, copies from or into a folder of this Mac, forwards a port, reaches a blocked destination, attaches a USB device or deletes your machine. Allow here what a run nobody watches needs.",
         "shouldDisplay": true,
         "subcommands": [
           {
-            "abstract": "List the agents' programs OSMates has seen, their grants and the questions open now.",
+            "abstract": "List the agents' programs OSMates has seen, what you allowed them and the questions open now.",
             "arguments": [
               {
                 "abstract": "Print machine-readable JSON.",
@@ -11239,7 +11239,7 @@
             ]
           },
           {
-            "abstract": "Allow an agent's program to use a machine, or to make new ones.",
+            "abstract": "Allow an agent's program ahead what it would ask you.",
             "arguments": [
               {
                 "abstract": "The program's executable path, name or key.",
@@ -11251,26 +11251,7 @@
                 "valueName": "client"
               },
               {
-                "abstract": "The machine it may use.",
-                "isOptional": true,
-                "isRepeating": false,
-                "kind": "option",
-                "names": [
-                  {
-                    "kind": "long",
-                    "name": "vm"
-                  }
-                ],
-                "parsingStrategy": "default",
-                "preferredName": {
-                  "kind": "long",
-                  "name": "vm"
-                },
-                "shouldDisplay": true,
-                "valueName": "vm"
-              },
-              {
-                "abstract": "Let it create, clone and run throwaway machines (lifecycle on new machines).",
+                "abstract": "Make machines, clone and run throwaway ones, and use what it makes.",
                 "isOptional": true,
                 "isRepeating": false,
                 "kind": "flag",
@@ -11289,61 +11270,175 @@
                 "valueName": "new-machines"
               },
               {
-                "abstract": "Scopes, separated by commas.",
+                "abstract": "Use this machine, or with an option below, only that on it.",
                 "isOptional": true,
                 "isRepeating": false,
                 "kind": "option",
                 "names": [
                   {
                     "kind": "long",
-                    "name": "scope"
+                    "name": "vm"
                   }
                 ],
                 "parsingStrategy": "default",
                 "preferredName": {
                   "kind": "long",
-                  "name": "scope"
+                  "name": "vm"
                 },
                 "shouldDisplay": true,
-                "valueName": "scope"
+                "valueName": "vm"
               },
               {
-                "abstract": "A folder of this Mac whose copies do not ask each time; repeat for more.",
+                "abstract": "Copy files from this folder of the Mac and those in it into its machines.",
                 "isOptional": true,
-                "isRepeating": true,
+                "isRepeating": false,
                 "kind": "option",
                 "names": [
                   {
                     "kind": "long",
-                    "name": "folder"
+                    "name": "copy-from"
                   }
                 ],
                 "parsingStrategy": "default",
                 "preferredName": {
                   "kind": "long",
-                  "name": "folder"
+                  "name": "copy-from"
                 },
                 "shouldDisplay": true,
-                "valueName": "folder"
+                "valueName": "copy-from"
               },
               {
-                "abstract": "Copies in the folders may only leave the Mac, not arrive in it.",
+                "abstract": "Copy files from its machines into this folder of the Mac and those in it.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "copy-into"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "copy-into"
+                },
+                "shouldDisplay": true,
+                "valueName": "copy-into"
+              },
+              {
+                "abstract": "Forward this port of the Mac to the machine, as 8080:80.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "forward"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "forward"
+                },
+                "shouldDisplay": true,
+                "valueName": "forward"
+              },
+              {
+                "abstract": "Connect the machine to this destination, as example.com or tcp host:8080.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "destination"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "destination"
+                },
+                "shouldDisplay": true,
+                "valueName": "destination"
+              },
+              {
+                "abstract": "Attach the USB device with this vendor and product, as 046d:c52b.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "usb"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "usb"
+                },
+                "shouldDisplay": true,
+                "valueName": "usb"
+              },
+              {
+                "abstract": "The USB device's serial number.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "serial"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "serial"
+                },
+                "shouldDisplay": true,
+                "valueName": "serial"
+              },
+              {
+                "abstract": "Delete the machine.",
                 "isOptional": true,
                 "isRepeating": false,
                 "kind": "flag",
                 "names": [
                   {
                     "kind": "long",
-                    "name": "read-only"
+                    "name": "delete"
                   }
                 ],
                 "parsingStrategy": "default",
                 "preferredName": {
                   "kind": "long",
-                  "name": "read-only"
+                  "name": "delete"
                 },
                 "shouldDisplay": true,
-                "valueName": "read-only"
+                "valueName": "delete"
+              },
+              {
+                "abstract": "With --vm alone: look at the machine and change nothing, also one the program made.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "view-only"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "view-only"
+                },
+                "shouldDisplay": true,
+                "valueName": "view-only"
               },
               {
                 "abstract": "24h or always.",
@@ -11363,29 +11458,10 @@
                 },
                 "shouldDisplay": true,
                 "valueName": "for"
-              },
-              {
-                "abstract": "Replace what the client may do there instead of adding to it.",
-                "isOptional": true,
-                "isRepeating": false,
-                "kind": "flag",
-                "names": [
-                  {
-                    "kind": "long",
-                    "name": "replace"
-                  }
-                ],
-                "parsingStrategy": "default",
-                "preferredName": {
-                  "kind": "long",
-                  "name": "replace"
-                },
-                "shouldDisplay": true,
-                "valueName": "replace"
               }
             ],
             "commandName": "allow",
-            "discussion": "Name the program by the path of its executable, which allows the build there now, even before its first call, or by a key or a name that `osmates agents list` shows; a name several builds share is refused. Scopes: observe, input, exec_user, exec_admin, guest_files, host_transfer, snapshots, lifecycle, network, usb. A program signed by a team may be allowed always; others for 24 hours at most. --replace takes the place of every grant the program has on the machine, its session's too, as the app's Save does. `guest` names the programs in the machine --vm names, which run `osmates-agent host` there: they may only be allowed snapshots, which covers their reverts and restarts, on that machine. A program called guest is named by its key or its path.",
+            "discussion": "Name the program by the path of its executable, which allows the build there now, even before its first call, or by a key or a name that `osmates agents list` shows; a name several builds share is refused. A program signed by a developer may be allowed always; others for 24 hours at most. `guest` names the programs in the machine --vm names, which run `osmates-agent host` there: they may only be allowed its snapshots, reverts and restarts. A program called guest is named by its key or its path.",
             "shouldDisplay": true,
             "superCommands": [
               "osmates",
@@ -11405,26 +11481,7 @@
                 "valueName": "client"
               },
               {
-                "abstract": "Only on this machine.",
-                "isOptional": true,
-                "isRepeating": false,
-                "kind": "option",
-                "names": [
-                  {
-                    "kind": "long",
-                    "name": "vm"
-                  }
-                ],
-                "parsingStrategy": "default",
-                "preferredName": {
-                  "kind": "long",
-                  "name": "vm"
-                },
-                "shouldDisplay": true,
-                "valueName": "vm"
-              },
-              {
-                "abstract": "Only what it may do on new machines.",
+                "abstract": "Make machines, clone and run throwaway ones, and use what it makes.",
                 "isOptional": true,
                 "isRepeating": false,
                 "kind": "flag",
@@ -11443,62 +11500,160 @@
                 "valueName": "new-machines"
               },
               {
-                "abstract": "Only these scopes, separated by commas.",
+                "abstract": "Use this machine, or with an option below, only that on it.",
                 "isOptional": true,
                 "isRepeating": false,
                 "kind": "option",
                 "names": [
                   {
                     "kind": "long",
-                    "name": "scope"
+                    "name": "vm"
                   }
                 ],
                 "parsingStrategy": "default",
                 "preferredName": {
                   "kind": "long",
-                  "name": "scope"
+                  "name": "vm"
                 },
                 "shouldDisplay": true,
-                "valueName": "scope"
+                "valueName": "vm"
+              },
+              {
+                "abstract": "Copy files from this folder of the Mac and those in it into its machines.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "copy-from"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "copy-from"
+                },
+                "shouldDisplay": true,
+                "valueName": "copy-from"
+              },
+              {
+                "abstract": "Copy files from its machines into this folder of the Mac and those in it.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "copy-into"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "copy-into"
+                },
+                "shouldDisplay": true,
+                "valueName": "copy-into"
+              },
+              {
+                "abstract": "Forward this port of the Mac to the machine, as 8080:80.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "forward"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "forward"
+                },
+                "shouldDisplay": true,
+                "valueName": "forward"
+              },
+              {
+                "abstract": "Connect the machine to this destination, as example.com or tcp host:8080.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "destination"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "destination"
+                },
+                "shouldDisplay": true,
+                "valueName": "destination"
+              },
+              {
+                "abstract": "Attach the USB device with this vendor and product, as 046d:c52b.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "usb"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "usb"
+                },
+                "shouldDisplay": true,
+                "valueName": "usb"
+              },
+              {
+                "abstract": "The USB device's serial number.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "serial"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "serial"
+                },
+                "shouldDisplay": true,
+                "valueName": "serial"
+              },
+              {
+                "abstract": "Delete the machine.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "delete"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "delete"
+                },
+                "shouldDisplay": true,
+                "valueName": "delete"
               }
             ],
             "commandName": "revoke",
-            "discussion": "A name or a path takes it from every build of the program OSMates has seen under it. `guest` takes it from the programs in the machine --vm names, or in every machine.",
-            "shouldDisplay": true,
-            "superCommands": [
-              "osmates",
-              "agents"
-            ]
-          },
-          {
-            "abstract": "Set the profile that bounds every session of an agent's program, from its next call.",
-            "arguments": [
-              {
-                "abstract": "The program's executable path, name or key.",
-                "isOptional": false,
-                "isRepeating": false,
-                "kind": "positional",
-                "parsingStrategy": "default",
-                "shouldDisplay": true,
-                "valueName": "client"
-              },
-              {
-                "abstract": "read-only, operator or full.",
-                "allValues": [
-                  "read-only",
-                  "operator",
-                  "full"
-                ],
-                "isOptional": false,
-                "isRepeating": false,
-                "kind": "positional",
-                "parsingStrategy": "default",
-                "shouldDisplay": true,
-                "valueName": "profile"
-              }
-            ],
-            "commandName": "profile",
-            "discussion": "read-only lets it only look, operator use the machines there are, and full also create, clone, delete and run throwaway machines. It bounds its MCP sessions with the narrower of it and their --profile, and its `osmates agent` commands with it alone. A program has full until you set one. Name the program as `osmates agents allow` takes it.",
+            "discussion": "Without an option it takes everything back. --vm alone also takes a machine the program made. A name or a path takes it from every build of the program OSMates has seen under it. `guest` takes it from the programs in the machine --vm names, or in every machine.",
             "shouldDisplay": true,
             "superCommands": [
               "osmates",

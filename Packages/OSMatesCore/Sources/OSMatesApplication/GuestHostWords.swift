@@ -8,7 +8,7 @@ enum GuestHostWords {
     static func switchOff(_ machine: String) -> String {
         "Programs in \(machine) may not ask OSMates for snapshots, reverts or restarts. Turn on Programs in This "
             + "Machine in \(machine)'s Settings, Agents pane, or run on the Mac: osmates agents allow guest --vm "
-            + "\(machine) --scope snapshots --for always."
+            + "\(machine) --for always."
     }
 
     static let notALibraryMachine =

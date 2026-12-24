@@ -144,7 +144,7 @@ import Testing
             DisplayError.unsupportedScale(3), MachineConfigurationError.invalidName("osmcanary", .separator),
             NetworkSpecError.emptyName, ProcessorModelError.unknownClockSpeed, SnapshotPolicyError.keepOutOfRange(0),
             ShortcutProfileError.notOnMacOS, LeaseError.notHeld(VirtualMachineID()),
-            AgentAccessError.unknownScope("osmcanary"), AgentOperationError.personOnly("a share"),
+            AgentAccessError.needsSession, AgentOperationError.personOnly("a share"),
             VirtualMachineSpecError.emptyName, ResourceLimitsError.cpuCount(99, allowed: 1...8),
             ClipboardError.malformed("a digest is not SHA-256"), ClipboardError.notAWindowsName("a:b"),
         ]

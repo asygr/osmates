@@ -16,7 +16,7 @@ extension AgentGateTests {
     }
 
     @Test func namesTheTemplateForAgentsOrRefuses() async throws {
-        try await world.grant([.lifecycle], on: .newMachines, for: .always)
+        try await world.grant(.newMachines, for: .always)
         let gate = world.gate(try await world.session())
 
         await #expect(throws: ServiceError.noAgentTemplate) {
@@ -31,7 +31,7 @@ extension AgentGateTests {
         #expect(try await world.supervisor.library().creations.isEmpty, "an agent's request makes nothing")
 
         let template = try await agentTemplate()
-        try await world.grant([.lifecycle], on: .machine("agent-linux"), for: .always)
+        try await world.allowUse("agent-linux", for: .always)
         let sandbox = try await gate.cloneMachine(CloneRequest(source: nil, name: "web", preset: .agentSandbox))
         #expect(sandbox.origin?.machine == template.id && sandbox.preset == .agentSandbox)
 
@@ -46,7 +46,7 @@ extension AgentGateTests {
     }
 
     @Test func refusesMakingTheTemplateForAgents() async throws {
-        try await world.grant([.lifecycle], on: .newMachines, for: .always)
+        try await world.grant(.newMachines, for: .always)
         let gate = world.gate(try await world.session())
         let template = try #require(MachineTemplate.named(AgentTemplate.image))
 

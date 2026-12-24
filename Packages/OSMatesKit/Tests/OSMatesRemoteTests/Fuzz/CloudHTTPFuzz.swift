@@ -55,7 +55,8 @@ enum CloudHTTPFuzz {
         }
         let mcp = MCPEndpoint(
             rules: .cloud(site), opener: opener,
-            makeServer: MCPEndpoint.sessionServer(version: "1.0.0", recognizer: FakeTextRecognizer()))
+            makeServer: MCPEndpoint.sessionServer(version: "1.0.0", recognizer: FakeTextRecognizer(), macName: "Studio")
+        )
         let endpoint = CloudEndpoint(site: site, macName: "Studio", mcp: mcp, service: clients)
 
         if let refusal = endpoint.screen(head) {

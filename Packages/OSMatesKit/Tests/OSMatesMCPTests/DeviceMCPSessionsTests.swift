@@ -71,7 +71,7 @@ import Testing
                     MCPServer(toolbox: toolbox, name: "osmates", version: "1.0", instructions: "", routing: send)
                 }
             } else {
-                MCPEndpoint.sessionServer(version: "1.0", recognizer: FakeTextRecognizer())
+                MCPEndpoint.sessionServer(version: "1.0", recognizer: FakeTextRecognizer(), macName: "Studio")
             }
         let checkpoint: DeviceMCPSessions.Checkpoint = { session in checkpoints?.keep(session) }
         return DeviceMCPSessions(

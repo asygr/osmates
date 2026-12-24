@@ -69,7 +69,7 @@ A failed call raises `OSMatesError` with the error object's `code`, `kind`, `mes
 - A failed check, such as a resize the guest didn't take, raises `CheckFailedError` with the result in `error.result`.
 - A wrong command line raises `CommandLineError`. A missing `osmates` raises `OSMatesNotFoundError`.
 
-While OSMates waits for the person to answer a question, the SDK asks again with the same call, for up to 10 minutes. Nothing in the SDK answers a question.
+A call waits while the person answers a question. When it ends first, the SDK sends it again, for up to 10 minutes. Nothing in the SDK answers a question.
 
 ## Computer use
 
@@ -77,10 +77,9 @@ Both drivers share `Computer`. It takes screenshots at a fixed size, 1280 pixels
 
 Before an action that changes the machine, `HostApproval` takes the machine's lease with `control_acquire`:
 
-- It goes ahead when the person allowed the agent to change the machine.
+- It goes ahead when the person allowed the agent to use the machine. The first time, OSMates asks them on the Mac and the action waits for the answer.
 - While the person has the machine (Take Control), it waits for them to hand it back, up to 10 minutes.
 - It refuses when the person refused, another agent's session drives the machine, or OSMates' profile doesn't allow it.
-- When the person hasn't allowed anything that changes the machine yet, it lets the action reach OSMates. OSMates then asks in its question window, and the action waits for the answer. Only the person allows it.
 
 OSMates' error messages can quote the guest. The drivers give the model fixed phrases instead.
 
@@ -163,13 +162,14 @@ harbor run -t hello-world/hello-world -a oracle -e osmates.harbor:OSMatesEnviron
 - `keep=true` leaves the clones.
 - A task without network gets a clone whose network is blocked.
 
-Copies between the Mac and a clone ask the person each time, unless they allowed the folder. A clone gets the access the program has on its source. Before an unattended job, run one trial and answer OSMates' questions, then allow the Python that runs Harbor ahead, by the key `osmates agents list` shows for it:
+OSMates asks the person before the first clone, before the first use of the source, and before the first copy from or into each folder of the Mac. Python from Homebrew has no developer's signature, so its answers last 24 hours. Before an unattended job, allow the Python that runs Harbor, by the key `osmates agents list` shows for it:
 
 ```sh
 osmates agents list
-osmates agents allow <key> --new-machines --scope lifecycle --for 24h
-osmates agents allow <key> --vm harbor-base --scope observe,lifecycle,exec_admin,guest_files,host_transfer \
-  --folder "$PWD/jobs" --folder ~/.cache/harbor --for 24h
+osmates agents allow <key> --new-machines --for 24h
+osmates agents allow <key> --vm harbor-base --for 24h
+osmates agents allow <key> --copy-from ~/.cache/harbor --for 24h
+osmates agents allow <key> --copy-into "$PWD/jobs" --for 24h
 ```
 
 ## Trajectories

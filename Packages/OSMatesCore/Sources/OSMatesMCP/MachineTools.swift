@@ -463,7 +463,7 @@ extension VirtualMachineToolbox {
                 : "Snapshots: \(host: info.snapshots.map { describe($0, files: info.space?.snapshot($0.id)) }.joined(separator: ", "))."
         )
         if let access = info.access {
-            lines.append("You may: \(host: access.summary).")
+            lines.append("Permission: \(host: access.spoken).")
         }
         if let lease = info.control {
             lines.append("Lease: \(host: lease.summary).")
@@ -505,7 +505,7 @@ extension VirtualMachineToolbox {
         if let agents = reach.agents {
             lines.append(
                 (reach.reachesNothing ? "Agents that may act on it: " : "- Agents that may act on it: ")
-                    + listed(agents.map { "\($0.client) (\($0.scopes.map(\.rawValue).joined(separator: ", ")))" }))
+                    + listed(agents.map { $0.client + ($0.viewOnly ? " (view only)" : "") }))
         }
         return lines
     }
@@ -1644,7 +1644,7 @@ extension VirtualMachineToolbox {
     // Roaming is the person's, so an agent's delete of a roaming machine whose disks are the machine's is refused: it
     // would leave the store naming this Mac (ADR-0260 points 23 and 24).
     func refuseRoamingDelete(of machine: String) async throws {
-        guard let status = try? await service.info(of: machine).configuration?.roamingStatus,
+        guard let status = await configuration(of: machine)?.roamingStatus,
             let note = status.deleteNote
         else { return }
         let step =
@@ -1652,6 +1652,12 @@ extension VirtualMachineToolbox {
             ? "The person stops roaming it first, which takes that out of the store."
             : "The person parks it first to leave it to them, or stops roaming it to take it out of the store."
         throw ServiceFailure(explanation: Explanation(problem: note, suggestion: step, kind: .wrongInput))
+    }
+
+    // From the listing, which asks the person nothing.
+    private func configuration(of machine: String) async -> MachineDetails? {
+        let machines = (try? await service.library().machines.compactMap(\.configuration)) ?? []
+        return machines.first { $0.id.description == machine || $0.name == machine }
     }
 
     func cloneMachine(_ arguments: [String: JSONValue]) async throws -> MCPToolResult {
@@ -1679,14 +1685,14 @@ extension VirtualMachineToolbox {
         }
         request.name = MachineName.normalized(request.name)
         try MachineName.validate(request.name)
-        var source: MachineInfo?
+        var source: MachineDetails?
         if let sourceName {
-            source = try? await service.info(of: sourceName)
+            source = await configuration(of: sourceName)
             // By identifier, which a rename meanwhile leaves valid (ADR-0235).
-            request.source = source?.status.id.description ?? sourceName
+            request.source = source?.id.description ?? sourceName
         }
-        let forwards = source?.configuration?.forwards
-        let sourceEgress = source?.egress?.policy ?? .open
+        let forwards = source?.forwards
+        let sourceEgress = source?.egress ?? .open
         // The source's rules, or a sandbox's, under a narrower mode; osmatesd refuses a wider one (ADR-0086).
         if let text = arguments["egress_mode"]?.stringValue {
             guard let mode = EgressMode(rawValue: text), mode != .open else {

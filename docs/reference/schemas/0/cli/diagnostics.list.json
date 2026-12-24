@@ -23,7 +23,7 @@
           "$ref": "#/$defs/DiagnosticsPart"
         },
         "reason": {
-          "type": "string"
+          "$ref": "#/$defs/StatedReason"
         }
       },
       "required": [
@@ -32,6 +32,9 @@
         "part"
       ],
       "type": "object"
+    },
+    "StatedReason": {
+      "type": "string"
     }
   },
   "$id": "https://osmates.com/schemas/0/cli/diagnostics.list.json",

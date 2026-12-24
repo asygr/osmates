@@ -2,9 +2,6 @@ import OSMatesDomain
 import OSMatesPresentation
 import SwiftUI
 
-// Whether agents' sessions are recorded, whether programs in the machine may ask for its snapshots, reverts and
-// restarts, the way to the library's Permissions and Recordings for it, and the credentials granted to it (ADR-0101,
-// ADR-0107 points 6 and 17, ADR-0131, ADR-0155, ADR-0160).
 struct AgentsPane: View {
     let model: MachineSettingsModel
     let host: MachineSettingsHost
@@ -76,7 +73,7 @@ struct AgentsPane: View {
                     SettingProblem(agents.problem)
                 } footer: {
                     Text(
-                        "Root and administrators in “\(model.name)” run osmates-agent host, and so can agents allowed to run programs as an administrator in it. A revert saves “\(model.name)” first as its snapshot policy says.",
+                        "Root and administrators in “\(model.name)” run osmates-agent host, and so can agents that use it. A revert saves “\(model.name)” first as its snapshot policy says.",
                         bundle: .module
                     )
                     .foregroundStyle(.primary)
@@ -100,7 +97,7 @@ struct AgentsPane: View {
                 Text(MachineSettingsItem.permissions.title)
             } footer: {
                 Text(
-                    "Which agents may use “\(model.name)”, and what each may do, are in the library’s Permissions.",
+                    "Which agents may use “\(model.name)” is in the library’s Permissions.",
                     bundle: .module
                 )
                 .foregroundStyle(.primary)

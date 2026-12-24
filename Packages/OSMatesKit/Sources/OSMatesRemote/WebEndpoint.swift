@@ -257,7 +257,7 @@ public final class WebEndpoint: TailnetEndpoint, Sendable {
         var duration: GrantDuration?
     }
 
-    // Allow grants what the question asks, for the time chosen among those it offers; Don't Allow refuses it all.
+    // Allow is for the time chosen among those the question offers.
     private func answerQuestion(_ name: String, _ body: Data, as passkey: RemoteDeviceID) async -> HTTPAnswer {
         guard let id = ApprovalID(name), let request = Self.decode(AnswerBody.self, body) else {
             return Self.error(400, "That isn't a question's answer.")
@@ -267,17 +267,11 @@ public final class WebEndpoint: TailnetEndpoint, Sendable {
             guard let question = all.first(where: { $0.id == id }), question.state == .pending else {
                 return Self.error(404, "This question was answered or has expired.")
             }
-            let answer: ApprovalAnswer
-            if request.allow {
-                if let duration = request.duration, !question.durations.contains(duration) {
-                    return Self.error(400, "This question doesn't offer that time.")
-                }
-                let scopes: Set<AgentScope> = if case .grant(let grant) = question.subject { grant.needed } else { [] }
-                answer = question.allowing(scopes: scopes, duration: request.duration ?? question.durations.first)
-            } else {
-                answer = .deny
+            let duration = request.duration ?? question.durations[0]
+            guard !request.allow || question.durations.contains(duration) else {
+                return Self.error(400, "This question doesn't offer that time.")
             }
-            try await requests.answer(id, with: answer, as: passkey)
+            try await requests.answer(id, with: request.allow ? .allow(duration) : .deny, as: passkey)
             return Self.json(["answered": true])
         } catch {
             return Self.error(409, Self.message(error))

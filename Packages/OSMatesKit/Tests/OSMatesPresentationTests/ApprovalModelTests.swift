@@ -1,22 +1,24 @@
 import Foundation
 import OSMatesApplication
 import OSMatesDomain
-import OSMatesPresentation
+import OSMatesExpectations
+import OSMatesTesting
 import Synchronization
 import Testing
 
-// The app's side of questions: it shows them one at a time, and a link only brings one forward (ADR-0077 point 7).
+@testable import OSMatesPresentation
+
 @MainActor
 @Suite(.timeLimit(.minutes(1))) struct ApprovalModelTests {
     final class Questions: AgentAccessService, Sendable {
         let pending = Mutex<[[ApprovalRequest]]>([])
         let answers = Mutex<[(ApprovalID, ApprovalAnswer)]>([])
         let asked = Mutex(0)
+        let failure = Mutex<ServiceError?>(nil)
 
         func permissions() async throws -> AgentPermissions { AgentPermissions() }
         func grant(_ request: GrantRequest) async throws -> PermissionGrant { throw CancellationError() }
         func revoke(_ request: RevokeRequest) async throws -> Int { 0 }
-        func setClientProfile(_ request: ClientProfileRequest) async throws -> AgentPermissions { AgentPermissions() }
         func approvals(after sequence: UInt64?, waiting wait: Duration) async throws -> [ApprovalRequest] {
             asked.withLock { $0 += 1 }
             let next = pending.withLock { $0.isEmpty ? nil : $0.removeFirst() }
@@ -27,62 +29,23 @@ import Testing
             return next
         }
         func answer(_ id: ApprovalID, with answer: ApprovalAnswer) async throws {
+            if let failure = failure.withLock({ $0 }) { throw failure }
             answers.withLock { $0.append((id, answer)) }
         }
-        func waitForApproval(_ id: ApprovalID, waiting wait: Duration) async throws -> ApprovalOutcome { .denied }
-        func machineAccess() async throws -> [MachineAccess] { [] }
+        func waitForApproval(_ id: ApprovalID, waiting wait: Duration, keepingOpen: Bool) async throws -> Bool { true }
+        func machineAccess() async throws -> [VirtualMachineID: MachineAccess] { [:] }
     }
 
-    static func question(_ sequence: UInt64, state: ApprovalState = .pending, id: ApprovalID = ApprovalID())
-        -> ApprovalRequest
-    {
+    static func question(
+        _ sequence: UInt64, state: ApprovalState = .pending, id: ApprovalID = ApprovalID(),
+        kind: AgentClient.Kind = .team, subject: ApprovalSubject = .machine(VirtualMachineID(), name: "dev", shares: [])
+    ) -> ApprovalRequest {
         ApprovalRequest(
-            id: id, sequence: sequence, client: AgentClient(key: "k", kind: .team, name: "claude-code"),
-            session: .process(MachineOwner(processIdentifier: 5, startedAt: Date(timeIntervalSince1970: 1))),
-            subject: .useAgain(machine: VirtualMachineID(), name: "dev"), createdAt: .now, state: state)
+            id: id, sequence: sequence, client: AgentClient(key: "k", kind: kind, name: "claude-code"),
+            subject: subject, createdAt: Date(timeIntervalSince1970: 1), state: state)
     }
 
-    // A command line carries no name its program declares, so the window says it uses the command line instead, even
-    // for a client that reported a name over MCP before (ADR-0143 point 9).
-    @Test func aCommandSessionSaysSo() {
-        var question = Self.question(1)
-        question.client.reportedName = "Claude Code"
-        #expect(question.claim == .reported("Claude Code"))
-
-        question.transport = .command
-        #expect(question.claim == .commands)
-
-        question.transport = .mcp
-        question.client.reportedName = nil
-        #expect(question.claim == nil)
-    }
-
-    @Test func showsQuestionsOneAtATimeAndALinkBringsOneForward() async throws {
-        let first = Self.question(1)
-        let second = Self.question(2)
-        let questions = Questions()
-        questions.pending.withLock { $0 = [[first, second]] }
-        var announced: [ApprovalID] = []
-        let model = ApprovalModel(
-            access: questions, alerts: ApprovalModel.Alerts(announce: { announced.append($0.id) }))
-        let run = Task { await model.run() }
-        while model.questions.count < 2 {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-
-        #expect(model.current?.id == first.id && model.questions.count == 2)
-        #expect(announced == [first.id, second.id])
-        #expect(model.show(second.id))
-        #expect(model.current?.id == second.id)
-        #expect(!model.show(try #require(ApprovalID("apr-000000000000"))))
-
-        try await model.answer(second.id, with: .deny)
-        #expect(model.current?.id == first.id)
-        #expect(questions.answers.withLock { $0.map(\.0) } == [second.id])
-        run.cancel()
-    }
-
-    // ADR-0111: the app follows questions from its launch to its quit, also while no window shows.
+    // The app follows questions from its launch to its quit, also while no window shows (ADR-0111).
     @Test func followsOnce() async throws {
         let questions = Questions()
         questions.pending.withLock { $0 = [[Self.question(1)]] }
@@ -92,83 +55,80 @@ import Testing
         caller.cancel()
 
         #expect(model.follow() == following)
-        while model.questions.isEmpty || questions.asked.withLock({ $0 }) < 2 {
-            try await Task.sleep(for: .milliseconds(10))
+        try await eventually(timeout: .seconds(10)) {
+            model.questions.count == 1 && questions.asked.withLock { $0 } == 2
         }
-        try await Task.sleep(for: .milliseconds(100))
-        // One stream asks for the question, then waits; a second stream would have asked too.
-        #expect(questions.asked.withLock { $0 } == 2)
         #expect(!following.isCancelled)
         following.cancel()
     }
 
-    @Test func aQuestionAnsweredElsewhereGoes() async throws {
+    @Test func aQuestionAnsweredElsewhereGoes() {
         let id = ApprovalID()
-        let questions = Questions()
-        questions.pending.withLock { $0 = [[Self.question(1, id: id)], [Self.question(2, state: .denied, id: id)]] }
         var withdrawn: [ApprovalID] = []
-        let model = ApprovalModel(access: questions, alerts: ApprovalModel.Alerts(withdraw: { withdrawn.append($0) }))
-        let run = Task { await model.run() }
-        while withdrawn.isEmpty {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        #expect(model.questions.isEmpty)
-        run.cancel()
+        let model = ApprovalModel(access: Questions(), alerts: .init(withdraw: { withdrawn.append($0) }))
+        model.take([Self.question(1, id: id)])
+        #expect(model.questions.map(\.id) == [id])
+
+        model.take([Self.question(2, state: .denied, id: id)])
+        #expect(model.questions.isEmpty && withdrawn == [id])
     }
 
-    @Test func allowAnswersWhatTheSheetOffers() {
-        let copy = ApprovalRequest(
-            sequence: 1, client: AgentClient(key: "k", kind: .team, name: "codex"),
-            session: .process(MachineOwner(processIdentifier: 5, startedAt: Date(timeIntervalSince1970: 1))),
-            subject: .copy(
-                CopyQuestion(
-                    direction: .toMac, machine: VirtualMachineID(), machineName: "dev", guestPath: "/a",
-                    hostPath: "/Users/me/Downloads/a", folder: "/Users/me/Downloads")),
-            createdAt: .now)
-        var choices = ApprovalChoices(for: copy)
-        #expect(choices.answer(to: copy) == .allow(duration: nil))
-        choices.folder = "/Users/me/Downloads"
-        choices.duration = .day
-        #expect(choices.answer(to: copy) == .allow(duration: .day, folder: "/Users/me/Downloads"))
+    @Test func aQuestionNobodyAnswersIsANotificationAfterThirtySeconds() async throws {
+        let clock = ManualClock()
+        var reminded: [ApprovalID] = []
+        let model = ApprovalModel(
+            access: Questions(), alerts: .init(remind: { reminded.append($0.id) }), clock: clock)
+        let first = Self.question(1)
+        model.take([first])
+        try await eventually(timeout: .seconds(10)) { clock.sleepers == 1 }
+
+        clock.advance(by: .seconds(20))
+        let second = Self.question(2)
+        model.take([second])
+        try await eventually(timeout: .seconds(10)) { clock.sleepers == 2 }
+        #expect(reminded.isEmpty)
+
+        clock.advance(by: .seconds(10))
+        try await eventually(timeout: .seconds(10)) { reminded == [first.id] }
+        #expect(clock.sleepers == 1)
+
+        clock.advance(by: .seconds(20))
+        try await eventually(timeout: .seconds(10)) { reminded == [first.id, second.id] }
     }
 
-    // Allow grants only what is ticked, so nothing ticked allows nothing.
-    @Test func allowNeedsAScopeTicked() {
-        let grant = ApprovalRequest(
-            sequence: 1, client: AgentClient(key: "k", kind: .team, name: "codex"),
-            session: .process(MachineOwner(processIdentifier: 5, startedAt: Date(timeIntervalSince1970: 1))),
-            subject: .grant(
-                GrantQuestion(
-                    target: .machine(VirtualMachineID()), machineName: "dev", needed: [.execAdmin],
-                    offered: Set(AgentScope.allCases))),
-            createdAt: .now)
-        var choices = ApprovalChoices(for: grant)
-        #expect(choices.canAllow(grant))
-        choices.scopes = []
-        #expect(!choices.canAllow(grant))
-        #expect(ApprovalChoices(for: Self.question(1)).canAllow(Self.question(1)))
+    @Test func anAnswerWithdrawsTheNotificationAndTheWaitForIt() async throws {
+        let clock = ManualClock()
+        let access = Questions()
+        var reminded: [ApprovalID] = []
+        var withdrawn: [ApprovalID] = []
+        let model = ApprovalModel(
+            access: access,
+            alerts: .init(remind: { reminded.append($0.id) }, withdraw: { withdrawn.append($0) }), clock: clock)
+        let late = Self.question(1)
+        model.take([late])
+        try await eventually(timeout: .seconds(10)) { clock.sleepers == 1 }
+        clock.advance(by: .seconds(30))
+        try await eventually(timeout: .seconds(10)) { reminded == [late.id] }
+
+        try await model.answer(late.id, with: .allow(.always))
+        #expect(withdrawn == [late.id] && access.answers.withLock { $0.map(\.0) } == [late.id])
+
+        let early = Self.question(2)
+        model.take([early])
+        try await eventually(timeout: .seconds(10)) { clock.sleepers == 1 }
+        try await model.answer(early.id, with: .deny)
+        try await eventually(timeout: .seconds(10)) { clock.sleepers == 0 }
+        clock.advance(by: .seconds(60))
+        #expect(reminded == [late.id] && withdrawn == [late.id, early.id])
     }
 
-    // A scope that joins the shown question comes ticked, and Allow names the question as it now is.
-    @Test func aJoinedScopeComesTicked() {
-        let shown = GrantQuestion(
-            target: .machine(VirtualMachineID()), machineName: "dev", needed: [.observe, .input],
-            offered: Set(AgentScope.allCases))
-        var question = ApprovalRequest(
-            sequence: 1, client: AgentClient(key: "k", kind: .team, name: "codex"),
-            session: .process(MachineOwner(processIdentifier: 5, startedAt: Date(timeIntervalSince1970: 1))),
-            subject: .grant(shown), createdAt: .now)
-        var choices = ApprovalChoices(for: question)
-        choices.scopes.remove(.input)
-        choices.duration = .day
-        var joined = shown
-        joined.needed.insert(.execAdmin)
-        question.subject = .grant(joined)
-        question.sequence = 2
-
-        choices.join(question.subject, after: .grant(shown))
-
-        #expect(choices.scopes == [.observe, .execAdmin])
-        #expect(choices.answer(to: question) == .allow(duration: .day, scopes: [.observe, .execAdmin], shown: 2))
+    @Test func anAnswerThatFailsKeepsTheQuestion() async {
+        let access = Questions()
+        access.failure.withLock { $0 = .remoteUnavailable("away") }
+        let model = ApprovalModel(access: access)
+        let question = Self.question(1)
+        model.take([question])
+        await #expect(throws: ServiceError.self) { try await model.answer(question.id, with: .deny) }
+        #expect(model.questions == [question])
     }
 }

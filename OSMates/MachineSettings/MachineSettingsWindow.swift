@@ -32,7 +32,9 @@ struct MachineSettingsWindow: View {
             .background(WindowScreen(screen: $screen))
             .sheet(item: $editing) { item in
                 if let agents = model?.agents {
-                    GrantEditorSheet(model: agents, fixedTarget: true, editor: item.editor)
+                    GrantEditorView(
+                        model: agents, editor: item.editor, chooseFolder: FolderPanel.choose,
+                        chooseProgram: ProgramPanel.choose, done: { editing = nil })
                 }
             }
             .task(id: machine) {
@@ -83,8 +85,7 @@ struct MachineSettingsWindow: View {
                 openWindow(id: OSMatesApp.libraryWindow)
             },
             allowAgent: { machine in
-                guard let agents = model?.agents else { return }
-                editing = EditorItem(editor: agents.editor(target: .machine(machine)))
+                editing = EditorItem(editor: GrantEditor(place: .machine(machine)))
             },
             authorizeTPM: { machine, authorization in
                 library.show(machine: machine)

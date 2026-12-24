@@ -6,7 +6,6 @@ import Testing
     @Test func readOnlyObservesAndReads() {
         let allowed = AgentOperation.Kind.allCases.filter(AgentProfile.readOnly.allows)
         #expect(Set(allowed) == [.observe, .readFiles])
-        #expect(AgentProfile.readOnly.scopes == [.observe, .guestFiles])
     }
 
     @Test func operatorChangesButDoesNotCreate() {
@@ -23,9 +22,6 @@ import Testing
 
     @Test func fullDoesEverything() {
         #expect(AgentOperation.Kind.allCases.allSatisfy(AgentProfile.full.allows))
-        // Forwards of the Mac's ports need it (ADR-0084).
-        #expect(AgentProfile.full.scopes.contains(.network) && AgentProfile.operator.scopes.contains(.network))
-        #expect(!AgentProfile.readOnly.scopes.contains(.network) && !AgentProfile.readOnly.allows(.forward))
     }
 }
 
@@ -39,82 +35,71 @@ import Testing
         AgentClient(key: "key-\(kind.rawValue)", kind: kind, name: "claude-code")
     }
 
-    @Test func aDayGrantExpires() throws {
-        let grant = try PermissionGrant.granting(
-            [.observe], to: client(.team), on: machine, for: .day, session: session, at: now)
-
-        #expect(grant.scopes(at: now.addingTimeInterval(24 * 60 * 60 - 1)) == [.observe])
-        #expect(grant.scopes(at: now.addingTimeInterval(24 * 60 * 60)).isEmpty)
-        #expect(grant.duration == .day)
+    func grant(
+        _ duration: GrantDuration, to kind: AgentClient.Kind = .team, on target: PermissionTarget? = nil
+    ) throws -> PermissionGrant {
+        try PermissionGrant(
+            to: client(kind), on: target ?? machine, for: duration, session: duration > .session ? nil : session,
+            at: now)
     }
 
-    @Test func alwaysOnlyForVerifiedClients() throws {
-        let always = try PermissionGrant.granting(
-            [.input], to: client(.team), on: machine, for: .always, session: session, at: now)
-        #expect(always.expiresAt == nil && always.session == nil)
+    @Test func aDaysGrantAndAnAnswerForOneCallExpire() throws {
+        let day = try grant(.day)
+        #expect(!day.isExpired(at: now.addingTimeInterval(24 * 60 * 60 - 1)))
+        #expect(day.isExpired(at: now.addingTimeInterval(24 * 60 * 60)))
+        #expect(try grant(.once).isExpired(at: now.addingTimeInterval(10 * 60)))
+        #expect(try grant(.always).expiresAt == nil && grant(.session).expiresAt == nil)
+    }
+
+    @Test func aSignatureThatNamesNobodyGetsLess() throws {
         for kind: AgentClient.Kind in [.adHoc, .unsigned] {
-            #expect(throws: AgentAccessError.self) {
-                try PermissionGrant.granting(
-                    [.input], to: client(kind), on: machine, for: .always, session: session, at: now)
-            }
-            _ = try PermissionGrant.granting(
-                [.input], to: client(kind), on: machine, for: .day, session: session, at: now)
+            #expect(throws: AgentAccessError.durationNotAllowed(.always, kind)) { try grant(.always, to: kind) }
+            _ = try grant(.day, to: kind)
         }
-    }
-
-    @Test func unidentifiedClientsGetOnlyTheSession() throws {
-        let unidentified = AgentClient.unidentified(session: owner, reportedName: "Claude Code")
-        #expect(unidentified.kind.durations == [.session])
-        #expect(throws: AgentAccessError.self) {
-            try PermissionGrant.granting(
-                [.observe], to: unidentified, on: machine, for: .day, session: session, at: now)
+        #expect(throws: AgentAccessError.durationNotAllowed(.day, .unidentified)) {
+            try grant(.day, to: .unidentified)
         }
-        let grant = try PermissionGrant.granting(
-            [.observe], to: unidentified, on: machine, for: .session, session: session, at: now)
-        #expect(grant.session == session)
+        #expect(try grant(.session, to: .unidentified).session == session)
+        _ = try grant(.once, to: .unidentified)
+        #expect(throws: AgentAccessError.needsSession) {
+            try PermissionGrant(to: client(.team), on: machine, for: .session)
+        }
         var book = PermissionBook()
-        book.saw(unidentified, at: now)
+        book.saw(AgentClient.unidentified(session: owner, reportedName: "Claude Code"), at: now)
         #expect(book.clients.isEmpty)
     }
 
-    @Test func sessionGrantsAreNeverStored() throws {
-        let kept = try PermissionGrant.granting(
-            [.observe], to: client(.team), on: machine, for: .always, session: session, at: now)
-        let session = try PermissionGrant.granting(
-            [.input], to: client(.team), on: machine, for: .session, session: session, at: now)
-        let book = PermissionBook(grants: [kept, session])
+    @Test func theBookKeepsWhatOutlivesASession() throws {
+        let dev = VirtualMachineID()
+        let targets: [PermissionTarget] = [
+            .newMachines, .machine(dev), .folder(path: "/Users/me/Downloads", access: .into),
+            .forward(dev, PortForward(hostPort: 8080, guestPort: 80)), .destination(dev, try EgressRule("example.com")),
+            .usb(dev, USBDeviceSelector(vendorID: 0x046D, productID: 0xC52B)), .deletion(dev),
+        ]
+        let kept = try targets.map { try grant(.always, on: $0) }
+        var book = PermissionBook(grants: kept + [try grant(.session)], taken: ["k": [dev]])
+        book.saw(client(.team), at: now)
 
-        let stored = try PermissionBook.decode(try book.encoded())
+        let stored = PermissionBook.decode(try book.encoded())
 
-        #expect(stored.grants == [kept])
+        #expect(stored.grants == kept && stored.taken == book.taken && stored.clients == book.clients)
     }
 
-    @Test func newMachinesHoldLifecycleOnly() {
-        let operation = AgentOperation.makeMachine(.create)
-        #expect(operation.target == .newMachines)
-        #expect(operation.scopes == [.lifecycle])
-        #expect(AgentOperation.hostFile("/Users/me/Downloads/win.iso", for: "installs dev").scopes.isEmpty)
+    // Before 0.9 the file held scopes: the person is asked again.
+    @Test(arguments: [
+        #"{"version": 1, "clients": [], "grants": [{"clientKey": "k", "scopes": ["observe"]}]}"#, "{}", "no JSON", "",
+    ]) func anUnknownBookGrantsNothing(_ text: String) {
+        #expect(PermissionBook.decode(Data(text.utf8)) == PermissionBook())
     }
 
-    @Test func expiredGrantsGiveNothing() {
-        let grant = PermissionGrant(
-            clientKey: "k", target: machine, scopes: [.observe], grantedAt: now, expiresAt: now.addingTimeInterval(-1))
-        #expect(grant.isExpired(at: now))
-        #expect(grant.scopes(at: now).isEmpty)
-    }
-
-    @Test func needsConfirmationGivesNothing() {
-        let grant = PermissionGrant(clientKey: "k", target: machine, scopes: [.input], needsConfirmation: true)
-        #expect(grant.scopes(at: now).isEmpty)
-    }
-
-    @Test func refusesAnotherVersionOfTheBook() throws {
-        var object = try #require(
-            JSONSerialization.jsonObject(with: try PermissionBook().encoded()) as? [String: Any])
-        object["version"] = 2
-        #expect(throws: AgentAccessError.unreadableBook("version 2")) {
-            try PermissionBook.decode(try JSONSerialization.data(withJSONObject: object))
-        }
+    @Test func aYesCoversTheSharesItNamed() throws {
+        let folder = URL(filePath: "/Users/me/Code")
+        let reading = SharedFolder(name: "Code", folder: folder, readOnly: true)
+        let writing = SharedFolder(name: "Code", folder: folder)
+        let read = try PermissionGrant(to: client(.team), on: machine, shares: [reading], for: .day)
+        let write = try PermissionGrant(to: client(.team), on: machine, shares: [writing], for: .day)
+        #expect(read.covers(reading) && !read.covers(writing))
+        #expect(write.covers(reading) && write.covers(writing))
     }
 }
 
@@ -137,7 +122,7 @@ import Testing
                 organization: "Anthropic PBC", signer: "Developer ID Application: Anthropic PBC (Q6L2SF6YDW)"),
             reportedName: "Claude Code")
         #expect(claude.displayName == "“claude-code” by Anthropic PBC")
-        #expect(claude.reportedLine == "Reports itself as \"Claude Code\".")
+        #expect(claude.reportedLine(in: .english) == "Calls itself \"Claude Code\".")
 
         let runner = AgentClient(
             signature: CodeSignature(
@@ -154,7 +139,9 @@ import Testing
 
     @Test func aReportedNameIsEscaped() {
         let client = AgentClient(key: "k", kind: .team, name: "x", reportedName: "Claude\u{202E}edoC")
-        #expect(client.reportedLine?.contains("\u{202E}") == false)
+        #expect(client.reportedLine(in: .english)?.contains("\u{202E}") == false)
+        let named = AgentClient(key: "k", kind: .team, name: "x\u{202E}\u{7}", organization: "Y\nZ")
+        #expect(!named.displayName.contains("\u{202E}") && !GuestText.hasControlCharacters(named.displayName))
     }
 }
 
@@ -169,130 +156,83 @@ import Testing
         #expect(ApprovalID("apr-012345678\u{FF19}") == nil, "a fullwidth 9 in 16 bytes")
     }
 
-    @Test func theURLCarriesOnlyTheID() throws {
-        let id = try #require(ApprovalID("apr-0123456789ab"))
-        #expect(id.url.absoluteString == "osmates://approval/apr-0123456789ab")
-        #expect(ApprovalID(url: id.url) == id)
-    }
-
-    // The site's address for the same id, which macOS opens in the app that claims osmates.com's links.
-    @Test func theWebLinkCarriesOnlyTheID() throws {
-        let id = try #require(ApprovalID("apr-0123456789ab"))
-        #expect(id.webURL.absoluteString == "https://osmates.com/approval/apr-0123456789ab")
-        #expect(ApprovalID(url: id.webURL) == id)
-        #expect(id.link(.web) == id.webURL && id.link(.appScheme) == id.url)
-        #expect(ApprovalLinkForm(associatedDomains: ["applinks:account.tablepro.app", "applinks:osmates.com"]) == .web)
-        #expect(ApprovalLinkForm(associatedDomains: ["webcredentials:osmates.com"]) == .appScheme)
-        #expect(ApprovalLinkForm(associatedDomains: []) == .appScheme)
-    }
-
-    @Test func parsingRefusesAnythingElse() {
-        for text in [
-            "osmates://approval/apr-0123456789ab?answer=allow", "osmates://approval/apr-0123456789ab#allow",
-            "osmates://approval/apr-0123456789ab/allow", "osmates://dev/info", "osmates://approval/",
-            "https://approval/apr-0123456789ab", "osmates://user@approval/apr-0123456789ab",
-            "osmates://approval:80/apr-0123456789ab", "http://osmates.com/approval/apr-0123456789ab",
-            "https://www.osmates.com/approval/apr-0123456789ab", "https://osmates.com/apr-0123456789ab",
-            "https://osmates.com/approval/apr-0123456789ab/allow", "https://osmates.com/approval/apr-0123456789ab?x=1",
-            "https://osmates.com:8443/approval/apr-0123456789ab", "https://osmates.com/approval/apr-0123456789AB",
-            "osmates://osmates.com/approval/apr-0123456789ab",
-        ] {
-            #expect(URL(string: text).flatMap(ApprovalID.init(url:)) == nil, "\(text)")
-        }
-    }
-
-    @Test func expiresAfterTenMinutes() {
-        let created = Date(timeIntervalSince1970: 2_000_000_000)
-        let question = ApprovalRequest(
-            sequence: 1, client: AgentClient(key: "k", kind: .team, name: "codex"),
-            session: .process(MachineOwner(processIdentifier: 5, startedAt: created)),
-            subject: .useAgain(machine: VirtualMachineID(), name: "dev"),
-            createdAt: created)
-        #expect(!question.hasExpired(at: created.addingTimeInterval(599)))
-        #expect(question.hasExpired(at: created.addingTimeInterval(600)))
-        #expect(question.durations == [.session, .day, .always])
-        let deletion = ApprovalRequest(
-            sequence: 2, client: question.client, session: question.session,
-            subject: .deleteMachine(machine: VirtualMachineID(), name: "dev", snapshots: 2), createdAt: created)
-        #expect(deletion.durations.isEmpty)
-    }
-
     static let claude = AgentClient(
-        key: "identifier \"com.anthropic.claude-code\"", kind: .team, name: "claude-code",
-        executable: "/Users/me/.local/share/claude/versions/2.1.319")
+        key: #"identifier "com.anthropic.claude-code""#, kind: .team, name: "claude-code",
+        organization: "Anthropic PBC")
+    static let dev = VirtualMachineID()
 
-    // A client nobody answers in, such as `claude -p`, is told what grant answers the question for 24 hours (ADR-0077
-    // point 8): what it needs on the machine with its shares, each in its own mode, or the copies in the copy's folder.
-    @Test func aQuestionSaysHowToAllowTheClientAhead() {
-        let dev = VirtualMachineID()
-        let key = Self.claude.key
-        let exec = ApprovalSubject.grant(
-            GrantQuestion(target: .machine(dev), machineName: "dev", needed: [.execAdmin, .observe], offered: []))
-        #expect(
-            exec.allowAhead(by: Self.claude)
-                == AllowAhead(client: key, target: .machine(dev), scopes: [.observe, .execAdmin]))
-        #expect(exec.allowAhead(by: Self.claude)?.duration == .day)
-
-        let shares = [
-            SharedFolder(name: "code", folder: URL(filePath: "/Users/me/My Code"), readOnly: true),
-            SharedFolder(name: "docs", folder: URL(filePath: "/Users/me/docs"), readOnly: false),
-        ]
-        let shared = ApprovalSubject.grant(
-            GrantQuestion(
-                target: .machine(dev), machineName: "dev", needed: [.input, .hostTransfer], offered: [],
-                shares: shares))
-        #expect(
-            shared.allowAhead(by: Self.claude)?.folders == [
-                FolderAllowance(path: "/Users/me/My Code", readOnly: true),
-                FolderAllowance(path: "/Users/me/docs", readOnly: false),
-            ])
-
-        let create = ApprovalSubject.grant(
-            GrantQuestion(target: .newMachines, machineName: nil, needed: [.lifecycle], offered: []))
-        #expect(
-            create.allowAhead(by: Self.claude) == AllowAhead(client: key, target: .newMachines, scopes: [.lifecycle]))
-
-        func copy(_ direction: CopyQuestion.Direction, folder: String?) -> ApprovalSubject {
-            .copy(
-                CopyQuestion(
-                    direction: direction, machine: dev, machineName: "dev", guestPath: "/root/a",
-                    hostPath: "/Users/me/out/a", folder: folder))
-        }
-        #expect(
-            copy(.toGuest, folder: "/Users/me/out").allowAhead(by: Self.claude)
-                == AllowAhead(
-                    client: key, target: .machine(dev), scopes: [.hostTransfer],
-                    folders: [FolderAllowance(path: "/Users/me/out", readOnly: true)]))
-        #expect(
-            copy(.toMac, folder: "/Users/me/out").allowAhead(by: Self.claude)?.folders == [
-                FolderAllowance(path: "/Users/me/out", readOnly: false)
-            ])
-        #expect(copy(.toMac, folder: nil).allowAhead(by: Self.claude) == nil)
+    func question(_ subject: ApprovalSubject, by client: AgentClient = Self.claude) -> ApprovalRequest {
+        ApprovalRequest(sequence: 1, client: client, subject: subject, createdAt: .now)
     }
 
-    // What asks each time, and a client that can only be allowed for its session, have no grant.
-    @Test func onlyWhatCanBeAllowedAheadSaysHow() {
-        let dev = VirtualMachineID()
-        let web = PortForward(hostPort: 8080, guestPort: 80)
-        for subject: ApprovalSubject in [
-            .hostFile(path: "/Users/me/Win11.iso", purpose: "installs Windows"),
-            .deleteMachine(machine: dev, name: "dev", snapshots: 1),
-            .useAgain(machine: dev, name: "dev"),
-            .forward(ForwardQuestion(machine: dev, machineName: "dev", forwards: [web])),
-        ] {
-            #expect(subject.allowAhead(by: Self.claude) == nil, "\(subject.summary)")
+    static func subjects() throws -> [ApprovalSubject] {
+        [
+            .newMachines, .machine(dev, name: "dev", shares: []),
+            .folder(path: "/Users/me/My Code", access: .from), .folder(path: "/Users/me/out", access: .into),
+            .file(path: "/Users/me/notes.txt", access: .from), .file(path: "/Users/me/.zshrc", access: .into),
+            .folder(path: "/Users/me", access: .from, onlyOnce: true),
+            .forward(
+                dev, name: "dev",
+                forwards: [
+                    PortForward(hostPort: 8080, guestPort: 80),
+                    PortForward(transport: .udp, hostPort: 15353, guestPort: 53),
+                ]),
+            .destination(dev, name: "dev", rule: try EgressRule("example.com"), reason: "need it\u{202E}"),
+            .usb(dev, name: "dev", device: USBDeviceKey(vendorID: 0x046D, productID: 0xC52B, name: "Receiver")),
+            .deleteMachine(dev, name: "dev", snapshots: 2),
+        ]
+    }
+
+    @Test func eachQuestionSaysWhatAYesMeans() throws {
+        let agent = "“claude-code” by Anthropic PBC"
+        let shown = try Self.subjects().map { question($0) }
+        #expect(
+            shown.map { $0.title(in: .english) } == [
+                "Let \(agent) make virtual machines?", "Let \(agent) use “dev”?",
+                "Let \(agent) copy files from “My Code”?", "Let \(agent) copy files into “out”?",
+                "Let \(agent) copy “notes.txt” from this Mac?", "Let \(agent) write “.zshrc” on this Mac?",
+                "Let \(agent) copy files from “me”?",
+                "Let \(agent) forward 2 ports of this Mac to “dev”?", "Let \(agent) connect “dev” to example.com?",
+                "Let \(agent) attach “Receiver” to “dev”?", "Delete “dev”?",
+            ])
+        #expect(
+            shown.map(\.durations) == [
+                [.always, .session], [.always, .session], [.always, .once], [.always, .once], [.once], [.once],
+                [.once], [.once], [.once], [.once], [.once],
+            ])
+        let details = shown.map { $0.detail(in: .english) }
+        #expect(details[2].contains("/Users/me/My Code"))
+        #expect(details[4...6] == ["/Users/me/notes.txt", "/Users/me/.zshrc", "/Users/me"])
+        #expect(details[7].contains("localhost:8080") && details[7].contains("localhost:15353 (udp)"))
+        #expect(details[8] == "Its reason: “need it\\u{202e}”", "the model's words, escaped")
+        #expect(details[10].contains(agent) && details[10].contains("every snapshot (2)"))
+    }
+
+    @Test func theModelsPathStaysOneLine() {
+        let path = "/Users/me/a\nAlways allow\u{202E}"
+        for shown in [question(.folder(path: path, access: .from)), question(.file(path: path, access: .into))] {
+            for text in [shown.title(in: .english), shown.detail(in: .english)] {
+                #expect(!text.contains("\n") && !text.contains("\u{202E}"))
+            }
         }
+    }
 
-        let observe = ApprovalSubject.grant(
-            GrantQuestion(target: .machine(dev), machineName: "dev", needed: [.observe], offered: []))
-        let owner = MachineOwner(processIdentifier: 5, startedAt: .now)
-        #expect(observe.allowAhead(by: .unidentified(session: owner, reportedName: "Claude Code")) == nil)
-        #expect(observe.allowAhead(by: .guest(of: dev, named: "dev")) == nil)
-        let paired = AgentClient(key: "remote:mac-1:identifier \"x\"", kind: .team, name: "claude-code on Studio")
-        #expect(observe.allowAhead(by: paired)?.client == paired.key)
+    @Test func eachQuestionCrossesAsItIs() throws {
+        for subject in try Self.subjects() {
+            let data = try JSONEncoder().encode(question(subject))
+            #expect(try JSONDecoder().decode(ApprovalRequest.self, from: data).subject == subject)
+        }
+    }
 
-        let question = ApprovalRequest(
-            sequence: 1, client: Self.claude, session: .process(owner), subject: observe, createdAt: .now)
-        #expect(question.ticket.allowAhead == observe.allowAhead(by: Self.claude))
+    // The audit trail writes a grant's target as `osmates agents allow` takes it.
+    @Test func eachTargetReadsAsAgentsAllowTakesIt() throws {
+        let vm = ["--vm", Self.dev.description]
+        #expect(
+            try Self.subjects().flatMap(\.targets).map(\.arguments) == [
+                ["--new-machines"], vm, ["--copy-from", "/Users/me/My Code"], ["--copy-into", "/Users/me/out"],
+                ["--copy-from", "/Users/me/notes.txt"], ["--copy-into", "/Users/me/.zshrc"],
+                ["--copy-from", "/Users/me"], vm + ["--forward", "8080:80"], vm + ["--forward", "15353:53/udp"],
+                vm + ["--destination", "example.com"], vm + ["--usb", "046d:c52b"], vm + ["--delete"],
+            ])
     }
 }

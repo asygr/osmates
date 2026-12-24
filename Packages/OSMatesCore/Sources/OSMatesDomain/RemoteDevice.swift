@@ -183,35 +183,6 @@ public struct DeviceReference: Codable, Hashable, Sendable {
     }
 }
 
-// It only brings the question forward (ADR-0077 point 7, ADR-0151 point 7).
-public struct RemoteApprovalLink: Hashable, Sendable {
-    static let host = "mac"
-
-    public var mac: RemoteDeviceID
-    public var question: ApprovalID
-
-    public init(mac: RemoteDeviceID, question: ApprovalID) {
-        self.mac = mac
-        self.question = question
-    }
-
-    public var url: URL {
-        URL(string: "\(ApprovalID.scheme)://\(Self.host)/\(mac)/approval/\(question)") ?? URL(filePath: "/")
-    }
-
-    // Exactly the links `url` makes, else nil.
-    public init?(url: URL) {
-        guard url.scheme == ApprovalID.scheme, url.host() == Self.host, url.user() == nil, url.password() == nil,
-            url.port == nil, url.query() == nil, url.fragment() == nil
-        else { return nil }
-        let parts = url.path(percentEncoded: true).split(separator: "/", omittingEmptySubsequences: false)
-        guard parts.count == 4, parts[0].isEmpty, parts[2] == "approval", let mac = RemoteDeviceID(String(parts[1])),
-            let question = ApprovalID(String(parts[3]))
-        else { return nil }
-        self.init(mac: mac, question: question)
-    }
-}
-
 // devices.json under Application Support/OSMates/Remote, which osmatesd alone writes.
 public struct RemoteDeviceBook: Codable, Hashable, Sendable {
     // This Mac's device certificate's, as osmates-remoted reported it.

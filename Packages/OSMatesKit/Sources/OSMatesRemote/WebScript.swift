@@ -976,8 +976,8 @@ enum WebScript {
             }
             const asks = el("ul");
             for (const question of questions) {
-              asks.append(el("li", {}, el("div", {}, el("div", { text: question.client + " asks to " + question.summary }),
-                el("div", { class: "detail", text: question.machine || "" })), el("a", { href: "/approve/" + question.id, text: "Answer" })));
+              asks.append(el("li", {}, el("div", {}, el("div", { text: question.title }),
+                el("div", { class: "detail", text: question.detail })), el("a", { href: "/approve/" + question.id, text: "Answer" })));
             }
             const list = el("ul");
             for (const machine of machines) {
@@ -1032,7 +1032,7 @@ enum WebScript {
             return button;
           }
 
-          const DURATIONS = { session: "For This Session", "24h": "For 24 Hours", always: "Always" };
+          const DURATIONS = { once: "Allow This Time", session: "Allow for This Session", "24h": "Allow for 24 Hours", always: "Always Allow" };
 
           async function approve(id) {
             let questions;
@@ -1049,11 +1049,10 @@ enum WebScript {
                 show(el("p", { text: allow ? "Allowed." : "Not allowed." }), el("a", { href: "/", text: "Back" }));
               } catch (error) { status.replaceChildren(failed(error)); }
             };
-            const buttons = question.durations.length
-              ? question.durations.map((duration) => el("button", { type: "button", class: "primary", text: DURATIONS[duration] || duration, onclick: answer(true, duration) }))
-              : [el("button", { type: "button", class: "primary", text: "Allow", onclick: answer(true) })];
-            show(el("h2", { text: question.client + " asks to " + question.summary }),
-              question.machine ? el("p", { text: "On " + question.machine + ", " + me.mac + "." }) : el("p", { text: "On " + me.mac + "." }),
+            const buttons = question.durations.map((duration) => el("button",
+              { type: "button", class: "primary", text: DURATIONS[duration] || duration, onclick: answer(true, duration) }));
+            show(el("h2", { text: question.title }),
+              el("p", { text: question.detail }), el("p", { text: "On " + me.mac + "." }),
               el("div", { class: "actions" }, ...buttons, el("button", { type: "button", text: "Don't Allow", onclick: answer(false) })), status);
           }
 

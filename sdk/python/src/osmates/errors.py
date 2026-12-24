@@ -19,7 +19,6 @@ ERROR_CODES: frozenset[str] = frozenset(
         "ambiguousSnapshot",
         "ambiguousMachine",
         "ambiguousUSBDevice",
-        "approvalExpired",
         "approvalPending",
         "approvalRefused",
         "auditUnavailable",
@@ -274,10 +273,6 @@ class ApprovalRefusedError(OSMatesError):
     pass
 
 
-class ApprovalExpiredError(OSMatesError):
-    pass
-
-
 class NotPermittedError(OSMatesError):
     pass
 
@@ -353,7 +348,6 @@ class OtherBuildError(OSMatesError):
 CODE_ERRORS: dict[str, type[OSMatesError]] = {
     "approvalPending": ApprovalPendingError,
     "approvalRefused": ApprovalRefusedError,
-    "approvalExpired": ApprovalExpiredError,
     "notPermitted": NotPermittedError,
     "controlHeld": ControlHeldError,
     "controlPausedByPerson": ControlPausedError,

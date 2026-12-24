@@ -174,3 +174,5 @@ What OSMates has already:
 - On 2026-12-17, [ADR-0260](0260-one-machine-on-several-macs.md) changes the release's checks: osmatesd, in a bundle of
   its own, embeds the Developer ID profile `OSMates Daemon Developer ID`, which `make release` checks as it checks the
   worker's, and no bundle other than the app, the worker and osmatesd may carry a profile.
+- Amended by [ADR-0282](0282-one-yes-for-each-machine.md) on 2026-12-24: attaching a device asks the
+  person each time, in place of scope `usb`.

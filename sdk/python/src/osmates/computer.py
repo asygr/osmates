@@ -18,7 +18,6 @@ PHRASES: dict[str, str] = {
     "controlHeld": "Another agent's session drives this machine.",
     "controlEnded": "The person ended this agent's session on the machine.",
     "approvalRefused": "The person on the Mac did not allow it.",
-    "approvalExpired": "Nobody answered OSMates' question on the Mac.",
     "approvalPending": "Nobody answered OSMates' question on the Mac.",
     "notPermitted": "OSMates does not allow this agent to do that.",
     "machineNotRunning": "The machine is not running.",

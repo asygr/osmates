@@ -124,13 +124,12 @@ import Testing
         let client = AgentClient(
             key: "team:ABC:com.example.agent", kind: .team, name: "Agent\u{7}", executable: "/Applications/Agent.app")
         let question = ApprovalRequest(
-            sequence: 3, client: client, session: .remote(RemoteSessionID()),
-            subject: .deleteMachine(machine: VirtualMachineID(), name: "dev", snapshots: 0), createdAt: .now)
+            sequence: 3, client: client,
+            subject: .deleteMachine(VirtualMachineID(), name: "dev", snapshots: 0), createdAt: .now)
         let shown = WebQuestion(question)
-        #expect(shown.summary == "delete dev")
-        #expect(shown.client == "Agent ")
-        #expect(shown.machine == "dev")
-        #expect(shown.durations.isEmpty)
+        #expect(shown.title == "Delete “dev”?" && shown.detail.hasPrefix("“Agent"))
+        #expect(!GuestText.hasControlCharacters(shown.detail))
+        #expect(shown.durations == [.once])
         let encoded = String(decoding: (try? JSONEncoder().encode(shown)) ?? Data(), as: UTF8.self)
         #expect(!encoded.contains("Applications"))
     }

@@ -84,6 +84,7 @@ extension AgentGateTests {
     @Test func asksAboutNamesWithADashElsewhere() async throws {
         let machine = try await world.machine()
         try await world.run(machine)
+        try await world.allowUse()
         let gate = world.gate(try await world.session())
         for paths in [
             FileCopy(host: "/Users/me/Downloads/a-b.txt", guest: "/tmp/a"),

@@ -453,9 +453,10 @@ final class KeyboardAccessUITests: UITestCase {
         let session = try UITestSupport.mcpSession(on: allowed)
         addTeardownBlock { @MainActor in session.end() }
         let call = try session.start("vm_info", ["vm": other])
-        let question = UITestSupport.questionWindow(of: app)
+        let question = UITestSupport.questionPanel(of: app)
         XCTAssertTrue(question.waitForExistence(timeout: 20))
-        tab(to: "question.duration")
+        question.staticTexts["question.title"].click()
+        tab(to: "question.deny")
         app.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(question.exists, "Return allows nothing")
         tab(to: "question.allow")

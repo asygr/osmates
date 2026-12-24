@@ -1,60 +1,45 @@
 import Foundation
+import OSMatesDomain
 import Testing
 
-@testable import OSMatesDomain
-
-// A workspace's push and diff are host transfers, a run's workspace too (ADR-0077, ADR-0082 point 13);
-// AgentGateTests has the questions they raise and the folders that cover them.
+// A workspace's push and diff are copies, a run's workspace too (ADR-0082 point 13).
 @Suite struct AgentOperationWorkspaceTests {
-    let dev = MachineFacts(id: VirtualMachineID(), name: "dev", account: "me")
-    let diffs = "/Users/me/Library/Application Support/OSMates/Workspaces"
+    let dev = MachineFacts(id: VirtualMachineID(), name: "dev")
+    var use: ApprovalSubject { .machine(dev.id, name: "dev", shares: []) }
 
     func classify(_ job: JobRequest) throws -> [AgentOperation] {
-        try AgentOperation.classify(job, by: "me", media: nil, diffs: diffs) { _ in dev }
-    }
-
-    func question(_ operation: AgentOperation?) -> CopyQuestion? {
-        if case .copy(let question)? = operation?.question { question } else { nil }
+        try AgentOperation.classify(
+            job, by: "me", media: nil, place: { .folder(path: $0, access: $1) }, machine: { _ in dev })
     }
 
     @Test func aRunsWorkspaceCopiesItsFolderInAndItsDiffOut() throws {
-        let run = try classify(
-            .run(
-                RunRequest(
-                    source: "dev", process: GuestProcessRequest(["make"]),
-                    workspace: WorkspaceRequest(folder: "/Users/me/app"), diffOutput: "/Users/me/out/app.patch")))
-        #expect(run.map(\.kind) == [.run, .run, .copy, .copy])
-        let (push, diff) = (question(run[2]), question(run[3]))
-        #expect(push?.direction == .toGuest && push?.hostPath == "/Users/me/app" && push?.guestPath == "the workspace")
-        #expect(diff?.direction == .toMac && diff?.hostPath == "/Users/me/out/app.patch")
+        var request = RunRequest(
+            source: "dev", process: GuestProcessRequest(["make"]), workspace: WorkspaceRequest(folder: "/Users/me/app"),
+            diffOutput: "/Users/me/out")
+        let copies = try classify(.run(request)).dropFirst()
         #expect(
-            run.dropFirst(2).allSatisfy { !$0.needsControl && $0.scopes == [.hostTransfer] }, "copies into the clone")
+            copies.flatMap(\.needs) == [
+                .folder(path: "/Users/me/app", access: .from), .folder(path: "/Users/me/out", access: .into),
+            ])
+        #expect(!copies.contains { $0.needsControl }, "copies into the clone")
 
-        let defaulted = try classify(
-            .run(
-                RunRequest(
-                    source: "dev", process: GuestProcessRequest(["make"]),
-                    workspace: WorkspaceRequest(folder: "/Users/me/app", guestPath: "/srv/app"))))
-        #expect(question(defaulted[2])?.guestPath == "/srv/app")
-        #expect(question(defaulted[3])?.hostPath == diffs)
+        // OSMates' own folder takes a diff with no place of its own.
+        request.diffOutput = nil
+        #expect(try classify(.run(request)).count == 2)
     }
 
     @Test func pushAndDiffJobsAreCopies() throws {
         let push = try classify(
             .workspacePush(machine: "dev", request: WorkspaceRequest(folder: "/Users/me/app"), replace: false))
-        #expect(push.count == 1 && push[0].kind == .copy && push[0].needsControl, "into the machine, under its lease")
-        #expect(question(push.first)?.hostPath == "/Users/me/app")
-        let diff = try classify(.workspaceDiff(machine: "dev", output: nil))
-        #expect(diff.count == 1 && diff[0].kind == .copy && !diff[0].needsControl)
-        #expect(question(diff.first)?.direction == .toMac && question(diff.first)?.hostPath == diffs)
-        #expect(
-            question(try classify(.workspaceDiff(machine: "dev", output: "/tmp/x.patch")).first)?.hostPath
-                == "/tmp/x.patch")
+        #expect(push.map(\.needs) == [[use, .folder(path: "/Users/me/app", access: .from)]])
+        #expect(push[0].needsControl, "into the machine, under its lease")
+        let diff = try classify(.workspaceDiff(machine: "dev", output: "/tmp/out"))
+        #expect(diff.map(\.needs) == [[use, .folder(path: "/tmp/out", access: .into)]] && !diff[0].needsControl)
+        #expect(try classify(.workspaceDiff(machine: "dev", output: nil)).map(\.needs) == [[use]])
     }
 
     @Test func aPresetsCloneIsAClone() throws {
         let clone = try classify(.cloneMachine(CloneRequest(source: "dev", name: "sbx", preset: .agentSandbox)))
-        #expect(clone.map(\.kind) == [.clone, .clone])
-        #expect(clone.allSatisfy { $0.question == nil })
+        #expect(clone.map(\.kind) == [.clone] && clone[0].needs == [.newMachines, use])
     }
 }

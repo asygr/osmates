@@ -553,8 +553,7 @@ grep -q 'OSMATES_WORKER_PROFILE="$WORKER_PROFILE"' "$SCRIPTS/../release/release.
 # The official file must hold the domains release.sh checks in the signature.
 official_entitlements="$(sed -n 's/^APP_ENTITLEMENTS=//p' "$SCRIPTS/../release/release.sh")"
 app_domains="$(sed -n "s/^APP_DOMAINS='\(.*\)'$/\1/p" "$SCRIPTS/../release/release.sh")"
-[[ "$app_domains" == \
-    '["webcredentials:account.tablepro.app","applinks:account.tablepro.app","applinks:osmates.com"]' ]] ||
+[[ "$app_domains" == '["webcredentials:account.tablepro.app","applinks:account.tablepro.app"]' ]] ||
     fail "release.sh names the app's associated domains $app_domains"
 [[ "$(plutil -convert json -o - "$ROOT/$official_entitlements" | jq -cS .)" == \
     "$(plutil -convert json -o - "$ROOT/OSMates/OSMates.entitlements" |
@@ -566,27 +565,6 @@ before_one() {
     VERSION=0.4.0
     PRIVATE_EDITION="$WORK/no-private-package"
 }
-
-# check_association reads $WORK/association.json for the site's file, or finds none without it.
-associated() {
-    before_one
-    association() { cat "$WORK/association.json"; }
-    check_association
-}
-takes "" beta associated
-refuses "osmates.com serves no https://osmates.com/.well-known/apple-app-site-association" "" "" associated
-echo '{"applinks":{"details":[{"appIDs":["D7HJ5TFYCU.com.osmates.OSMates"],"components":[{"/":"/approval/apr-????????????"}]}]}}' \
-    >"$WORK/association.json"
-takes "" "" associated
-echo '{"applinks":{"details":[{"appIDs":["D7HJ5TFYCU.com.TablePro"],"components":[{"/":"/approval/*"}]}]}}' \
-    >"$WORK/association.json"
-refuses "does not name D7HJ5TFYCU.com.osmates.OSMates for /approval/" "" "" associated
-echo '{"applinks":{"details":[{"appIDs":["D7HJ5TFYCU.com.osmates.OSMates"],"components":[{"/":"/oauth/*"}]}]}}' \
-    >"$WORK/association.json"
-refuses "does not name D7HJ5TFYCU.com.osmates.OSMates for /approval/" "" "" associated
-echo '<html>' >"$WORK/association.json"
-refuses "does not name D7HJ5TFYCU.com.osmates.OSMates for /approval/" "" "" associated
-rm "$WORK/association.json"
 
 # check_pricing <version> reads $WORK/pricing.json for the account service's prices, or gets no answer without it.
 priced() {
@@ -1234,7 +1212,6 @@ preflighted() {
     check_version() { :; }
     check_edition() { :; }
     check_aggregate_sources() { :; }
-    check_association() { :; }
     check_pricing() { :; }
     check_tree() { :; }
     appcast() { :; }
@@ -1491,7 +1468,6 @@ tagging() {
     ROOT="$TAGGED"
     TAG="$1"
     check_aggregate_sources() { :; }
-    check_association() { :; }
     check_pricing() { :; }
     sdk_version() { echo 27.1; }
     make_tag

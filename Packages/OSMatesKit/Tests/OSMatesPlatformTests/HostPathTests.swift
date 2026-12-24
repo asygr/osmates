@@ -1,5 +1,7 @@
 import Foundation
 import OSMatesApplication
+import OSMatesDomain
+import OSMatesTesting
 import Testing
 
 @testable import OSMatesPlatform
@@ -32,6 +34,46 @@ import Testing
         #expect(path.existing == allowed && path.missing == ["a", "b", "new.txt"])
         #expect(path.path == allowed + "/a/b/new.txt")
         try? FileManager.default.removeItem(at: root)
+    }
+
+    // `contains` knows only what exists, so a new item counts by the folder it goes in.
+    @Test func aFolderAllowedOnPurposeCoversANewItemInIt() async throws {
+        let processes = FakeProcessMonitor()
+        let identities = FakeCodeIdentity()
+        processes.run(300, startedAt: Date(timeIntervalSince1970: 300), parent: 1)
+        processes.run(500, startedAt: Date(timeIntervalSince1970: 500), parent: 300)
+        let claude = FakeCodeIdentity.team(
+            "/usr/local/bin/claude", identifier: "claude", team: "T", organization: "Anthropic PBC")
+        identities.sign(try #require(processes.owner(300)), as: claude)
+        identities.sign(file: claude.executable, as: claude)
+        identities.sign(try #require(processes.owner(500)), as: FakeCodeIdentity.commandLine)
+        let access = AgentAccess(
+            store: FakePermissionStore(), identities: identities, processes: processes,
+            presenter: FakeApprovalPresenter(), files: files, library: .fake(store: FakeMachineStore()),
+            commandLineIdentifier: FakeCodeIdentity.commandLineIdentifier, home: allowed)
+        let session = try await access.openSession(
+            AgentSessionHello(processIdentifier: 500, kind: .mcp(profile: .full, reportedName: nil))
+        ).session
+        let place = try access.place(of: allowed + "/new.txt", .into)
+        #expect(place == .file(path: allowed + "/new.txt", access: .into))
+        await #expect(throws: ServiceError.self) {
+            try await access.authorize([.copy(.into, place)], for: session)
+        }
+        _ = try await access.grant(
+            GrantRequest(client: claude.executable, target: .folder(path: allowed, access: .into), duration: .day))
+        #expect(try await access.authorize([.copy(.into, place)], for: session).isEmpty)
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    // A home by the data volume's own path, which realpath keeps.
+    @Test func theHomeFolderIsWideByEveryPath() {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let personal = PersonalFolders(home: files.volumePath(home), volumes: files.volumePath("/Volumes"))
+        for path in ["/", "/Users", home, "/System", "/System/Volumes/Data" + home, home + "/Library", "/Volumes"] {
+            #expect(personal.isWide(files.volumePath(path)), "\(path)")
+        }
+        #expect(!personal.isWide(files.volumePath(home + "/Downloads")))
+        #expect(!personal.isWide(files.volumePath("/Applications")))
     }
 
     @Test func dotDotIsRefused() throws {

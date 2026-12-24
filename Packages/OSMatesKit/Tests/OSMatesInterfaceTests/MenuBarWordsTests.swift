@@ -14,8 +14,7 @@ import Testing
     static func question(_ name: String) -> ApprovalRequest {
         ApprovalRequest(
             id: ApprovalID(), sequence: 1, client: AgentClient(key: name, kind: .team, name: name),
-            session: .process(MachineOwner(processIdentifier: 5, startedAt: Date(timeIntervalSince1970: 1))),
-            subject: .useAgain(machine: VirtualMachineID(), name: "ubuntu"), createdAt: .now, state: .pending)
+            subject: .machine(VirtualMachineID(), name: "ubuntu", shares: []), createdAt: .now)
     }
 
     func line(_ questions: [WaitingQuestion]) throws -> String {

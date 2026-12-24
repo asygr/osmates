@@ -4,7 +4,6 @@ import OSMatesDomain
 import Observation
 import Synchronization
 
-// Read only; a paired Mac's questions come as this Mac's sheet (ADR-0151 point 7).
 @MainActor
 @Observable
 public final class RemoteMacsModel {
@@ -30,21 +29,20 @@ public final class RemoteMacsModel {
         }
     }
 
-    // A question is announced with its Mac's id, which its notification links back to, and the Mac's name.
     public struct Alerts {
-        public var announce: @MainActor (RemoteDeviceID, String, ApprovalRequest) -> Void
+        public var remind: @MainActor (WaitingQuestion) -> Void
         public var withdraw: @MainActor (ApprovalID) -> Void
 
         public init(
-            announce: @escaping @MainActor (RemoteDeviceID, String, ApprovalRequest) -> Void = { _, _, _ in },
+            remind: @escaping @MainActor (WaitingQuestion) -> Void = { _ in },
             withdraw: @escaping @MainActor (ApprovalID) -> Void = { _ in }
         ) {
-            self.announce = announce
+            self.remind = remind
             self.withdraw = withdraw
         }
     }
 
-    // A Mac's events connection, and its sheet's reads of what that brought.
+    // A Mac's events connection, and the reads of the questions it brought.
     private struct Following {
         var events: Task<Void, Never>
         var questions: Task<Void, Never>
@@ -53,10 +51,8 @@ public final class RemoteMacsModel {
     }
 
     public private(set) var macs: [Mac] = []
-    // Each Mac's questions, which the sheet answers through that Mac's helper.
+    // Each Mac's questions, answered through that Mac's helper.
     public private(set) var approvals: [RemoteDeviceID: ApprovalModel] = [:]
-    // The Mac whose question a link or a notification asked for, which comes first while that Mac asks.
-    private var requested: RemoteDeviceID?
     @ObservationIgnored private let devices: any RemoteDeviceService
     @ObservationIgnored private let connect: RemoteMacLines
     @ObservationIgnored private let alerts: Alerts
@@ -72,32 +68,6 @@ public final class RemoteMacsModel {
         self.connect = connect
         self.alerts = alerts
         self.timing = timing
-    }
-
-    // The requested Mac's question, else the first open question of any paired Mac, with that Mac.
-    public var current: (mac: Mac, question: ApprovalRequest)? {
-        let order = macs.filter { $0.id == requested } + macs.filter { $0.id != requested }
-        for mac in order {
-            if let question = approvals[mac.id]?.current { return (mac, question) }
-        }
-        return nil
-    }
-
-    // A question no longer open, and any other link, changes nothing.
-    @discardableResult
-    public func open(_ url: URL) -> Bool {
-        guard let link = RemoteApprovalLink(url: url), let model = approvals[link.mac], model.show(link.question)
-        else { return false }
-        requested = link.mac
-        return true
-    }
-
-    // The notification's Don't Allow, sent through that Mac's helper as the sheet's.
-    public func deny(_ link: RemoteApprovalLink) async throws {
-        guard let model = approvals[link.mac] else {
-            throw ServiceError.remoteUnavailable(.remote(.noLongerPaired))
-        }
-        try await model.answer(link.question, with: .deny)
     }
 
     // Sign In from the password the other Mac keeps, typed there; it takes up to 3 minutes (ADR-0034, ADR-0174).
@@ -185,12 +155,7 @@ public final class RemoteMacsModel {
                 following.questions.cancel()
                 following.requests.detach()
             }
-            for question in approvals.removeValue(forKey: gone)?.questions ?? [] {
-                alerts.withdraw(question.id)
-            }
-            if requested == gone {
-                requested = nil
-            }
+            approvals.removeValue(forKey: gone)?.closeAll()
         }
         macs = reached.map { mac in
             macs.first { $0.id == mac.id }.map {
@@ -207,7 +172,9 @@ public final class RemoteMacsModel {
             let model = ApprovalModel(
                 access: questions,
                 alerts: ApprovalModel.Alerts(
-                    announce: { [alerts] question in alerts.announce(id, name, question) },
+                    remind: { [alerts] question in
+                        alerts.remind(WaitingQuestion(question, mac: id, macName: name))
+                    },
                     withdraw: { [alerts] id in alerts.withdraw(id) }))
             approvals[mac.id] = model
             let requests = RemoteMachineRequests()
@@ -479,11 +446,10 @@ final class RemoteQuestions: AgentAccessService, Sendable {
     func permissions() async throws -> AgentPermissions { throw Self.notHere }
     func grant(_ request: GrantRequest) async throws -> PermissionGrant { throw Self.notHere }
     func revoke(_ request: RevokeRequest) async throws -> Int { throw Self.notHere }
-    func setClientProfile(_ request: ClientProfileRequest) async throws -> AgentPermissions { throw Self.notHere }
-    func waitForApproval(_ id: ApprovalID, waiting wait: Duration) async throws -> ApprovalOutcome {
+    func waitForApproval(_ id: ApprovalID, waiting wait: Duration, keepingOpen: Bool) async throws -> Bool {
         throw Self.notHere
     }
-    func machineAccess() async throws -> [MachineAccess] { throw Self.notHere }
+    func machineAccess() async throws -> [VirtualMachineID: MachineAccess] { throw Self.notHere }
 
     static let notHere = ServiceError.deviceNotAllowed("a paired Mac only lists and answers its questions")
 }

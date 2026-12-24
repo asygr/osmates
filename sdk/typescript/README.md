@@ -68,7 +68,7 @@ A failed call throws `OSMatesError` with the error object's `code`, `kind`, `mes
 - A failed check, such as a resize the guest didn't take, throws `CheckFailedError` with the result in `error.result`.
 - A wrong command line throws `CommandLineError`. A missing `osmates` throws `OSMatesNotFoundError`.
 
-While OSMates waits for the person to answer a question, the SDK asks again with the same call, for up to 10 minutes. `onQuestion` tells you each time. Nothing in the SDK answers a question.
+A call waits while the person answers a question. When it ends first, the SDK sends it again, for up to 10 minutes. `onQuestion` tells you each time. Nothing in the SDK answers a question.
 
 ## Computer use
 
@@ -77,7 +77,7 @@ Both drivers share `Computer`. It takes screenshots at a fixed size, 1280 pixels
 The vendor's approval hook is OSMates' approval. OSMates approves a call by receiving it, so the hook sends the action to OSMates:
 
 - When the person allowed the agent to use the machine, OSMates runs the action and the hook allows it.
-- When they haven't yet, OSMates asks in its question window. The hook waits for the answer, up to 10 minutes.
+- When they haven't yet, OSMates asks them on the Mac. The hook waits for the answer, up to 10 minutes.
 - When the person refuses, or the agent's profile doesn't allow it, nothing runs and the hook refuses.
 - The driver's method then returns what OSMates did, without sending the action again.
 

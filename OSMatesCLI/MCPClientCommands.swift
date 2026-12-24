@@ -56,7 +56,7 @@ extension MCPCommand {
                 }
                 print(
                     "The first time it uses a machine, OSMates asks you on this Mac. To allow it ahead, run "
-                        + "`osmates agents allow <path of its program> --vm <machine> --scope observe,input --for 24h`."
+                        + "`osmates agents allow <path of its program> --vm <machine> --for 24h`."
                 )
             }
         }

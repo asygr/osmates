@@ -156,70 +156,25 @@ import Testing
     }
 
     @Test func aPairedMacsQuestionIsAnsweredThroughItsHelper() async throws {
-        let announced = Locked<[String]>([])
-        let (model, _) = model(
-            alerts: RemoteMacsModel.Alerts(announce: { _, name, _ in announced.withLock { $0.append(name) } }))
+        let (model, _) = model()
         await model.reload()
         let question = ApprovalModelTests.question(3)
         channel.deliver(DeviceFrames.encode(DeviceEvent.questions([question])))
-        try await eventually(timeout: .seconds(10)) { model.current?.question.id == question.id }
-        #expect(model.current?.mac.name == "Studio" && announced.withLock { $0 } == ["Studio"])
-
         let approvals = try #require(model.approvals[Self.studio.id])
+        try await eventually(timeout: .seconds(10)) { approvals.questions.map(\.id) == [question.id] }
+
         let answering = Task { try await approvals.answer(question.id, with: .deny) }
         try await eventually(timeout: .seconds(10)) {
             channel.sent == [DeviceFrames.encode(DeviceEventRequest.answer(question.id, .deny))]
         }
         channel.deliver(DeviceFrames.encode(DeviceEvent.answered(question.id, failure: nil)))
         try await answering.value
-        #expect(model.current == nil)
-    }
-
-    @Test func aNotificationsLinkBringsThatMacsQuestionForward() async throws {
-        let laptop = RemoteMac(
-            name: "Laptop", fingerprint: DeviceFingerprint(spki: Data("laptop".utf8)), address: "laptop.local",
-            pairedAt: .now)
-        let channels = [Self.studio.id.rawValue: FakeLineChannel(), laptop.id.rawValue: FakeLineChannel()]
-        let announced = Locked<[RemoteApprovalLink]>([])
-        let model = RemoteMacsModel(
-            devices: FakeRemoteDeviceService(
-                devices: RemoteDevices(thisMac: nil, paired: [], reached: [Self.studio, laptop])),
-            connect: { request in try #require(channels[request.mac]) },
-            alerts: RemoteMacsModel.Alerts(announce: { mac, _, question in
-                announced.withLock { $0.append(RemoteApprovalLink(mac: mac, question: question.id)) }
-            }),
-            timing: RemoteMacsModel.Timing(devices: .milliseconds(20), retry: .milliseconds(20)))
-        await model.reload()
-        let first = ApprovalModelTests.question(1)
-        let asked = ApprovalModelTests.question(2)
-        try #require(channels[Self.studio.id.rawValue]).deliver(DeviceFrames.encode(DeviceEvent.questions([first])))
-        try await eventually(timeout: .seconds(10)) { model.current?.question.id == first.id }
-        try #require(channels[laptop.id.rawValue]).deliver(DeviceFrames.encode(DeviceEvent.questions([asked])))
-        let link = RemoteApprovalLink(mac: laptop.id, question: asked.id)
-        try await eventually(timeout: .seconds(10)) { announced.withLock { $0 }.contains(link) }
-        #expect(model.current?.mac.name == "Studio")
-
-        #expect(RemoteApprovalLink(url: link.url) == link)
-        #expect(!model.open(RemoteApprovalLink(mac: Self.studio.id, question: asked.id).url))
-        #expect(!model.open(asked.id.url))
-        #expect(model.open(link.url))
-        #expect(model.current?.mac.name == "Laptop" && model.current?.question.id == asked.id)
-
-        let denying = Task { try await model.deny(link) }
-        let laptopChannel = try #require(channels[laptop.id.rawValue])
-        try await eventually(timeout: .seconds(10)) {
-            laptopChannel.sent == [DeviceFrames.encode(DeviceEventRequest.answer(asked.id, .deny))]
-        }
-        laptopChannel.deliver(DeviceFrames.encode(DeviceEvent.answered(asked.id, failure: nil)))
-        try await denying.value
-        #expect(model.current?.question.id == first.id)
-        #expect(try #require(channels[Self.studio.id.rawValue]).sent.isEmpty)
+        #expect(approvals.questions.isEmpty)
     }
 
     @Test func aQuestionTheOtherMacForgotLeavesWhenItsEventsConnectAgain() async throws {
         let connections = [FakeLineChannel(), FakeLineChannel()]
         let dialed = Locked(0)
-        let announced = Locked<[ApprovalID]>([])
         let withdrawn = Locked<[ApprovalID]>([])
         let model = RemoteMacsModel(
             devices: FakeRemoteDeviceService(devices: RemoteDevices(thisMac: nil, paired: [], reached: [Self.studio])),
@@ -230,9 +185,7 @@ import Testing
                 }
                 return connections[min(index, connections.count - 1)]
             },
-            alerts: RemoteMacsModel.Alerts(
-                announce: { _, _, question in announced.withLock { $0.append(question.id) } },
-                withdraw: { id in withdrawn.withLock { $0.append(id) } }),
+            alerts: RemoteMacsModel.Alerts(withdraw: { id in withdrawn.withLock { $0.append(id) } }),
             timing: RemoteMacsModel.Timing(devices: .milliseconds(20), retry: .milliseconds(20)))
         await model.reload()
         let forgotten = ApprovalModelTests.question(1)
@@ -242,7 +195,6 @@ import Testing
         connections[0].deliver(DeviceFrames.encode(DeviceEvent.caughtUp))
         let approvals = try #require(model.approvals[Self.studio.id])
         try await eventually(timeout: .seconds(10)) { approvals.questions.map(\.id) == [forgotten.id, kept.id] }
-        #expect(model.current?.question.id == forgotten.id)
 
         connections[0].end()
         try await eventually(timeout: .seconds(10)) { dialed.withLock { $0 } == 2 }
@@ -255,9 +207,7 @@ import Testing
         connections[1].deliver(DeviceFrames.encode(DeviceEvent.caughtUp))
         connections[1].deliver(DeviceFrames.encode(DeviceEvent.questions([asked])))
         try await eventually(timeout: .seconds(10)) { approvals.questions.map(\.id) == [kept.id, asked.id] }
-        #expect(model.current?.question.id == kept.id)
         #expect(withdrawn.withLock { $0 } == [forgotten.id])
-        #expect(announced.withLock { $0 } == [forgotten.id, kept.id, asked.id])
     }
 
     // Unpaired: its questions' notifications go with it.
@@ -272,11 +222,11 @@ import Testing
         await model.reload()
         let question = ApprovalModelTests.question(1)
         channel.deliver(DeviceFrames.encode(DeviceEvent.questions([question])))
-        try await eventually(timeout: .seconds(10)) { model.current?.question.id == question.id }
+        try await eventually(timeout: .seconds(10)) { model.approvals[Self.studio.id]?.questions.count == 1 }
 
         _ = try await devices.unpairDevice("Studio")
         await model.reload()
-        #expect(model.current == nil && model.approvals.isEmpty)
+        #expect(model.approvals.isEmpty)
         #expect(withdrawn.withLock { $0 } == [question.id])
     }
 }

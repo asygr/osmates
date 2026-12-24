@@ -3,31 +3,34 @@ import OSMatesApplication
 import OSMatesDomain
 import Observation
 
-// The questions osmatesd has for the person, which the Agent Question window answers one at a time (ADR-0077 point 7,
-// ADR-0155 point 11). The app tells the person through `Alerts` when it is not in front.
+// The questions one Mac's osmatesd has for the person.
 @MainActor
 @Observable
 public final class ApprovalModel {
     public struct Timing: Sendable {
         public var poll: Duration
         public var retry: Duration
+        public var reminder: Duration
 
-        public init(poll: Duration = .seconds(25), retry: Duration = .seconds(2)) {
+        public init(
+            poll: Duration = .seconds(25), retry: Duration = .seconds(2), reminder: Duration = .seconds(30)
+        ) {
             self.poll = poll
             self.retry = retry
+            self.reminder = reminder
         }
     }
 
-    // What the app does beside the window: a notification whose only action is Don't Allow, and a bounce of its icon.
+    // The notification of a question nobody answered in time.
     public struct Alerts {
-        public var announce: @MainActor (ApprovalRequest) -> Void
+        public var remind: @MainActor (ApprovalRequest) -> Void
         public var withdraw: @MainActor (ApprovalID) -> Void
 
         public init(
-            announce: @escaping @MainActor (ApprovalRequest) -> Void = { _ in },
+            remind: @escaping @MainActor (ApprovalRequest) -> Void = { _ in },
             withdraw: @escaping @MainActor (ApprovalID) -> Void = { _ in }
         ) {
-            self.announce = announce
+            self.remind = remind
             self.withdraw = withdraw
         }
     }
@@ -35,23 +38,22 @@ public final class ApprovalModel {
     // Open questions, oldest first.
     public private(set) var questions: [ApprovalRequest] = []
     public private(set) var failure: (any Error)?
-    // The question a link or a notification asked for, which comes first while it is open.
-    private var requested: ApprovalID?
     @ObservationIgnored private var after: UInt64?
     @ObservationIgnored private let access: any AgentAccessService
     @ObservationIgnored private let alerts: Alerts
     @ObservationIgnored private let timing: Timing
+    @ObservationIgnored private let clock: any Clock<Duration>
     @ObservationIgnored private var following: Task<Void, Never>?
+    @ObservationIgnored private var reminders: [ApprovalID: Task<Void, Never>] = [:]
 
-    public init(access: any AgentAccessService, alerts: Alerts = Alerts(), timing: Timing = Timing()) {
+    public init(
+        access: any AgentAccessService, alerts: Alerts = Alerts(), timing: Timing = Timing(),
+        clock: any Clock<Duration> = ContinuousClock()
+    ) {
         self.access = access
         self.alerts = alerts
         self.timing = timing
-    }
-
-    // The question this Mac shows first.
-    public var current: ApprovalRequest? {
-        requested.flatMap { id in questions.first { $0.id == id } } ?? questions.first
+        self.clock = clock
     }
 
     // Once for the app's life, in a task the model owns, also while no window shows (ADR-0111).
@@ -63,7 +65,6 @@ public final class ApprovalModel {
         return following
     }
 
-    // Follows osmatesd's questions for as long as the app runs; osmatesd opens the app when nobody follows them.
     public func run() async {
         while !Task.isCancelled {
             do {
@@ -86,83 +87,44 @@ public final class ApprovalModel {
             switch (question.state, known) {
             case (.pending, nil):
                 questions.append(question)
-                alerts.announce(question)
+                remind(of: question.id)
             case (.pending, let index?):
                 questions[index] = question
-            case (_, let index?):
-                questions.remove(at: index)
-                alerts.withdraw(question.id)
+            case (_, .some):
+                close(question.id)
             case (_, nil):
                 break
             }
         }
     }
 
-    // That question comes forward; one that is no longer open changes nothing.
-    @discardableResult
-    public func show(_ id: ApprovalID) -> Bool {
-        guard questions.contains(where: { $0.id == id }) else { return false }
-        requested = id
-        return true
-    }
-
     public func answer(_ id: ApprovalID, with answer: ApprovalAnswer) async throws {
         try await access.answer(id, with: answer)
+        close(id)
+    }
+
+    // The Mac that asked is no longer paired.
+    func closeAll() {
+        for question in questions {
+            close(question.id)
+        }
+    }
+
+    private func remind(of id: ApprovalID) {
+        reminders[id] = Task { [clock, timing] in
+            do {
+                try await clock.sleep(for: timing.reminder)
+            } catch {
+                return
+            }
+            guard let question = questions.first(where: { $0.id == id }) else { return }
+            alerts.remind(question)
+        }
+    }
+
+    private func close(_ id: ApprovalID) {
+        reminders.removeValue(forKey: id)?.cancel()
         questions.removeAll { $0.id == id }
-        if requested == id {
-            requested = nil
-        }
         alerts.withdraw(id)
-    }
-}
-
-// What the window says of the asking client beside its signature: what an MCP client reported, or that the session runs
-// `osmates agent`, whose command line carries no name its program declares (ADR-0143 point 9).
-public enum ClientClaim: Hashable, Sendable {
-    case reported(String)
-    case commands
-}
-
-extension ApprovalRequest {
-    public var claim: ClientClaim? {
-        switch transport {
-        case .command: .commands
-        case .mcp, .http, .device: client.reportedName.map(ClientClaim.reported)
-        }
-    }
-}
-
-// What the window offers for a question: the scopes ticked to start with, the durations and the folder of a copy.
-public struct ApprovalChoices: Hashable, Sendable {
-    public var scopes: Set<AgentScope>
-    public var duration: GrantDuration?
-    // For a copy: nil allows this copy only.
-    public var folder: String?
-
-    public init(for question: ApprovalRequest) {
-        switch question.subject {
-        case .grant(let grant): scopes = grant.needed
-        default: scopes = []
-        }
-        duration = question.durations.first
-        folder = nil
-    }
-
-    // Scopes that joined the question while it shows come ticked; what the person unticked stays so.
-    public mutating func join(_ subject: ApprovalSubject, after earlier: ApprovalSubject) {
-        guard case .grant(let grant) = subject, case .grant(let shown) = earlier else { return }
-        scopes.formUnion(grant.needed.subtracting(shown.needed))
-    }
-
-    // Allow grants what is ticked, so a grant needs a scope ticked; Don't Allow refuses them all.
-    public func canAllow(_ question: ApprovalRequest) -> Bool {
-        if case .grant = question.subject { return !scopes.isEmpty }
-        return true
-    }
-
-    // What Allow answers: a grant for the chosen time, a copy once or its folder for the chosen time, and the rest for
-    // the one operation.
-    public func answer(to question: ApprovalRequest) -> ApprovalAnswer {
-        question.allowing(scopes: scopes, duration: duration, folder: folder)
     }
 }

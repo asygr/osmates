@@ -17,9 +17,7 @@ public enum DeviceEventRequest: Codable, Hashable, Sendable {
         case .signIn(let machine, _), .control(let machine, _), .sessionUndo(let machine),
             .undoAgentSession(let machine, _), .power(let machine, _):
             (1...RemoteMachine.maximumReference).contains(machine.utf8.count)
-        case .answer(_, .deny): true
-        case .answer(_, .allow(_, let scopes, let folder, _)):
-            scopes.count <= AgentScope.allCases.count && (folder?.utf8.count ?? 0) <= 4096
+        case .answer: true
         }
     }
 }

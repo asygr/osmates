@@ -374,3 +374,5 @@ date: 2026-11-04
 - Point 6 is amended on 2026-11-28, as [ADR-0012](0012-mcp-server.md) point 3 is: when the command's input ends, the
   host gives the running calls 60 seconds, then answers each one still running with JSON-RPC's -32603, and the session
   ends with its leases. Before, a call `osmatesd` never answered kept the session for good.
+- Amended by [ADR-0282](0282-one-yes-for-each-machine.md) on 2026-12-24: the host keeps no profile for a
+  paired Mac's client, and a question has no link; the other Mac's app shows it from its own poll.

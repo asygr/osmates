@@ -294,10 +294,9 @@ final class MenuBarUITests: UITestCase {
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 5) { self.status(of: name) != nil })
 
         bringFinderForward()
-        // A program with no user runs as root, which needs exec_admin.
-        let session = try UITestSupport.mcpSession(on: name, scopes: AgentScope.allCases.filter { $0 != .execAdmin })
+        let session = try UITestSupport.mcpSession(on: name)
         defer { session.end() }
-        _ = try session.start("vm_exec", ["vm": name, "argv": ["true"]])
+        _ = try session.start("vm_delete", ["vm": name])
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 10) {
                 UITestSupport.openMenuBarExtra(self.app)
@@ -307,7 +306,7 @@ final class MenuBarUITests: UITestCase {
         UITestSupport.openMenuBarExtra(app)
         questionItem.click()
         XCTAssertTrue(app.descendants(matching: .any)["question.window"].waitForExistence(timeout: 10))
-        app.buttons["question.deny"].click()
+        UITestSupport.answer("question.deny", in: UITestSupport.questionPanel(of: app))
 
         closeLibrary()
         let menu = UITestSupport.openMenuBarExtra(app)
@@ -315,10 +314,8 @@ final class MenuBarUITests: UITestCase {
         XCTAssertTrue(app.descendants(matching: .any)["library.sidebar"].waitForExistence(timeout: 5))
     }
 
-    // In front means active with the Agent Question window shown: active without it, a question opens that window
-    // (ADR-0077, ADR-0155 point 11).
     @MainActor
-    func testAQuestionWithTheLibraryClosedOpensItsWindow() throws {
+    func testAQuestionWithTheLibraryClosedShowsItsPanel() throws {
         launch()
         let name = try machine()
         let other = try machine()
@@ -333,11 +330,11 @@ final class MenuBarUITests: UITestCase {
         XCTAssertTrue(
             app.descendants(matching: .any)["question.window"].waitForExistence(timeout: 5),
             "library shown: \(library.exists), app state \(app.state.rawValue)")
-        app.buttons["question.deny"].click()
+        UITestSupport.answer("question.deny", in: UITestSupport.questionPanel(of: app))
     }
 
-    // Every question that waits counts, and the item opens the Agent Question window at the first; the window says how
-    // many more wait (ADR-0155 point 11).
+    // Every question that waits counts, and the item shows the panel at the first, which says how many
+    // more wait.
     @MainActor
     func testTwoQuestionsSayHowManyWait() throws {
         launch()
@@ -364,22 +361,10 @@ final class MenuBarUITests: UITestCase {
         questionItem.click()
         XCTAssertTrue(app.descendants(matching: .any)["question.window"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.descendants(matching: .any)["question.waiting"].exists, "1 more waiting")
-        app.buttons["question.deny"].click()
+        UITestSupport.answer("question.deny", in: UITestSupport.questionPanel(of: app))
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 5) { !self.app.descendants(matching: .any)["question.waiting"].exists })
-        app.buttons["question.deny"].click()
-    }
-
-    // A paired Mac's question's link that no question matches brings the library back; one that matches opens the
-    // Agent Question window (ADR-0151 point 7, AgentQuestionsTests).
-    @MainActor
-    func testAPairedMacsQuestionsLinkWithTheLibraryClosedOpensTheLibrary() throws {
-        launch()
-        closeLibrary()
-
-        try UITestSupport.open(RemoteApprovalLink(mac: RemoteDeviceID(), question: ApprovalID()).url)
-
-        XCTAssertTrue(app.descendants(matching: .any)["library.sidebar"].waitForExistence(timeout: 5))
+        UITestSupport.answer("question.deny", in: UITestSupport.questionPanel(of: app))
     }
 
     // ADR-0093 point 17, through the Debug build's TestUpdatePlan, as UpdateSheetUITests serve it.

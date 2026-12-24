@@ -24,7 +24,7 @@ extension DaemonRequest {
             .createSnapshot,
             .snapshotCodeSession, .revertSnapshot, .deleteSnapshot, .editSnapshot,
             .startJob, .cancelJob, .acquireControl, .releaseControl, .personControl, .undoAgentSession,
-            .answerApproval, .grant, .revoke, .setClientProfile, .setMachineBackups, .startAtLogin,
+            .answerApproval, .grant, .revoke, .setMachineBackups, .startAtLogin,
             .changeRemoteSettings, .createRemoteToken, .revokeRemoteToken, .unpairDevice, .openPairingWindow,
             .typePairingCode, .closePairingWindow, .connectRemoteMac, .rememberRemoteMac, .forgetPairedMac,
             .allowDeviceKey, .renewDeviceKey, .addCredential, .changeCredential, .removeCredential, .grantCredential,
@@ -143,16 +143,16 @@ extension DaemonRequest {
         case .revokeCredential(_, .machine(let name)): AuditMachine(name: name)
         case .trustCredentialAuthority(let name, _): AuditMachine(name: name)
         case .grant(let request):
-            if case .machine(let name) = request.target { AuditMachine(name: name) } else { nil }
+            request.target.machine.map { AuditMachine(id: $0) }
         case .revoke(let request):
-            if case .machine(let name) = request.target { AuditMachine(name: name) } else { nil }
+            request.target?.machine.map { AuditMachine(id: $0) }
         case .status, .listVirtualMachines, .listTemplates, .latestRestoreImage, .library, .inspectInstallationFile,
             .inspectDiskImage, .surveyImport, .writePreparationDisc, .offeredChecksum, .storageEstimate, .job,
             .jobOutput, .cancelJob, .listJobs,
             .openAgentSession, .machineAccess, .approvals, .answerApproval, .waitForApproval, .permissions,
             .bringBackStatus, .auditRecords, .auditMachines, .verifyAudit, .auditExportSchedule,
             .changeAuditExportSchedule, .recordings, .recordingIndex, .daemonLog, .notices, .handleNotice,
-            .setMachineBackups, .startAtLogin, .setClientProfile, .remoteHello,
+            .setMachineBackups, .startAtLogin, .remoteHello,
             .remoteHelperState, .endRemoteSession, .checkRemoteToken, .openRemoteAgentSession, .remoteStatus,
             .changeRemoteSettings, .remoteTokens, .createRemoteToken, .revokeRemoteToken, .remoteConnections,
             .reportRemoteNetwork, .askPairing, .pairingAskEnded, .forgetPairedMac, .rememberRemoteMac, .remoteDialed,
@@ -226,18 +226,13 @@ extension DaemonRequest {
         case .answerApproval(let id, let answer): AuditDetail.answer(id, answer)
         case .grant(let request):
             [
-                "client": AuditValue(request.client), "target": AuditValue(Self.target(request.target)),
-                "scopes": .texts(request.scopes.sorted().map(\.rawValue)),
-                "folders": .texts(request.folders.map { $0.path + ($0.readOnly ? " (read-only)" : "") }),
+                "client": AuditValue(request.client), "target": .texts(request.target.arguments),
                 "duration": AuditValue(request.duration.rawValue),
-            ].merging(request.replacing ? ["replace": AuditValue(true)] : [:]) { _, new in new }
+            ].merging(request.viewOnly ? ["viewOnly": AuditValue(true)] : [:]) { _, new in new }
         case .revoke(let request):
             [
-                "client": AuditValue(request.client), "target": AuditValue(Self.target(request.target)),
-                "scopes": .texts(request.scopes.sorted().map(\.rawValue)),
+                "client": AuditValue(request.client), "target": .texts(request.target?.arguments ?? ["everything"]),
             ]
-        case .setClientProfile(let request):
-            ["client": AuditValue(request.client), "profile": AuditValue(request.profile.rawValue)]
         case .changeRemoteSettings(let change):
             Dictionary(
                 uniqueKeysWithValues: [
@@ -348,21 +343,6 @@ extension DaemonRequest {
         case .events: "events"
         case .mcp: "mcp"
         case .view(let machine): "view \(machine)"
-        }
-    }
-
-    private static func target(_ target: GrantRequest.Target) -> String {
-        switch target {
-        case .machine(let name): "machine \(name)"
-        case .newMachines: "new machines"
-        }
-    }
-
-    private static func target(_ target: RevokeRequest.Target) -> String {
-        switch target {
-        case .everything: "everything"
-        case .machine(let name): "machine \(name)"
-        case .newMachines: "new machines"
         }
     }
 
@@ -488,7 +468,7 @@ extension DaemonReply {
         switch reason {
         case .profile(let profile): "profile \(profile.rawValue)"
         case .personOnly: "person only"
-        case .nothingToControl: "nothing to control"
+        case .viewOnly: "view only"
         case .unidentifiedClient: "unidentified client"
         case .sessionEnded: "session ended"
         }

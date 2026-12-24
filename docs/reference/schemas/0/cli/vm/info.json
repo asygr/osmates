@@ -1,20 +1,5 @@
 {
   "$defs": {
-    "AgentScope": {
-      "enum": [
-        "observe",
-        "input",
-        "exec_user",
-        "exec_admin",
-        "guest_files",
-        "host_transfer",
-        "snapshots",
-        "lifecycle",
-        "network",
-        "usb"
-      ],
-      "type": "string"
-    },
     "AgentSessionID": {
       "type": "string"
     },
@@ -1151,21 +1136,6 @@
       ],
       "type": "object"
     },
-    "FolderAllowance": {
-      "properties": {
-        "path": {
-          "type": "string"
-        },
-        "readOnly": {
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "path",
-        "readOnly"
-      ],
-      "type": "object"
-    },
     "ForwardStatus": {
       "properties": {
         "connections": {
@@ -1364,7 +1334,7 @@
           "$ref": "#/$defs/GuestLocaleState"
         },
         "problem": {
-          "$ref": "#/$defs/HostText"
+          "$ref": "#/$defs/StatedReason"
         },
         "readiness": {
           "$ref": "#/$defs/GuestReadiness"
@@ -1868,9 +1838,6 @@
         }
       ]
     },
-    "HostText": {
-      "type": "string"
-    },
     "IPv4Address": {
       "format": "ipv4",
       "type": "string"
@@ -2291,42 +2258,12 @@
       "type": "string"
     },
     "MachineAccess": {
-      "properties": {
-        "folders": {
-          "items": {
-            "$ref": "#/$defs/FolderAllowance"
-          },
-          "type": "array"
-        },
-        "isCreator": {
-          "type": "boolean"
-        },
-        "machine": {
-          "$ref": "#/$defs/VirtualMachineID"
-        },
-        "needsConfirmation": {
-          "type": "boolean"
-        },
-        "scopes": {
-          "items": {
-            "$ref": "#/$defs/AgentScope"
-          },
-          "type": "array",
-          "uniqueItems": true
-        },
-        "until": {
-          "format": "date-time",
-          "type": "string"
-        }
-      },
-      "required": [
-        "folders",
-        "isCreator",
-        "machine",
-        "needsConfirmation",
-        "scopes"
+      "enum": [
+        "asks",
+        "use",
+        "view-only"
       ],
-      "type": "object"
+      "type": "string"
     },
     "MachineActivity": {
       "properties": {
@@ -2881,16 +2818,13 @@
         "client": {
           "type": "string"
         },
-        "scopes": {
-          "items": {
-            "$ref": "#/$defs/AgentScope"
-          },
-          "type": "array"
+        "viewOnly": {
+          "type": "boolean"
         }
       },
       "required": [
         "client",
-        "scopes"
+        "viewOnly"
       ],
       "type": "object"
     },
@@ -3142,7 +3076,7 @@
           "type": "integer"
         },
         "problem": {
-          "type": "string"
+          "$ref": "#/$defs/StatedReason"
         },
         "retries": {
           "type": "boolean"
@@ -3505,7 +3439,7 @@
           "type": "boolean"
         },
         "reason": {
-          "type": "string"
+          "$ref": "#/$defs/StatedReason"
         },
         "windows": {
           "type": "integer"
@@ -4174,6 +4108,9 @@
       ],
       "type": "object"
     },
+    "StatedReason": {
+      "type": "string"
+    },
     "Suspension": {
       "properties": {
         "bytes": {
@@ -4274,7 +4211,7 @@
           "$ref": "#/$defs/ControlSummary"
         },
         "detail": {
-          "type": "string"
+          "$ref": "#/$defs/StatedReason"
         },
         "display": {
           "$ref": "#/$defs/DisplaySpec"
@@ -4581,7 +4518,7 @@
           "$ref": "#/$defs/GitObjectFormat"
         },
         "outstanding": {
-          "type": "string"
+          "$ref": "#/$defs/StatedReason"
         },
         "pushedAt": {
           "format": "date-time",

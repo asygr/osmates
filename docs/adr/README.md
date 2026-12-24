@@ -272,3 +272,4 @@ and 0137 to 0140 were never used.
 | 0270 | [Checks hold what breaks a user or a release, with standard tools where one exists](0270-standard-checks-in-place-of-home-made-ones.md) | accepted |
 | 0271 | [A Shut Down a person chooses only asks the guest, wherever it is chosen](0271-a-persons-shut-down-only-asks.md) | accepted |
 | 0275 | [A failure carries its cause, and the app words it in the language of the person who reads](0275-failures-carry-their-cause.md) | proposed |
+| 0282 | [One yes for each machine, and after it only what crosses into the Mac or can't be undone asks](0282-one-yes-for-each-machine.md) | accepted |

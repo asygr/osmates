@@ -1,20 +1,5 @@
 {
   "$defs": {
-    "AgentScope": {
-      "enum": [
-        "observe",
-        "input",
-        "exec_user",
-        "exec_admin",
-        "guest_files",
-        "host_transfer",
-        "snapshots",
-        "lifecycle",
-        "network",
-        "usb"
-      ],
-      "type": "string"
-    },
     "AgentSessionID": {
       "type": "string"
     },
@@ -849,21 +834,6 @@
       ],
       "type": "object"
     },
-    "FolderAllowance": {
-      "properties": {
-        "path": {
-          "type": "string"
-        },
-        "readOnly": {
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "path",
-        "readOnly"
-      ],
-      "type": "object"
-    },
     "ForwardStatus": {
       "properties": {
         "connections": {
@@ -1194,9 +1164,6 @@
         "windows",
         "freeBSD"
       ],
-      "type": "string"
-    },
-    "HostText": {
       "type": "string"
     },
     "IPv4Address": {
@@ -1719,42 +1686,12 @@
       "type": "string"
     },
     "MachineAccess": {
-      "properties": {
-        "folders": {
-          "items": {
-            "$ref": "#/$defs/FolderAllowance"
-          },
-          "type": "array"
-        },
-        "isCreator": {
-          "type": "boolean"
-        },
-        "machine": {
-          "$ref": "#/$defs/VirtualMachineID"
-        },
-        "needsConfirmation": {
-          "type": "boolean"
-        },
-        "scopes": {
-          "items": {
-            "$ref": "#/$defs/AgentScope"
-          },
-          "type": "array",
-          "uniqueItems": true
-        },
-        "until": {
-          "format": "date-time",
-          "type": "string"
-        }
-      },
-      "required": [
-        "folders",
-        "isCreator",
-        "machine",
-        "needsConfirmation",
-        "scopes"
+      "enum": [
+        "asks",
+        "use",
+        "view-only"
       ],
-      "type": "object"
+      "type": "string"
     },
     "MachineActivity": {
       "properties": {
@@ -2084,16 +2021,13 @@
         "client": {
           "type": "string"
         },
-        "scopes": {
-          "items": {
-            "$ref": "#/$defs/AgentScope"
-          },
-          "type": "array"
+        "viewOnly": {
+          "type": "boolean"
         }
       },
       "required": [
         "client",
-        "scopes"
+        "viewOnly"
       ],
       "type": "object"
     },
@@ -2619,7 +2553,7 @@
           "type": "boolean"
         },
         "reason": {
-          "type": "string"
+          "$ref": "#/$defs/StatedReason"
         },
         "windows": {
           "type": "integer"
@@ -3189,6 +3123,9 @@
       ],
       "type": "object"
     },
+    "StatedReason": {
+      "type": "string"
+    },
     "Suspension": {
       "properties": {
         "bytes": {
@@ -3289,7 +3226,7 @@
           "$ref": "#/$defs/ControlSummary"
         },
         "detail": {
-          "type": "string"
+          "$ref": "#/$defs/StatedReason"
         },
         "display": {
           "$ref": "#/$defs/DisplaySpec"
@@ -3823,7 +3760,7 @@
           "type": "object"
         },
         "problem": {
-          "$ref": "#/$defs/HostText"
+          "$ref": "#/$defs/StatedReason"
         },
         "readiness": {
           "properties": {

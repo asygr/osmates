@@ -460,50 +460,14 @@ import Testing
         #expect(try await library.machine(named: machine.name).recording == nil)
     }
 
-    // The pane's clients that may use the machine and what its creator may do, from osmatesd's permissions.
-    @Test func listsTheAgentsThatMayUseTheMachine() async throws {
-        let machine = try await machine()
-        let client = AgentClient(key: "cdhash:ab", kind: .adHoc, name: "agent")
-        let other = VirtualMachineID()
-        let access = FakeAgentAccess(
-            AgentPermissions(
-                clients: [KnownClient(client: client, firstSeen: .now, lastSeen: .now)],
-                grants: [
-                    PermissionGrant(clientKey: client.key, target: .machine(machine.id), scopes: [.observe]),
-                    PermissionGrant(clientKey: client.key, target: .machine(other), scopes: [.input]),
-                ],
-                creatorAccess: [CreatorAccess(machine: machine.id, client: client.key, scopes: [.observe])]))
-        let model = MachineSettingsModel(
-            machine: machine.id, service: service, jobs: jobs,
-            timing: MachineSettingsModel.Timing(eventWait: .milliseconds(100), retry: .milliseconds(20)),
-            access: access)
-        #expect(await model.load())
-        let agents = try #require(model.agents)
-        #expect(agents.rows(on: machine.id).map(\.scopes) == [[.observe]])
-        #expect(agents.creator(of: machine.id)?.client == client.key)
-        var editor = agents.editor(target: .machine(machine.id))
-        editor.client = client
-        editor = agents.loaded(editor)
-        editor.set(.input, true)
-        #expect(await agents.save(&editor))
-        // Only what changed is sent (ADR-0155 point 11).
-        #expect(
-            access.grants == [
-                GrantRequest(
-                    client: client.key, target: .machine(machine.id.description), scopes: [.input], duration: .day,
-                    replacing: false)
-            ])
-    }
-
-    // Programs in This Machine: one switch that grants the guest client snapshots always, or revokes it, kept out of
-    // the agents' rows (ADR-0131).
+    // Programs in This Machine: one switch, not a grant the editor makes (ADR-0131).
     @Test func programsInThisMachine() async throws {
         let machine = try await machine()
         let guest = AgentClient.guest(of: machine.id, named: machine.name)
         let access = FakeAgentAccess(
             AgentPermissions(
                 clients: [KnownClient(client: guest, firstSeen: .now, lastSeen: .now)],
-                grants: [PermissionGrant(clientKey: guest.key, target: .machine(machine.id), scopes: [.snapshots])]))
+                grants: [try PermissionGrant(to: guest, on: .machine(machine.id), for: .always)]))
         let model = MachineSettingsModel(
             machine: machine.id, service: service, jobs: jobs,
             timing: MachineSettingsModel.Timing(eventWait: .milliseconds(100), retry: .milliseconds(20)),
@@ -511,16 +475,13 @@ import Testing
         #expect(await model.load())
         await model.agents?.load()
         #expect(model.offersGuestRequests && model.guestRequests)
-        #expect(model.agents?.rows(on: machine.id).isEmpty == true, "the switch, not a row")
 
         await model.setGuestRequests(false)
-        #expect(access.revokes == [RevokeRequest(client: "guest", target: .machine(machine.id.description))])
+        #expect(access.revokes == [RevokeRequest(client: GuestClient.name, target: .machine(machine.id))])
         await model.setGuestRequests(true)
         #expect(
             access.grants == [
-                GrantRequest(
-                    client: "guest", target: .machine(machine.id.description), scopes: [.snapshots],
-                    duration: .always, replacing: true)
+                GrantRequest(client: GuestClient.name, target: .machine(machine.id), duration: .always)
             ])
     }
 

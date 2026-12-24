@@ -20,7 +20,7 @@ import Testing
         let endpoint = MCPEndpoint(
             rules: MCPEndpointRules(path: "/mcp", hosts: [address], origins: ["http://\(address)"]),
             opener: daemon ?? self.daemon,
-            makeServer: MCPEndpoint.sessionServer(version: "1.0", recognizer: FakeTextRecognizer()))
+            makeServer: MCPEndpoint.sessionServer(version: "1.0", recognizer: FakeTextRecognizer(), macName: "Studio"))
         late.answer(with: endpoint)
         return (server, try #require(URL(string: "http://\(address)/mcp")), endpoint)
     }
@@ -305,7 +305,7 @@ import Testing
     @Test func aClientAtIPv6LoopbackNeedsAToken() async throws {
         let endpoint = MCPEndpoint(
             rules: .local, opener: daemon,
-            makeServer: MCPEndpoint.sessionServer(version: "1.0", recognizer: FakeTextRecognizer()))
+            makeServer: MCPEndpoint.sessionServer(version: "1.0", recognizer: FakeTextRecognizer(), macName: "Studio"))
         let server = try await RemoteHTTPServer(host: LocalListener.ipv6Host, port: 0, endpoint: endpoint)
         defer { Task { await server.close() } }
         func exchange(_ token: RemoteTokenSecret?, host: String = "[::1]:7330") async throws -> String {

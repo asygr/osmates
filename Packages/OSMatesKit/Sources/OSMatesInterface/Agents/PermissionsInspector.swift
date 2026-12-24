@@ -2,12 +2,10 @@ import OSMatesDomain
 import OSMatesPresentation
 import SwiftUI
 
-// Who the selected row's agent is, by its signature, and what it says it is (ADR-0077 point 2); the Access Limit that
-// bounds every session of it, which the picker changes (ADR-0143). A paired Mac's agent has only its identity.
+// Who the selected row's agent is, by its signature, and what it says it is.
 struct PermissionsInspector: View {
     let client: AgentClient?
     let known: KnownClient?
-    var setProfile: @MainActor (AgentProfile) -> Void = { _ in }
 
     var body: some View {
         if let client {
@@ -33,27 +31,6 @@ struct PermissionsInspector: View {
                     }
                     if let reported = client.reportedName {
                         row(Text("Calls Itself", bundle: .module), GuestText.quoted(reported))
-                    }
-                }
-                if let known, client.kind != .guest, client.kind != .unidentified {
-                    Section {
-                        Picker(
-                            selection: Binding(get: { known.profile ?? .full }, set: { setProfile($0) })
-                        ) {
-                            ForEach(AgentProfile.ordered, id: \.self) { profile in
-                                Text(verbatim: profile.title).tag(profile)
-                            }
-                        } label: {
-                            Text("Access Limit", bundle: .module)
-                        }
-                        .accessibilityIdentifier("agents.permissions.limit")
-                        Text(verbatim: (known.profile ?? .full).detail)
-                            .foregroundStyle(.primary)
-                            .accessibilityIdentifier("agents.permissions.limitDetail")
-                    } footer: {
-                        Text(
-                            "Every session of this agent stays within it from its next call, whatever it is allowed on a machine. The Tools choice in Settings > Agents is another thing: it only sets what the app’s own configuration offers.",
-                            bundle: .module)
                     }
                 }
                 if let known {

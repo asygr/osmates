@@ -374,11 +374,7 @@ import X509
         let machine = VirtualMachineID()
         let question = ApprovalRequest(
             sequence: 4, client: AgentClient(key: "team:T:agent", kind: .team, name: "agent"),
-            session: .remote(RemoteSessionID()),
-            subject: .grant(
-                GrantQuestion(
-                    target: .machine(machine), machineName: "dev", needed: [.observe, .input], offered: [.guestFiles])),
-            createdAt: .now)
+            subject: .machine(machine, name: "dev", shares: []), createdAt: .now)
         let helper = FakePasskeyHelper(questions: [question])
         let sessions = WebSessions()
         let authenticator = Authenticator()
@@ -389,17 +385,17 @@ import X509
         let (listed, _) = try await browser.send("GET", "/v1/web/questions")
         let shown = try JSONSerialization.jsonObject(with: listed.body) as? [[String: Any]]
         #expect(shown?.first?["id"] as? String == question.id.rawValue)
-        #expect(shown?.first?["durations"] as? [String] == ["session", "24h", "always"])
+        #expect(shown?.first?["durations"] as? [String] == ["always", "session"])
 
         #expect(
             try await browser.send("POST", "/v1/web/questions/\(question.id)", ["allow": true, "duration": "forever"]).0
                 .status == 400)
         let (answered, _) = try await browser.send(
-            "POST", "/v1/web/questions/\(question.id)", ["allow": true, "duration": "24h"])
+            "POST", "/v1/web/questions/\(question.id)", ["allow": true, "duration": "session"])
         #expect(answered.status == 200)
         let answer = try #require(helper.answers.first)
         #expect(answer.0 == question.id && answer.2 == authenticator.passkey.id)
-        #expect(answer.1 == ApprovalAnswer.allow(duration: .day, scopes: [.observe, .input], shown: 4))
+        #expect(answer.1 == ApprovalAnswer.allow(.session))
         _ = try await browser.send("POST", "/v1/web/questions/\(question.id)", ["allow": false])
         #expect(helper.answers.last?.1 == ApprovalAnswer.deny)
         #expect(
@@ -469,10 +465,9 @@ import X509
         func question(_ sequence: UInt64, path: String) -> ApprovalRequest {
             ApprovalRequest(
                 sequence: sequence, client: AgentClient(key: "k", kind: .team, name: "agent"),
-                session: .remote(RemoteSessionID()), subject: .hostFile(path: path, purpose: "installs"),
-                createdAt: .now)
+                subject: .folder(path: path, access: .from), createdAt: .now)
         }
-        let waiting = question(1, path: "/Users/me/first.iso")
+        let waiting = question(1, path: "/Users/me/first")
         let helper = FakePasskeyHelper(questions: [waiting])
         let signer = FakePushSigner()
         let transport = FakePushTransport()
@@ -483,7 +478,7 @@ import X509
         try await Task.sleep(for: .milliseconds(150))
         #expect(transport.posts.isEmpty, "a question shown before is not sent")
 
-        let fresh = question(2, path: "/Users/me/secret-name.iso")
+        let fresh = question(2, path: "/Users/me/secret-name")
         helper.ask([waiting, fresh])
         try await eventually(timeout: .seconds(5)) { !transport.posts.isEmpty }
         await sender.stop()

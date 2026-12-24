@@ -58,51 +58,40 @@ extension VirtualMachineToolboxTests {
             .egress(.replace(EgressPolicy(mode: .allowlist, rules: [try EgressRule("pypi.org")]))), of: "dev")
     }
 
-    func ask(_ harness: GatedHarness, _ id: Int) async throws -> JSONValue {
-        try #require(
-            try await harness.call(
-                id, "vm_egress", ["vm": "dev", "request": "example.com", "reason": "curl example.com for the test"],
-                meta: GatedHarness.meta(url: true))["result"])
-    }
-
-    // The person allows the scope, then the rule; the same call then adds it.
-    @Test func aRequestAsksThePersonAndTheSameCallAddsTheRule() async throws {
+    // The person allows the machine, then the destination, while the call waits.
+    @Test func aRequestAsksThePersonThenAddsTheRule() async throws {
         let harness = try await GatedHarness()
         try await allowlisted(harness)
+        harness.allowEverything()
 
-        #expect(try await ask(harness, 1)["resultType"] == "input_required")
-        let grant = try await harness.openQuestion()
-        try await harness.access.answer(
-            grant.id, with: .allow(duration: .session, scopes: [.network], shown: grant.sequence))
+        let result = try await harness.call(
+            1, "vm_egress", ["vm": "dev", "request": "example.com", "reason": "curl example.com for the test"])
 
-        #expect(try await ask(harness, 2)["resultType"] == "input_required")
-        let question = try await harness.openQuestion()
-        guard case .egress(let egress) = question.subject else {
-            Issue.record("\(question.subject) is not an egress question")
-            return
-        }
-        #expect(egress.rule == (try EgressRule("example.com")) && egress.reason == "curl example.com for the test")
-        try await harness.access.answer(question.id, with: .allow(duration: nil))
-
-        let result = try await ask(harness, 3)
         #expect(result["isError"] != true)
         let text = result["content"]?.arrayValue?.first?["text"]?.stringValue ?? ""
         #expect(text.contains("dev's network access lets out example.com now."), "\(text)")
         #expect(try await harness.supervisor.info(of: "dev").egress?.policy.rules.count == 2)
+        let dev = try await harness.supervisor.info(of: "dev").status.id
+        let asked = try await harness.access.approvals(after: nil, waiting: .zero).map(\.subject)
+        #expect(
+            asked == [
+                .machine(dev, name: "dev", shares: []),
+                .destination(
+                    dev, name: "dev", rule: try EgressRule("example.com"), reason: "curl example.com for the test"),
+            ])
     }
 
     @Test func aRequestNeedsAReasonAndGoesAlone() async throws {
         let harness = try await GatedHarness()
         try await allowlisted(harness)
-        let meta = GatedHarness.meta(url: true)
 
-        let noReason = try await harness.call(1, "vm_egress", ["vm": "dev", "request": "example.com"], meta: meta)
-        #expect(noReason["result"]?["isError"] == true)
+        let noReason = try await harness.call(1, "vm_egress", ["vm": "dev", "request": "example.com"])
+        #expect(noReason["isError"] == true)
         let withMode = try await harness.call(
-            2, "vm_egress", ["vm": "dev", "request": "example.com", "reason": "x", "mode": "blocked"], meta: meta)
-        #expect(withMode["result"]?["isError"] == true)
-        let reasonAlone = try await harness.call(3, "vm_egress", ["vm": "dev", "reason": "x"], meta: meta)
-        #expect(reasonAlone["result"]?["isError"] == true)
+            2, "vm_egress", ["vm": "dev", "request": "example.com", "reason": "x", "mode": "blocked"])
+        #expect(withMode["isError"] == true)
+        let reasonAlone = try await harness.call(3, "vm_egress", ["vm": "dev", "reason": "x"])
+        #expect(reasonAlone["isError"] == true)
         #expect(try await harness.access.approvals(after: nil, waiting: .zero).isEmpty, "nothing asked the person")
     }
 
@@ -116,10 +105,7 @@ extension VirtualMachineToolboxTests {
         #expect(person.description.contains("- Network: allowed destinations only, 1 rule"))
         #expect(person.description.contains("- Agents that may act on it: none"))
 
-        _ = try? await harness.gate.info(of: "dev", includingSpace: false)
-        let grant = try await harness.openQuestion()
-        try await harness.access.answer(
-            grant.id, with: .allow(duration: .session, scopes: [.observe], shown: grant.sequence))
+        try await harness.allowUse()
         let reach = try #require(try await harness.gate.info(of: "dev", includingSpace: false).reach)
         #expect(reach.agents == nil)
         let lines = VirtualMachineToolbox.describe(reach, of: "dev")
@@ -139,7 +125,7 @@ extension VirtualMachineToolboxTests {
                 dragAndDrop: true, network: .init(mode: .open, rules: 0), credentials: ["github"],
                 usbDevices: [USBDeviceKey(vendorID: 0x046d, productID: 0xc52b, name: "Receiver")],
                 forwards: [PortForward(hostPort: 8080, guestPort: 80)],
-                agents: [.init(client: "claude-code", scopes: [.network, .observe])]),
+                agents: [.init(client: "claude-code", viewOnly: true)]),
         ]
         for reach in parts {
             let lines = VirtualMachineToolbox.describe(reach, of: "dev")
@@ -162,6 +148,6 @@ extension VirtualMachineToolboxTests {
         #expect(full.contains("- Credentials: github"))
         #expect(full.contains("- USB devices: Receiver"))
         #expect(full.contains("- Port forwards: tcp 8080 to localhost:80 in the guest"))
-        #expect(full.contains("- Agents that may act on it: claude-code (observe, network)"))
+        #expect(full.contains("- Agents that may act on it: claude-code (view only)"))
     }
 }

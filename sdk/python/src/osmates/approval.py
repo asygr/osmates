@@ -5,7 +5,6 @@ from typing import Callable
 
 from .client import APPROVAL_TIMEOUT, Machine
 from .errors import (
-    ApprovalExpiredError,
     ApprovalPendingError,
     ApprovalRefusedError,
     ControlEndedError,
@@ -15,16 +14,14 @@ from .errors import (
     OSMatesError,
 )
 
-# Actions that only read the screen or wait; OSMates still asks for `observe` on the call itself.
+# Actions that only read the screen or wait, which take no lease.
 READS: frozenset[str] = frozenset({"screenshot", "zoom", "cursor_position", "wait"})
-# Scopes that do not let a session change a machine, so they give it no lease (ADR-0077 point 3).
-NOT_CHANGING: frozenset[str] = frozenset({"observe", "network"})
 # Errors after which the session has to take the machine's lease again before it acts.
 LEASE_ERRORS = (ControlPausedError, ControlHeldError, ControlEndedError, ApprovalRefusedError, NotPermittedError)
 
 
 class HostApproval:
-    # The Mac decides: a change takes the lease, and with nothing allowed yet the action itself asks in the sheet.
+    # The Mac decides: a change takes the lease, which asks the person at the first use of the machine.
     def __init__(
         self,
         machine: Machine,
@@ -65,12 +62,9 @@ class HostApproval:
                 return self._refuse("Another agent's session drives the machine.")
             except ApprovalRefusedError:
                 return self._refuse("The person on the Mac did not allow it.")
-            except (ApprovalExpiredError, ApprovalPendingError):
+            except ApprovalPendingError:
                 return self._refuse("Nobody answered OSMates' question on the Mac.")
             except NotPermittedError:
-                if self._allowed_nothing_changing():
-                    self.reason = None
-                    return True
                 return self._refuse("OSMates does not allow this agent to change the machine.")
             self._driving = True
             self.reason = None
@@ -83,11 +77,6 @@ class HostApproval:
     def failed(self, error: OSMatesError) -> None:
         if isinstance(error, LEASE_ERRORS):
             self._driving = False
-
-    def _allowed_nothing_changing(self) -> bool:
-        access = self.machine.info().get("access")
-        scopes = set(access.get("scopes", ())) if isinstance(access, dict) else set()
-        return not (scopes - NOT_CHANGING)
 
     def _refuse(self, reason: str) -> bool:
         self.reason = reason

@@ -9,7 +9,7 @@ public enum ServiceErrorSamples {
     // The cases only an agent's session gets, which keep their tool names (ADR-0104 point 2).
     public static func isAgentSessionOnly(_ error: ServiceError) -> Bool {
         switch error {
-        case .notPermitted, .approvalPending, .approvalRefused, .approvalExpired, .controlHeld,
+        case .notPermitted, .approvalPending, .approvalRefused, .controlHeld,
             .controlPausedByPerson, .controlEnded, .controlRefusedForMicrophone, .notThisSessionsProcess,
             .notThisSessionsJob:
             true
@@ -587,13 +587,13 @@ public enum ServiceErrorSamples {
                 .notPermitted(PermissionDenial(operation: "an agent's session", reason: .unidentifiedClient)),
                 .notPermitted(PermissionDenial(operation: "seeing mac3", reason: .sessionEnded)),
                 .notPermitted(PermissionDenial(operation: "creating machines", reason: .profile(.operator))),
+                .notPermitted(PermissionDenial(operation: "stopping mac3", reason: .viewOnly)),
             ]
         case .approvalPending:
             [
-                .approvalPending(ApprovalTicket(id: ApprovalID(), summary: "delete mac3", expiresAt: .distantFuture))
+                .approvalPending(ApprovalTicket(id: ApprovalID(), summary: "Delete “mac3”?", expiresAt: .distantFuture))
             ]
-        case .approvalRefused: [.approvalRefused("delete mac3", until: .distantFuture)]
-        case .approvalExpired: [.approvalExpired("delete mac3")]
+        case .approvalRefused: [.approvalRefused("Delete “mac3”?", until: .distantFuture)]
         case .controlHeld: [.controlHeld(by: "claude-code", until: .distantFuture)]
         case .controlPausedByPerson: [.controlPausedByPerson(machine: machine, since: .now, interruptedInput: false)]
         case .controlEnded:

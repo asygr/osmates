@@ -188,12 +188,7 @@ enum EntryShape: Hashable, Sendable {
                 ("type", .string("local")),
                 ("command", .array(([command.path] + command.arguments).map(ConfigValue.string))),
             ])
-        // Elicitation off: Hermes declines every URL question, which would end each call that waits for the person.
-        case .hermes:
-            .object([
-                ("command", path), ("args", arguments), ("enabled", .bool(true)),
-                ("elicitation", .object([("enabled", .bool(false))])),
-            ])
+        case .hermes: .object([("command", path), ("args", arguments), ("enabled", .bool(true))])
         }
     }
 
