@@ -1045,11 +1045,14 @@ extension ServiceError: CustomStringConvertible {
         case .guestFeatureUnavailable(let reason):
             words.said("The guest cannot do that: \(words.guest(words.reason(reason)))")
         // `vm sign-in` refuses a Linux guest, whose desktop signs in by itself at its start (ADR-0136): a login screen
-        // stays until a restart, and nobody yet is most often the seconds before the autologin.
+        // stays until someone signs in or a restart, and is Debian's lock screen too. Nobody yet is most often the
+        // seconds before the autologin.
         case .guestNotSignedIn(let machine, nil, let reason, .linux, true):
             words.explanation(
                 problem: Self.nobodySignedIn(at: machine, agentSaid: reason, in: words),
-                suggestion: "Restart the machine: its desktop signs in by itself when it starts.")
+                suggestion: """
+                    Sign in at the machine's window, or restart it: its desktop signs in by itself when it starts.
+                    """)
         case .guestNotSignedIn(let machine, nil, let reason, .linux, false):
             words.explanation(
                 problem: Self.nobodySignedIn(at: machine, agentSaid: reason, in: words),

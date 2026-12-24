@@ -32335,16 +32335,6 @@
         }
       }
     },
-    "Restart the machine: its desktop signs in by itself when it starts." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Khởi động lại máy ảo: desktop tự đăng nhập khi khởi động."
-          }
-        }
-      }
-    },
     "Restart when not responding" : {
       "localizations" : {
         "vi" : {
@@ -35225,6 +35215,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Đăng nhập lại."
+          }
+        }
+      }
+    },
+    "Sign in at the machine's window, or restart it: its desktop signs in by itself when it starts." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đăng nhập trong cửa sổ máy ảo, hoặc khởi động lại máy ảo: desktop tự đăng nhập khi khởi động."
           }
         }
       }
