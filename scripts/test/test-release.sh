@@ -169,11 +169,16 @@ grep -qx 'OSMATES_DAEMON_ENTITLEMENTS = OSMatesDaemon/OSMatesDaemon.entitlements
 daemon_groups="$(sed -n "s/^DAEMON_GROUPS='\(.*\)'$/\1/p" "$SCRIPTS/../release/release.sh")"
 [[ "$daemon_groups" == '["D7HJ5TFYCU.com.osmates.OSMates.Daemon"]' ]] ||
     fail "release.sh names osmatesd's keychain access groups $daemon_groups"
+daemon_icloud_value() {
+    printf '%s' "$DAEMON_ICLOUD"
+}
+daemon_icloud="$(step "" "" daemon_icloud_value)"
 [[ "$(plutil -convert json -o - "$ROOT/OSMatesDaemon/OSMatesDaemonRelease.entitlements" |
     jq -cS '.["keychain-access-groups"] |= (arrays | map(sub("^\\$\\(AppIdentifierPrefix\\)"; "D7HJ5TFYCU.")))')" == \
     "$(plutil -convert json -o - "$ROOT/OSMatesDaemon/OSMatesDaemon.entitlements" |
-        jq -cS --argjson groups "$daemon_groups" '. + {"keychain-access-groups": $groups}')" ]] ||
-    fail "OSMatesDaemonRelease.entitlements is not OSMatesDaemon.entitlements with the group $daemon_groups"
+        jq -cS --argjson groups "$daemon_groups" --argjson icloud "$daemon_icloud" \
+            '. + {"keychain-access-groups": $groups} + $icloud')" ]] ||
+    fail "OSMatesDaemonRelease.entitlements is not OSMatesDaemon.entitlements with the group $daemon_groups and CloudKit"
 
 # The launcher template claims Enhanced Security's alone and names the team it is built for (ADR-0249), and so does
 # osmatesd's launcher, which no profile goes with (ADR-0260 point 21).
@@ -523,6 +528,8 @@ app_profile="$(sed -n 's/^APP_PROFILE="\(.*\)"$/\1/p' "$SCRIPTS/../release/relea
             block ~ /PROVISIONING_PROFILE_SPECIFIER = "\$\(OSMATES_DAEMON_PROFILE\)";/) print "daemon"
         else if (block ~ /PRODUCT_BUNDLE_IDENTIFIER = com\.osmates\.OSMates;/ &&
             block ~ /PROVISIONING_PROFILE_SPECIFIER = "\$\(OSMATES_APP_PROFILE\)";/) print "app"
+        else if (block ~ /PRODUCT_BUNDLE_IDENTIFIER = com\.osmates\.OSMates\.Mobile(\.[A-Za-z.]+)?;/ &&
+            block ~ /PROVISIONING_PROFILE_SPECIFIER = "\$\(OSMATES_MOBILE_PROFILE\)";/) next
         else print "other"
     }
 }' "$ROOT/OSMates.xcodeproj/project.pbxproj" | sort | tr '\n' ' ')" == "app app daemon daemon worker worker " ]] ||
@@ -811,7 +818,12 @@ WORKER_UUID=11111111-1111-4111-8111-111111111111
 WORKER_ID=com.osmates.OSMates.Worker
 DAEMON_UUID=66666666-6666-4666-8666-666666666666
 DAEMON_ID=com.osmates.OSMates.Daemon
-daemon_capabilities="$(jq -c --argjson secure "$portal_secure" '. + $secure' <<<"$portal_virtualization")"
+# As the portal writes the iCloud capability with one container into a Developer ID profile.
+portal_icloud='{"com.apple.developer.icloud-container-environment": "Production",
+    "com.apple.developer.icloud-container-identifiers": ["iCloud.com.osmates.OSMates"],
+    "com.apple.developer.icloud-services": "*"}'
+daemon_capabilities="$(jq -c --argjson secure "$portal_secure" --argjson icloud "$portal_icloud" \
+    '. + $secure + $icloud' <<<"$portal_virtualization")"
 # daemon_profile_for <App ID> [the keychain access groups the profile allows, JSON] [its capabilities' entitlements]
 daemon_profile_for() {
     profile "$daemon_profile" "$DAEMON_UUID" -replace Entitlements -json "$(jq -cn --arg id "D7HJ5TFYCU.$1" \
@@ -886,7 +898,7 @@ refuses "osmatesd's provisioning profile (no profile in $WORK/profiles is named 
     profile_preflight
 refuses "make a Developer ID profile named OSMates Daemon Developer ID for the App ID $DAEMON_ID" "" beta \
     profile_preflight
-refuses "for the App ID $DAEMON_ID, with its Virtualization and Enhanced Security capabilities and the Developer ID" \
+refuses "for the App ID $DAEMON_ID, with its iCloud (the container iCloud.com.osmates.OSMates), Virtualization and" \
     "" beta profile_preflight
 daemon_profile_for "$DAEMON_ID" '["D7HJ5TFYCU.*"]'
 takes "" beta profile_preflight
@@ -901,13 +913,21 @@ daemon_profile_for "$DAEMON_ID"
 refuses "$DAEMON_UUID.provisionprofile lacks keychain-access-groups" "" beta profile_preflight
 daemon_profile_for "$WORKER_ID" '["D7HJ5TFYCU.*"]'
 refuses "$DAEMON_UUID.provisionprofile is not for the App ID $DAEMON_ID" "" beta profile_preflight
-daemon_profile_for "$DAEMON_ID" '["D7HJ5TFYCU.*"]' "$portal_virtualization"
+daemon_profile_for "$DAEMON_ID" '["D7HJ5TFYCU.*"]' "$(jq -c 'del(.["com.apple.developer.icloud-container-environment",
+    "com.apple.developer.icloud-container-identifiers", "com.apple.developer.icloud-services"])' \
+    <<<"$daemon_capabilities")"
+refuses "$DAEMON_UUID.provisionprofile lacks com.apple.developer.icloud-container-environment \
+com.apple.developer.icloud-container-identifiers com.apple.developer.icloud-services" "" beta profile_preflight
+daemon_profile_for "$DAEMON_ID" '["D7HJ5TFYCU.*"]' "$(jq -c \
+    '.["com.apple.developer.icloud-container-identifiers"] = ["iCloud.com.osmates.Other"]' <<<"$daemon_capabilities")"
+refuses "$DAEMON_UUID.provisionprofile lacks com.apple.developer.icloud-container-identifiers" "" beta profile_preflight
+daemon_profile_for "$DAEMON_ID" '["D7HJ5TFYCU.*"]' \
+    "$(jq -c --argjson icloud "$portal_icloud" '. + $icloud' <<<"$portal_virtualization")"
 refuses "$DAEMON_UUID.provisionprofile lacks com.apple.security.hardened-process" "" beta profile_preflight
 # The App ID with Enhanced Security alone, which Xcode refuses for osmatesd's entitlements.
-daemon_profile_for "$DAEMON_ID" '["D7HJ5TFYCU.*"]' "$portal_secure"
+daemon_profile_for "$DAEMON_ID" '["D7HJ5TFYCU.*"]' \
+    "$(jq -c --argjson icloud "$portal_icloud" '. + $icloud' <<<"$portal_secure")"
 refuses "$DAEMON_UUID.provisionprofile lacks com.apple.security.virtualization" "" beta profile_preflight
-refuses "for the App ID $DAEMON_ID, with its Virtualization and Enhanced Security capabilities" "" beta \
-    profile_preflight
 daemon_profile_for "$DAEMON_ID" '["D7HJ5TFYCU.*"]'
 takes "" beta profile_preflight
 
@@ -962,13 +982,14 @@ signed_worker="$signed_app/Helpers/OSMatesWorker.app/Contents"
 signed_daemon="$signed_app/Helpers/osmatesd.app/Contents"
 mkdir -p "$signed_app/MacOS" "$signed_worker/MacOS" "$signed_daemon/MacOS"
 echo '{"com.apple.security.hardened-process": true}' >"$WORK/app.json"
-# daemon_claims [more entitlements, JSON]: osmatesd's App ID, its group and Enhanced Security's.
+# daemon_claims [more entitlements, JSON]: osmatesd's App ID, its group, its container and Enhanced Security's.
 daemon_claims() {
     local more="${1:-}"
     [[ -n "$more" ]] || more='{}'
-    jq -n --arg id "D7HJ5TFYCU.$DAEMON_ID" --argjson groups "$daemon_groups" --argjson more "$more" \
-        '{"com.apple.application-identifier": $id, "keychain-access-groups": $groups,
-        "com.apple.security.hardened-process": true} + $more' >"$WORK/daemon.json"
+    jq -n --arg id "D7HJ5TFYCU.$DAEMON_ID" --argjson groups "$daemon_groups" --argjson icloud "$daemon_icloud" \
+        --argjson more "$more" '{"com.apple.application-identifier": $id, "keychain-access-groups": $groups,
+        "com.apple.security.hardened-process": true} + $icloud + $more | with_entries(select(.value != "none"))' \
+        >"$WORK/daemon.json"
 }
 daemon_claims
 cp "$WORK/profiles/$DAEMON_UUID.provisionprofile" "$signed_daemon/embedded.provisionprofile"
@@ -996,8 +1017,8 @@ refuses "OSMates App.app/Contents/embedded.provisionprofile is a provisioning pr
 rm "$signed_launcher/embedded.provisionprofile"
 takes "" beta exported
 
-# osmatesd embeds the installed profile, is signed for its App ID and claims its own group alone, with no iCloud
-# entitlement, on every release (ADR-0260 point 21).
+# osmatesd embeds the installed profile, is signed for its App ID and claims its own group and its container's production
+# environment alone, on every release (ADR-0260 point 21).
 rm "$signed_daemon/embedded.provisionprofile"
 refuses "osmatesd has no embedded.provisionprofile, so macOS would not launch it with keychain-access-groups" "" beta \
     exported
@@ -1017,11 +1038,14 @@ for groups in null '["D7HJ5TFYCU.com.osmates.OSMates"]' '["D7HJ5TFYCU.*"]' \
     daemon_claims "{\"keychain-access-groups\": $groups}"
     refuses "osmatesd's arm64 slice claims keychain-access-groups $groups, not $daemon_groups" "" beta exported
 done
-for icloud in '{"com.apple.developer.icloud-services": ["CloudKit"]}' \
-    '{"com.apple.developer.icloud-container-identifiers": ["iCloud.com.osmates.OSMates"]}' \
+for icloud in '{"com.apple.developer.icloud-services": "none"}' \
+    '{"com.apple.developer.icloud-services": ["CloudKit", "CloudDocuments"]}' \
+    '{"com.apple.developer.icloud-container-environment": "none"}' \
+    '{"com.apple.developer.icloud-container-environment": "Development"}' \
+    '{"com.apple.developer.icloud-container-identifiers": ["iCloud.com.osmates.OSMates", "iCloud.com.osmates.Other"]}' \
     '{"com.apple.developer.ubiquity-kvstore-identifier": "D7HJ5TFYCU.com.osmates.OSMates.Daemon"}'; do
     daemon_claims "$icloud"
-    refuses "osmatesd's arm64 slice claims $(jq -r 'keys[0]' <<<"$icloud"), which its profile does not allow" "" beta \
+    refuses "osmatesd's arm64 slice is wrong in $(jq -r 'keys[0]' <<<"$icloud"): it claims CloudKit for" "" beta \
         exported
 done
 rm "$WORK/daemon.json"

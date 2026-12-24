@@ -1,0 +1,15 @@
+DEFINE SCHEMA
+
+    RECORD TYPE Question (
+        "___recordID" REFERENCE QUERYABLE,
+        sealed        ENCRYPTED BYTES
+    );
+
+    RECORD TYPE Closing (
+        "___recordID" REFERENCE QUERYABLE,
+        sealed        ENCRYPTED BYTES
+    );
+
+    RECORD TYPE Answer (
+        sealed        ENCRYPTED BYTES
+    );

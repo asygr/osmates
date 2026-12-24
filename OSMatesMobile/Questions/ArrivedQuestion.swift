@@ -26,6 +26,7 @@ struct ArrivedQuestionView: View {
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
                             Button("Close", systemImage: "xmark", role: .close) { opened = nil }
+                                .keyboardShortcut(.cancelAction)
                         }
                     }
             }

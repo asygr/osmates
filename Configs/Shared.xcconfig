@@ -29,8 +29,8 @@ OSMATES_APP_PROFILE =
 OSMATES_APP_ENTITLEMENTS = OSMates/OSMates.entitlements
 // Its USB entitlement needs a profile only the OSMates team can make (ADR-0191).
 OSMATES_WORKER_ENTITLEMENTS = OSMatesWorker/OSMatesWorker.entitlements
-// A release's archive sets these on either channel: osmatesd's keychain access group needs its Developer ID profile, and
-// macOS won't launch a build that claims it without one (ADR-0260 point 21).
+// A release's archive sets these on either channel: osmatesd's keychain access group and CloudKit need its Developer ID
+// profile, and macOS won't launch a build that claims them without one (ADR-0260 point 21).
 OSMATES_DAEMON_PROFILE =
 OSMATES_DAEMON_ENTITLEMENTS = OSMatesDaemon/OSMatesDaemon.entitlements
 // Whether the iPhone and iPad app gets questions through iCloud. YES needs profiles only the OSMates team can make, and
@@ -38,6 +38,9 @@ OSMATES_DAEMON_ENTITLEMENTS = OSMatesDaemon/OSMatesDaemon.entitlements
 OSMATES_MOBILE_ICLOUD = NO
 OSMATES_ICLOUD_CONTAINER_YES = iCloud.com.osmates.OSMates
 OSMATES_ICLOUD_CONTAINER = $(OSMATES_ICLOUD_CONTAINER_$(OSMATES_MOBILE_ICLOUD))
+// The App Store profile of each program of the app, by its bundle ID, which only scripts/release/mobile.sh names
+// (ADR-0281).
+OSMATES_MOBILE_PROFILE =
 // The app's and the worker's About panels show it.
 OSMATES_COPYRIGHT = Copyright © 2026 TablePro. Released under the MIT License.
 

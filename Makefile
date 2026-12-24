@@ -74,8 +74,8 @@ CONFORMANCE_MACHINE ?=
 # What `make test` runs, in turn; `make check` leaves out the fuzz corpus and the roaming sweep.
 TEST_GOALS    := test-swift test-repository test-fuzz-corpus test-roaming-model test-agent test-scripts test-sdk \
                  test-remote-api test-mobile-app
-SCRIPT_CHECKS := test-appcast.sh test-cask.sh test-release.sh test-announce.sh test-check-catalogs.sh test-benchmark.sh \
-                 test-api-baseline.sh
+SCRIPT_CHECKS := test-appcast.sh test-cask.sh test-release.sh test-mobile-release.sh test-announce.sh test-check-catalogs.sh \
+                 test-benchmark.sh test-api-baseline.sh
 SDK_CHECKS    := test-sdk-python.sh test-sdk-typescript.sh test-vagrant.sh test-hermes.sh
 
 # How long `make hdr-look` shows its pattern, in seconds.

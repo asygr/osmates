@@ -132,13 +132,16 @@ private struct AllowAgainView: View {
             }
             .toolbar {
                 if model.phase == .allowed {
-                    ToolbarItem(placement: .confirmationAction) { Button("Done", role: .confirm) { dismiss() } }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done", role: .confirm) { dismiss() }.keyboardShortcut(.defaultAction)
+                    }
                 } else {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Cancel", systemImage: "xmark", role: .cancel) {
                             Task { await model.cancel() }
                             dismiss()
                         }
+                        .keyboardShortcut(.cancelAction)
                     }
                 }
             }

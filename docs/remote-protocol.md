@@ -11,8 +11,8 @@ the document, the code both sides share, the screen's messages and a fake Mac fo
 - `/hello`, pairing, the devices and their notifications, and `/v1/mac`.
 - Machines: what they are, their pictures, use of the disk, activity, snapshots, settings, jobs and creations, every
   order that changes one, and `/v1/events`.
-- Questions and their answers, and `/mcp` for a paired Mac. No build has the entitlement for iCloud yet
-  ([ADR-0273](adr/0273-questions-on-a-persons-devices.md)).
+- Questions and their answers, and `/mcp` for a paired Mac. Only a release is signed for iCloud
+  ([ADR-0281](adr/0281-app-store-release-of-the-mobile-app.md)).
 - A machine's screen: `openView`, `openSocket` and the WebSocket of section 5.1.
 
 The iPhone and iPad app ([ADR-0264](adr/0264-iphone-and-ipad-app-in-this-repository.md)) pairs with it over TLS in

@@ -58,9 +58,16 @@ Most Info.plist values come from `INFOPLIST_KEY_*` build settings. These entries
 - `OSMatesMobile/Info.plist` lets the iPhone and iPad app connect to a Mac by IP address, whose certificate no authority
   signs and whose key the app pins itself, and open several windows. The words for the camera, Face ID and the local
   network are build settings. It and `OSMatesMobileNotifications/Info.plist` hold `OSMatesCloudContainer`, which is empty
-  unless `OSMATES_MOBILE_ICLOUD` in `Configs/Shared.xcconfig` is `YES`. That also signs both with their entitlements
-  files, which need the OSMates team's profiles ([ADR-0274](../adr/0274-questions-and-notifications-on-the-phone.md)).
-  Each has a `PrivacyInfo.xcprivacy`.
+  unless `OSMATES_MOBILE_ICLOUD` is `YES`, which only `scripts/release/mobile.sh` sets
+  ([Release the iPhone and iPad app](releasing.md#release-the-iphone-and-ipad-app)). That also signs both with their
+  entitlements files, which need the OSMates team's profiles
+  ([ADR-0274](../adr/0274-questions-and-notifications-on-the-phone.md)).
+- Each program of that app has a `PrivacyInfo.xcprivacy`. Its `NSPrivacyAccessedAPITypes` names the APIs of
+  [Apple's list](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitype)
+  that the target's own code or the package code linked into it calls, so change it with the code that calls one. App
+  Store Connect refuses a build that leaves one out.
+- `Configs/OSMates.ckdb` is the schema of the iCloud container
+  ([ADR-0281](../adr/0281-app-store-release-of-the-mobile-app.md)).
 
 See [Releasing](releasing.md#version-and-notes) for version settings.
 Executables have lowercase Unix names (`osmates`, `osmatesd`). Targets and modules use the `OSMates` prefix

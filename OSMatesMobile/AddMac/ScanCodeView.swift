@@ -26,6 +26,10 @@ struct ScanCodeView: View {
             }
         }
         .navigationTitle("Scan Code")
+        .onChange(of: model.scanFailure) { _, failure in
+            guard let failure else { return }
+            AccessibilityNotification.Announcement(failure.scannerText).post()
+        }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             camera = await Self.state()

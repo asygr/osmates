@@ -98,6 +98,7 @@ private struct QuestionRow: View {
             .foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
+        .accessibilityInputLabels([Text(verbatim: question.title)])
     }
 }
 

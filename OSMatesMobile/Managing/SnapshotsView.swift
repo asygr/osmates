@@ -145,6 +145,7 @@ private struct SnapshotRow: View {
             }
         }
         .accessibilityElement(children: .combine)
+        .accessibilityInputLabels([Text(verbatim: snapshot.title)])
         .task { await model.loadPicture(of: snapshot) }
     }
 }

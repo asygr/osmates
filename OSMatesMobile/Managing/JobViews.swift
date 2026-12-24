@@ -107,12 +107,18 @@ struct CreationRow: View {
                         .monospacedDigit()
                 }
                 .accessibilityElement(children: .combine)
-                Button("Stop Creating…", systemImage: "xmark.circle.fill") { actions.delete(creation, on: macID) }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.borderless)
-                    .foregroundStyle(.secondary)
-                    .imageScale(.large)
-                    .disabled(isSending)
+                Button {
+                    actions.delete(creation, on: macID)
+                } label: {
+                    Label("Stop Creating…", systemImage: "xmark.circle.fill")
+                        .labelStyle(.iconOnly)
+                        .imageScale(.large)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(.secondary)
+                .disabled(isSending)
             }
             .swipeActions {
                 Button("Stop Creating…", systemImage: "xmark", role: .destructive) {

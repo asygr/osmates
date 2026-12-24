@@ -1861,6 +1861,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.osmates.OSMates.Mobile;
 				PRODUCT_MODULE_NAME = OSMatesMobile;
 				PRODUCT_NAME = OSMates;
+				PROVISIONING_PROFILE_SPECIFIER = "$(OSMATES_MOBILE_PROFILE)";
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
@@ -1897,6 +1898,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.osmates.OSMates.Mobile;
 				PRODUCT_MODULE_NAME = OSMatesMobile;
 				PRODUCT_NAME = OSMates;
+				PROVISIONING_PROFILE_SPECIFIER = "$(OSMATES_MOBILE_PROFILE)";
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
@@ -1952,6 +1954,7 @@
 				OSMATES_ENTITLEMENTS_YES = OSMatesMobileNotifications/OSMatesMobileNotifications.entitlements;
 				PRODUCT_BUNDLE_IDENTIFIER = com.osmates.OSMates.Mobile.Notifications;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "$(OSMATES_MOBILE_PROFILE)";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -1979,6 +1982,7 @@
 				OSMATES_ENTITLEMENTS_YES = OSMatesMobileNotifications/OSMatesMobileNotifications.entitlements;
 				PRODUCT_BUNDLE_IDENTIFIER = com.osmates.OSMates.Mobile.Notifications;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "$(OSMATES_MOBILE_PROFILE)";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

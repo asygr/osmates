@@ -140,9 +140,9 @@ that it can carry a profile. It gets one in every release, on either channel
   `OSMatesDaemon/OSMatesDaemon.entitlements`.
 - The release sets them to the Developer ID profile `OSMates Daemon Developer ID` and
   `OSMatesDaemon/OSMatesDaemonRelease.entitlements`, which adds `keychain-access-groups` with `osmatesd`'s own group,
-  `D7HJ5TFYCU.com.osmates.OSMates.Daemon`, and no iCloud entitlement.
-- macOS refuses to launch a program that claims an access group no profile allows, so leave both settings as they are
-  in any other build.
+  `D7HJ5TFYCU.com.osmates.OSMates.Daemon`, and CloudKit for `iCloud.com.osmates.OSMates` in Production.
+- macOS refuses to launch a program that claims an access group or a container no profile allows, so leave both settings
+  as they are in any other build.
 - `Contents/Helpers/osmatesd` is `OSMatesDaemonLauncher`, a C program signed with osmatesd's identifier that `execv`s
   `osmatesd.app`'s program beside it. The LaunchAgents of builds before osmatesd's bundle name it until the app
   registers them again.
