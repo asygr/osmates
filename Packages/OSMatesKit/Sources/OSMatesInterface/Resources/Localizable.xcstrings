@@ -2614,16 +2614,6 @@
         }
       }
     },
-    "%@ is another build of OSMates than this program's." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ là bản dựng OSMates khác với bản của chương trình này."
-          }
-        }
-      }
-    },
     "%@ is answered on the machine's network and is not a rule" : {
       "comment" : "What is wrong with an allowlist rule, after a colon",
       "localizations" : {
@@ -11264,6 +11254,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tài khoản đang đăng nhập tại màn hình của máy ảo không phải là tài khoản chương trình chỉ định: %@."
+          }
+        }
+      }
+    },
+    "Another build of OSMates runs the service: %@ at %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Another build of OSMates runs the service: %1$@ at %2$@."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Một bản dựng OSMates khác đang chạy dịch vụ: %1$@ tại %2$@."
           }
         }
       }
@@ -26371,6 +26377,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Không khả dụng: %@"
+          }
+        }
+      }
+    },
+    "Not checked yet" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa kiểm tra"
           }
         }
       }

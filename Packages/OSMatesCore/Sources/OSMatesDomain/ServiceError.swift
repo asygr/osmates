@@ -1604,7 +1604,8 @@ extension ServiceError: CustomStringConvertible {
         case .updatePending(let holders):
             words.waits(holders.sentence(in: words), "Open OSMates to finish the update.")
         case .otherBuild(let identity):
-            words.waits("\(identity.description) is another build of OSMates than this program's.")
+            words.waits(
+                "Another build of OSMates runs the service: \(identity.build.description) at \(identity.application).")
         case .serviceUnreachable(let reason):
             words.explanation(
                 problem: "osmatesd cannot be reached: \(words.guest(reason.clause)).",
