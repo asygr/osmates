@@ -76,7 +76,7 @@ public actor KnownMacs {
         do {
             return try book().find(name)
         } catch let problem as RemoteDeviceProblem {
-            throw ServiceError.invalidInput(problem.description)
+            throw ServiceError.invalidInput(FailureReason(problem))
         }
     }
 
@@ -100,7 +100,7 @@ public actor KnownMacs {
             do {
                 address = try DeviceAddress(typed).description
             } catch {
-                throw ServiceError.invalidInput(error.description)
+                throw ServiceError.invalidInput(FailureReason(error))
             }
             dial = .pair(try pairingKeys().publicKeys, model: model)
         case .requests(let mac): dial = .requests(try find(mac))
@@ -138,7 +138,7 @@ public actor KnownMacs {
         case .connected, .answered: return answer
         case .failed(let refusal): throw ServiceError(refusal)
         case .keyRefused(let problem):
-            throw ServiceError.remoteUnavailable("\(problem.reason): see Settings > Remote")
+            throw ServiceError.remoteUnavailable(.remote(.deviceKey(problem)))
         }
     }
 
@@ -175,7 +175,7 @@ extension KnownMacs: KnownMacService {
     public func updateKnownMac(_ mac: KnownMac) async throws {
         guard mac.isKeepable else { throw ServiceError.invalidInput("That isn't a Mac this one can keep.") }
         guard try book().macs.contains(where: { $0.id == mac.id }) else {
-            throw ServiceError.invalidInput(RemoteDeviceProblem.noSuchMac(mac.name).description)
+            throw ServiceError.invalidInput(FailureReason(RemoteDeviceProblem.noSuchMac(mac.name)))
         }
         try change { _ = $0.update(mac) }
     }

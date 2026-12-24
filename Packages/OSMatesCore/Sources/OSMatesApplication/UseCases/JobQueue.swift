@@ -280,7 +280,7 @@ public actor JobQueue {
             let verification = try await service.signIn(machine, assumingLocked: locked)
             // One that couldn't be read back may have worked, which the person sees.
             guard verification.status != .failed else {
-                throw ServiceError.guestAgentUnavailable(verification.evidence)
+                throw ServiceError.guestAgentUnavailable(FailureReason(verification.evidence))
             }
             return .signedIn(verification)
         case .execute(let machine, let process, let input):
