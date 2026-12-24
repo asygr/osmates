@@ -445,6 +445,9 @@
         }
       ]
     },
+    "HostText": {
+      "type": "string"
+    },
     "JSONValue": {
       "anyOf": [
         {
@@ -740,6 +743,9 @@
       ],
       "type": "object"
     },
+    "StatedReason": {
+      "type": "string"
+    },
     "USBDetachReason": {
       "enum": [
         "asked",
@@ -814,7 +820,7 @@
               "state": {
                 "properties": {
                   "detail": {
-                    "type": "string"
+                    "$ref": "#/$defs/StatedReason"
                   },
                   "state": {
                     "$ref": "#/$defs/VirtualMachineState"
@@ -3002,7 +3008,7 @@
                     "$ref": "#/$defs/MacOSVersion"
                   },
                   "reason": {
-                    "type": "string"
+                    "$ref": "#/$defs/HostText"
                   }
                 },
                 "required": [

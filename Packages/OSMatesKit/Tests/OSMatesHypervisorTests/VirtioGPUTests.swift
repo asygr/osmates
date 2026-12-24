@@ -604,7 +604,7 @@ extension VirtioGPUTests {
 
         let change = gpu.setPreferredSize(width: 1600, height: 1000)
 
-        #expect(change.state == .pending("the display driver has not started"))
+        #expect(change.state == .pending(.display(.driverNotStarted)))
         #expect(driver.messages.isEmpty && !driver.line)
     }
 
@@ -722,7 +722,7 @@ extension VirtioGPUTests {
 
         let change = gpu.setPreferredSize(width: 1600, height: 1000)
 
-        #expect(change.state == .pending("the display driver does not use MSI-X"))
+        #expect(change.state == .pending(.display(.driverWithoutMSIX)))
         #expect(driver.line && driver.interruptStatus() == 2, "the transport still notifies as the spec says")
     }
 
@@ -753,7 +753,7 @@ extension VirtioGPUTests {
         driver.setCommon(0x14, 0, width: 1)
 
         #expect(Self.events(of: driver) == 0)
-        #expect(gpu.state(ofChange: change.number) == .pending("the driver reset the device"))
+        #expect(gpu.state(ofChange: change.number) == .pending(.display(.driverReset)))
     }
 
     // The next driver reads the size at its start, which no change waits on.
@@ -766,7 +766,7 @@ extension VirtioGPUTests {
         driver.start(features: VirtioPCIFunction.version1 | VirtioGPU.edidFeature, queueSizes: [16, 16])
 
         #expect(Self.displayInfo(on: driver, gpu) == [1600, 1000])
-        #expect(gpu.state(ofChange: change.number) == .pending("the driver reset the device"))
+        #expect(gpu.state(ofChange: change.number) == .pending(.display(.driverReset)))
     }
 
     @Test func servesTheNewSizeAfterAResetAndDriverOK() {

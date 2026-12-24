@@ -12,7 +12,7 @@
           "type": "boolean"
         },
         "reason": {
-          "type": "string"
+          "$ref": "#/$defs/StatedReason"
         },
         "windows": {
           "type": "integer"
@@ -25,6 +25,9 @@
         "windows"
       ],
       "type": "object"
+    },
+    "StatedReason": {
+      "type": "string"
     }
   },
   "$id": "https://osmates.com/schemas/0/mcp/tools/vm_apps_only/output.json",
