@@ -39,9 +39,9 @@ public enum DeviceOwner {
 }
 
 extension KeyFailure {
-    init(asking error: any Error) {
+    public init(asking error: any Error) {
         switch (error as? LAError)?.code {
-        // iOS already told the person about each try that failed.
+        // The system already told the person about each try that failed.
         case .userCancel, .systemCancel, .appCancel, .authenticationFailed: self = .cancelled
         default: self = .unavailable
         }

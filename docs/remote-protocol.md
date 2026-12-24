@@ -16,7 +16,8 @@ the document, the code both sides share, the screen's messages and a fake Mac fo
 - A machine's screen: `openView`, `openSocket` and the WebSocket of section 5.1.
 
 The iPhone and iPad app ([ADR-0264](adr/0264-iphone-and-ipad-app-in-this-repository.md)) pairs with it over TLS in
-`MobileAppPairingTests`. `MachineContract` holds the fake Mac and this one to the same answers about machines.
+`MobileAppPairingTests`, and another Mac ([ADR-0279](adr/0279-a-mac-is-a-client-of-another.md)) in `TwoMacsTests`.
+`MachineContract` holds the fake Mac and this one to the same answers about machines.
 
 [`openapi.yaml`](../Packages/OSMatesRemoteAPI/openapi.yaml) is the only source for operations, fields, codes and who may
 call what. This page has what it can't say. Where the two disagree, the document wins.
@@ -81,10 +82,12 @@ says of itself.
    most. A request without the field, or with a wrong one, gets 400 `invalidRequest`, and no session.
 4. The agent is known here by the calling Mac's ID and `key` together. Its grants are its own, and a question names the
    program and the Mac.
-5. It starts read only. Only a person at this Mac gives it more.
+5. It starts read only. Only a person at this Mac gives it more, so `osmates mcp --mac` takes no `--profile operator`.
 6. A session belongs to that device and that `key`. Another one gets 404, as MCP has it for a session it doesn't know.
 
 - iPhone, iPad, Watch and browsers get 404 `callerNotAllowed` at `/mcp`.
+- This server has no event IDs, so an answer that a cut took away isn't sent again. The program gets an error for that
+  call. An older client's session goes on over the next connection.
 - The calling Mac is trusted to name its programs truthfully. A Mac that was taken over can lie here, so the start is
   read only and unpairing ends all of it.
 
@@ -136,7 +139,8 @@ All are P-256. "Enclave" is the Secure Enclave.
   gets 400 `invalidRequest`.
 - One device uses the same keys with every Mac. What it signs names the Mac, so one Mac can't use what another got.
 - A Mac acts as a client through `osmates-remoted`, which holds the TLS key. The app signs answers and confirmations
-  with keys of its own and hands the signature over.
+  with keys of its own and hands the signature over. Its keys are made for the first pairing and are the same for every
+  Mac. A person who sets a password later gets the confirmation key with the next pairing.
 - The device's ID is the TLS key's because that key lasts as long as the pairing. The other keys can be replaced
   (section 4.3), and SSH keys, the audit trail and open questions stay filed under the same ID.
 - A lost or locked key is never replaced silently. A new Mac TLS key ends every pairing, on both sides, and no passkey:

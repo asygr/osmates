@@ -236,9 +236,6 @@
     "No device is asking" : {
 
     },
-    "Off" : {
-
-    },
     "OK" : {
 
     },
@@ -249,6 +246,9 @@
 
     },
     "OSMates couldn’t read this Mac’s edition, which decides the updates it gets. Settings > Account says why." : {
+
+    },
+    "Off" : {
 
     },
     "Offline" : {
@@ -380,8 +380,47 @@
     "Windows" : {
 
     },
+    "allow this on “%@”" : {
+      "comment" : "macOS puts “OSMates is trying to” before"
+    },
+    "change the power of “%@” of “%@”" : {
+      "comment" : "macOS puts “OSMates is trying to” before",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "change the power of “%1$@” of “%2$@”"
+          }
+        }
+      }
+    },
+    "confirm this with your other Mac" : {
+      "comment" : "macOS puts “OSMates is trying to” before"
+    },
     "macOS" : {
 
+    },
+    "sign in to “%@” of “%@”" : {
+      "comment" : "macOS puts “OSMates is trying to” before",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "sign in to “%1$@” of “%2$@”"
+          }
+        }
+      }
+    },
+    "undo the agent’s session on “%@” of “%@”" : {
+      "comment" : "macOS puts “OSMates is trying to” before",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "undo the agent’s session on “%1$@” of “%2$@”"
+          }
+        }
+      }
     },
     "“%@” could not be opened" : {
 

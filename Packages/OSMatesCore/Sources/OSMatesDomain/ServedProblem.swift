@@ -13,7 +13,7 @@ public struct ServedProblem: Error, Codable, Hashable, Sendable {
         case notPausedByPerson
         case machineExists, creationExists, imageUnavailable, noSuchSystem, noSuchCreation, creationNeedsMac
         case creationFailed, newTPMNeeded, moveUnavailable, noSuchTarget, notParked, arrivalsOff
-        case noAgent, nothingToUndo, noPicture, noDisplay, guestUnavailable
+        case noAgent, nothingToUndo, noPicture, noDisplay, guestUnavailable, noKeptPassword
         case noSuchSnapshot, snapshotNameInUse, snapshotFailed, memoryNotSaved, diskFragmented
         case settingNeedsMachineOff, diskNotGrowable
 

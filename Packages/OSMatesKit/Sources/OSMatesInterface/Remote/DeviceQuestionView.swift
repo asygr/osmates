@@ -2,7 +2,7 @@ import OSMatesDomain
 import OSMatesPresentation
 import SwiftUI
 
-// An iPhone or iPad that asks for this Mac: its name, the six digits it shows too, and where it asks from. A paired one
+// An iPhone, iPad or Mac that asks for this Mac: its name, the six digits it shows too, and where it asks from. A paired one
 // that asks to replace its keys has no digits. Don't Allow takes Escape and nothing takes Return.
 public struct DeviceQuestionView: View {
     private let question: PairedDevicesModel.Question

@@ -162,6 +162,8 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
     let presentConsent: @Sendable () async -> Void
     // The remote API's devices, whose listener is This Network's too.
     let api: DeviceAccess?
+    // Those this Mac is a device of, which its new key ends.
+    let knownMacs: KnownMacs?
     private var serial: UInt64 = 0
     private var attachments: UInt64 = 0
     private var helpers = 0
@@ -176,7 +178,7 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
         machineNetworks: @escaping @Sendable () -> [IPRange] = { [] },
         sessionEnded: @escaping @Sendable (AgentSessionID) async -> Void = { _ in },
         presentConsent: @escaping @Sendable () async -> Void = {}, managed: ManagedPolicy = .unmanaged,
-        api: DeviceAccess? = nil
+        api: DeviceAccess? = nil, knownMacs: KnownMacs? = nil
     ) {
         self.managed = managed
         self.store = store
@@ -189,6 +191,7 @@ public actor RemoteSessions: RemoteService, RemoteHelperService {
         ended = sessionEnded
         self.presentConsent = presentConsent
         self.api = api
+        self.knownMacs = knownMacs
     }
 
     public func start() async {

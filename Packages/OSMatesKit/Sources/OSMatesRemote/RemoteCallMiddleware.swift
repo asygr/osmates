@@ -31,7 +31,7 @@ struct RemoteCallMiddleware: ServerMiddleware {
             guard rule.allows(.anyone) else {
                 throw ProblemError(401, .deviceNotPaired, "This Mac isn't paired with the device.")
             }
-            return try await next(request, Self.read(request, body, operationID)?.body ?? body, metadata)
+            return try await next(request, Self.read(request, body, operationID).body, metadata)
         }
         // A long wait is no work, and each answer to one brings the next.
         let waits = request.method == .get && request.path?.contains(#/[?&]wait=/#) ?? false
@@ -83,29 +83,29 @@ struct RemoteCallMiddleware: ServerMiddleware {
             request.headerFields[.contentType], for: call.id, by: call.caller.kind)
         let read = try await Self.read(request, body, call.id)
         var asked = call.asked
-        asked.bodyDigest = read?.data.map { Data(SHA256.hash(data: $0)) }
+        asked.bodyDigest = read.data.map { Data(SHA256.hash(data: $0)) }
         asked.key = call.rule.needsKey(request.method) ? try IdempotencyKey.text(of: request) : nil
         asked.needsConfirmation = call.rule.risk == .confirm && !isToken
-        if asked.needsConfirmation, let proof = try? ConfirmationSignature.proof(of: request, body: read?.data) {
+        if asked.needsConfirmation, let proof = try? ConfirmationSignature.proof(of: request, body: read.data) {
             asked.signature = DeviceSignature(
                 nonce: proof.nonce, keyID: proof.keyID, macID: proof.macID, signed: proof.signed,
                 signature: proof.signature)
         }
-        return (asked, read?.body ?? body)
+        return (asked, read.body)
     }
 
-    // Nil without a body, and for an upload, whose body is a stream.
+    // No data without a body, and for an upload, whose body is a stream.
     private static func read(
         _ request: HTTPRequest, _ body: HTTPBody?, _ operationID: String
-    ) async throws -> (data: Data?, body: HTTPBody)? {
-        guard let body else { return nil }
+    ) async throws -> (data: Data?, body: HTTPBody?) {
+        guard let body else { return (nil, nil) }
         guard let limit = BodyLimit.longest(of: request.headerFields[.contentType], for: operationID) else {
             RemoteAPI.channel?.triggerUserOutboundEvent(RemoteConnectionHandler.BodyIsStream(), promise: nil)
-            return nil
+            return (nil, body)
         }
         let data = try await BodyLimit.collect(body, upTo: limit)
         // The server gives a request without a body an empty one, and the client signs no digest for it.
-        return (data.isEmpty ? nil : data, HTTPBody(data))
+        return data.isEmpty ? (nil, nil) : (data, HTTPBody(data))
     }
 
     private func admitted(

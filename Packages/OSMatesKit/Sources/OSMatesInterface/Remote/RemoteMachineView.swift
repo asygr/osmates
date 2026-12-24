@@ -21,7 +21,7 @@ public struct RemoteMachineView<Display: View>: View {
                 display
                     .overlay {
                         RemoteAgentPointer(
-                            holder: model.lease?.name, pointer: model.agentPointer,
+                            holder: model.lease?.name, pointer: model.shownAgentPointer,
                             place: model.agentPointerPlace.map { CGPoint(x: $0.x, y: $0.y) })
                     }
                     .opacity(model.heldReason == nil ? 1 : 0.3)
@@ -128,6 +128,14 @@ public struct RemoteMachineView<Display: View>: View {
                     await model.shutDown()
                 }
             }
+            if model.displays.count > 1 {
+                Picker(RemoteMachineWords.displayPicker, selection: Bindable(model).displayID) {
+                    ForEach(Array(model.displays.enumerated()), id: \.element.id) { index, display in
+                        Text(verbatim: RemoteMachineWords.display(index + 1)).tag(Optional(display.id))
+                    }
+                }
+                .accessibilityIdentifier("remoteMachine.displays")
+            }
             Menu {
                 RemoteSendKeysItems(model: model)
             } label: {
@@ -189,9 +197,26 @@ public enum RemoteMachineWords {
             bundle: .module)
     }
 
+    // With one display there is nothing to choose.
+    public static func display(_ number: Int) -> String {
+        String(localized: "Display \(number)", bundle: .module)
+    }
+    public static var displayPicker: String { String(localized: "Display", bundle: .module) }
+
     // The window has no I/O menu, so while VoiceOver keeps Control-Option, leaving the window releases the keyboard.
-    public static func displayHelp(releasesWithChord: Bool) -> String {
-        releasesWithChord
+    public static func displayHelp(releasesWithChord: Bool, needsTakeControl: Bool = false) -> String {
+        if needsTakeControl {
+            return releasesWithChord
+                ? String(
+                    localized:
+                        "Click the display to send keys to the machine. Press Control-Option to release the keyboard. While an agent uses the machine, choose Take Control first.",
+                    bundle: .module)
+                : String(
+                    localized:
+                        "Click the display to send keys to the machine. Switch to another window to release the keyboard. While an agent uses the machine, choose Take Control first.",
+                    bundle: .module)
+        }
+        return releasesWithChord
             ? String(
                 localized:
                     "Click the display to send keys to the machine. Press Control-Option to release the keyboard. While an agent uses the machine, click, scroll or type in it to take control.",

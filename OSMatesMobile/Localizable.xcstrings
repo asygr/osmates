@@ -1160,6 +1160,9 @@
     "Sign in to it on your Mac to see its screen here." : {
 
     },
+    "Sign in to “%@”" : {
+      "comment" : "Confirmed with Touch ID"
+    },
     "Signed by %@" : {
 
     },
@@ -1749,6 +1752,9 @@
 
     },
     "“%@” Wasn’t Reverted" : {
+
+    },
+    "“%@” Wasn’t Signed In" : {
 
     },
     "“%@” Wasn’t Started" : {

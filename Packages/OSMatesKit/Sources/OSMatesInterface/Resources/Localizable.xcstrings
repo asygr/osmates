@@ -693,6 +693,9 @@
     "A MIME document" : {
 
     },
+    "A Mac of another store" : {
+
+    },
     "A URL and a checksum are for a disk image's URL." : {
 
     },
@@ -1304,9 +1307,6 @@
     "Always Allow" : {
 
     },
-    "An agent’s session always begins with a snapshot of the disks, and the last 3 are kept. Keep also counts the snapshots agents take, and those taken before a machine’s first start on a new version of OSMates." : {
-
-    },
     "An S3 bucket that keeps your roaming machines, encrypted." : {
 
     },
@@ -1323,6 +1323,9 @@
 
     },
     "An agent sandbox’s network access is never open." : {
+
+    },
+    "An agent’s session always begins with a snapshot of the disks, and the last 3 are kept. Keep also counts the snapshots agents take, and those taken before a machine’s first start on a new version of OSMates." : {
 
     },
     "An image without cloud-init needs a display to sign in." : {
@@ -1691,12 +1694,6 @@
     "Built into the guest agent for macOS" : {
 
     },
-    "Change its network" : {
-
-    },
-    "Change its settings" : {
-
-    },
     "CLI" : {
 
     },
@@ -1818,6 +1815,12 @@
 
     },
     "Change it, and add other destinations, in the machine’s settings." : {
+
+    },
+    "Change its network" : {
+
+    },
+    "Change its settings" : {
 
     },
     "Change port forwards" : {
@@ -1962,6 +1965,9 @@
     "Checksum" : {
 
     },
+    "Choose Allow on the other Mac…" : {
+
+    },
     "Choose Another System" : {
 
     },
@@ -2023,6 +2029,9 @@
 
     },
     "Choose at most %lld layouts, or one that types Latin letters, as ABC joins them." : {
+
+    },
+    "Choose its name in the store both Macs use for roaming." : {
 
     },
     "Choose one language." : {
@@ -2093,7 +2102,13 @@
     "Click the display to send keys to the machine. Choose I/O > Release Keyboard to release the keyboard. While an agent uses the machine, click, scroll or type in it to take control." : {
 
     },
+    "Click the display to send keys to the machine. Press Control-Option to release the keyboard. While an agent uses the machine, choose Take Control first." : {
+
+    },
     "Click the display to send keys to the machine. Press Control-Option to release the keyboard. While an agent uses the machine, click, scroll or type in it to take control." : {
+
+    },
+    "Click the display to send keys to the machine. Switch to another window to release the keyboard. While an agent uses the machine, choose Take Control first." : {
 
     },
     "Click the display to send keys to the machine. Switch to another window to release the keyboard. While an agent uses the machine, click, scroll or type in it to take control." : {
@@ -2196,6 +2211,9 @@
 
     },
     "Connect to a Mac…" : {
+
+    },
+    "Connect to a paired Mac" : {
 
     },
     "Connect with ssh" : {
@@ -2523,9 +2541,6 @@
     "Delete" : {
 
     },
-    "Delete an unfinished machine" : {
-
-    },
     "Delete Anyway" : {
 
     },
@@ -2536,6 +2551,9 @@
 
     },
     "Delete a snapshot" : {
+
+    },
+    "Delete an unfinished machine" : {
 
     },
     "Delete its access key at your storage provider first. With it, a removed Mac can still read and delete the store’s objects." : {
@@ -2682,6 +2700,9 @@
 
     },
     "Display" : {
+
+    },
+    "Display %lld" : {
 
     },
     "Displays" : {
@@ -3811,6 +3832,9 @@
     "Its clients’ sessions end now, with their hold on machines. A client needs a new token to connect again." : {
 
     },
+    "Its connections and its agents’ sessions here end now, with their hold on machines. Pair again to connect." : {
+
+    },
     "Its disc is changing." : {
 
     },
@@ -3883,6 +3907,9 @@
       }
     },
     "Its machines can move to any Mac you add to it." : {
+
+    },
+    "Its machines no longer show in this Mac’s library. It keeps this Mac in its own list until you unpair it there." : {
 
     },
     "Its machines show under Remote Macs in the library." : {
@@ -4024,9 +4051,6 @@
     "Join “%@” with its recovery key…" : {
 
     },
-    "Keep a snapshot" : {
-
-    },
     "KVM" : {
 
     },
@@ -4049,6 +4073,9 @@
 
     },
     "Keep This Mac Awake While It Runs" : {
+
+    },
+    "Keep a snapshot" : {
 
     },
     "Keep it when OSMates deletes older automatic snapshots" : {
@@ -4172,10 +4199,13 @@
     "Length" : {
 
     },
+    "Let a Mac that chooses Connect to a Mac… pair with this one" : {
+
+    },
     "Let a kept snapshot go" : {
 
     },
-    "Let a Mac that chooses Connect to a Mac… pair with this one" : {
+    "Let a paired Mac send machines" : {
 
     },
     "Let browsers in your tailnet sign in" : {
@@ -4199,6 +4229,9 @@
           }
         }
       }
+    },
+    "Let “%@” send machines here" : {
+
     },
     "Let “%@” use new keys?" : {
 
@@ -5049,6 +5082,9 @@
     "Number" : {
 
     },
+    "Numbers Match" : {
+
+    },
     "OK" : {
 
     },
@@ -5458,6 +5494,9 @@
     "On the other Mac, choose Connect to a Mac… in Settings > Remote and pick this Mac." : {
 
     },
+    "On the other Mac, choose Connect to a Mac… in Settings > Remote, then pick this Mac or type an address of it." : {
+
+    },
     "On this Mac" : {
 
     },
@@ -5686,6 +5725,9 @@
 
     },
     "Pair the two Macs again in Settings > Remote." : {
+
+    },
+    "Pair this Mac with another" : {
 
     },
     "Pair with a Mac" : {
@@ -7254,9 +7296,6 @@
     "Start From Disk…" : {
 
     },
-    "Start from the disk" : {
-
-    },
     "Start Without Network" : {
 
     },
@@ -7267,6 +7306,9 @@
 
     },
     "Start at Login" : {
+
+    },
+    "Start from the disk" : {
 
     },
     "Start in Recovery" : {
@@ -7296,7 +7338,7 @@
     "Start pairing" : {
 
     },
-    "Start pairing an iPhone or iPad" : {
+    "Start pairing a device" : {
 
     },
     "Start roaming a machine" : {
@@ -7492,15 +7534,6 @@
     "System Volume" : {
 
     },
-    "Take a machine from another Mac" : {
-
-    },
-    "Take back a parked machine" : {
-
-    },
-    "Take control from the agent" : {
-
-    },
     "TCP %@" : {
 
     },
@@ -7552,6 +7585,9 @@
     "Take a Snapshot" : {
 
     },
+    "Take a machine from another Mac" : {
+
+    },
     "Take a snapshot" : {
 
     },
@@ -7561,7 +7597,13 @@
     "Take and revert snapshots" : {
 
     },
+    "Take back a parked machine" : {
+
+    },
     "Take back what the agent may do on the machine" : {
+
+    },
+    "Take control from the agent" : {
 
     },
     "Take or give back control" : {
@@ -7695,6 +7737,9 @@
     "The Mac plays nothing from this machine" : {
 
     },
+    "The Mac wasn’t unpaired." : {
+
+    },
     "The Mac’s Disk Is Full" : {
 
     },
@@ -7825,9 +7870,6 @@
 
     },
     "The desktop signs in by itself at each start. The password unlocks its screen and answers admin prompts, and OSMates doesn’t keep it." : {
-
-    },
-    "The device couldn’t be removed." : {
 
     },
     "The device key couldn’t be read." : {
@@ -8090,7 +8132,13 @@
     "The newest macOS this Mac runs, build %@, downloaded from Apple." : {
 
     },
+    "The other Mac asks to allow this one. Continue only if both show this number." : {
+
+    },
     "The paired Mac doesn’t list it now. Open it again from Remote Macs in the library." : {
+
+    },
+    "The paired device wasn’t changed." : {
 
     },
     "The password signs in at the console and answers admin prompts, and OSMates doesn’t keep it." : {
@@ -8372,6 +8420,9 @@
     "This Mac takes it as of checkpoint %@: what that Mac did since is lost to this copy, and a copy running there goes on until that Mac reads the pointer." : {
 
     },
+    "This Mac uses it at %@" : {
+
+    },
     "This Mac uses “%@”’s recovery key for its machines that don’t roam. A key of its own replaces it." : {
 
     },
@@ -8637,6 +8688,9 @@
     "To pair, choose Pair a Mac… here. On the other Mac, choose Connect to a Mac… in Settings > Remote and pick this Mac, then type here the code it shows. Pair a Mac… needs This Network on." : {
 
     },
+    "To pair, choose Pair a Mac… here. On the other Mac, choose Connect to a Mac… in Settings > Remote and pick this Mac. Both then show a number to compare." : {
+
+    },
     "To sign in later, choose OSMates > Settings, then Account. A Mac without internet can be activated there too." : {
 
     },
@@ -8889,6 +8943,9 @@
     "Unpair" : {
 
     },
+    "Unpair this Mac from another" : {
+
+    },
     "Unpair “%@”?" : {
 
     },
@@ -9091,6 +9148,9 @@
 
     },
     "Uses the machines there are, without creating or deleting any." : {
+
+    },
+    "Uses this Mac" : {
 
     },
     "Using the microphone" : {

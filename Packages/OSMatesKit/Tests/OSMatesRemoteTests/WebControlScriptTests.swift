@@ -257,7 +257,7 @@ import Testing
                         machine: RemoteMachine(id: VirtualMachineID(), name: "win", state: state, system: system),
                         on: "Studio",
                         connection: RemoteMachineModel.Connection(
-                            open: { channel }, decoder: FakeFrameDecoder(admitting: true),
+                            view: .frames(open: { channel }, decoder: FakeFrameDecoder(admitting: true)),
                             signIn: { _ in .verified }, control: { _ in }, sessionUndo: { nil },
                             undoAgentSession: { _, _ in }, power: { _ in }))
                     await model.open()

@@ -38,7 +38,7 @@ import Security
             }
         }
 
-        func make() throws(KeyFailure) -> any SealingKey {
+        public func make() throws(KeyFailure) -> any SealingKey {
             guard SecureEnclave.isAvailable,
                 let access = SecAccessControlCreateWithFlags(
                     nil, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly, .privateKeyUsage, nil),

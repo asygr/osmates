@@ -35,6 +35,33 @@ extension Components {
         public typealias Nonce = Swift.String
         /// - Remark: Generated from `#/components/schemas/InviteCode`.
         public typealias InviteCode = Swift.String
+        /// - Remark: Generated from `#/components/schemas/SignInRequest`.
+        public struct SignInRequest: Codable, Hashable, Sendable {
+            /// The person sees the machine's lock screen. Without it nothing is typed when the machine can't tell, because the password would go to whatever has the keyboard.
+            ///
+            /// - Remark: Generated from `#/components/schemas/SignInRequest/isLocked`.
+            public var isLocked: Swift.Bool?
+            /// Creates a new `SignInRequest`.
+            ///
+            /// - Parameters:
+            ///   - isLocked: The person sees the machine's lock screen. Without it nothing is typed when the machine can't tell, because the password would go to whatever has the keyboard.
+            public init(isLocked: Swift.Bool? = nil) {
+                self.isLocked = isLocked
+            }
+            public enum CodingKeys: String, CodingKey {
+                case isLocked
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.isLocked = try container.decodeIfPresent(
+                    Swift.Bool.self,
+                    forKey: .isLocked
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "isLocked"
+                ])
+            }
+        }
         /// A P-256 public key as a JSON Web Key, RFC 7517.
         ///
         /// - Remark: Generated from `#/components/schemas/PublicKey`.

@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import OSMatesMobileDevice
 import OSMatesMobileDomain
 import OSMatesRemoteProtocol
 import Security

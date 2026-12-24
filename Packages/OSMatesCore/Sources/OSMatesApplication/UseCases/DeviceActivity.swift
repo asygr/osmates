@@ -109,6 +109,7 @@ extension ServedStep {
         case .revert: (.revert, "Reverted to a snapshot")
         case .deleteSnapshot: (.changeSettings, "Deleted a snapshot")
         case .undoSession: (.revert, "Undid the agent’s session")
+        case .signIn: (.signIn, "Signed in")
         case .execute: (.run, "Ran a program")
         case .run: (.run, "Ran a program in a copy")
         case .transfer: (.copyFile, "Copied files")

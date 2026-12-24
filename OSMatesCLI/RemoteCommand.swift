@@ -3,6 +3,7 @@ import Darwin
 import Foundation
 import OSMatesApplication
 import OSMatesDomain
+import OSMatesMacClient
 import OSMatesPlatform
 import OSMatesXPC
 
@@ -325,6 +326,7 @@ struct RemoteCommand: AsyncParsableCommand {
             if let fingerprint = devices.thisMac {
                 print("This Mac's key: \(fingerprint.short)")
             }
+            if MacClientSwitch.isOn { try await OtherMacsCommand.list() }
             guard !devices.paired.isEmpty || !devices.reached.isEmpty || !devices.passkeys.isEmpty else {
                 print("No Mac or passkey is paired yet. Pair a Mac with `osmates remote pair`.")
                 return
@@ -364,7 +366,9 @@ struct RemoteCommand: AsyncParsableCommand {
             guard isatty(STDIN_FILENO) != 0 else {
                 throw ValidationError("Pairing asks you to type or confirm a code, which needs a terminal.")
             }
-            if let to {
+            if let to, MacClientSwitch.isOn {
+                try await OtherMacsCommand.pair(to: to)
+            } else if let to {
                 try await pair(to: to)
             } else {
                 try await host()
@@ -457,7 +461,9 @@ struct RemoteCommand: AsyncParsableCommand {
         var mac: String
 
         func run() async throws {
-            let device = try await makeService().unpairDevice(mac)
+            let gone = MacClientSwitch.isOn ? try await OtherMacsCommand.forget(mac) : nil
+            let device: DeviceReference
+            if let gone { device = gone } else { device = try await makeService().unpairDevice(mac) }
             print("Unpaired \(device.name) (\(device.id)).")
         }
     }

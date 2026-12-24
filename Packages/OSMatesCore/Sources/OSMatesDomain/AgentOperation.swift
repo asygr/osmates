@@ -374,7 +374,7 @@ public struct AgentOperation: Hashable, Sendable {
         case .sendMachine:
             throw AgentOperationError.personOnly("Moving a machine to another Mac")
         // A device's orders alone; an agent has the requests of its own tools for these.
-        case .startFromDisk, .shutDown, .restart, .forceStop, .deleteSnapshot, .undoSession:
+        case .startFromDisk, .shutDown, .restart, .forceStop, .deleteSnapshot, .undoSession, .signIn:
             throw AgentOperationError.personOnly("This job")
         case .growDisk(let name, _):
             return [.growDisk(try machine(name))]

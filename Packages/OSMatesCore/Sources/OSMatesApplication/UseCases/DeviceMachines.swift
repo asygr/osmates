@@ -33,7 +33,7 @@ public struct DeviceMachines: Sendable {
 
     public func capabilities(for device: PairedDevice?) async -> [MacCapability] {
         var capabilities: [MacCapability] = [.createMachines, .cloneMachines, .snapshots, .settings]
-        if await !targets().isEmpty { capabilities.append(.moves) }
+        if await canSend() { capabilities.append(.moves) }
         if roaming != nil, device?.sendsAs != nil { capabilities.append(.receiveMachines) }
         return capabilities
     }
@@ -47,7 +47,7 @@ public struct DeviceMachines: Sendable {
     private func answer(to read: MachineRead) async throws -> MachineAnswer {
         switch read {
         case .machines:
-            let (jobs, sends) = (await jobs.trackedJobs(), await !targets().isEmpty)
+            let (jobs, sends) = (await jobs.trackedJobs(), await canSend())
             let machines = try await service.library(includingSpace: false).machines
             return .machines(
                 machines.map { FoundMachine($0, jobs: jobs, canSend: sends).summary }.sorted {
@@ -110,8 +110,11 @@ public struct DeviceMachines: Sendable {
             let listed = try await service.library(includingSpace: false).machines.first(where: { $0.id == wanted })
         else { throw ServedProblem(.noSuchMachine, "This Mac has no such machine.") }
         let info = try? await service.info(of: id, includingSpace: false)
-        return FoundMachine(listed, info: info, jobs: await jobs.trackedJobs(), canSend: await !targets().isEmpty)
+        return FoundMachine(listed, info: info, jobs: await jobs.trackedJobs(), canSend: await canSend())
     }
+
+    // Asks no other Mac, unlike the list of them.
+    private func canSend() async -> Bool { await moves?.canSend() ?? false }
 
     private func targets() async -> [ServedMoveTarget] {
         (try? await moves?.targets()) ?? []
@@ -395,6 +398,12 @@ public struct DeviceMachines: Sendable {
             }
             try machine.check(.undoSession)
             return try await run(.undoSession(machine: machine.reference, snapshot: expected), on: machine)
+        case .signIn(let id, let locked):
+            let machine = try await find(id)
+            guard machine.condition.phase == .running else {
+                throw ServedProblem(.machineNotRunning, "“\(machine.name)” isn’t running.", machine: machine.id)
+            }
+            return try await run(.signIn(machine: machine.reference, locked: locked), on: machine)
         case .takeSnapshot(let id, let name, let memory, let acceptsStall):
             let machine = try await find(id, for: memory ? .takeSnapshot : .takeSnapshotWithoutMemory)
             return try await run(

@@ -328,14 +328,3 @@ public final class ScreenModel {
         }
     }
 }
-
-extension MacFailure {
-    // Without the person.
-    fileprivate var isWorthAnotherTry: Bool {
-        switch self {
-        case .refused(let problem): problem.code == MacProblem.serviceUnavailable
-        case .removed, .macTooOld, .appTooOld, .keys, .cannotConfirm: false
-        case .noNetwork, .localNetworkDenied, .unreachable, .otherComputer, .endedAfterKey, .maybeRemoved: true
-        }
-    }
-}

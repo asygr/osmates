@@ -275,6 +275,14 @@ public actor JobQueue {
         case .undoSession(let machine, let snapshot):
             await progress(JobProgress(message: "Undoing the agent's session on \(host: machine)"))
             return .reverted(try await service.undoAgentSession(of: machine, expecting: snapshot))
+        case .signIn(let machine, let locked):
+            await progress(JobProgress(message: "Signing in to \(host: machine)"))
+            let verification = try await service.signIn(machine, assumingLocked: locked)
+            // One that couldn't be read back may have worked, which the person sees.
+            guard verification.status != .failed else {
+                throw ServiceError.guestAgentUnavailable(verification.evidence)
+            }
+            return .signedIn(verification)
         case .execute(let machine, let process, let input):
             return .process(try await execute(process, input: input, in: running(machine), job: id, output: write))
         case .run(var run):

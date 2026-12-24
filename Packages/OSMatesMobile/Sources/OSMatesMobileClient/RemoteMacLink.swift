@@ -22,12 +22,17 @@ public struct RemoteMacLink: MacLink {
     let client: Client
     let reader: QuestionReader
     private let session: PinnedSession?
+    private let ends: @Sendable () -> Void
     private let openSocket: SocketOpening
 
-    public init(client: Client, mac: PairedMac, openSocket: @escaping SocketOpening) {
+    public init(
+        client: Client, mac: PairedMac, openSocket: @escaping SocketOpening,
+        ends: @escaping @Sendable () -> Void = {}
+    ) {
         self.client = client
         reader = QuestionReader([mac])
         self.openSocket = openSocket
+        self.ends = ends
         session = nil
     }
 
@@ -35,12 +40,8 @@ public struct RemoteMacLink: MacLink {
         self.client = client
         reader = QuestionReader([mac])
         self.session = session
-        openSocket = { path in
-            guard path.hasPrefix("/"), let url = URL(string: "wss://\(address.text)\(path)"),
-                url.host() == URL(string: "wss://\(address.text)")?.host()
-            else { throw MacFailure.unreachable }
-            return try await session.use { WebSocketChannel(session: $0, url: url) }
-        }
+        ends = {}
+        openSocket = { path in try await session.socket(path, at: address) }
     }
 
     func call<Output>(_ body: () async throws -> Output) async throws(MacFailure) -> Output {
@@ -146,7 +147,10 @@ public struct RemoteMacLink: MacLink {
         }
     }
 
-    public func close() { session?.close() }
+    public func close() {
+        session?.close()
+        ends()
+    }
 }
 
 extension MacEvent {

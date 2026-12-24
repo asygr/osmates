@@ -67,6 +67,7 @@ public enum MachineOrder: Codable, Hashable, Sendable {
     case returnControl(String)
     case endSession(String)
     case undoSession(String, snapshot: String)
+    case signIn(String, locked: Bool)
     case takeSnapshot(String, name: String?, includesMemory: Bool, acceptsStall: Bool)
     case renameSnapshot(String, String, name: String?)
     case keepSnapshot(String, String)
@@ -100,6 +101,7 @@ public enum MachineOrder: Codable, Hashable, Sendable {
         case .returnControl: "returnControl"
         case .endSession: "endAgentSession"
         case .undoSession: "undoAgentSession"
+        case .signIn: "signIn"
         case .takeSnapshot: "takeSnapshot"
         case .renameSnapshot: "updateSnapshot"
         case .keepSnapshot: "keepSnapshot"
@@ -122,6 +124,7 @@ public enum MachineOrder: Codable, Hashable, Sendable {
             .restart(let machine), .forceStop(let machine), .resume(let machine), .takeControl(let machine),
             .returnControl(let machine), .endSession(let machine), .takeBack(let machine),
             .clone(let machine, _, _, _, _), .delete(let machine, _), .undoSession(let machine, _),
+            .signIn(let machine, _),
             .takeSnapshot(let machine, _, _, _), .renameSnapshot(let machine, _, _), .keepSnapshot(let machine, _),
             .releaseSnapshot(let machine, _), .deleteSnapshot(let machine, _, _), .revert(let machine, _, _),
             .changeSettings(let machine, _, _), .changeNetwork(let machine, _, _, _), .growDisk(let machine, _),

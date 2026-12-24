@@ -126,6 +126,7 @@ extension Schemas.DeviceDescription {
             case .iPhone: .iPhone
             case .iPad: .iPad
             case .appleWatch: .appleWatch
+            case .mac: .mac
             }
         self.init(name: device.name, kind: .init(kind), model: device.model)
     }

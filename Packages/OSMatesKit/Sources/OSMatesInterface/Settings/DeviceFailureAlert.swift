@@ -10,7 +10,7 @@ struct DeviceFailureAlert: ViewModifier {
             isPresented: Binding(get: { devices?.failure != nil }, set: { if !$0 { devices?.failure = nil } }),
             error: devices?.failure.map {
                 RecoverableFailure(
-                    title: String(localized: "The device couldn’t be removed.", bundle: .module), error: $0,
+                    title: String(localized: "The paired device wasn’t changed.", bundle: .module), error: $0,
                     performing: [])
             }
         ) { _ in

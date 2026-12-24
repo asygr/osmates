@@ -7959,17 +7959,26 @@ public enum Operations {
                 }
             }
             public var headers: Operations.SignIn.Input.Headers
+            /// - Remark: Generated from `#/paths/v1/machines/{machineId}/sign-in/POST/requestBody`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/machines/{machineId}/sign-in/POST/requestBody/content/application\/json`.
+                case json(Components.Schemas.SignInRequest)
+            }
+            public var body: Operations.SignIn.Input.Body?
             /// Creates a new `Input`.
             ///
             /// - Parameters:
             ///   - path:
             ///   - headers:
+            ///   - body:
             public init(
                 path: Operations.SignIn.Input.Path,
-                headers: Operations.SignIn.Input.Headers
+                headers: Operations.SignIn.Input.Headers,
+                body: Operations.SignIn.Input.Body? = nil
             ) {
                 self.path = path
                 self.headers = headers
+                self.body = body
             }
         }
         @frozen public enum Output: Sendable, Hashable {

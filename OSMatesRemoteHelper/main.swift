@@ -5,6 +5,10 @@ import Foundation
 import OSMatesApplication
 import OSMatesDomain
 import OSMatesMCP
+import OSMatesMacClient
+import OSMatesMobileClient
+import OSMatesMobileDevice
+import OSMatesMobileDomain
 import OSMatesPlatform
 import OSMatesRemote
 import OSMatesVision
@@ -101,6 +105,18 @@ let keychain = DeviceKeychain()
 let deviceEndpoint = MCPEndpoint(
     rules: .devices, opener: opener, activity: { activity.clientActed() }, makeServer: makeServer)
 
+// This Mac as a client of others' remote API (ADR-0279).
+@Sendable func macDialing(_ identity: DeviceIdentity) throws(KeyFailure) -> MacDialing {
+    let system = ProcessInfo.processInfo.operatingSystemVersion
+    let agent = UserAgent(
+        appVersion: Bundle.main.releaseVersion, model: SystemHostFacts().facts().model,
+        system: "macOS \(system.majorVersion).\(system.minorVersion)")
+    return MacDialing(
+        relay: MacRelay(identity: try TLSIdentity(identity.identity), agent: agent), name: outgoingName,
+        lines: { LineSocket($0, limit: $1) }, screen: { SocketPairs.screen($0) },
+        answer: { try await daemon.dialed($0, $1, socket: $2) })
+}
+
 let trust = DeviceTrust()
 let network = RemoteHelper.Network(
     service: daemon,
@@ -144,6 +160,14 @@ let network = RemoteHelper.Network(
                 code: ServiceError.EncodedCase.remoteUnavailable.rawValue,
                 message: "this Mac's device identity is unavailable: \(reason)")
             try? await daemon.dialed(dial.id, .failed(refusal), socket: nil)
+            return
+        }
+        if case .known(let known) = dial.route {
+            do throws(KeyFailure) {
+                await (try macDialing(identity)).dial(dial, known, answering: answering)
+            } catch {
+                try? await daemon.dialed(dial.id, .keyRefused(.unreadable), socket: nil)
+            }
             return
         }
         let dialer = DeviceDialer(security: .tls(identity))

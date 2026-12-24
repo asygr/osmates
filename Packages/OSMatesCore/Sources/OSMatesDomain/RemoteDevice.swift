@@ -588,6 +588,8 @@ public enum RemoteDialRoute: Codable, Hashable, Sendable {
     case events
     case mcp(DeviceMCPHello)
     case view(machine: String)
+    // Over the other Mac's remote API.
+    case known(KnownMacDial)
 }
 
 // A dial in osmatesd's state for the helper: where, the key to pin unless it pairs, and what for.
@@ -617,6 +619,8 @@ public struct RemoteDial: Codable, Hashable, Sendable {
 public enum RemoteDialOutcome: Codable, Hashable, Sendable {
     // The host's session for MCP, which a cut connection takes back within 2 minutes.
     case connected(session: RemoteSessionID?)
+    // What the other Mac said of a machine this one sends there, without a socket.
+    case answered(ArrivalAnswer)
     // A ServiceError's code and text, as the host or this helper refused it.
     case failed(DeviceRefusal)
     // This Mac's device key doesn't serve without the person, whether or not This Network is on.

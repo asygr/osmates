@@ -2,14 +2,18 @@ import OSMatesDomain
 import OSMatesPresentation
 import SwiftUI
 
-// Add iPhone or iPad…: a code for the device's camera, or this Mac's address to type there. The device's question takes
-// the code's place.
+// Add iPhone or iPad…: a code for the device's camera, or this Mac's address to type there. Pair a Mac… has no code. The
+// device's question takes its place.
 public struct AddDeviceSheet: View {
     @Environment(PairedDevicesModel.self) private var devices
     @Environment(\.dismiss) private var dismiss
-    @State private var method = DevicePairingMethod.scan
+    @State private var method: DevicePairingMethod
+    private let isMac: Bool
 
-    public init() {}
+    public init(isMac: Bool = false) {
+        self.isMac = isMac
+        _method = State(initialValue: isMac ? .compare : .scan)
+    }
 
     public var body: some View {
         Group {
@@ -31,7 +35,7 @@ public struct AddDeviceSheet: View {
         SheetPage(width: SheetWidth.narrow) {
             content
         } leading: {
-            if case .window? = devices.adding {
+            if !isMac, case .window? = devices.adding {
                 Button {
                     method = method == .scan ? .compare : .scan
                 } label: {
@@ -74,10 +78,15 @@ public struct AddDeviceSheet: View {
                     String(localized: "The code works once, until \(time(window.expiresAt)).", bundle: .module))
             } else {
                 title(
-                    String(
-                        localized:
-                            "In OSMates on the device, choose Add a Mac, then Enter Address Instead, and type an address of this Mac.",
-                        bundle: .module))
+                    isMac
+                        ? String(
+                            localized:
+                                "On the other Mac, choose Connect to a Mac… in Settings > Remote, then pick this Mac or type an address of it.",
+                            bundle: .module)
+                        : String(
+                            localized:
+                                "In OSMates on the device, choose Add a Mac, then Enter Address Instead, and type an address of this Mac.",
+                            bundle: .module))
                 Form {
                     ForEach(window.addresses, id: \.self) { address in
                         CopyableRow(
@@ -151,7 +160,10 @@ public struct AddDeviceSheet: View {
     }
 
     private func title(_ lead: String? = nil) -> PageTitle {
-        PageTitle(title: String(localized: "Add iPhone or iPad", bundle: .module), lead: lead, font: .title2)
+        PageTitle(
+            title: isMac
+                ? String(localized: "Pair a Mac", bundle: .module)
+                : String(localized: "Add iPhone or iPad", bundle: .module), lead: lead, font: .title2)
     }
 
     private func label(_ kind: ReachableAddress.Kind) -> String {

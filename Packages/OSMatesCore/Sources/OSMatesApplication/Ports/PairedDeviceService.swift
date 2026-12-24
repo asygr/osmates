@@ -12,6 +12,8 @@ public protocol PairedDeviceService: Sendable {
     func answerDevicePairing(_ id: UUID, allow: Bool) async throws -> DevicePairingAnswer
     // With its Watches. It is told at its next request.
     func removePairedDevice(_ id: RemoteDeviceID) async throws -> DeviceReference
+    // `mac` is the one of a store both Macs use, by its device ID there; nil lets it send nothing again.
+    func allowArrivals(from device: RemoteDeviceID, as mac: String?) async throws
 }
 
 // What osmates-remoted asks for the remote API's requests.

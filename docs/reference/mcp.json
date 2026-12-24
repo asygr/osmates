@@ -6608,6 +6608,26 @@
             ],
             "title": "snapshotDeleted",
             "type": "object"
+          },
+          {
+            "properties": {
+              "evidence": {
+                "type": "string"
+              },
+              "job": {
+                "type": "string"
+              },
+              "status": {
+                "$ref": "#/$defs/Verification.Status"
+              }
+            },
+            "required": [
+              "evidence",
+              "job",
+              "status"
+            ],
+            "title": "signedIn",
+            "type": "object"
           }
         ],
         "type": "object"

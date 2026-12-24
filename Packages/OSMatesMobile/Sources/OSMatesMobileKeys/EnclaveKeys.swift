@@ -2,6 +2,7 @@ import CryptoKit
 import Foundation
 import LocalAuthentication
 import OSMatesMobileApplication
+import OSMatesMobileDevice
 import OSMatesMobileDomain
 import OSMatesRemoteProtocol
 import Security

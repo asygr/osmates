@@ -43,6 +43,7 @@ import Testing
                 readiness: GuestReadiness(network: .connected, clock: .synced(offset: .milliseconds(3))))
         case .suspended: .suspended(status)
         case .stopped: .stopped(status)
+        case .signedIn: .signedIn(Verification(.verified, "The desktop shows."))
         case .snapshot: .snapshot(snapshot)
         case .snapshotDeleted: .snapshotDeleted(snapshot)
         case .reverted: .reverted(RevertResult(status: status, savedBefore: snapshot))

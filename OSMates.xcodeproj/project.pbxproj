@@ -7,6 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		1B0000000000000000000363 /* OSMatesMobileKeys in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000363 /* OSMatesMobileKeys */; };
+		1B0000000000000000000362 /* OSMatesMacClient in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000362 /* OSMatesMacClient */; };
+		1B0000000000000000000361 /* OSMatesMacClient in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000361 /* OSMatesMacClient */; };
+		1B0000000000000000000360 /* OSMatesMacClient in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000360 /* OSMatesMacClient */; };
 		1C0000000000000000002190 /* OSMatesCore in Embed Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000002190 /* OSMatesCore */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		1C0000000000000000002194 /* OSMatesCore in Embed Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000002194 /* OSMatesCore */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		1B0000000000000000002190 /* OSMatesCore in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000002190 /* OSMatesCore */; };
@@ -412,6 +416,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				1B0000000000000000000360 /* OSMatesMacClient in Frameworks */,
 				1B0000000000000000002190 /* OSMatesCore in Frameworks */,
 				1B0000000000000000000005 /* OSMatesPresentation in Frameworks */,
 				1B0000000000000000000009 /* OSMatesSBOM in Frameworks */,
@@ -463,6 +468,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				1B0000000000000000000361 /* OSMatesMacClient in Frameworks */,
 				1B0000000000000000002193 /* OSMatesCore in Frameworks */,
 				1B0000000000000000000034 /* ArgumentParser in Frameworks */,
 			);
@@ -494,6 +500,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				1B0000000000000000000362 /* OSMatesMacClient in Frameworks */,
 				1B0000000000000000002196 /* OSMatesCore in Frameworks */,
 				1B0000000000000000000061 /* OSMatesRemote in Frameworks */,
 			);
@@ -519,6 +526,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				1B0000000000000000000363 /* OSMatesMobileKeys in Frameworks */,
 				1B0000000000000000000301 /* OSMatesMobileApplication in Frameworks */,
 				1B0000000000000000000302 /* OSMatesMobileClient in Frameworks */,
 				1B0000000000000000000303 /* OSMatesMobileDemo in Frameworks */,
@@ -664,6 +672,7 @@
 			);
 			name = OSMates;
 			packageProductDependencies = (
+				1A0000000000000000000360 /* OSMatesMacClient */,
 				1A0000000000000000002190 /* OSMatesCore */,
 				1A0000000000000000000005 /* OSMatesPresentation */,
 				1A0000000000000000000009 /* OSMatesSBOM */,
@@ -761,6 +770,7 @@
 			);
 			name = OSMatesCLI;
 			packageProductDependencies = (
+				1A0000000000000000000361 /* OSMatesMacClient */,
 				1A0000000000000000002193 /* OSMatesCore */,
 				1A0000000000000000000034 /* ArgumentParser */,
 			);
@@ -837,6 +847,7 @@
 			);
 			name = OSMatesRemoteHelper;
 			packageProductDependencies = (
+				1A0000000000000000000362 /* OSMatesMacClient */,
 				1A0000000000000000002196 /* OSMatesCore */,
 				1A0000000000000000000061 /* OSMatesRemote */,
 			);
@@ -908,6 +919,7 @@
 			);
 			name = OSMatesMobile;
 			packageProductDependencies = (
+				1A0000000000000000000363 /* OSMatesMobileKeys */,
 				1A0000000000000000000301 /* OSMatesMobileApplication */,
 				1A0000000000000000000302 /* OSMatesMobileClient */,
 				1A0000000000000000000303 /* OSMatesMobileDemo */,
@@ -2131,6 +2143,22 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		1A0000000000000000000363 /* OSMatesMobileKeys */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OSMatesMobileKeys;
+		};
+		1A0000000000000000000362 /* OSMatesMacClient */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OSMatesMacClient;
+		};
+		1A0000000000000000000361 /* OSMatesMacClient */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OSMatesMacClient;
+		};
+		1A0000000000000000000360 /* OSMatesMacClient */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OSMatesMacClient;
+		};
 		1A0000000000000000002190 /* OSMatesCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = OSMatesCore;

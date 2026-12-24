@@ -15,6 +15,8 @@ public enum MachineOrder: Hashable, Sendable {
     case clone(CloneOrder)
     // The snapshot the person was shown.
     case undoSession(snapshotID: String)
+    // With the password the Mac keeps. `isLocked` when the person sees the lock screen.
+    case signIn(isLocked: Bool)
     case takeSnapshot(name: String?, includesMemory: Bool, acceptsStall: Bool)
     case revert(snapshotID: String, savesFirst: SavedFirst)
     case deleteSnapshot(String, acceptsStall: Bool)

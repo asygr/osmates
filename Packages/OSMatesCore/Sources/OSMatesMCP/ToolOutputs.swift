@@ -417,6 +417,7 @@ public enum ToolOutputs {
                 case .pushed: try plain(ImagePushResult.self)
                 case .pulled: try plain(ImagePullResult.self)
                 case .roamed: try plain(RoamingMachineStatus.self)
+                case .signedIn: try plain(Verification.self)
                 }
             var object = try definition(of: result).adding("job", .string, required: alwaysAJob)
             object.title = kind.rawValue

@@ -14,7 +14,8 @@ import Testing
             machine: RemoteMachine(id: VirtualMachineID(), name: "win11", state: state, system: .windows),
             on: "Studio",
             connection: RemoteMachineModel.Connection(
-                open: { FakeViewChannel() }, decoder: FakeFrameDecoder(admitting: true), signIn: { _ in .verified },
+                view: .frames(open: { FakeViewChannel() }, decoder: FakeFrameDecoder(admitting: true)),
+                signIn: { _ in .verified },
                 control: { _ in }, sessionUndo: { nil }, undoAgentSession: { _, _ in }, power: { _ in }))
     }
 
