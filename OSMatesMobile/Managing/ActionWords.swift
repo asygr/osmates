@@ -74,12 +74,12 @@ extension ActionModel.Question {
         case .forceStop: String(localized: "Force “\(name)” to stop?")
         case .delete: String(localized: "Delete “\(name)”?")
         case .undoSession(let undo): String(localized: "Undo \(undo.agent)’s session on “\(name)”?")
-        case .revert(let snapshot, _, _, _): String(localized: "Revert “\(name)” to “\(snapshot.title)”?")
+        case .revert(let snapshot, _, _): String(localized: "Revert “\(name)” to “\(snapshot.title)”?")
         case .deleteSnapshot(let snapshot): String(localized: "Delete “\(snapshot.title)”?")
         case .deleteCreation(isRunning: true): String(localized: "Stop creating “\(name)”?")
         case .deleteCreation: String(localized: "Remove “\(name)”?")
         case .newTPM: String(localized: "Give the copy a new TPM?")
-        case .stall(let problem): problem.title
+        case .stall: String(localized: "Continue while “\(name)” runs?")
         }
     }
 
@@ -99,13 +99,13 @@ extension ActionModel.Question {
                 ),
                 undo.turnsOff ? String(localized: "It’s turned off without shutting down.") : nil,
                 undo.copiedFiles ? String(localized: "Files copied to the Mac stay there.") : nil,
-                undo.savesFirst.text(because: nil),
+                undo.savesFirst.text,
             ].compactMap(\.self).joined(separator: " ")
-        case .revert(let snapshot, let savesFirst, let problem, let turnsOff):
+        case .revert(let snapshot, let savesFirst, let turnsOff):
             return [
                 String(localized: "What it wrote since \(snapshot.createdAt.shortMoment) is lost."),
                 turnsOff ? String(localized: "It’s turned off without shutting down.") : nil,
-                savesFirst.text(because: problem),
+                savesFirst.text,
             ].compactMap(\.self).joined(separator: " ")
         case .deleteSnapshot(let snapshot):
             guard let bytes = snapshot.reclaimableBytes else { return String(localized: "You can’t undo this.") }
@@ -117,8 +117,11 @@ extension ActionModel.Question {
                 localized:
                     "A TPM can’t be copied. In the copy, Windows asks for its BitLocker recovery key, and Windows Hello is set up again."
             )
-        case .stall(let problem):
-            return problem.detail ?? String(localized: "The machine stands still until it is done.")
+        case .stall:
+            return String(
+                localized:
+                    "Its disk is in many pieces, so Windows may stop answering until this is done. To avoid that, shut the machine down first."
+            )
         }
     }
 
@@ -166,13 +169,11 @@ extension ForceStopWarning? {
 }
 
 extension SavedFirst {
-    fileprivate func text(because problem: MacProblem?) -> String? {
+    fileprivate var text: String? {
         switch self {
         case .disk: String(localized: "OSMates saves the disk first.")
         case .diskAndMemory: String(localized: "OSMates saves the machine as it is first.")
-        case .nothing:
-            problem.map { String(localized: "Nothing is saved first. \($0.title)") }
-                ?? String(localized: "Nothing is saved first.")
+        case .nothing: String(localized: "Nothing is saved first.")
         case .other: nil
         }
     }
@@ -189,7 +190,7 @@ extension ActionModel.Request {
         }
     }
 
-    // Over the Mac's words for why.
+    // Over why.
     var failedTitle: String {
         switch order {
         case .create: return String(localized: "“\(name)” Wasn’t Created")

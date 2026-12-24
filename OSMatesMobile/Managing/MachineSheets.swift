@@ -190,7 +190,7 @@ struct NewMachineView: View {
         VStack(alignment: .leading) {
             Text(verbatim: system.title)
             if let problem = system.problem {
-                Text(verbatim: problem.title).font(.footnote).foregroundStyle(.secondary)
+                Text(verbatim: problem.words).font(.footnote).foregroundStyle(.secondary)
             }
         }
         .tag(String?.some(system.id))
@@ -346,7 +346,7 @@ struct TakeSnapshotView: View {
                 if canIncludeMemory { Toggle("Include Memory", isOn: $includesMemory) }
             } footer: {
                 if let problem = machine?.snapshotAction?.problem {
-                    Text(verbatim: problem.title)
+                    Text(verbatim: problem.words)
                 } else if includesMemory, canIncludeMemory {
                     Text("Going back to it opens the machine as it is now, with its apps.")
                 } else {

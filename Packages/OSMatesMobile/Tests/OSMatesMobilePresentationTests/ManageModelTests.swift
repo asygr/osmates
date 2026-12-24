@@ -62,7 +62,7 @@ import Testing
         #expect(link.orders.map(\.order) == [.machine("m1", .undoSession(snapshotID: "s1"))])
     }
 
-    @Test func aRefusalIsShownInTheMacsWordsAndACancelIsNot() async throws {
+    @Test func aRefusalIsShownAndACancelIsNot() async throws {
         let actions = ActionModel(app: try await app()) { _ in "" }
         let refusal = MacFailure.refused(MacProblem(code: "machineBusy", title: "It is busy."))
         link.answer(.failure(.keys(.cancelled)), .failure(refusal))
@@ -122,7 +122,7 @@ import Testing
             in: SnapshotList([snapshot], savesFirst: .diskAndMemory, turnsOff: turnsOff))
         #expect(
             actions.question?.topic
-                == .revert(snapshot, savesFirst: .diskAndMemory, problem: nil, turnsOff: turnsOff))
+                == .revert(snapshot, savesFirst: .diskAndMemory, turnsOff: turnsOff))
     }
 
     @Test(arguments: [(Creation.State.running, true), (.stopped, false)])

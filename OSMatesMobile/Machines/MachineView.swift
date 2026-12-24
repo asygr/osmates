@@ -157,12 +157,7 @@ private struct MachineNowSection: View {
                 LabeledContent("Kind") { Text(verbatim: kind) }
             }
             if let problem = summary.problem {
-                VStack(alignment: .leading) {
-                    Text(verbatim: problem.title)
-                    if let detail = problem.detail {
-                        Text(verbatim: detail).font(.footnote).foregroundStyle(.secondary)
-                    }
-                }
+                Text(verbatim: problem.text)
             }
             if let agent = summary.agent, !isStale {
                 LabeledContent("Agent") { Text(verbatim: agent.status) }

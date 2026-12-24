@@ -10,6 +10,9 @@ extension MacProblem {
             fields: (problem.errors ?? []).map { Field(pointer: $0.pointer, detail: $0.detail) },
             fingerprints: problem.fingerprints ?? [])
     }
+
+    // Nil for a code of a newer Mac.
+    public var known: Components.Schemas.ProblemCode.Known? { .init(rawValue: code) }
 }
 
 extension MacFailure {

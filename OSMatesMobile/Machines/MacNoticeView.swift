@@ -24,7 +24,7 @@ import UIKit
                     "The keys this \(Device.name) uses with your Macs are gone. Remove your Macs, then add them again."
             )
         case .keysUnavailable: String(localized: "OSMates can’t use its keys on this \(Device.name) now.")
-        case .refused(let problem): [problem.title, problem.detail].compactMap(\.self).joined(separator: " ")
+        case .refused(let problem): problem.text
         }
     }
 

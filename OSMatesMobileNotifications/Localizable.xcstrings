@@ -2,28 +2,84 @@
   "sourceLanguage" : "en",
   "strings" : {
     "Answered on another device." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã trả lời trên thiết bị khác."
+          }
+        }
+      }
     },
     "Answered on this device." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã trả lời trên thiết bị này."
+          }
+        }
+      }
     },
     "Answered on your Mac." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã trả lời trên máy Mac."
+          }
+        }
+      }
     },
     "Nobody answered in time." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không ai trả lời kịp."
+          }
+        }
+      }
     },
     "The agent asked again." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent đã hỏi lại."
+          }
+        }
+      }
     },
     "The agent doesn’t need it anymore." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent không cần nữa."
+          }
+        }
+      }
     },
     "This question is for another device." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Câu hỏi này dành cho thiết bị khác."
+          }
+        }
+      }
     },
     "This question is over." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Câu hỏi này đã kết thúc."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
