@@ -33,6 +33,7 @@ private struct QuestionContent: View {
     }
 
     private var question: ApprovalRequest { waiting.question }
+    private var isOnce: Bool { question.durations == [.once] }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -68,11 +69,14 @@ private struct QuestionContent: View {
                 Button(question.isDeletion ? AgentWords.keep : AgentWords.dontAllow, role: .cancel) { send(.deny) }
                     .keyboardShortcut(.cancelAction)
                     .accessibilityIdentifier("question.deny")
-                Button(
-                    question.isDeletion ? AgentWords.delete : AgentWords.allow,
-                    role: question.isDeletion ? .destructive : nil
-                ) {
+                Button(role: question.isDeletion ? .destructive : nil) {
                     send(.allow(duration))
+                } label: {
+                    if question.isDeletion {
+                        Text(verbatim: AgentWords.delete).foregroundStyle(.red)
+                    } else {
+                        Text(verbatim: isOnce ? AgentWords.allowOnce : AgentWords.allow)
+                    }
                 }
                 .accessibilityIdentifier("question.allow")
             }
@@ -98,7 +102,7 @@ private struct QuestionContent: View {
             .labelsHidden()
             .fixedSize()
             .accessibilityIdentifier("question.duration")
-        } else if !question.isDeletion {
+        } else if !isOnce {
             Text(verbatim: duration.title(in: .app))
                 .accessibilityIdentifier("question.duration")
         }

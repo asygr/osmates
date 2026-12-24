@@ -133,7 +133,9 @@ public enum ApprovalSubject: Codable, Hashable, Sendable {
             let list = words.list(
                 forwards.map { forward in
                     let transport = forward.transport == .udp ? " (udp)" : ""
-                    return "localhost:\(forward.hostPort)\(transport) → " + forward.guest.endpoint(forward.guestPort)
+                    let guest =
+                        forward.guest == .localhost ? "\(forward.guestPort)" : forward.guest.endpoint(forward.guestPort)
+                    return "\(forward.hostPort)\(transport) → \(guest)"
                 })
             return words("Programs on this Mac will reach the machine there: \(list).")
         case .destination(_, _, _, let reason):
