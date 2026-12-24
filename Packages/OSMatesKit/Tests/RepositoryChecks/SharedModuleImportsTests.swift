@@ -105,18 +105,30 @@ import Testing
         #expect(settings.allSatisfy { $0.contains("ENABLE_DEBUG_DYLIB = NO;") }, "the launcher builds one program")
     }
 
-    // The fake Mac is for tests and the iPhone app's demo (ADR-0262), and the app's modules are its own (ADR-0264).
-    @Test func noProgramOfTheMacReachesTheFakeMacOrTheMobileModules() throws {
-        let programs = Set(Self.programs).union(Self.launcher.keys)
-        let folders =
-            programs.sorted()
-            + ["Packages/OSMatesCore/Sources", "Packages/OSMatesKit/Sources", "Packages/OSMatesEdition/Sources"]
+    // The fake Mac is for tests and the iPhone app's demo (ADR-0262). Of the app's modules, a Mac that is another's client
+    // has the client and what is under it, and only the helper makes keys (ADR-0279). `osmatesd` and the worker have none.
+    @Test func theMacHasOnlyTheClientOfTheMobileModules() throws {
+        let client: Set<String> = [
+            "OSMatesMobileApplication", "OSMatesMobileClient", "OSMatesMobileDevice", "OSMatesMobileDomain",
+            "OSMatesMobileQuestions",
+        ]
+        let macClient = "\(Self.kit)/OSMatesMacClient"
+        let allowed: [String: Set<String>] = [
+            "OSMates": client, "OSMatesCLI": client, macClient: client,
+            "OSMatesRemoteHelper": client.union(["OSMatesMobileKeys"]),
+        ]
+        let kit = try FileManager.default.contentsOfDirectory(
+            atPath: Self.repository.appending(path: Self.kit).path
+        ).filter { !$0.hasPrefix(".") }.map { "\(Self.kit)/\($0)" }
+        let folders = Set(Self.programs).union(Self.launcher.keys).union(kit)
+            .union(["Packages/OSMatesCore/Sources", "Packages/OSMatesEdition/Sources"])
         var scanned = 0
-        for folder in folders {
+        for folder in folders.sorted() {
             for file in Self.swiftFiles(in: Self.repository.appending(path: folder, directoryHint: .isDirectory)) {
                 scanned += 1
                 let imported = Self.imports(of: try String(contentsOf: file, encoding: .utf8))
                 let outside = imported.filter { $0 == "OSMatesFakeMac" || $0.hasPrefix("OSMatesMobile") }
+                    .subtracting(allowed[folder] ?? [])
                 #expect(outside.isEmpty, "\(folder)/\(file.lastPathComponent) imports \(outside.sorted())")
             }
         }
@@ -124,9 +136,14 @@ import Testing
         for manifest in ["OSMatesCore", "OSMatesKit", "OSMatesEdition"] {
             let text = try String(
                 contentsOf: Self.repository.appending(path: "Packages/\(manifest)/Package.swift"), encoding: .utf8)
-            // Tests alone link the app's modules, to pair with this Mac's listener.
-            let shipped = text.components(separatedBy: ".testTarget(")[0]
-            #expect(!text.contains("OSMatesFakeMac") && !shipped.contains("name: \"OSMatesMobile"), "\(manifest)")
+            #expect(!text.contains("OSMatesFakeMac"), "\(manifest)")
+            // Tests may link more, to pair with this Mac's listener.
+            let linking = text.components(separatedBy: ".testTarget(")[0].components(separatedBy: ".target(")
+                .filter { $0.contains("name: \"OSMatesMobile") }
+            let expected = manifest == "OSMatesKit" ? 1 : 0
+            #expect(
+                linking.count == expected && linking.allSatisfy { $0.contains("name: \"OSMatesMacClient\"") },
+                "\(manifest)")
         }
     }
 
@@ -160,7 +177,7 @@ import Testing
         for file in ["Package.swift", "Package.resolved"] {
             let text = try String(contentsOf: package.appending(path: file), encoding: .utf8)
             #expect(text.contains("swift-openapi-runtime"), "\(file)")
-            for tool in ["swift-openapi-generator", "Yams", "yams", "path: "] {
+            for tool in ["swift-openapi-generator", "Yams", "yams", ".package(path:"] {
                 #expect(!text.contains(tool), "\(file) has \(tool)")
             }
         }

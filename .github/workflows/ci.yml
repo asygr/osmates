@@ -422,7 +422,7 @@ jobs:
     name: iPhone and iPad app
     needs: frameworks
     runs-on: xcode-27
-    timeout-minutes: 90
+    timeout-minutes: 210
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 10
@@ -459,7 +459,8 @@ jobs:
 
       - name: UI tests in the simulator
         if: ${{ !cancelled() }}
-        timeout-minutes: 45
+        # About 40 minutes each for an iPhone, an iPhone Duo and an iPad.
+        timeout-minutes: 150
         run: make uitest-mobile-app
 
       - name: Upload the test results

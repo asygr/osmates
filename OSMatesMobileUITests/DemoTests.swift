@@ -51,25 +51,43 @@ final class DemoTests: XCTestCase {
         XCTAssertTrue(app.buttons["Open Screen"].firstMatch.waitForExistence(timeout: 20))
     }
 
-    @MainActor func testEveryPageOfTheAppPassesTheAccessibilityAudit() throws {
-        // One page that fails hides none of the others.
-        continueAfterFailure = true
-        let scenes = [
-            "empty", "demo", "connecting", "stale", "machine", "machineSecure", "machineUnreachable", "machineGone",
+    // In parts, as one test has ten minutes and CI takes eight seconds for a page.
+    @MainActor func testThePagesOfMacsPassTheAccessibilityAudit() throws {
+        try audit([
+            "empty", "demo", "connecting", "stale", "addMac", "address", "digitsFromAddress", "pairingOtherComputer",
+            "settings", "macSettings", "license", "about", "watchNoApp", "watchNotOpened", "watchReady", "watchMacAway",
+        ])
+    }
+
+    @MainActor func testThePagesOfMachinesPassTheAccessibilityAudit() throws {
+        try audit([
+            "machine", "machineSecure", "machineUnreachable", "machineGone", "creating", "creationStopped",
+            "newMachine", "cloneMachine", "machineBusy", "machineFailed", "snapshots", "takeSnapshot", "snapshot",
+            "activity", "machineSettings", "machineSettingsOff", "growDisk",
+        ])
+    }
+
+    @MainActor func testThePagesInsideAMachinePassTheAccessibilityAudit() throws {
+        try audit([
             "screen", "screenControl", "screenTyping", "screenStalledTyping", "screenHidden", "screenLocked",
-            "screenOff", "addMac", "address", "digitsFromAddress", "pairingOtherComputer", "settings", "macSettings",
-            "license",
-            "creating", "creationStopped", "newMachine", "cloneMachine", "machineBusy", "machineFailed", "snapshots",
-            "takeSnapshot", "snapshot", "activity", "machineSettings", "machineSettingsOff", "growDisk",
+            "screenOff", "files", "filesEmpty", "filesNoAgent", "filesSending", "filesTransferFailed", "filesArrived",
+            "terminal", "terminalConnecting", "terminalFailed", "terminalNewKeys", "terminalLost",
+        ])
+    }
+
+    @MainActor func testThePagesOfAgentsPassTheAccessibilityAudit() throws {
+        try audit([
             "questions", "questionsEmpty", "questionsOffer", "questionsEarlier", "questionsUnreachable",
             "questionUseMachine", "questionFolder", "questionForwardPort", "questionLaterKind", "questionNotSent",
             "questionSent", "questionAllowedElsewhere", "questionNotFound", "screenQuestion", "notificationsOn",
             "notificationsDenied", "notificationsNotInBuild", "notificationsNotTurnedOn", "notificationsMacNotTold",
             "recordings", "recordingsEmpty", "recordingsOff", "recording", "recordingPictures", "recordingLost",
-            "watchNoApp", "watchNotOpened", "watchReady", "watchMacAway",
-            "files", "filesEmpty", "filesNoAgent", "filesSending", "filesTransferFailed", "filesArrived",
-            "terminal", "terminalConnecting", "terminalFailed", "terminalNewKeys", "terminalLost", "about",
-        ]
+        ])
+    }
+
+    @MainActor private func audit(_ scenes: [String]) throws {
+        // One page that fails hides none of the others.
+        continueAfterFailure = true
         let halfHighSheets = [
             "cloneMachine": "Clone Machine", "takeSnapshot": "Take Snapshot", "growDisk": "Make Disk Larger",
         ]

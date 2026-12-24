@@ -49,7 +49,9 @@ final class GuestTests: XCTestCase {
         let app = launch("filesSending")
         let cancel = app.buttons["Cancel"].firstMatch
         XCTAssertTrue(cancel.waitForExistence(timeout: 20))
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Sending'")).firstMatch.exists)
+        // A transfer waits first.
+        let sending = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Sending'")).firstMatch
+        XCTAssertTrue(sending.waitForExistence(timeout: 20))
         keep("files-sending")
         cancel.tap()
         app.buttons["Cancel"].firstMatch.tap()

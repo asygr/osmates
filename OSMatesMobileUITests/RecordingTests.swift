@@ -37,9 +37,9 @@ final class RecordingTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Video 1 of 2"].waitForExistence(timeout: 20))
         // The player shows its controls after a tap.
         app.otherElements["Video"].firstMatch.tap()
-        let play = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Play'")).firstMatch
-        XCTAssertTrue(play.waitForExistence(timeout: 20))
-        play.tap()
+        // The same tap can also begin it.
+        let play = app.buttons["Play"].firstMatch
+        if play.waitForExistence(timeout: 5) { play.tap() }
         XCTAssertTrue(app.staticTexts["Video 2 of 2"].waitForExistence(timeout: 40))
     }
 

@@ -16,7 +16,8 @@ public actor DeviceTerminals {
     private let machines: DeviceMachines
     private let audit: any AuditRecorder
     private var open: [UUID: Open] = [:]
-    private var removing: Set<DeviceTerminalKey> = []
+    // Those being taken out, and whether another was asked for meanwhile.
+    private var removing: [DeviceTerminalKey: Bool] = [:]
 
     init(access: DeviceAccess, machines: DeviceMachines, audit: any AuditRecorder) {
         self.access = access
@@ -92,15 +93,22 @@ public actor DeviceTerminals {
     }
 
     private func takeOut(_ key: DeviceTerminalKey) async {
-        guard removing.insert(key).inserted else { return }
-        defer { removing.remove(key) }
-        guard
-            (try? await machines.service.removeSSHKeys(
-                commented: key.device.rawValue, of: key.user, in: key.machine)) != nil,
+        guard removing[key] == nil else {
+            // The one under way may fail for what has just changed, such as a machine that runs again.
+            removing[key] = true
+            return
+        }
+        defer { removing[key] = nil }
+        repeat {
+            removing[key] = false
+            guard
+                (try? await machines.service.removeSSHKeys(
+                    commented: key.device.rawValue, of: key.user, in: key.machine)) != nil
+            else { continue }
             // Paired anew meanwhile, it opens one again and puts its key back.
-            !(await access.isPaired(key.device))
-        else { return }
-        try? await access.forget(key)
+            if !(await access.isPaired(key.device)) { try? await access.forget(key) }
+            return
+        } while removing[key] == true
     }
 }
 

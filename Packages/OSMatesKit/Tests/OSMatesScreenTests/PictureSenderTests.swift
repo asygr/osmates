@@ -217,7 +217,9 @@ import Testing
         let second = encoders.frames.filter { $0.number == 2 }
         #expect(!second[0].isKey && second[1].isKey && second[1].quantizer >= Quantizer.coarse)
         try await eventually { viewer.frames.count(where: \.frame.isKey) == 2 }
-        #expect(viewer.frames.allSatisfy { $0.frame.data.count == 2000 })
+        // A sharper one of the same picture may follow, and that one is heavy here too.
+        let last = try #require(viewer.frames.lastIndex { $0.frame.isKey })
+        #expect(viewer.frames[...last].allSatisfy { $0.frame.data.count == 2000 })
         await sender.end()
     }
 
