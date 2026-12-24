@@ -175,10 +175,16 @@ pub fn read() -> Result<State, RpcError> {
         .unwrap_or_default(),
         None => String::new(),
     };
-    Ok(linux_state(
+    let mut state = linux_state(
         &properties,
         crate::desktop::display_manager_enabled(deadline),
-    ))
+    );
+    if state.locked == Some(false)
+        && let crate::desktop::AtScreen::User(screen) = crate::desktop::at_screen_of(&properties)
+    {
+        state.locked = Some(crate::desktop::compositor_locks(&screen, deadline));
+    }
+    Ok(state)
 }
 
 // A guest whose display manager is enabled is graphical from the agent's first answer: a login screen until its
