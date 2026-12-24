@@ -1,9 +1,9 @@
 import Foundation
 import OSMatesDomain
 
-// The remote API's views of the machine in its worker (docs/remote-protocol.md section 5.1): their count and end, and
-// the way of their input to the machine. An agent's use of the machine is not cut by their input; it is left out until
-// somebody takes control.
+// Devices' views of the machine in its worker (docs/remote-protocol.md section 5.1): their count and end, and the way
+// of their input to the machine. An agent's use of the machine is not cut by their input; it is left out until somebody
+// takes control.
 struct RunnerScreen: Sendable {
     let screen: any MachineScreen
     let viewer: String
@@ -14,7 +14,23 @@ struct RunnerScreen: Sendable {
 }
 
 extension VirtualMachineRunner {
-    func openScreen(_ view: UUID, viewer: String, of machine: any RunningMachine) async throws -> FileHandle {
+    public static let maximumViews = 2
+
+    public var viewCount: Int { screens.count }
+
+    // osmatesd checked the device and counted the views; the worker checks the machine again, since it may have
+    // stopped meanwhile. The socket's other end goes back to osmatesd, which hands it to the helper.
+    public func openView(_ view: UUID, viewer: String) async throws -> FileHandle {
+        let name = machineName
+        guard let machine, await machine.isRunning, state == .running || state == .paused else {
+            throw ServiceError.remoteViewUnavailable(machine: name, reason: .notRunning)
+        }
+        guard assignment?.spec.display != nil else {
+            throw ServiceError.remoteViewUnavailable(machine: name, reason: .noDisplay)
+        }
+        guard screens[view] == nil, viewCount < Self.maximumViews else {
+            throw ServiceError.remoteViewUnavailable(machine: name, reason: .tooManyViews)
+        }
         guard let screenHost, let screenChannels else {
             throw ServiceError.controlFailed("This worker serves no screens.")
         }
@@ -32,11 +48,11 @@ extension VirtualMachineRunner {
             // Another view or the machine's end can come while it opens.
             guard viewCount < Self.maximumViews else {
                 await screen.end(.closed)
-                throw ServiceError.remoteViewUnavailable(machine: machineName, reason: .tooManyViews)
+                throw ServiceError.remoteViewUnavailable(machine: name, reason: .tooManyViews)
             }
             guard self.machine != nil else {
                 await screen.end(.machineStopped)
-                throw ServiceError.remoteViewUnavailable(machine: machineName, reason: .notRunning)
+                throw ServiceError.remoteViewUnavailable(machine: name, reason: .notRunning)
             }
             screens[view] = RunnerScreen(screen: screen, viewer: viewer)
             log("A screen for \(viewer) opened (\(viewCount) of \(Self.maximumViews))")
@@ -45,6 +61,11 @@ extension VirtualMachineRunner {
             throw error
         }
         return pair.remote
+    }
+
+    private func publishViewers() {
+        let viewers = screens.values.filter(\.isOpen).sorted { $0.openedAt < $1.openedAt }.map(\.viewer)
+        publish { $0.viewers = viewers }
     }
 
     func endScreens(_ end: RemoteViewEnd) async {
@@ -65,7 +86,13 @@ extension VirtualMachineRunner {
 
     private func letGo(of view: UUID, at lastPoint: DisplayPoint?) async {
         let caller = InputCaller.view(view)
-        await letGoOfView(caller, at: lastPoint)
+        await withInputTurn {
+            shortcutKeys[caller] = nil
+            let place = lastPoint ?? pointer ?? DisplayPoint(x: 0, y: 0)
+            for release in heldByCallers.end(caller).releases(at: place) {
+                try? await send([await fitted(release)])
+            }
+        }
         await withInputTurn {
             guard mouseButtons[caller] != nil else { return }
             let report = withEveryButton(MouseReport(), of: caller)

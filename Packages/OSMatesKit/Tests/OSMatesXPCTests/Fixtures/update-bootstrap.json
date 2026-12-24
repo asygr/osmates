@@ -115,11 +115,11 @@
             "address": "127.0.0.1:52150"
           },
           {
-            "session": "ffeeddccbbaa99887766554433221100", "device": "mac-0123456789ab",
+            "session": "ffeeddccbbaa99887766554433221100", "device": "NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs",
             "client": "identifier \"com.anthropic.claude-code\"", "clientKind": "team", "clientName": "claude",
             "clientOrganization": "Anthropic PBC",
             "clientSigner": "Developer ID Application: Anthropic PBC (Q6L2SF6YDW)",
-            "clientReportedName": "Claude Code", "profile": "operator", "era": "stdio",
+            "clientReportedName": "Claude Code", "profile": "operator", "era": "legacy",
             "address": "192.168.1.20:52160",
             "handoff": "{\"answered\":[],\"lines\":[],\"replies\":[],\"unread\":\"\"}"
           },

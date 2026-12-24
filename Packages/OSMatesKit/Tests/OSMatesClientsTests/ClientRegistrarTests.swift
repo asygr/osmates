@@ -656,7 +656,7 @@ import Testing
     }
 
     // Two Macs whose names give one entry name: the second is refused rather than taking the first's entry, by install
-    // and uninstall alike, and goes beside it by its id, and the local server stays throughout (ADR-0151 point 6).
+    // and uninstall alike, and goes beside it by its id, and the local server stays throughout.
     @Test func aMacsEntryNeverTakesAnotherMacsOrTheLocalServers() async throws {
         func servers() throws -> [String: [String]] {
             let written = try JSONSerialization.jsonObject(with: Data(contentsOf: file(".cursor/mcp.json")))

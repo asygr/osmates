@@ -72,7 +72,7 @@ struct SettingsIndexTests {
         var states: [AnyView] = []
         for fixture in [
             try await RemoteFixtures(), try await RemoteFixtures(local: true, network: true, tokens: true),
-            try await RemoteFixtures(local: true, network: true, tokens: true, paired: true),
+            try await RemoteFixtures(local: true, network: true, tokens: true, isPaired: true),
             try await RemoteFixtures(network: true, key: .needsPermission),
         ] {
             await fixture.settings.reload()
@@ -89,11 +89,6 @@ struct SettingsIndexTests {
         await policy.refresh()
         await managed.settings.reload()
         states.append(AnyView(managed.pane().environment(policy)))
-        // A Mac that serves the remote API, with an iPhone and without.
-        for hasDevice in [false, true] {
-            let model = try await RemoteFixtures.pairedDevices(hasDevice: hasDevice)
-            states.append(AnyView(try await RemoteFixtures(network: true).pane().environment(model)))
-        }
         try await expectIndexed(.remote, states)
     }
 

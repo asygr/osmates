@@ -95,20 +95,32 @@ import Testing
         try Self.check(try await remote.changeRemoteSettings(RemoteSettingsChange(cloudClients: false)), "set")
     }
 
-    // A paired Mac's session and the Macs either side keeps (ADR-0151).
+    // A paired Mac's session, the devices this Mac takes and the Macs it reaches (ADR-0279).
     @Test func pairedMacsOutputsMeetTheirSchemas() async throws {
-        let laptop = PairedMac(
-            name: "Laptop “test” ✓", fingerprint: DeviceFingerprint(spki: Data("laptop".utf8)), pairedAt: .now,
-            lastSeenAt: .now)
-        let studio = RemoteMac(
-            name: "Studio", fingerprint: DeviceFingerprint(spki: Data("studio".utf8)), address: "[fd7a::2]:7400",
-            pairedAt: .now)
+        let key = DeviceTLSKey(P256.Signing.PrivateKey().publicKey)
+        var laptop = PairedDevice(
+            id: key.id, name: "Laptop “test” ✓", kind: .mac, model: "Mac16,1", fingerprint: key.fingerprint,
+            keys: PairedDeviceKeys(answer: JWK(P256.Signing.PrivateKey().publicKey)), pairedAt: .now)
+        laptop.lastUsedAt = .now
+        let known = KnownMacs(store: Macs(), maker: Keys(), model: "Mac16,10")
+        let signing = P256.Signing.PrivateKey().publicKey
+        try await known.addKnownMac(
+            KnownMac(
+                id: try #require(RemoteDeviceID(JWK(signing).thumbprint)), deviceID: key.id, name: "Studio",
+                fingerprint: DeviceFingerprint(spki: Data("studio".utf8)), signingKey: signing.x963Representation,
+                sealingKey: P256.KeyAgreement.PrivateKey().publicKey.x963Representation,
+                addresses: [KnownMacAddress(host: "fd7a::2", port: 7400)], pairedAt: .now))
         let store = FakeRemoteStore(
             settings: RemoteSettings(network: true),
-            devices: RemoteDeviceBook(
-                thisMac: DeviceFingerprint(spki: Data("this".utf8)), paired: [laptop], reached: [studio]))
-        let remote = RemoteSessions(store: store, access: Self.access(), launcher: FakeRemoteHelperLauncher())
-        try Self.check(try await remote.remoteDevices(), "devices")
+            devices: RemoteDeviceBook(thisMac: DeviceFingerprint(spki: Data("this".utf8))))
+        let api = DeviceAccess(
+            store: FakePairedDeviceStore(PairedDeviceBook(devices: [laptop])), keys: FakeMacRemoteKeyStore(),
+            audit: FakeAuditRecorder(), surroundings: .studio)
+        let remote = RemoteSessions(
+            store: store, access: Self.access(), launcher: FakeRemoteHelperLauncher(), api: api, knownMacs: known)
+        let devices = try await remote.remoteDevices()
+        #expect(devices.paired.count == 1 && devices.reached.count == 1)
+        try Self.check(devices, "devices")
         try Self.check(RemoteDevices(thisMac: nil, paired: [], reached: []), "devices")
         _ = try await remote.open(
             RemoteAgentHello(
@@ -117,13 +129,13 @@ import Testing
                     DeviceMCPHello(
                         client: AgentClient(key: "cdhash:ab", kind: .adHoc, name: HostileGuest.hostile),
                         profile: .readOnly)),
-                era: .stdio, address: "192.168.1.20:52160"))
+                era: .modern, address: "192.168.1.20:52160"))
         let connections = try await remote.remoteConnections()
-        #expect(connections.map(\.device) == [laptop.id] && connections.map(\.era) == [.stdio])
+        #expect(connections.map(\.device) == [laptop.id])
         try Self.check(connections, "connections")
         try Self.check(try await remote.remoteStatus(), "status")
 
-        // Replacing a key that needs permission invalidates existing pairings (ADR-0151).
+        // A new key invalidates existing pairings.
         try await remote.reportNetwork(.keyRefused(.needsPermission))
         let refused = try await remote.remoteStatus()
         #expect(refused.deviceKey == .needsPermission)
@@ -140,6 +152,18 @@ import Testing
         try Self.check(renewal, "key/new")
         try Self.check(renewal.status, "key/allow")
         try Self.check(try await remote.changeRemoteSettings(RemoteSettingsChange(network: false)), "set")
+    }
+
+    private struct Macs: KnownMacStore {
+        func knownMacs() throws -> KnownMacBook { KnownMacBook() }
+        func save(_ book: KnownMacBook) throws {}
+        func deviceKeys() throws -> MacDeviceKeys? { nil }
+        func save(_ keys: MacDeviceKeys) throws {}
+    }
+
+    private struct Keys: MacDeviceKeyMaker {
+        func makeAnswerKey() throws -> MacDeviceKeys.Key { throw CancellationError() }
+        func makeConfirmationKey() throws -> MacDeviceKeys.Key? { nil }
     }
 
     // The browser at the tailnet name: its state, a passkey's link and the passkeys listed (ADR-0174).

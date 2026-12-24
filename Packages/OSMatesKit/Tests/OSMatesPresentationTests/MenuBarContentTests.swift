@@ -256,10 +256,10 @@ import Testing
     }
 }
 
-// ADR-0151 point 7: a paired Mac's questions count with this Mac's, and the item opens the one the panel shows
+// A paired Mac's questions count with this Mac's, and the item opens the one the panel shows
 // first.
 extension MenuBarContentTests {
-    static let studio = RemoteDeviceID()
+    static let studio = OtherMacsFeedTests.studio
 
     static func question(_ sequence: UInt64) -> ApprovalRequest {
         ApprovalRequest(

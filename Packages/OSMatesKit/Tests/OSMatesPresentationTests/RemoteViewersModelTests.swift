@@ -9,7 +9,7 @@ import Testing
 // The app follows who views its machines from osmatesd, for the menu bar extra's marks (ADR-0174).
 @MainActor @Suite(.timeLimit(.minutes(1))) struct RemoteViewersModelTests {
     static let studio = DeviceReference(
-        id: RemoteDeviceID("mac-0123456789ab") ?? RemoteDeviceID(), name: "Studio",
+        id: .passkey(), name: "Studio",
         fingerprint: DeviceFingerprint(spki: Data("studio".utf8)))
 
     @Test func eachReadWaitsAfterTheLastAndAFailureShowsNobody() async throws {

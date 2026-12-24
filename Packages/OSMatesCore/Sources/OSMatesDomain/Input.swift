@@ -166,7 +166,7 @@ public enum InputCaller: Hashable, Codable, Sendable {
     case window
     // OSMates' own presses: signing in and a macOS set-up's typing.
     case osmatesd
-    // A view of the machine on a paired Mac, one caller each, named by the worker when it opens (ADR-0174).
+    // A view of the machine on a paired device, one caller each, named by the worker when it opens (ADR-0174).
     case view(UUID)
 
     // The person's own hands: the window and views, whose input takes control from an agent (ADR-0085).

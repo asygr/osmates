@@ -12,9 +12,8 @@ import Testing
 // person's crash reports for a summary (ADR-0126); the boot check of another app's disk and of an unpacked image
 // (ADR-0117); checksums and user-data a person or an MCP client gives; the cast osmatesd writes of a program's output;
 // the console text diagnostics keep; a desktop creation's console lines (ADR-0136) and the template for agents'
-// (ADR-0162); what a helper reads of another Mac and the app of its helper (ADR-0151); a macOS guest's
-// `softwareupdate --list` (ADR-0133); a Windows machine's variable store before a firmware update (ADR-0172); a
-// view's messages between two Macs; a browser's passkey at the tailnet name (ADR-0174); Windows PowerShell's
+// (ADR-0162); a macOS guest's `softwareupdate --list` (ADR-0133); a Windows machine's variable store before a firmware
+// update (ADR-0172); a browser's passkey at the tailnet name (ADR-0174); Windows PowerShell's
 // standard error from a guest's command; a registry's manifest and config for a pulled template (ADR-0186); a USB
 // device's descriptors and strings (ADR-0191); an audit export read back from a collector's folder (ADR-0196); and a
 // registry's cosign signature of an organization's image (ADR-0197); and a guest agent's report of its desktop's
@@ -24,8 +23,8 @@ enum DomainFuzzTargets {
         WorkspaceStreamFuzz.target, SSHHostKeyFuzz.target, GPTFuzz.target, AsciicastTextFuzz.target, UDFFuzz.target,
         WIMListFuzz.target, CrashSummaryFuzz.target, EFIBootCheckFuzz.target, ImageChecksumFuzz.target,
         UserDataFuzz.target, CastWriterFuzz.target, DiagnosticsTextFuzz.target, DesktopSetUpConsoleFuzz.target,
-        PairingMessageFuzz.target, DeviceMessageFuzz.target, TemplateSealConsoleFuzz.target,
-        SoftwareUpdateListingFuzz.target, VariableStoreLayoutFuzz.target, ViewMessageFuzz.target, WebAuthnFuzz.target,
+        TemplateSealConsoleFuzz.target,
+        SoftwareUpdateListingFuzz.target, VariableStoreLayoutFuzz.target, WebAuthnFuzz.target,
         PowerShellStandardErrorFuzz.target, MachineImageFuzz.target, OAuthFormsFuzz.target, USBDescriptorsFuzz.target,
         AuditExportFuzz.target, ImageSignatureFuzz.target, DisplayLayoutFuzz.target, RemoteAnswerFuzz.target,
     ]

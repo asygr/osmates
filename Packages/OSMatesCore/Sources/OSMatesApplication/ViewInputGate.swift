@@ -15,8 +15,6 @@ public final class ViewInputGate: Sendable {
         case expired
     }
 
-    // When the worker opened the view, on its own clock; marks count from here.
-    public let opened: ContinuousClock.Instant
     private let now: @Sendable () -> ContinuousClock.Instant
     // Whether the other process closed the view's socket. Its end is read here, where input is handed over: the message
     // that says so waits behind the input that came before it, also in a worker that was hung.
@@ -24,26 +22,14 @@ public final class ViewInputGate: Sendable {
     private let open = Mutex(true)
 
     public init(
-        opened: ContinuousClock.Instant = .now, now: @escaping @Sendable () -> ContinuousClock.Instant = { .now },
+        now: @escaping @Sendable () -> ContinuousClock.Instant = { .now },
         hasLeft: @escaping @Sendable () -> Bool = { false }
     ) {
-        self.opened = opened
         self.now = now
         self.hasLeft = hasLeft
     }
 
     public var isOpen: Bool { open.withLock { $0 } && !hasLeft() }
-
-    // The mark the worker writes: milliseconds since the view opened.
-    public var mark: UInt64 {
-        UInt64(max(0, ((now() - opened) / .milliseconds(1)).rounded(.down)))
-    }
-
-    // An item's deadline: the mark it names and 10 seconds, never later than 10 seconds after the person made it.
-    public func deadline(after mark: UInt64) -> InputDeadline {
-        InputDeadline(
-            instant: opened + .milliseconds(Int64(clamping: mark)) + ViewInputAllowance.maximumAge, gate: self)
-    }
 
     public func deadline(at instant: ContinuousClock.Instant) -> InputDeadline {
         InputDeadline(instant: instant, gate: self)

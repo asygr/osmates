@@ -18,7 +18,7 @@ import Testing
 
     @Test func aClosedGateQueuesNoPressMoveOrScrollAndAReleaseStillGoes() async throws {
         let gate = ViewInputGate()
-        let deadline = gate.deadline(after: gate.mark)
+        let deadline = gate.deadline(at: .now + .seconds(10))
         gate.close()
 
         for action: InputAction in [
@@ -36,8 +36,7 @@ import Testing
     }
 
     @Test func anItemPastItsDeadlineLeavesNothingDown() async throws {
-        let gate = ViewInputGate(opened: .now - .seconds(20))
-        let deadline = gate.deadline(after: 0)
+        let deadline = ViewInputGate().deadline(at: .now - .seconds(1))
 
         await #expect(throws: InputError.inputExpired) {
             try await input.perform(
@@ -50,8 +49,8 @@ import Testing
     }
 
     @Test(arguments: [true, false]) func aMouseReportPastTheGateGoesNowhere(_ isClosed: Bool) async throws {
-        let gate = isClosed ? ViewInputGate() : ViewInputGate(opened: .now - .seconds(20))
-        let deadline = gate.deadline(after: 0)
+        let gate = ViewInputGate()
+        let deadline = gate.deadline(at: .now + .seconds(isClosed ? 10 : -1))
         if isClosed { gate.close() }
         for report in [MouseReport(deltaX: 5), MouseReport(buttons: [.left]), MouseReport(wheelY: 1)] {
             await #expect(throws: InputError.inputExpired, "\(report)") {
@@ -78,11 +77,11 @@ import Testing
 
     // The view's time stands still, so a loaded Mac's slow turns do not run out the item's 10 seconds.
     @Test func anOpenGateDeliversWithinTheDeadline() async throws {
-        let opened = ContinuousClock.now
-        let gate = ViewInputGate(opened: opened, now: { opened })
+        let now = ContinuousClock.now
+        let gate = ViewInputGate(now: { now })
         try await input.perform(
             [.move(to: point), .buttonDown(.left, at: point)], width: 800, height: 600,
-            deadline: gate.deadline(after: gate.mark))
+            deadline: gate.deadline(at: now))
         #expect(input.tablet.backlog.waiting + input.tablet.backlog.taken == 2)
     }
 }

@@ -1,11 +1,11 @@
 import CryptoKit
 import Foundation
 
-// What Remote serves; everything is off until the person turns it on (ADR-0150, ADR-0151).
+// What Remote serves; everything is off until the person turns it on (ADR-0150, ADR-0263).
 public struct RemoteSettings: Codable, Hashable, Sendable {
     // MCP over HTTP on port 7330 of 127.0.0.1 and ::1.
     public var local: Bool
-    // This Network: the Device listener on port 7331 of every interface, for the person's paired Macs.
+    // This Network: the remote API on port 7331 of every interface, for the person's paired devices.
     public var network: Bool
     // The browser at this Mac's tailnet name, on port 7332 of its tailnet addresses, with passkeys (ADR-0174).
     public var tailnet: Bool
@@ -305,12 +305,10 @@ public struct RemoteTokenCreated: Codable, Hashable, Sendable {
     }
 }
 
-// How a client speaks MCP: over HTTP, 2026-07-28 without a protocol session or 2025-03-26 to 2025-11-25 with one; or
-// as lines from a paired Mac's `osmates mcp --mac`, a session for each of its processes (ADR-0151 point 6).
+// How a client speaks MCP over HTTP: 2026-07-28 without a protocol session or 2025-03-26 to 2025-11-25 with one.
 public enum RemoteEra: String, Codable, Hashable, Sendable, CaseIterable {
     case modern
     case legacy
-    case stdio
 }
 
 // Trusted as `osmates mcp`'s hello is: the `.remote` service takes only the helper's signature (ADR-0150 point 8).
@@ -360,8 +358,7 @@ public struct RemoteAgentSession: Codable, Hashable, Sendable {
     }
 }
 
-// Kept by osmatesd up to 2 minutes while no helper has it, or while a paired Mac's cut connection comes back
-// (ADR-0150 point 9, ADR-0151 point 6).
+// Kept by osmatesd up to 2 minutes while no helper has it (ADR-0150 point 9).
 public struct RemoteDetachedSession: Codable, Hashable, Sendable {
     public var id: RemoteSessionID
     public var credential: RemoteCredentialID
@@ -394,35 +391,31 @@ public struct RemoteDetachedSession: Codable, Hashable, Sendable {
 }
 
 // What osmates-remoted follows: the settings, the sessions osmatesd still has for it, those it may take back, and for
-// This Network the Macs it pins, the pairing window, the machine networks it closes out and the dials it makes.
-// osmatesd never sends the helper a request, so each of these rides here (ADR-0151 point 5).
+// This Network the devices it takes, the machine networks it closes out and the dials it makes. osmatesd never sends the
+// helper a request, so each of these rides here.
 public struct RemoteHelperState: Codable, Hashable, Sendable {
     public var sequence: UInt64
     public var settings: RemoteSettings
     public var open: Set<RemoteSessionID>
     public var detached: [RemoteDetachedSession]
-    public var paired: [PairedMac]
-    // Until when any self-signed client may pair.
-    public var pairingUntil: Date?
     // osmatesd's own networks' subnets and prefixes.
     public var machineNetworks: [IPRange]
     public var dials: [RemoteDial]
     // The person's latest ask of the device key, until the helper answers it.
     public var keyRequest: DeviceKeyRequest?
-    // The device key the paired Macs know, which the helper uses and never makes again in its place.
+    // The device key the paired devices know, which the helper uses and never makes again in its place.
     public var thisMac: DeviceFingerprint?
     // While the Tailnet listener is on: the passkeys that sign in and the browsers that get Web Push (ADR-0174).
     public var passkeys: [TailnetPasskey]
     // The funnel config OSMates added and the grants whose tokens the helper may keep (ADR-0194).
     public var cloud: CloudHelperState
-    // The remote API's, while This Network is on.
+    // The devices it takes, while This Network is on.
     public var api: DeviceListenerState
 
     public init(
         sequence: UInt64, settings: RemoteSettings, open: Set<RemoteSessionID> = [],
-        detached: [RemoteDetachedSession] = [], paired: [PairedMac] = [],
-        pairingUntil: Date? = nil, machineNetworks: [IPRange] = [],
-        dials: [RemoteDial] = [], keyRequest: DeviceKeyRequest? = nil, thisMac: DeviceFingerprint? = nil,
+        detached: [RemoteDetachedSession] = [], machineNetworks: [IPRange] = [], dials: [RemoteDial] = [],
+        keyRequest: DeviceKeyRequest? = nil, thisMac: DeviceFingerprint? = nil,
         passkeys: [TailnetPasskey] = [], cloud: CloudHelperState = CloudHelperState(),
         api: DeviceListenerState = DeviceListenerState()
     ) {
@@ -430,8 +423,6 @@ public struct RemoteHelperState: Codable, Hashable, Sendable {
         self.settings = settings
         self.open = open
         self.detached = detached
-        self.paired = paired
-        self.pairingUntil = pairingUntil
         self.machineNetworks = machineNetworks
         self.dials = dials
         self.keyRequest = keyRequest
@@ -495,12 +486,12 @@ public struct RemoteStatus: Codable, Hashable, Sendable {
     @StatedReason public var networkProblem: FailureReason?
     // It listens, but macOS keeps OSMates off the local network, so Bonjour doesn't announce this Mac (TN3179).
     public var localNetworkDenied: Bool
-    // This Mac's device certificate, which a paired Mac pins.
+    // This Mac's device certificate, which a paired device pins.
     public var fingerprint: DeviceFingerprint?
     // Set when the key needs the person, as This Network's listener or a connection out found it: Allow… for
     // `needsPermission`, else a new key.
     public var deviceKey: DeviceKeyProblem?
-    public var pairedMacs: Int
+    public var pairedDevices: Int
     public var reachedMacs: Int
     // The Tailnet listener, as osmates-remoted last reported it while it is on: its name and address when it serves.
     public var tailnet: TailnetState
@@ -513,7 +504,7 @@ public struct RemoteStatus: Codable, Hashable, Sendable {
     public init(
         settings: RemoteSettings, url: String = LocalListener.url, tokens: Int, connections: Int, helperRunning: Bool,
         networkListening: Bool = false, networkProblem: FailureReason? = nil, localNetworkDenied: Bool = false,
-        fingerprint: DeviceFingerprint? = nil, deviceKey: DeviceKeyProblem? = nil, pairedMacs: Int = 0,
+        fingerprint: DeviceFingerprint? = nil, deviceKey: DeviceKeyProblem? = nil, pairedDevices: Int = 0,
         reachedMacs: Int = 0, tailnet: TailnetState = .off, passkeys: Int = 0, cloud: CloudState = .off,
         cloudGrants: Int = 0
     ) {
@@ -527,7 +518,7 @@ public struct RemoteStatus: Codable, Hashable, Sendable {
         self.localNetworkDenied = localNetworkDenied
         self.fingerprint = fingerprint
         self.deviceKey = deviceKey
-        self.pairedMacs = pairedMacs
+        self.pairedDevices = pairedDevices
         self.reachedMacs = reachedMacs
         self.tailnet = tailnet
         self.passkeys = passkeys

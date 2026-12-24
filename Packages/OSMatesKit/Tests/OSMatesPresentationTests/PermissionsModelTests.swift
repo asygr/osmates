@@ -95,7 +95,7 @@ import Testing
             WaitingQuestion(question(1, helper, .machine(other, name: "other", shares: []))),
             WaitingQuestion(question(2, claude, .newMachines)),
             WaitingQuestion(
-                question(3, claude, .machine(other, name: "windows", shares: [])), mac: RemoteDeviceID(),
+                question(3, claude, .machine(other, name: "windows", shares: [])), mac: .passkey(),
                 macName: "Mac mini")
         )
     }

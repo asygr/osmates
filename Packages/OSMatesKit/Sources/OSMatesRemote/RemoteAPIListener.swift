@@ -30,9 +30,10 @@ public final class RemoteAPIListener: DeviceListening, Sendable {
 
     // `screen` reads the worker's socket behind a view, and `terminal` the stream to a machine's SSH port.
     public convenience init(
-        port: UInt16, identity: DeviceIdentity, state: RemoteHelperState,
+        port: UInt16 = NetworkListener.port, identity: DeviceIdentity, state: RemoteHelperState,
         service: any DeviceCallService & DeviceScreenOpener & DeviceTerminalOpener,
-        agents: (any DeviceMCPEndpoint)? = nil, screen: @escaping @Sendable (FileHandle) -> any ViewChannel,
+        agents: (any DeviceMCPEndpoint)? = nil, advertises: Bool,
+        screen: @escaping @Sendable (FileHandle) -> any ViewChannel,
         terminal: @escaping @Sendable (FileHandle) throws -> any HostStream
     ) async throws {
         let sockets = RemoteSockets(
@@ -46,13 +47,13 @@ public final class RemoteAPIListener: DeviceListening, Sendable {
             api: RemoteAPI(
                 service: service, operations: RemoteOperations(service: service, events: events, sockets: sockets),
                 agents: agents),
-            sockets: sockets, events: events)
+            sockets: sockets, events: events, advertises: advertises)
     }
 
     // `admits` decides before TLS.
     init(
         port: UInt16, identity: DeviceIdentity, state: RemoteHelperState, service: any DeviceCallService,
-        api: RemoteAPI, sockets: RemoteSockets? = nil, events: RemoteEvents? = nil,
+        api: RemoteAPI, sockets: RemoteSockets? = nil, events: RemoteEvents? = nil, advertises: Bool = false,
         admits: @escaping @Sendable (DevicePeer, DevicePeerFilter) -> Bool = { peer, filter in filter.admits(peer) },
         limits: Limits = Limits(), now: @escaping @Sendable () -> Date = { .now }
     ) async throws {
@@ -64,6 +65,10 @@ public final class RemoteAPIListener: DeviceListening, Sendable {
             RemoteAdmission(state.api), limits: limits.connections, now: now, report: reports.send)
         let parameters = Self.parameters(DeviceTLS.remoteAPI(identity, admits: connections.admits))
         let listener = try NWListener(using: parameters, on: NWEndpoint.Port(rawValue: port) ?? .any)
+        if advertises {
+            listener.service = NWListener.Service(
+                name: nil, type: NetworkListener.serviceType, domain: nil, txtRecord: NWTXTRecord(["v": "2"]))
+        }
         let http = RemoteHTTPChannel(
             requests: Self.requests(api, caller: connections.caller, note: connections.note, reports: reports),
             limits: limits, sockets: { _ in sockets },

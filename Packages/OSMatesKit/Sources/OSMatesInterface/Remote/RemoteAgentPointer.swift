@@ -6,7 +6,7 @@ import SwiftUI
 // A view, not a child window as in the machine window: agents' screenshots read the other Mac's display (ADR-0085).
 struct RemoteAgentPointer: NSViewRepresentable {
     let holder: String?
-    let pointer: ViewPoint?
+    let pointer: DisplayPoint?
     // In the video area's top-left points.
     let place: CGPoint?
 
@@ -22,7 +22,7 @@ struct RemoteAgentPointer: NSViewRepresentable {
 @MainActor
 final class RemoteAgentPointerView: NSView {
     private let content = AgentPointerView(frame: .zero)
-    private var shown: ViewPoint?
+    private var shown: DisplayPoint?
     private var place: CGPoint?
     // A later point makes an earlier move stale.
     private var generation = 0
@@ -48,7 +48,7 @@ final class RemoteAgentPointerView: NSView {
         keepPlace()
     }
 
-    func show(holder: String?, pointer: ViewPoint?, at place: CGPoint?) {
+    func show(holder: String?, pointer: DisplayPoint?, at place: CGPoint?) {
         if let holder, content.holder != holder {
             content.holder = holder
         }
@@ -72,10 +72,10 @@ final class RemoteAgentPointerView: NSView {
     private func keepPlace() {
         guard let shown, let place else { return }
         AgentPointerView.withoutAnimation { content.pointerPosition = position(of: place) }
-        content.update(pointer: content.pointerFrame, target: nil, element: nil, pixel: shown.displayPoint)
+        content.update(pointer: content.pointerFrame, target: nil, element: nil, pixel: shown)
     }
 
-    private func move(to pointer: ViewPoint, first: Bool, turn: Int) async {
+    private func move(to pointer: DisplayPoint, first: Bool, turn: Int) async {
         guard let place else { return }
         let destination = position(of: place)
         let from = content.pointerPosition
@@ -100,7 +100,7 @@ final class RemoteAgentPointerView: NSView {
             await content.animate(duration, timing: .easeOut) { self.content.pointerPosition = destination }
         }
         guard turn == generation else { return }
-        content.update(pointer: content.pointerFrame, target: nil, element: nil, pixel: pointer.displayPoint)
+        content.update(pointer: content.pointerFrame, target: nil, element: nil, pixel: pointer)
         // At rest the pointer dims, so that the guest's own shows through.
         try? await Task.sleep(for: AgentPointerMotion.dimsAfter)
         guard turn == generation, !Task.isCancelled else { return }

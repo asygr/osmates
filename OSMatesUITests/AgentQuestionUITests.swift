@@ -140,7 +140,7 @@ final class AgentQuestionUITests: UITestCase {
     }
 
     // A paired Mac's question, through this Mac paired with itself: it waits the same, names that Mac, and is answered
-    // through it (ADR-0151 point 7).
+    // through it (ADR-0279).
     @MainActor
     func testAPairedMacsQuestionWaitsWhileThePersonChecksActivityAndRemoves() throws {
         let status = try UITestSupport.osmates("remote", "status")

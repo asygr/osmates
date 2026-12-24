@@ -1,6 +1,6 @@
 import Foundation
 
-// Why a paired Mac, the browser or a cloud client is not served.
+// Why a paired device, the browser or a cloud client is not served.
 public indirect enum RemoteFailure: Codable, Hashable, Sendable, Worded {
     case updating
     case sessionEnded
@@ -15,7 +15,6 @@ public indirect enum RemoteFailure: Codable, Hashable, Sendable, Worded {
     case listenersDidNotClose
     case localOff
     case networkOff
-    case networkOffForPairing
     case keyRefused(String)
     case keyTooLate
     case deviceKey(DeviceKeyProblem)
@@ -23,14 +22,6 @@ public indirect enum RemoteFailure: Codable, Hashable, Sendable, Worded {
     case notListening(DeviceKeyProblem)
     case noLongerPaired
     case noSignIn
-    case noAnswer
-    case unreachableNow
-    case answerNotConfirmed
-    case pairingUnanswered(address: String)
-    case pairingNotUnderstood(address: String)
-    case pairingEndedBeforeCode(host: String)
-    case pairingNotKept
-    case pairingNotSaved(FailureReason)
     case otherMac(OtherMacFailure, name: String)
 
     public func description(in words: Wording) -> String {
@@ -67,8 +58,6 @@ public indirect enum RemoteFailure: Codable, Hashable, Sendable, Worded {
             words("Local is off on this Mac")
         case .networkOff:
             words("This Network is off on this Mac")
-        case .networkOffForPairing:
-            words("This Network is off: turn it on before you pair a Mac")
         case .keyRefused(let problem):
             words("the login keychain didn't take a new device key: \(problem)")
         case .keyTooLate:
@@ -81,22 +70,6 @@ public indirect enum RemoteFailure: Codable, Hashable, Sendable, Worded {
             words("that Mac is no longer paired")
         case .noSignIn:
             words("the other Mac didn't sign the machine in")
-        case .noAnswer:
-            words("the other Mac didn't answer")
-        case .unreachableNow:
-            words("the other Mac can't be reached now")
-        case .answerNotConfirmed:
-            words("the other Mac didn't confirm the answer")
-        case .pairingUnanswered(let address):
-            words("\(address) closed the connection or didn't answer in time.")
-        case .pairingNotUnderstood(let address):
-            words("\(address) sent what the device protocol doesn't take.")
-        case .pairingEndedBeforeCode(let host):
-            words("The pairing ended before the code was typed on \(host).")
-        case .pairingNotKept:
-            words("The pairing wasn't kept.")
-        case .pairingNotSaved(let reason):
-            words("osmatesd didn't keep the pairing: \(words.reason(reason))")
         case .otherMac(let failure, let name):
             failure.description(of: name, in: words)
         }

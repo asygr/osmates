@@ -34,39 +34,36 @@ extension RemoteViewReason {
 }
 
 extension RemoteMachineModel {
-    // The pointer the view draws for the agent.
-    public var shownAgentPointer: ViewPoint? {
-        guard let screen else { return agentPointer }
-        guard let display = screen.display else { return nil }
-        return ViewPoint(
-            epoch: DisplayEpoch(rawValue: UInt32(display.id)), x: Int(screen.pointer.place.x),
-            y: Int(screen.pointer.place.y))
+    // The agent's pointer, in the display's pixels.
+    public var agentPointer: DisplayPoint? {
+        guard screen.display != nil else { return nil }
+        return DisplayPoint(x: Int(screen.pointer.place.x), y: Int(screen.pointer.place.y))
     }
 
     // More than one only when the machine has it.
-    public var displays: [ScreenDisplay] { screen?.displays ?? [] }
+    public var displays: [ScreenDisplay] { screen.displays }
 
     public var displayID: UInt8? {
-        get { screen?.displayID }
-        set { if let newValue { screen?.show(display: newValue) } }
+        get { screen.displayID }
+        set { if let newValue { screen.show(display: newValue) } }
     }
 
     // What the pointer over the display looks like. Nil leaves the Mac's own.
     public var pointerLook: ScreenPointer.Look? {
-        guard let screen, screen.takesInput else { return nil }
+        guard screen.takesInput else { return nil }
         return screen.pointer.look
     }
 
     // Points of the window for a pixel of the machine's.
     public var pictureScale: Double {
-        guard let display = screen?.display, let frame = pictureFrame(of: display) else { return 1 }
+        guard let display = screen.display, let frame = pictureFrame(of: display) else { return 1 }
         return frame.width / Double(display.width)
     }
 
     // The pixels the window shows of a display, for the other Mac to send no more.
     public func show(width: Double, height: Double, scale: Double, framesPerSecond: Int) {
         guard width >= 1, height >= 1 else { return }
-        screen?.setSize(
+        screen.setSize(
             .init(width: Int(width * scale), height: Int(height * scale)), framesPerSecond: framesPerSecond)
     }
 
@@ -76,12 +73,12 @@ extension RemoteMachineModel {
         let scale = min(bounds.width / Double(display.width), bounds.height / Double(display.height))
         let size = CGSize(width: Double(display.width) * scale, height: Double(display.height) * scale)
         return CGRect(
-            x: bounds.x + (bounds.width - size.width) / 2, y: bounds.y + (bounds.height - size.height) / 2,
-            width: size.width, height: size.height)
+            x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2, width: size.width,
+            height: size.height)
     }
 
     // A press or a scroll beside the picture goes nowhere. A move or a release there goes to the picture's edge.
-    func point(_ event: Pointer, x: Double, y: Double, on screen: ScreenViewer) {
+    public func pointer(_ event: Pointer, x: Double, y: Double) {
         guard let display = screen.display, let frame = pictureFrame(of: display) else { return }
         switch event {
         case .press, .scroll: guard frame.contains(CGPoint(x: x, y: y)) else { return }
@@ -105,12 +102,13 @@ extension RemoteMachineModel {
     }
 
     // The agent's pointer in `bounds`, while the agent drives.
-    var screenPointerPlace: (x: Double, y: Double)? {
-        guard let screen, phase == .showing, lease?.isPaused == false, let display = screen.display,
+    public var agentPointerPlace: CGPoint? {
+        guard phase == .showing, lease?.isPaused == false, let display = screen.display,
             let frame = pictureFrame(of: display)
         else { return nil }
         let scale = frame.width / Double(display.width)
-        return (frame.minX + screen.pointer.place.x * scale, frame.minY + screen.pointer.place.y * scale)
+        return CGPoint(
+            x: frame.minX + screen.pointer.place.x * scale, y: frame.minY + screen.pointer.place.y * scale)
     }
 }
 

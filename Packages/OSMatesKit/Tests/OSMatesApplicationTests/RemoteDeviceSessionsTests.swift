@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import OSMatesDomain
 import OSMatesExpectations
@@ -6,66 +7,79 @@ import Testing
 
 @testable import OSMatesApplication
 
-// ADR-0151 points 4 to 6.
+// The agents of the Macs paired with this one, this Mac's key, and the connections to the Macs it reaches (ADR-0279).
 @Suite(.timeLimit(.minutes(1))) struct RemoteDeviceSessionsTests {
     let world = AgentWorld()
-    static let laptop = PairedMac(
-        id: RemoteDeviceID("mac-0123456789ab")!, name: "Laptop",
-        fingerprint: DeviceFingerprint(spki: Data("laptop".utf8)),
-        pairedAt: Date(timeIntervalSince1970: 0))
-    static let studio = RemoteMac(
-        id: RemoteDeviceID("mac-abcdefabcdef")!, name: "Studio",
-        fingerprint: DeviceFingerprint(spki: Data("studio".utf8)),
-        address: "studio.local", pairedAt: Date(timeIntervalSince1970: 0))
+    static let laptop = device("Laptop")
+    static let studio = KnownMacsTests.mac()
     static let claude = AgentClient(
         key: #"identifier "com.anthropic.claude-code""#, kind: .team, name: "claude-code",
         organization: "Anthropic PBC", reportedName: "Claude Code")
-    let store = FakeRemoteStore(
-        settings: RemoteSettings(network: true), devices: RemoteDeviceBook(paired: [laptop], reached: [studio]))
+    let store = FakeRemoteStore(settings: RemoteSettings(network: true))
     let launcher = FakeRemoteHelperLauncher()
+    let devices = FakePairedDeviceStore(PairedDeviceBook(devices: [laptop]))
+    let known = KnownMacsTests.Store()
+    let api: DeviceAccess
+    let macs: KnownMacs
 
-    func remote(
-        detached: Duration = .seconds(120), dial: Duration = .seconds(30), keyRequest: Duration = .seconds(10)
-    ) -> RemoteSessions {
+    init() {
+        known.book.withLock { $0.add(Self.studio) }
+        api = DeviceAccess(
+            store: devices, keys: FakeMacRemoteKeyStore(), audit: FakeAuditRecorder(), surroundings: .studio,
+            timing: .init(poll: .milliseconds(2)))
+        macs = KnownMacs(
+            store: known, maker: KnownMacsTests.Maker(), model: "Mac16,10", timing: .init(poll: .milliseconds(5)))
+    }
+
+    static func device(_ name: String, kind: PairedDevice.Kind = .mac, fingerprint: DeviceFingerprint? = nil)
+        -> PairedDevice
+    {
+        let key = DeviceTLSKey(P256.Signing.PrivateKey().publicKey)
+        return PairedDevice(
+            id: key.id, name: name, kind: kind, fingerprint: fingerprint ?? key.fingerprint,
+            keys: PairedDeviceKeys(answer: JWK(P256.Signing.PrivateKey().publicKey)),
+            pairedAt: Date(timeIntervalSince1970: 0))
+    }
+
+    func remote(detached: Duration = .seconds(120), keyRequest: Duration = .seconds(10)) -> RemoteSessions {
         let world = world
         return RemoteSessions(
             store: store, access: world.access, launcher: launcher,
             timing: RemoteSessions.Timing(
-                detached: detached, poll: .milliseconds(5), wakePause: .milliseconds(10), dial: dial,
-                keyRequest: keyRequest),
+                detached: detached, poll: .milliseconds(5), wakePause: .milliseconds(10), keyRequest: keyRequest),
             now: { world.clock.now }, machineNetworks: { [IPRange("10.77.0.0/24")!] },
-            sessionEnded: { await world.supervisor.agentSessionEnded($0) })
+            sessionEnded: { await world.supervisor.agentSessionEnded($0) }, api: api, knownMacs: macs)
     }
 
     static func hello(
         _ client: AgentClient = claude, profile: AgentProfile = .operator, resuming: RemoteSessionID? = nil
     ) -> RemoteAgentHello {
         RemoteAgentHello(
-            credential: .device(laptop.id, DeviceMCPHello(client: client, profile: profile)), era: .stdio,
+            credential: .device(laptop.id, DeviceMCPHello(client: client, profile: profile)), era: .legacy,
             resuming: resuming, address: "192.168.1.20:52160")
     }
 
     @Test func aPairedMacsCommandIsAnAgentSessionOfItsClientOnThisMac() async throws {
         let remote = remote()
         let (session, info, _) = try await remote.open(Self.hello())
-        #expect(session.client.key == #"remote:mac-0123456789ab:identifier "com.anthropic.claude-code""#)
+        #expect(session.client.key == #"remote:\#(Self.laptop.id):identifier "com.anthropic.claude-code""#)
         #expect(session.client.name == "claude-code on Laptop" && session.client.kind == .team)
         #expect(session.transport == .device && session.profile == .operator)
         #expect(
             session.remote
                 == RemoteOrigin(
-                    listener: .device, address: "192.168.1.20:52160", era: .stdio, device: Self.laptop.reference))
+                    listener: .device, address: "192.168.1.20:52160", era: .legacy, device: Self.laptop.reference))
         #expect(info.credential == .device(Self.laptop.id, client: Self.claude.key) && info.expiresAt == nil)
         #expect(try await remote.remoteConnections().map(\.client) == ["claude-code on Laptop"])
 
-        // Each command is its own session, as each `osmates mcp` process is.
+        // An older client's session is its connection's alone.
         let (other, _, _) = try await remote.open(Self.hello())
         #expect(other.id != session.id)
 
         let guest = AgentClient.guest(of: VirtualMachineID(), named: "dev")
         await #expect(throws: ServiceError.self) { try await remote.open(Self.hello(guest)) }
         let stranger = RemoteAgentHello(
-            credential: .device(RemoteDeviceID(), DeviceMCPHello(client: Self.claude, profile: .full)), era: .stdio,
+            credential: .device(.passkey(), DeviceMCPHello(client: Self.claude, profile: .full)), era: .legacy,
             address: "192.168.1.30:1")
         await #expect(throws: ServiceError.deviceNotAllowed("it isn't paired with this Mac")) {
             try await remote.open(stranger)
@@ -85,6 +99,7 @@ import Testing
     // As revocation ends a token's: its sessions with their leases, and what the person allowed its clients.
     @Test func unpairingEndsSessionsLeasesAndGrants() async throws {
         let remote = remote()
+        await remote.start()
         let machine = try await world.machine()
         try await world.run(machine)
         let (session, _, _) = try await remote.open(Self.hello())
@@ -97,7 +112,7 @@ import Testing
         try await eventually(timeout: .seconds(10)) { await world.access.session(session.id) == nil }
         #expect(try await world.supervisor.info(of: "dev").control == nil)
         #expect(try await !world.person.permissions().grants.contains { $0.clientKey == session.client.key })
-        #expect(store.devices?.paired.isEmpty == true)
+        #expect(devices.book.devices.isEmpty)
         await #expect(throws: ServiceError.self) { try await remote.open(Self.hello()) }
     }
 
@@ -107,7 +122,7 @@ import Testing
         await remote.attachmentEnded(attachment)
         let state = try await remote.helperState(after: nil, waiting: .zero)
         #expect(state.detached.map(\.id) == [session.id.remote])
-        #expect(state.detached.first?.era == .stdio && state.detached.first?.profile == .operator)
+        #expect(state.detached.first?.era == .legacy && state.detached.first?.profile == .operator)
 
         let (back, _, _) = try await remote.open(Self.hello(resuming: session.id.remote))
         #expect(back.id == session.id)
@@ -135,7 +150,7 @@ import Testing
         let handoff = Data(#"{"answered":[],"lines":[],"unread":""}"#.utf8)
         try await remote.handOff([
             RemoteDetachedSession(
-                id: info.id, credential: info.credential, era: .stdio, address: "192.168.1.20:52160",
+                id: info.id, credential: info.credential, era: .legacy, address: "192.168.1.20:52160",
                 handoff: handoff, profile: .operator)
         ])
         await remote.attachmentEnded(attachment)
@@ -165,7 +180,7 @@ import Testing
         let after = RemoteSessions(
             store: store, access: access, launcher: launcher,
             timing: RemoteSessions.Timing(poll: .milliseconds(5)), now: { clock.now },
-            sessionEnded: { await supervisor.agentSessionEnded($0) })
+            sessionEnded: { await supervisor.agentSessionEnded($0) }, api: api)
         try await after.handOff([kept])
         let opened = try #require(await access.session(session.id))
         #expect(opened.client == session.client && opened.client.name == "claude-code on Laptop")
@@ -185,7 +200,7 @@ import Testing
         let other = RemoteSessions(
             store: store, access: access, launcher: launcher,
             timing: RemoteSessions.Timing(poll: .milliseconds(5)), now: { clock.now },
-            sessionEnded: { await supervisor.agentSessionEnded($0) })
+            sessionEnded: { await supervisor.agentSessionEnded($0) }, api: api)
         try await after.endRemoteSession(info.id)
         try await eventually(timeout: .seconds(10)) { try await world.supervisor.info(of: "dev").control == nil }
         let (again, againInfo, againAttachment) = try await before.open(Self.hello())
@@ -209,7 +224,7 @@ import Testing
         try await eventually(timeout: .seconds(10)) { await world.access.session(device.id) == nil }
         #expect(await world.access.session(http.id) != nil)
         let state = try await remote.helperState(after: nil, waiting: .zero)
-        #expect(state.paired.isEmpty && state.machineNetworks.isEmpty && state.pairingUntil == nil)
+        #expect(state.api.devices.isEmpty && state.machineNetworks.isEmpty)
     }
 
     // MARK: - The device key
@@ -240,7 +255,7 @@ import Testing
         let allowed = try await asking.value
         _ = try await again.value
         #expect(allowed.deviceKey == nil && allowed.fingerprint == fingerprint)
-        #expect(store.devices?.paired == [Self.laptop] && store.devices?.reached.map(\.id) == [Self.studio.id])
+        #expect(devices.book.devices == [Self.laptop] && known.book.withLock { $0.macs } == [Self.studio])
         #expect(try await remote.helperState(after: nil, waiting: .zero).keyRequest == nil, "one ask, one dialog")
 
         try await remote.reportNetwork(.listening)
@@ -266,6 +281,7 @@ import Testing
     // The old key goes with every pairing, both ways, and the paired Macs' sessions end with their leases and grants.
     @Test func aNewKeyDropsEveryPairingAndThePairedMacsSessions() async throws {
         let remote = remote()
+        await remote.start()
         let machine = try await world.machine()
         try await world.run(machine)
         let (session, _, _) = try await remote.open(Self.hello())
@@ -281,6 +297,7 @@ import Testing
         #expect(renewal.dropped.map(\.id) == [Self.laptop.id, Self.studio.id])
         #expect(renewal.status.fingerprint == made)
         #expect(store.devices == RemoteDeviceBook(thisMac: made))
+        #expect(devices.book.devices.isEmpty && known.book.withLock { $0.macs.isEmpty })
         try await eventually(timeout: .seconds(10)) { await world.access.session(session.id) == nil }
         #expect(try await world.supervisor.info(of: "dev").control == nil)
         #expect(try await !world.person.permissions().grants.contains { $0.clientKey == session.client.key })
@@ -291,7 +308,7 @@ import Testing
         let renewing = Task { try await remote.renewDeviceKey() }
         try await remote.deviceKeyDone(try await keyRequest(remote), .refused(.denied))
         await #expect(throws: ServiceError.self) { try await renewing.value }
-        #expect(store.devices?.paired == [Self.laptop])
+        #expect(devices.book.devices == [Self.laptop])
         #expect(try await remote.remoteStatus().deviceKey == .denied)
 
         // The dialog may still be open: the person's answer comes later, and the ask says how it stands now.
@@ -300,7 +317,7 @@ import Testing
         await #expect(throws: ServiceError.remoteUnavailable(.remote(.keyTooLate))) {
             try await remote.renewDeviceKey()
         }
-        #expect(store.devices?.paired == [Self.laptop])
+        #expect(devices.book.devices == [Self.laptop])
     }
 
     @Test func aMacThatOnlyConnectsOutRecoversItsKeyWithThisNetworkOff() async throws {
@@ -309,20 +326,14 @@ import Testing
         let fingerprint = DeviceFingerprint(spki: Data("this".utf8))
         _ = try await remote.helperHello(RemoteHelperHello(fingerprint: fingerprint))
         await remote.helperConnected()
-        func dial(_ outcome: RemoteDialOutcome) async throws -> Result<RemoteMacConnection, any Error> {
-            let asking = Task { try await remote.connect(RemoteMacRequest(mac: "Studio", route: .events), client: nil) }
-            try await eventually(timeout: .seconds(10)) {
-                try await !remote.helperState(after: nil, waiting: .zero).dials.isEmpty
-            }
-            let dial = try #require(try await remote.helperState(after: nil, waiting: .zero).dials.first)
-            try await remote.dialed(dial.id, outcome, socket: Pipe().fileHandleForReading)
-            return await asking.result.map { $0.connection }
+        func dial(_ outcome: RemoteDialOutcome) async throws -> RemoteDialOutcome {
+            let asking = Task { await remote.dial(RemoteDial(to: .requests(Self.studio)), within: .seconds(30)) }
+            let dial = try await waitingDial(remote)
+            try await remote.dialed(dial.id, outcome, socket: nil)
+            return await asking.value.outcome
         }
 
-        let refused = try await dial(.keyRefused(.needsPermission))
-        #expect(throws: ServiceError.remoteUnavailable(.remote(.deviceKey(.needsPermission)))) {
-            try refused.get()
-        }
+        #expect(try await dial(.keyRefused(.needsPermission)) == .keyRefused(.needsPermission))
         let waiting = try await remote.remoteStatus()
         #expect(!waiting.settings.network && waiting.deviceKey == .needsPermission)
         #expect(waiting.networkProblem == nil && !waiting.networkListening)
@@ -337,9 +348,9 @@ import Testing
         let denying = Task { try await remote.allowDeviceKey() }
         try await remote.deviceKeyDone(try await keyRequest(remote), .refused(.denied))
         #expect(try await denying.value.deviceKey == .denied)
-        _ = try await dial(.connected(session: nil)).get()
+        #expect(try await dial(.connected) == .connected)
         #expect(try await remote.remoteStatus().deviceKey == nil, "the key served the dial")
-        #expect(store.devices?.paired == [Self.laptop] && store.devices?.reached.map(\.id) == [Self.studio.id])
+        #expect(devices.book.devices == [Self.laptop] && known.book.withLock { $0.macs } == [Self.studio])
     }
 
     @Test func aPairedMacsProfileBoundsItsSessions() async throws {
@@ -370,146 +381,66 @@ import Testing
         #expect(await refusal(world.gate(back)) == .profile(.readOnly), "taken back, still read only")
     }
 
-    // MARK: - The pairing window
+    // MARK: - Unpairing
 
-    @Test func theHostKeepsAKeyOnlyOnceThePersonTypesItsCode() async throws {
+    // Two Macs that use each other are each a device and a known Mac under one key.
+    @Test func unpairingAMacRemovesBothWays() async throws {
+        let studio = Self.device("Studio", fingerprint: Self.studio.fingerprint)
+        try devices.save(PairedDeviceBook(devices: [Self.laptop, studio]))
         let remote = remote()
-        let opened = try await remote.openPairingWindow()
-        #expect(opened.open && opened.askingName == nil)
-        let state = try await remote.helperState(after: nil, waiting: .zero)
-        #expect(state.pairingUntil == opened.expires && state.machineNetworks == [IPRange("10.77.0.0/24")!])
+        let listed = try await remote.remoteDevices()
+        #expect(listed.paired.map(\.name) == ["Laptop", "Studio"] && listed.reached.map(\.name) == ["Studio"])
 
-        let fingerprint = DeviceFingerprint(spki: Data("desk".utf8))
-        let asking = Task {
-            try await remote.askPairing(PairingAsk(name: "Desk", fingerprint: fingerprint, code: "042917"))
-        }
-        try await eventually(timeout: .seconds(10)) {
-            try await remote.pairingStatus(after: nil, waiting: .zero).askingName == "Desk"
-        }
-        let busy = try await remote.askPairing(PairingAsk(name: "Other", fingerprint: fingerprint, code: "000000"))
-        #expect(busy == .refused(.busy), "one Mac at a time")
-        #expect(try await remote.typePairingCode("042918") == .wrong(triesLeft: 4))
-        #expect(!(store.devices?.paired.contains { $0.fingerprint == fingerprint } ?? true))
-
-        guard case .paired(let mac) = try await remote.typePairingCode("042917") else {
-            Issue.record("not paired")
-            return
-        }
-        #expect(try await asking.value == .paired(mac))
-        #expect(store.devices?.paired.contains(mac) == true)
-        let after = try await remote.pairingStatus(after: nil, waiting: .zero)
-        #expect(!after.open && after.paired == mac && after.ended == .paired)
-        let next = try await remote.helperState(after: nil, waiting: .zero)
-        #expect(next.paired.contains(mac) && next.pairingUntil == nil)
-
-        // The other Mac's person said no: the key goes again.
-        try await remote.forgetPairedMac(fingerprint)
-        #expect(!(store.devices?.paired.contains { $0.fingerprint == fingerprint } ?? true))
-    }
-
-    @Test func aMacThatLeavesGivesTheWindowBackAndAClosedWindowAnswersItsAsk() async throws {
-        let remote = remote()
-        _ = try await remote.openPairingWindow()
-        let first = DeviceFingerprint(spki: Data("one".utf8))
-        let leaving = Task { try await remote.askPairing(PairingAsk(name: "One", fingerprint: first, code: "111111")) }
-        try await eventually(timeout: .seconds(10)) {
-            try await remote.pairingStatus(after: nil, waiting: .zero).askingName == "One"
-        }
-        try await remote.pairingAskEnded(first)
-        #expect(try await leaving.value == .refused(.closed))
-        #expect(try await remote.pairingStatus(after: nil, waiting: .zero).open)
-
-        let second = DeviceFingerprint(spki: Data("two".utf8))
-        let waiting = Task { try await remote.askPairing(PairingAsk(name: "Two", fingerprint: second, code: "222222")) }
-        try await eventually(timeout: .seconds(10)) {
-            try await remote.pairingStatus(after: nil, waiting: .zero).askingName == "Two"
-        }
-        try await remote.closePairingWindow()
-        #expect(try await waiting.value == .refused(.closed))
-        await #expect(throws: ServiceError.self) {
-            store.saveSettingsQuietly(RemoteSettings(network: false))
-            _ = try await self.remote(detached: .seconds(1)).openPairingWindow()
+        _ = try await remote.unpairDevice("Studio")
+        #expect(devices.book.devices == [Self.laptop] && known.book.withLock { $0.macs.isEmpty })
+        await #expect(throws: ServiceError.invalidInput(FailureReason(RemoteDeviceProblem.noSuchMac("Studio")))) {
+            try await remote.unpairDevice("Studio")
         }
     }
 
-    @Test func theOtherMacKeepsTheHostOnceByItsKey() async throws {
+    @Test func aNameOfTwoDevicesNeedsTheID() async throws {
+        let other = Self.device("Studio")
+        try devices.save(PairedDeviceBook(devices: [other]))
         let remote = remote()
-        let again = RemoteMac(
-            name: "Studio (renamed)", fingerprint: Self.studio.fingerprint, address: "100.64.0.2",
-            pairedAt: Date(timeIntervalSince1970: 10))
-        let kept = try await remote.rememberRemoteMac(again)
-        #expect(kept.id == Self.studio.id && store.devices?.reached == [kept])
-        await #expect(throws: ServiceError.self) {
-            _ = try await remote.rememberRemoteMac(
-                RemoteMac(name: "bad\nname", fingerprint: Self.studio.fingerprint, address: "x", pairedAt: .now))
+        await #expect(throws: ServiceError.invalidInput(FailureReason(RemoteDeviceProblem.ambiguous("Studio")))) {
+            try await remote.unpairDevice("Studio")
         }
-        #expect(try await remote.unpairDevice(Self.studio.id.rawValue).id == Self.studio.id)
-        #expect(store.devices?.reached.isEmpty == true)
+        #expect(try await remote.unpairDevice(other.id.rawValue) == other.reference)
+        #expect(devices.book.devices.isEmpty && known.book.withLock { $0.macs } == [Self.studio])
+        #expect(try await remote.unpairDevice(Self.studio.id.rawValue) == Self.studio.reference)
     }
 
     // MARK: - Dials
 
-    @Test func aDialHandsTheHelpersSocketToWhoAsked() async throws {
-        let remote = remote()
-        let asking = Task {
-            try await remote.connect(
-                RemoteMacRequest(mac: "Studio", route: .mcp(profile: .readOnly, resuming: nil)), client: Self.claude)
-        }
+    func waitingDial(_ remote: RemoteSessions) async throws -> RemoteDial {
         try await eventually(timeout: .seconds(10)) {
             try await !remote.helperState(after: nil, waiting: .zero).dials.isEmpty
         }
-        let dial = try #require(try await remote.helperState(after: nil, waiting: .zero).dials.first)
-        #expect(dial.pin == Self.studio.fingerprint && dial.address == "studio.local" && dial.name == "Studio")
-        #expect(dial.route == .mcp(DeviceMCPHello(client: Self.claude, profile: .readOnly)))
-        #expect(launcher.wakes == 1, "a dial starts the helper")
-
-        let session = RemoteSessionID()
-        try await remote.dialed(dial.id, .connected(session: session), socket: Pipe().fileHandleForReading)
-        let (connection, _) = try await asking.value
-        #expect(connection.session == session && connection.mac?.id == Self.studio.id)
-        #expect(try await remote.helperState(after: nil, waiting: .zero).dials.isEmpty)
-        #expect(store.devices?.reached.first?.lastSeenAt != nil)
-
-        await #expect(
-            throws: ServiceError.notPermitted(
-                PermissionDenial(operation: "an agent's session on another Mac", reason: .unidentifiedClient))
-        ) {
-            _ = try await remote.connect(
-                RemoteMacRequest(mac: "Studio", route: .mcp(profile: .full, resuming: nil)), client: nil)
-        }
+        return try #require(try await remote.helperState(after: nil, waiting: .zero).dials.first)
     }
 
-    @Test func aDialFailsWithWhatTheHostSaid() async throws {
+    @Test func aDialHandsTheHelpersSocketToWhoAsked() async throws {
         let remote = remote()
-        let asking = Task { try await remote.connect(RemoteMacRequest(mac: "Studio", route: .events), client: nil) }
-        try await eventually(timeout: .seconds(10)) {
-            try await !remote.helperState(after: nil, waiting: .zero).dials.isEmpty
-        }
-        let dial = try #require(try await remote.helperState(after: nil, waiting: .zero).dials.first)
-        try await remote.dialed(
-            dial.id,
-            .failed(DeviceRefusal(code: "deviceProtocolMismatch", message: "Studio", version: 2)), socket: nil)
-        await #expect(throws: ServiceError.deviceProtocolMismatch(update: "Studio")) { _ = try await asking.value }
+        let asking = Task { await remote.dial(RemoteDial(to: .requests(Self.studio)), within: .seconds(30)) }
+        let dial = try await waitingDial(remote)
+        #expect(dial.to == .requests(Self.studio))
+        #expect(launcher.wakes == 1, "a dial starts the helper")
 
-        // The helper closes what it made when its late answer is refused.
-        let unanswered = self.remote(dial: .milliseconds(300))
-        let late = Task {
-            try await unanswered.connect(RemoteMacRequest(mac: "studio.local:7400", route: .pair), client: nil)
-        }
-        try await eventually(timeout: .seconds(10)) {
-            try await !unanswered.helperState(after: nil, waiting: .zero).dials.isEmpty
-        }
-        let abandoned = try #require(try await unanswered.helperState(after: nil, waiting: .zero).dials.first)
-        await #expect(throws: ServiceError.remoteUnavailable("osmates-remoted didn't reach the other Mac in time")) {
-            _ = try await late.value
-        }
-        #expect(try await unanswered.helperState(after: nil, waiting: .zero).dials.isEmpty)
+        try await remote.dialed(dial.id, .connected, socket: Pipe().fileHandleForReading)
+        let answer = await asking.value
+        #expect(answer.outcome == .connected && answer.socket != nil)
+        #expect(try await remote.helperState(after: nil, waiting: .zero).dials.isEmpty)
+    }
+
+    // The helper closes what it made when its late answer is refused.
+    @Test func aDialNobodyAnswersEnds() async throws {
+        let remote = remote()
+        let asking = Task { await remote.dial(RemoteDial(to: .requests(Self.studio)), within: .milliseconds(300)) }
+        let abandoned = try await waitingDial(remote)
+        #expect(await asking.value.outcome == .failed("osmates-remoted didn't reach the other Mac in time"))
+        #expect(try await remote.helperState(after: nil, waiting: .zero).dials.isEmpty)
         await #expect(throws: ServiceError.remoteUnavailable("osmatesd no longer waits for this connection")) {
-            try await unanswered.dialed(
-                abandoned.id, .connected(session: nil), socket: Pipe().fileHandleForReading)
-        }
-        await #expect(throws: ServiceError.self) {
-            _ = try await unanswered.connect(RemoteMacRequest(mac: "Nowhere", route: .events), client: nil)
+            try await remote.dialed(abandoned.id, .connected, socket: Pipe().fileHandleForReading)
         }
     }
 
@@ -522,7 +453,7 @@ import Testing
         await remote.helperConnected()
         let status = try await remote.remoteStatus()
         #expect(status.fingerprint == fingerprint && status.networkProblem == "port 7331 is held")
-        #expect(status.pairedMacs == 1 && status.reachedMacs == 1 && !status.networkListening)
+        #expect(status.pairedDevices == 1 && status.reachedMacs == 1 && !status.networkListening)
         try await remote.reportNetwork(.listening)
         #expect(try await remote.remoteStatus().networkListening)
     }
@@ -561,20 +492,5 @@ import Testing
 
         _ = try await unanswered.changeRemoteSettings(RemoteSettingsChange(network: false))
         try await unanswered.machineNetworksChanged()
-    }
-
-    // The end of a connection an unpairing closed is recorded as the Mac it began as, once.
-    @Test func aConnectionsEndIsTheMacItBeganAsAfterAnUnpairing() async throws {
-        let remote = remote()
-        let begun = try await remote.deviceConnection(Self.laptop.id, route: .events, address: "a:1", opened: true)
-        _ = try await remote.unpairDevice("Laptop")
-        let ended = try await remote.deviceConnection(Self.laptop.id, route: .events, address: "a:1", opened: false)
-        #expect(begun == Self.laptop.reference && ended == Self.laptop.reference)
-        await #expect(throws: ServiceError.self) {
-            _ = try await remote.deviceConnection(Self.laptop.id, route: .events, address: "a:1", opened: false)
-        }
-        await #expect(throws: ServiceError.self) {
-            _ = try await remote.deviceConnection(Self.laptop.id, route: .events, address: "a:2", opened: true)
-        }
     }
 }

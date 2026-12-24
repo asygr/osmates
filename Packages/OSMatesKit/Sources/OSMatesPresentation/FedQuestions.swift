@@ -45,11 +45,13 @@ final class FedQuestions: AgentAccessService, Sendable {
 
     func answer(_ id: ApprovalID, with answer: ApprovalAnswer) async throws { try await send(id, answer) }
 
-    func permissions() async throws -> AgentPermissions { throw RemoteQuestions.notHere }
-    func grant(_ request: GrantRequest) async throws -> PermissionGrant { throw RemoteQuestions.notHere }
-    func revoke(_ request: RevokeRequest) async throws -> Int { throw RemoteQuestions.notHere }
+    private static let notHere = ServiceError.deviceNotAllowed("a paired Mac only lists and answers its questions")
+
+    func permissions() async throws -> AgentPermissions { throw Self.notHere }
+    func grant(_ request: GrantRequest) async throws -> PermissionGrant { throw Self.notHere }
+    func revoke(_ request: RevokeRequest) async throws -> Int { throw Self.notHere }
     func waitForApproval(_ id: ApprovalID, waiting wait: Duration, keepingOpen: Bool) async throws -> Bool {
-        throw RemoteQuestions.notHere
+        throw Self.notHere
     }
-    func machineAccess() async throws -> [VirtualMachineID: MachineAccess] { throw RemoteQuestions.notHere }
+    func machineAccess() async throws -> [VirtualMachineID: MachineAccess] { throw Self.notHere }
 }

@@ -54,15 +54,15 @@ import Testing
         }
         let runner = VirtualMachineRunner(
             id: spec.id, worker: 77, coordinator: coordinator, engine: engine, hostNetwork: FakeHostNetwork(),
-            retryDelays: [.milliseconds(1)], guestAgents: .success(FakeGuestAgent.packages), viewChannels: pair,
-            screenHost: host, screenChannels: pair)
+            retryDelays: [.milliseconds(1)], guestAgents: .success(FakeGuestAgent.packages), screenHost: host,
+            screenChannels: pair)
         let run = Task { [spec] in await runner.run(MachineAssignment(spec: spec)) }
         try await eventually { coordinator.reportedStates == [.running] }
         return (runner, try #require(engine.machines.last), run, coordinator)
     }
 
     private func open(_ runner: VirtualMachineRunner, _ view: UUID = UUID()) async throws -> Host.Screen {
-        _ = try await runner.openView(view, viewer: "iPhone", as: .screen)
+        _ = try await runner.openView(view, viewer: "iPhone")
         return try #require(host.screens.withLock { $0.last })
     }
 
@@ -77,11 +77,9 @@ import Testing
         let (runner, machine, run, coordinator) = try await running()
         let view = UUID()
         let screen = try await open(runner, view)
-        _ = try await runner.openView(UUID(), viewer: "Studio", as: .view)
-        for kind in RemoteViewKind.allCases {
-            await #expect(throws: ServiceError.remoteViewUnavailable(machine: "alpine", reason: .tooManyViews)) {
-                _ = try await runner.openView(UUID(), viewer: "Mini", as: kind)
-            }
+        _ = try await runner.openView(UUID(), viewer: "Studio")
+        await #expect(throws: ServiceError.remoteViewUnavailable(machine: "alpine", reason: .tooManyViews)) {
+            _ = try await runner.openView(UUID(), viewer: "Mini")
         }
         await runner.screenEnded(view, .closed)
         #expect(!screen.gate.isOpen)

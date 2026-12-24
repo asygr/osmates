@@ -3,7 +3,7 @@ import OSMatesPresentation
 import OSMatesTesting
 import Testing
 
-// Connect to a Mac... lists the Macs the local network announces while it shows, and browses no longer (ADR-0151 point 10).
+// Connect to a Mac... lists the Macs the local network announces while it shows, and browses no longer.
 @MainActor
 @Suite(.timeLimit(.minutes(1))) struct NearbyMacsModelTests {
     @Test func listsWhatIsAnnouncedWhileItFollows() async throws {

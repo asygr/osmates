@@ -21,7 +21,7 @@ final class RemoteDisplayView: NSView {
     }
     private var tracking: NSTrackingArea?
 
-    init(layer videoLayer: AVSampleBufferDisplayLayer = AVSampleBufferDisplayLayer()) {
+    init(layer videoLayer: AVSampleBufferDisplayLayer) {
         self.videoLayer = videoLayer
         super.init(frame: .zero)
         videoLayer.videoGravity = .resizeAspect
@@ -171,11 +171,10 @@ final class RemoteInputCapture {
         }
         view.windowChanged = { [weak self] window in self?.follow(window) }
         view.boundsChanged = { [weak model] bounds, scale, framesPerSecond in
-            model?.bounds = ViewRect(x: 0, y: 0, width: bounds.width, height: bounds.height)
+            model?.bounds = bounds.size
             model?.show(
                 width: bounds.width, height: bounds.height, scale: scale, framesPerSecond: framesPerSecond)
         }
-        model.onStall = { [weak self] in self?.release() }
         follow(view.window)
     }
 
@@ -190,8 +189,8 @@ final class RemoteInputCapture {
         apply(state.machineChanged(takesInput: false))
     }
 
-    // Control-Option, or input that could no longer land.
-    func release() {
+    // Control-Option.
+    private func release() {
         let change = state.personReleases()
         _ = window?.makeFirstResponder(nil)
         apply(change)

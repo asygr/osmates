@@ -5,7 +5,7 @@ import os
 
 // A Virtualization.framework machine's picture for its views, from the guest's own capture, paced by the views'
 // reservations and restarted by token after each resize span (ADR-0174 points 4 and 8).
-public actor GuestScreenSource: ViewSource, CanvasSource {
+public actor GuestScreenSource: CanvasSource {
     public struct Timing: Sendable {
         public var reconnect: Duration
         public var retry: Duration
@@ -36,7 +36,6 @@ public actor GuestScreenSource: ViewSource, CanvasSource {
     private let openChannel: Open
     private let display: Display
     private let interval: Duration
-    private let encoder: ViewStream.MakeEncoder
     private let timing: Timing
     private let canvas = ViewCanvasBuffer()
     private var hub: ViewHub?
@@ -61,37 +60,17 @@ public actor GuestScreenSource: ViewSource, CanvasSource {
 
     public init(
         open: @escaping Open, display: @escaping Display, interval: Duration = .milliseconds(33),
-        timing: Timing = Timing(), encoder: @escaping ViewStream.MakeEncoder = ViewStream.hardwareEncoder
+        timing: Timing = Timing()
     ) {
         openChannel = open
         self.display = display
         self.interval = interval
         self.timing = timing
-        self.encoder = encoder
-    }
-
-    public func open(_ view: UUID, write: @escaping @Sendable (ViewMessage) -> Void) async throws -> any ViewPicture {
-        let hub = await readyHub()
-        let stream = await hub.attach(view, write: write)
-        startWatching()
-        connectIfNeeded()
-        return HubPicture(view: view, hub: hub, stream: stream) { [weak self] in await self?.viewEnded() }
     }
 
     public func attach(
         _ view: UUID, _ make: @Sendable (any ViewCanvas, @escaping @Sendable () -> Void) -> any CanvasViewer
     ) async -> @Sendable () async -> Void {
-        let hub = await readyHub()
-        await hub.attach(view, make)
-        startWatching()
-        connectIfNeeded()
-        return { [weak self] in
-            await hub.detach(view)
-            await self?.viewEnded()
-        }
-    }
-
-    private func readyHub() async -> ViewHub {
         let hub = madeHub()
         lingering?.cancel()
         lingering = nil
@@ -101,12 +80,18 @@ public actor GuestScreenSource: ViewSource, CanvasSource {
         if capture == nil, format == nil {
             await hub.hold(.agentNotUp)
         }
-        return hub
+        await hub.attach(view, make)
+        startWatching()
+        connectIfNeeded()
+        return { [weak self] in
+            await hub.detach(view)
+            await self?.viewEnded()
+        }
     }
 
     private func madeHub() -> ViewHub {
         if let hub { return hub }
-        let made = ViewHub(canvas: canvas, interval: interval, encoder: encoder) { [weak self] in
+        let made = ViewHub(canvas: canvas, interval: interval) { [weak self] in
             Task { await self?.topUp() }
         }
         hub = made

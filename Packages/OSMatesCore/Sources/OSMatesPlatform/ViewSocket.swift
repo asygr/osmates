@@ -5,12 +5,10 @@ import OSMatesApplication
 import OSMatesDomain
 import Synchronization
 
-// A view's socket: whole view messages by their 5-byte header, a length past the view's cap ending it, and writes that
-// never wait. It stops reading while `limit` bytes wait for the reader, so the writer waits instead (ADR-0174).
+// A view's socket: whole `ScreenLink` messages by their 5-byte header, a length past their cap ending it, and writes
+// that never wait. It stops reading while a message of the largest size waits for the reader, so the writer waits
+// instead (ADR-0174).
 public final class ViewSocket: ViewChannel, Sendable {
-    // A frame at the cap and a few small messages behind it.
-    public static let defaultLimit = ViewMessage.headerSize + ViewMessage.maximumPayload + 64 * 1024
-
     public let messages: AsyncStream<Data>
     private let continuation: AsyncStream<Data>.Continuation
     // Its own duplicate of the handed descriptor, closed once both sources are cancelled, as Dispatch requires.
@@ -35,11 +33,9 @@ public final class ViewSocket: ViewChannel, Sendable {
 
         let state = Mutex(State())
         let limit: Int
-        let largest: Int
 
-        init(limit: Int, largest: Int) {
+        init(limit: Int) {
             self.limit = limit
-            self.largest = largest
         }
 
         func taken(_ count: Int) {
@@ -81,15 +77,12 @@ public final class ViewSocket: ViewChannel, Sendable {
         }
     }
 
-    // A message is a type, its length and at most `largest` bytes: a view's, or a `ScreenLink`.
-    public init(
-        _ handle: FileHandle, limit: Int = ViewSocket.defaultLimit, largest: Int = ViewMessage.maximumPayload
-    ) {
+    public init(_ handle: FileHandle, limit: Int = ScreenLink.headerSize + ScreenLink.maximumPayload) {
         let descriptor = dup(handle.fileDescriptor)
         try? handle.close()
         _ = fcntl(descriptor, F_SETFD, FD_CLOEXEC)
         self.descriptor = descriptor
-        let sources = Sources(limit: limit, largest: largest)
+        let sources = Sources(limit: limit)
         self.sources = sources
         let (queued, continuation) = AsyncStream.makeStream(of: Data.self, bufferingPolicy: .unbounded)
         self.continuation = continuation
@@ -146,11 +139,11 @@ public final class ViewSocket: ViewChannel, Sendable {
                 let ready = sources.state.withLock { state -> [Data]? in
                     state.buffer.append(contentsOf: chunk.prefix(count))
                     var ready: [Data] = []
-                    while state.buffer.count >= ViewMessage.headerSize {
+                    while state.buffer.count >= ScreenLink.headerSize {
                         let start = state.buffer.startIndex
                         let length = state.buffer[start + 1..<start + 5].reduce(0) { $0 << 8 | Int($1) }
-                        guard length <= sources.largest else { return nil }
-                        let whole = ViewMessage.headerSize + length
+                        guard length <= ScreenLink.maximumPayload else { return nil }
+                        let whole = ScreenLink.headerSize + length
                         guard state.buffer.count >= whole else { break }
                         ready.append(Data(state.buffer[start..<start + whole]))
                         state.buffer = Data(state.buffer[(start + whole)...])
@@ -267,12 +260,6 @@ public final class ViewSocket: ViewChannel, Sendable {
 }
 
 extension SocketPairs {
-    // A view's pair: this end read and written as view messages, the other handed on (ADR-0174).
-    public static func views() throws -> (local: any ViewChannel, remote: FileHandle) {
-        let (local, remote) = try pair()
-        return (ViewSocket(local), remote)
-    }
-
     // A screen's pair, which carries `ScreenLink`.
     public static func screens() throws -> (local: any ViewChannel, remote: FileHandle) {
         let (local, remote) = try pair()
@@ -287,8 +274,7 @@ extension SocketPairs {
 
     // Either end of a screen's pair.
     public static func screen(_ handle: FileHandle) -> any ViewChannel {
-        ViewSocket(
-            handle, limit: ViewMessage.headerSize + ScreenLink.maximumPayload, largest: ScreenLink.maximumPayload)
+        ViewSocket(handle)
     }
 
     private static func pair() throws -> (local: FileHandle, remote: FileHandle) {

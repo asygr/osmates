@@ -2,7 +2,7 @@
 
 The X.509 library `osmates-remoted` makes its self-signed device certificate with: a P-256 key in the login keychain,
 subject `OSMates device` and a random serial, which This Network's listener and its dials present
-([ADR-0151](../../docs/adr/0151-mac-pairing-and-remote-machine-control.md)).
+([ADR-0263](../../docs/adr/0263-the-remote-apis-server.md)).
 `osmatesd` links it too, for its credential authority's certificates and revocation list
 ([ADR-0160](../../docs/adr/0160-proxy-credentials.md)) and a boot loader's Authenticode signatures
 ([ADR-0167](../../docs/adr/0167-secure-boot-for-signed-linux-loaders.md)), and the iPhone and iPad app

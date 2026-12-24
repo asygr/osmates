@@ -3,33 +3,14 @@
     "DeviceFingerprint": {
       "type": "string"
     },
-    "PairedMac": {
-      "properties": {
-        "fingerprint": {
-          "$ref": "#/$defs/DeviceFingerprint"
-        },
-        "id": {
-          "$ref": "#/$defs/RemoteDeviceID"
-        },
-        "lastSeenAt": {
-          "format": "date-time",
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        },
-        "pairedAt": {
-          "format": "date-time",
-          "type": "string"
-        }
-      },
-      "required": [
-        "fingerprint",
-        "id",
-        "name",
-        "pairedAt"
+    "PairedDevice.Kind": {
+      "enum": [
+        "iPhone",
+        "iPad",
+        "appleWatch",
+        "mac"
       ],
-      "type": "object"
+      "type": "string"
     },
     "PasskeyListing": {
       "properties": {
@@ -70,7 +51,42 @@
     "RemoteDeviceID": {
       "type": "string"
     },
-    "RemoteMac": {
+    "RemoteDevices.Paired": {
+      "properties": {
+        "fingerprint": {
+          "$ref": "#/$defs/DeviceFingerprint"
+        },
+        "id": {
+          "$ref": "#/$defs/RemoteDeviceID"
+        },
+        "kind": {
+          "$ref": "#/$defs/PairedDevice.Kind"
+        },
+        "lastSeenAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "pairedAt": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "fingerprint",
+        "id",
+        "kind",
+        "name",
+        "pairedAt"
+      ],
+      "type": "object"
+    },
+    "RemoteDevices.Reached": {
       "properties": {
         "address": {
           "type": "string"
@@ -80,10 +96,6 @@
         },
         "id": {
           "$ref": "#/$defs/RemoteDeviceID"
-        },
-        "lastSeenAt": {
-          "format": "date-time",
-          "type": "string"
         },
         "name": {
           "type": "string"
@@ -111,7 +123,7 @@
   "properties": {
     "paired": {
       "items": {
-        "$ref": "#/$defs/PairedMac"
+        "$ref": "#/$defs/RemoteDevices.Paired"
       },
       "type": "array"
     },
@@ -123,7 +135,7 @@
     },
     "reached": {
       "items": {
-        "$ref": "#/$defs/RemoteMac"
+        "$ref": "#/$defs/RemoteDevices.Reached"
       },
       "type": "array"
     },

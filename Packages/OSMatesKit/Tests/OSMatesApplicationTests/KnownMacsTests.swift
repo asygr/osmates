@@ -55,7 +55,7 @@ import Testing
             store: store, maker: maker, model: "Mac16,10",
             timing: .init(poll: .milliseconds(5), arrival: .milliseconds(20)))
         macs.dial { [dials] dial, _ in
-            if case .known(let known) = dial.route { dials.withLock { $0.append(known) } }
+            dials.withLock { $0.append(dial.to) }
             return (outcome, nil)
         }
         return macs
@@ -121,8 +121,8 @@ import Testing
         let with = try await macs.macDeviceKeys()
         #expect(with.answer == without.answer && with.confirmation != nil)
         let shown = dials.withLock { $0 }
-        #expect(shown.count == 4 && shown.last == .pair(with.publicKeys, model: "Mac16,10"))
-        #expect(shown.first == .pair(without.publicKeys, model: "Mac16,10"))
+        #expect(shown.count == 4 && shown.last == .pair(address: "studio.local", with.publicKeys, model: "Mac16,10"))
+        #expect(shown.first == .pair(address: "studio.local", without.publicKeys, model: "Mac16,10"))
     }
 
     @Test func aScreenIsOnlyAPathOfTheDocumentAndAnAgentNeedsItsProgram() async throws {
@@ -146,7 +146,7 @@ import Testing
             try await refused.ask(studio.id.rawValue, toTake: arrival, key: UUID())
         }
         #expect(refusal?.explanation.problem == "The disk is full." && refusal?.explanation.kind != .temporary)
-        let away = macs(answering: .failed(DeviceRefusal(code: "remoteUnavailable", message: "Nobody answers.")))
+        let away = macs(answering: .failed("Nobody answers."))
         let silence = await #expect(throws: ServiceFailure.self) {
             try await away.arrival("job", on: studio.id.rawValue)
         }

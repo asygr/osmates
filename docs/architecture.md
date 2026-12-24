@@ -161,10 +161,10 @@ The app owns the library, creator, settings, agent approvals, notifications and 
 to daemon services over XPC and registers the LaunchAgents. It runs no machine. Its menu bar extra can keep it present
 without an open window. The app also collects optional crash and usage reports; other shipped processes do not send
 those reports. Machine windows belong to workers, so their lifetime is independent of the library window. The app
-also shows a paired Mac's machine in a remote window, which plays its view through `OSMatesVideo`
+also shows a paired Mac's machine in a remote window, which the remote API's viewer plays
 ([ADR-0047](adr/0047-library-window-and-machine-creator.md), [ADR-0111](adr/0111-running-machines-in-menu-bar.md),
 [ADR-0126](adr/0126-optional-crash-reports-and-usage-statistics.md),
-[ADR-0155](adr/0155-library-window-and-shared-engine.md), [ADR-0174](adr/0174-remote-view-and-control.md)). Its
+[ADR-0155](adr/0155-library-window-and-shared-engine.md), [ADR-0279](adr/0279-a-mac-is-a-client-of-another.md)). Its
 App Intents, which Shortcuts, Spotlight and Siri run in the app's process, start, stop, suspend and snapshot library
 machines through the same connection, as the person, and open no OSMates window
 ([ADR-0180](adr/0180-app-intents-for-library-machines.md)). Its Agent windows run the person's own coding agent as a
@@ -265,16 +265,16 @@ or run a VM itself ([ADR-0012](adr/0012-mcp-server.md), [ADR-0056](adr/0056-ssh.
 
 ### `osmates-remoted`, Remote's helper
 
-The remote LaunchAgent owns authenticated HTTP MCP on port 7330 of `127.0.0.1` and `::1`, paired-Mac connections on
-port 7331, the browser at the Mac's tailnet name on port 7332, cloud clients that the person's Tailscale Funnel
-forwards to `127.0.0.1:7333`, and outgoing remote connections, Web Push included. It translates those transports into
-daemon requests, opening a separate XPC session for each agent session. Local access uses bearer tokens; paired Macs use
-authenticated TLS and pinned identities; browsers use passkeys under the certificate Tailscale issues; cloud clients use
-OAuth access tokens, whose grants osmatesd keeps and decides. The helper alone links the remote networking libraries.
-This keeps HTTP, WebAuthn, OAuth and remote protocol parsing out of the daemon and the machine workers
-([ADR-0150](adr/0150-local-mcp-over-authenticated-http.md),
-[ADR-0151](adr/0151-mac-pairing-and-remote-machine-control.md), [ADR-0174](adr/0174-remote-view-and-control.md),
-[ADR-0194](adr/0194-cloud-clients-through-tailscale-funnel.md)).
+The remote LaunchAgent owns authenticated HTTP MCP on port 7330 of `127.0.0.1` and `::1`, the [remote
+API](remote-protocol.md) for the person's Macs, iPhones and iPads on port 7331 and for browsers at the Mac's tailnet name
+on port 7332, cloud clients that the person's Tailscale Funnel forwards to `127.0.0.1:7333`, and outgoing remote
+connections, Web Push included. It translates those transports into daemon requests, opening a separate XPC session for
+each agent session. Local access uses bearer tokens; paired devices use authenticated TLS and pinned keys; browsers use
+passkeys under the certificate Tailscale issues; cloud clients use OAuth access tokens, whose grants osmatesd keeps and
+decides. The helper alone links the remote networking libraries. This keeps HTTP, WebAuthn, OAuth and remote protocol
+parsing out of the daemon and the machine workers ([ADR-0150](adr/0150-local-mcp-over-authenticated-http.md),
+[ADR-0174](adr/0174-remote-view-and-control.md), [ADR-0194](adr/0194-cloud-clients-through-tailscale-funnel.md),
+[ADR-0263](adr/0263-the-remote-apis-server.md)).
 
 Of the [remote API](remote-protocol.md) the helper carries requests and `osmatesd` decides
 ([ADR-0266](adr/0266-osmatesd-decides-for-the-remote-api.md)). `DeviceAccess` in Application holds the devices, the
@@ -433,8 +433,8 @@ links it, statically; the release checks that no other program and not the share
 ### `OSMatesRemoteAPI`
 
 The fifth local package builds for macOS, iOS and watchOS, and has no dependency on another local package. It is the
-contract: `OSMatesRemote` has the Mac's server, which only a Debug build turns on ([OSMatesRemote](#osmatesremote)),
-and [OSMatesMobile](#osmatesmobile) has its client, for a Mac too ([OSMatesMacClient](#osmatesmacclient)). The
+contract: `OSMatesRemote` has the Mac's server ([OSMatesRemote](#osmatesremote)), and
+[OSMatesMobile](#osmatesmobile) has its client, for a Mac too ([OSMatesMacClient](#osmatesmacclient)). The
 [remote protocol](remote-protocol.md) says what goes over the wire
 ([ADR-0262](adr/0262-one-remote-api-from-an-openapi-document.md)).
 
@@ -769,17 +769,12 @@ Video implements `HEVCVideoWriter` and `DisplayVideo`, which record machine disp
 It depends on Application and Domain and wraps the AVFoundation video APIs. The worker supplies the same recording
 facility to either engine. Frames, duration and output size are bounded; application recording policy and indexes remain
 separate from the encoder that writes the video file ([ADR-0101](adr/0101-recording-and-exporting-agent-sessions.md),
-[ADR-0108](adr/0108-input-coordinates-reference-display-frames.md)). For a view of a machine from a paired Mac,
-`ViewStream` encodes the machine's canvas with `LowLatencyEncoder`, H.264 on the hardware encoder, and `ViewColor` names
-the one colour every step uses, sRGB with BT.709's primaries and matrix; `ViewLedger`, pure, counts each view's frames
-in flight across its encoder sessions, and `ViewRate`, pure, sets its bit rate and size from queueing on the worker's
-clock. `GuestScreenSource` and `EngineViewSource` serve Application's `ViewSource` port and, for viewers that speak
-other messages, `CanvasSource`: one canvas a machine (`ViewCanvasBuffer`), shared by all of its viewers, filled from the
-guest's capture connection through the `CaptureChannel` port that `GuestScreenCapture` serves, or from the engine's
-framebuffer images. The worker's composition root gives each engine its maker, so neither engine nor this module imports
-the other's adapter. On the viewing Mac, `RendererFrames` serves Application's `FrameDecoding` port with a display
-layer's renderer as a render synchronizer's receiver, and `ViewReceiver` hands it the view's frames in order and
-acknowledges each once it was admitted; the app links this module for the remote window
+[ADR-0108](adr/0108-input-coordinates-reference-display-frames.md)). For viewers of a machine,
+`GuestScreenSource` and `EngineViewSource` serve `CanvasSource`: one canvas a machine (`ViewCanvasBuffer`), shared by all
+of its viewers, filled from the guest's capture connection through the `CaptureChannel` port that `GuestScreenCapture`
+serves, or from the engine's framebuffer images. `ViewColor` names the one colour every step uses, sRGB with BT.709's
+primaries and matrix. The worker's composition root gives each engine its maker, so neither engine nor this module
+imports the other's adapter
 ([ADR-0174](adr/0174-remote-view-and-control.md)). `AVFoundationCamera` runs one of the Mac's cameras on an
 `AVCaptureSession` for an engine machine's camera, and `CameraFrameConverter` turns its frames into the guest's stream,
 YUY2 through `VTPixelTransferSession` or MJPEG through the JPEG encoder; the worker's composition root hands them to the
@@ -790,7 +785,7 @@ port ([ADR-0198](adr/0198-usb-camera-on-the-engine.md)).
 
 Screen is a viewer's screen, sound and input in the worker, which speak the messages of
 [the screen's socket](remote-protocol.md#51-the-screen-v1screenosmatescom). It depends on Application, Domain, Video for
-the machine's canvas, and `OSMatesScreenWire`. Only the worker links it, and only a Debug worker opens one
+the machine's canvas, and `OSMatesScreenWire`. Only the worker links it
 ([ADR-0267](adr/0267-the-macs-end-of-a-machines-screen.md)).
 
 - `ScreenHost` serves Application's `ScreenHosting`. A `ScreenSession` reads each `ScreenLink` from `osmates-remoted`,
@@ -902,21 +897,16 @@ command-line entry point connects the pieces ([ADR-0056](adr/0056-ssh.md),
 
 ### `OSMatesRemote`
 
-Remote implements `RemoteHTTPServer`, `DeviceListener`, `DeviceDialer`, `KeychainIdentities`, `BrowserListener`,
-`TailscaleCommand`, `WebPushSender`, the Funnel's `CloudService`, `CloudWebListener`, `CloudEndpoint` and
-`CloudAuthorizer`, and `ViewRelay`, which carries a view's binary messages between the Device listener's `/v1/view` and
-the worker's socket osmatesd hands over, each parsed before it goes on. It depends on Application, Domain, Platform and Process, OSMatesRemoteAPI's contract, and the declared SwiftNIO, Hummingbird,
+Remote implements `RemoteHTTPServer`, `RemoteAPIListener`, `KeychainIdentities`, `BrowserListener`, `TailscaleCommand`,
+`WebPushSender`, and the Funnel's `CloudService`, `CloudWebListener`, `CloudEndpoint` and `CloudAuthorizer`. It depends
+on Application, Domain, Platform and Process, OSMatesRemoteAPI's contract, and the declared SwiftNIO, Hummingbird,
 certificate, ASN.1 and cryptography products. Only the remote helper links this module. It supplies HTTP, WebSocket,
 pairing, authenticated device connections and the tailnet browser's page through application ports, leaving MCP tool
-dispatch and daemon authorization in their existing layers.
+dispatch and daemon authorization in their existing layers ([ADR-0150](adr/0150-local-mcp-over-authenticated-http.md),
+[ADR-0174](adr/0174-remote-view-and-control.md), [ADR-0263](adr/0263-the-remote-apis-server.md)).
 
-Its listeners share parts that know no protocol. `PeerGate` decides on a connection before any TLS from its remote
-address and scope, its local address and its interface. `DeviceTLS` and `DeviceTrust` hold the mutual TLS of device keys
-and read the key a handshake proved. `DeviceSocket` turns a WebSocket into a `DeviceChannel` within the limits its
-listener gives and closes it with the code and words its protocol gives. The Macs' own protocol (`DeviceProtocol`,
-`DeviceMessage`, `DeviceListener`, `DeviceHost`, `DeviceClient`, `DeviceDialer`) uses these parts, and none of the parts
-uses it ([ADR-0150](adr/0150-local-mcp-over-authenticated-http.md),
-[ADR-0151](adr/0151-mac-pairing-and-remote-machine-control.md), [ADR-0174](adr/0174-remote-view-and-control.md)).
+Its listeners share `PeerGate`, which decides on a connection before any TLS from its remote address and scope, its local
+address and its interface. `DeviceTLS` holds the mutual TLS of device keys and reads the key a handshake proved.
 
 `BrowserListener` serves the page and the [remote API](remote-protocol.md) at the tailnet name in every build
 ([ADR-0278](adr/0278-the-browsers-page-is-a-client-of-the-remote-api.md)). `BrowserSite` is what one name answers:
@@ -925,10 +915,8 @@ answers `/v1` as it does for a device, for a `RemoteCaller` that is a session. `
 their sockets and the challenges of a sign-in, `PasskeySignIn` the passkeys, and `RemoteOperations+Browser.swift` the
 operations only a browser has. `DeviceAccess+Browsers.swift` in Application decides for them.
 
-`RemoteAPIListener` serves the remote API to devices and will take `DeviceListener`'s place
-([ADR-0263](adr/0263-the-remote-apis-server.md)). Until then only a Debug helper starts it, beside `DeviceListener`, on
-the port `defaults write com.osmates.OSMates.Remote OSMATES_REMOTE_TEST_API_PORT -int <port>` names, without Bonjour. A
-connection passes these in order:
+`RemoteAPIListener` serves the remote API to devices on port 7331 and announces it on Bonjour. A connection passes these
+in order:
 
 1. `PeerGate` checks the peer's address, its scope and interface, and the address it reached before TLS.
    `RemoteConnections` gives it one of the handshakes' places.
@@ -958,10 +946,9 @@ pings and the limits ([ADR-0267](adr/0267-the-macs-end-of-a-machines-screen.md))
 
 ### `OSMatesMacClient`
 
-This Mac as a client of another's remote API ([ADR-0279](adr/0279-a-mac-is-a-client-of-another.md)). Debug builds use it
-while `osmates-remoted` serves the remote API, which `MacClientSwitch` says. The app, `osmates` and `osmates-remoted`
-link it. It depends on OSMatesCore, the remote API's contract and viewer, and OSMatesMobile's Domain, Application,
-Device, Questions and Client, and on no networking package.
+This Mac as a client of another's remote API ([ADR-0279](adr/0279-a-mac-is-a-client-of-another.md)). The app, `osmates`
+and `osmates-remoted` link it. It depends on OSMatesCore, the remote API's contract and viewer, and OSMatesMobile's
+Domain, Application, Device, Questions and Client, and on no networking package.
 
 - In `osmates-remoted`, `MacDialing` takes `osmatesd`'s dials and `MacRelay` serves the socket of each: the app's
   requests, a screen's messages, a pairing, or a program's lines of MCP. One question about a move has no socket, and
@@ -969,7 +956,7 @@ Device, Questions and Client, and on no networking package.
 - In the app and `osmates`, `RelayConnector` gives the shared client a transport over such a socket, `RelayedPairing`
   the six digits, and `AgentLines` the end of `osmates mcp --mac`. `MacEnclaveKeys` signs answers and confirmations.
   `OtherMacsClient` puts them together, and `LibraryFeed` is Application's port `OtherMacsFeed` over the shared
-  `MacLibrary`, for the models that also show the old protocol's Macs.
+  `MacLibrary`, for the library, the menu bar and the agents' questions.
 
 `KnownMacs` in Application is the list of those Macs in `osmatesd`, with the names of the keys, and answers
 `MachineMoves` as its port `OtherMacs`. `FileKnownMacStore` writes it.
@@ -1151,8 +1138,7 @@ MCP and command-line JSON are public interfaces with their own schemas and compa
 paired-Mac connections reach the same application services, but have different framing and authentication. Keep public
 API versioning separate from the private host build check and the guest protocol bootstrap
 ([ADR-0012](adr/0012-mcp-server.md), [ADR-0130](adr/0130-api-versioning-and-published-json-schemas.md),
-[ADR-0150](adr/0150-local-mcp-over-authenticated-http.md),
-[ADR-0151](adr/0151-mac-pairing-and-remote-machine-control.md)).
+[ADR-0150](adr/0150-local-mcp-over-authenticated-http.md), [ADR-0279](adr/0279-a-mac-is-a-client-of-another.md)).
 
 ## SDKs and integrations
 

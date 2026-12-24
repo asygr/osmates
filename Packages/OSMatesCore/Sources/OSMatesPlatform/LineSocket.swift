@@ -4,7 +4,7 @@ import Foundation
 import OSMatesApplication
 import Synchronization
 
-// Stops reading while `limit` bytes wait for the reader, so the writer waits instead (ADR-0151 point 5).
+// Stops reading while `limit` bytes wait for the reader, so the writer waits instead.
 public final class LineSocket: Sendable {
     public let lines: AsyncStream<Data>
     private let continuation: AsyncStream<Data>.Continuation

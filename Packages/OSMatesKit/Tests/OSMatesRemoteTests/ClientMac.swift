@@ -80,8 +80,7 @@ final class ClientMac: KnownMacService, KnownMacConnector {
                 {
                     sequence = state.sequence
                     for dial in state.dials where taken.insert(dial.id).inserted {
-                        guard case .known(let known) = dial.route else { continue }
-                        group.addTask { await dialing.dial(dial, known) }
+                        group.addTask { await dialing.dial(dial) }
                     }
                 }
                 group.cancelAll()

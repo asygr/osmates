@@ -23,9 +23,9 @@ import Testing
     private var views: FakeRemoteViewOpener { mac.views }
 
     init() throws {
-        studio = try DeviceTLSTests.identity()
-        phone = try DeviceTLSTests.identity()
-        tablet = try DeviceTLSTests.identity()
+        studio = try DeviceIdentity.inMemory()
+        phone = try DeviceIdentity.inMemory()
+        tablet = try DeviceIdentity.inMemory()
         mac = ScreenWorld([phone, tablet])
     }
 
@@ -37,7 +37,7 @@ import Testing
 
         init(_ handle: FileHandle, reads: Bool = true) {
             self.reads = reads
-            socket = ViewSocket(handle, largest: ScreenLink.maximumPayload)
+            socket = ViewSocket(handle)
             Task { [socket, weak self] in
                 for await data in socket.messages {
                     guard let self, let link = try? ScreenLink.decode(data) else { return }
@@ -61,7 +61,7 @@ import Testing
     private func listen(
         lifetime: Duration = RemoteSockets.lifetime, timing: ScreenSocket.Timing = ScreenSocket.Timing(),
         channel: @escaping @Sendable (FileHandle) -> any ViewChannel = {
-            ViewSocket($0, largest: ScreenLink.maximumPayload)
+            ViewSocket($0)
         }
     ) async throws -> RemoteAPIListener {
         let sockets = RemoteSockets(screens: mac, lifetime: lifetime, timing: timing, channel: channel)
@@ -131,7 +131,7 @@ import Testing
     @Test func aTicketIsGoodOnceAndForItsDeviceAlone() async throws {
         let listener = try await listen()
         let path = try await ticket(listener, as: phone)
-        #expect(views.screens.map(\.machine) == ["build-01"] && views.opened.isEmpty)
+        #expect(views.screens.map(\.machine) == ["build-01"])
         let worker = Worker(try #require(views.workers.last))
 
         let stranger = RemoteAPIClient(listener.port, as: tablet)
@@ -178,7 +178,7 @@ import Testing
         let made = Mutex<RemoteSockets?>(nil)
         var opener = mac
         opener.opened = { made.withLock { $0 }?.update(paired: []) }
-        let sockets = RemoteSockets(screens: opener) { ViewSocket($0, largest: ScreenLink.maximumPayload) }
+        let sockets = RemoteSockets(screens: opener) { ViewSocket($0) }
         made.withLock { $0 = sockets }
         defer { made.withLock { $0 = nil } }
         sockets.update(paired: [device.id])
@@ -308,7 +308,7 @@ import Testing
     }
 
     @Test func theViewerIsToldTheReasonAndNotThatTheWorkersSocketClosed() async throws {
-        let listener = try await listen { SlowToClose(ViewSocket($0, largest: ScreenLink.maximumPayload)) }
+        let listener = try await listen { SlowToClose(ViewSocket($0)) }
         let (client, worker) = try await opened(listener)
         listener.update(ScreenWorld.state([], removed: [phone, tablet], sequence: 2))
         try await eventually { client.closeCode != nil && worker.hasEnded }

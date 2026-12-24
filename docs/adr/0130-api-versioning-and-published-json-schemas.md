@@ -302,9 +302,9 @@ The contracts cover points 1, 2, 6, 8, 9, 11 and 12, the input schemas of point 
   `osmates remote status`, `set`, `tokens`, `token create` and `connections` print `RemoteStatus`, `[RemoteToken]`,
   `RemoteTokenCreated` and `[RemoteConnection]` with `--json`; the code `remoteTokenRefused` joins; an agent session is
   a string, `<pid>@<start>` or `remote:<id>`, wherever an output names one.
-- Amended by [ADR-0151](0151-mac-pairing-and-remote-machine-control.md) on 2026-11-04: `osmates remote devices` with `--json` and its schema, `remote set network`,
+- Amended by [ADR-0279](0279-a-mac-is-a-client-of-another.md) on 2026-12-24: `osmates remote devices` with `--json` and its schema, `remote set network`,
   `remote pair`, `remote unpair`, `remote key allow` and `remote key new` (both with `--json`), `deviceKey` in
-  `remote status`, and the codes `deviceNotAllowed` and `deviceProtocolMismatch`.
+  `remote status`, and the code `deviceNotAllowed`.
 
 - Amended by [ADR-0164](0164-free-pro-and-team-editions.md): the code `editionRequired` (`failed`, exit status 1),
   `osmates account` with its `Entitlement` schema, the action `accountSettings` and the link `plans`; `macOSWait` is

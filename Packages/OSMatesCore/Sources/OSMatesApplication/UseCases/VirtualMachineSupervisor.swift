@@ -2110,18 +2110,15 @@ extension VirtualMachineSupervisor: VirtualMachineService {
     // A view's device, and whether its start went to the trail: an end goes there only after one.
     private struct RemoteViewSlot {
         var device: DeviceReference
-        var kind: RemoteViewKind
         var started = false
         var openedAt = ContinuousClock.now
     }
 
     // A running machine with a display and fewer than 2 views; the slot is taken before the worker is asked, so two
     // opens at once never make a third. The view's start and end are the device's in the trail.
-    public func openRemoteView(
-        of name: String, for device: DeviceReference, as kind: RemoteViewKind = .view
-    ) async throws -> (
-        opened: RemoteViewOpened, socket: FileHandle
-    ) {
+    public func openRemoteView(of name: String, for device: DeviceReference) async throws
+        -> (opened: RemoteViewOpened, socket: FileHandle)
+    {
         let (configuration, record) = try await lookUp(name)
         guard let id = configuration?.id ?? record?.status.id else { throw ServiceError.noSuchMachine(name) }
         let shown = record?.status.name ?? configuration?.name ?? name
@@ -2135,11 +2132,11 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             throw ServiceError.remoteViewUnavailable(machine: shown, reason: .tooManyViews)
         }
         let view = UUID()
-        remoteViews[id, default: [:]][view] = RemoteViewSlot(device: device, kind: kind)
+        remoteViews[id, default: [:]][view] = RemoteViewSlot(device: device)
         do {
             let control = try runningMachine(id, allowingPaused: true)
             let socket = try await answered(by: id, call: "the view", within: Self.viewAnswer) {
-                try await control.openView(view, viewer: device.name, as: kind)
+                try await control.openView(view, viewer: device.name)
             }
             guard remoteViews[id]?[view] != nil else {
                 throw ServiceError.remoteViewUnavailable(machine: shown, reason: .notRunning)
@@ -2148,8 +2145,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             remoteViews[id]?[view]?.started = true
             viewersSequence += 1
             await audit?.session(
-                AuditActor(device: device), opened: true,
-                detail: Self.viewDetail(view, kind, of: id, name: shown))
+                AuditActor(device: device), opened: true, detail: Self.viewDetail(view, of: id, name: shown))
             return (RemoteViewOpened(view: view), socket)
         } catch {
             remoteViews[id]?[view] = nil
@@ -2184,7 +2180,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         }
         guard slot.started else { return }
         viewersSequence += 1
-        var detail = Self.viewDetail(view, slot.kind, of: id, name: name)
+        var detail = Self.viewDetail(view, of: id, name: name)
         detail["end"] = AuditValue(end.rawValue)
         await audit?.session(AuditActor(device: slot.device), opened: false, detail: detail)
     }
@@ -2195,12 +2191,9 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         }
     }
 
-    private static func viewDetail(
-        _ view: UUID, _ kind: RemoteViewKind, of id: VirtualMachineID, name: String
-    ) -> [String: AuditValue] {
-        let route = kind == .view ? DeviceProtocol.Route.view.rawValue : "/v1/machines/{machineId}/views"
-        return [
-            "route": AuditValue(route), "view": AuditValue(view.uuidString),
+    private static func viewDetail(_ view: UUID, of id: VirtualMachineID, name: String) -> [String: AuditValue] {
+        [
+            "route": "/v1/machines/{machineId}/views", "view": AuditValue(view.uuidString),
             "machineID": AuditValue(id.description), "machineName": AuditValue(name),
         ]
     }

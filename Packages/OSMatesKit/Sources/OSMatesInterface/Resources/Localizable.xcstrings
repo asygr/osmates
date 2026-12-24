@@ -1009,16 +1009,6 @@
         }
       }
     },
-    "%@ closed the connection or didn't answer in time." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ đã đóng kết nối hoặc không trả lời kịp."
-          }
-        }
-      }
-    },
     "%@ could not get a new TPM" : {
       "localizations" : {
         "vi" : {
@@ -4980,16 +4970,6 @@
         }
       }
     },
-    "%@ sent what the device protocol doesn't take." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ đã gửi nội dung mà giao thức thiết bị không nhận."
-          }
-        }
-      }
-    },
     "%@ set the mode, but the display still shows %@ x %@." : {
       "localizations" : {
         "en" : {
@@ -8081,16 +8061,6 @@
         }
       }
     },
-    "6 digits" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "6 chữ số"
-          }
-        }
-      }
-    },
     "7 Days" : {
       "localizations" : {
         "vi" : {
@@ -10451,12 +10421,12 @@
         }
       }
     },
-    "After an update, the keychain asks before OSMates uses this Mac’s key. Choose Allow…, then Always Allow in the keychain’s dialog: your paired Macs stay paired." : {
+    "After an update, the keychain asks before OSMates uses this Mac’s key. Choose Allow…, then Always Allow in the keychain’s dialog: your devices stay paired." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sau khi cập nhật, chuỗi khóa sẽ hỏi trước khi OSMates dùng khóa của máy Mac này. Chọn Cho phép… rồi chọn Luôn cho phép trong hộp thoại của chuỗi khóa: các máy Mac đã ghép đôi vẫn giữ ghép đôi."
+            "value" : "Sau khi cập nhật, chuỗi khóa sẽ hỏi trước khi OSMates dùng khóa của máy Mac này. Chọn Cho phép… rồi chọn Luôn cho phép trong hộp thoại của chuỗi khóa: các thiết bị của bạn vẫn giữ ghép đôi."
           }
         }
       }
@@ -10713,16 +10683,6 @@
         }
       }
     },
-    "Allow a paired Mac’s key" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cho phép khóa của máy Mac đã ghép đôi"
-          }
-        }
-      }
-    },
     "Allow an Agent" : {
       "localizations" : {
         "vi" : {
@@ -10803,6 +10763,16 @@
         }
       }
     },
+    "Allow it only if it shows this number. Otherwise choose Don’t Allow." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ cho phép nếu thiết bị hiển thị số này. Nếu không, hãy chọn Không cho phép."
+          }
+        }
+      }
+    },
     "Allow lasts for 24 hours." : {
       "localizations" : {
         "vi" : {
@@ -10843,12 +10813,12 @@
         }
       }
     },
-    "Allow it only if it shows this number. Otherwise choose Don’t Allow." : {
+    "Allow this Mac’s device key" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chỉ cho phép nếu thiết bị hiển thị số này. Nếu không, hãy chọn Không cho phép."
+            "value" : "Cho phép khóa thiết bị của máy Mac này"
           }
         }
       }
@@ -11170,16 +11140,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Máy Mac khác"
-          }
-        }
-      }
-    },
-    "Another Mac is pairing with this one. Try again once it is done." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Một máy Mac khác đang ghép đôi với máy này. Hãy thử lại khi máy đó xong."
           }
         }
       }
@@ -13681,16 +13641,6 @@
         }
       }
     },
-    "Checking the Code" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Đang kiểm tra mã"
-          }
-        }
-      }
-    },
     "Checking the Trail" : {
       "localizations" : {
         "vi" : {
@@ -14536,16 +14486,6 @@
         }
       }
     },
-    "Click the display to send keys to the machine. Switch to another window to release the keyboard. While an agent uses the machine, click, scroll or type in it to take control." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bấm vào màn hình để gửi phím đến máy ảo. Chuyển sang cửa sổ khác để nhả bàn phím. Khi agent đang dùng máy ảo, hãy bấm, cuộn hoặc gõ phím trong máy ảo để giành quyền điều khiển."
-          }
-        }
-      }
-    },
     "Click to type" : {
       "localizations" : {
         "vi" : {
@@ -14735,17 +14675,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Không thể lưu các ứng dụng khách đám mây: %@"
-          }
-        }
-      }
-    },
-    "Code" : {
-      "comment" : "A code that both Macs show",
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mã"
           }
         }
       }
@@ -15133,16 +15062,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "URL trình kết nối"
-          }
-        }
-      }
-    },
-    "Connects to this Mac" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kết nối với máy Mac này"
           }
         }
       }
@@ -16527,22 +16446,6 @@
         }
       }
     },
-    "Did “%@” say it paired with “%@”?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Did “%1$@” say it paired with “%2$@”?"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%1$@” có báo là đã ghép đôi với “%2$@” không?"
-          }
-        }
-      }
-    },
     "Didn’t Work" : {
       "localizations" : {
         "vi" : {
@@ -17809,12 +17712,12 @@
         }
       }
     },
-    "Every paired Mac must pair with this one again, since each knows this Mac by its current key. Their agents’ sessions here end now, with their hold on machines." : {
+    "Every paired Mac, iPhone and iPad must pair with this Mac again, since each knows it by its current key. Agents’ sessions from other Macs end now, with their hold on machines." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mọi máy Mac đã ghép đôi phải ghép đôi lại với máy Mac này, vì mỗi máy nhận biết máy Mac này qua khóa hiện tại. Các phiên agent của các máy đó trên máy Mac này kết thúc ngay và không còn giữ máy ảo."
+            "value" : "Mọi máy Mac, iPhone và iPad đã ghép đôi phải ghép đôi lại với máy Mac này, vì mỗi thiết bị nhận biết máy Mac này qua khóa hiện tại. Các phiên agent từ máy Mac khác kết thúc ngay và không còn giữ máy ảo."
           }
         }
       }
@@ -18408,16 +18311,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quên"
-          }
-        }
-      }
-    },
-    "Forget a paired Mac" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quên một máy Mac đã ghép đôi"
           }
         }
       }
@@ -19808,16 +19701,6 @@
         }
       }
     },
-    "If it connects to this Mac, its connections and its agents’ sessions here end now, with their hold on machines and what you allowed them. Pair again to connect." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nếu máy đó đang kết nối với máy Mac này, các kết nối và phiên agent từ máy đó kết thúc ngay, không còn giữ máy ảo và mất các quyền bạn đã cho phép. Hãy ghép đôi lại để kết nối."
-          }
-        }
-      }
-    },
     "If it shows a black screen, revert to \"%@\" (%@)." : {
       "localizations" : {
         "en" : {
@@ -20254,26 +20137,6 @@
         }
       }
     },
-    "Input Didn’t Reach “%@”" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Không gửi được dữ liệu nhập đến “%@”"
-          }
-        }
-      }
-    },
-    "Input waited more than 10 seconds for “%@”, so the view ended rather than let it land late. Check the network between the two Macs, then open the view again." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dữ liệu nhập đã chờ hơn 10 giây để đến “%@” nên phiên xem kết thúc để dữ liệu không đến muộn. Hãy kiểm tra mạng giữa hai máy Mac rồi mở lại phiên xem."
-          }
-        }
-      }
-    },
     "Insert %@, which it was made from, or another ISO to install from, then start it." : {
       "localizations" : {
         "vi" : {
@@ -20683,26 +20546,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cô lập…"
-          }
-        }
-      }
-    },
-    "It Did" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Có"
-          }
-        }
-      }
-    },
-    "It Didn’t" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Không"
           }
         }
       }
@@ -22133,22 +21976,6 @@
         }
       }
     },
-    "Its key is %@. “%@” shows this Mac’s key beside the code." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Its key is %1$@. “%2$@” shows this Mac’s key beside the code."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Khóa của máy đó là %1$@. “%2$@” hiển thị khóa của máy Mac này bên cạnh mã."
-          }
-        }
-      }
-    },
     "Its last checkpoint is %llu, from %@. Move it here to start it on this Mac." : {
       "localizations" : {
         "en" : {
@@ -22988,16 +22815,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Giữ yên chuột và nhấn ⌃⌥ để nhả con trỏ và bàn phím"
-          }
-        }
-      }
-    },
-    "Keep the pairing only if it did: then this Mac reaches its machines." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chỉ giữ ghép đôi nếu máy đó đã báo: khi đó, máy Mac này truy cập được các máy ảo của máy đó."
           }
         }
       }
@@ -24603,12 +24420,12 @@
         }
       }
     },
-    "Macs you pair with this one see its machines and answer its questions, on the same network or through your own VPN. Your machines can’t reach it." : {
+    "Macs, iPhones and iPads you pair with this Mac see its machines and answer its questions, on the same network or through your own VPN. Your machines can’t reach it." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Các máy Mac bạn ghép đôi với máy này xem được máy ảo và trả lời được câu hỏi của máy này, trên cùng mạng hoặc qua VPN của riêng bạn. Máy ảo của bạn không truy cập được kết nối này."
+            "value" : "Các máy Mac, iPhone và iPad bạn ghép đôi với máy Mac này xem được máy ảo và trả lời được câu hỏi của máy này, trên cùng mạng hoặc qua VPN của riêng bạn. Máy ảo của bạn không truy cập được kết nối này."
           }
         }
       }
@@ -25085,16 +24902,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Thêm"
-          }
-        }
-      }
-    },
-    "More input came than “%@” takes at once. Open the view again." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Có nhiều dữ liệu nhập hơn mức “%@” nhận được cùng lúc. Hãy mở lại phiên xem."
           }
         }
       }
@@ -26105,32 +25912,12 @@
         }
       }
     },
-    "No Mac has connected yet: on the other Mac, choose Connect to a Mac... in Settings > Remote and pick this Mac first." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chưa có máy Mac nào kết nối: trên máy Mac kia, hãy chọn Kết nối với máy Mac... trong Cài đặt > Từ xa rồi chọn máy Mac này trước."
-          }
-        }
-      }
-    },
     "No Mac is paired yet." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chưa ghép đôi máy Mac nào."
-          }
-        }
-      }
-    },
-    "No Mac or passkey %@ is paired with this one." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Không có máy Mac hoặc mã khóa %@ nào được ghép đôi với máy Mac này."
           }
         }
       }
@@ -26636,16 +26423,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chưa có ai đăng nhập vào Windows."
-          }
-        }
-      }
-    },
-    "Nobody paired within 5 minutes, so the window closed." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Không có thiết bị nào ghép đôi trong 5 phút nên cửa sổ đã đóng."
           }
         }
       }
@@ -28933,16 +28710,6 @@
         }
       }
     },
-    "On the other Mac, choose Connect to a Mac… in Settings > Remote and pick this Mac." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trên máy Mac kia, chọn Kết nối với máy Mac… trong Cài đặt > Từ xa rồi chọn máy Mac này."
-          }
-        }
-      }
-    },
     "On the other Mac, choose Connect to a Mac… in Settings > Remote, then pick this Mac or type an address of it." : {
       "localizations" : {
         "vi" : {
@@ -29672,16 +29439,6 @@
         }
       }
     },
-    "Opening the pairing window…" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Đang mở cửa sổ ghép đôi…"
-          }
-        }
-      }
-    },
     "Open…" : {
       "comment" : "A menu command that opens a file panel",
       "localizations" : {
@@ -29955,17 +29712,6 @@
         }
       }
     },
-    "Pair" : {
-      "comment" : "A button that connects two Macs for good",
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ghép đôi"
-          }
-        }
-      }
-    },
     "Pair a Mac" : {
       "localizations" : {
         "vi" : {
@@ -30026,32 +29772,12 @@
         }
       }
     },
-    "Pair with a Mac" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ghép đôi với máy Mac"
-          }
-        }
-      }
-    },
     "Pair with a Mac that has Pair a Mac… open" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ghép đôi với máy Mac đang mở Ghép đôi máy Mac…"
-          }
-        }
-      }
-    },
-    "Pair with “%@”" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ghép đôi với “%@”"
           }
         }
       }
@@ -30073,16 +29799,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Đã ghép đôi với “%@”"
-          }
-        }
-      }
-    },
-    "Paired with “%@”. Confirm on it that this Mac said so." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Đã ghép đôi với “%@”. Trên máy đó, xác nhận rằng máy Mac này cũng báo như vậy."
           }
         }
       }
@@ -32185,22 +31901,22 @@
         }
       }
     },
-    "Remote's paired Macs cannot be read: %@" : {
+    "Remote's passkeys cannot be read: %@" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Không thể đọc các máy Mac đã ghép đôi để truy cập từ xa: %@"
+            "value" : "Không thể đọc các mã khóa để truy cập từ xa: %@"
           }
         }
       }
     },
-    "Remote's paired Macs cannot be saved: %@" : {
+    "Remote's passkeys cannot be saved: %@" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Không thể lưu các máy Mac đã ghép đôi để truy cập từ xa: %@"
+            "value" : "Không thể lưu các mã khóa để truy cập từ xa: %@"
           }
         }
       }
@@ -32356,22 +32072,22 @@
         }
       }
     },
-    "Remove everything %@ may do?" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Xóa mọi quyền của %@?"
-          }
-        }
-      }
-    },
     "Remove an Apple Watch" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Xóa Apple Watch"
+          }
+        }
+      }
+    },
+    "Remove everything %@ may do?" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xóa mọi quyền của %@?"
           }
         }
       }
@@ -32618,12 +32334,12 @@
         }
       }
     },
-    "Renew a paired Mac’s key" : {
+    "Renew this Mac’s device key" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Làm mới khóa của máy Mac đã ghép đôi"
+            "value" : "Làm mới khóa thiết bị của máy Mac này"
           }
         }
       }
@@ -36758,16 +36474,6 @@
         }
       }
     },
-    "Start pairing" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bắt đầu ghép đôi"
-          }
-        }
-      }
-    },
     "Start pairing a device" : {
       "localizations" : {
         "vi" : {
@@ -37275,22 +36981,12 @@
         }
       }
     },
-    "Stop pairing" : {
+    "Stop pairing a device" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dừng ghép đôi"
-          }
-        }
-      }
-    },
-    "Stop pairing an iPhone or iPad" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dừng ghép đôi iPhone hoặc iPad"
+            "value" : "Dừng ghép đôi thiết bị"
           }
         }
       }
@@ -37845,22 +37541,22 @@
         }
       }
     },
-    "Take back what the agent may do" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thu hồi quyền của agent"
-          }
-        }
-      }
-    },
     "Take back a parked machine" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lấy lại máy ảo đã cất vào kho"
+          }
+        }
+      }
+    },
+    "Take back what the agent may do" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thu hồi quyền của agent"
           }
         }
       }
@@ -38203,16 +37899,6 @@
         }
       }
     },
-    "That isn’t the code. ^[%lld try](inflect: true) left." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mã không đúng. Còn %lld lần thử."
-          }
-        }
-      }
-    },
     "That output was already read and discarded; it is available from offset %llu." : {
       "localizations" : {
         "vi" : {
@@ -38364,32 +38050,12 @@
         }
       }
     },
-    "The Mac couldn’t be unpaired." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Không thể hủy ghép đôi máy Mac."
-          }
-        }
-      }
-    },
     "The Mac has no route to the internet." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Máy Mac không có đường ra internet."
-          }
-        }
-      }
-    },
-    "The Mac is paired." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Đã ghép đôi máy Mac."
           }
         }
       }
@@ -39068,16 +38734,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Không thể thu hồi ứng dụng khách đám mây."
-          }
-        }
-      }
-    },
-    "The code was wrong 5 times, so the window closed. Open it again to try once more." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mã bị nhập sai 5 lần nên cửa sổ đã đóng. Hãy mở lại để thử lần nữa."
           }
         }
       }
@@ -40557,12 +40213,12 @@
         }
       }
     },
-    "The keychain was told not to give this Mac’s key to OSMates. Choose Allow… to be asked again, or make a new key, which every paired Mac pairs with again." : {
+    "The keychain was told not to give this Mac’s key to OSMates. Choose Allow… to be asked again, or make a new key, which every paired device pairs with again." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chuỗi khóa đã được yêu cầu không đưa khóa của máy Mac này cho OSMates. Chọn Cho phép… để được hỏi lại, hoặc tạo khóa mới rồi ghép đôi lại với mọi máy Mac đã ghép đôi."
+            "value" : "Chuỗi khóa đã được yêu cầu không đưa khóa của máy Mac này cho OSMates. Chọn Cho phép… để được hỏi lại, hoặc tạo khóa mới rồi ghép đôi lại với mọi thiết bị."
           }
         }
       }
@@ -40685,12 +40341,12 @@
         }
       }
     },
-    "The login keychain doesn’t read this Mac’s key. A new key works once every paired Mac pairs again." : {
+    "The login keychain doesn’t read this Mac’s key. A new key works once every device pairs again." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chuỗi khóa đăng nhập không đọc được khóa của máy Mac này. Khóa mới sẽ dùng được khi mọi máy Mac đã ghép đôi được ghép đôi lại."
+            "value" : "Chuỗi khóa đăng nhập không đọc được khóa của máy Mac này. Khóa mới sẽ dùng được khi mọi thiết bị được ghép đôi lại."
           }
         }
       }
@@ -41730,16 +41386,6 @@
         }
       }
     },
-    "The other Mac closed the connection before the pairing was kept." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Máy Mac kia đã đóng kết nối trước khi ghép đôi được giữ lại."
-          }
-        }
-      }
-    },
     "The other Mac isn't allowed: %@." : {
       "localizations" : {
         "vi" : {
@@ -41780,22 +41426,12 @@
         }
       }
     },
-    "The pairing ended before the code was typed on %@." : {
+    "The passkey couldn’t be removed." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quá trình ghép đôi kết thúc trước khi mã được nhập trên %@."
-          }
-        }
-      }
-    },
-    "The pairing wasn't kept." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ghép đôi không được lưu."
+            "value" : "Không thể xóa mã khóa."
           }
         }
       }
@@ -42450,16 +42086,6 @@
         }
       }
     },
-    "The two Macs run versions of OSMates that can't connect to each other." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hai máy Mac chạy các phiên bản OSMates không kết nối được với nhau."
-          }
-        }
-      }
-    },
     "The update goes on in the machine if you close this." : {
       "localizations" : {
         "vi" : {
@@ -42578,16 +42204,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Việc tự khởi động lại khi máy ảo ngừng phản hồi cần phần mềm hỗ trợ của OSMates, mà máy ảo FreeBSD không có."
-          }
-        }
-      }
-    },
-    "The window was closed." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cửa sổ đã bị đóng."
           }
         }
       }
@@ -42854,6 +42470,16 @@
         }
       }
     },
+    "There is no paired device %@." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không có thiết bị đã ghép đôi nào là %@."
+          }
+        }
+      }
+    },
     "There is no recording %@; each is kept 14 days." : {
       "localizations" : {
         "vi" : {
@@ -43093,16 +42719,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Máy Mac này không chạy được máy ảo."
-          }
-        }
-      }
-    },
-    "This Mac connects to it at %@" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Máy Mac này kết nối tới đó tại %@"
           }
         }
       }
@@ -43811,16 +43427,6 @@
         }
       }
     },
-    "This Mac waits until %@." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Máy Mac này chờ đến %@."
-          }
-        }
-      }
-    },
     "This Mac was signed out by its account on %@, so it runs Free. Machines that run keep running, and signing in again turns its plan on." : {
       "localizations" : {
         "vi" : {
@@ -44068,12 +43674,12 @@
         }
       }
     },
-    "This Mac’s key is gone from the login keychain. A new key works once every paired Mac pairs again." : {
+    "This Mac’s key is gone from the login keychain. A new key works once every device pairs again." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Khóa của máy Mac này không còn trong chuỗi khóa đăng nhập. Khóa mới sẽ dùng được khi mọi máy Mac đã ghép đôi được ghép đôi lại."
+            "value" : "Khóa của máy Mac này không còn trong chuỗi khóa đăng nhập. Khóa mới sẽ dùng được khi mọi thiết bị được ghép đôi lại."
           }
         }
       }
@@ -44174,16 +43780,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mạng này đang tắt trên máy Mac này"
-          }
-        }
-      }
-    },
-    "This Network is off: turn it on before you pair a Mac" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mạng này đang tắt: hãy bật trước khi ghép đôi máy Mac"
           }
         }
       }
@@ -44830,6 +44426,16 @@
         }
       }
     },
+    "To add one, turn on This Network." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Để thêm thiết bị, hãy bật Mạng này."
+          }
+        }
+      }
+    },
     "To go back, revert to \"%@\" (%@)." : {
       "localizations" : {
         "en" : {
@@ -44846,22 +44452,12 @@
         }
       }
     },
-    "To pair, choose Pair a Mac… here. On the other Mac, choose Connect to a Mac… in Settings > Remote and pick this Mac, then type here the code it shows. Pair a Mac… needs This Network on." : {
+    "To pair, choose Pair a Mac… here, which needs This Network on. On the other Mac, choose Connect to a Mac… in Settings > Remote and pick this Mac. Both then show a number to compare." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Để ghép đôi, chọn Ghép đôi máy Mac… tại đây. Trên máy Mac kia, chọn Kết nối với máy Mac… trong Cài đặt > Từ xa rồi chọn máy Mac này, sau đó nhập vào đây mã mà máy kia hiển thị. Cần bật Mạng này để dùng Ghép đôi máy Mac…."
-          }
-        }
-      }
-    },
-    "To pair, choose Pair a Mac… here. On the other Mac, choose Connect to a Mac… in Settings > Remote and pick this Mac. Both then show a number to compare." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Để ghép đôi, chọn Ghép đôi máy Mac… tại đây. Trên máy Mac kia, chọn Kết nối với máy Mac… trong Cài đặt > Từ xa rồi chọn máy Mac này. Sau đó cả hai máy hiển thị một số để so sánh."
+            "value" : "Để ghép đôi, chọn Ghép đôi máy Mac… tại đây, cần bật Mạng này. Trên máy Mac kia, chọn Kết nối với máy Mac… trong Cài đặt > Từ xa rồi chọn máy Mac này. Sau đó cả hai máy hiển thị một số để so sánh."
           }
         }
       }
@@ -45458,16 +45054,6 @@
         }
       }
     },
-    "Type a pairing code" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nhập mã ghép đôi"
-          }
-        }
-      }
-    },
     "Type it in parts, or paste it." : {
       "localizations" : {
         "vi" : {
@@ -45498,32 +45084,12 @@
         }
       }
     },
-    "Type the code “%@” shows." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nhập mã hiển thị trên “%@”."
-          }
-        }
-      }
-    },
     "Type the password “%@” keeps for this machine" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nhập mật khẩu mà “%@” giữ cho máy ảo này"
-          }
-        }
-      }
-    },
-    "Type this code on “%@”." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nhập mã này trên “%@”."
           }
         }
       }
@@ -45985,16 +45551,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cập nhật vi chương trình…"
-          }
-        }
-      }
-    },
-    "Update OSMates on %@, then try again." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cập nhật OSMates trên %@ rồi thử lại."
           }
         }
       }
@@ -50644,17 +50200,6 @@
         }
       }
     },
-    "codes" : {
-      "comment" : "A word that finds a setting in the search, never shown",
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "mã"
-          }
-        }
-      }
-    },
     "column.deleted" : {
       "comment" : "A column's title: when a machine was deleted",
       "extractionState" : "extracted_with_value",
@@ -53714,16 +53259,6 @@
         }
       }
     },
-    "osmatesd didn't keep the pairing: %@" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "osmatesd không lưu ghép đôi: %@"
-          }
-        }
-      }
-    },
     "osmatesd does not answer" : {
       "comment" : "Why a machine has no diagnostics, after a colon",
       "localizations" : {
@@ -55729,45 +55264,12 @@
         }
       }
     },
-    "the other Mac can't be reached now" : {
-      "comment" : "After “Remote is unavailable:”",
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "hiện không thể kết nối với máy Mac kia"
-          }
-        }
-      }
-    },
     "the other Mac chose Don't Allow" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "máy Mac kia đã chọn Không cho phép"
-          }
-        }
-      }
-    },
-    "the other Mac didn't answer" : {
-      "comment" : "After “Remote is unavailable:”",
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "máy Mac kia không trả lời"
-          }
-        }
-      }
-    },
-    "the other Mac didn't confirm the answer" : {
-      "comment" : "After “Remote is unavailable:”",
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "máy Mac kia không xác nhận câu trả lời"
           }
         }
       }

@@ -9,25 +9,20 @@ import Testing
 
 @MainActor
 @Suite(.timeLimit(.minutes(1))) struct AgentQuestionsTests {
-    let channel = FakeLineChannel()
+    let feed = OtherMacsFeedTests.Feed()
     let clock = ManualClock()
 
     func questions() async throws -> (AgentQuestions, ApprovalModelTests.Questions) {
         let local = ApprovalModelTests.Questions()
-        let channel = channel
-        let remoteMacs = RemoteMacsModel(
-            devices: FakeRemoteDeviceService(
-                devices: RemoteDevices(thisMac: nil, paired: [], reached: [RemoteMacsModelTests.studio])),
-            connect: { _ in channel },
-            timing: RemoteMacsModel.Timing(devices: .milliseconds(20), retry: .milliseconds(20)))
-        await remoteMacs.reload()
+        let remoteMacs = RemoteMacsModel(feed: feed)
+        remoteMacs.follow()
         let approvals = ApprovalModel(access: local)
         return (AgentQuestions(approvals: approvals, remoteMacs: remoteMacs, clock: clock), local)
     }
 
     func ask(_ question: ApprovalRequest, on questions: AgentQuestions) async throws {
         let count = questions.all.count
-        channel.deliver(DeviceFrames.encode(DeviceEvent.questions([question])))
+        feed.show(OtherMac(id: OtherMacsFeedTests.studio, name: "Studio", isReachable: true, questions: [question]))
         try await eventually { questions.all.count == count + 1 }
     }
 
@@ -42,7 +37,7 @@ import Testing
         #expect(questions.all.map(\.question.id) == [first.id, second.id, paired.id])
         #expect(questions.current?.question.id == first.id && questions.others == 2)
         let fromStudio = try #require(questions.all.last)
-        #expect(fromStudio.macName == "Studio" && fromStudio.mac == RemoteMacsModelTests.studio.id)
+        #expect(fromStudio.macName == "Studio" && fromStudio.mac == OtherMacsFeedTests.studio)
 
         #expect(questions.bringFirst(fromStudio.id))
         #expect(questions.all.map(\.question.id) == [paired.id, first.id, second.id])
@@ -98,13 +93,9 @@ import Testing
         #expect(local.answers.withLock { $0.map(\.0) } == [mine.id])
 
         let remote = try #require(questions.current)
-        #expect(remote.mac == RemoteMacsModelTests.studio.id)
-        let answering = Task { try await questions.answer(remote.id, with: .allow(.session)) }
-        try await eventually {
-            channel.sent == [DeviceFrames.encode(DeviceEventRequest.answer(paired.id, .allow(.session)))]
-        }
-        channel.deliver(DeviceFrames.encode(DeviceEvent.answered(paired.id, failure: nil)))
-        try await answering.value
+        #expect(remote.mac == OtherMacsFeedTests.studio)
+        try await questions.answer(remote.id, with: .allow(.session))
+        #expect(feed.calls.withLock { $0 } == [.answer(paired.id, OtherMacsFeedTests.studio, .allow(.session))])
         #expect(questions.current == nil && questions.others == 0)
     }
 

@@ -43,7 +43,6 @@ import Testing
     @Test func aChangeOfTheDevicesEndsTheHelpersWait() async throws {
         let first = try await state()
         #expect(first.api.macID == keys.keys.macID && first.api.devices.map(\.id) == [phone.id])
-        #expect(try await remote.pairedReference(phone.id) == phone.reference)
 
         async let opened = remote.helperState(after: first.sequence, waiting: .seconds(30))
         _ = try await api.openDeviceWindow(.compare)

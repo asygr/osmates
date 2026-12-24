@@ -64,7 +64,7 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-nio.git", exact: "2.106.1"),
         .package(url: "https://github.com/apple/swift-nio-extras.git", exact: "1.35.6"),
         .package(url: "https://github.com/apple/swift-nio-transport-services.git", exact: "1.28.1"),
-        // X509 pulls swift-crypto's CryptoExtras, which builds BoringSSL (ADR-0151).
+        // X509 pulls swift-crypto's CryptoExtras, which builds BoringSSL (ADR-0263).
         .package(url: "https://github.com/apple/swift-certificates.git", exact: "1.23.1"),
         .package(url: "https://github.com/apple/swift-asn1.git", exact: "1.8.1"),
         .package(url: "https://github.com/apple/swift-crypto.git", exact: "5.4.0"),
@@ -164,7 +164,7 @@ let package = Package(
                 core, "OSMatesVideo", .product(name: "OSMatesScreenWire", package: "OSMatesRemoteAPI"),
             ]),
         .target(name: "OSMatesReports", dependencies: [core]),
-        // SwiftNIO on Network.framework, swift-certificates and Hummingbird, for osmates-remoted only (ADR-0150, ADR-0151,
+        // SwiftNIO on Network.framework, swift-certificates and Hummingbird, for osmates-remoted only (ADR-0150,
         // ADR-0263).
         .target(
             name: "OSMatesRemote",
@@ -288,10 +288,16 @@ let package = Package(
             dependencies: [
                 core, "OSMatesPresentation", "OSMatesExpectations", "OSMatesInterface", "OSMatesSBOM",
                 "OSMatesTesting",
+                .product(name: "OSMatesFakeMac", package: "OSMatesRemoteAPI"),
+                .product(name: "OSMatesScreenViewer", package: "OSMatesRemoteAPI"),
+                .product(name: "OSMatesScreenWire", package: "OSMatesRemoteAPI"),
             ]),
         .testTarget(
             name: "OSMatesInterfaceTests",
-            dependencies: [core, "OSMatesInterface", "OSMatesExpectations", "OSMatesPresentation", "OSMatesTesting"]),
+            dependencies: [
+                core, "OSMatesInterface", "OSMatesExpectations", "OSMatesPresentation", "OSMatesTesting",
+                .product(name: "OSMatesScreenViewer", package: "OSMatesRemoteAPI"),
+            ]),
         .testTarget(
             name: "OSMatesGuestAgentTests",
             dependencies: [core, "OSMatesGuestAgent", "OSMatesExpectations", "OSMatesTesting"]),

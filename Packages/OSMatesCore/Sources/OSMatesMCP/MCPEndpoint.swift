@@ -238,9 +238,6 @@ public actor MCPEndpoint: CloudMCPEndpoint, DeviceMCPEndpoint {
                 case .response: break
                 }
                 return .answer(.accepted)
-            case (.stdio, _):
-                // Only a paired Mac's command speaks lines; HTTP's exchange never names it.
-                return .answer(HTTPAnswer(status: 400))
             }
         } catch {
             return .answer(answer(for: error, id: post.requestID))

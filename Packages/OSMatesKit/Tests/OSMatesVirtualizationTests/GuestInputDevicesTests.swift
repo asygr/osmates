@@ -162,7 +162,7 @@ import Virtualization
         channel.forget()
         let gate = ViewInputGate()
         gate.close()
-        let deadline = gate.deadline(after: 0)
+        let deadline = gate.deadline(at: .now + .seconds(10))
         for action in [
             InputAction.keyDown(.b), .move(to: DisplayPoint(x: 1, y: 1)),
             .buttonDown(.left, at: DisplayPoint(x: 1, y: 1)),

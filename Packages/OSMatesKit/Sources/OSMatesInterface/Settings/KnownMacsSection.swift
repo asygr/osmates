@@ -6,7 +6,7 @@ import SwiftUI
 // one uses (ADR-0279). A pair of Macs that use each other is in both lists.
 struct KnownMacsSection: View {
     let known: KnownMacsModel
-    let devices: PairedDevicesModel?
+    let devices: PairedDevicesModel
     let roaming: RoamingSettingsModel?
     let connect: () -> Void
     let pair: () -> Void
@@ -31,7 +31,7 @@ struct KnownMacsSection: View {
     }
 
     private var users: [PairedDevice] {
-        devices?.devices.filter { $0.kind == .mac }.sorted { $0.pairedAt < $1.pairedAt } ?? []
+        devices.devices.filter { $0.kind == .mac }.sorted { $0.pairedAt < $1.pairedAt }
     }
 
     private var senders: [Sender] {
@@ -70,7 +70,7 @@ struct KnownMacsSection: View {
                     Button(action: pair) {
                         Text("Pair a Mac…", bundle: .module)
                     }
-                    .disabled(devices?.isServed != true)
+                    .disabled(!devices.isServed)
                     .help(Text("Let a Mac that chooses Connect to a Mac… pair with this one", bundle: .module))
                     .accessibilityIdentifier("settings.remote.pair")
                 }
@@ -78,7 +78,7 @@ struct KnownMacsSection: View {
                 Text(SettingsItem.pairedMacs.title)
             } footer: {
                 Text(
-                    "To pair, choose Pair a Mac… here. On the other Mac, choose Connect to a Mac… in Settings > Remote and pick this Mac. Both then show a number to compare.",
+                    "To pair, choose Pair a Mac… here, which needs This Network on. On the other Mac, choose Connect to a Mac… in Settings > Remote and pick this Mac. Both then show a number to compare.",
                     bundle: .module
                 )
                 .foregroundStyle(.primary)
@@ -97,7 +97,7 @@ struct KnownMacsSection: View {
                 guard let removing else { return }
                 Task {
                     switch removing {
-                    case .uses(let device): await devices?.remove(device)
+                    case .uses(let device): await devices.remove(device)
                     case .used(let mac): await known.forget(mac)
                     }
                 }
@@ -152,7 +152,7 @@ struct KnownMacsSection: View {
     private func arrivals(of mac: PairedDevice) -> some View {
         Picker(
             selection: Binding(
-                get: { mac.sendsAs }, set: { chosen in Task { await devices?.allowArrivals(from: mac, as: chosen) } })
+                get: { mac.sendsAs }, set: { chosen in Task { await devices.allowArrivals(from: mac, as: chosen) } })
         ) {
             Text("Off", bundle: .module).tag(String?.none)
             ForEach(senders) { sender in

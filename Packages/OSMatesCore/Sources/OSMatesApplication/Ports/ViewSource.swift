@@ -1,18 +1,9 @@
 import Foundation
 import OSMatesDomain
 
-// A running machine's picture for its views: a picture each, which writes through `write` in order and paces itself on
-// the viewer's acknowledgments (ADR-0174 points 3, 8 and 9).
-public protocol ViewSource: Sendable {
-    func open(_ view: UUID, write: @escaping @Sendable (ViewMessage) -> Void) async throws -> any ViewPicture
-}
-
-public protocol ViewPicture: Sendable {
-    // The viewer's `ack`, `alive` or `keyFrame`; throws for what the view's protocol doesn't take, which ends the view.
-    func received(_ message: ViewMessage) async throws
-    // Writes nothing once it returns.
-    func end() async
-}
+// A running machine's picture, which its views share. Its pixels are Core Video's, so only the process that makes it and
+// the screens that read it know more of it (ADR-0174 point 3).
+public protocol ViewSource: Sendable {}
 
 // The guest's capture connection as a Virtualization.framework machine's source reads it, once `capture/open`
 // switched it: its events within their bounds, and the credits and full requests that pace it (ADR-0174 point 4).
@@ -53,9 +44,8 @@ public protocol ViewChannel: AnyObject, Sendable {
 public protocol RemoteViewHosting: Sendable {
     // The worker's end of the view's socket; refused with `remoteViewUnavailable` for a machine that doesn't run, has
     // no display or already has 2 views.
-    func openRemoteView(of machine: String, for device: DeviceReference, as kind: RemoteViewKind) async throws -> (
-        opened: RemoteViewOpened, socket: FileHandle
-    )
+    func openRemoteView(of machine: String, for device: DeviceReference) async throws
+        -> (opened: RemoteViewOpened, socket: FileHandle)
     // Only views the worker opened; once the sequence is past `after`, waiting up to `wait`.
     func viewers(after sequence: UInt64?, waiting wait: Duration) async throws -> RemoteViewers
 }

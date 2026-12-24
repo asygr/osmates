@@ -221,7 +221,6 @@ public enum SettingsItem: String, SettingsIndexEntry {
                 LocalizedStringResource("pair", bundle: Self.bundle),
                 LocalizedStringResource("unpair", bundle: Self.bundle),
                 LocalizedStringResource("connect to a Mac", bundle: Self.bundle),
-                LocalizedStringResource("codes", bundle: Self.bundle),
             ]
         case .tailnetBrowser:
             [

@@ -2,7 +2,7 @@ import Foundation
 import OSMatesApplication
 import OSMatesDomain
 
-// osmatesd alone writes these: 0600, written whole (ADR-0150 point 6, ADR-0151 point 4).
+// osmatesd alone writes these: 0600, written whole (ADR-0150 point 6).
 public struct FileRemoteStore: RemoteStore {
     public let folder: URL
 
@@ -16,7 +16,7 @@ public struct FileRemoteStore: RemoteStore {
 
     var settingsFile: URL { folder.appending(path: "settings.json") }
     var tokensFile: URL { folder.appending(path: "tokens.json") }
-    // The Macs that may connect here and those this Mac reaches (ADR-0151 point 4).
+    // This Mac's own key and the passkeys (ADR-0174, ADR-0263).
     var devicesFile: URL { folder.appending(path: "devices.json") }
     // Cloud clients' registrations and grants, with the digests of their tokens (ADR-0194).
     var cloudFile: URL { folder.appending(path: "cloud.json") }

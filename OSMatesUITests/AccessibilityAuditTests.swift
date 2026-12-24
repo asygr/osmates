@@ -114,7 +114,7 @@ final class AccessibilityAuditTests: UITestCase {
         try UITestSupport.audit(app, window: library, surface: "a temporary machine's Overview")
     }
 
-    // This Mac paired with itself through a Debug helper that dials with a second identity (ADR-0151 point 4): Pair a
+    // This Mac paired with itself through a Debug helper that dials with a second identity (ADR-0279): Pair a
     // Mac…'s sheet while it waits, then the Mac it reaches under Remote Macs. Runs only while This Network is off and
     // no Mac is paired, and puts both back.
     @MainActor
@@ -147,10 +147,10 @@ final class AccessibilityAuditTests: UITestCase {
         let pair = SettingsUITestSupport.element("settings.remote.pair", in: app)
         XCTAssertTrue(UITestSupport.waitUntil(timeout: 30) { pair.isEnabled }, "Pair a Mac… waits for This Network")
         SettingsUITestSupport.click("settings.remote.pair", in: app)
-        XCTAssertTrue(element("pairing.waiting").waitForExistence(timeout: 10))
+        XCTAssertTrue(element("addDevice.address.localNetwork").waitForExistence(timeout: 10))
         try UITestSupport.audit(app, window: settings, surface: "Pair a Mac")
         app.typeKey(.escape, modifierFlags: [])
-        XCTAssertTrue(element("pairing.sheet").waitForNonExistence(timeout: 10))
+        XCTAssertTrue(element("addDevice.sheet").waitForNonExistence(timeout: 10))
 
         let mac = try UITestSupport.pairWithItself(app, in: self)
         let library = UITestSupport.library(of: app)

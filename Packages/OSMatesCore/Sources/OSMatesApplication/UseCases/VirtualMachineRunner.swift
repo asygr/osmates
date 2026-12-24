@@ -408,7 +408,7 @@ public actor VirtualMachineRunner {
     var windowShows = false
     var windowClosedByThePerson = false
     // The boxes of the elements the guest last listed, by ref, for the agent's pointer.
-    private var elementBoxes: (width: Int, height: Int, epoch: DisplayEpoch?, boxes: [String: ElementBox])?
+    private var elementBoxes: (width: Int, height: Int, boxes: [String: ElementBox])?
     // The machine's last element reads, for reads of what changed since one (ADR-0142).
     private var elementReads = AccessibilityReads()
     // Each window's last request for its display, and the last display shown, while paused: both wait for the guest.
@@ -518,14 +518,10 @@ public actor VirtualMachineRunner {
     let listening: (any LoopbackListening)?
     let socketPairs: (@Sendable () throws -> (local: any HostStream, remote: FileHandle))?
     let forwardTiming: PortForwarding.Timing
-    // A view's socket pair: this end for the view, the other for osmatesd to hand on (ADR-0174).
-    let viewChannels: (@Sendable () throws -> (local: any ViewChannel, remote: FileHandle))?
-    var views: [UUID: RunnerView] = [:]
-    // The remote API's views, and their sockets' pair.
+    // Devices' views, and a pair of sockets for each: this end for the view, the other for osmatesd to hand on.
     let screenHost: (any ScreenHosting)?
     let screenChannels: (@Sendable () throws -> (local: any ViewChannel, remote: FileHandle))?
     var screens: [UUID: RunnerScreen] = [:]
-    var viewsAgentPointer: ViewPoint?
 
     public init(
         id: VirtualMachineID,
@@ -549,7 +545,6 @@ public actor VirtualMachineRunner {
         listening: (any LoopbackListening)? = nil,
         socketPairs: (@Sendable () throws -> (local: any HostStream, remote: FileHandle))? = nil,
         forwardTiming: PortForwarding.Timing = PortForwarding.Timing(),
-        viewChannels: (@Sendable () throws -> (local: any ViewChannel, remote: FileHandle))? = nil,
         screenHost: (any ScreenHosting)? = nil,
         screenChannels: (@Sendable () throws -> (local: any ViewChannel, remote: FileHandle))? = nil,
         showWindow: @escaping @Sendable () async -> Void = {},
@@ -608,7 +603,6 @@ public actor VirtualMachineRunner {
         self.listening = listening
         self.socketPairs = socketPairs
         self.forwardTiming = forwardTiming
-        self.viewChannels = viewChannels
         self.screenHost = screenHost
         self.screenChannels = screenChannels
     }
@@ -872,7 +866,7 @@ public actor VirtualMachineRunner {
             guestDNS?.cancel()
             heartbeats?.cancel()
             stopMemoryWatch()
-            await endViews(.machineStopped)
+            await endScreens(.machineStopped)
             await stopForwards()
             startedProcesses = [:]
             setUp?.cancel()
@@ -2849,7 +2843,7 @@ extension VirtualMachineRunner: MachineControl {
     // While an agent drives, its pointer goes to the element the guest listed, as an action of the agent's that a stop
     // ends before the request; once the request is with the guest agent it completes there (ADR-0085).
     func approachElement(_ ref: String) async throws {
-        guard control.map({ !$0.isPaused }) == true, pointerPresenter != nil || !views.isEmpty,
+        guard control.map({ !$0.isPaused }) == true, pointerPresenter != nil,
             let listed = elementBoxes, let box = listed.boxes[ref]
         else { return }
         // A box on another display is of that display's size (ADR-0226).
@@ -2857,9 +2851,7 @@ extension VirtualMachineRunner: MachineControl {
             box.display == 0 ? nil : try? await withRunningMachine { try await $0.displayState(display: box.display) }
         let size = other.map { ($0.width, $0.height) } ?? (listed.width, listed.height)
         guard box.display == 0 || other != nil,
-            let cue = AgentPointerCue(
-                element: box, width: size.0, height: size.1, epoch: box.display == 0 ? listed.epoch : other?.frame.epoch
-            )
+            let cue = AgentPointerCue(element: box, width: size.0, height: size.1)
         else { return }
         try await runAgentInput {
             await self.approach(cue)
@@ -2909,7 +2901,7 @@ extension VirtualMachineRunner: MachineControl {
                 for (earlier, now) in finished.earlierRefs {
                     boxes[earlier] = boxes[now]
                 }
-                elementBoxes = (tree.displayWidth, tree.displayHeight, shown?.frame.epoch, boxes)
+                elementBoxes = (tree.displayWidth, tree.displayHeight, boxes)
                 return finished.read
             }
             let left = request.timeout - took

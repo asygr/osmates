@@ -3,7 +3,7 @@ import Foundation
 import OSMatesDomain
 import SystemConfiguration
 
-// Read each time: machine networks come and go (ADR-0151 point 2).
+// Read each time: machine networks come and go (ADR-0263).
 public enum HostInterfaces {
     // Every address with its prefix, from getifaddrs.
     public static func ranges() -> [HostInterfaceRange] {

@@ -1,7 +1,7 @@
 import XCTest
 
 // Settings > Remote: This Mac, This Network, both ends of a pairing and the tokens. Runs only while Local and This
-// Network are off, and puts back only what it changed (ADR-0150, ADR-0151, ADR-0155).
+// Network are off, and puts back only what it changed (ADR-0150, ADR-0155, ADR-0279).
 final class RemoteSettingsUITests: UITestCase {
     private var app: XCUIApplication?
     private var tokenID: String?
@@ -156,7 +156,7 @@ final class RemoteSettingsUITests: UITestCase {
         let help = app.descendants(matching: .any)["settings.remote.pairingHelp"].firstMatch
         XCTAssertTrue(help.waitForExistence(timeout: 10))
         let words = UITestSupport.text(of: help)
-        XCTAssertTrue(words.contains("Connect to a Mac…") && words.contains("type here the code it shows"), words)
+        XCTAssertTrue(words.contains("Connect to a Mac…") && words.contains("show a number to compare"), words)
         try UITestSupport.audit(app, window: settings)
         SettingsUITestSupport.click("settings.remote.connect", in: app)
         XCTAssertTrue(app.textFields["connect.address"].firstMatch.waitForExistence(timeout: 10))

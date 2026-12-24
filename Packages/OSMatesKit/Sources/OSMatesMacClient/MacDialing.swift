@@ -31,33 +31,29 @@ public struct MacDialing: Sendable {
     }
 
     // `answering` runs before the answer goes to osmatesd, whose state then drops the dial.
-    public func dial(
-        _ dial: RemoteDial, _ known: KnownMacDial, answering: @escaping @Sendable () async -> Void = {}
-    ) async {
-        if case .arrival(let mac, let ask) = known {
+    public func dial(_ dial: RemoteDial, answering: @escaping @Sendable () async -> Void = {}) async {
+        if case .arrival(let mac, let ask) = dial.to {
             let outcome: RemoteDialOutcome
             do throws(MacFailure) {
                 outcome = .answered(try await relay.ask(ask, of: OSMatesMobileDomain.PairedMac(mac)))
             } catch {
-                outcome = .failed(DeviceRefusal(error, mac: mac.name))
+                outcome = .failed(error.reason(mac.name))
             }
             await answering()
             try? await answer(dial.id, outcome, nil)
             return
         }
         guard let (local, handed) = Self.pair() else {
-            let refusal = DeviceRefusal(
-                code: ServiceError.EncodedCase.remoteUnavailable.rawValue, message: "no socket pair")
-            try? await answer(dial.id, .failed(refusal), nil)
+            try? await answer(dial.id, .failed("no socket pair"), nil)
             return
         }
         await answering()
-        do { try await answer(dial.id, .connected(session: nil), handed) } catch { return }
+        do { try await answer(dial.id, .connected, handed) } catch { return }
         try? handed.close()
-        switch known {
-        case .pair(let keys, let model):
+        switch dial.to {
+        case .pair(let text, let keys, let model):
             let app = lines(local, MacRelay.longestCall)
-            guard let address = await Self.address(dial.address) else { return await relay.refuse(app) }
+            guard let address = await Self.address(text) else { return await relay.refuse(app) }
             await relay.pair(
                 at: address, as: DeviceDescription(name: name, kind: .mac, model: model), showing: keys, over: app)
         case .requests(let mac):
@@ -101,14 +97,6 @@ extension MacRelay {
     func refuse(_ app: any LineChannel) async {
         await app.send(RelayLine.encode(PairingRelay.failed(.mac(.unreachable))))
         app.close()
-    }
-}
-
-extension DeviceRefusal {
-    // For a connection without a screen: osmatesd's log, a move's state and the command line.
-    init(_ failure: MacFailure, mac: String) {
-        self.init(
-            code: ServiceError.EncodedCase.remoteUnavailable.rawValue, message: failure.reason(mac).description)
     }
 }
 

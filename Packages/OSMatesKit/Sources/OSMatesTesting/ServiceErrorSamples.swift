@@ -634,7 +634,6 @@ public enum ServiceErrorSamples {
         case .remoteUnavailable: [.remoteUnavailable("Local is off on this Mac")]
         case .remoteTokenRefused: [.remoteTokenRefused]
         case .deviceNotAllowed: [.deviceNotAllowed("this Mac isn't paired with it")]
-        case .deviceProtocolMismatch: [.deviceProtocolMismatch(update: "Studio")]
         case .remoteViewUnavailable:
             RemoteViewReason.allCases.map { .remoteViewUnavailable(machine: machine, reason: $0) }
         case .macOSMachineLimit:

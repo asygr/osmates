@@ -20,7 +20,7 @@
         private static let linux = VirtualMachineID("7a1c9c5e-31f8-4a83-9a3a-0c1c3bb0e001") ?? VirtualMachineID()
         private static let windows = VirtualMachineID("7a1c9c5e-31f8-4a83-9a3a-0c1c3bb0e002") ?? VirtualMachineID()
         private static let id =
-            RemoteDeviceID("3Qm0bV5cYw7nJrT1kXhE9uLsA2dPfGz8oHiKjRtNe4M") ?? RemoteDeviceID()
+            RemoteDeviceID("3Qm0bV5cYw7nJrT1kXhE9uLsA2dPfGz8oHiKjRtNe4M") ?? .passkey()
 
         fileprivate var mac: OtherMac {
             let agent = ControlSummary(holder: "“Claude Code”", name: "Claude Code", isPaused: false)

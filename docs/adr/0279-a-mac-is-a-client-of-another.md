@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-24
 ---
 
@@ -7,8 +7,9 @@ date: 2026-12-24
 
 ## Context
 
-- A person's Macs reach each other with a protocol of their own
-  ([ADR-0151](0151-mac-pairing-and-remote-machine-control.md)). The remote API does all of that and more
+- A person has more than one Mac and wants each to show the others' machines, answer their agents' questions and let an
+  agent on one drive the machines of another. [ADR-0151](0151-mac-pairing-and-remote-machine-control.md) gave the Macs a
+  protocol of their own for that. The remote API does all of it and more
   ([ADR-0262](0262-one-remote-api-from-an-openapi-document.md)), and the iPhone and iPad app has a client for it.
 - The key that proves which Mac connects is a keychain item that only `osmates-remoted` can use.
 - The app and `osmates` link neither SwiftNIO nor swift-certificates, and the release checks that.
@@ -29,14 +30,18 @@ date: 2026-12-24
    confirmations that asks for Touch ID or the password each time. `osmatesd` keeps their wrapped form, which works in
    this Mac's enclave alone. A Mac without a Secure Enclave can't pair as a client.
 4. **Pairing is by six digits on both screens.** The helper runs the same conversation as an iPhone, with the public
-   halves of the app's keys. The person compares the digits here too, and only then is the Mac kept. The other Mac
-   shows them after Settings > Remote > Add Mac. Pairing again replaces what was kept.
+   halves of the app's keys. The other Mac shows the digits after Settings > Remote > Pair a Mac… or
+   `osmates remote pair`, and its person allows this one in its app
+   ([ADR-0266](0266-osmatesd-decides-for-the-remote-api.md) point 7). This Mac shows them after Connect to a Mac… or
+   `osmates remote pair --to`, which asks on a terminal, and keeps the other Mac only once its person said here too that
+   they match. Pairing again replaces what was kept.
 5. **A screen is one more socket.** The app asks for a view, then for its WebSocket's path. The messages go through
    unread. The window shows them with the shared viewer ([ADR-0268](0268-one-viewer-module-for-ios-and-macos.md)).
    Input goes to the machine only after Take Control, as on the iPhone.
 6. **A program's lines become requests at `/mcp`.** `osmatesd` finds the program that runs the command by its signature,
    and the helper writes it into `OSMates-Agent`. The session starts read only, and only a person at the other Mac gives
-   it more, so `--profile operator` with `--mac` is refused.
+   it more, so `--profile operator` with `--mac` is refused. It binds no clone and opens no file of
+   the other Mac.
 7. **A cut loses the calls under way.** MCP's Streamable HTTP leaves resuming to the server, and OSMates' has none. Each
    gets an error that says so, and the program may ask again. The session itself goes on over the next connection.
 8. **`osmatesd` asks about a move with one dial for each question**: whether the other Mac takes machines, to take this
@@ -48,8 +53,9 @@ date: 2026-12-24
     Mac. So is one from a program whose identity can't be told.
 11. **`signIn` takes `isLocked`.** The other Mac types a password only when it knows that the machine asks for one, or
     when the person says that they see the lock screen.
-12. **One switch for both ends.** A Debug build whose `osmates-remoted` serves the remote API uses it as a client too.
-    Every other build uses the old protocol. The switch goes away with that protocol.
+12. **There is no other way between two Macs.** The remote API at port 7331
+    ([ADR-0263](0263-the-remote-apis-server.md)) and this client replace the protocol of ADR-0151 in every build. Its
+    pairings aren't taken over.
 
 ## Consequences
 
@@ -58,8 +64,11 @@ date: 2026-12-24
 - The app has two more sockets for each open machine window: one to the helper for requests and one for the screen.
 - The helper sees what the app asks of the other Mac. It could already act as this Mac towards it. It can't allow an
   agent anything that needs the confirmation key.
-- Each Mac has to be paired again once, because the keys and the list are new.
-- A long call of a program ends when the network changes. The old protocol kept it for 2 minutes.
+- Macs that were paired before have to pair again once, because the keys and the lists are new.
+- A long call of a program ends when the network changes. `osmates mcp --mac` itself ends when this Mac's
+  `osmates-remoted` does, as at an update, and the program starts it again.
+- A person takes a machine from an agent with Take Control. A click into the window alone no longer does.
+- No program looks at a view on its own, so a view between two Macs is checked by hand.
 
 ## Alternatives
 

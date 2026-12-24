@@ -70,11 +70,8 @@ struct OSMatesApp: App {
     @State private var account: AccountModel
     @State private var managedPolicy: ManagedPolicyModel
     private let daemon: DaemonServices
-    // A paired Mac's view comes through this Mac's osmates-remoted (ADR-0174).
-    private let remoteConnector: any RemoteMacConnector
-    // Other Macs over their remote API (ADR-0279).
-    private let otherMacs: OtherMacsClient?
-    @State private var knownMacs: KnownMacsModel?
+    private let otherMacs: OtherMacsClient
+    @State private var knownMacs: KnownMacsModel
     private let diagnostics: DiagnosticsFactory
     private let notifications: AppNotifications
 
@@ -86,7 +83,6 @@ struct OSMatesApp: App {
         let service = XPCVirtualMachineService(connection: connection)
         daemon = DaemonServices(
             service: service, jobs: service, recordings: service, access: service, audit: service, credentials: service)
-        remoteConnector = service
         let otherMacs = OtherMacsClient.app(service: service)
         self.otherMacs = otherMacs
         // On every launch, a command's too: an intent whose dependency is missing fails at run time (ADR-0180).
@@ -207,19 +203,12 @@ struct OSMatesApp: App {
             alerts: PairedDevicesModel.Alerts(
                 announce: notifications.devices.announce, withdraw: notifications.devices.withdraw))
         _pairedDevices = State(initialValue: pairedDevices)
-        // The app reads only its own helper's lines, parsed and written again there (ADR-0151 point 5).
-        let lines: RemoteMacLines = { request in
-            let (_, socket) = try await service.connectRemoteMac(request)
-            return LineSocket(socket, limit: DeviceProtocol.maximumFrame)
-        }
-        _pairing = State(initialValue: PairingModel(service: service, connect: lines, pairing: Self.pairing(otherMacs)))
-        let known: (any KnownMacService)? = Self.knownMacs(otherMacs == nil ? nil : service)
-        _knownMacs = State(initialValue: known.map { KnownMacsModel(service: $0) })
-        let remoteAlerts = RemoteMacsModel.Alerts(
-            remind: notifications.approvals.remind, withdraw: notifications.approvals.withdraw)
-        let remoteMacs =
-            Self.feed(otherMacs).map { RemoteMacsModel(feed: $0, alerts: remoteAlerts) }
-            ?? RemoteMacsModel(devices: service, connect: lines, alerts: remoteAlerts)
+        _pairing = State(initialValue: PairingModel(pairing: Self.pairing(otherMacs)))
+        _knownMacs = State(initialValue: KnownMacsModel(service: Self.knownMacs(service)))
+        let remoteMacs = RemoteMacsModel(
+            feed: Self.feed(otherMacs),
+            alerts: RemoteMacsModel.Alerts(
+                remind: notifications.approvals.remind, withdraw: notifications.approvals.withdraw))
         _remoteMacs = State(initialValue: remoteMacs)
         let questions = AgentQuestions(approvals: approvals, remoteMacs: remoteMacs)
         _questions = State(initialValue: questions)
@@ -228,7 +217,7 @@ struct OSMatesApp: App {
         _viewers = State(initialValue: viewers)
         if !Self.endsBeforeWindows {
             remoteMacs.follow()
-            if let otherMacs { Task { await otherMacs.follow() } }
+            Task { await otherMacs.follow() }
             viewers.follow()
             cloudConsents.follow()
             pairedDevices.follow()
@@ -250,7 +239,8 @@ struct OSMatesApp: App {
             })
         AppLifetime.current = AppLifetime(
             library: library, questions: questions, update: update, registration: registration,
-            commandLine: commandLine, askToFinishUpdate: { notifications.update.askToFinish() })
+            commandLine: commandLine, askToFinishUpdate: { notifications.update.askToFinish() },
+            showDeviceQuestion: { notifications.devices.showWaiting() })
     }
 
     private var menuBarExtraShown: Binding<Bool> {
@@ -282,21 +272,21 @@ struct OSMatesApp: App {
     }
 
     // A Debug app may show TestOtherMacs' Macs instead, for pictures of the states that need a second Mac.
-    private static func feed(_ client: OtherMacsClient?) -> (any OtherMacsFeed)? {
+    private static func feed(_ client: OtherMacsClient) -> any OtherMacsFeed {
         #if DEBUG
             if let test = TestOtherMacs.named { return test }
         #endif
-        return client?.feed
+        return client.feed
     }
 
-    private static func pairing(_ client: OtherMacsClient?) -> (any OtherMacPairing)? {
+    private static func pairing(_ client: OtherMacsClient) -> any OtherMacPairing {
         #if DEBUG
             if let test = TestOtherMacs.named { return test }
         #endif
-        return client?.pairing
+        return client.pairing
     }
 
-    private static func knownMacs(_ service: (any KnownMacService)?) -> (any KnownMacService)? {
+    private static func knownMacs(_ service: XPCVirtualMachineService) -> any KnownMacService {
         #if DEBUG
             if let test = TestOtherMacs.named { return test }
         #endif
@@ -543,7 +533,7 @@ struct OSMatesApp: App {
         .handlesExternalEvents(matching: [])
         .commandsRemoved()
 
-        // An iPhone or iPad that asks for this Mac, opened by its link or its notification.
+        // A device that asks for this Mac, opened by its link or its notification.
         Window("Device", id: DeviceQuestionWindow.id) {
             DeviceQuestionWindow()
                 .environment(pairedDevices)
@@ -617,7 +607,7 @@ struct OSMatesApp: App {
         // A paired Mac's machine, a window each, opened from Remote Macs and never at launch (ADR-0174).
         WindowGroup("Remote Machine", id: RemoteMachineWindow.id, for: RemoteMachineWindow.Key.self) { $key in
             if let key {
-                RemoteMachineWindow(key: key, connector: remoteConnector, otherMacs: otherMacs)
+                RemoteMachineWindow(key: key, otherMacs: otherMacs)
                     .environment(remoteMacs)
             }
         }

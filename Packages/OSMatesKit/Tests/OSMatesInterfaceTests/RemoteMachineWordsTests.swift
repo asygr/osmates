@@ -1,6 +1,8 @@
 import Foundation
 import OSMatesDomain
 import OSMatesPresentation
+import OSMatesScreenViewer
+import OSMatesScreenWire
 import OSMatesTesting
 import Testing
 
@@ -9,12 +11,25 @@ import Testing
 // A paired Mac's machine window words what happens on the Mac that runs the machine (ADR-0174).
 @MainActor
 @Suite struct RemoteMachineWordsTests {
+    private final class Renderer: ScreenRendering {
+        func configure(_ configuration: VideoConfiguration) {}
+        func show(_ frame: VideoFrame) -> Bool { true }
+        func clear() {}
+    }
+
+    private struct Speaker: SoundPlaying {
+        func play(_ packet: Data) {}
+        func stop() {}
+    }
+
     func model(state: VirtualMachineState = .running) -> RemoteMachineModel {
         RemoteMachineModel(
             machine: RemoteMachine(id: VirtualMachineID(), name: "win11", state: state, system: .windows),
             on: "Studio",
             connection: RemoteMachineModel.Connection(
-                view: .frames(open: { FakeViewChannel() }, decoder: FakeFrameDecoder(admitting: true)),
+                screen: ScreenViewer(renderer: Renderer(), sound: Speaker()) {
+                    () async throws(ScreenViewer.OpenFailure) -> any ScreenChannel in throw .final
+                },
                 signIn: { _ in .verified },
                 control: { _ in }, sessionUndo: { nil }, undoAgentSession: { _, _ in }, power: { _ in }))
     }

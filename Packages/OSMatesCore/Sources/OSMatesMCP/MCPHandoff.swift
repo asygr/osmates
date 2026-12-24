@@ -9,15 +9,13 @@ public struct MCPHandoff: Codable, Hashable, Sendable {
     public var answered: [JSONValue]
     // JSONEncoder writes it in base64.
     public var unread: Data
-    // Answers the client has not had yet, which go to it first: a paired Mac's command whose connection was cut
-    // (ADR-0151 point 6).
-    public var replies: [String]
+    // Always empty. A released build reads no handoff without it (ADR-0093 point 4).
+    private var replies: [String] = []
 
-    public init(lines: [String], answered: [JSONValue], unread: Data, replies: [String] = []) {
+    public init(lines: [String], answered: [JSONValue], unread: Data) {
         self.lines = lines
         self.answered = answered
         self.unread = unread
-        self.replies = replies
     }
 
     public func encoded() throws -> Data {

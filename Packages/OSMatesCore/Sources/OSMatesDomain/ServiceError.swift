@@ -206,11 +206,9 @@ public enum ServiceError: Error, Codable, Hashable, Sendable {
     case remoteUnavailable(FailureReason)
     // An unknown, revoked or expired token; the helper answers 401 (ADR-0150 point 7).
     case remoteTokenRefused
-    // A Mac that is not paired, or asks what a paired Mac may not, and why (ADR-0151).
+    // A device that is not paired, or asks what a paired device may not, and why.
     case deviceNotAllowed(String)
-    // The other Mac speaks another version of the device protocol: the Mac to update, by name (ADR-0151 point 9).
-    case deviceProtocolMismatch(update: String)
-    // A view of a machine from a paired Mac can't open, or shows no live picture, and why (ADR-0174).
+    // A view of a machine from a paired device can't open, or shows no live picture, and why (ADR-0174).
     case remoteViewUnavailable(machine: String, reason: RemoteViewReason)
     // Virtualization.framework runs at most two macOS machines; `running` are osmatesd's own (ADR-0104).
     case macOSMachineLimit(machine: String, running: [String], othersHoldSlots: Bool, canWait: Bool)
@@ -1633,10 +1631,6 @@ extension ServiceError: CustomStringConvertible {
             words.explanation(
                 problem: "The other Mac isn't allowed: \(words.guest(reason.clause)).",
                 suggestion: "Pair the two Macs again from Settings > Remote on the Mac that has the machines.")
-        case .deviceProtocolMismatch(let update):
-            words.explanation(
-                problem: "The two Macs run versions of OSMates that can't connect to each other.",
-                suggestion: "Update OSMates on \(update), then try again.")
         case .remoteViewUnavailable(let machine, let reason):
             Self.remoteView(machine, reason, in: words)
         case .macOSMachineLimit(let machine, let running, let othersHoldSlots, let canWait):

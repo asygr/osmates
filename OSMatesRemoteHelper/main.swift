@@ -1,5 +1,5 @@
 // osmates-remoted: Local, This Network, the browser at the tailnet name, cloud clients at its Funnel name and osmatesd's
-// dials; exits 0 when nothing is on (ADR-0150, ADR-0151, ADR-0174, ADR-0194).
+// dials; exits 0 when nothing is on (ADR-0150, ADR-0174, ADR-0194, ADR-0263).
 
 import Foundation
 import OSMatesApplication
@@ -48,10 +48,6 @@ let makeServer = MCPEndpoint.sessionServer(
     version: Bundle.main.releaseVersion, recognizer: VisionTextRecognizer(), macName: macName)
 let endpoint = MCPEndpoint(
     rules: .local, opener: opener, activity: { activity.clientActed() }, makeServer: makeServer)
-// osmatesd keeps each paired Mac's session's lines as they change, so a helper that goes at once still hands it on.
-let deviceSessions = DeviceMCPSessions(
-    opener: opener, activity: { activity.clientActed() }, checkpoint: { try? await daemon.handOff([$0]) },
-    makeServer: makeServer)
 
 // One osmatesd pairs with itself when a Debug build is told so: its dials use a second identity and name
 // (`defaults write com.osmates.OSMates.Remote OSMATES_REMOTE_TEST_OUTGOING_IDENTITY <label>`), compiled out of Release.
@@ -69,7 +65,7 @@ let deviceSessions = DeviceMCPSessions(
 // The keychain's dialogs are off from here on: the helper never waits on one in the background.
 let keychain = DeviceKeychain()
 
-// Never made again in place of the key the paired Macs pin.
+// Never made again in place of the key the paired devices pin.
 @Sendable func deviceIdentity(_ label: String, expected: DeviceFingerprint?) async throws -> DeviceIdentity {
     let own = label == KeychainIdentities.label
     let identity = try KeychainIdentities.device(label: label, expected: own ? expected : nil, keychain: keychain)
@@ -116,68 +112,31 @@ let deviceEndpoint = MCPEndpoint(
         answer: { try await daemon.dialed($0, $1, socket: $2) })
 }
 
-let trust = DeviceTrust()
 let network = RemoteHelper.Network(
     service: daemon,
     listen: { state in
-        let identity = try await deviceIdentity(KeychainIdentities.label, expected: state.thisMac)
-        let host = DeviceHost(
-            name: macName, spki: identity.spki, service: daemon, requests: daemon, sessions: deviceSessions,
-            trust: trust, activity: { activity.clientActed() }, views: daemon, viewChannel: { ViewSocket($0) })
-        let listener = try await DeviceListener(security: .tls(identity), host: host, advertises: true, state: state)
-        #if DEBUG
-            // The remote API's listener beside it, until it takes its place: a Debug build serves it on the port of
-            // `defaults write com.osmates.OSMates.Remote OSMATES_REMOTE_TEST_API_PORT -int <port>` (ADR-0263).
-            if let port = UInt16(exactly: UserDefaults.standard.integer(forKey: "OSMATES_REMOTE_TEST_API_PORT")),
-                port != 0
-            {
-                do {
-                    return ListenerPair(
-                        listener,
-                        try await RemoteAPIListener(
-                            port: port, identity: identity, state: state, service: daemon,
-                            agents: deviceEndpoint, screen: { SocketPairs.screen($0) },
-                            terminal: { try SocketPairs.stream($0) }))
-                } catch {
-                    let reason = String(describing: error)
-                    logger.error("The remote API can't listen on port \(port): \(reason, privacy: .public)")
-                }
-            }
-        #endif
-        return listener
+        try await RemoteAPIListener(
+            identity: try await deviceIdentity(KeychainIdentities.label, expected: state.thisMac), state: state,
+            service: daemon, agents: deviceEndpoint, advertises: true, screen: { SocketPairs.screen($0) },
+            terminal: { try SocketPairs.stream($0) })
     },
     dial: { dial, thisMac, answering in
-        let identity: DeviceIdentity
         do {
-            identity = try await deviceIdentity(outgoingLabel, expected: thisMac)
+            let identity = try await deviceIdentity(outgoingLabel, expected: thisMac)
+            await (try macDialing(identity)).dial(dial, answering: answering)
         } catch let failure as DeviceKeyFailure where outgoingLabel == KeychainIdentities.label {
             // osmatesd shows it with Allow… and New Device Key…, whether or not This Network is on.
             try? await daemon.dialed(dial.id, .keyRefused(failure.problem), socket: nil)
-            return
+        } catch is KeyFailure {
+            try? await daemon.dialed(dial.id, .keyRefused(.unreadable), socket: nil)
         } catch {
             let reason = (error as? DeviceKeyFailure)?.problem.reason ?? String(describing: error)
-            let refusal = DeviceRefusal(
-                code: ServiceError.EncodedCase.remoteUnavailable.rawValue,
-                message: "this Mac's device identity is unavailable: \(reason)")
-            try? await daemon.dialed(dial.id, .failed(refusal), socket: nil)
-            return
+            try? await daemon.dialed(
+                dial.id, .failed("this Mac's device identity is unavailable: \(reason)"), socket: nil)
         }
-        if case .known(let known) = dial.route {
-            do throws(KeyFailure) {
-                await (try macDialing(identity)).dial(dial, known, answering: answering)
-            } catch {
-                try? await daemon.dialed(dial.id, .keyRefused(.unreadable), socket: nil)
-            }
-            return
-        }
-        let dialer = DeviceDialer(security: .tls(identity))
-        await DeviceDialing(
-            name: outgoingName, spki: identity.spki, service: daemon, connect: dialer.connect,
-            lines: { LineSocket($0, limit: $1) }, viewChannel: { ViewSocket($0) }
-        ).dial(dial, answering: answering)
     },
     key: { request, thisMac in await deviceKey(request, expected: thisMac) },
-    sessions: deviceSessions, agents: deviceEndpoint, nearby: BonjourNearbyMacs())
+    agents: deviceEndpoint, nearby: BonjourNearbyMacs())
 
 // Cloud clients reach MCP through the person's own Funnel, with TLS ending here under the tailnet's certificate; each
 // name has one MCP endpoint, whose sessions a renewed certificate keeps.
@@ -202,7 +161,7 @@ let tailnet = TailnetService(
             machineNetworks: machineNetworks, activity: { activity.clientActed() })
     },
     sessions: browserSessions,
-    push: WebPushSender(macName: macName, requests: daemon, service: daemon, signer: pushSigner), cloud: cloud)
+    push: WebPushSender(macName: macName, service: daemon, signer: pushSigner), cloud: cloud)
 
 // The listeners and the helper's life meet the MCP endpoints here (ADR-0004 rule 2).
 let helper = RemoteHelper(

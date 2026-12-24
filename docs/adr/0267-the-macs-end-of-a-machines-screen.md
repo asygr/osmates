@@ -1,13 +1,12 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-23
 ---
 
 # ADR-0267: The worker speaks the screen's messages, and the remote helper carries them and tells when each came
 
-- Will replace [ADR-0174](0174-remote-view-and-control.md)'s encoder, its pacing and its relay for a paired Mac and the
-  browser, once both viewers speak the remote API. Until then those stand, and both kinds share one canvas and one
-  limit.
+- Replaces [ADR-0174](0174-remote-view-and-control.md)'s encoder, its pacing and its relay for a paired Mac and the
+  browser. The capture, the canvas and the limit of two views for a machine stay.
 
 ## Context
 

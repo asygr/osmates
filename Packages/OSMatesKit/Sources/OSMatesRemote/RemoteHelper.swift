@@ -3,13 +3,12 @@ import OSMatesApplication
 import OSMatesDomain
 import os
 
-// A listener the helper keeps in step with osmatesd's state: This Network's (ADR-0151 point 2).
+// A listener the helper keeps in step with osmatesd's state: This Network's.
 public protocol DeviceListening: RemoteListener {
     func update(_ state: RemoteHelperState) async
 }
 
-// Exits when nothing is on and no dial runs, osmatesd is silent 10 seconds or of another build (ADR-0150 point 3,
-// ADR-0151 point 5).
+// Exits when nothing is on and no dial runs, osmatesd is silent 10 seconds or of another build (ADR-0150 point 3).
 public actor RemoteHelper {
     public struct Timing: Sendable {
         // osmatesd answers within this, past a wait it was asked for.
@@ -56,14 +55,13 @@ public actor RemoteHelper {
         // Closes out `state`'s machine networks before it takes a connection; throws a DeviceKeyFailure when the key
         // needs the person.
         public var listen: @Sendable (RemoteHelperState) async throws -> any DeviceListening
-        // Returns once the connection the dial made ends; `thisMac` is the key the paired Macs know. It calls
+        // Returns once the connection the dial made ends; `thisMac` is the key the other Macs know. It calls
         // `answering` before it hands osmatesd its socket, and ends soon after a cancel.
         public var dial: Dial
         // May wait on the keychain's dialog for as long as the person takes.
         public var key: @Sendable (DeviceKeyRequest, _ thisMac: DeviceFingerprint?) async -> DeviceKeyOutcome
-        public var sessions: any DeviceSessionEndpoint
-        // The remote API's `/mcp`.
-        public var agents: (any RemoteSessionHolder)?
+        // The programs of paired devices, at `/mcp`.
+        public var agents: any RemoteSessionHolder
         // Browsed while the listener listens: a browse macOS refuses says Bonjour doesn't announce this Mac either,
         // since the listener's own announcement fails without a word (TN3179).
         public var nearby: (any NearbyMacs)?
@@ -75,14 +73,12 @@ public actor RemoteHelper {
             key: @escaping @Sendable (DeviceKeyRequest, _ thisMac: DeviceFingerprint?) async -> DeviceKeyOutcome = {
                 _, _ in .refused(.unreadable)
             },
-            sessions: any DeviceSessionEndpoint, agents: (any RemoteSessionHolder)? = nil,
-            nearby: (any NearbyMacs)? = nil
+            agents: any RemoteSessionHolder, nearby: (any NearbyMacs)? = nil
         ) {
             self.service = service
             self.listen = listen
             self.dial = dial
             self.key = key
-            self.sessions = sessions
             self.agents = agents
             self.nearby = nearby
         }
@@ -134,8 +130,7 @@ public actor RemoteHelper {
     }
 
     private var holders: [any RemoteSessionHolder] {
-        let network: [any RemoteSessionHolder] = network.map { [$0.sessions] + ($0.agents.map { [$0] } ?? []) } ?? []
-        return [endpoint] + network + (cloud.map { [$0] } ?? [])
+        [endpoint] + (network.map { [$0.agents] } ?? []) + (cloud.map { [$0] } ?? [])
     }
 
     // Something is on, osmatesd waits for a dial or the device key, or a dial's connection or a key's ask still runs.
@@ -256,7 +251,7 @@ public actor RemoteHelper {
 
     // A port 7331 another program holds fails This Network alone, which osmatesd shows; Local goes on. The listener has
     // the state's machine networks before osmatesd hears it listens, and each state's before the next state is asked
-    // for, which is how osmatesd knows a new network is closed out (ADR-0151 point 2).
+    // for, which is how osmatesd knows a new network is closed out (ADR-0263).
     private func followNetwork(_ state: RemoteHelperState, _ network: Network) async {
         if state.settings.network, networkListener == nil {
             let deadline = ContinuousClock.now + timing.bind
@@ -290,8 +285,7 @@ public actor RemoteHelper {
             networkListener = nil
             stopBrowsing()
             await open.close()
-            await network.sessions.closeAll()
-            await network.agents?.closeAll()
+            await network.agents.closeAll()
             await report(.off, to: network)
         }
         await networkListener?.update(state)

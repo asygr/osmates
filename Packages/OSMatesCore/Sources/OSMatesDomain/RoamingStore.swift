@@ -306,7 +306,7 @@ public struct RoamingStoreFile: Codable, Hashable, Sendable {
 }
 
 // What two people compare to know they see the same Mac and the same store: a SHA-256, shown as its first 16
-// hexadecimal digits as a paired Mac's is (ADR-0260 point 7, ADR-0151).
+// hexadecimal digits as this Mac's own key is (ADR-0260 point 7).
 public enum RoamingFingerprint {
     // Of a Mac's device ID and public keys: the ID's text, its key agreement key's point, then its signing key's. A
     // request that names another Mac's device ID with its own keys shows another fingerprint.

@@ -1,4 +1,3 @@
-import CoreMedia
 import CoreVideo
 import VideoToolbox
 
@@ -19,15 +18,6 @@ public enum ViewColor {
             kVTCompressionPropertyKey_ColorPrimaries: kCVImageBufferColorPrimaries_ITU_R_709_2,
             kVTCompressionPropertyKey_TransferFunction: kCVImageBufferTransferFunction_sRGB,
             kVTCompressionPropertyKey_YCbCrMatrix: kCVImageBufferYCbCrMatrix_ITU_R_709_2,
-        ]
-    }
-
-    // VideoToolbox writes BT.709's curve into the stream even when told sRGB's, so the viewer's format says it.
-    static var formatExtensions: [CFString: Any] {
-        [
-            kCMFormatDescriptionExtension_ColorPrimaries: kCMFormatDescriptionColorPrimaries_ITU_R_709_2,
-            kCMFormatDescriptionExtension_TransferFunction: kCMFormatDescriptionTransferFunction_sRGB,
-            kCMFormatDescriptionExtension_YCbCrMatrix: kCMFormatDescriptionYCbCrMatrix_ITU_R_709_2,
         ]
     }
 }

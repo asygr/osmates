@@ -4,7 +4,7 @@ import OSMatesPresentation
 import SwiftUI
 
 // A paired Mac's machines, each in a window of its own with Open, Return or a double-click; one that is off offers
-// Start there (ADR-0151 point 7, ADR-0155, ADR-0174).
+// Start there (ADR-0155, ADR-0279).
 public struct RemoteMacDetail: View {
     @Environment(\.libraryHandlers) private var handlers
     private let mac: RemoteMacsModel.Mac

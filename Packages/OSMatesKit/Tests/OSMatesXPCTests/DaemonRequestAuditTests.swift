@@ -104,15 +104,7 @@ import Testing
         .remoteStatus, .changeRemoteSettings(RemoteSettingsChange(local: true)), .remoteTokens,
         .createRemoteToken(RemoteTokenRequest(name: "ci")), .revokeRemoteToken("ci"), .remoteConnections,
         .reportRemoteNetwork(.listening),
-        .askPairing(PairingAsk(name: "Laptop", fingerprint: fingerprint, code: "042917")),
-        .pairingAskEnded(fingerprint), .forgetPairedMac(fingerprint),
-        .rememberRemoteMac(
-            RemoteMac(name: "Studio", fingerprint: fingerprint, address: "studio.local", pairedAt: .now)),
-        .remoteDialed(RemoteDialID(), .connected(session: nil)),
-        .deviceConnection(RemoteDeviceID(), route: .events, address: "192.168.1.20:52160", opened: true),
-        .asDevice(RemoteDeviceID(), .library(includingSpace: false)), .remoteDevices, .unpairDevice("Laptop"),
-        .openPairingWindow, .pairingStatus(after: nil, wait: .zero), .typePairingCode("042917"), .closePairingWindow,
-        .connectRemoteMac(RemoteMacRequest(mac: "Studio", route: .events)),
+        .remoteDialed(RemoteDialID(), .connected), .remoteDevices, .unpairDevice("Laptop"),
         .deviceKeyDone(DeviceKeyRequest(number: 1, action: .allow), .refused(.denied)), .allowDeviceKey,
         .renewDeviceKey, .credentials,
         .addCredential(CredentialRequest(name: "gh", uses: [use], variable: "GH_TOKEN"), value: Data(secret.utf8)),
@@ -131,8 +123,9 @@ import Testing
                 publicKey: Data("key".utf8), signCount: 0)),
         .passkeySignedIn(.passkey(), signCount: 1), .addPushSubscription(.passkey(), subscription),
         .removePushSubscription(.passkey(), id: subscription.id),
-        .openRemoteView(machine: "dev"), .remoteViewEnded(UUID(), .closed, worker: 7, machine: id),
-        .sessionUndo(machine: "dev"), .remoteViewers(after: nil, wait: .zero),
+        .passkeyQuestions(.passkey(), after: nil, wait: .zero),
+        .remoteViewEnded(UUID(), .closed, worker: 7, machine: id),
+        .remoteViewers(after: nil, wait: .zero),
         .reportCloud(.serving(site)), .recordFunnel(FunnelRecord(name: site)),
         .registerCloudClient(
             CloudRegistration(name: "Claude", redirectURIs: ["https://claude.ai/cb"], authMethod: .none)),
@@ -145,8 +138,8 @@ import Testing
         .openDeviceTerminal(machine: "dev", key: "ecdsa-sha2-nistp256 AAAA", run: UUID()),
         .pairedDevices(after: nil, wait: .zero),
         .openDeviceWindow(.scan), .closeDeviceWindow,
-        .answerDevicePairing(UUID(), allow: true), .removePairedDevice(RemoteDeviceID()),
-        .allowArrivals(from: RemoteDeviceID(), as: "ab"), .knownMac(.forget("Studio")),
+        .answerDevicePairing(UUID(), allow: true), .removePairedDevice(.passkey()),
+        .allowArrivals(from: .passkey(), as: "ab"), .knownMac(.forget("Studio")),
         .account, .beginBrowserSignIn, .finishBrowserSignIn(flow: flow, callback: callback), .beginDeviceCode,
         .deviceCodeOutcome(flow: flow, wait: .seconds(25)), .cancelSignIn(flow: flow),
         .signOutAccount(removeThisMac: true), .accountMacs, .removeAccountMac(mac), .refreshAccount,
@@ -176,8 +169,6 @@ import Testing
     static let secret = "ghp_3c9f1e77ab02d4"
     static let use = CredentialUse(
         host: CredentialHost(name: "api.github.com"), place: .header(field: "Authorization", prefix: "Bearer "))
-
-    static let fingerprint = DeviceFingerprint(spki: Data("laptop".utf8))
 
     static let recoveryKey = Data(repeating: 0x5A, count: RecoveryKey.size)
     static let recoveryRecipient = RecoveryRecipient(RecoveryKey(recoveryKey)!)
@@ -222,11 +213,10 @@ import Testing
             .deleteSnapshot,
             .editSnapshot, .startJob, .cancelJob, .acquireControl, .releaseControl, .personControl, .undoAgentSession,
             .answerApproval, .grant, .revoke, .setMachineBackups, .startAtLogin,
-            .changeRemoteSettings, .createRemoteToken, .revokeRemoteToken, .unpairDevice, .openPairingWindow,
-            .typePairingCode, .closePairingWindow, .connectRemoteMac, .rememberRemoteMac, .forgetPairedMac,
+            .changeRemoteSettings, .createRemoteToken, .revokeRemoteToken, .unpairDevice,
             .allowDeviceKey, .renewDeviceKey, .addCredential, .changeCredential, .removeCredential, .grantCredential,
             .revokeCredential, .trustCredentialAuthority, .invitePasskey, .registerPasskey,
-            .openRemoteView, .addCIRunner, .removeCIRunner, .requestCloudConsent,
+            .addCIRunner, .removeCIRunner, .requestCloudConsent,
             .answerCloudConsent, .revokeCloudGrant, .changeAuditExportSchedule, .setImageRepositories,
             .openDeviceWindow, .closeDeviceWindow, .answerDevicePairing, .removePairedDevice, .allowArrivals,
             .finishBrowserSignIn, .beginDeviceCode, .signOutAccount, .removeAccountMac, .importAccountFile,
@@ -255,11 +245,11 @@ import Testing
             .waitForApproval, .permissions, .bringBackStatus, .auditRecords, .auditMachines, .verifyAudit, .recordings,
             .recordingIndex, .daemonLog, .notices, .handleNotice, .remoteHello, .remoteHelperState,
             .endRemoteSession, .checkRemoteToken, .openRemoteAgentSession, .remoteStatus, .remoteTokens,
-            .remoteConnections, .remoteDevices, .pairingStatus, .reportRemoteNetwork, .askPairing, .pairingAskEnded,
-            .remoteDialed, .deviceConnection, .deviceKeyDone, .asDevice, .credentials, .edition, .managedPolicy,
+            .remoteConnections, .remoteDevices, .reportRemoteNetwork, .remoteDialed, .deviceKeyDone, .credentials,
+            .edition, .managedPolicy,
             .reportTailnet,
             .passkeySignedIn, .addPushSubscription, .removePushSubscription, .remoteViewEnded,
-            .sessionUndo, .remoteViewers, .ciRunners, .auditExportSchedule,
+            .passkeyQuestions, .remoteViewers, .ciRunners, .auditExportSchedule,
             .reportCloud,
             .recordFunnel, .registerCloudClient, .cloudClient, .cloudToken, .checkCloudToken, .cloudGrants,
             .cloudConsents, .imageRepositories, .organizationImages, .account, .beginBrowserSignIn,
@@ -275,7 +265,7 @@ import Testing
 
     @Test func coversEveryRequest() {
         let names = Set(Self.samples.map { Mirror(reflecting: $0).children.first?.label ?? "\($0)" })
-        #expect(names.count == Self.samples.count && Self.samples.count == 191, "every request but guest, once")
+        #expect(names.count == Self.samples.count && Self.samples.count == 179, "every request but guest, once")
         #expect(Set(Self.guests.map(AuditDetail.guestOp)).count == 24)
     }
 

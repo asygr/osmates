@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-23
 ---
 
@@ -28,13 +28,15 @@ date: 2026-12-23
    A Watch is a new device without a question at the Mac, so `osmatesd` adds one only from a confirmed request, whatever
    the helper says of the rule.
 5. **The body stays in the helper.** `osmatesd` gets its SHA-256, and the signature base the helper worked out.
-6. **The devices have a file of their own**, `paired-devices.json`, beside the Macs of today's pairing. A device is its
-   TLS key's thumbprint. A kept request is a file named by the hash of its key, so that one answer never rewrites the
+6. **The devices have a file of their own**, `paired-devices.json`. A device is its TLS key's
+   thumbprint. A kept request is a file named by the hash of its key, so that one answer never rewrites the
    others.
-7. **The Mac's window is the app's.** Only the app may open it, answer or remove a device: not the command line, an
-   agent or a device. The sheet in Settings shows the question of the device it adds. Any other question opens a window
-   of its own or a notification without buttons.
-8. **Remote connections of today are untouched.** The section in Settings shows once a listener serves the remote API.
+7. **Only the app lets a device in.** A paired device may answer agents' questions, so a program of the person's
+   account that could allow a device could allow its own questions through it. `osmatesd` takes the answer from the app
+   alone, as it does an agent's question. `osmates remote pair` opens the window, prints the device and its digits, and
+   waits for that answer. An agent's session and a device can't even open the window. The sheet in Settings shows the
+   question of the device it adds. For any other question `osmatesd` opens OSMates in the background, which posts a
+   notification without buttons, and shows the question in a window of its own once the app is in front.
 
 ## Consequences
 

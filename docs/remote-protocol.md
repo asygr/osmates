@@ -3,11 +3,10 @@
 How an iPhone, an iPad, an Apple Watch, another Mac or a signed-in browser talks to a Mac
 ([ADR-0262](adr/0262-one-remote-api-from-an-openapi-document.md)).
 
-No released OSMates speaks it yet. Remote access works today as
-[Architecture](architecture.md#osmates-remoted-remotes-helper) describes. The package `Packages/OSMatesRemoteAPI` has
-the document, the code both sides share, the screen's messages, the browser's page and a fake Mac for tests. The Mac's
-server is in `OSMatesRemote`: at port 7332 for browsers in every build, for devices in Debug builds. An operation it
-lacks answers 404 `noSuchOperation`. It has these so far:
+The package `Packages/OSMatesRemoteAPI` has the document, the code both sides share, the screen's messages, the browser's
+page and a fake Mac for tests. The Mac's server is in `OSMatesRemote`
+([Architecture](architecture.md#osmates-remoted-remotes-helper)). An operation it lacks answers 404 `noSuchOperation`. It
+has these so far:
 
 - `/hello`, pairing, the devices and their notifications, and `/v1/mac`.
 - Machines: what they are, their pictures, use of the disk, activity, snapshots, settings, jobs and creations, every
@@ -182,7 +181,8 @@ know, after answering a `getPairing` that waits.
 
 ## 4. Pairing
 
-A person opens a window in Settings > Remote > Add on the Mac, for one method: a QR code or a compared number. The other
+A person opens a window on the Mac, in Settings > Remote or with `osmates remote pair`, for one method: a QR code or a
+compared number. The other
 method answers `pairingClosed`, and so does everything while no window is open. The Mac's person always answers last,
 and always by comparing six digits.
 

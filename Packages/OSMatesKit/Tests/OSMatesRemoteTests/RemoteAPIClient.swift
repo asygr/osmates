@@ -30,9 +30,8 @@ final class RemoteAPIClient: Sendable {
     private let connection: NWConnection
     private let state = Mutex(State())
 
-    // Pins nothing: these tests are about what the listener takes.
     convenience init(_ port: Int, as identity: DeviceIdentity) {
-        self.init(port, DeviceTLS.client(identity, pin: nil) { _ in })
+        self.init(port, DeviceTLS.client(identity))
     }
 
     init(_ port: Int, _ options: NWProtocolTLS.Options) {

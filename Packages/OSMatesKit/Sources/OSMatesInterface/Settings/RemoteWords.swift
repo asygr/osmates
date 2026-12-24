@@ -9,7 +9,7 @@ enum RemoteWords {
         case .create: String(localized: "The token couldn’t be made.", bundle: .module)
         case .revoke: String(localized: "The token couldn’t be revoked.", bundle: .module)
         case .network: String(localized: "This Network couldn’t change.", bundle: .module)
-        case .unpair: String(localized: "The Mac couldn’t be unpaired.", bundle: .module)
+        case .removePasskey: String(localized: "The passkey couldn’t be removed.", bundle: .module)
         case .allowKey: String(localized: "The device key couldn’t be read.", bundle: .module)
         case .newKey: String(localized: "The new device key couldn’t be made.", bundle: .module)
         case .tailnet: String(localized: "The tailnet browser couldn’t change.", bundle: .module)
@@ -24,22 +24,22 @@ enum RemoteWords {
         case .needsPermission:
             String(
                 localized:
-                    "After an update, the keychain asks before OSMates uses this Mac’s key. Choose Allow…, then Always Allow in the keychain’s dialog: your paired Macs stay paired.",
+                    "After an update, the keychain asks before OSMates uses this Mac’s key. Choose Allow…, then Always Allow in the keychain’s dialog: your devices stay paired.",
                 bundle: .module)
         case .denied:
             String(
                 localized:
-                    "The keychain was told not to give this Mac’s key to OSMates. Choose Allow… to be asked again, or make a new key, which every paired Mac pairs with again.",
+                    "The keychain was told not to give this Mac’s key to OSMates. Choose Allow… to be asked again, or make a new key, which every paired device pairs with again.",
                 bundle: .module)
         case .missing:
             String(
                 localized:
-                    "This Mac’s key is gone from the login keychain. A new key works once every paired Mac pairs again.",
+                    "This Mac’s key is gone from the login keychain. A new key works once every device pairs again.",
                 bundle: .module)
         case .unreadable:
             String(
                 localized:
-                    "The login keychain doesn’t read this Mac’s key. A new key works once every paired Mac pairs again.",
+                    "The login keychain doesn’t read this Mac’s key. A new key works once every device pairs again.",
                 bundle: .module)
         }
     }
@@ -87,14 +87,6 @@ enum RemoteWords {
 
     static func unpair(_ name: String) -> String {
         String(localized: "Unpair “\(name)”…", bundle: .module)
-    }
-
-    static func paired(_ mac: PairedMac) -> String {
-        String(localized: "Connects to this Mac", bundle: .module) + "\n" + key(mac.fingerprint)
-    }
-
-    static func reached(_ mac: RemoteMac) -> String {
-        String(localized: "This Mac connects to it at \(mac.address)", bundle: .module) + "\n" + key(mac.fingerprint)
     }
 
     static func tailnetState(_ state: TailnetState) -> String {

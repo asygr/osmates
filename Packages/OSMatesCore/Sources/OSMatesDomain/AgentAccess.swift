@@ -38,7 +38,7 @@ public struct AgentClient: Codable, Hashable, Sendable {
         // The programs in one machine, which only the person allows, for that machine's snapshots alone (ADR-0131).
         case guest
         // A client of osmates-remoted, keyed by the token the person made for it (ADR-0150 point 8). A paired Mac's
-        // client keeps the kind that Mac found, keyed under the Mac (ADR-0151 point 6).
+        // client keeps the kind that Mac found, keyed under the Mac (ADR-0279).
         case remote
 
         // What a signature that names nobody can't get.
@@ -90,8 +90,8 @@ public struct AgentClient: Codable, Hashable, Sendable {
     // And so a token's, and a paired Mac's client's.
     public static let remoteKeyPrefix = "remote:"
 
-    // `<client> on <Mac>`, with no longer durations than its kind has on the other Mac (ADR-0151 point 6).
-    public static func onMac(_ client: AgentClient, mac: PairedMac) -> AgentClient {
+    // `<client> on <Mac>`, with no longer durations than its kind has on the other Mac (ADR-0279).
+    public static func onMac(_ client: AgentClient, mac: DeviceReference) -> AgentClient {
         AgentClient(
             key: RemoteCredentialID.device(mac.id, client: client.key).clientKey, kind: client.kind,
             name: GuestText.printable("\(client.name) on \(mac.name)"), organization: client.organization,
@@ -240,14 +240,14 @@ public struct AgentSession: Codable, Hashable, Sendable {
         case command
         // MCP over HTTP through osmates-remoted.
         case http
-        // MCP from a paired Mac's `osmates mcp --mac`, through both Macs' osmates-remoted (ADR-0151 point 6).
+        // MCP from a paired Mac's `osmates mcp --mac`, through both Macs' osmates-remoted (ADR-0279).
         case device
     }
 
     // `osmates mcp`, the client process above `osmates agent`, or a session of osmates-remoted.
     public var id: AgentSessionID
     public var client: AgentClient
-    // The hello's for MCP, full for commands, the token's over HTTP, the other Mac's `--profile` from a paired Mac.
+    // The hello's for MCP, full for commands, the token's over HTTP, read only at first from a paired Mac.
     public var profile: AgentProfile
     public var transport: Transport
     public var startedAt: Date
@@ -271,7 +271,7 @@ public struct AgentSession: Codable, Hashable, Sendable {
 public struct RemoteOrigin: Codable, Hashable, Sendable {
     public enum Listener: String, Codable, Hashable, Sendable, CaseIterable {
         case local
-        // This Network's, on port 7331 (ADR-0151).
+        // This Network's, on port 7331 (ADR-0263).
         case device
         // The Funnel name's, for cloud clients (ADR-0194).
         case funnel

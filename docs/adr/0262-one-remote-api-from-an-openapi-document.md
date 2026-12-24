@@ -1,17 +1,16 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-22
 ---
 
 # ADR-0262: The remote API is one OpenAPI document, with its Swift code in the repository, for every device
 
-- Will replace what serves a paired Mac and the tailnet browser in
-  [ADR-0151](0151-mac-pairing-and-remote-machine-control.md) and [ADR-0174](0174-remote-view-and-control.md) once the
-  Mac's server speaks it. Until then both stand.
+- Replaces what served a paired Mac and the tailnet browser in
+  [ADR-0151](0151-mac-pairing-and-remote-machine-control.md) and [ADR-0174](0174-remote-view-and-control.md).
 
 ## Context
 
-- A paired Mac and the browser each have a protocol of their own today, written by hand on both ends. An iPhone, an
+- A paired Mac and the browser each had a protocol of their own, written by hand on both ends. An iPhone, an
   iPad and an Apple Watch app would add a third and a fourth.
 - An app from the App Store and the Mac update apart. Either can be the older one, for months.
 - What a device asks for can delete a machine or widen what an agent may do. A lock in the app proves nothing to the

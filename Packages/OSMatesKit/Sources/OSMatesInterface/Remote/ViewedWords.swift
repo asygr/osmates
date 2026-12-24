@@ -1,6 +1,6 @@
 import Foundation
 
-// The machine's window and the menu bar extra say who views a machine from a paired Mac or a browser (ADR-0174).
+// The machine's window and the menu bar extra say who views a machine from a paired device or a browser (ADR-0174).
 public enum ViewedWords {
     public static let symbolName = "eye"
 

@@ -55,8 +55,6 @@ public enum DaemonCaller: String, Hashable, Sendable, CaseIterable {
     case login
     // Remote's helper, which no request takes until it serves something.
     case remote
-    // A paired Mac's request that the helper carries, served as the person within limits (ADR-0151 point 7).
-    case device
 
     public init(_ role: PeerRole) {
         switch role {
@@ -239,37 +237,26 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
     case checkRemoteToken(RemoteTokenDigest)
     // The first message of each session osmates-remoted opens for an agent's session (ADR-0150 point 8).
     case openRemoteAgentSession(RemoteAgentHello)
-    // From osmates-remoted; a dialed socket rides as the attachment (ADR-0151).
+    // From osmates-remoted; a dialed socket rides as the attachment.
     case reportRemoteNetwork(RemoteNetworkState)
-    case askPairing(PairingAsk)
-    case pairingAskEnded(DeviceFingerprint)
-    case forgetPairedMac(DeviceFingerprint)
-    case rememberRemoteMac(RemoteMac)
     case remoteDialed(RemoteDialID, RemoteDialOutcome)
-    case deviceConnection(RemoteDeviceID, route: DeviceProtocol.Route, address: String, opened: Bool)
     // What came of the person's ask of the device key, which the helper's state carried.
     case deviceKeyDone(DeviceKeyRequest, DeviceKeyOutcome)
-    // A paired Mac's or a passkey's request as the person within limits: the library, the questions and their answers,
-    // a machine's view and Sign In; a paired Mac's control of an agent's session and of its machine's power too.
-    case asDevice(RemoteDeviceID, DaemonRequest)
-    // A device's view of a running machine: the worker's end of its socket rides as the reply's attachment (ADR-0174).
-    case openRemoteView(machine: String)
-    // A machine's screen for the remote API's request that osmatesd admitted as `run`: its device, once, with the worker's
-    // end as for a view (ADR-0266).
+    // A machine's screen for the device's request that osmatesd admitted as `run`, once: the worker's end of its socket
+    // rides as the reply's attachment (ADR-0266).
     case openDeviceScreen(machine: String, run: UUID)
     // The same for a machine's SSH port, answered with a device reply (ADR-0276).
     case openDeviceTerminal(machine: String, key: String, run: UUID)
-    // For the question a paired Mac's Undo Agent Session asks first.
-    case sessionUndo(machine: String)
     // For the app's marks alone (ADR-0174).
     case remoteViewers(after: UInt64?, wait: Duration)
-    // The Tailnet listener's: what it serves, a passkey it checked, a sign-in's counter and the browsers that get Web
-    // Push (ADR-0174).
+    // The Tailnet listener's: what it serves, a passkey it checked, a sign-in's counter, the browsers that get Web Push
+    // and the questions it tells them of (ADR-0174).
     case reportTailnet(TailnetState)
     case registerPasskey(PasskeyRegistration)
     case passkeySignedIn(RemoteDeviceID, signCount: UInt32)
     case addPushSubscription(RemoteDeviceID, PushSubscription)
     case removePushSubscription(RemoteDeviceID, id: String)
+    case passkeyQuestions(RemoteDeviceID, after: UInt64?, wait: Duration)
     // Cloud Clients' authorization server as the helper serves it, and what it serves (ADR-0194).
     case reportCloud(CloudState)
     case recordFunnel(FunnelRecord?)
@@ -289,15 +276,10 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
     // By id or name.
     case revokeRemoteToken(String)
     case remoteConnections
-    // Paired Macs, the pairing window, and a dialed socket as the reply's attachment (ADR-0151).
+    // What is paired with this Mac, and the end of one by id or name.
     case remoteDevices
     case unpairDevice(String)
-    case openPairingWindow
-    case pairingStatus(after: UInt64?, wait: Duration)
-    case typePairingCode(String)
-    case closePairingWindow
-    case connectRemoteMac(RemoteMacRequest)
-    // This Mac's device key: read once with the keychain's dialog, or a new one that every paired Mac pairs with again.
+    // This Mac's device key: read once with the keychain's dialog, or a new one that every paired device pairs with again.
     case allowDeviceKey
     case renewDeviceKey
     // A link that adds a passkey at this Mac's tailnet name, once within 10 minutes.
@@ -308,9 +290,9 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
     // The answers a new cloud client waits for, which only the app gives.
     case cloudConsents(after: UInt64?, wait: Duration)
     case answerCloudConsent(CloudConsentID, allow: Bool)
-    // The remote API's requests, which osmatesd decides on and osmates-remoted carries (docs/remote-protocol.md).
+    // Devices' requests, which osmatesd decides on and osmates-remoted carries (docs/remote-protocol.md).
     case deviceCall(DeviceCall)
-    // The devices the remote API serves, and the window and the question that add one, which only the app shows.
+    // The paired devices, and the window and the question that add one.
     case pairedDevices(after: UInt64?, wait: Duration)
     case openDeviceWindow(DevicePairingMethod)
     case closeDeviceWindow
@@ -373,8 +355,8 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
             .waitForApproval, .permissions, .bringBackStatus, .auditRecords, .auditMachines, .verifyAudit,
             .auditExportSchedule, .recordings, .recordingIndex, .daemonLog, .notices, .handleNotice, .remoteHello,
             .remoteHelperState, .checkRemoteToken,
-            .remoteStatus, .remoteTokens, .remoteConnections, .remoteDevices, .pairingStatus, .credentials, .edition,
-            .managedPolicy, .sessionUndo, .remoteViewers, .ciRunners, .cloudClient, .checkCloudToken, .cloudGrants,
+            .remoteStatus, .remoteTokens, .remoteConnections, .remoteDevices, .passkeyQuestions, .credentials, .edition,
+            .managedPolicy, .remoteViewers, .ciRunners, .cloudClient, .checkCloudToken, .cloudGrants,
             .cloudConsents, .imageRepositories, .organizationImages, .account, .deviceCodeOutcome, .accountMacs,
             .teamReport, .pairedDevices, .knownMac(.list):
             true
@@ -388,40 +370,33 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
         switch self {
         case .checkIn, .rejoin, .report, .reportProgress, .reportStep, .reportSetUp, .record, .guestAsks,
             .credentialRoutes, .admitCredentialFlow, .startRenderServer, .tpmKey, .diskChanges, .remoteViewEnded,
-            .launcherApps,
-            .launcherIcon, .openLauncher:
+            .launcherApps, .launcherIcon, .openLauncher:
             [.worker]
-        // Only through the helper, as the device it names (ADR-0174).
-        case .openRemoteView, .sessionUndo:
-            [.device]
-        // Agents don't learn who views a machine; the approval of a cloud client and of a device is the person's on
-        // this Mac.
-        case .notices, .handleNotice, .remoteViewers, .cloudConsents, .answerCloudConsent, .pairedDevices,
-            .openDeviceWindow, .closeDeviceWindow, .answerDevicePairing, .removePairedDevice, .allowArrivals:
+        // Agents don't learn who views a machine; the approval of a cloud client is the person's on this Mac.
+        // A device may answer agents' questions, so no program of the person's account lets one in.
+        case .notices, .handleNotice, .remoteViewers, .cloudConsents, .answerCloudConsent, .answerDevicePairing,
+            .removePairedDevice, .allowArrivals:
             [.app]
         // The command line pairs and brings an agent's program there. The rest shows what is on that Mac.
         case .knownMac(.update), .knownMac(.keys), .knownMac(.connect(.requests)), .knownMac(.connect(.screen)):
             [.app]
         case .knownMac:
             [.app, .person]
-        // A paired Mac answers the person's questions too, through the helper (ADR-0151 point 7).
         case .approvals, .answerApproval:
-            [.app, .device]
+            [.app]
         case .startAtLogin:
             [.login]
         case .remoteHello, .remoteHelperState, .endRemoteSession, .checkRemoteToken, .openRemoteAgentSession,
-            .reportRemoteNetwork, .askPairing, .pairingAskEnded, .forgetPairedMac, .rememberRemoteMac, .remoteDialed,
-            .deviceConnection, .deviceKeyDone, .asDevice, .reportTailnet, .registerPasskey, .passkeySignedIn,
-            .addPushSubscription, .removePushSubscription, .reportCloud, .recordFunnel, .registerCloudClient,
-            .cloudClient, .requestCloudConsent, .cloudToken, .checkCloudToken, .deviceCall, .openDeviceScreen,
-            .openDeviceTerminal:
+            .reportRemoteNetwork, .remoteDialed, .deviceKeyDone, .reportTailnet, .registerPasskey, .passkeySignedIn,
+            .addPushSubscription, .removePushSubscription, .passkeyQuestions, .reportCloud,
+            .recordFunnel, .registerCloudClient, .cloudClient, .requestCloudConsent, .cloudToken, .checkCloudToken,
+            .deviceCall, .openDeviceScreen, .openDeviceTerminal:
             [.remote]
         case .remoteStatus, .changeRemoteSettings, .remoteTokens, .createRemoteToken, .revokeRemoteToken,
-            .remoteConnections, .remoteDevices, .unpairDevice, .openPairingWindow, .pairingStatus, .typePairingCode,
-            .closePairingWindow, .connectRemoteMac, .allowDeviceKey, .renewDeviceKey, .invitePasskey, .cloudGrants,
-            .revokeCloudGrant:
+            .remoteConnections, .remoteDevices, .unpairDevice, .pairedDevices, .openDeviceWindow, .closeDeviceWindow,
+            .allowDeviceKey, .renewDeviceKey, .invitePasskey, .cloudGrants, .revokeCloudGrant:
             [.app, .person]
-        // Never an agent's session, a paired Mac or a worker (ADR-0160).
+        // Never an agent's session, a paired device or a worker (ADR-0160).
         case .credentials, .addCredential, .changeCredential, .removeCredential, .grantCredential, .revokeCredential,
             .trustCredentialAuthority:
             [.app, .person]
@@ -430,7 +405,7 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
             .auditRecords, .auditMachines, .verifyAudit, .recordings, .recordingIndex, .daemonLog, .setMachineBackups,
             .makeTemplate, .removeTemplate, .auditExportSchedule, .changeAuditExportSchedule:
             [.app, .person]
-        // Never an agent's session, a paired Mac or a worker (ADR-0260 point 24).
+        // Never an agent's session, a paired device or a worker (ADR-0260 point 24).
         case .authorizeTPM, .createRecoveryKey, .dismissRecoveryKeyOffer, .roaming, .startJob(.roam, _):
             [.app, .person]
         case .snapshotCodeSession:
@@ -439,9 +414,8 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
             [.person]
         case .start, .requestShutDown, .pause, .resume, .remountShares, .setPassword, .restartMachine, .isolate:
             [.app, .person, .worker]
-        // A paired Mac's window's; osmatesd serves a passkey none of them (ADR-0151 point 1, ADR-0174).
         case .personControl, .undoAgentSession:
-            [.app, .person, .worker, .device]
+            [.app, .person, .worker]
         // An agent narrows a machine's network access; its gate refuses every other setting (ADR-0086 decision 13).
         case .changeSetting:
             [.app, .person, .worker, .agent]
@@ -454,15 +428,8 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
             [.app, .worker]
         case .machineAccess, .acquireControl, .releaseControl, .waitForApproval:
             [.agent]
-        case .library:
-            [.app, .person, .worker, .agent, .device]
-        // A paired device signs a machine in from the password this Mac keeps (ADR-0034, ADR-0174).
-        case .signIn:
-            [.app, .person, .worker, .agent, .device]
-        // And a paired Mac's, within what osmatesd serves a device (ADR-0151 point 1).
-        case .stop, .suspendMachine, .startMachine:
-            [.app, .person, .worker, .agent, .device]
-        case .status, .listVirtualMachines, .info, .screenshot, .displayState, .waitForDisplay,
+        case .library, .signIn, .stop, .suspendMachine, .startMachine, .status, .listVirtualMachines, .info,
+            .screenshot, .displayState, .waitForDisplay,
             .perform, .resizeDisplay, .setSeamless, .guest, .waitForGuestAgent, .listTemplates, .latestRestoreImage,
             .thumbnail, .inspectInstallationFile, .inspectDiskImage, .offeredChecksum, .storageEstimate,
             .cloneMachine,
@@ -478,7 +445,7 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
         // An agent's session reads it too, for the keys the MCP server names (ADR-0195).
         case .managedPolicy:
             [.app, .person, .agent]
-        // A pool's credential goes to GitHub, so no agent's session, paired Mac or worker reaches them (ADR-0184).
+        // A pool's credential goes to GitHub, so no agent's session, paired device or worker reaches them (ADR-0184).
         case .ciRunners, .addCIRunner, .removeCIRunner:
             [.app, .person]
         // A login goes to the registry; an agent's session lists the library's templates instead (ADR-0197).
@@ -487,7 +454,7 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
         // Only the app shows the account's page and takes its answer.
         case .beginBrowserSignIn, .finishBrowserSignIn:
             [.app]
-        // The person's account: an agent's session reads the edition alone, and no paired Mac or worker reaches it.
+        // The person's account: an agent's session reads the edition alone, and no paired device or worker reaches it.
         case .account, .beginDeviceCode, .deviceCodeOutcome, .cancelSignIn, .signOutAccount, .accountMacs,
             .removeAccountMac, .refreshAccount, .importAccountFile, .teamReport:
             [.app, .person]
@@ -567,18 +534,11 @@ public indirect enum DaemonReply: Codable, Equatable, Sendable {
     case remoteTokenCreated(RemoteTokenCreated)
     case remoteConnections([RemoteConnection])
     case remoteDevices(RemoteDevices)
-    case pairingStatus(PairingStatus)
-    case pairingTyped(PairingTyped)
-    case pairingAnswer(PairingAnswer)
-    case remoteMac(RemoteMac)
     case deviceReference(DeviceReference)
-    // The socket travels as the reply's attachment.
-    case remoteMacConnection(RemoteMacConnection)
     case deviceKeyRenewed(DeviceKeyRenewal)
     case passkeyInvite(PasskeyInvite)
     // The view's socket travels as the reply's attachment.
     case remoteView(RemoteViewOpened)
-    case sessionUndo(RemoteSessionUndo?)
     case remoteViewers(RemoteViewers)
     case cloudGrants([CloudGrant])
     case cloudConsents(CloudConsents)
@@ -671,7 +631,7 @@ public enum WorkerRequest: Codable, Equatable, Sendable {
     case forwards
     case openGuestStream(port: UInt16)
     // A device's view, under the id osmatesd gave it; the reply carries its socket (ADR-0174).
-    case openView(UUID, viewer: String, kind: RemoteViewKind)
+    case openView(UUID, viewer: String)
     // osmatesd's answer to a program's request, for the agent to hand on (ADR-0131).
     case answerGuest(GuestHostCallID, GuestHostAnswer)
     // A join with a lease carries the new network's serialisation as its attachment (ADR-0078, amended 2026-12-08).

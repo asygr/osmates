@@ -1,6 +1,6 @@
 import XCTest
 
-// A Debug helper dials with a second identity, so this Mac pairs with itself (ADR-0151 point 4). Both of the app's
+// A Debug helper dials with a second identity, so this Mac pairs with itself (ADR-0279). Both of the app's
 // sheets live in Settings > Remote, one window that shows one sheet at a time, so `osmates remote pair` is the other
 // Mac of each test. Escape closes either sheet once it says Done, and keeps the pairing.
 final class PairingUITests: UITestCase {
@@ -45,42 +45,28 @@ final class PairingUITests: UITestCase {
         process.waitUntilExit()
     }
 
-    // Pair a Mac…: this Mac types the code the other shows, a wrong one first.
+    // Pair a Mac…: this Mac waits, then asks whether the other Mac shows the same number.
     @MainActor
-    func testPairAMacTakesTheCodeTheOtherMacShows() throws {
+    func testPairAMacAsksAboutTheNumberTheOtherMacShows() throws {
         let app = UITestSupport.launch()
         self.app = app
         SettingsUITestSupport.open("Remote", in: app)
-        let pair = SettingsUITestSupport.element("settings.remote.pair", in: app)
-        XCTAssertTrue(UITestSupport.waitUntil(timeout: 30) { pair.isEnabled })
-        SettingsUITestSupport.click("settings.remote.pair", in: app)
-        let waiting = SettingsUITestSupport.element("pairing.waiting", in: app)
-        XCTAssertTrue(waiting.waitForExistence(timeout: 10))
-        XCTAssertTrue(UITestSupport.text(of: waiting).contains("Connect to a Mac…"), UITestSupport.text(of: waiting))
+        openPairAMac(app)
 
         let other = try RemoteUITestSupport.PairingCommand(["remote", "pair", "--to", "127.0.0.1"])
         self.other = other
-        let code = try XCTUnwrap(other.code(timeout: 30), other.text)
-        let field = app.textFields["pairing.code"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 10))
-        field.click()
-        field.typeText(code == "000000" ? "111111" : "000000")
-        app.buttons["pairing.submit"].firstMatch.click()
-        XCTAssertTrue(SettingsUITestSupport.element("pairing.wrong", in: app).waitForExistence(timeout: 10))
-        field.click()
-        field.typeKey("a", modifierFlags: .command)
-        field.typeText(code)
-        app.buttons["pairing.submit"].firstMatch.click()
-        XCTAssertTrue(SettingsUITestSupport.element("pairing.paired", in: app).waitForExistence(timeout: 10))
-
-        XCTAssertTrue(other.waitFor("[y/N]", timeout: 10), other.text)
+        let digits = try XCTUnwrap(other.digits(timeout: 30), other.text)
+        let shown = SettingsUITestSupport.element("deviceQuestion.digits", in: app)
+        XCTAssertTrue(shown.waitForExistence(timeout: 10))
+        XCTAssertEqual(Self.digits(of: shown), digits)
         other.send("y")
+        app.buttons["deviceQuestion.allow"].firstMatch.click()
+        XCTAssertTrue(SettingsUITestSupport.element("addDevice.added", in: app).waitForExistence(timeout: 10))
         XCTAssertTrue(other.waitFor("Paired with", timeout: 10), other.text)
         XCTAssertTrue(try RemoteUITestSupport.pairedNames().paired.contains(Self.testName))
-        XCTAssertTrue(app.buttons["pairing.close"].firstMatch.exists)
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(
-            UITestSupport.waitUntil(timeout: 10) { !SettingsUITestSupport.element("pairing.sheet", in: app).exists },
+            UITestSupport.waitUntil(timeout: 10) { !SettingsUITestSupport.element("addDevice.sheet", in: app).exists },
             "Escape closes it once it says Done")
         XCTAssertTrue(try RemoteUITestSupport.pairedNames().paired.contains(Self.testName), "the pairing stays")
         XCTAssertTrue(
@@ -90,37 +76,28 @@ final class PairingUITests: UITestCase {
             }, "the pane lists the paired Mac")
     }
 
-    // Connect to a Mac…: this Mac shows the code to type on the other, then keeps the pairing once the person says the
-    // other Mac named it.
+    // Connect to a Mac…: this Mac shows the number the other one's command prints, whose question opens in a window.
     @MainActor
-    func testConnectToAMacShowsTheCodeToTypeThere() throws {
+    func testConnectToAMacShowsTheNumberToCompare() throws {
         let other = try RemoteUITestSupport.PairingCommand(["remote", "pair"])
         self.other = other
-        XCTAssertTrue(other.waitFor("Pairing is open", timeout: 30), other.text)
+        XCTAssertTrue(other.waitFor("This Mac waits until", timeout: 30), other.text)
         let app = UITestSupport.launch()
         self.app = app
         SettingsUITestSupport.open("Remote", in: app)
-        SettingsUITestSupport.click("settings.remote.connect", in: app)
-        let address = app.textFields["connect.address"].firstMatch
-        XCTAssertTrue(address.waitForExistence(timeout: 10))
-        address.click()
-        address.typeText("127.0.0.1")
-        app.buttons["connect.connect"].firstMatch.click()
-        let shown = SettingsUITestSupport.element("connect.code", in: app)
+        connect(app)
+        let shown = SettingsUITestSupport.element("connect.digits", in: app)
         XCTAssertTrue(shown.waitForExistence(timeout: 30))
-        let code = UITestSupport.text(of: shown)
-        XCTAssertEqual(code.count, 6)
+        XCTAssertEqual(Self.digits(of: shown), other.digits(timeout: 30), other.text)
 
-        other.send(code)
+        app.buttons["connect.match"].firstMatch.click()
+        let allow = app.buttons["deviceQuestion.allow"].firstMatch
+        XCTAssertTrue(allow.waitForExistence(timeout: 10), "the question opens in a window of its own")
+        allow.click()
         XCTAssertTrue(other.waitFor("Paired with", timeout: 30), other.text)
-        let keep = app.buttons["connect.keep"].firstMatch
-        XCTAssertTrue(keep.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["connect.decline"].firstMatch.exists)
-        keep.click()
         XCTAssertTrue(SettingsUITestSupport.element("connect.kept", in: app).waitForExistence(timeout: 10))
         let devices = try UITestSupport.osmates("remote", "devices")
-        XCTAssertTrue(devices.contains("this Mac reaches it at 127.0.0.1"), devices)
-        XCTAssertTrue(app.buttons["connect.close"].firstMatch.exists)
+        XCTAssertTrue(devices.contains("127.0.0.1"), devices)
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(
             UITestSupport.waitUntil(timeout: 10) { !SettingsUITestSupport.element("connect.sheet", in: app).exists },
@@ -134,45 +111,49 @@ final class PairingUITests: UITestCase {
         let app = UITestSupport.launch()
         self.app = app
         SettingsUITestSupport.open("Remote", in: app)
-        let pair = SettingsUITestSupport.element("settings.remote.pair", in: app)
-        XCTAssertTrue(UITestSupport.waitUntil(timeout: 30) { pair.isEnabled })
-        SettingsUITestSupport.click("settings.remote.pair", in: app)
-        XCTAssertTrue(SettingsUITestSupport.element("pairing.waiting", in: app).waitForExistence(timeout: 10))
+        openPairAMac(app)
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(
-            UITestSupport.waitUntil(timeout: 10) { !SettingsUITestSupport.element("pairing.sheet", in: app).exists })
+            UITestSupport.waitUntil(timeout: 10) { !SettingsUITestSupport.element("addDevice.sheet", in: app).exists })
         let joining = try RemoteUITestSupport.PairingCommand(["remote", "pair", "--to", "127.0.0.1"])
         self.other = joining
-        XCTAssertNil(joining.code(timeout: 10), "no window is open to pair with: \(joining.text)")
+        XCTAssertNil(joining.digits(timeout: 10), "no window is open to pair with: \(joining.text)")
         joining.end()
 
         let host = try RemoteUITestSupport.PairingCommand(["remote", "pair"])
         self.other = host
-        XCTAssertTrue(host.waitFor("Pairing is open", timeout: 30), host.text)
+        XCTAssertTrue(host.waitFor("This Mac waits until", timeout: 30), host.text)
+        connect(app)
+        XCTAssertTrue(SettingsUITestSupport.element("connect.digits", in: app).waitForExistence(timeout: 30))
+        app.buttons["connect.close"].firstMatch.click()
+        XCTAssertTrue(
+            UITestSupport.waitUntil(timeout: 10) { !SettingsUITestSupport.element("connect.sheet", in: app).exists })
+        host.end()
+        let names = try RemoteUITestSupport.pairedNames()
+        XCTAssertTrue(names.paired.isEmpty && names.reached.isEmpty)
+    }
+
+    @MainActor
+    private func openPairAMac(_ app: XCUIApplication) {
+        let pair = SettingsUITestSupport.element("settings.remote.pair", in: app)
+        XCTAssertTrue(UITestSupport.waitUntil(timeout: 30) { pair.isEnabled })
+        SettingsUITestSupport.click("settings.remote.pair", in: app)
+        XCTAssertTrue(
+            SettingsUITestSupport.element("addDevice.address.localNetwork", in: app).waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    private func connect(_ app: XCUIApplication) {
         SettingsUITestSupport.click("settings.remote.connect", in: app)
         let address = app.textFields["connect.address"].firstMatch
         XCTAssertTrue(address.waitForExistence(timeout: 10))
         address.click()
         address.typeText("127.0.0.1")
         app.buttons["connect.connect"].firstMatch.click()
-        let shown = SettingsUITestSupport.element("connect.code", in: app)
-        XCTAssertTrue(shown.waitForExistence(timeout: 30))
-        let code = UITestSupport.text(of: shown)
-        XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { host.codeAsks == 1 }, host.text)
-        app.typeKey(.escape, modifierFlags: [])
-        XCTAssertTrue(
-            UITestSupport.waitUntil(timeout: 10) { !SettingsUITestSupport.element("connect.sheet", in: app).exists })
+    }
 
-        // This Mac's ask went with the sheet, so a code typed on the other Mac finds nobody asking. A wrong one, typed
-        // before that Mac heard, costs only a try.
-        let wrong = code == "000000" ? "111111" : "000000"
-        for _ in 0..<3 where !host.text.contains("No Mac has connected yet") {
-            let asks = host.codeAsks
-            host.send(wrong)
-            _ = UITestSupport.waitUntil(timeout: 10) {
-                host.text.contains("No Mac has connected yet") || host.codeAsks > asks
-            }
-        }
-        XCTAssertTrue(host.text.contains("No Mac has connected yet"), host.text)
+    @MainActor
+    private static func digits(of element: XCUIElement) -> String {
+        UITestSupport.text(of: element).filter(\.isNumber)
     }
 }

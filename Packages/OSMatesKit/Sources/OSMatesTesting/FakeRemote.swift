@@ -426,8 +426,7 @@ public final class FakeRemoteSessionOpener: RemoteSessionOpener, Sendable {
             credential = .cloud(try checkedCloud(digest).grant)
             sessionProfile = profile
         }
-        // As osmatesd answers: an older client's session is its own token's alone, a paired Mac's command's its own,
-        // and one that ended is nobody's.
+        // As osmatesd answers: an older client's session is its own credential's alone, and one that ended is nobody's.
         if hello.era != .modern, let owner = hello.resuming.flatMap(owner(of:)), owner != credential {
             throw ServiceError.remoteUnavailable("the session ended")
         }

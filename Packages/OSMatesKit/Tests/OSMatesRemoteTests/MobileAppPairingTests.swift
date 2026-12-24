@@ -49,7 +49,7 @@ import Testing
             let calls = given ?? world.calls
             let events = RemoteEvents(service: calls)
             let listener = try await RemoteAPIListener(
-                port: 0, identity: try DeviceTLSTests.identity(), state: first,
+                port: 0, identity: try DeviceIdentity.inMemory(), state: first,
                 service: calls,
                 api: RemoteAPI(
                     service: calls, operations: RemoteOperations(service: calls, events: events), rules: rules,

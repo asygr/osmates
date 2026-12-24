@@ -4,7 +4,7 @@ import OSMatesDomain
 
 // What the menu bar extra lists: the agents' questions, this Mac's and its paired Macs', each machine a worker runs or
 // is on its way to run, with its actions from the engine, and the library's machines that can start (ADR-0111,
-// ADR-0151 point 7, ADR-0155).
+// ADR-0155).
 public struct MenuBarContent: Hashable, Sendable {
     public enum Service: Hashable, Sendable {
         case ready, loading, unavailable, updating

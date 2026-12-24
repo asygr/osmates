@@ -29,7 +29,7 @@ final class MCPSession {
     private let replies = Replies()
     private var nextID = 1
 
-    // With `mac`, the session is on that paired Mac, which asks there (ADR-0151).
+    // With `mac`, the session is on that paired Mac, which asks there (ADR-0279).
     init(cli: URL, allowedOn machine: String, mac: String? = nil) throws {
         try UITestSupport.osmates(
             "agents", "allow", Bundle.main.executablePath ?? CommandLine.arguments[0], "--vm", machine,

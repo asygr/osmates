@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-24
 ---
 
@@ -40,8 +40,6 @@ date: 2026-12-24
    agent has the machine the Mac takes no input, and the page is view only until Take Control.
 8. **This page replaces the old one in every build.** Its name, port, cookie, passkeys and Web Push key stay, so nobody
    adds a passkey again. `WebEndpoint`, `WebPages`, `WebScript`, `WebControl`, `WebMachines` and their listener are gone.
-   What stays behind the switch of [ADR-0263](0263-the-remote-apis-server.md) is the devices' port alone. The switch-over
-   there puts `RemoteAPIListener` at 7331 and takes `DeviceListener` and `ViewRelay` away. It changes nothing here.
 
 ## Consequences
 
@@ -50,15 +48,14 @@ date: 2026-12-24
 - What a browser lacks: Firefox on Android has no WebCodecs and shows no screen. Only Chromium lets a page have Command,
   Alt-Tab and Escape, and only in full screen. Safari on an iPhone sends Web Push only to a page on the Home Screen.
 - A stall shows after up to 13 s of silence without input, where the app needs 3 s.
-- The Release build serves the new page without the old one to fall back on.
 - A passkey may belong to a phone or a security key too, no longer to this computer alone.
 
 ## Alternatives
 
 - **Both pages, the new one on another port.** A passkey is good for every port of its name, but the cookie, the
   origin's permission for notifications and every saved address aren't.
-- **The new page in Debug builds only.** Two servers for one port, and two rules for one passkey, for as long as the
-  devices' switch-over takes.
+- **The new page in Debug builds only.** Two servers for one port, and two rules for one passkey, for as long as both
+  are there.
 - **A framework and a bundler.** A build step with hundreds of packages for a page of three views, in the program that
   strangers' bytes reach first.
 - **Signed answers from the browser**, with a key in IndexedDB. A script that can use the session can use the key.

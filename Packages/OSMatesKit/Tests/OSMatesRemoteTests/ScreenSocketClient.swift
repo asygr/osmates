@@ -25,7 +25,7 @@ final class ScreenSocketClient: Sendable {
         self.take = take
         let tcp = NWProtocolTCP.Options()
         tcp.noDelay = true
-        let parameters = NWParameters(tls: DeviceTLS.client(identity, pin: nil) { _ in }, tcp: tcp)
+        let parameters = NWParameters(tls: DeviceTLS.client(identity), tcp: tcp)
         let socket = NWProtocolWebSocket.Options()
         socket.autoReplyPing = answersPings
         socket.maximumMessageSize = ScreenWire.largestToViewer

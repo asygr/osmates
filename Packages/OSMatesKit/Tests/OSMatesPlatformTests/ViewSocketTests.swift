@@ -7,7 +7,7 @@ import Testing
 
 // A view's socket: whole messages by their header, a length past the cap ending it, writes that never wait.
 @Suite(.timeLimit(.minutes(1))) struct ViewSocketTests {
-    func pair(limit: Int = ViewSocket.defaultLimit) -> (ViewSocket, Int32) {
+    func pair(limit: Int = ScreenLink.headerSize + ScreenLink.maximumPayload) -> (ViewSocket, Int32) {
         var descriptors: [Int32] = [-1, -1]
         _ = socketpair(AF_UNIX, SOCK_STREAM, 0, &descriptors)
         var on: Int32 = 1
@@ -15,6 +15,11 @@ import Testing
         return (
             ViewSocket(FileHandle(fileDescriptor: descriptors[0], closeOnDealloc: true), limit: limit), descriptors[1]
         )
+    }
+
+    // The type and the length before a payload.
+    func message(_ payload: String) -> Data {
+        Data([0x02, 0, 0, 0, UInt8(payload.utf8.count)]) + Data(payload.utf8)
     }
 
     func write(_ data: Data, to socket: Int32) {
@@ -31,22 +36,21 @@ import Testing
     @Test func messagesComeWholeHoweverTheBytesArrive() async throws {
         let (socket, peer) = pair()
         defer { close(peer) }
-        let bytes = ViewMessage.mark(milliseconds: 250).encoded + ViewMessage.inputDone(through: 3).encoded
+        let bytes = message("first") + message("second")
         write(bytes.prefix(3), to: peer)
         try await Task.sleep(for: .milliseconds(20))
         write(bytes.dropFirst(3), to: peer)
 
         var messages = socket.messages.makeAsyncIterator()
-        #expect(
-            try ViewMessage.decode(try #require(await messages.next()), from: .toViewer) == .mark(milliseconds: 250))
-        #expect(try ViewMessage.decode(try #require(await messages.next()), from: .toViewer) == .inputDone(through: 3))
+        #expect(await messages.next() == message("first"))
+        #expect(await messages.next() == message("second"))
         socket.close()
     }
 
     @Test func aLengthPastTheCapEndsTheSocketFromItsHeader() async {
         let (socket, peer) = pair()
         defer { close(peer) }
-        let length = UInt32(ViewMessage.maximumPayload + 1)
+        let length = UInt32(ScreenLink.maximumPayload + 1)
         write(
             Data([
                 0x02, UInt8(length >> 24), UInt8(length >> 16 & 0xff), UInt8(length >> 8 & 0xff), UInt8(length & 0xff),
@@ -76,7 +80,7 @@ import Testing
     // Nobody reads: the end is known all the same, behind what the other process still wrote.
     @Test func theOtherEndsCloseIsKnownAtOnce() {
         let (socket, peer) = pair()
-        write(ViewMessage.mark(milliseconds: 1).encoded, to: peer)
+        write(message("unread"), to: peer)
         #expect(!socket.isClosed)
         leave(peer)
         #expect(socket.isClosed)
@@ -90,14 +94,13 @@ import Testing
     // Its reader has stopped behind what waits, as in a worker that hangs.
     @Test func theCloseIsKnownBehindWhatWaits() async throws {
         let (socket, peer) = pair(limit: 5)
-        for number in 0..<100 as Range<UInt64> { write(ViewMessage.mark(milliseconds: number).encoded, to: peer) }
+        for number in 0..<100 { write(message("\(number)"), to: peer) }
         try await Task.sleep(for: .milliseconds(20))
         #expect(!socket.isClosed)
         leave(peer)
         #expect(socket.isClosed)
     }
 
-    // A picture of a screen is larger than any view's message.
     @Test func aScreensPairTakesItsLargestMessage() async throws {
         let (local, remote) = try SocketPairs.screens()
         let other = SocketPairs.screen(remote)

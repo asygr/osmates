@@ -10,7 +10,7 @@ import Testing
 // The menu bar extra's lines: the questions, and each machine's status (ADR-0111, ADR-0155).
 @MainActor
 @Suite struct MenuBarWordsTests {
-    static let studio = RemoteDeviceID()
+    static let studio = RemoteDeviceID.passkey()
 
     static func question(_ name: String) -> ApprovalRequest {
         ApprovalRequest(

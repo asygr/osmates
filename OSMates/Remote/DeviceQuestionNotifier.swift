@@ -6,8 +6,8 @@ import OSMatesPresentation
 import UserNotifications
 import os
 
-// An iPhone or iPad that asks for this Mac: with OSMates active its link opens the window at once; otherwise a
-// notification with no action shows, and a click opens the link. Only the window allows.
+// A device that asks for this Mac: with OSMates active its link opens the window at once; otherwise a notification with
+// no action shows, and a click on it or OSMates coming to the front opens the link. Only the window allows.
 @MainActor
 final class DeviceQuestionNotifier {
     nonisolated static let identifier = "device-question"
@@ -15,6 +15,7 @@ final class DeviceQuestionNotifier {
         identifier: identifier, actions: [], intentIdentifiers: [], options: [.hiddenPreviewsShowTitle])
 
     private let posts: NotificationPosts
+    private var waiting: UUID?
     private let logger = Logger(subsystem: "com.osmates.OSMates", category: "notifications")
 
     init(authorization: NotificationAuthorization) {
@@ -22,6 +23,7 @@ final class DeviceQuestionNotifier {
     }
 
     func announce(_ question: PairedDevicesModel.Question) {
+        waiting = question.id
         if NSApp.isActive {
             open(question.id)
             return
@@ -39,10 +41,15 @@ final class DeviceQuestionNotifier {
     }
 
     func withdraw(_ id: UUID) {
+        waiting = nil
         posts.withdraw(name(id))
         let center = UNUserNotificationCenter.current()
         center.removeDeliveredNotifications(withIdentifiers: [name(id)])
         center.removePendingNotificationRequests(withIdentifiers: [name(id)])
+    }
+
+    func showWaiting() {
+        if let waiting { open(waiting) }
     }
 
     func respond(info: [String: String]) {

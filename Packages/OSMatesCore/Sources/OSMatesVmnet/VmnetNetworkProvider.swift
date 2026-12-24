@@ -218,7 +218,7 @@ public final class VmnetNetworkProvider: NetworkProvider {
         admissions.admit(with: body)
     }
 
-    // Each network's subnet and IPv6 prefix, which This Network's listener closes out (ADR-0151 point 2).
+    // Each network's subnet and IPv6 prefix, which This Network's listener closes out (ADR-0263).
     public func ranges() -> [IPRange] {
         state.withLock { state in
             state.networks.values.flatMap { entry in
@@ -237,7 +237,7 @@ public final class VmnetNetworkProvider: NetworkProvider {
     }
 }
 
-// Each network's leases wait until This Network's listener has closed it out (ADR-0151 point 2): every request for it,
+// Each network's leases wait until This Network's listener has closed it out (ADR-0263): every request for it,
 // not only the one that made it, and a request after a failure tries again. A network made again under its name is
 // closed out again.
 final class NetworkAdmissions: Sendable {

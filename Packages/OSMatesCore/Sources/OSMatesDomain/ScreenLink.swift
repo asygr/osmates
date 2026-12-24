@@ -1,11 +1,5 @@
 import Foundation
 
-// Which protocol a device's view speaks: a paired Mac's and the browser's (ADR-0174), or the screen's socket of the
-// remote API (docs/remote-protocol.md section 5.1).
-public enum RemoteViewKind: String, Codable, Hashable, Sendable, CaseIterable {
-    case view, screen
-}
-
 // What osmates-remoted, which has the viewer's WebSocket, and a machine's worker, which has its screen, say on the
 // socket between them. The viewer's and the worker's messages go through as they are; the rest is what only the process
 // with the WebSocket knows. Each is a byte of type, the length of what follows in 4 bytes, and that (ADR-0267).
@@ -28,6 +22,7 @@ public enum ScreenLink: Hashable, Sendable {
         public init() {}
     }
 
+    public static let headerSize = 5
     // A screen's largest message, 8 MiB, with what is put before it.
     public static let maximumPayload = (8 << 20) + 8
 
@@ -48,8 +43,8 @@ public enum ScreenLink: Hashable, Sendable {
 
     // One whole message, as `ViewChannel` gives it.
     public static func decode(_ data: Data) throws(Malformed) -> ScreenLink {
-        guard data.count >= ViewMessage.headerSize, let type = data.first else { throw Malformed() }
-        let rest = data.dropFirst(ViewMessage.headerSize)
+        guard data.count >= headerSize, let type = data.first else { throw Malformed() }
+        let rest = data.dropFirst(headerSize)
         switch type {
         case 0x01 where rest.isEmpty: return .opened
         case 0x02 where rest.count >= 8: return .received(Data(rest.dropFirst(8)), at: number(rest.prefix(8)))
@@ -62,7 +57,7 @@ public enum ScreenLink: Hashable, Sendable {
     }
 
     private static func frame(_ type: UInt8, _ count: Int, _ body: (inout Data) -> Void) -> Data {
-        var out = Data(capacity: ViewMessage.headerSize + count)
+        var out = Data(capacity: headerSize + count)
         out.append(type)
         put(UInt32(count), into: &out)
         body(&out)

@@ -143,10 +143,6 @@ final class DrawnSource: CanvasSource, ViewSource, Sendable {
         }
     }
 
-    func open(_ view: UUID, write: @escaping @Sendable (ViewMessage) -> Void) async throws -> any ViewPicture {
-        throw CocoaError(.featureUnsupported)
-    }
-
     func show(_ picture: TestPicture, _ number: Int, isDown: Bool = false) async {
         guard let image = picture.draw(number, isDown: isDown) else { return }
         canvas.draw(image)

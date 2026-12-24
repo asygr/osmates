@@ -3,7 +3,7 @@ import OSMatesInterface
 import OSMatesPresentation
 import SwiftUI
 
-// An iPhone or iPad that asks for this Mac while Settings isn't adding one, in a window of its own so the library stays
+// A device that asks for this Mac while Settings isn't adding one, in a window of its own so the library stays
 // usable. Closing it answers nothing, and it closes itself once nothing asks and no answer failed.
 struct DeviceQuestionWindow: View {
     static let id = "device-question"

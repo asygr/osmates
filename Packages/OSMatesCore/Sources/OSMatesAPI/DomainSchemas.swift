@@ -168,10 +168,10 @@ extension RemoteTokenID: SchemaDescribed {
     public static var schemaPlaceholder: RemoteTokenID { known(RemoteTokenID("tok-000000000000")) }
 }
 
-// `mac-` and 12 hexadecimal digits, and a device key's SHA-256 (ADR-0151).
+// `key-` and 12 hexadecimal digits for a passkey, else the thumbprint of a device's key.
 extension RemoteDeviceID: SchemaDescribed {
     public static func schema(in types: TypeSchema) -> JSONSchema { .string }
-    public static var schemaPlaceholder: RemoteDeviceID { known(RemoteDeviceID("mac-000000000000")) }
+    public static var schemaPlaceholder: RemoteDeviceID { known(RemoteDeviceID("key-000000000000")) }
 }
 
 // `grant-` and 12 hexadecimal digits (ADR-0194).

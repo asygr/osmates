@@ -67,6 +67,16 @@ import Testing
         }
     }
 
+    struct SlowPairing: OtherMacPairing {
+        let asked = Locked<CheckedContinuation<Void, Never>?>(nil)
+        let cancelled = Locked(false)
+
+        func ask(_ address: String) async throws -> any OtherMacConversation {
+            await withCheckedContinuation { continuation in asked.withLock { $0 = continuation } }
+            return Conversation(cancelled: cancelled) { throw CancellationError() }
+        }
+    }
+
     nonisolated static let studio = RemoteDeviceID("3Qm0bV5cYw7nJrT1kXhE9uLsA2dPfGz8oHiKjRtNe4M")!
     let feed = Feed()
 
@@ -129,8 +139,7 @@ import Testing
 
     @Test func theDigitsAreComparedHereBeforeAnythingIsKept() async throws {
         let pairing = Pairing()
-        let model = PairingModel(
-            service: FakeRemoteDeviceService(), connect: { _ in FakeLineChannel() }, pairing: pairing)
+        let model = PairingModel(pairing: pairing)
         await model.join("studio.local")
         #expect(model.joining == .compare(digits: "042917"))
         model.leave()
@@ -142,10 +151,29 @@ import Testing
         #expect(model.joining == .kept(name: "Studio"))
     }
 
+    @Test func anUndoThePersonCancelsSendsNothing() async throws {
+        let model = RemoteMacsModel(feed: feed)
+        let undo = RemoteSessionUndo(snapshot: UUID(), createdAt: .now, agent: "agent", savedFirst: nil)
+        try await model.undoAgentSession(of: VirtualMachineID(), on: Self.studio, from: undo) { _ in false }
+        #expect(feed.calls.withLock { $0 }.isEmpty)
+    }
+
+    // The sheet closed before the other Mac answered.
+    @Test func aLateAnswerIsCancelledAndChangesNothing() async throws {
+        let pairing = SlowPairing()
+        let model = PairingModel(pairing: pairing)
+        let joining = Task { await model.join("studio.local") }
+        try await eventually(timeout: .seconds(10)) { pairing.asked.withLock { $0 != nil } }
+        model.leave()
+        pairing.asked.withLock { $0 }?.resume()
+        await joining.value
+        try await eventually(timeout: .seconds(10)) { pairing.cancelled.withLock { $0 } }
+        #expect(model.joining == nil)
+    }
+
     @Test func aPairingThatFailsSaysWhy() async {
         let refusing = Pairing { throw ServiceError.remoteUnavailable("Studio’s person said no.") }
-        let model = PairingModel(
-            service: FakeRemoteDeviceService(), connect: { _ in FakeLineChannel() }, pairing: refusing)
+        let model = PairingModel(pairing: refusing)
         for address in ["studio.local", "nobody.local"] {
             await model.join(address)
             await model.digitsMatch()

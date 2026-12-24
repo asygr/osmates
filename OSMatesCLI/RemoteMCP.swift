@@ -1,23 +1,29 @@
+import ArgumentParser
 import Darwin
 import Foundation
-import OSMatesClients
+import OSMatesApplication
 import OSMatesDomain
 import OSMatesMacClient
+import OSMatesMobileDomain
 import OSMatesPlatform
 import OSMatesXPC
 
-// `osmates mcp --mac` (ADR-0151 point 6).
+// `osmates mcp --mac` (ADR-0279).
 enum RemoteMCP {
     static func run(mac: String, profile: AgentProfile) async throws {
-        if MacClientSwitch.isOn { return try await OtherMacsCommand.serve(mac: mac, profile: profile) }
-        let service = makeService()
-        let relay = RemoteMCPRelay { resuming in
-            let (connection, socket) = try await service.connectRemoteMac(
-                RemoteMacRequest(mac: mac, route: .mcp(profile: profile, resuming: resuming)))
-            return (connection.session, LineSocket(socket, limit: DeviceProtocol.maximumLine + 1))
+        // Only a person at the other Mac gives an agent from here more than that.
+        guard profile == .full || profile == .readOnly else {
+            throw ValidationError(
+                "--profile doesn't work with --mac. Give the agent its tools on the other Mac, in Permissions.")
         }
-        try await relay.run(input: StandardInputLines().lines) { line in
-            FileHandle.standardOutput.write(line + Data("\n".utf8))
+        let socket = try await makeService().connect(.agent(mac: mac))
+        let lines = AgentLines(LineSocket(socket, limit: AgentLines.longest))
+        do throws(MacFailure) {
+            try await lines.run(input: StandardInputLines().lines) { line in
+                FileHandle.standardOutput.write(line + Data("\n".utf8))
+            }
+        } catch {
+            throw ServiceError.remoteUnavailable(error.reason(mac))
         }
     }
 }

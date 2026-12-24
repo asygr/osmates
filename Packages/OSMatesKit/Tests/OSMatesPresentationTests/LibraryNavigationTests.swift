@@ -11,7 +11,7 @@ import Testing
     @Test func everyItemKeepsItsRawValue() throws {
         let items: [SidebarItem] = [
             .machine(VirtualMachineID()), .permissions, .credentials, .activity, .recordings,
-            .remoteMac(RemoteDeviceID()),
+            .remoteMac(OtherMacsFeedTests.studio),
         ]
         for item in items {
             #expect(SidebarItem(rawValue: item.rawValue) == item)
@@ -24,7 +24,7 @@ import Testing
 
     @Test func machinesAndPairedMacsScopeTheSearchToTheSidebar() {
         #expect(SidebarItem.machine(VirtualMachineID()).scope == .machines)
-        #expect(SidebarItem.remoteMac(RemoteDeviceID()).scope == .machines)
+        #expect(SidebarItem.remoteMac(OtherMacsFeedTests.studio).scope == .machines)
         #expect(SidebarItem.activity.scope == .activity && SidebarItem.recordings.scope == .recordings)
         #expect(SidebarItem.permissions.scope == .permissions)
         #expect(SidebarItem.credentials.scope == .credentials)
@@ -196,7 +196,7 @@ extension LibraryModelTests {
 
         navigation.selection = .machine(try #require(item(model, "web")?.id))
         #expect(model.searchText == "we")
-        navigation.selection = .remoteMac(RemoteDeviceID())
+        navigation.selection = .remoteMac(OtherMacsFeedTests.studio)
         #expect(model.searchText == "we", "a paired Mac is in the machines' scope")
     }
 
@@ -298,7 +298,7 @@ extension LibraryModelTests {
         let dev = try #require(item(model, "dev"))
         navigation.selection = .machine(dev.id)
         #expect(detail() == .machine(dev, .overview))
-        navigation.selection = .remoteMac(RemoteDeviceID())
+        navigation.selection = .remoteMac(OtherMacsFeedTests.studio)
         #expect(detail() == .noSelection, "a paired Mac that is gone")
     }
 

@@ -83,7 +83,7 @@ actor MacDoor {
 actor AgentRelay {
     static let path = "/mcp"
     // As long as the longest answer over stdio.
-    static let longestAnswer = DeviceProtocol.maximumLine
+    static let longestAnswer = 16 << 20
     static let internalError = -32603
 
     private let door: MacDoor
@@ -288,7 +288,7 @@ actor AgentRelay {
 public struct AgentLines: Sendable {
     private let channel: any LineChannel
 
-    public static let longest = DeviceProtocol.maximumLine + 1
+    public static let longest = AgentRelay.longestAnswer + 1
 
     public init(_ channel: any LineChannel) {
         self.channel = channel

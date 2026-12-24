@@ -4,23 +4,20 @@ import OSMatesDomain
 import OSMatesPresentation
 import SwiftUI
 
-// This Mac (ADR-0150), This Network, the paired Macs with both ends of a pairing (ADR-0151), the browser at the
+// This Mac (ADR-0150), This Network with the devices and Macs paired over it (ADR-0263, ADR-0279), the browser at the
 // tailnet name with its passkeys (ADR-0174), cloud clients at its Funnel name (ADR-0194), and the tokens. Each switch
 // sends only itself (ADR-0150 point 6).
 public struct RemoteSettingsView: View {
     @Environment(RemoteSettingsModel.self) private var model
     @Environment(PairingModel.self) private var pairing
-    @Environment(PairedDevicesModel.self) private var devices: PairedDevicesModel?
-    // While this Mac reaches others over their remote API (ADR-0279).
-    @Environment(KnownMacsModel.self) private var known: KnownMacsModel?
+    @Environment(PairedDevicesModel.self) private var devices
+    @Environment(KnownMacsModel.self) private var known
     @Environment(RoamingSettingsModel.self) private var roaming: RoamingSettingsModel?
     @Environment(LibraryModel.self) private var library
     @Environment(ManagedPolicyModel.self) private var policy: ManagedPolicyModel?
     @State private var isMakingToken = false
-    @State private var isPairing = false
     @State private var isConnecting = false
     @State private var revoking: RemoteToken?
-    @State private var unpairing: DeviceReference?
     @State private var isMakingKey = false
     @State private var isAddingPasskey = false
     @State private var removing: DeviceReference?
@@ -45,16 +42,10 @@ public struct RemoteSettingsView: View {
             }
             thisMac
             thisNetwork
-            if let devices, devices.isServed {
-                PairedDevicesSection(devices: devices) { isAddingDevice = true }
-            }
-            if let known {
-                KnownMacsSection(
-                    known: known, devices: devices, roaming: roaming, connect: { isConnecting = true },
-                    pair: { isAddingMac = true })
-            } else {
-                pairedMacs
-            }
+            PairedDevicesSection(devices: devices) { isAddingDevice = true }
+            KnownMacsSection(
+                known: known, devices: devices, roaming: roaming, connect: { isConnecting = true },
+                pair: { isAddingMac = true })
             tailnetBrowser
             cloudClients
             tokens
@@ -75,7 +66,7 @@ public struct RemoteSettingsView: View {
         ) {
             Button(role: .destructive) {
                 if let passkey = removing {
-                    Task { await model.unpair(passkey.id) }
+                    Task { await model.removePasskey(passkey.id) }
                 }
             } label: {
                 Text("Remove", bundle: .module)
@@ -93,30 +84,9 @@ public struct RemoteSettingsView: View {
             AddDeviceSheet(isMac: true)
                 .environment(devices)
         }
-        .sheet(isPresented: $isPairing, onDismiss: pairingClosed) {
-            PairingSheet()
-                .environment(pairing)
-        }
         // Any close, Escape among them, ends the attempt and its connection.
         .sheet(isPresented: $isConnecting, onDismiss: connectingClosed) {
             ConnectToMacSheet()
-        }
-        .confirmationDialog(
-            Text("Unpair “\(unpairing?.name ?? "")”?", bundle: .module),
-            isPresented: Binding(get: { unpairing != nil }, set: { if !$0 { unpairing = nil } }),
-            titleVisibility: .visible
-        ) {
-            Button(role: .destructive) {
-                if let mac = unpairing {
-                    Task { await model.unpair(mac.id) }
-                }
-            } label: {
-                Text("Unpair", bundle: .module)
-            }
-        } message: {
-            Text(
-                "If it connects to this Mac, its connections and its agents’ sessions here end now, with their hold on machines and what you allowed them. Pair again to connect.",
-                bundle: .module)
         }
         .confirmationDialog(
             Text("Make a new key for this Mac?", bundle: .module), isPresented: $isMakingKey,
@@ -129,7 +99,7 @@ public struct RemoteSettingsView: View {
             }
         } message: {
             Text(
-                "Every paired Mac must pair with this one again, since each knows this Mac by its current key. Their agents’ sessions here end now, with their hold on machines.",
+                "Every paired Mac, iPhone and iPad must pair with this Mac again, since each knows it by its current key. Agents’ sessions from other Macs end now, with their hold on machines.",
                 bundle: .module)
         }
         .confirmationDialog(
@@ -235,7 +205,7 @@ public struct RemoteSettingsView: View {
             Toggle(isOn: Binding(get: { model.isNetworkOn }, set: { on in Task { await model.setNetwork(on) } })) {
                 Text(SettingsItem.remoteThisNetwork.title)
                 Text(
-                    "Macs you pair with this one see its machines and answer its questions, on the same network or through your own VPN. Your machines can’t reach it.",
+                    "Macs, iPhones and iPads you pair with this Mac see its machines and answer its questions, on the same network or through your own VPN. Your machines can’t reach it.",
                     bundle: .module
                 )
                 .foregroundStyle(.primary)
@@ -306,55 +276,6 @@ public struct RemoteSettingsView: View {
                 .foregroundStyle(.primary)
         }
         .settingsItem(.remoteThisNetwork)
-    }
-
-    private var pairedMacs: some View {
-        Section {
-            if model.devices.paired.isEmpty, model.devices.reached.isEmpty {
-                Text("No Mac is paired yet.", bundle: .module)
-            }
-            ForEach(model.devices.paired) { mac in
-                PairedRow(name: mac.name, detail: RemoteWords.paired(mac)) {
-                    unpairing = mac.reference
-                }
-                .accessibilityIdentifier("settings.remote.paired.\(mac.id)")
-            }
-            ForEach(model.devices.reached) { mac in
-                PairedRow(name: mac.name, detail: RemoteWords.reached(mac)) {
-                    unpairing = DeviceReference(id: mac.id, name: mac.name, fingerprint: mac.fingerprint)
-                }
-                .accessibilityIdentifier("settings.remote.reached.\(mac.id)")
-            }
-            ButtonRow(alignment: .trailing) {
-                Button {
-                    isConnecting = true
-                } label: {
-                    Text("Connect to a Mac…", bundle: .module)
-                }
-                .disabled(model.status == nil)
-                .help(Text("Pair with a Mac that has Pair a Mac… open", bundle: .module))
-                .accessibilityIdentifier("settings.remote.connect")
-                Button {
-                    isPairing = true
-                    Task { await pairing.openWindow() }
-                } label: {
-                    Text("Pair a Mac…", bundle: .module)
-                }
-                .disabled(!model.isNetworkOn)
-                .help(Text("Let a Mac that chooses Connect to a Mac… pair with this one", bundle: .module))
-                .accessibilityIdentifier("settings.remote.pair")
-            }
-        } header: {
-            Text(SettingsItem.pairedMacs.title)
-        } footer: {
-            Text(
-                "To pair, choose Pair a Mac… here. On the other Mac, choose Connect to a Mac… in Settings > Remote and pick this Mac, then type here the code it shows. Pair a Mac… needs This Network on.",
-                bundle: .module
-            )
-            .foregroundStyle(.primary)
-            .accessibilityIdentifier("settings.remote.pairingHelp")
-        }
-        .settingsItem(.pairedMacs)
     }
 
     private var tailnetBrowser: some View {
@@ -523,39 +444,11 @@ public struct RemoteSettingsView: View {
     }
 
     private func addingClosed() {
-        Task { await devices?.endAdding() }
-    }
-
-    private func pairingClosed() {
-        Task {
-            await pairing.closeWindow()
-            await model.reload()
-        }
+        Task { await devices.endAdding() }
     }
 
     private func connectingClosed() {
         pairing.leave()
-        Task { await model.reload() }
-    }
-}
-
-private struct PairedRow: View {
-    let name: String
-    let detail: String
-    let unpair: () -> Void
-
-    var body: some View {
-        LabeledContent {
-            Button(action: unpair) {
-                Text("Unpair…", bundle: .module)
-            }
-            .accessibilityLabel(Text(verbatim: RemoteWords.unpair(name)))
-        } label: {
-            Text(verbatim: name)
-            Text(verbatim: detail)
-                .foregroundStyle(.primary)
-        }
-        .accessibilityElement(children: .contain)
     }
 }
 

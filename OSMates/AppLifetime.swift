@@ -16,13 +16,15 @@ final class AppLifetime {
     private let registration: ServiceRegistration
     private let commandLine: CommandLineModel
     private let askToFinishUpdate: @MainActor () -> Void
+    private let showDeviceQuestion: @MainActor () -> Void
     private var isStarted = false
     private var activations: (any NSObjectProtocol)?
     private var menuToolTips: (any NSObjectProtocol)?
 
     init(
         library: LibraryModel, questions: AgentQuestions, update: UpdateModel, registration: ServiceRegistration,
-        commandLine: CommandLineModel, askToFinishUpdate: @escaping @MainActor () -> Void
+        commandLine: CommandLineModel, askToFinishUpdate: @escaping @MainActor () -> Void,
+        showDeviceQuestion: @escaping @MainActor () -> Void
     ) {
         self.library = library
         self.questions = questions
@@ -31,6 +33,7 @@ final class AppLifetime {
         self.registration = registration
         self.commandLine = commandLine
         self.askToFinishUpdate = askToFinishUpdate
+        self.showDeviceQuestion = showDeviceQuestion
     }
 
     // The app delegate starts it once a launch with windows finished, so a command's launch follows nothing
@@ -74,6 +77,7 @@ final class AppLifetime {
     // Coming back from System Settings shows here too.
     private func becameActive() {
         questionPanel.show()
+        showDeviceQuestion()
         registration.refresh()
         Task { await library.appBecameActive() }
         Task { await library.refreshRoaming() }

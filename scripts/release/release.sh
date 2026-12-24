@@ -1041,14 +1041,14 @@ check_remote_reach() {
         "$app/Contents/Helpers/OSMatesWorker.app/Contents/MacOS/OSMatesWorker" "$app/Contents/$LAUNCHER_PROGRAM" \
         "$app/$CORE"; do
         if grep -q -e 4X509 -e 9SwiftASN1 -e CCryptoBoringSSL_ "$file"; then
-            die "$file links swift-certificates or BoringSSL: only osmates-remoted and osmatesd do (ADR-0151, ADR-0160)"
+            die "$file links swift-certificates or BoringSSL: only osmates-remoted and osmatesd do (ADR-0160, ADR-0263)"
         fi
     done
-    # Debug builds alone read the test defaults that give the helper's dials a second identity (ADR-0151).
+    # Debug builds alone read the test defaults that give the helper's dials a second identity (ADR-0279).
     for file in "$helper" "$app/Contents/MacOS/OSMates" "$app/Contents/$DAEMON_PROGRAM" \
         "$app/Contents/Helpers/osmates" "$app/$CORE"; do
         if grep -q OSMATES_REMOTE_TEST_ "$file"; then
-            die "$file carries OSMATES_REMOTE_TEST_ defaults, which only a Debug build reads (ADR-0151)"
+            die "$file carries OSMATES_REMOTE_TEST_ defaults, which only a Debug build reads (ADR-0279)"
         fi
     done
 }

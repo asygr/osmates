@@ -2,15 +2,17 @@ import Foundation
 import OSMatesApplication
 import OSMatesDomain
 import OSMatesExpectations
-import OSMatesMCP
 import OSMatesRemote
 import OSMatesTesting
 import Synchronization
 import Testing
 
-// ADR-0151 point 5, ADR-0150 point 3.
+// This Network and the dials to other Macs in the helper (ADR-0263, ADR-0150 point 3).
 @Suite(.timeLimit(.minutes(1))) struct RemoteHelperNetworkTests {
-    let opener = FakeRemoteSessionOpener()
+    let studio = KnownMac(
+        id: .passkey(), deviceID: .passkey(), name: "Studio", fingerprint: DeviceFingerprint(spki: Data("studio".utf8)),
+        signingKey: Data(), sealingKey: Data(), addresses: [KnownMacAddress(host: "192.168.1.20", port: 7331)],
+        pairedAt: .now)
     let devices = FakeRemoteDeviceHelper()
     let timing = RemoteHelper.Timing(
         silence: .milliseconds(300), wait: .milliseconds(30), sweep: .seconds(60), bind: .milliseconds(100),
@@ -99,10 +101,7 @@ import Testing
         failing: Bool = false, keychain: Keychain = Keychain(), nearby: FakeNearbyMacs? = nil,
         timing: RemoteHelper.Timing? = nil
     ) -> RemoteHelper {
-        let sessions = DeviceMCPSessions(
-            opener: opener,
-            makeServer: MCPEndpoint.sessionServer(version: "1", recognizer: FakeTextRecognizer(), macName: "Studio"))
-        return RemoteHelper(
+        RemoteHelper(
             daemon: service, hello: RemoteHelperHello(fingerprint: nil), endpoint: FakeRemoteEndpoint(),
             listen: { _ in FakeRemoteListener() },
             network: RemoteHelper.Network(
@@ -122,7 +121,7 @@ import Testing
                     keychain.refused.withLock { $0 = nil }
                     return .ready(DeviceFingerprint(spki: Data("this Mac".utf8)))
                 },
-                sessions: sessions, nearby: nearby),
+                agents: FakeRemoteEndpoint(), nearby: nearby),
             timing: timing ?? self.timing)
     }
 
@@ -136,13 +135,12 @@ import Testing
         #expect(
             listening.started.withLock { $0?.machineNetworks } == [IPRange("10.66.0.0/24")!],
             "the machine networks are closed out before the first connection")
-        let laptop = PairedMac(name: "Laptop", fingerprint: DeviceFingerprint(spki: Data("l".utf8)), pairedAt: .now)
+        let until = Date.now.addingTimeInterval(300)
         service.change {
-            $0.paired = [laptop]
-            $0.pairingUntil = .now.addingTimeInterval(300)
+            $0.api.windowUntil = until
             $0.machineNetworks = [IPRange("10.77.0.0/24")!]
         }
-        try await eventually(timeout: .seconds(10)) { listening.states.withLock { $0.last?.paired } == [laptop] }
+        try await eventually(timeout: .seconds(10)) { listening.states.withLock { $0.last?.api.windowUntil } == until }
         #expect(listening.states.withLock { $0.last?.machineNetworks } == [IPRange("10.77.0.0/24")!])
 
         service.change { $0.settings.network = false }
@@ -193,7 +191,7 @@ import Testing
     // The helper comes up for a dial, and stays up while the connection it made runs, with nothing on.
     @Test func helperExitsWhenNothingIsOnOrOsmatesdIsSilent() async throws {
         let service = FakeRemoteHelperService(settings: RemoteSettings())
-        let dial = RemoteDial(address: "studio.local", pin: nil, mac: nil, route: .events)
+        let dial = RemoteDial(to: .requests(studio))
         service.change { $0.dials = [dial] }
         let dials = Dials()
         let helper = helper(service, listening: Listening(), dials: dials)
@@ -215,7 +213,7 @@ import Testing
 
     @Test func aDialOsmatesdStoppedWaitingForIsCancelledAndTheHelperExits() async throws {
         let service = FakeRemoteHelperService(settings: RemoteSettings())
-        let dial = RemoteDial(address: "studio.local", pin: nil, mac: nil, route: .events)
+        let dial = RemoteDial(to: .requests(studio))
         service.change { $0.dials = [dial] }
         let dials = Dials(answer: false)
         let helper = helper(service, listening: Listening(), dials: dials)
@@ -248,7 +246,7 @@ import Testing
         let request = DeviceKeyRequest(number: 1, action: .allow)
         service.change { $0.keyRequest = request }
         try await eventually(timeout: .seconds(10)) { keychain.dialog.withLock { $0.count } == 1 }
-        let dial = RemoteDial(address: "studio.local", pin: nil, mac: nil, route: .events)
+        let dial = RemoteDial(to: .requests(studio))
         service.change { $0.dials = [dial] }
         try await eventually(timeout: .seconds(10)) { dials.started.withLock { $0 } == [dial.id] }
         // osmatesd drops a dial once it has its socket; the helper may dial it again from a state it took before.

@@ -38,7 +38,6 @@ export const ERROR_CODES: ReadonlySet<string> = new Set([
     'credentialTrustUnavailable',
     'credentialsStillGranted',
     'deviceNotAllowed',
-    'deviceProtocolMismatch',
     'discHeldByGuest',
     'discNotNow',
     'discUnavailable',
