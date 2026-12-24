@@ -68,8 +68,9 @@ extension VirtualizationError: CustomStringConvertible {
             "The virtual machine did not finish starting within \(limit.formatted(.units(allowed: [.seconds]).locale(Wording.english.locale)))."
         case .restoreFailed(let reason):
             "The virtual machine could not be restored from its saved memory: \(reason)"
+        // Its callers say what failed, a snapshot or a suspend.
         case .snapshotFailed(let reason):
-            "The snapshot could not be taken: \(reason)"
+            reason
         case .suspendFailed(let reason):
             "The machine could not be suspended: \(reason)"
         case .stopFailed(let reason):

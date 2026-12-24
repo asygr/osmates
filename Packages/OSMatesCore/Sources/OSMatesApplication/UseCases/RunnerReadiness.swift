@@ -23,6 +23,8 @@ struct RunnerReadiness {
     // After a restore or a network move, until a verdict is recorded: the guest's link went down and up, and it may
     // still have the old run's address or wait for DHCP.
     var linkChanged = false
+    // After a restore or a move to a new network, until a Windows guest asked for its address from the start.
+    var leaseIsStale = false
     // The verdict before the Mac slept, until the check after the wake has decided whether to join again (ADR-0109).
     var afterWake: GuestNetwork?
 }
@@ -59,8 +61,11 @@ extension VirtualMachineRunner {
     // After a restore on a network of the worker's own, or a network move, the guest's link goes down for 2 seconds and
     // the guest renews its address (ADR-0078 decision 4). The address gets a new window, which the agent's answer on a
     // new connection starts again, and within it no internet or no name service is checked again, not recorded.
-    func linkChanges() {
+    func linkChanges(onNewNetwork: Bool) {
         readiness.linkChanged = true
+        if onNewNetwork, isWindowsOnEngine {
+            readiness.leaseIsStale = true
+        }
         if pauseReason != nil {
             readiness.heldAddressTime = timing.addressWithin
         } else {
@@ -163,6 +168,10 @@ extension VirtualMachineRunner {
         // A detached run has no link to check (ADR-0086 decision 14).
         if let detached = detachedNetwork { return await setNetwork(detached) }
         while !Task.isCancelled, let agent = readyAgent() {
+            if readiness.leaseIsStale {
+                await askForAddressAgain(with: agent)
+                guard !Task.isCancelled, agent.isConnected else { return }
+            }
             guard let network = await checkNetwork(with: agent) else { return }
             if awaitsLink(after: network) {
                 try? await sleep(for: timing.addressPoll)
@@ -229,6 +238,26 @@ extension VirtualMachineRunner {
         while isGuestHeld || !isAgentAnswering, !Task.isCancelled {
             try? await Task.sleep(for: .milliseconds(100))
         }
+    }
+
+    // Windows renews the address it held, which the filter refuses on a network it learned nothing on (ADR-0086).
+    private func askForAddressAgain(with agent: any GuestAgent) async {
+        try? await sleep(for: timing.linkBackAfter)
+        for action in ["/release", "/renew"] {
+            guard !Task.isCancelled else { return }
+            do {
+                let process = try await agent.startProcess(
+                    WindowsGuestTool.ipconfig.request([action]), id: GuestProcessID.makeProcess(), again: false)
+                let channel = AgentProcessChannel(agent: agent, process: process.process)
+                let result = try await channel.complete(input: nil, outputLimit: GuestText.maximumLength)
+                await channel.releaseWhenAnswered()
+                log("ipconfig \(action) exited with \(result.exitCode.map(String.init) ?? "nothing").")
+            } catch {
+                guard !Task.isCancelled, agent.isConnected else { return }
+                log("ipconfig \(action) did not run: \(GuestText.capped(GuestText.printable("\(error)")))")
+            }
+        }
+        readiness.leaseIsStale = false
     }
 
     private func awaitsLink(after network: GuestNetwork) -> Bool {

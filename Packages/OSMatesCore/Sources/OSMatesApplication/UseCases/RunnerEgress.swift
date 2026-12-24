@@ -173,7 +173,7 @@ extension VirtualMachineRunner {
         case .attach:
             egress?.apply(policy)
             await machine.attachNetwork()
-            linkChanges()
+            linkChanges(onNewNetwork: true)
             log("The machine's network is back on: its network access is open.")
         case .none:
             egress?.apply(policy)
