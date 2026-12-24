@@ -23000,6 +23000,12 @@
             "state" : "new",
             "value" : "Let %1$@ copy “%2$@” from this Mac?"
           }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép %1$@ sao chép “%2$@” từ máy Mac này?"
+          }
         }
       }
     },
@@ -23067,6 +23073,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Let %1$@ write “%2$@” on this Mac?"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép %1$@ ghi “%2$@” vào máy Mac này?"
           }
         }
       }
