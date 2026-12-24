@@ -57,6 +57,8 @@ public actor VirtualMachineRunner {
         public var addressPoll: Duration
         public var addressRecheck: Duration
         public var readinessRecheck: Duration
+        // From a link change until the guest's link is up again, which takes 2 seconds.
+        public var linkBackAfter: Duration
         public var probeTimeout: Duration
         public var macOSSetUp: MacOSSetUp.Timing
         // How long an agent's pointer action waits for the window's pointer, and how much of that a machine's agent gets
@@ -132,6 +134,7 @@ public actor VirtualMachineRunner {
             installRejoinLimit: Duration = VirtualMachineSupervisor.rejoinGrace,
             addressWithin: Duration = .seconds(20), addressPoll: Duration = .seconds(1),
             addressRecheck: Duration = .seconds(5), readinessRecheck: Duration = .seconds(30),
+            linkBackAfter: Duration = .seconds(3),
             probeTimeout: Duration = DNSLookupBudget.lookupTimeout,
             macOSSetUp: MacOSSetUp.Timing = MacOSSetUp.Timing(),
             agentPointerLimit: Duration = InputAction.approachLimit,
@@ -183,6 +186,7 @@ public actor VirtualMachineRunner {
             self.addressPoll = addressPoll
             self.addressRecheck = addressRecheck
             self.readinessRecheck = readinessRecheck
+            self.linkBackAfter = linkBackAfter
             self.probeTimeout = probeTimeout
             self.macOSSetUp = macOSSetUp
             self.agentPointerLimit = agentPointerLimit
@@ -713,7 +717,7 @@ public actor VirtualMachineRunner {
             // for a later start or a discard (ADR-0064).
             if let savedState = assignment.spec.savedStateFiles {
                 takesRestoredDisplay = true
-                linkChanges()
+                linkChanges(onNewNetwork: true)
                 do {
                     let restored = try await machine.restore(
                         from: savedState, detached: plan.resume?.detachesBeforeResume ?? false,

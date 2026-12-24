@@ -40,8 +40,11 @@ final class QuitQuestionAlert {
             alert.alertStyle = .critical
             answers = [.end(.forceStop), .cancel]
         }
-        let ending: MachineAction = if case .forceStop = question { .forceStop } else { .shutDown }
-        addDestructive(ending.title)
+        if case .forceStop = question {
+            addForceStop(machine)
+        } else {
+            addDestructive(MachineAction.shutDown.title)
+        }
         addCancel()
         letsMacOSQuit()
     }
@@ -55,9 +58,14 @@ final class QuitQuestionAlert {
         alert.informativeText = MachineText.stillOnText(warning, because: obstacle)
         alert.addButton(withTitle: String(localized: "Keep Waiting"))
         answers = [.keepWaiting, .end(.forceStop), .cancel]
-        addDestructive(MachineAction.forceStop.title)
+        addForceStop(machine)
         addCancel()
         letsMacOSQuit()
+    }
+
+    // Not the menu item's title, whose "…" says that a question follows.
+    private func addForceStop(_ machine: String) {
+        addDestructive(ConfirmationWords.forceStop(machine: machine, warning: .powerCut).action)
     }
 
     private func addDestructive(_ title: String) {
