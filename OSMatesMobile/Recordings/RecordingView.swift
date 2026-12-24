@@ -76,7 +76,7 @@ struct RecordingView: View {
             let old = model.currentID
             if let place = await body() { player?.show(place) } else if !model.showsVideo { player?.pause() }
             guard let step = model.current, step.id != old else { return }
-            AccessibilityNotification.Announcement(step.step.title).post()
+            AccessibilityNotification.Announcement(step.step.words).post()
         }
     }
 }

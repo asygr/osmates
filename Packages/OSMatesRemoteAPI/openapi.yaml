@@ -2375,6 +2375,16 @@ components:
     System:
       description: The kind of operating system.
       anyOf: [{ type: string, enum: [linux, macOS, windows, freeBSD] }, { type: string }]
+    StateDetail:
+      type: object
+      description: What says more than the state's own word.
+      required: [kind, title]
+      properties:
+        kind:
+          anyOf: [{ type: string, enum: [installingUpdates, waitingForMachines] }, { type: string }]
+        title: { type: string, description: "The Mac's words, for a kind the client doesn't know." }
+        percent: { type: integer }
+        waitsFor: { type: array, description: The machines that have to stop first., items: { type: string } }
     MachineSummary:
       type: object
       required: [id, name, state, actions, isTemplate]
@@ -2382,7 +2392,7 @@ components:
         id: { $ref: "#/components/schemas/Id" }
         name: { type: string }
         state: { $ref: "#/components/schemas/MachineState" }
-        stateTitle: { type: string, description: "The Mac's words for the state, with what overlays it." }
+        stateDetail: { $ref: "#/components/schemas/StateDetail" }
         stateProblem: { $ref: "#/components/schemas/Problem", description: "Why it failed, is paused or is offline." }
         system: { $ref: "#/components/schemas/System" }
         systemTitle: { type: string, description: "As in Windows 11 for Arm. From the catalog, not from the guest." }
@@ -2495,10 +2505,11 @@ components:
       properties:
         kind:
           anyOf:
-            - { type: string, enum: [thisMac, otherMac, parked, leaving, arriving, preparing, missing] }
+            - { type: string, enum: [thisMac, otherMac, moved, parked, leaving, arriving, preparing, missing] }
             - { type: string }
-        title: { type: string, description: "The Mac's words, as in Moved to Mac Studio." }
+        title: { type: string, description: "The Mac's words, for a kind the client doesn't know." }
         macName: { type: string }
+        storeName: { type: string }
         since: { $ref: "#/components/schemas/Time" }
     Guest:
       type: object
@@ -2679,7 +2690,7 @@ components:
       anyOf: [{ type: string, enum: [agent, person, osmates] }, { type: string }]
     ActivityStep:
       type: object
-      required: [id, time, actor, action, title, outcome]
+      required: [id, time, actor, action, event, title, outcome]
       properties:
         id: { $ref: "#/components/schemas/Id" }
         time: { $ref: "#/components/schemas/Time" }
@@ -2720,7 +2731,89 @@ components:
                 - move
                 - signIn
             - type: string
-        title: { type: string, description: "The Mac's words. Never an argument, a typed text or a control's name." }
+        event:
+          description: What happened. The action is its group.
+          anyOf:
+            - type: string
+              enum:
+                - readAboutMachine
+                - lookedAtScreen
+                - searchedScreen
+                - readControls
+                - openedScreen
+                - usedControl
+                - usedInput
+                - typedText
+                - ranProgram
+                - ranProgramInCopy
+                - openedTerminal
+                - readFile
+                - receivedFile
+                - wroteFile
+                - sentFile
+                - copiedFromMac
+                - copiedToMac
+                - copiedFiles
+                - copiedWorkspace
+                - tookWorkspaceChanges
+                - exportedDisk
+                - sentToRegistry
+                - readClipboard
+                - wroteClipboard
+                - copiedThroughClipboard
+                - tookSnapshot
+                - reverted
+                - undidSession
+                - deletedSnapshot
+                - changedSnapshot
+                - renamedSnapshot
+                - keptSnapshot
+                - releasedSnapshot
+                - started
+                - startedFromDisk
+                - suspended
+                - resumed
+                - paused
+                - restarted
+                - stopped
+                - shutDown
+                - forcedToStop
+                - renamed
+                - changedSettings
+                - grewDisk
+                - compactedDisk
+                - resizedDisplay
+                - showedAppsOnly
+                - attachedUSB
+                - detachedUSB
+                - updatedMacOS
+                - updatedFirmware
+                - acceptedHostKeys
+                - changedForwards
+                - changedNetwork
+                - changedNetworkAccess
+                - isolated
+                - startedSession
+                - releasedSession
+                - endedSession
+                - tookControl
+                - returnedControl
+                - answeredQuestion
+                - created
+                - continuedCreation
+                - madeAsCopy
+                - cloned
+                - deleted
+                - signedIn
+                - movedToVolume
+                - movedThroughStore
+                - movedToMac
+                - takenBack
+            - type: string
+        title:
+          type: string
+          description: |
+            The Mac's words, for an event the client doesn't know. Never an argument, a typed text or a control's name.
         count: { type: integer, description: Clicks or characters. }
         program: { type: string, description: The name of the program run. }
         outcome:
@@ -2759,13 +2852,39 @@ components:
     SavedFirst:
       description: What is saved before the machine goes back.
       anyOf: [{ type: string, enum: [nothing, disk, diskAndMemory] }, { type: string }]
+    SnapshotOccasion:
+      type: object
+      description: What a snapshot was taken for, where nobody named it.
+      required: [kind]
+      properties:
+        kind:
+          anyOf:
+            - type: string
+              enum:
+                - beforeAgentSession
+                - beforeUndoingSession
+                - beforeReverting
+                - beforeProgramReverted
+                - hourly
+                - daily
+                - scheduled
+                - beforeOSMatesUpdate
+                - beforeMacOSUpdate
+                - beforeWindowsDrivers
+                - beforeFirmwareUpdate
+                - askedByAccount
+                - checkpoint
+                - receivedCheckpoint
+            - type: string
+        subject: { type: string, description: "The agent, the snapshot, the version or the account, by the kind." }
     Snapshot:
       type: object
       required: [id, title, createdAt, contents, origin, isKept, hasPicture]
       properties:
         id: { $ref: "#/components/schemas/Id" }
         name: { type: string, description: What a person or an agent called it. }
-        title: { type: string, description: "The name, or the Mac's words for one it took by itself." }
+        title: { type: string, description: "The name, or the Mac's words for an occasion the client doesn't know." }
+        occasion: { $ref: "#/components/schemas/SnapshotOccasion" }
         createdAt: { $ref: "#/components/schemas/Time" }
         contents:
           anyOf: [{ type: string, enum: [disk, diskAndMemory, diskAfterPowerCut] }, { type: string }]
@@ -2837,12 +2956,24 @@ components:
       properties:
         value: { type: string }
         title: { type: string }
+    SettingChoice:
+      type: object
+      required: [value, kind, title]
+      properties:
+        value: { type: string }
+        kind:
+          anyOf:
+            - type: string
+              enum: [sharedWithMac, network, hostOnlyNetwork, everything, allowedSites, nothing]
+            - type: string
+        name: { type: string, description: A network's own. }
+        title: { type: string, description: "The Mac's words, for a kind the client doesn't know." }
     ChoiceSetting:
       type: object
       required: [value, choices, editing]
       properties:
         value: { type: string }
-        choices: { type: array, items: { $ref: "#/components/schemas/Choice" } }
+        choices: { type: array, items: { $ref: "#/components/schemas/SettingChoice" } }
         editing: { $ref: "#/components/schemas/Editable" }
     Settings:
       type: object

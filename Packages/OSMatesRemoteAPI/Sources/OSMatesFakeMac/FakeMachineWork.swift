@@ -55,7 +55,7 @@ extension FakeAPI {
                 input.path.machineId, .start,
                 .init(
                     kind: .start, title: "Starting", steps: [Self.step(.startingSystem)], state: .starting,
-                    step: (.power, "Started the machine")), to: .running, isCounted: true))
+                    step: (.power, .started)), to: .running, isCounted: true))
     }
 
     public func startMachineFromDisk(_ input: Operations.StartMachineFromDisk.Input) async throws
@@ -66,7 +66,7 @@ extension FakeAPI {
                 input.path.machineId, .startFromDisk,
                 .init(
                     kind: .startFromDisk, title: "Starting From the Disk", steps: [Self.step(.startingSystem)],
-                    state: .starting, step: (.power, "Started the machine from its disk")), to: .running))
+                    state: .starting, step: (.power, .startedFromDisk)), to: .running))
     }
 
     public func suspendMachine(_ input: Operations.SuspendMachine.Input) async throws
@@ -77,7 +77,7 @@ extension FakeAPI {
                 input.path.machineId, .suspend,
                 .init(
                     kind: .suspend, title: "Suspending", steps: [Self.step(.saving)], state: .stopping,
-                    stateTitle: "Suspending", step: (.power, "Suspended the machine")), to: .suspended))
+                    step: (.power, .suspended)), to: .suspended))
     }
 
     public func shutDownMachine(_ input: Operations.ShutDownMachine.Input) async throws
@@ -88,7 +88,7 @@ extension FakeAPI {
                 input.path.machineId, .shutDown,
                 .init(
                     kind: .shutDown, title: "Shutting Down", steps: [Self.step(.shuttingDown)], state: .stopping,
-                    stateTitle: "Shutting down", step: (.power, "Shut down the machine")), to: .off))
+                    step: (.power, .shutDown)), to: .off))
     }
 
     public func restartMachine(_ input: Operations.RestartMachine.Input) async throws
@@ -99,7 +99,7 @@ extension FakeAPI {
                 input.path.machineId, .restart,
                 .init(
                     kind: .restart, title: "Restarting", steps: [Self.step(.shuttingDown), Self.step(.startingSystem)],
-                    state: .stopping, stateTitle: "Restarting", step: (.power, "Restarted the machine")), to: .running))
+                    state: .stopping, step: (.power, .restarted)), to: .running))
     }
 
     // It cuts off the work that shuts the machine down.
@@ -114,7 +114,7 @@ extension FakeAPI {
         let job = begin(
             .init(
                 kind: .forceStop, title: "Stopping", machineID: id, steps: [Self.step(.stopping)], state: .stopping,
-                step: (.power, "Forced the machine to stop"))
+                step: (.power, .forcedToStop))
         ) { contents, _ in
             contents.change(id) {
                 $0.summary.state = .init(.off)
@@ -172,7 +172,6 @@ extension FakeAPI {
             clone.summary.id = id
             clone.summary.name = request.name
             clone.summary.state = .init(.off)
-            clone.summary.stateTitle = nil
             clone.summary.agent = nil
             clone.summary.isTemplate = false
             clone.guest.userName = nil

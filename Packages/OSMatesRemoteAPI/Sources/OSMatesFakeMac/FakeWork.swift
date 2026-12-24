@@ -15,11 +15,14 @@ extension FakeAPI {
         var creationID: String?
         var steps: [Components.Schemas.Step] = [.init(kind: .init(.finishing))]
         var canCancel = false
-        // The state while it goes on, in the Mac's words.
+        // The state while it goes on.
         var state: Components.Schemas.MachineState.Value1Payload?
-        var stateTitle: String?
         // For the machine's activity.
-        var step: (action: Components.Schemas.ActivityStep.ActionPayload.Value1Payload, title: String)?
+        var step:
+            (
+                action: Components.Schemas.ActivityStep.ActionPayload.Value1Payload,
+                event: Components.Schemas.ActivityStep.EventPayload.Value1Payload
+            )?
     }
 
     static let ticks = 10
@@ -37,13 +40,13 @@ extension FakeAPI {
             if let index = state.contents.machines.firstIndex(where: { $0.summary.id == work.machineID }) {
                 before = state.contents.machines[index].summary.state
                 if let changed = work.state { state.contents.machines[index].summary.state = .init(changed) }
-                state.contents.machines[index].summary.stateTitle = work.stateTitle
             }
             if let machineID = work.machineID, let step = work.step {
                 state.contents.activity[machineID, default: []].insert(
                     .init(
                         id: "\(job.id)-step", time: now, actor: .init(kind: .init(.person), name: "You"),
-                        action: .init(step.action), title: step.title, outcome: .init(.done)), at: 0)
+                        action: .init(step.action), event: .init(step.event), title: step.event.rawValue,
+                        outcome: .init(.done)), at: 0)
             }
             if state.contents.pace != nil { state.contents.updateActions() }
             return (job, state.contents.pace, before)
@@ -99,7 +102,6 @@ extension FakeAPI {
             if let machine = state.contents.machines.firstIndex(where: {
                 $0.summary.id == state.contents.jobs[index].machineId
             }) {
-                state.contents.machines[machine].summary.stateTitle = nil
             }
             let kind = state.contents.jobs[index].kind.known
             if let failure = kind.flatMap({ state.failures.removeValue(forKey: $0) }) {

@@ -3,6 +3,7 @@
 
 extension Components.Schemas.ActionKind: OpenEnumeration {}
 extension Components.Schemas.ActivityStep.ActionPayload: OpenEnumeration {}
+extension Components.Schemas.ActivityStep.EventPayload: OpenEnumeration {}
 extension Components.Schemas.ActivityStep.OutcomePayload: OpenEnumeration {}
 extension Components.Schemas.ActorKind: OpenEnumeration {}
 extension Components.Schemas.Address.KindPayload: OpenEnumeration {}
@@ -34,8 +35,11 @@ extension Components.Schemas.Question.KindPayload: OpenEnumeration {}
 extension Components.Schemas.Recording.EndReasonPayload: OpenEnumeration {}
 extension Components.Schemas.Risk: OpenEnumeration {}
 extension Components.Schemas.SavedFirst: OpenEnumeration {}
+extension Components.Schemas.SettingChoice.KindPayload: OpenEnumeration {}
 extension Components.Schemas.Snapshot.ContentsPayload: OpenEnumeration {}
 extension Components.Schemas.Snapshot.OriginPayload: OpenEnumeration {}
+extension Components.Schemas.SnapshotOccasion.KindPayload: OpenEnumeration {}
+extension Components.Schemas.StateDetail.KindPayload: OpenEnumeration {}
 extension Components.Schemas.Step.KindPayload: OpenEnumeration {}
 extension Components.Schemas.System: OpenEnumeration {}
 extension Components.Schemas.WordsPart.QuotesPayload: OpenEnumeration {}

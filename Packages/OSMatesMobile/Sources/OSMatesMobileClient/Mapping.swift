@@ -52,15 +52,45 @@ extension GuestSystem {
     }
 }
 
+extension StateDetail {
+    init(_ detail: Schemas.StateDetail) {
+        self =
+            switch detail.kind.known {
+            case .installingUpdates: .installingUpdates(percent: detail.percent)
+            case .waitingForMachines: .waitingForMachines(detail.waitsFor ?? [])
+            case nil: .other(detail.title)
+            }
+    }
+}
+
+extension MachineWhereabouts {
+    init(_ place: Schemas.Place) {
+        self =
+            switch place.kind.known {
+            case .thisMac: .thisMac
+            case .otherMac: .otherMac(place.macName)
+            case .moved: .moved(to: place.macName)
+            case .parked: .parked
+            case .leaving: .leaving
+            case .arriving: .arriving
+            case .preparing: .preparing
+            case .missing: .missing(store: place.storeName)
+            case nil: .other(place.title)
+            }
+    }
+}
+
 extension MachineSummary {
     init(_ machine: Schemas.MachineSummary) {
         self.init(
-            id: machine.id, name: machine.name, state: MachineState(machine.state), stateTitle: machine.stateTitle,
+            id: machine.id, name: machine.name, state: MachineState(machine.state),
+            stateDetail: machine.stateDetail.map(StateDetail.init),
             problem: machine.stateProblem.map(MacProblem.init), system: GuestSystem(machine.system),
             systemTitle: machine.systemTitle, cpuCount: machine.cpuCount, memoryBytes: machine.memoryBytes,
             diskBytes: machine.diskBytes, isTemplate: machine.isTemplate,
             isTemporary: machine.isTemporary == true,
-            agent: machine.agent.map { AgentHold(name: $0.name, isPaused: $0.isPaused) }, place: machine.place?.title,
+            agent: machine.agent.map { AgentHold(name: $0.name, isPaused: $0.isPaused) },
+            place: machine.place.map(MachineWhereabouts.init),
             actions: machine.actions.map(MachineAction.init))
     }
 }

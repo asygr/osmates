@@ -12,10 +12,30 @@ public struct MachineSnapshot: Hashable, Sendable, Identifiable {
         case other(String)
     }
 
+    // What it was taken for, where nobody named it.
+    public struct Occasion: Hashable, Sendable {
+        public enum Kind: String, Hashable, Sendable, CaseIterable {
+            case beforeAgentSession, beforeUndoingSession, beforeReverting, beforeProgramReverted, hourly, daily
+            case scheduled, beforeOSMatesUpdate, beforeMacOSUpdate, beforeWindowsDrivers, beforeFirmwareUpdate
+            case askedByAccount, checkpoint, receivedCheckpoint
+        }
+
+        public var kind: Kind
+        // The agent, the snapshot, the version or the account, by the kind.
+        public var subject: String?
+
+        public init(_ kind: Kind, _ subject: String? = nil) {
+            self.kind = kind
+            self.subject = subject
+        }
+    }
+
     public var id: String
     // The name somebody gave it, or the Mac's words.
     public var title: String
     public var isNamed: Bool
+    // Nil for a named one, and for an occasion of a newer Mac.
+    public var occasion: Occasion?
     public var createdAt: Date
     public var contents: Contents
     public var origin: Origin
@@ -25,12 +45,14 @@ public struct MachineSnapshot: Hashable, Sendable, Identifiable {
     public var reclaimableBytes: Int64?
 
     public init(
-        id: String, title: String, isNamed: Bool = true, createdAt: Date, contents: Contents = .disk,
+        id: String, title: String, isNamed: Bool = true, occasion: Occasion? = nil, createdAt: Date,
+        contents: Contents = .disk,
         origin: Origin = .person, isKept: Bool = false, hasPicture: Bool = false, reclaimableBytes: Int64? = nil
     ) {
         self.id = id
         self.title = title
         self.isNamed = isNamed
+        self.occasion = occasion
         self.createdAt = createdAt
         self.contents = contents
         self.origin = origin

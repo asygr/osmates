@@ -87,7 +87,7 @@ extension FakeAPI {
             .init(
                 kind: .snapshot, title: "Taking a Snapshot", machineID: id,
                 steps: [Self.step(.saving, bytes: request.includesMemory ? 12 << 30 : nil)], canCancel: true,
-                step: (.takeSnapshot, "Took a snapshot"))
+                step: (.takeSnapshot, .tookSnapshot))
         ) { contents, result in
             let snapshot = contents.addSnapshot(
                 to: id, name: request.name, title: request.name ?? "Snapshot", at: now,
@@ -151,15 +151,17 @@ extension FakeAPI {
             throw ProblemError(409, .changedSinceShown, "What is saved first changed since you were asked.")
         }
         let job = goBack(
-            .revert, "Reverting", machine, to: snapshot, title: "Before reverting to “\(snapshot.title)”",
-            step: "Reverted to “\(snapshot.title)”")
+            .revert, "Reverting", machine, to: snapshot,
+            for: .init(kind: .init(.beforeReverting), subject: snapshot.title),
+            as: .reverted)
         return .accepted(Self.started(job))
     }
 
     // The run there is ends. The machine goes on from the snapshot's memory, or starts from its disk if it was on.
     private func goBack(
         _ kind: JobKind, _ title: String, _ machine: Components.Schemas.Machine,
-        to snapshot: Components.Schemas.Snapshot, title saved: String, step: String
+        to snapshot: Components.Schemas.Snapshot, for occasion: Components.Schemas.SnapshotOccasion,
+        as event: Components.Schemas.ActivityStep.EventPayload.Value1Payload
     ) -> Components.Schemas.Job {
         let now = now()
         let id = machine.summary.id
@@ -168,11 +170,11 @@ extension FakeAPI {
         let steps = [Self.step(.saving), Self.step(.copying)] + (runs ? [Self.step(.startingSystem)] : [])
         return begin(
             .init(
-                kind: kind, title: title, machineID: id, steps: steps, step: (.revert, step))
+                kind: kind, title: title, machineID: id, steps: steps, step: (.revert, event))
         ) { contents, result in
             result.savedSnapshotId = contents.addSnapshot(
-                to: id, name: nil, title: saved, at: now, contents: isOn ? .diskAndMemory : .disk,
-                origin: .beforeRevert)
+                to: id, name: nil, title: occasion.kind.text, occasion: occasion, at: now,
+                contents: isOn ? .diskAndMemory : .disk, origin: .beforeRevert)
             result.snapshotId = snapshot.id
             contents.change(id) {
                 $0.summary.state = .init(runs ? .running : .off)
@@ -219,7 +221,7 @@ extension FakeAPI {
         let snapshot = try snapshot(undo.snapshotId, of: id)
         let job = goBack(
             .undo, "Undoing \(undo.agent)’s Session", machine, to: snapshot,
-            title: "Before undoing \(undo.agent)’s session", step: "Undid \(undo.agent)’s session")
+            for: .init(kind: .init(.beforeUndoingSession), subject: undo.agent), as: .undidSession)
         state.withLock { $0.contents.undo[id] = nil }
         return .accepted(Self.started(job))
     }
@@ -318,7 +320,7 @@ extension FakeAPI {
         let job = begin(
             .init(
                 kind: .growDisk, title: "Making the Disk Larger", machineID: id,
-                step: (.changeSettings, "Made the disk larger"))
+                step: (.changeSettings, .grewDisk))
         ) { contents, _ in
             contents.change(id) { $0.summary.diskBytes = request.diskBytes }
             contents.settings[id]?.diskBytes?.value = request.diskBytes
@@ -351,29 +353,34 @@ extension FakeContents {
             displayCount: .init(
                 value: 1, range: .init(minimum: 1, maximum: 4, step: 1, _default: 1), editing: whileOff),
             network: .init(
-                value: "shared",
+                value: "nat",
                 choices: [
-                    .init(value: "shared", title: "Shared with the Mac"), .init(value: "bridged", title: "Bridged"),
-                    .init(value: "none", title: "None"),
+                    .init(value: "nat", kind: .init(.sharedWithMac), title: "Shared With the Mac"),
+                    .init(value: "shared:lab", kind: .init(.network), name: "lab", title: "lab"),
+                    .init(
+                        value: "host-only:tests", kind: .init(.hostOnlyNetwork), name: "tests",
+                        title: "tests, Without the Internet"),
                 ], editing: whileOff),
             internetAccess: .init(
-                value: "everything",
+                value: "open",
                 choices: [
-                    .init(value: "everything", title: "Everything"),
-                    .init(value: "allowlist", title: "Allowed Destinations Only"), .init(value: "none", title: "None"),
+                    .init(value: "open", kind: .init(.everything), title: "Everything"),
+                    .init(value: "allowlist", kind: .init(.allowedSites), title: "Allowed Sites"),
+                    .init(value: "blocked", kind: .init(.nothing), title: "Nothing"),
                 ], editing: whileOff),
             sound: .init(value: true, editing: anyTime))
     }
 
     mutating func addSnapshot(
-        to machineID: String, name: String?, title: String, at time: Date,
+        to machineID: String, name: String?, title: String, occasion: Schemas.SnapshotOccasion? = nil, at time: Date,
         contents: Schemas.Snapshot.ContentsPayload.Value1Payload, origin: Schemas.Snapshot.OriginPayload.Value1Payload
     ) -> String {
         snapshotCount += 1
         let id = "taken\(snapshotCount)"
         snapshots[machineID, default: []].insert(
             .init(
-                id: id, name: name, title: title, createdAt: time, contents: .init(contents), origin: .init(origin),
+                id: id, name: name, title: title, occasion: occasion, createdAt: time, contents: .init(contents),
+                origin: .init(origin),
                 isKept: false, hasPicture: pictures[machineID] != nil, reclaimableBytes: 1 << 30), at: 0)
         return id
     }

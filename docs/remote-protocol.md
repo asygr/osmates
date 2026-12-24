@@ -555,6 +555,12 @@ and `status`, never by the words.
   others are in `x-problems` of their operations.
 - A 409 `editionRequired` names no price and no shop.
 
+### Words
+
+The Mac doesn't know the reader's language. What it says of a machine is a code with its values: `stateDetail`, `place`,
+`event`, `occasion` and a choice's `kind`. A client says each one it knows in its own words. The `title` beside it is
+English, for a code of a later Mac. Names that people, agents and guests gave stay as they are.
+
 ### Idempotency-Key
 
 The IETF draft (09): a quoted UUID on every operation that names it in its parameters: what changes something and isn't

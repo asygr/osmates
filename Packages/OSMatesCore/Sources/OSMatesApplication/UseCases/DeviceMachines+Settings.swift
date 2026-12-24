@@ -44,7 +44,7 @@ extension DeviceMachines {
             var choices = [NetworkChoice.nat] + named
             if !choices.contains(now) { choices.append(now) }
             settings.network = .init(
-                now.description, choices.map { .init($0.description, $0.title) }, off)
+                now.description, choices.map(\.option), off)
             settings.internetAccess = internetAccess(configuration.egress?.mode ?? .open, live)
         }
         if let sound = configuration.sound { settings.sound = .init(!sound.muted, live) }
@@ -54,9 +54,10 @@ extension DeviceMachines {
     // An allowlist's rules are written at the Mac, so it is a choice only where there is one.
     private func internetAccess(_ mode: EgressMode, _ editing: ServedEditing) -> ServedSettings.Choice {
         var options: [ServedSettings.Choice.Option] = [
-            .init(EgressMode.open.rawValue, "Everything"), .init(EgressMode.blocked.rawValue, "Nothing"),
+            .init(EgressMode.open.rawValue, .everything, title: "Everything"),
+            .init(EgressMode.blocked.rawValue, .nothing, title: "Nothing"),
         ]
-        if mode == .allowlist { options.insert(.init(mode.rawValue, "Allowed Sites"), at: 1) }
+        if mode == .allowlist { options.insert(.init(mode.rawValue, .allowedSites, title: "Allowed Sites"), at: 1) }
         return .init(mode.rawValue, options, editing)
     }
 
@@ -161,11 +162,12 @@ extension DeviceMachines {
 }
 
 extension NetworkChoice {
-    fileprivate var title: String {
+    fileprivate var option: ServedSettings.Choice.Option {
         switch self {
-        case .nat: "Shared With the Mac"
-        case .shared(let name): name
-        case .hostOnly(let name): "\(name), Without the Internet"
+        case .nat: .init(description, .sharedWithMac, title: "Shared With the Mac")
+        case .shared(let name): .init(description, .network, name: name, title: name)
+        case .hostOnly(let name):
+            .init(description, .hostOnlyNetwork, name: name, title: "\(name), Without the Internet")
         }
     }
 }

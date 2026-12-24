@@ -211,10 +211,9 @@ extension ServedStep {
                 try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse($0)
             })
         else { return nil }
-        let (action, title) =
-            step.toolCalls?.first.flatMap { Self.tools[$0.functionName] } ?? (.look, "Read about the machine")
+        let event = step.toolCalls?.first.flatMap { Self.tools[$0.functionName] } ?? .readAboutMachine
         self.init(
-            id: first.seq, time: time, sessionID: session, actor: .agent, actorName: agent, action: action,
-            title: title, outcome: Outcome(first.outcome?.result))
+            id: first.seq, time: time, sessionID: session, actor: .agent, actorName: agent, event: event,
+            outcome: Outcome(first.outcome?.result))
     }
 }

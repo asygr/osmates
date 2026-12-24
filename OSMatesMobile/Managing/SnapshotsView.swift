@@ -128,7 +128,7 @@ private struct SnapshotRow: View {
             }
             VStack(alignment: .leading) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(verbatim: snapshot.title).lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
+                    Text(verbatim: snapshot.shownTitle).lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
                     if snapshot.isKept {
                         Image(systemName: "pin")
                             .font(.footnote)
@@ -145,7 +145,7 @@ private struct SnapshotRow: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityInputLabels([Text(verbatim: snapshot.title)])
+        .accessibilityInputLabels([Text(verbatim: snapshot.shownTitle)])
         .task { await model.loadPicture(of: snapshot) }
     }
 }
@@ -196,7 +196,7 @@ struct SnapshotView: View {
                 ProgressView()
             }
         }
-        .navigationTitle(model.snapshot(id).map { Text(verbatim: $0.title) } ?? Text("Snapshot"))
+        .navigationTitle(model.snapshot(id).map { Text(verbatim: $0.shownTitle) } ?? Text("Snapshot"))
         .navigationBarTitleDisplayMode(.inline)
         .saysWhenRead(from: reference.macID)
         .task(id: app.library.mark(of: reference)) { await model.read() }
@@ -225,7 +225,7 @@ struct SnapshotView: View {
         if let picture = model.png(of: snapshot).flatMap(UIImage.init(data:)) {
             Section {
                 ScreenPicture(picture: picture)
-                    .accessibilityLabel("Screen in “\(snapshot.title)”")
+                    .accessibilityLabel("Screen in “\(snapshot.shownTitle)”")
             }
         }
         Section {
@@ -266,7 +266,7 @@ struct SnapshotView: View {
                     .disabled(!action.isAvailable || !isCurrent)
                 }
                 Button("Rename…") {
-                    name = snapshot.title
+                    name = snapshot.isNamed ? snapshot.title : ""
                     isRenaming = true
                 }
                 .disabled(!isCurrent)
@@ -291,7 +291,7 @@ struct SnapshotView: View {
             Task {
                 do throws(MacFailure) {
                     let reason = String(
-                        localized: "Let OSMates delete “\(snapshot.title)”", comment: "Confirmed with Touch ID")
+                        localized: "Let OSMates delete “\(snapshot.shownTitle)”", comment: "Confirmed with Touch ID")
                     try await model.keep(isKept, snapshot, reason: reason)
                 } catch {
                     show(error)

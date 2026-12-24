@@ -117,8 +117,10 @@ osmatesd sends the cause of a failure, a notice or a pause, and the Mac app word
 `description(in: .app)` ([ADR-0275](../adr/0275-failures-carry-their-cause.md)). The sentence is beside its case in
 `OSMatesDomain`, as `words("…")` of the `Wording` the function takes, and its translation in `OSMatesInterface`'s
 catalog. Without a wording it is English in a fixed format, for logs, the audit trail, MCP, JSON and the command line.
-The iPhone, iPad and Apple Watch apps get a code and word it in `OSMatesMobileShared/FailureWords.swift`, which doesn't
-compile while a code of the remote API has no words.
+The iPhone, iPad and Apple Watch apps get codes and word them: a failure in `OSMatesMobileShared/FailureWords.swift`, a
+state in `MachineStateWords.swift` beside it, and what happened, a snapshot's occasion, a place and a choice in
+`OSMatesMobile`. None compiles while a code it knows has no words, and `ManageTests` fails while the apps don't know an
+event or an occasion of the remote API.
 
 macOS picks the language, and OSMates has no setting for it. A package's text follows the languages of the app that
 shows it, so the app, the worker and the launcher each list theirs as `CFBundleLocalizations`. The worker and the

@@ -203,8 +203,8 @@ private typealias RemoteFailure = OSMatesRemoteProtocol.RemoteFailure
         let status = VirtualMachineStatus(id: id, name: "Alpha", state: .stopped)
         let page = try await activity.page(of: FoundMachine(ListedMachine(status: status)), limit: 20)
         #expect(
-            page.steps.map(\.action) == [
-                .endSession, .returnControl, .takeControl, .move, .revert, .power, .power,
+            page.steps.map(\.event) == [
+                .endedSession, .returnedControl, .tookControl, .movedThroughStore, .reverted, .restarted, .forcedToStop,
             ])
         #expect(page.steps.allSatisfy { $0.actor == .person })
     }

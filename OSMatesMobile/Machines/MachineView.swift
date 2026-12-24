@@ -163,7 +163,7 @@ private struct MachineNowSection: View {
                 LabeledContent("Agent") { Text(verbatim: agent.status) }
             }
             if let place = summary.place {
-                LabeledContent("Place") { Text(verbatim: place) }
+                LabeledContent("Place") { Text(verbatim: place.title) }
             }
         }
     }

@@ -5,6 +5,7 @@ import OSMatesMobileDevice
 import OSMatesMobileDomain
 import OSMatesMobileKeys
 import OSMatesMobileTesting
+import OSMatesRemoteAPI
 import OSMatesRemoteProtocol
 import Testing
 
@@ -148,12 +149,23 @@ import Testing
         }
         let settings = try await link.settings(of: "m1")
         #expect(settings.cpuCount?.setting.isEditable == false && settings.name.isEditable)
-        #expect(settings.network?.title == "Shared with the Mac")
+        #expect(settings.network?.choices.map(\.kind) == [.sharedWithMac, .network, .hostOnlyNetwork])
         let changed = try await link.change(SettingsChange(name: "Trixie"), of: "m1", tag: settings.tag)
         #expect(changed.name.value == "Trixie" && changed.tag != settings.tag)
         await #expect {
             _ = try await link.change(SettingsChange(sound: false), of: "m1", tag: settings.tag)
         } throws: { ($0 as? MacFailure)?.isRefusal(MacProblem.changedSinceShown) == true }
+    }
+
+    // Else a newer word of the document stays in the Mac's English.
+    @Test func everyWordOfTheDocumentIsKnown() {
+        typealias Schemas = Components.Schemas
+        #expect(
+            Set(ActivityStep.Event.allCases.map(\.rawValue))
+                == Set(Schemas.ActivityStep.EventPayload.Value1Payload.allCases.map(\.rawValue)))
+        #expect(
+            Set(MachineSnapshot.Occasion.Kind.allCases.map(\.rawValue))
+                == Set(Schemas.SnapshotOccasion.KindPayload.Value1Payload.allCases.map(\.rawValue)))
     }
 
     // The keeper and the client together.

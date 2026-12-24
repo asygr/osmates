@@ -25,12 +25,12 @@ extension FakeContents {
                             .init(id: "video-2", startedAt: tested + 60, seconds: 9),
                         ]),
                     steps: [
-                        step("1", tested - 3, .look, "Looked at the screen", picture: "screen"),
-                        step("2", tested + 1, ._type, "Typed on the keyboard", in: ("video-1", 1)),
-                        step("3", tested + 5.6, ._type, "Pressed a key", in: ("video-1", 5.6)),
-                        step("4", tested + 10, .look, "Looked at the screen", picture: "screen", in: ("video-1", 10)),
-                        step("5", tested + 62, .look, "Looked at the screen", picture: "screen", in: ("video-2", 2)),
-                        step("6", tested + 66, .run, "Ran a command", program: "git", in: ("video-2", 6)),
+                        step("1", tested - 3, .look, .lookedAtScreen, picture: "screen"),
+                        step("2", tested + 1, ._type, .typedText, in: ("video-1", 1)),
+                        step("3", tested + 5.6, ._type, .usedInput, in: ("video-1", 5.6)),
+                        step("4", tested + 10, .look, .lookedAtScreen, picture: "screen", in: ("video-1", 10)),
+                        step("5", tested + 62, .look, .lookedAtScreen, picture: "screen", in: ("video-2", 2)),
+                        step("6", tested + 66, .run, .ranProgram, program: "git", in: ("video-2", 6)),
                     ], media: ["video-1": videos[0], "video-2": videos[1], "screen": picture]),
                 Recorded(
                     .init(
@@ -38,10 +38,10 @@ extension FakeContents {
                         endedAt: built + 340, endReason: .init(.recordingTurnedOff), stepCount: 3,
                         sizeBytes: Int64(picture.count), videos: []),
                     steps: [
-                        step("11", built + 4, .look, "Looked at the screen", agent: "Codex", picture: "screen"),
-                        step("12", built + 90, .run, "Ran a command", agent: "Codex", program: "make"),
+                        step("11", built + 4, .look, .lookedAtScreen, agent: "Codex", picture: "screen"),
+                        step("12", built + 90, .run, .ranProgram, agent: "Codex", program: "make"),
                         step(
-                            "13", built + 330, .copyFile, "Asked to copy a file to the Mac", agent: "Codex",
+                            "13", built + 330, .copyFile, .copiedToMac, agent: "Codex",
                             outcome: .refused),
                     ], media: ["screen": picture]),
             ]
@@ -49,7 +49,8 @@ extension FakeContents {
     }
 
     private func step(
-        _ id: String, _ time: Date, _ action: Schemas.ActivityStep.ActionPayload.Value1Payload, _ title: String,
+        _ id: String, _ time: Date, _ action: Schemas.ActivityStep.ActionPayload.Value1Payload,
+        _ event: Schemas.ActivityStep.EventPayload.Value1Payload,
         agent: String = "Claude Code", program: String? = nil, picture: String? = nil,
         in place: (video: String, second: Double)? = nil,
         outcome: Schemas.ActivityStep.OutcomePayload.Value1Payload = .done
@@ -57,7 +58,7 @@ extension FakeContents {
         .init(
             step: .init(
                 id: id, time: time, actor: .init(kind: .init(.agent), name: agent), action: .init(action),
-                title: title, program: program, outcome: .init(outcome)),
+                event: .init(event), title: event.rawValue, program: program, outcome: .init(outcome)),
             pictureId: picture, videoId: place?.video, videoSeconds: place?.second)
     }
 }
