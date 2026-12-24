@@ -8,9 +8,13 @@ struct TransferRow: View {
     let transfer: FileTransfers.Transfer
     let transfers: FileTransfers
     let mac: PairedMac?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack {
+        // At the largest sizes the words need the width.
+        let layout =
+            typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+        layout {
             Label {
                 VStack(alignment: .leading) {
                     Text(verbatim: transfer.name).lineLimit(2).truncationMode(.middle)
@@ -23,8 +27,9 @@ struct TransferRow: View {
                 .accessibilityElement(children: .combine)
             } icon: {
                 Image(systemName: symbol).foregroundStyle(isFailed ? AnyShapeStyle(.red) : AnyShapeStyle(.tint))
+                    .accessibilityHidden(true)
             }
-            Spacer()
+            if !typeSize.isAccessibilitySize { Spacer() }
             HStack {
                 switch transfer.state {
                 case .waiting, .running: remove("Cancel")

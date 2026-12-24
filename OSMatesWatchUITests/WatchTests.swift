@@ -39,11 +39,11 @@ final class WatchTests: XCTestCase {
 
     // One that needs Face ID or a passcode can only be refused here.
     @MainActor func testAQuestionForTheIPhoneSaysSo() throws {
-        for scene in ["questionNeedsPhone", "questionOther"] {
+        for (scene, no) in [("questionNeedsPhone", "Keep"), ("questionOther", "Don’t Allow")] {
             let app = open(scene)
             scroll(app, to: app.staticTexts["To allow this, answer on your iPhone or Mac."])
-            XCTAssertTrue(app.buttons["Don’t Allow"].exists, scene)
-            XCTAssertFalse(app.buttons["Allow"].exists, scene)
+            XCTAssertTrue(app.buttons[no].exists, scene)
+            XCTAssertFalse(app.buttons["Allow"].exists || app.buttons["Delete"].exists, scene)
         }
     }
 

@@ -37,7 +37,7 @@ Find the app targets, shared modules, tests and supporting files here. Use [Wher
 | `sdk/` | the SDKs for programs that drive machines: `python/`, the `osmates` package, and `typescript/`, `@osmates/sdk`, each with its computer-use drivers, examples and tests ([ADR-0182](../adr/0182-outside-programs-drive-the-command-line.md)) |
 | `integrations/` | other tools' plugins: `vagrant/`, the `vagrant-osmates` provider gem, and `hermes/`, Hermes Agent's terminal backend on the Python SDK |
 | `ThirdParty/` | one folder per component from another project: its license and notices, and `component.json` with its facts |
-| `Configs/` | build settings shared by every target, and a release's export options |
+| `Configs/` | build settings shared by every target, those of a device build of the Apple Watch app, and a release's export options |
 | `scripts/` | `build/` for build inputs, `check/` for checks, `test/` for test tools, `release/` for publishing and `probes/` for platform diagnostics |
 | `docs/` | architecture, the remote protocol, threat model, decisions and development docs; `reference/`, the generated CLI and MCP reference with `api.json`, `schemas/<major>/` and `requirements.json`; `releases/`, release notes; `soak/`, release soak records by chip; `legal/`, the official app's license agreement, which osmates.com publishes |
 | `.github/` | `workflows/ci.yml` and `workflows/cask.yml`, the [CI checks](testing.md#ci-checks); `dependabot.yml`, which proposes new versions of the actions, the Swift packages, the guest agent's crates and the TypeScript SDK's packages; the issue forms and the pull request template |
@@ -60,11 +60,14 @@ Most Info.plist values come from `INFOPLIST_KEY_*` build settings. These entries
   to `beta` for a beta tag ([ADR-0092](../adr/0092-publishing-docs-with-each-release.md)).
 
 - `OSMatesMobile/Info.plist` lets the iPhone and iPad app connect to a Mac by IP address, whose certificate no authority
-  signs and whose key the app pins itself, and open several windows. The words for the camera, Face ID and the local
-  network are build settings. It and `OSMatesMobileNotifications/Info.plist` hold `OSMatesCloudContainer`, which is empty
-  unless `OSMATES_MOBILE_ICLOUD` is `YES`, which only `scripts/release/mobile.sh` sets
-  ([Release the iPhone and iPad app](releasing.md#release-the-iphone-and-ipad-app)). That also signs both with their
-  entitlements files, which need the OSMates team's profiles
+  signs and whose key the app pins itself, and open several windows. `OSMatesWatch/Info.plist` does the first for the
+  Apple Watch app. The words for the camera, Face ID, the local network and saving to the photo library, which the
+  system's share sheet offers for a picture or a video, are build settings, with their Vietnamese in
+  `OSMatesMobile/InfoPlist.xcstrings`. The app browses for no Bonjour service, so it names none.
+- The five programs of that app hold `OSMatesAppGroup`, and the app and the notification extension
+  `OSMatesCloudContainer`. Both are empty unless `OSMATES_MOBILE_ICLOUD` is `YES`, which only
+  `scripts/release/mobile.sh` sets ([Release the iPhone and iPad app](releasing.md#release-the-iphone-and-ipad-app)).
+  That also signs them with their entitlements files, which need the OSMates team's profiles
   ([ADR-0274](../adr/0274-questions-and-notifications-on-the-phone.md)).
 - Each program of that app has a `PrivacyInfo.xcprivacy`. Its `NSPrivacyAccessedAPITypes` names the APIs of
   [Apple's list](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitype)

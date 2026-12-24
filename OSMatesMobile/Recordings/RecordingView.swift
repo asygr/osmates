@@ -196,11 +196,16 @@ private struct RecordingSteps: View {
 private struct StepRow: View {
     let step: RecordingStep
     let video: Int?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        // At the largest sizes the words need the width.
+        let layout =
+            typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+        layout {
             ActivityRow(step: step.step)
-            Spacer()
+            if !typeSize.isAccessibilitySize { Spacer() }
             if let place = step.place {
                 let time = Duration.seconds(place.second).formatted(.time(pattern: .minuteSecond))
                 Group {

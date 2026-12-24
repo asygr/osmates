@@ -40,8 +40,13 @@ private struct WatchQuestionBody: View {
                         Image(systemName: status.symbol)
                     }
                 }
-                Text(verbatim: question.titleText).font(.headline).accessibilityAddTraits(.isHeader)
-                Text(verbatim: question.detailText)
+                // Read as one, since the second can be a path alone.
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(verbatim: question.titleText).font(.headline)
+                    Text(verbatim: question.detailText)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
                 WatchPart("Agent", askerText)
                 WatchPart("Mac", macName)
                 if status == .waiting, let left = questions.timeLeft(of: question) {

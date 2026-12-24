@@ -256,8 +256,8 @@ import Testing
         pin.location.hasSuffix(".git") ? pin.location.dropLast(4) : pin.location[...]
     }
 
-    // The iPhone and iPad app is made of that package and SwiftTerm, so its Licenses page has the notices of each pin,
-    // and of what a pin brings inside, as Swift Crypto does BoringSSL.
+    // The iPhone and iPad app is made of that package and SwiftTerm, so its Licenses page has the notices of each pin.
+    // On Apple's systems Swift Crypto is CryptoKit, and only CryptoExtras, which the app doesn't link, has BoringSSL.
     @Test func theMobileAppNamesEveryPackageItLinks() throws {
         let pinned = try Set(Self.resolved("Packages/OSMatesMobile/Package.resolved").pins.map(\.identity))
             .union(["swiftterm"])
@@ -266,8 +266,7 @@ import Testing
         let brought = manifests.filter { Self.pinIdentity($0).map(pinned.contains) == true }
 
         #expect(Set(linked.compactMap(Self.pinIdentity)) == pinned)
-        #expect(linked.map(\.id) == brought.map(\.id))
-        #expect(linked.contains { $0.id == "boringssl" })
+        #expect(linked.map(\.id) == brought.map(\.id).filter { $0 != "boringssl" })
         for manifest in linked {
             #expect(LicensePolicy.osmates.allows(manifest.license, .linked), "\(manifest.id)")
             // The copying script knows files, not a toolchain's notice.

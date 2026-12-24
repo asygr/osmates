@@ -31,23 +31,28 @@ date: 2026-12-24
 3. **The signing is manual.** The environment `app-store`, which only `main` and `v*` tags reach, has the Apple
    Distribution certificate, a profile for each program and a key of the Developer role. Whoever takes the key can
    upload a build, and can't sign one, make a certificate or change an App ID.
-4. **A profile is named by its bundle ID,** `OSMates App Store <bundle ID>`. The archive's setting and the export's
-   options follow from the programs in the app, so a new extension or the Apple Watch app needs its profile and
+4. **A profile is named by its bundle ID,** `OSMates App Store <bundle ID>`. There are five: the app, its notification
+   extension, its widgets, the Apple Watch app and its complications. The archive's setting and the export's options
+   follow from the programs in the app, so another one needs its profile, its secret and
    `PROVISIONING_PROFILE_SPECIFIER = $(OSMATES_MOBILE_PROFILE)`, and no change of the script.
-5. **`OSMATES_MOBILE_ICLOUD=YES` is this archive's alone.** Every other build leaves it `NO`, since iOS ends an app that
-   asks for a container its profile lacks.
+5. **`OSMATES_MOBILE_ICLOUD=YES` is this archive's alone.** It signs all five with the app group, which is also the
+   keychain group of the sealing key, and the app and the notification extension with the container. Every other build
+   leaves it `NO`, claims nothing and needs no profile, since iOS ends an app that asks for a container its profile
+   lacks.
 6. **`osmatesd` claims CloudKit for that one container in Production, on every release.** Its profile must allow it, and
    `release.sh` refuses a build with another container, service or environment, or without them.
 7. **The schema is `Configs/OSMates.ckdb`.** `cloudkit.sh develop` imports it into Development, a person presses Deploy
    Schema Changes, and `cloudkit.sh check` compares Production with the file. The token is a person's and is no secret
    of the repository.
-8. **Our own checks hold what Apple can't know:** the container, the production environments, one version and build in
-   every program, and a privacy manifest in each. Whether a manifest names every API that needs a reason is App Store
-   Connect's validation ([ADR-0270](0270-standard-checks-in-place-of-home-made-ones.md)).
-9. **The app declares no encryption that needs documents.** Its TLS and CryptoKit are the system's. Swift Crypto's
-   BoringSSL is in both binaries, because swift-certificates links it. The app has that for one self-signed certificate
-   (`TLSIdentity.swift`), which Security signs, and encrypts nothing with it. Apple's question counts linked libraries,
-   so the account holder confirms this answer before the first upload.
+8. **Our own checks hold what Apple can't know:** the container, the app group, the production environments, one version
+   and build in every program, a privacy manifest in each, and `arm64_32` beside `arm64` in the Apple Watch programs.
+   `Configs/MobileDevice.xcconfig` brings that slice to the packages, which the Mac's workspace setting for `arm64e`
+   ([ADR-0181](0181-enhanced-security-for-mac-programs.md)) takes from them. Whether a manifest names every API that
+   needs a reason is App Store Connect's validation ([ADR-0270](0270-standard-checks-in-place-of-home-made-ones.md)).
+9. **The app declares no encryption that needs documents,** since all of it is the system's: TLS is `URLSession`'s, and
+   SwiftNIO SSH uses CryptoKit, which Swift Crypto is on Apple's systems. Apple counts every library the app links, so
+   the app links no other cryptography. It writes its one self-signed certificate with swift-asn1 and has Security sign
+   it, and `mobile.sh` refuses a program with BoringSSL in it.
 
 ## Consequences
 
@@ -58,7 +63,7 @@ date: 2026-12-24
 - The profiles and the certificate last a year. The upload stops when one expires.
 - The unsigned archive needs no secret, so a fork can run it. The signature, the validation and the upload can only be
   tried with the environment's secrets.
-- A change of the app's cryptography, or of what BoringSSL does in it, needs another look at point 9.
+- A library that brings cryptography of its own needs another look at point 9, and a French declaration if it stays.
 
 ## Alternatives
 
@@ -68,4 +73,8 @@ date: 2026-12-24
   without it.
 - **Xcode Cloud.** It signs by itself, but builds in an account no pull request sees, beside the CI the repository has.
 - **fastlane.** xcodebuild and altool do the four steps it would.
+- **swift-certificates for the one certificate.** It links Swift Crypto's BoringSSL, a standard algorithm that isn't the
+  system's, for which Apple asks for a French declaration.
+- **A workspace of its own without the setting for `arm64e`.** Xcode would build for a device from it too, but it needs a
+  second `Package.resolved` that has to match the project's.
 - **A home-made scan for APIs that need a reason.** Apple changes the list and checks each upload against it.

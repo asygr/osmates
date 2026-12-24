@@ -592,8 +592,8 @@ takes a while to process the build. A person then adds it to TestFlight or to th
 On a Mac, `scripts/release/mobile.sh build --dry-run <build number>` does what `build` does, after `make libtpms virgl
 dxmt`. Without `--dry-run` it signs, with the certificate and the profiles below, and `mobile.sh validate` and
 `mobile.sh upload` read the key from `APP_STORE_API_KEY_PATH`, `APP_STORE_API_KEY_ID` and `APP_STORE_API_ISSUER_ID`. It
-archives with `OSMATES_MOBILE_ICLOUD=YES`, and refuses a program without a privacy manifest, with another version or
-build number, or signed for the development environment of CloudKit or push.
+archives with `OSMATES_MOBILE_ICLOUD=YES`, and refuses a program without a privacy manifest or the app group, with
+BoringSSL in it, with another version or build number, or signed for the development environment of CloudKit or push.
 
 The credentials are secrets of the environment `app-store`, whose deployment policy admits `main` and tags matching
 `v*`:
@@ -601,15 +601,24 @@ The credentials are secrets of the environment `app-store`, whose deployment pol
 | Secret | Holds |
 | --- | --- |
 | `APPLE_DISTRIBUTION_P12`, `APPLE_DISTRIBUTION_P12_PASSWORD` | the team's Apple Distribution identity with its key, as a base64 `.p12`, and its password |
-| `MOBILE_PROFILE_APP` | the App Store profile `OSMates App Store com.osmates.OSMates.Mobile`, base64 |
-| `MOBILE_PROFILE_NOTIFICATIONS` | the App Store profile `OSMates App Store com.osmates.OSMates.Mobile.Notifications`, base64 |
+| `MOBILE_PROFILE_APP`, `MOBILE_PROFILE_NOTIFICATIONS`, `MOBILE_PROFILE_WIDGETS`, `MOBILE_PROFILE_WATCH`, `MOBILE_PROFILE_WATCH_COMPLICATIONS` | the App Store profile of each program below, base64 |
 | `APP_STORE_API_KEY_P8`, `APP_STORE_API_KEY_ID`, `APP_STORE_API_ISSUER_ID` | a team API key of App Store Connect with the Developer role, its ID and the team's issuer ID |
 
-Both App IDs have the iCloud capability with CloudKit support and the container `iCloud.com.osmates.OSMates`, and App
-Groups with `group.com.osmates.OSMates`. `com.osmates.OSMates.Mobile` also has Push Notifications and Time Sensitive
-Notifications. Make a profile again after a change of its App ID's capabilities. Another program in the app needs an App
-ID, a profile named after its bundle ID, `PROVISIONING_PROFILE_SPECIFIER = "$(OSMATES_MOBILE_PROFILE)"` in its target, a
-secret `MOBILE_PROFILE_<name>` and that name in the workflow.
+Each program has an explicit App ID and a profile `OSMates App Store <bundle ID>`:
+
+| Bundle ID | Program | Capabilities of its App ID |
+| --- | --- | --- |
+| `com.osmates.OSMates.Mobile` | the app | App Groups, iCloud with CloudKit, Push Notifications, Time Sensitive Notifications |
+| `com.osmates.OSMates.Mobile.Notifications` | the notification extension | App Groups, iCloud with CloudKit |
+| `com.osmates.OSMates.Mobile.Widgets` | the widgets | App Groups |
+| `com.osmates.OSMates.Mobile.Watch` | the Apple Watch app | App Groups |
+| `com.osmates.OSMates.Mobile.Watch.Complications` | its complications | App Groups |
+
+The group is `group.com.osmates.OSMates` and the container `iCloud.com.osmates.OSMates`. The programs share keychain items
+through the group, so none has a keychain group of its own. Make a profile again after a change of its App ID's
+capabilities. Another program needs an App ID, its profile, `PROVISIONING_PROFILE_SPECIFIER =
+"$(OSMATES_MOBILE_PROFILE)"` and the entitlements setting of the others in its target, and a secret
+`MOBILE_PROFILE_<name>` that the workflow names twice. `scripts/test/test-mobile-release.sh` checks the last three.
 
 ### Deploy the CloudKit schema
 
@@ -620,8 +629,9 @@ change of that file or of a subscription in `OSMatesMobileQuestions/CloudKitReco
    Settings, and put it in `CLOUDKIT_MANAGEMENT_TOKEN`: `read -rs CLOUDKIT_MANAGEMENT_TOKEN && export
    CLOUDKIT_MANAGEMENT_TOKEN`.
 2. `scripts/release/cloudkit.sh develop` imports the file into Development.
-3. Run the app from Xcode on a device with `OSMATES_MOBILE_ICLOUD=YES` and turn notifications on in Settings. That saves
-   both subscriptions in Development, and Production refuses one it never got from there.
+3. Build the app [for a device](building.md#iphone-ipad-and-apple-watch-on-a-device) with `OSMATES_MOBILE_ICLOUD=YES` at
+   the end of the `xcodebuild` line, install it and turn notifications on in Settings. That saves both subscriptions in
+   Development, and Production refuses one it never got from there.
 4. In CloudKit Console, open CloudKit Database > `iCloud.com.osmates.OSMates` > Deploy Schema Changes, read the list and
    click Deploy. Apple has no command for it, and Production never loses a type or a field again.
 5. `scripts/release/cloudkit.sh check` fails when Production lacks a type, a field or an index of the file. An export

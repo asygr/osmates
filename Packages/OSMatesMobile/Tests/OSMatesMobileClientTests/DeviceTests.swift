@@ -3,6 +3,7 @@ import OSMatesMobileDevice
 import OSMatesMobileDomain
 import OSMatesMobileKeys
 import OSMatesMobileTesting
+import Security
 import Testing
 
 @Suite(.timeLimit(.minutes(1))) struct DeviceTests {
@@ -37,6 +38,24 @@ import Testing
         let key = try #require(TLSIdentity.publicKey(of: made))
         #expect(key.x963Representation == set.tls.publicKey.x963Representation)
         #expect(set.confirmation == nil)
+    }
+
+    // Its form, signature and dates, as a TLS server judges a client's certificate.
+    @Test func theCertificateIsValidForAClient() throws {
+        let attributes = [kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits: 256] as CFDictionary
+        let key = try #require(SecKeyCreateRandomKey(attributes, nil))
+        var certificate: SecCertificate?
+        SecIdentityCopyCertificate(try TLSIdentity(key: key).identity, &certificate)
+        let made = try #require(certificate)
+
+        var trust: SecTrust?
+        SecTrustCreateWithCertificates(made, SecPolicyCreateSSL(false, nil), &trust)
+        let judged = try #require(trust)
+        SecTrustSetAnchorCertificates(judged, [made] as CFArray)
+        SecTrustSetNetworkFetchAllowed(judged, false)
+        var error: CFError?
+        #expect(SecTrustEvaluateWithError(judged, &error), "\(String(describing: error))")
+        #expect(SecCertificateCopySubjectSummary(made) as String? == "OSMates")
     }
 
     @Test func keptAnswersComeBack() async throws {

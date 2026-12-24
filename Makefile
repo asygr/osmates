@@ -202,7 +202,8 @@ build-mobile-app: ## Build the iPhone, iPad and Apple Watch apps, unsigned.
 	$(MOBILE_BUILD) -scheme OSMatesWatch -destination "generic/platform=watchOS Simulator" build-for-testing
 	scripts/build/sync-strings.sh .build/mobile Debug-iphonesimulator
 	scripts/build/sync-strings.sh .build/mobile Debug-watchsimulator
-	$(MOBILE_BUILD) -scheme OSMatesMobile -configuration Release -destination "generic/platform=iOS" build
+	$(MOBILE_BUILD) -scheme OSMatesMobile -configuration Release -destination "generic/platform=iOS" \
+		-xcconfig Configs/MobileDevice.xcconfig build
 
 ## The app's UI tests on simulators of its own, which it makes and deletes, without a window.
 uitest-mobile-app: ## Run the iPhone, iPad and Apple Watch apps’ UI tests in the simulator.

@@ -119,9 +119,13 @@ private struct EndedBar: View {
     let words: PageWords
     let canRetry: Bool
     let again: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack {
+        // At the largest sizes the words need the width.
+        let layout =
+            typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+        layout {
             Label {
                 VStack(alignment: .leading) {
                     Text(words.title).font(.headline)
@@ -131,7 +135,7 @@ private struct EndedBar: View {
                 Image(systemName: words.symbol).foregroundStyle(.secondary)
             }
             .accessibilityElement(children: .combine)
-            Spacer()
+            if !typeSize.isAccessibilitySize { Spacer() }
             if canRetry { Button("New Shell", action: again).buttonStyle(.glassProminent).controlSize(.large) }
         }
         .padding()

@@ -70,6 +70,9 @@ jobs:
           APP_STORE_API_ISSUER_ID: ${{ secrets.APP_STORE_API_ISSUER_ID != '' }}
           MOBILE_PROFILE_APP: ${{ secrets.MOBILE_PROFILE_APP != '' }}
           MOBILE_PROFILE_NOTIFICATIONS: ${{ secrets.MOBILE_PROFILE_NOTIFICATIONS != '' }}
+          MOBILE_PROFILE_WATCH: ${{ secrets.MOBILE_PROFILE_WATCH != '' }}
+          MOBILE_PROFILE_WATCH_COMPLICATIONS: ${{ secrets.MOBILE_PROFILE_WATCH_COMPLICATIONS != '' }}
+          MOBILE_PROFILE_WIDGETS: ${{ secrets.MOBILE_PROFILE_WIDGETS != '' }}
         run: |
           missing=""
           for name in "${!APPLE_DISTRIBUTION_@}" "${!APP_STORE_API_@}" "${!MOBILE_PROFILE_@}"; do
@@ -94,6 +97,9 @@ jobs:
         env:
           MOBILE_PROFILE_APP: ${{ secrets.MOBILE_PROFILE_APP }}
           MOBILE_PROFILE_NOTIFICATIONS: ${{ secrets.MOBILE_PROFILE_NOTIFICATIONS }}
+          MOBILE_PROFILE_WATCH: ${{ secrets.MOBILE_PROFILE_WATCH }}
+          MOBILE_PROFILE_WATCH_COMPLICATIONS: ${{ secrets.MOBILE_PROFILE_WATCH_COMPLICATIONS }}
+          MOBILE_PROFILE_WIDGETS: ${{ secrets.MOBILE_PROFILE_WIDGETS }}
         run: |
           folder="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
           mkdir -p "$folder"

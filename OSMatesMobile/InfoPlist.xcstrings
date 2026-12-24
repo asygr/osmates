@@ -54,6 +54,24 @@
           }
         }
       }
+    },
+    "NSPhotoLibraryAddUsageDescription" : {
+      "comment" : "Shown in the question iOS asks before OSMates may add to the photo library",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "OSMates adds a picture or video from a machine to your photos when you save it there."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSMates thêm ảnh hoặc video từ máy ảo vào thư viện ảnh khi bạn lưu vào đó."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

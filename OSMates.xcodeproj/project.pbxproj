@@ -2291,6 +2291,7 @@
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "OSMates confirms with Face ID what your Mac asks you to confirm.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "$(OSMATES_COPYRIGHT)";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "OSMates connects to your Mac on this network to show its machines.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "OSMates adds a picture or video from a machine to your photos when you save it there.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
@@ -2328,6 +2329,7 @@
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "OSMates confirms with Face ID what your Mac asks you to confirm.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "$(OSMATES_COPYRIGHT)";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "OSMates connects to your Mac on this network to show its machines.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "OSMates adds a picture or video from a machine to your photos when you save it there.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
@@ -2452,6 +2454,7 @@
 				OSMATES_ENTITLEMENTS_YES = OSMatesMobileWidgets/OSMatesMobileWidgets.entitlements;
 				PRODUCT_BUNDLE_IDENTIFIER = com.osmates.OSMates.Mobile.Widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "$(OSMATES_MOBILE_PROFILE)";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -2480,6 +2483,7 @@
 				OSMATES_ENTITLEMENTS_YES = OSMatesMobileWidgets/OSMatesMobileWidgets.entitlements;
 				PRODUCT_BUNDLE_IDENTIFIER = com.osmates.OSMates.Mobile.Widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "$(OSMATES_MOBILE_PROFILE)";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -2510,6 +2514,7 @@
 				OSMATES_ENTITLEMENTS_YES = OSMatesWatch/OSMatesWatch.entitlements;
 				PRODUCT_BUNDLE_IDENTIFIER = com.osmates.OSMates.Mobile.Watch;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "$(OSMATES_MOBILE_PROFILE)";
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "watchos watchsimulator";
@@ -2540,6 +2545,7 @@
 				OSMATES_ENTITLEMENTS_YES = OSMatesWatch/OSMatesWatch.entitlements;
 				PRODUCT_BUNDLE_IDENTIFIER = com.osmates.OSMates.Mobile.Watch;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "$(OSMATES_MOBILE_PROFILE)";
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "watchos watchsimulator";
@@ -2567,6 +2573,7 @@
 				OSMATES_ENTITLEMENTS_YES = OSMatesWatchWidgets/OSMatesWatchWidgets.entitlements;
 				PRODUCT_BUNDLE_IDENTIFIER = com.osmates.OSMates.Mobile.Watch.Complications;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "$(OSMATES_MOBILE_PROFILE)";
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "watchos watchsimulator";
@@ -2593,6 +2600,7 @@
 				OSMATES_ENTITLEMENTS_YES = OSMatesWatchWidgets/OSMatesWatchWidgets.entitlements;
 				PRODUCT_BUNDLE_IDENTIFIER = com.osmates.OSMates.Mobile.Watch.Complications;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "$(OSMATES_MOBILE_PROFILE)";
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "watchos watchsimulator";
