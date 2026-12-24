@@ -25,9 +25,12 @@ import Testing
         let page = try await link.recordings(of: "ubuntu", after: nil)
         #expect(page.isRecording && page.recordings.map(\.agent) == ["Claude Code", "Codex"])
         let recording = try #require(page.recordings.first)
-        let video = try #require(recording.videoID)
+        #expect(recording.videos.map(\.seconds) == [15, 9] && recording.end == .sessionEnded)
+        let video = try #require(recording.videos.last?.id)
         let reference = RecordingReference(recording.id, of: Self.machine)
-        #expect(try await link.steps(of: reference, after: nil).steps.count == recording.stepCount)
+        let steps = try await link.steps(of: reference, after: nil).steps
+        #expect(steps.count == recording.stepCount && steps.first?.place == nil)
+        #expect(steps.last?.place == VideoPlace(video, at: 6))
 
         let first = try await link.video(video, of: reference, bytes: 0..<1000, tag: nil)
         #expect(first.data.count == 1000 && first.totalBytes > 1000 && first.data[4..<8] == Data("ftyp".utf8))

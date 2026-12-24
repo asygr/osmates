@@ -26,9 +26,7 @@ extension RemoteMacLink {
             ).ok.body.json
         }
         return RecordingStepPage(
-            page.items.map {
-                RecordingStep(ActivityStep($0.step), pictureID: $0.pictureId, videoSeconds: $0.videoSeconds)
-            }, next: page.nextCursor)
+            page.items.map(RecordingStep.init), next: page.nextCursor)
     }
 
     public func picture(_ id: String, of recording: RecordingReference) async throws(MacFailure) -> MachinePicture {
@@ -94,7 +92,30 @@ extension Recording {
     init(_ recording: Schemas.Recording) {
         self.init(
             id: recording.id, agent: recording.agent, startedAt: recording.startedAt, endedAt: recording.endedAt,
-            stepCount: recording.stepCount, sizeBytes: recording.sizeBytes, videoID: recording.videoId,
-            videoSeconds: recording.videoSeconds)
+            end: recording.endReason?.known.map(End.init), stepCount: recording.stepCount,
+            sizeBytes: recording.sizeBytes,
+            videos: recording.videos.map { RecordingVideo(id: $0.id, startedAt: $0.startedAt, seconds: $0.seconds) })
+    }
+}
+
+extension Recording.End {
+    init(_ reason: Schemas.Recording.EndReasonPayload.Value1Payload) {
+        self =
+            switch reason {
+            case .sessionEnded: .sessionEnded
+            case .recordingTurnedOff: .recordingTurnedOff
+            case .machineDeleted: .machineDeleted
+            case .limitReached: .limitReached
+            case .osmatesStopped: .osmatesStopped
+            case .interrupted: .interrupted
+            }
+    }
+}
+
+extension RecordingStep {
+    init(_ step: Schemas.RecordingStep) {
+        var place: VideoPlace?
+        if let id = step.videoId, let second = step.videoSeconds { place = VideoPlace(id, at: second) }
+        self.init(ActivityStep(step.step), pictureID: step.pictureId, place: place)
     }
 }

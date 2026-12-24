@@ -46,13 +46,16 @@ date: 2026-12-24
 9. **A device looks at a recording and does nothing else to it.** The app has no export, share or AirPlay of one:
    exporting is a Pro feature of the Mac ([ADR-0164](0164-free-pro-and-team-editions.md)), and the contract has no operation
    for it. Turning recording on stays on the Mac.
-10. **`osmatesd` checks a file before it serves it.** It compares the whole file with the index once, then gives pieces
-    of up to 1 MiB, and asks before each whether the device is still paired. Casts and trees are never served.
+10. **`osmatesd` checks a file before it serves it.** It compares each picture and each video, whole, with the index once,
+    then gives pieces of up to 1 MiB, and asks before each whether the device is still paired. Casts, trees and a video
+    that is still written are never served.
 11. **The system's player, fed by the app's connection.** `AVPlayerViewController` gets its bytes from a resource loader
-    that asks the Mac for ranges of 1 to 8 MiB, since each is a line in the audit trail. The steps are under it. A step
-    outside the video, or of a recording without one, shows its picture.
+    that asks the Mac for ranges of 1 to 8 MiB, since each is a line in the audit trail. A session has a video for each
+    time the agent had the machine. The player goes to the one that shows the chosen step, and on to the next at a
+    video's end. A step no video shows has its picture instead.
 12. **The app words what it knows by its code.** A problem's code picks the app's own sentence. Only an unknown one shows
-    the Mac's words. A recording's `endReason` is such words without a code, so the app doesn't show it.
+    the Mac's words, since a person has to know that something failed. Why a recording ended is a code alone, and the app
+    says nothing for one it doesn't know.
 13. **The app group goes with the signing.** `OSMATES_MOBILE_ICLOUD` fills in the group's name in the entitlements and in
     `Info.plist`. Without it widgets and complications say that OSMates has to be opened.
 

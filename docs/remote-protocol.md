@@ -598,9 +598,11 @@ A device or a browser can look at what agents did on a machine, and changes noth
 
 - `listRecordings` has the newest first, and says whether new sessions are recorded. Turning that on, deleting and
   exporting stay on the Mac: no operation does them.
-- `listRecordingSteps` has what the agent did, each with the picture it saw or made and its second in the video. A step
-  outside the video has no second.
-- `getRecordingMedia` brings a picture or the video. The Mac compares the whole file with the SHA-256 in the recording's
+- A recording has all its finished videos in order: another begins each time a person gives the machine back to the
+  agent. `endReason` is a code, and a client words those it knows and leaves out any other.
+- `listRecordingSteps` has what the agent did, each with the picture it saw or made, the video that shows it and its
+  second there. A step no video shows has neither.
+- `getRecordingMedia` brings a picture or one of the videos. The Mac compares the whole file with the SHA-256 in the recording's
   index before the first byte, and answers `noSuchMedia` for one that differs, that a person deleted, or that isn't a
   picture or a video. A program's output and an accessibility tree never leave the Mac.
 - A device that is removed gets no more of a file that is under way.

@@ -40,8 +40,18 @@ public final class RecordingModel {
     private var reference: RecordingReference { RecordingReference(recording.id, of: machine) }
     public var hasMore: Bool { next != nil }
     public var current: RecordingStep? { steps.first { $0.id == currentID } }
-    // The video shows the step. Any other has a picture at most.
-    public var showsVideo: Bool { recording.videoID != nil && (current == nil || current?.videoSeconds != nil) }
+    public var hasVideo: Bool { !recording.videos.isEmpty }
+    // A video shows the step. Any other has a picture at most.
+    public var showsVideo: Bool { hasVideo && (current == nil || current?.place != nil) }
+
+    public func number(of videoID: String) -> Int? {
+        recording.videos.firstIndex { $0.id == videoID }.map { $0 + 1 }
+    }
+
+    public func video(after videoID: String) -> String? {
+        guard let number = number(of: videoID), recording.videos.indices.contains(number) else { return nil }
+        return recording.videos[number].id
+    }
 
     public func read() async {
         guard page != .shown else { return }
@@ -49,7 +59,7 @@ public final class RecordingModel {
             let first = try await read(after: nil)
             (steps, next) = (first.steps, first.next)
             page = .shown
-            if recording.videoID == nil, let step = steps.first(where: { $0.pictureID != nil }) ?? steps.first {
+            if !hasVideo, let step = steps.first(where: { $0.pictureID != nil }) ?? steps.first {
                 await choose(step.id)
             }
         } catch {
@@ -84,21 +94,21 @@ public final class RecordingModel {
     public var canGoBack: Bool { (index ?? 0) > 0 }
     public var canGoOn: Bool { index.map { $0 + 1 < steps.count || hasMore } ?? !steps.isEmpty }
 
-    // Gives where the video goes for it. Nil when it stays.
+    // Gives the video that shows it, and where. Nil when none does.
     @discardableResult
-    public func choose(_ id: String) async -> Double? {
+    public func choose(_ id: String) async -> VideoPlace? {
         guard let step = steps.first(where: { $0.id == id }) else { return nil }
         currentID = id
-        if recording.videoID == nil || step.videoSeconds == nil { await loadPicture(of: step) }
-        return currentID == id && recording.videoID != nil ? step.videoSeconds : nil
+        if !hasVideo || step.place == nil { await loadPicture(of: step) }
+        return currentID == id && hasVideo ? step.place : nil
     }
 
-    public func goBack() async -> Double? {
+    public func goBack() async -> VideoPlace? {
         guard let index, index > 0 else { return nil }
         return await choose(steps[index - 1].id)
     }
 
-    public func goOn() async -> Double? {
+    public func goOn() async -> VideoPlace? {
         let index = index.map { $0 + 1 } ?? 0
         if index >= steps.count { await readMore() }
         guard steps.indices.contains(index) else { return nil }
@@ -106,12 +116,12 @@ public final class RecordingModel {
     }
 
     // The video plays on, and the step it shows comes with it.
-    public func played(to second: Double) async {
+    public func played(to place: VideoPlace) async {
+        let ofVideo = steps.filter { $0.place?.videoID == place.videoID }
         // A little early, for a seek that lands just before its step.
-        let shown = steps.last { $0.videoSeconds.map { $0 <= second + 0.05 } ?? false }
-        guard let shown else { return }
-        if shown.id != currentID { currentID = shown.id }
-        if steps.last?.id == shown.id { await readMore() }
+        let shown = ofVideo.last { $0.place.map { $0.second <= place.second + 0.05 } ?? false }
+        if let shown, shown.id != currentID { currentID = shown.id }
+        if ofVideo.isEmpty || steps.last?.id == shown?.id { await readMore() }
     }
 
     private func loadPicture(of step: RecordingStep) async {
@@ -139,12 +149,11 @@ public final class RecordingModel {
         if currentID == step.id { picture = new }
     }
 
-    // MARK: - The video
+    // MARK: - The videos
 
     // A part of the file, for the system's player.
-    public func video(_ bytes: Range<Int64>, tag: String?) async throws(MacFailure) -> MediaPart {
-        guard let id = recording.videoID else { throw .refused(MacProblem(code: MacProblem.noSuchMedia, title: "")) }
-        return try await library.library.read(machine.macID) { [reference] link throws(MacFailure) in
+    public func video(_ id: String, bytes: Range<Int64>, tag: String?) async throws(MacFailure) -> MediaPart {
+        try await library.library.read(machine.macID) { [reference] link throws(MacFailure) in
             try await link.video(id, of: reference, bytes: bytes, tag: tag)
         }
     }

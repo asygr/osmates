@@ -11744,7 +11744,7 @@ public enum Operations {
             }
         }
     }
-    /// A picture or the video of a recording
+    /// A picture or a video of a recording
     ///
     /// - Remark: HTTP `GET /v1/machines/{machineId}/recordings/{recordingId}/media/{mediaId}`.
     /// - Remark: Generated from `#/paths//v1/machines/{machineId}/recordings/{recordingId}/media/{mediaId}/get(getRecordingMedia)`.

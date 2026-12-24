@@ -553,7 +553,7 @@
                 let list = RecordingsModel(reference, in: app.library)
                 await list.read()
                 let wantsVideo = self != .recordingPictures
-                guard let recording = list.recordings.first(where: { ($0.videoID != nil) == wantsVideo }) else {
+                guard let recording = list.recordings.first(where: { !$0.videos.isEmpty == wantsVideo }) else {
                     return
                 }
                 await open(.recordings(reference), .recording(recording, of: reference))

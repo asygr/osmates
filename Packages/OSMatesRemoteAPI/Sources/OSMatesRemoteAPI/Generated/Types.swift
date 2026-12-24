@@ -432,7 +432,7 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/machines/{machineId}/recordings/{recordingId}/steps`.
     /// - Remark: Generated from `#/paths//v1/machines/{machineId}/recordings/{recordingId}/steps/get(listRecordingSteps)`.
     func listRecordingSteps(_ input: Operations.ListRecordingSteps.Input) async throws -> Operations.ListRecordingSteps.Output
-    /// A picture or the video of a recording
+    /// A picture or a video of a recording
     ///
     /// - Remark: HTTP `GET /v1/machines/{machineId}/recordings/{recordingId}/media/{mediaId}`.
     /// - Remark: Generated from `#/paths//v1/machines/{machineId}/recordings/{recordingId}/media/{mediaId}/get(getRecordingMedia)`.
@@ -1556,7 +1556,7 @@ extension APIProtocol {
             headers: headers
         ))
     }
-    /// A picture or the video of a recording
+    /// A picture or a video of a recording
     ///
     /// - Remark: HTTP `GET /v1/machines/{machineId}/recordings/{recordingId}/media/{mediaId}`.
     /// - Remark: Generated from `#/paths//v1/machines/{machineId}/recordings/{recordingId}/media/{mediaId}/get(getRecordingMedia)`.

@@ -124,10 +124,10 @@ import Testing
 
     // MARK: - Recordings
 
-    func step(_ id: String, picture: String? = nil, second: Double? = nil) -> RecordingStep {
+    func step(_ id: String, picture: String? = nil, at place: VideoPlace? = nil) -> RecordingStep {
         RecordingStep(
             ActivityStep(id: id, time: .now, actor: .agent, actorName: "Codex", action: .look, title: "Looked"),
-            pictureID: picture, videoSeconds: second)
+            pictureID: picture, place: place)
     }
 
     @Test func theListSaysWhetherRecordingIsOn() async throws {
@@ -149,26 +149,32 @@ import Testing
         await app.own.stop()
     }
 
-    @Test func theVideoAndItsStepsGoTogether() async throws {
+    @Test func theVideosAndTheirStepsGoTogether() async throws {
         let app = try await app()
         link.set(
-            steps: [step("1", picture: "p"), step("2", second: 1), step("3", second: 5), step("4", second: 9)],
+            steps: [
+                step("1", picture: "p"), step("2", at: VideoPlace("a", at: 1)), step("3", at: VideoPlace("a", at: 5)),
+                step("4", at: VideoPlace("b", at: 2)),
+            ],
             media: ["p": Data([1])])
         let recording = Recording(
-            id: "r", agent: "Codex", startedAt: .now, endedAt: .now, stepCount: 4, sizeBytes: 1, videoID: "v",
-            videoSeconds: 10)
+            id: "r", agent: "Codex", startedAt: .now, endedAt: .now, stepCount: 4, sizeBytes: 1,
+            videos: ["a", "b"].map { RecordingVideo(id: $0, startedAt: .now, seconds: 10) })
         let model = RecordingModel(recording, of: machine, in: app.own)
         await model.read()
         #expect(model.steps.count == 2 && model.showsVideo && model.current == nil && !model.canGoBack)
         // Before the video began, so it is a picture.
         #expect(await model.goOn() == nil)
         #expect(model.currentID == "1" && model.picture == .shown(Data([1])) && !model.showsVideo)
-        #expect(await model.goOn() == 1)
-        #expect(await model.goOn() == 5)
+        #expect(await model.goOn() == VideoPlace("a", at: 1))
+        #expect(await model.goOn() == VideoPlace("a", at: 5))
         #expect(model.steps.count == 4 && model.showsVideo)
-        await model.played(to: 9.5)
+        #expect(model.video(after: "a") == "b" && model.video(after: "b") == nil)
+        await model.played(to: VideoPlace("b", at: 1))
+        #expect(model.currentID == "3")
+        await model.played(to: VideoPlace("b", at: 2.5))
         #expect(model.currentID == "4" && !model.canGoOn)
-        #expect(await model.goBack() == 5)
+        #expect(await model.goBack() == VideoPlace("a", at: 5))
         await app.own.stop()
     }
 

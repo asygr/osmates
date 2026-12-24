@@ -31,6 +31,7 @@ extension Components.Schemas.Problem.KindPayload: OpenEnumeration {}
 extension Components.Schemas.ProblemCode: OpenEnumeration {}
 extension Components.Schemas.Question.CopyFilePayload.DirectionPayload: OpenEnumeration {}
 extension Components.Schemas.Question.KindPayload: OpenEnumeration {}
+extension Components.Schemas.Recording.EndReasonPayload: OpenEnumeration {}
 extension Components.Schemas.Risk: OpenEnumeration {}
 extension Components.Schemas.SavedFirst: OpenEnumeration {}
 extension Components.Schemas.Scope: OpenEnumeration {}

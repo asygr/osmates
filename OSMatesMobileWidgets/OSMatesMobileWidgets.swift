@@ -125,12 +125,19 @@ private struct QuestionsWidgetView: View {
     }
 
     private var summary: some View {
-        VStack(alignment: .leading) {
+        ViewThatFits(in: .vertical) {
+            summary(lines: 2)
+            summary(lines: 1)
+        }
+    }
+
+    private func summary(lines: Int) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
             Text(entry.questions.count, format: .number)
-                .font(.largeTitle.weight(.semibold))
+                .font(.title.weight(.semibold))
                 .widgetAccentable()
                 .accessibilityLabel(Text("\(entry.questions.count) questions"))
-            Text(verbatim: entry.agents).font(.subheadline).lineLimit(2)
+            Text(verbatim: entry.agents).font(.subheadline).lineLimit(lines)
                 .fixedSize(horizontal: false, vertical: true).privacySensitive()
         }
     }
@@ -181,13 +188,14 @@ private struct SystemWidget<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             title.font(.headline).lineLimit(1).privacySensitive().accessibilityAddTraits(.isHeader)
-            if let notice {
-                Text(verbatim: notice).font(.subheadline).foregroundStyle(.secondary)
-            } else {
-                // Before the spacer gets any of the height.
-                content.layoutPriority(1)
+            Group {
+                if let notice {
+                    Text(verbatim: notice).font(.subheadline).foregroundStyle(.secondary)
+                } else {
+                    content
+                }
             }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             if let readAt {
                 Text(verbatim: readAt.lastUpdated)
                     .font(.caption2)

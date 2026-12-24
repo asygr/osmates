@@ -5076,20 +5076,82 @@ extension Components {
             public var startedAt: Components.Schemas.Time
             /// - Remark: Generated from `#/components/schemas/Recording/endedAt`.
             public var endedAt: Components.Schemas.Time?
-            /// The Mac's words.
+            /// Left out while it is recorded. A recording that reached its longest length goes on in the next one. One that
+            /// was interrupted lost its end when OSMates stopped.
+            ///
             ///
             /// - Remark: Generated from `#/components/schemas/Recording/endReason`.
-            public var endReason: Swift.String?
+            public struct EndReasonPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/Recording/endReason/value1`.
+                @frozen public enum Value1Payload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case sessionEnded = "sessionEnded"
+                    case recordingTurnedOff = "recordingTurnedOff"
+                    case machineDeleted = "machineDeleted"
+                    case limitReached = "limitReached"
+                    case osmatesStopped = "osmatesStopped"
+                    case interrupted = "interrupted"
+                }
+                /// - Remark: Generated from `#/components/schemas/Recording/endReason/value1`.
+                public var value1: Components.Schemas.Recording.EndReasonPayload.Value1Payload?
+                /// - Remark: Generated from `#/components/schemas/Recording/endReason/value2`.
+                public var value2: Swift.String?
+                /// Creates a new `EndReasonPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                ///   - value2:
+                public init(
+                    value1: Components.Schemas.Recording.EndReasonPayload.Value1Payload? = nil,
+                    value2: Swift.String? = nil
+                ) {
+                    self.value1 = value1
+                    self.value2 = value2
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    var errors: [any Swift.Error] = []
+                    do {
+                        self.value1 = try decoder.decodeFromSingleValueContainer()
+                    } catch {
+                        errors.append(error)
+                    }
+                    do {
+                        self.value2 = try decoder.decodeFromSingleValueContainer()
+                    } catch {
+                        errors.append(error)
+                    }
+                    try Swift.DecodingError.verifyAtLeastOneSchemaIsNotNil(
+                        [
+                            self.value1,
+                            self.value2
+                        ],
+                        type: Self.self,
+                        codingPath: decoder.codingPath,
+                        errors: errors
+                    )
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeFirstNonNilValueToSingleValueContainer([
+                        self.value1,
+                        self.value2
+                    ])
+                }
+            }
+            /// Left out while it is recorded. A recording that reached its longest length goes on in the next one. One that
+            /// was interrupted lost its end when OSMates stopped.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/Recording/endReason`.
+            public var endReason: Components.Schemas.Recording.EndReasonPayload?
             /// - Remark: Generated from `#/components/schemas/Recording/stepCount`.
             public var stepCount: Swift.Int
             /// - Remark: Generated from `#/components/schemas/Recording/sizeBytes`.
             public var sizeBytes: Components.Schemas.Bytes
-            /// Set when it has a video. Otherwise it is pictures.
+            /// The finished ones, in order. Another begins each time a person gives the machine back to the agent. Without
+            /// any it is pictures.
             ///
-            /// - Remark: Generated from `#/components/schemas/Recording/videoId`.
-            public var videoId: Components.Schemas.Id?
-            /// - Remark: Generated from `#/components/schemas/Recording/videoSeconds`.
-            public var videoSeconds: Swift.Double?
+            ///
+            /// - Remark: Generated from `#/components/schemas/Recording/videos`.
+            public var videos: [Components.Schemas.RecordingVideo]
             /// Creates a new `Recording`.
             ///
             /// - Parameters:
@@ -5098,22 +5160,20 @@ extension Components {
             ///   - sessionId:
             ///   - startedAt:
             ///   - endedAt:
-            ///   - endReason: The Mac's words.
+            ///   - endReason: Left out while it is recorded. A recording that reached its longest length goes on in the next one. One that
             ///   - stepCount:
             ///   - sizeBytes:
-            ///   - videoId: Set when it has a video. Otherwise it is pictures.
-            ///   - videoSeconds:
+            ///   - videos: The finished ones, in order. Another begins each time a person gives the machine back to the agent. Without
             public init(
                 id: Components.Schemas.Id,
                 agent: Swift.String,
                 sessionId: Components.Schemas.Id? = nil,
                 startedAt: Components.Schemas.Time,
                 endedAt: Components.Schemas.Time? = nil,
-                endReason: Swift.String? = nil,
+                endReason: Components.Schemas.Recording.EndReasonPayload? = nil,
                 stepCount: Swift.Int,
                 sizeBytes: Components.Schemas.Bytes,
-                videoId: Components.Schemas.Id? = nil,
-                videoSeconds: Swift.Double? = nil
+                videos: [Components.Schemas.RecordingVideo]
             ) {
                 self.id = id
                 self.agent = agent
@@ -5123,8 +5183,7 @@ extension Components {
                 self.endReason = endReason
                 self.stepCount = stepCount
                 self.sizeBytes = sizeBytes
-                self.videoId = videoId
-                self.videoSeconds = videoSeconds
+                self.videos = videos
             }
             public enum CodingKeys: String, CodingKey {
                 case id
@@ -5135,8 +5194,38 @@ extension Components {
                 case endReason
                 case stepCount
                 case sizeBytes
-                case videoId
-                case videoSeconds
+                case videos
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/RecordingVideo`.
+        public struct RecordingVideo: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/RecordingVideo/id`.
+            public var id: Components.Schemas.Id
+            /// - Remark: Generated from `#/components/schemas/RecordingVideo/startedAt`.
+            public var startedAt: Components.Schemas.Time
+            /// Left out when OSMates stopped before the video had its end.
+            ///
+            /// - Remark: Generated from `#/components/schemas/RecordingVideo/seconds`.
+            public var seconds: Swift.Double?
+            /// Creates a new `RecordingVideo`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - startedAt:
+            ///   - seconds: Left out when OSMates stopped before the video had its end.
+            public init(
+                id: Components.Schemas.Id,
+                startedAt: Components.Schemas.Time,
+                seconds: Swift.Double? = nil
+            ) {
+                self.id = id
+                self.startedAt = startedAt
+                self.seconds = seconds
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case startedAt
+                case seconds
             }
         }
         /// - Remark: Generated from `#/components/schemas/RecordingPage`.
@@ -5176,7 +5265,11 @@ extension Components {
             public var step: Components.Schemas.ActivityStep
             /// - Remark: Generated from `#/components/schemas/RecordingStep/pictureId`.
             public var pictureId: Components.Schemas.Id?
-            /// Where in the video.
+            /// The video that shows it. Left out when none does.
+            ///
+            /// - Remark: Generated from `#/components/schemas/RecordingStep/videoId`.
+            public var videoId: Components.Schemas.Id?
+            /// Where in that video. Comes with videoId.
             ///
             /// - Remark: Generated from `#/components/schemas/RecordingStep/videoSeconds`.
             public var videoSeconds: Swift.Double?
@@ -5185,19 +5278,23 @@ extension Components {
             /// - Parameters:
             ///   - step:
             ///   - pictureId:
-            ///   - videoSeconds: Where in the video.
+            ///   - videoId: The video that shows it. Left out when none does.
+            ///   - videoSeconds: Where in that video. Comes with videoId.
             public init(
                 step: Components.Schemas.ActivityStep,
                 pictureId: Components.Schemas.Id? = nil,
+                videoId: Components.Schemas.Id? = nil,
                 videoSeconds: Swift.Double? = nil
             ) {
                 self.step = step
                 self.pictureId = pictureId
+                self.videoId = videoId
                 self.videoSeconds = videoSeconds
             }
             public enum CodingKeys: String, CodingKey {
                 case step
                 case pictureId
+                case videoId
                 case videoSeconds
             }
         }

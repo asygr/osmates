@@ -1329,7 +1329,7 @@ paths:
       - { name: mediaId, in: path, required: true, schema: { $ref: "#/components/schemas/Id" } }
     get:
       operationId: getRecordingMedia
-      summary: A picture or the video of a recording
+      summary: A picture or a video of a recording
       tags: [recordings]
       x-risk: none
       x-callers: [device, browser]
@@ -2891,18 +2891,36 @@ components:
 
     Recording:
       type: object
-      required: [id, agent, startedAt, stepCount, sizeBytes]
+      required: [id, agent, startedAt, stepCount, sizeBytes, videos]
       properties:
         id: { $ref: "#/components/schemas/Id" }
         agent: { type: string }
         sessionId: { $ref: "#/components/schemas/Id" }
         startedAt: { $ref: "#/components/schemas/Time" }
         endedAt: { $ref: "#/components/schemas/Time" }
-        endReason: { type: string, description: "The Mac's words." }
+        endReason:
+          description: |
+            Left out while it is recorded. A recording that reached its longest length goes on in the next one. One that
+            was interrupted lost its end when OSMates stopped.
+          anyOf:
+            - type: string
+              enum: [sessionEnded, recordingTurnedOff, machineDeleted, limitReached, osmatesStopped, interrupted]
+            - { type: string }
         stepCount: { type: integer }
         sizeBytes: { $ref: "#/components/schemas/Bytes" }
-        videoId: { $ref: "#/components/schemas/Id", description: "Set when it has a video. Otherwise it is pictures." }
-        videoSeconds: { type: number }
+        videos:
+          type: array
+          description: |
+            The finished ones, in order. Another begins each time a person gives the machine back to the agent. Without
+            any it is pictures.
+          items: { $ref: "#/components/schemas/RecordingVideo" }
+    RecordingVideo:
+      type: object
+      required: [id, startedAt]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        startedAt: { $ref: "#/components/schemas/Time" }
+        seconds: { type: number, description: Left out when OSMates stopped before the video had its end. }
     RecordingPage:
       type: object
       required: [items, isRecording]
@@ -2916,7 +2934,8 @@ components:
       properties:
         step: { $ref: "#/components/schemas/ActivityStep" }
         pictureId: { $ref: "#/components/schemas/Id" }
-        videoSeconds: { type: number, description: Where in the video. }
+        videoId: { $ref: "#/components/schemas/Id", description: The video that shows it. Left out when none does. }
+        videoSeconds: { type: number, description: Where in that video. Comes with videoId. }
     RecordingStepPage:
       type: object
       required: [items]

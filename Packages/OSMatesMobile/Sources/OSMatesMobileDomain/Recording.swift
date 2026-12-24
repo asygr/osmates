@@ -7,24 +7,51 @@ public struct Recording: Hashable, Sendable, Identifiable {
     public var startedAt: Date
     // Nil while it is still recorded.
     public var endedAt: Date?
+    // Nil also for one this app doesn't know.
+    public var end: End?
     public var stepCount: Int
     public var sizeBytes: Int64
-    // Without one it is pictures.
-    public var videoID: String?
-    public var videoSeconds: Double?
+    // In order. Without one it is pictures.
+    public var videos: [RecordingVideo]
+
+    public enum End: Hashable, Sendable {
+        case sessionEnded, recordingTurnedOff, machineDeleted, limitReached, osmatesStopped, interrupted
+    }
 
     public init(
-        id: String, agent: String, startedAt: Date, endedAt: Date? = nil, stepCount: Int, sizeBytes: Int64,
-        videoID: String? = nil, videoSeconds: Double? = nil
+        id: String, agent: String, startedAt: Date, endedAt: Date? = nil, end: End? = nil, stepCount: Int,
+        sizeBytes: Int64, videos: [RecordingVideo] = []
     ) {
         self.id = id
         self.agent = agent
         self.startedAt = startedAt
         self.endedAt = endedAt
+        self.end = end
         self.stepCount = stepCount
         self.sizeBytes = sizeBytes
+        self.videos = videos
+    }
+}
+
+public struct RecordingVideo: Hashable, Sendable, Identifiable {
+    public var id: String
+    public var startedAt: Date
+    public var seconds: Double?
+
+    public init(id: String, startedAt: Date, seconds: Double? = nil) {
+        self.id = id
+        self.startedAt = startedAt
+        self.seconds = seconds
+    }
+}
+
+public struct VideoPlace: Hashable, Sendable {
+    public var videoID: String
+    public var second: Double
+
+    public init(_ videoID: String, at second: Double) {
         self.videoID = videoID
-        self.videoSeconds = videoSeconds
+        self.second = second
     }
 }
 
@@ -45,15 +72,15 @@ public struct RecordingPage: Hashable, Sendable {
 public struct RecordingStep: Hashable, Sendable, Identifiable {
     public var step: ActivityStep
     public var pictureID: String?
-    // Where in the video. Nil for one the video doesn't show.
-    public var videoSeconds: Double?
+    // Nil for one no video shows.
+    public var place: VideoPlace?
 
     public var id: String { step.id }
 
-    public init(_ step: ActivityStep, pictureID: String? = nil, videoSeconds: Double? = nil) {
+    public init(_ step: ActivityStep, pictureID: String? = nil, place: VideoPlace? = nil) {
         self.step = step
         self.pictureID = pictureID
-        self.videoSeconds = videoSeconds
+        self.place = place
     }
 }
 

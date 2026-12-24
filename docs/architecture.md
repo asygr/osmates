@@ -501,8 +501,8 @@ machine, page and search.
 `Screen/` has a machine's screen. `ScreenCanvas` is UIKit, since it needs a scroll view's zoom, each finger and a real
 keyboard's keys. `ScreenPage` puts it over the whole window, in the column beside the list or in a window of its own.
 
-`Recordings/` plays a recording with `AVPlayerViewController`. AVFoundation can't show the device's certificate, so
-`RecordingLoader` reads the pieces the player asks for over the app's own connection.
+`Recordings/` plays a recording's videos, one after the other, with `AVPlayerViewController`. AVFoundation can't show
+the device's certificate, so `RecordingLoader` reads the pieces the player asks for over the app's own connection.
 
 `SharedModuleImportsTests` checks the inner layers and that no module imports SwiftUI or UIKit.
 

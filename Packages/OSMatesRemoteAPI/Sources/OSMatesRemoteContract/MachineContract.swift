@@ -488,7 +488,8 @@ extension MachineContract.Mac {
         let recording = try #require(
             try await client.listRecordings(path: .init(machineId: alpha)).ok.body.json.items.first)
         #expect(recording.agent == "Claude Code" && recording.stepCount == 2 && recording.endedAt != nil)
-        #expect(recording.videoId == nil && recording.sizeBytes >= picture.count)
+        #expect(recording.endReason?.known == .sessionEnded)
+        #expect(recording.videos.isEmpty && recording.sizeBytes >= picture.count)
         #expect(try await client.listRecordings(path: .init(machineId: beta)).ok.body.json.items.isEmpty)
 
         func steps(_ query: Operations.ListRecordingSteps.Input.Query) async throws -> Schemas.RecordingStepPage {

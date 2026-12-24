@@ -20,10 +20,27 @@ final class RecordingTests: XCTestCase {
         wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: next)], timeout: 20)
         next.tap()
         next.tap()
+        XCTAssertTrue(app.staticTexts["Video 1 of 2"].waitForExistence(timeout: 20))
         let back = app.buttons["Previous Step"]
         XCTAssertTrue(back.isEnabled)
         back.tap()
+        for _ in 0..<4 { next.tap() }
+        XCTAssertTrue(app.staticTexts["Video 2 of 2"].waitForExistence(timeout: 20))
         XCTAssertFalse(app.buttons["Share"].exists)
+    }
+
+    @MainActor func testTheNextVideoFollowsTheFirst() throws {
+        let app = open("recording")
+        let step = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Video 1, 0:10'")).firstMatch
+        XCTAssertTrue(step.waitForExistence(timeout: 30))
+        step.tap()
+        XCTAssertTrue(app.staticTexts["Video 1 of 2"].waitForExistence(timeout: 20))
+        // The player shows its controls after a tap.
+        app.otherElements["Video"].firstMatch.tap()
+        let play = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Play'")).firstMatch
+        XCTAssertTrue(play.waitForExistence(timeout: 20))
+        play.tap()
+        XCTAssertTrue(app.staticTexts["Video 2 of 2"].waitForExistence(timeout: 40))
     }
 
     @MainActor func testTheListSaysThatRecordingIsOff() throws {

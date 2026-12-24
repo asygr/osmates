@@ -8,16 +8,15 @@ public struct ServedRecording: Codable, Hashable, Sendable {
     public var startedAt: Date
     // Nil while it is still recorded, and so is the reason.
     public var endedAt: Date?
-    public var endReason: String?
+    public var endReason: RecordingCloseReason?
     public var stepCount: Int
     public var size: UInt64
-    // The longest it has. A recording gets another video each time the machine is given back to the agent.
-    public var video: String?
-    public var videoSeconds: Double?
+    // In order. A recording gets another each time the machine is given back to the agent.
+    public var videos: [ServedVideo]
 
     public init(
         id: RecordingID, agent: String, sessionID: String? = nil, startedAt: Date, endedAt: Date? = nil,
-        endReason: String? = nil, stepCount: Int, size: UInt64, video: String? = nil, videoSeconds: Double? = nil
+        endReason: RecordingCloseReason? = nil, stepCount: Int, size: UInt64, videos: [ServedVideo] = []
     ) {
         self.id = id
         self.agent = agent
@@ -27,8 +26,37 @@ public struct ServedRecording: Codable, Hashable, Sendable {
         self.endReason = endReason
         self.stepCount = stepCount
         self.size = size
+        self.videos = videos
+    }
+}
+
+public struct ServedVideo: Codable, Hashable, Sendable {
+    public var id: String
+    public var startedAt: Date
+    // Nil when osmatesd was lost before the video's end.
+    public var seconds: Double?
+
+    public init(id: String, startedAt: Date, seconds: Double?) {
+        self.id = id
+        self.startedAt = startedAt
+        self.seconds = seconds
+    }
+
+    // Nil for a time it doesn't show.
+    public func place(of time: Date) -> ServedVideoPlace? {
+        let second = time.timeIntervalSince(startedAt)
+        guard let seconds, second >= 0, second <= seconds else { return nil }
+        return ServedVideoPlace(video: id, second: second)
+    }
+}
+
+public struct ServedVideoPlace: Codable, Hashable, Sendable {
+    public var video: String
+    public var second: Double
+
+    public init(video: String, second: Double) {
         self.video = video
-        self.videoSeconds = videoSeconds
+        self.second = second
     }
 }
 
@@ -48,13 +76,13 @@ public struct ServedRecordings: Codable, Hashable, Sendable {
 public struct ServedRecordingStep: Codable, Hashable, Sendable {
     public var step: ServedStep
     public var picture: String?
-    // In the recording's `video`. Nil outside of it.
-    public var videoSeconds: Double?
+    // Nil when no video shows it.
+    public var place: ServedVideoPlace?
 
-    public init(step: ServedStep, picture: String? = nil, videoSeconds: Double? = nil) {
+    public init(step: ServedStep, picture: String? = nil, place: ServedVideoPlace? = nil) {
         self.step = step
         self.picture = picture
-        self.videoSeconds = videoSeconds
+        self.place = place
     }
 }
 

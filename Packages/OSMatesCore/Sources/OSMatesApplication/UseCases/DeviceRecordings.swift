@@ -2,18 +2,16 @@ import Foundation
 import OSMatesDomain
 
 // Agents' recorded sessions for a device, which reads them and changes none. A device gets a recording's screens and
-// its video, never a program's output or a tree.
+// its videos, never a program's output or a tree.
 actor DeviceRecordings {
     private struct Video {
-        var id: String
-        var began: Date
-        var seconds: Double?
+        var served: ServedVideo
         var sha256: String
     }
 
     // What a closed recording's index says, which no longer changes.
     private struct Facts {
-        var video: Video?
+        var videos: [Video]
         var screens: [String: RecordingIndexLine]
     }
 
@@ -64,25 +62,14 @@ actor DeviceRecordings {
     }
 
     private func served(_ recording: StoredRecording) async throws -> ServedRecording {
-        let video = try? facts(of: recording).video
+        let videos = (try? facts(of: recording).videos) ?? []
         var count = recording.close?.calls
         if count == nil { count = try? await steps(of: recording).count }
         return ServedRecording(
             id: recording.id, agent: recording.open?.by?.client ?? "An agent",
             sessionID: recording.open?.by?.session, startedAt: recording.opened, endedAt: recording.close?.date,
-            endReason: recording.close.map { Self.words($0.closeReason) }, stepCount: count ?? 0,
-            size: recording.bytes, video: video?.id, videoSeconds: video?.seconds)
-    }
-
-    private static func words(_ reason: RecordingCloseReason?) -> String {
-        switch reason {
-        case .sessionEnded: "The agent’s session ended."
-        case .settingOff: "Recording was turned off."
-        case .machineDeleted: "The machine was deleted."
-        case .rolled: "It reached a day or 10,000 calls, and the next recording went on."
-        case .osmatesdExit: "OSMates stopped."
-        case .leftOpen, nil: "OSMates stopped before it closed the recording."
-        }
+            endReason: recording.close.map { $0.closeReason ?? .leftOpen }, stepCount: count ?? 0,
+            size: recording.bytes, videos: videos.map(\.served))
     }
 
     private func find(_ id: String, on machine: FoundMachine) throws -> StoredRecording {
@@ -105,23 +92,24 @@ actor DeviceRecordings {
         for line in lines where line.type == .screen {
             if let sha256 = line.sha256, line.file == RecordingFiles.screen(sha256) { screens[sha256] = line }
         }
-        let found = Facts(video: Self.longestVideo(in: lines), screens: screens)
+        let found = Facts(videos: Self.videos(in: lines), screens: screens)
         if recording.isClosed { facts[recording.id] = found }
         return found
     }
 
     // One that is still written, or left no file, can't be played.
-    private static func longestVideo(in lines: [RecordingIndexLine]) -> Video? {
-        lines.compactMap { end -> Video? in
+    private static func videos(in lines: [RecordingIndexLine]) -> [Video] {
+        lines.compactMap { end -> (number: Int, video: Video)? in
             guard end.type == .videoEnd, let file = end.file, let number = RecordingFiles.videoNumber(of: file),
                 let sha256 = end.sha256,
                 let began = end.began.flatMap({
                     try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse($0)
                 }) ?? lines.first(where: { $0.type == .video && $0.file == file })?.date
             else { return nil }
-            return Video(id: "video-\(number)", began: began, seconds: end.duration, sha256: sha256)
+            let served = ServedVideo(id: "video-\(number)", startedAt: began, seconds: end.duration)
+            return (number, Video(served: served, sha256: sha256))
         }
-        .max { ($0.seconds ?? 0) < ($1.seconds ?? 0) }
+        .sorted { $0.number < $1.number }.map(\.video)
     }
 
     // MARK: - Steps
@@ -145,14 +133,15 @@ actor DeviceRecordings {
             return known.items
         }
         let export = try await trajectory.build(recording.id, paths: .relative)
-        let video = try? facts(of: recording).video
+        let videos = (try? facts(of: recording).videos) ?? []
         let agent = recording.open?.by?.client ?? "An agent"
         let items = export.document.steps.compactMap { step -> ServedRecordingStep? in
             guard let served = ServedStep(step, agent: agent, session: recording.open?.by?.session) else { return nil }
             let picture = step.observation?.results.flatMap(\.content).compactMap(\.source?.path).first
                 .map { URL(filePath: $0).deletingPathExtension().lastPathComponent }
             return ServedRecordingStep(
-                step: served, picture: picture, videoSeconds: video.flatMap { Self.second(of: served.time, in: $0) })
+                step: served, picture: picture,
+                place: videos.lazy.compactMap { $0.served.place(of: served.time) }.first)
         }
         if steps.count >= Self.keptSteps, let oldest = steps.min(by: { $0.value.readAt < $1.value.readAt }) {
             steps[oldest.key] = nil
@@ -161,12 +150,7 @@ actor DeviceRecordings {
         return items
     }
 
-    private static func second(of time: Date, in video: Video) -> Double? {
-        let second = time.timeIntervalSince(video.began)
-        return second >= 0 && second <= (video.seconds ?? 0) ? second : nil
-    }
-
-    // MARK: - Pictures and the video
+    // MARK: - Pictures and videos
 
     func media(_ id: String, of recording: String, on machine: FoundMachine, from offset: UInt64, count: Int)
         async throws -> ServedMediaPart
@@ -182,7 +166,7 @@ actor DeviceRecordings {
                 let longest = RecordingFileReader.screenLimit(width: width, height: height)
             else { throw Self.noSuchMedia }
             limit = longest
-        } else if let video = facts.video, video.id == id {
+        } else if let video = facts.videos.first(where: { $0.served.id == id }) {
             (file, sha256, limit) = (id + ".mp4", video.sha256, RecordingLimits().video)
         } else {
             throw Self.noSuchMedia

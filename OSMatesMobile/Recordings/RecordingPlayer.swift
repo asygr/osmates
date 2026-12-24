@@ -4,22 +4,26 @@ import OSMatesMobilePresentation
 import SwiftUI
 import UniformTypeIdentifiers
 
-// The system's player on a video that stays on the Mac.
+// The system's player on videos that stay on the Mac, one after the other.
 @Observable
 final class RecordingPlayer {
     let player = AVPlayer()
+    private(set) var videoID: String
     private(set) var hasFailed = false
     private(set) var failure: MacFailure?
     @ObservationIgnored private let model: RecordingModel
-    @ObservationIgnored private var loader: RecordingLoader
+    @ObservationIgnored private var loader: RecordingLoader?
     @ObservationIgnored private var status: Task<Void, Never>?
+    @ObservationIgnored private var end: Task<Void, Never>?
     @ObservationIgnored private var time: Any?
 
-    init(_ model: RecordingModel) {
+    // Nil for a recording of pictures.
+    init?(_ model: RecordingModel) {
+        guard let first = model.recording.videos.first else { return nil }
         self.model = model
-        loader = RecordingLoader(model) { _ in }
+        videoID = first.id
         player.allowsExternalPlayback = false
-        load()
+        load(first.id)
         time = player.addPeriodicTimeObserver(
             forInterval: CMTime(value: 1, timescale: 4), queue: .main
         ) { [weak self] time in
@@ -27,39 +31,70 @@ final class RecordingPlayer {
         }
     }
 
-    func load() {
-        guard let url = URL(string: "osmates-recording://video/video.mp4") else { return }
-        (hasFailed, failure) = (false, nil)
-        loader = RecordingLoader(model) { [weak self] failure in
-            self?.failure = failure
-            self?.hasFailed = true
-        }
-        let asset = AVURLAsset(url: url)
-        asset.resourceLoader.setDelegate(loader, queue: .main)
-        let item = AVPlayerItem(asset: asset)
-        player.replaceCurrentItem(with: item)
-        status?.cancel()
-        status = Task { [weak self] in
-            for await status in item.publisher(for: \.status).values where status == .failed {
-                self?.hasFailed = true
-            }
+    func show(_ place: VideoPlace) {
+        if place.videoID == videoID, !hasFailed {
+            seek(to: place.second)
+        } else {
+            load(place.videoID, at: place.second, plays: player.rate != 0)
         }
     }
 
-    func seek(to second: Double) {
+    func loadAgain() { load(videoID) }
+    func pause() { player.pause() }
+
+    private func load(_ id: String, at second: Double = 0, plays: Bool = false) {
+        guard let url = URL(string: "osmates-recording://video")?.appending(path: id + ".mp4") else { return }
+        videoID = id
+        (hasFailed, failure) = (false, nil)
+        let loader = RecordingLoader(model, of: id) { [weak self] failure in
+            guard self?.videoID == id else { return }
+            self?.failure = failure
+            self?.hasFailed = true
+        }
+        self.loader = loader
+        let asset = AVURLAsset(url: url)
+        asset.resourceLoader.setDelegate(loader, queue: .main)
+        let item = AVPlayerItem(asset: asset)
+        player.pause()
+        player.replaceCurrentItem(with: item)
+        status?.cancel()
+        status = Task { [weak self] in
+            for await status in item.publisher(for: \.status).values where status != .unknown {
+                if status == .failed { self?.hasFailed = true } else { self?.begin(at: second, plays: plays) }
+                return
+            }
+        }
+        end?.cancel()
+        end = Task { [weak self] in
+            let ends = NotificationCenter.default.publisher(
+                for: AVPlayerItem.didPlayToEndTimeNotification, object: item)
+            for await _ in ends.map({ _ in () }).values { self?.goOn(after: id) }
+        }
+    }
+
+    private func begin(at second: Double, plays: Bool) {
+        if second > 0 { seek(to: second) }
+        if plays { player.play() }
+    }
+
+    private func goOn(after id: String) {
+        guard let next = model.video(after: id) else { return }
+        load(next, plays: true)
+    }
+
+    private func seek(to second: Double) {
         player.seek(
             to: CMTime(seconds: second, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
     }
 
-    func pause() { player.pause() }
-
     private func played(to second: Double) {
         guard player.rate != 0 else { return }
-        Task { [model] in await model.played(to: second) }
+        Task { [model, videoID] in await model.played(to: VideoPlace(videoID, at: second)) }
     }
 
     isolated deinit {
         status?.cancel()
+        end?.cancel()
         if let time { player.removeTimeObserver(time) }
     }
 }
@@ -71,18 +106,20 @@ final class RecordingLoader: NSObject {
     private static let largestPiece: Int64 = 8 << 20
 
     private let model: RecordingModel
+    private let videoID: String
     private var tag: String?
     private var total: Int64?
     private var tasks: [ObjectIdentifier: Task<Void, Never>] = [:]
     private let failed: (MacFailure) -> Void
 
-    init(_ model: RecordingModel, failed: @escaping (MacFailure) -> Void) {
+    init(_ model: RecordingModel, of videoID: String, failed: @escaping (MacFailure) -> Void) {
         self.model = model
+        self.videoID = videoID
         self.failed = failed
     }
 
     private func read(_ bytes: Range<Int64>) async throws(MacFailure) -> MediaPart {
-        let part = try await model.video(bytes, tag: tag)
+        let part = try await model.video(videoID, bytes: bytes, tag: tag)
         (tag, total) = (part.tag, part.totalBytes)
         return part
     }

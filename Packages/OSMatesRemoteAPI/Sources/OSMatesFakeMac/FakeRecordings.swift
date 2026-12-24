@@ -40,7 +40,7 @@ extension FakeAPI {
             throw ProblemError(404, .noSuchMedia, "The recording has no such file.")
         }
         let tag = "\"\(Data(SHA256.hash(data: data)).base64URL)\""
-        let name = input.path.mediaId == found.recording.videoId ? "video.mp4" : "screen.png"
+        let name = found.recording.videos.contains { $0.id == input.path.mediaId } ? "video.mp4" : "screen.png"
         let disposition = "attachment; filename=\"\(name)\""
         let range = try ByteRange.bytes(
             of: input.headers.range, ifRange: input.headers.ifRange, tag: tag, size: UInt64(data.count))

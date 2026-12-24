@@ -256,6 +256,7 @@
     "It Didn’t Stop" : {},
     "It isn’t on this Mac anymore." : {},
     "It isn’t on your Mac anymore." : {},
+    "It reached its longest length. The next recording goes on from here." : {},
     "It was deleted." : {},
     "It was refused on “%@”. You can ask again in 10 minutes." : {},
     "It Wasn’t Cloned" : {},
@@ -421,6 +422,8 @@
     "OSMates needs the camera to scan the code on your Mac." : {},
     "OSMates saves the disk first." : {},
     "OSMates saves the machine as it is first." : {},
+    "OSMates stopped on your Mac before it finished this recording." : {},
+    "OSMates stopped on your Mac." : {},
     "Page Down" : {},
     "Page Up" : {},
     "Pairing Stopped" : {},
@@ -447,6 +450,7 @@
     "Receiving" : {},
     "Reconnecting…" : {},
     "Recording Is Off" : {},
+    "Recording was turned off." : {},
     "Recordings" : {},
     "Refused" : {
       "comment" : "What an agent asked for"
@@ -584,6 +588,7 @@
     "The agent may have asked again in other words." : {},
     "The agent works without these." : {},
     "The Agent’s Reason" : {},
+    "The agent’s session ended." : {},
     "The Agent’s Session Wasn’t Ended" : {},
     "The Code Expired" : {},
     "The copy is a machine of its own, with everything on the disk now." : {},
@@ -598,6 +603,7 @@
     "The Machine Isn’t Running" : {},
     "The machine stands still until it is done." : {},
     "The machine stops at once, as a computer that loses power does. Unsaved work in it is lost." : {},
+    "The machine was deleted." : {},
     "The Machine Wasn’t Renamed" : {},
     "The machine’s screen at this step" : {},
     "The passwords don’t match." : {},
@@ -678,6 +684,28 @@
     "Use Direct Touch" : {},
     "User Name" : {},
     "Version" : {},
+    "Video %lld of %lld" : {
+      "comment" : "Which video of a recording plays",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Video %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "Video %lld, %@" : {
+      "comment" : "Which video of a recording shows a step, and where",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Video %1$lld, %2$@"
+          }
+        }
+      }
+    },
     "Waiting" : {},
     "Waiting for %@" : {},
     "Waiting for an Answer" : {

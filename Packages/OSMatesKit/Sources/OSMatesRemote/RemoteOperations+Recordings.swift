@@ -85,14 +85,27 @@ extension Schemas.Recording {
         self.init(
             id: recording.id.description, agent: GuestText.printable(recording.agent),
             sessionId: recording.sessionID, startedAt: recording.startedAt, endedAt: recording.endedAt,
-            endReason: recording.endReason, stepCount: recording.stepCount,
-            sizeBytes: .init(clamping: recording.size), videoId: recording.video,
-            videoSeconds: recording.videoSeconds)
+            endReason: recording.endReason.map { .init(Self.code(of: $0)) }, stepCount: recording.stepCount,
+            sizeBytes: .init(clamping: recording.size),
+            videos: recording.videos.map { .init(id: $0.id, startedAt: $0.startedAt, seconds: $0.seconds) })
+    }
+
+    private static func code(of reason: RecordingCloseReason) -> EndReasonPayload.Value1Payload {
+        switch reason {
+        case .sessionEnded: .sessionEnded
+        case .settingOff: .recordingTurnedOff
+        case .machineDeleted: .machineDeleted
+        case .rolled: .limitReached
+        case .osmatesdExit: .osmatesStopped
+        case .leftOpen: .interrupted
+        }
     }
 }
 
 extension Schemas.RecordingStep {
     init(_ step: ServedRecordingStep) {
-        self.init(step: .init(step.step), pictureId: step.picture, videoSeconds: step.videoSeconds)
+        self.init(
+            step: .init(step.step), pictureId: step.picture, videoId: step.place?.video,
+            videoSeconds: step.place?.second)
     }
 }

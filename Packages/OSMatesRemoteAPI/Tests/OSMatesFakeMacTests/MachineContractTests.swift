@@ -31,8 +31,8 @@ import Testing
         }
         return .init(
             .init(
-                id: "r1", agent: "Claude Code", startedAt: start, endedAt: start + 60, stepCount: 2,
-                sizeBytes: Int64(picture.count)),
+                id: "r1", agent: "Claude Code", startedAt: start, endedAt: start + 60,
+                endReason: .init(.sessionEnded), stepCount: 2, sizeBytes: Int64(picture.count), videos: []),
             steps: [.init(step: step("1", .look), pictureId: "p1"), .init(step: step("2", .run))],
             media: ["p1": picture])
     }

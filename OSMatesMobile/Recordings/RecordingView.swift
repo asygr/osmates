@@ -2,7 +2,7 @@ import OSMatesMobileDomain
 import OSMatesMobilePresentation
 import SwiftUI
 
-// The video or the pictures of a session, and what the agent did in it.
+// The videos or the pictures of a session, and what the agent did in it.
 struct RecordingView: View {
     @State private var model: RecordingModel
     @State private var player: RecordingPlayer?
@@ -33,7 +33,7 @@ struct RecordingView: View {
         .navigationSubtitle(Text(verbatim: recording.startedAt.shortMoment))
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            if player == nil, recording.videoID != nil { player = RecordingPlayer(model) }
+            if player == nil { player = RecordingPlayer(model) }
             await model.read()
         }
         .onDisappear { player?.pause() }
@@ -47,7 +47,9 @@ struct RecordingView: View {
             layout {
                 VStack(spacing: 0) {
                     stage.frame(maxHeight: isLow ? .infinity : min(space.size.width * 0.625, space.size.height * 0.6))
-                    StepButtons(model: model) { goesOn in move { await goesOn ? model.goOn() : model.goBack() } }
+                    StepButtons(model: model, video: model.showsVideo ? player?.videoID : nil) { goesOn in
+                        move { await goesOn ? model.goOn() : model.goBack() }
+                    }
                 }
                 .frame(width: isLow ? space.size.width * 0.55 : nil)
                 RecordingSteps(model: model) { id in move { await model.choose(id) } }
@@ -58,7 +60,7 @@ struct RecordingView: View {
     @ViewBuilder private var stage: some View {
         if let player, model.showsVideo {
             if player.hasFailed {
-                NotReadView(failure: player.failure ?? .unreachable, macName: macName) { player.load() }
+                NotReadView(failure: player.failure ?? .unreachable, macName: macName) { player.loadAgain() }
             } else {
                 PlayerView(player: player.player).aspectRatio(16 / 10, contentMode: .fit)
             }
@@ -69,10 +71,10 @@ struct RecordingView: View {
         }
     }
 
-    private func move(_ body: @escaping () async -> Double?) {
+    private func move(_ body: @escaping () async -> VideoPlace?) {
         Task {
             let old = model.currentID
-            if let second = await body() { player?.seek(to: second) } else if !model.showsVideo { player?.pause() }
+            if let place = await body() { player?.show(place) } else if !model.showsVideo { player?.pause() }
             guard let step = model.current, step.id != old else { return }
             AccessibilityNotification.Announcement(step.step.title).post()
         }
@@ -81,12 +83,19 @@ struct RecordingView: View {
 
 private struct StepButtons: View {
     let model: RecordingModel
+    let video: String?
     let go: (_ goesOn: Bool) -> Void
 
     var body: some View {
         HStack {
             button("Previous Step", "chevron.backward", goesOn: false).disabled(!model.canGoBack)
             Spacer()
+            if model.recording.videos.count > 1, let video, let number = model.number(of: video) {
+                Text("Video \(number) of \(model.recording.videos.count)", comment: "Which video of a recording plays")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Spacer()
+            }
             button("Next Step", "chevron.forward", goesOn: true).disabled(!model.canGoOn)
         }
         .padding(.horizontal)
@@ -135,6 +144,12 @@ private struct RecordingSteps: View {
     let choose: (String) -> Void
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
+    // With one video there is nothing to tell apart.
+    private func number(of step: RecordingStep) -> Int? {
+        guard model.recording.videos.count > 1, let place = step.place else { return nil }
+        return model.number(of: place.videoID)
+    }
+
     var body: some View {
         ScrollViewReader { scroll in
             List {
@@ -144,7 +159,7 @@ private struct RecordingSteps: View {
                         Button {
                             choose(step.id)
                         } label: {
-                            StepRow(step: step)
+                            StepRow(step: step, video: number(of: step))
                         }
                         .tint(.primary)
                         .listRowBackground(isCurrent ? Color.accentColor.opacity(0.18) : nil)
@@ -155,6 +170,12 @@ private struct RecordingSteps: View {
                             .frame(maxWidth: .infinity)
                             .listRowBackground(Color.clear)
                             .task(id: model.steps.count) { await model.readMore() }
+                    }
+                    if !model.hasMore, !model.steps.isEmpty, let end = model.recording.end {
+                        Text(verbatim: end.text)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .listRowSeparator(.hidden, edges: .bottom)
                     }
                 }
             }
@@ -174,18 +195,39 @@ private struct RecordingSteps: View {
 
 private struct StepRow: View {
     let step: RecordingStep
+    let video: Int?
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             ActivityRow(step: step.step)
             Spacer()
-            if let second = step.videoSeconds {
-                Text(Duration.seconds(second), format: .time(pattern: .minuteSecond))
-                    .font(.footnote)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
+            if let place = step.place {
+                let time = Duration.seconds(place.second).formatted(.time(pattern: .minuteSecond))
+                Group {
+                    if let video {
+                        Text("Video \(video), \(time)", comment: "Which video of a recording shows a step, and where")
+                    } else {
+                        Text(verbatim: time)
+                    }
+                }
+                .font(.footnote)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
             }
         }
         .contentShape(.rect)
+    }
+}
+
+extension Recording.End {
+    fileprivate var text: String {
+        switch self {
+        case .sessionEnded: String(localized: "The agent’s session ended.")
+        case .recordingTurnedOff: String(localized: "Recording was turned off.")
+        case .machineDeleted: String(localized: "The machine was deleted.")
+        case .limitReached: String(localized: "It reached its longest length. The next recording goes on from here.")
+        case .osmatesStopped: String(localized: "OSMates stopped on your Mac.")
+        case .interrupted: String(localized: "OSMates stopped on your Mac before it finished this recording.")
+        }
     }
 }
