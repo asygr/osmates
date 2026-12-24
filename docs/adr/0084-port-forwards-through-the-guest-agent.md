@@ -219,3 +219,5 @@ On the Mac:
 - Amended by [ADR-0153](0153-guest-isolation-from-host-loopback.md) on 2026-11-05: the context's last point holds for
   direct runs only, as a filtered run drops a guest's frames to `::1` in every mode. The peer check stays, for open
   Linux and macOS machines on Virtualization.framework's own path.
+- Amended by [ADR-0282](0282-one-yes-for-each-machine.md) on 2026-12-24: a forward needs a yes for the
+  machine in place of scope `network`, and each added port still asks.

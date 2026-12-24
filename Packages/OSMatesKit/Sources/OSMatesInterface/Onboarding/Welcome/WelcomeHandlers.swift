@@ -3,7 +3,7 @@ import OSMatesDomain
 import OSMatesPresentation
 
 // What only the app has for the Welcome window: its icon, the site's links, New Machine and Collect Diagnostics on the
-// window, Settings > Account, the library and the question window (ADR-0236).
+// window, Settings > Account, the library and the question panel (ADR-0236).
 public struct WelcomeHandlers {
     public var appIcon: NSImage
     public var privacyPolicy: URL

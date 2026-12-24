@@ -3,14 +3,11 @@ import OSMatesInterface
 import OSMatesPresentation
 import SwiftUI
 
-// Permissions in the library: read again while it shows and when a question comes or goes, filtered to the machine a
-// window asked for, and Answer… opening the Agent Question window at that question (ADR-0155 point 11).
 struct LibraryPermissions: View {
     @Environment(PermissionsModel.self) private var model
     @Environment(LibraryModel.self) private var library
     @Environment(LibraryNavigation.self) private var navigation
     @Environment(AgentQuestions.self) private var questions
-    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         PermissionsView(
@@ -22,11 +19,7 @@ struct LibraryPermissions: View {
                 temporary: Set(library.items.filter(\.isTemporary).map(\.id))),
             isInspectorShown: Bindable(navigation).isInspectorShown,
             host: PermissionsHost(
-                answer: { question in
-                    if questions.show(question) {
-                        openWindow(id: AgentQuestionWindow.id)
-                    }
-                },
+                answer: { questions.show($0.id) },
                 chooseFolder: FolderPanel.choose, chooseProgram: ProgramPanel.choose)
         )
         .task { await model.follow() }

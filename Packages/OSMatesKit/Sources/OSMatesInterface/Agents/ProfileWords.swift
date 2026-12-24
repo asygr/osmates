@@ -4,7 +4,7 @@ import OSMatesDomain
 // The tools profiles from the least an agent may do to the most, in every picker and list (ADR-0077).
 extension AgentProfile {
     public static var ordered: [AgentProfile] {
-        allCases.sorted()
+        allCases
     }
 
     public var title: String {

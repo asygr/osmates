@@ -354,7 +354,7 @@ import Testing
     // End Session and Undo make the client ask the person before its next change.
     @Test(arguments: [false, true]) func endingOrUndoingMakesTheNextChangeAsk(undoes: Bool) async throws {
         let machine = try await world.machine()
-        try await world.grant([.snapshots], on: .machine("dev"))
+        try await world.allowUse()
         let gate = world.gate(try await world.session())
         _ = try await gate.createSnapshot(of: "dev", named: "mine", includingMemory: false)
 
@@ -367,7 +367,7 @@ import Testing
         let ticket = try await world.ticket {
             _ = try await gate.createSnapshot(of: "dev", named: "again", includingMemory: false)
         }
-        #expect(try await world.question(ticket).subject == .useAgain(machine: machine.id, name: "dev"))
+        #expect(try await world.question(ticket).subject == .machine(machine.id, name: "dev", shares: []))
     }
 
     @Test func aStoppedMachineKeepsItsLease() async throws {
@@ -443,7 +443,7 @@ import Testing
     @Test func aLeaseWhoseSessionEndsWhileTheWindowIsToldIsNotUsed() async throws {
         let machine = try await world.machine()
         try await world.run(machine)
-        try await world.grant([.input], on: .machine("dev"))
+        try await world.allowUse()
         let gate = world.gate(try await world.session())
         world.control.hang("beginControl")
         let input = Task { try await gate.perform([.press(Keystroke(.shift))], on: machine.id, by: .agent, frame: nil) }
@@ -599,7 +599,7 @@ import Testing
     @Test func aPauseDuringTheSnapshotStopsTheInputThatTookTheLease() async throws {
         let machine = try await world.machine()
         try await world.run(machine)
-        try await world.grant([.input], on: .machine("dev"))
+        try await world.allowUse()
         let gate = world.gate(try await world.session())
         world.control.hang("snapshot")
         let input = Task { try await gate.perform([.press(Keystroke(.shift))], on: machine.id, by: .agent, frame: nil) }

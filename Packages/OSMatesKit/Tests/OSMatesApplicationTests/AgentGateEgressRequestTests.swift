@@ -15,7 +15,7 @@ extension AgentGateTests {
 
     @Test func aRequestAsksThePersonForThatRuleAlone() async throws {
         let machine = try await allowlisted()
-        try await world.grant([.network], on: .machine("dev"), for: .always)
+        try await world.allowUse(for: .always)
         let gate = world.gate(try await world.session())
         let request = EgressRequest(rule: try EgressRule("example.com"), reason: "curl example.com for the test")
 
@@ -23,13 +23,11 @@ extension AgentGateTests {
         let question = try await world.question(ticket)
         #expect(
             question.subject
-                == .egress(
-                    EgressQuestion(
-                        machine: machine.id, machineName: "dev", rule: request.rule, reason: request.reason)))
-        #expect(question.durations.isEmpty, "for this request only")
+                == .destination(machine.id, name: "dev", rule: request.rule, reason: request.reason))
+        #expect(question.durations == [.once])
         #expect(try await world.library.machine(named: "dev").egress?.rules.contains(request.rule) == false)
 
-        try await world.access.answer(ticket.id, with: .allow(duration: nil))
+        try await world.access.answer(ticket.id, with: .allow(.once))
         let info = try await gate.change(.egress(.request(request)), of: machine.name)
         #expect(info.egress?.policy.rules.contains(request.rule) == true)
         #expect(info.reach != nil && info.reach?.agents == nil, "the change's answer names no client's grants")
@@ -42,7 +40,7 @@ extension AgentGateTests {
 
     @Test func aRefusedRequestLeavesTheDestinationRefused() async throws {
         let machine = try await allowlisted()
-        try await world.grant([.network], on: .machine("dev"), for: .always)
+        try await world.allowUse(for: .always)
         let gate = world.gate(try await world.session())
         let request = EgressRequest(rule: try EgressRule("example.com"), reason: "curl example.com")
 
@@ -60,7 +58,7 @@ extension AgentGateTests {
     // An open machine or a rule it has asks nothing; a blocked machine is the person's to open; a request says why.
     @Test func aRequestAsksOnlyWhenARuleWouldLetItOut() async throws {
         let machine = try await allowlisted()
-        try await world.grant([.network], on: .machine("dev"), for: .always)
+        try await world.allowUse(for: .always)
         let gate = world.gate(try await world.session())
 
         let had = EgressRequest(rule: try EgressRule("pypi.org"), reason: "pip install")
@@ -89,11 +87,11 @@ extension AgentGateTests {
     // The person reads every client's access; an agent reads its own, not the others' (ADR-0077 point 11).
     @Test func theReachNamesTheAgentsOnlyToThePerson() async throws {
         _ = try await allowlisted()
-        try await world.grant([.observe, .network], on: .machine("dev"), for: .always)
+        try await world.allowUse(for: .always)
 
         let reach = try #require(try await world.supervisor.info(of: "dev").reach)
         #expect(reach.network == MachineReach.Network(mode: .allowlist, rules: 1))
-        #expect(reach.agents?.map(\.scopes) == [[.observe, .network]])
+        #expect(reach.agents?.map(\.viewOnly) == [false])
 
         let gate = world.gate(try await world.session())
         let seen = try #require(try await gate.info(of: "dev", includingSpace: false).reach)
@@ -103,7 +101,7 @@ extension AgentGateTests {
 
     @Test func isolatingIsThePersons() async throws {
         let machine = try await allowlisted()
-        try await world.grant([.network, .lifecycle], on: .machine("dev"), for: .always)
+        try await world.allowUse(for: .always)
         let gate = world.gate(try await world.session())
         await #expect {
             _ = try await gate.isolate(machine.name, network: .blocked)

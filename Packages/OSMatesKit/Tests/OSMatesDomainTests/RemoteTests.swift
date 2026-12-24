@@ -56,7 +56,7 @@ struct RemoteTests {
         let client = token.client
         #expect(client.key == "remote:" + token.id.rawValue && client.kind == .remote)
         #expect(!client.name.contains("\u{1B}"))
-        #expect(client.kind.durations == [.session, .day, .always] && client.kind.limit == nil)
+        #expect(client.kind.longest == .always && client.kind.limit(in: .english) == nil)
         #expect(client.displayName.hasPrefix("token “"))
     }
 

@@ -111,7 +111,7 @@ storage boundary; a client should never reconstruct the launch from a bundle's f
 2. The toolbox validates arguments and calls application ports through `XPCVirtualMachineService`. Each agent session
    has its own identity. The daemon checks the caller's signing identity at the XPC boundary.
 3. `DaemonListener` routes the request through `AgentGate`. The gate checks the session's profile, the person's grants
-   and the machine lease before calling `VirtualMachineSupervisor` or `JobQueue`.
+   ([ADR-0282](adr/0282-one-yes-for-each-machine.md)) and the machine lease before calling `VirtualMachineSupervisor` or `JobQueue`.
 4. The supervisor sends machine work to its worker. Screen and input calls reach the selected engine. Guest program and
    file calls reach `GuestAgentClient` and the Rust guest service through the worker's transport.
 5. Replies return through the same services. Long operations return a job identifier for bounded waits. The daemon
@@ -1109,7 +1109,8 @@ and held input must be released when its caller or lease ends. A tool's presence
 guest reply does not replace these checks ([ADR-0074](adr/0074-input-lifetime-and-background-windows.md),
 [ADR-0077](adr/0077-agent-permissions-approvals-and-leases.md),
 [ADR-0085](adr/0085-the-agents-pointer-and-taking-control.md),
-[ADR-0098](adr/0098-persistent-audit-trail-with-hash-chains.md)).
+[ADR-0098](adr/0098-persistent-audit-trail-with-hash-chains.md),
+[ADR-0282](adr/0282-one-yes-for-each-machine.md)).
 
 Shared folders expose only selected host paths and exclude OSMates' own data. Copies from guests are validated and
 quarantined before appearing at their destination. Text returned to a model is marked as guest content and bounded

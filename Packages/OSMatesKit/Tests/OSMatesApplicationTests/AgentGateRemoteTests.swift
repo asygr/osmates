@@ -42,7 +42,7 @@ import Testing
         try await world.run(machine)
         let token = try await remote.createRemoteToken(RemoteTokenRequest(name: "watcher", profile: .readOnly))
         let gate = world.gate(try await session(token))
-        try await world.grant([.observe, .execAdmin], on: .machine("dev"), to: token.token.client.key, for: .always)
+        try await world.allowUse(to: token.token.client.key, for: .always)
 
         _ = try await gate.info(of: "dev")
         let refused = await reason {
@@ -60,8 +60,8 @@ import Testing
 
         let ticket = try await world.ticket { _ = try await gate.info(of: "dev") }
         let question = try await world.question(ticket)
-        #expect(question.client.key == token.token.client.key && question.transport == .http)
-        try await world.access.answer(ticket.id, with: .allow(duration: .session, scopes: [.observe]))
+        #expect(question.client.key == token.token.client.key)
+        try await world.access.answer(ticket.id, with: .allow(.session))
         _ = try await gate.info(of: "dev")
     }
 
@@ -71,7 +71,7 @@ import Testing
         let token = try await remote.createRemoteToken(RemoteTokenRequest(name: "ci"))
         let session = try await session(token)
         let gate = world.gate(session)
-        try await world.grant([.network], on: .machine("dev"), to: token.token.client.key, for: .always)
+        try await world.allowUse(to: token.token.client.key, for: .always)
 
         _ = try await gate.change(.egress(.mode(.blocked)), of: machine.name)
         #expect(try await world.supervisor.info(of: machine.name).control?.holder.session == session.id)
@@ -88,11 +88,11 @@ import Testing
         #expect(first.id != second.id && first.client == second.client)
 
         let ticket = try await world.ticket { _ = try await world.gate(first).info(of: "dev") }
-        try await world.access.answer(ticket.id, with: .allow(duration: .session, scopes: [.observe]))
+        try await world.access.answer(ticket.id, with: .allow(.session))
         _ = try await world.gate(first).info(of: "dev")
         _ = try await world.ticket { _ = try await world.gate(second).info(of: "dev") }
 
-        try await world.grant([.observe], on: .machine("dev"), to: token.token.client.key, for: .always)
+        try await world.allowUse(to: token.token.client.key, for: .always)
         _ = try await world.gate(second).info(of: "dev")
         try await remote.endRemoteSession(try #require(first.id.remote))
         #expect(await reason { _ = try await world.gate(first).info(of: "dev") } == .sessionEnded)

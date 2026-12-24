@@ -25,12 +25,10 @@ extension AgentGateTests {
         #expect(assignment.spec.frameworkSound?.records == true)
         let gate = world.gate(try await world.session())
 
-        await #expect(
-            throws: ServiceError.notPermitted(PermissionDenial(operation: "mac", reason: .nothingToControl))
-        ) {
+        _ = try await world.ticket {
             _ = try await gate.acquireControl(of: "mac", minutes: nil, waiting: .zero)
         }
-        try await world.grant([.input], on: .machine("mac"))
+        try await world.allowUse("mac")
         await #expect(throws: ServiceError.controlRefusedForMicrophone(machine: "mac")) {
             _ = try await gate.acquireControl(of: "mac", minutes: nil, waiting: .zero)
         }
@@ -38,7 +36,7 @@ extension AgentGateTests {
 
     @Test func anAgentsStartOfAMacOSMachineHasNoInput() async throws {
         let mac = try await recordingMac()
-        try await world.grant([.lifecycle], on: .machine("mac"), for: .always)
+        try await world.allowUse("mac", for: .always)
         let gate = world.gate(try await world.session())
 
         _ = try await gate.startMachine(named: "mac", options: StartOptions())

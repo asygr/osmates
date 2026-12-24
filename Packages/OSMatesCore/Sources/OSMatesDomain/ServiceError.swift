@@ -171,7 +171,6 @@ public enum ServiceError: Error, Codable, Hashable, Sendable {
     // The person is asked on the Mac; the same call again finds the same question.
     case approvalPending(ApprovalTicket)
     case approvalRefused(String, until: Date)
-    case approvalExpired(String)
     case controlHeld(by: String, until: Date)
     // The person took the machine from the agent; `interruptedInput` for the call whose input it stopped (ADR-0085).
     case controlPausedByPerson(machine: String, since: Date, interruptedInput: Bool)
@@ -342,13 +341,12 @@ public enum ServiceError: Error, Codable, Hashable, Sendable {
 
 public struct PermissionDenial: Codable, Hashable, Sendable {
     public enum Reason: Codable, Hashable, Sendable {
-        // The session's profile leaves it out, whatever the person grants: the narrower of the one `osmates mcp` was
-        // registered with and the one the person set for the client.
+        // The session's profile leaves it out, whatever the person grants.
         case profile(AgentProfile)
         // Starting a spec file, passwords, settings, shares, answering questions and the like.
         case personOnly
-        // The lease needs a grant that changes the machine first.
-        case nothingToControl
+        // The person set the machine to View Only for the client.
+        case viewOnly
         // No process above `osmates agent` names the client, so no session holds its grants and lease (ADR-0143).
         case unidentifiedClient
         // The session's process exited; a command still running acts on nothing.
@@ -1723,8 +1721,6 @@ extension ServiceError: CustomStringConvertible {
             AgentSessionWords.approvalPending(ticket)
         case .approvalRefused(let summary, let until):
             AgentSessionWords.approvalRefused(summary, until: until)
-        case .approvalExpired(let summary):
-            AgentSessionWords.approvalExpired(summary)
         case .controlHeld(let holder, let until):
             AgentSessionWords.controlHeld(by: holder, until: until)
         case .controlPausedByPerson(let machine, let since, let interrupted):

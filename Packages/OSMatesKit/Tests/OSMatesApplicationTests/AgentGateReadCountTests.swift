@@ -35,10 +35,10 @@ import Testing
     }
 
     // A running library machine "dev", and a session whose input took its lease.
-    func heldLibraryMachine(_ scopes: Set<AgentScope> = [.input]) async throws -> (MachineConfiguration, AgentGate) {
+    func heldLibraryMachine() async throws -> (MachineConfiguration, AgentGate) {
         let machine = try await world.machine()
         try await world.run(machine)
-        try await world.grant(scopes, on: .machine("dev"))
+        try await world.allowUse()
         let gate = world.gate(try await world.session())
         try await gate.perform([.press(Keystroke(.shift))], on: machine.id, by: .agent, frame: nil)
         return (machine, gate)
@@ -59,7 +59,7 @@ import Testing
     }
 
     @Test func observingReadsOneConfiguration() async throws {
-        let (machine, gate) = try await heldLibraryMachine([.input, .observe])
+        let (machine, gate) = try await heldLibraryMachine()
 
         let state = try await added { _ = try await gate.displayState(of: machine.id) }
         let wait = try await added {
@@ -96,7 +96,7 @@ import Testing
         _ = try await world.supervisor.start(spec)
         _ = try await world.supervisor.checkIn(spec.id, worker: 7, control: world.control)
         try await world.supervisor.report(.running, detail: nil, for: spec.id)
-        try await world.grant([.input], on: .machine("dev"))
+        try await world.allowUse()
         let gate = world.gate(try await world.session())
 
         let added = try await added {
@@ -108,11 +108,11 @@ import Testing
         #expect(world.control.performers.count == 1)
     }
 
-    // The clone's scopes are its origin's, which the grants read by its identifier too.
-    @Test func anAgentsCloneReadsItsOriginByIdentifier() async throws {
+    // A client's own clone takes no read of its origin.
+    @Test func anAgentsCloneReadsOnlyItself() async throws {
         _ = try await world.machine()
-        try await world.grant([.input, .lifecycle], on: .machine("dev"))
-        try await world.grant([.lifecycle], on: .newMachines)
+        try await world.allowUse()
+        try await world.grant(.newMachines)
         let gate = world.gate(try await world.session())
         let clone = try await gate.cloneMachine(CloneRequest(source: "dev", name: "copy"))
         try await world.run(clone)
@@ -122,12 +122,12 @@ import Testing
             try await gate.perform([.press(Keystroke(.shift))], on: clone.id, by: .agent, frame: nil)
         }
 
-        #expect(added == Reads(configurations: 2))
+        #expect(added == Reads(configurations: 1))
     }
 
     // The person made "dev", so its delete asks them, naming the snapshots that go with it.
     @Test func onlyADeleteCountsSnapshots() async throws {
-        let (machine, gate) = try await heldLibraryMachine([.input, .observe, .lifecycle])
+        let (machine, gate) = try await heldLibraryMachine()
         let snapshots = try await world.supervisor.snapshots(of: "dev", includingReclaimableBytes: false).count
         #expect(snapshots == 1, "the session's")
 
@@ -143,12 +143,12 @@ import Testing
         #expect(delete.snapshots == 1, "\(delete)")
         #expect(
             try await world.question(try #require(ticket)).subject
-                == .deleteMachine(machine: machine.id, name: "dev", snapshots: snapshots))
+                == .deleteMachine(machine.id, name: "dev", snapshots: snapshots))
     }
 
     // `vm_delete` runs as a job, whose question names the snapshots too.
     @Test func aDeleteJobCountsSnapshots() async throws {
-        let (machine, gate) = try await heldLibraryMachine([.input, .observe, .lifecycle])
+        let (machine, gate) = try await heldLibraryMachine()
         let snapshots = try await world.supervisor.snapshots(of: "dev", includingReclaimableBytes: false).count
         #expect(snapshots == 1, "the session's")
 
@@ -160,6 +160,6 @@ import Testing
         #expect(delete.snapshots == 1, "\(delete)")
         #expect(
             try await world.question(try #require(ticket)).subject
-                == .deleteMachine(machine: machine.id, name: "dev", snapshots: snapshots))
+                == .deleteMachine(machine.id, name: "dev", snapshots: snapshots))
     }
 }

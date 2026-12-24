@@ -72,8 +72,6 @@ import Testing
             command: "\(path)"
             args: ["mcp"]
             enabled: true
-            elicitation:
-              enabled: false
 
         """
 
@@ -181,8 +179,6 @@ import Testing
                     command: "\(Self.path)"
                     args: ["mcp", "--profile", "read-only"]
                     enabled: true
-                    elicitation:
-                      enabled: false
 
                 """)
         #expect(try mode(of: ".hermes/config.yaml") == 0o600)
@@ -356,16 +352,11 @@ import Testing
         let change = try #require(try registrar().plan(installing: osmates, in: client("hermes")).changes.first)
 
         let differing = change.lines.filter { $0.kind != .unchanged }
-        #expect(differing.map(\.kind) == [.removed, .added, .added, .added])
-        #expect(
-            differing.map(\.text) == [
-                "    enabled: false", "    enabled: true", "    elicitation:", "      enabled: false",
-            ])
+        #expect(differing.map(\.kind) == [.removed, .added])
+        #expect(differing.map(\.text) == ["    enabled: false", "    enabled: true"])
         try await install("hermes")
         #expect(
-            try read(".hermes/config.yaml")
-                == text.replacing("enabled: false", with: "enabled: true")
-                .replacing("trust: untrusted\n", with: "trust: untrusted\n    elicitation:\n      enabled: false\n"))
+            try read(".hermes/config.yaml") == text.replacing("enabled: false", with: "enabled: true"))
         #expect(try registrar().plan(installing: osmates, in: client("hermes")).isEmpty)
 
         let operatorProfile = ServerCommand(path: Self.path, arguments: ["mcp", "--profile", "operator"])
@@ -432,8 +423,8 @@ import Testing
         #expect(try registrar().status(of: client("cline")).registrations.map(\.command) == [osmates])
     }
 
-    // As `hermes mcp add` writes it: Hermes loads it, so it is registered, and an install adds only the elicitation.
-    @Test func registersAHermesEntryWithoutElicitation() throws {
+    // As `hermes mcp add` writes it: Hermes loads it, so it is registered, and an install changes nothing.
+    @Test func registersAnEntryHermesWrote() throws {
         try write(
             """
             mcp_servers:
@@ -449,45 +440,7 @@ import Testing
 
         let operatorProfile = ServerCommand(path: Self.path, arguments: ["mcp", "--profile", "operator"])
         #expect(try registrar().status(of: client("hermes")).registrations.map(\.command) == [operatorProfile])
-        let change = try #require(
-            try registrar().plan(installing: operatorProfile, in: client("hermes")).changes.first)
-        #expect(
-            change.lines.filter { $0.kind != .unchanged }.map(\.text) == ["    elicitation:", "      enabled: false"])
-    }
-
-    // Only `enabled` of the person's own `elicitation` changes; an inline one is refused, as only a block is edited.
-    @Test func setsElicitationInThePersonsMapping() async throws {
-        let text = """
-            mcp_servers:
-              osmates:
-                command: "\(Self.path)"
-                args: ["mcp"]
-                enabled: true
-                elicitation:
-                  enabled: true
-                  timeout: 60
-
-            """
-        try write(text, to: ".hermes/config.yaml")
-
-        let change = try #require(try registrar().plan(installing: osmates, in: client("hermes")).changes.first)
-        #expect(
-            change.lines.filter { $0.kind != .unchanged }.map(\.text) == [
-                "      enabled: true", "      enabled: false",
-            ])
-        try await install("hermes")
-        #expect(
-            try read(".hermes/config.yaml") == text.replacing("      enabled: true\n", with: "      enabled: false\n"))
-        #expect(try registrar().plan(installing: osmates, in: client("hermes")).isEmpty)
-
-        let inline = text.replacing(
-            "    elicitation:\n      enabled: true\n      timeout: 60\n",
-            with: "    elicitation: {enabled: true, timeout: 60}\n")
-        try write(inline, to: ".hermes/config.yaml")
-        #expect(
-            throws: ClientError.malformedFile(
-                file(".hermes/config.yaml"), "line 6: elicitation is an inline mapping, not an indented block.")
-        ) { try registrar().plan(installing: osmates, in: client("hermes")) }
+        #expect(try registrar().plan(installing: operatorProfile, in: client("hermes")).isEmpty)
     }
 
     // ruamel writes a list it made as a block, at offset 2.
@@ -500,8 +453,6 @@ import Testing
                 args:
                   - mcp
                 enabled: true
-                elicitation:
-                  enabled: false
 
             """, to: ".hermes/config.yaml")
 

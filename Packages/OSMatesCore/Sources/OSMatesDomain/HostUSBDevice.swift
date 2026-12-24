@@ -250,6 +250,10 @@ public struct USBDeviceSelector: Codable, Hashable, Sendable, CustomStringConver
         self.serial = serial
     }
 
+    public init(_ key: USBDeviceKey) {
+        self.init(vendorID: key.vendorID, productID: key.productID, serial: key.serial)
+    }
+
     // `046d:c52b`, hex digits of either case.
     public init(_ text: String, serial: String? = nil) throws(USBSelectorError) {
         let parts = text.trimmingCharacters(in: .whitespaces).split(separator: ":", omittingEmptySubsequences: false)

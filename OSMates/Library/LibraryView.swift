@@ -14,7 +14,6 @@ struct LibraryView: View {
     @Environment(ServiceRegistration.self) private var registration
     @Environment(WelcomeWindowModel.self) private var welcome
     @Environment(WindowRequests.self) private var requests
-    @Environment(ApprovalModel.self) private var approvals
     @Environment(AgentQuestions.self) private var questions
     @Environment(CloudConsentsModel.self) private var cloudConsents
     @Environment(RemoteMacsModel.self) private var remoteMacs
@@ -36,8 +35,6 @@ struct LibraryView: View {
     @State private var columns = NavigationSplitViewVisibility.automatic
     @State private var showsCreator = false
     @State private var diagnostics: DiagnosticsModel?
-    // A question's link that came before the library met osmatesd, for the copy that runs it.
-    @State private var unshownQuestion: URL?
     @State private var unopenedBundle: URL?
     // The recovery key's offer, once the creator it may come with has closed (ADR-0260 point 15).
     @State private var recoveryKeyOffer: RecoveryKeyOffer?
@@ -49,7 +46,7 @@ struct LibraryView: View {
             isInspectorShown: Bindable(navigation).isInspectorShown, columns: $columns,
             sections: LibrarySections(
                 entries: model.visibleItems,
-                waitingQuestions: MenuBarContent.questions(of: approvals, remoteMacs).count,
+                waitingQuestions: questions.all.count,
                 remoteMacs: remoteMacs.macs),
             detail: navigation.detail(
                 updatePending: update.showsPending, serviceRegistered: registration.isEnabled,
@@ -151,18 +148,10 @@ struct LibraryView: View {
         )
         .focusedSceneValue(\.sidebarVisibility, $columns)
         .onOpenURL { open($0) }
-        .onChange(of: model.otherBuild) { _, daemon in
-            guard let link = unshownQuestion, let daemon else { return }
-            unshownQuestion = nil
-            handOn(link, to: daemon)
-        }
         .onChange(of: model.isLoaded) { _, loaded in
-            if loaded {
-                unshownQuestion = nil
-                if let bundle = unopenedBundle {
-                    unopenedBundle = nil
-                    openBundle(bundle)
-                }
+            if loaded, let bundle = unopenedBundle {
+                unopenedBundle = nil
+                openBundle(bundle)
             }
         }
         // A deleted machine's Settings window forgets its last pane (ADR-0079).
@@ -249,14 +238,7 @@ struct LibraryView: View {
             registration.state(connectionProblem: model.connectionProblem), waitingFile: requests.creationFile?.name)
     }
 
-    // Only the copy osmatesd runs from reads its questions (ADR-0093 point 3).
-    private func handOn(_ link: URL, to daemon: ServiceIdentity) {
-        guard !UpdateTransition.isSamePath(daemon.application, Bundle.main.bundleURL) else { return }
-        AppLinkOpener.open(link, in: URL(filePath: daemon.application))
-    }
-
-    // Each osmates:// link, a question's https link or a dropped file opens its window or sheet; anything else is
-    // dropped (ADR-0164, ADR-0077 point 8).
+    // Each osmates:// link or a dropped file opens its window or sheet; anything else is dropped (ADR-0164).
     private func open(_ url: URL) {
         if url.isFileURL, url.pathExtension == MachineBundle.pathExtension {
             openBundle(url)
@@ -264,16 +246,6 @@ struct LibraryView: View {
         }
         if url.isFileURL {
             requests.requestCreation(ChosenFiles.opened(url))
-            return
-        }
-        if let link = ApprovalID(url: url)?.url ?? RemoteApprovalLink(url: url)?.url {
-            if questions.open(link) {
-                openWindow(id: AgentQuestionWindow.id)
-            } else if let daemon = model.otherBuild {
-                handOn(link, to: daemon)
-            } else if !model.isLoaded {
-                unshownQuestion = link
-            }
             return
         }
         if CloudConsentID(url: url) != nil {

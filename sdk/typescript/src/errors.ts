@@ -15,7 +15,6 @@ export const ERROR_CODES: ReadonlySet<string> = new Set([
     'ambiguousSnapshot',
     'ambiguousMachine',
     'ambiguousUSBDevice',
-    'approvalExpired',
     'approvalPending',
     'approvalRefused',
     'auditUnavailable',
@@ -274,7 +273,6 @@ export class CheckFailedError extends OSMatesError {}
 // OSMates is asking the person on the Mac; the same call goes ahead once they allow it.
 export class ApprovalPendingError extends OSMatesError {}
 export class ApprovalRefusedError extends OSMatesError {}
-export class ApprovalExpiredError extends OSMatesError {}
 export class NotPermittedError extends OSMatesError {}
 export class ControlHeldError extends OSMatesError {}
 export class ControlPausedError extends OSMatesError {}
@@ -297,7 +295,6 @@ export class OtherBuildError extends OSMatesError {}
 export const CODE_ERRORS: Readonly<Record<string, typeof OSMatesError>> = {
     approvalPending: ApprovalPendingError,
     approvalRefused: ApprovalRefusedError,
-    approvalExpired: ApprovalExpiredError,
     notPermitted: NotPermittedError,
     controlHeld: ControlHeldError,
     controlPausedByPerson: ControlPausedError,

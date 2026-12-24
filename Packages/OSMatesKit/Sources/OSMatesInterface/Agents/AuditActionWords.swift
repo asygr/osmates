@@ -99,7 +99,6 @@ public enum AuditActionWords {
         case "answerApproval": String(localized: "Answer a question", bundle: .module)
         case "grant": String(localized: "Allow an agent", bundle: .module)
         case "revoke": String(localized: "Revoke an agent’s access", bundle: .module)
-        case "setClientProfile": String(localized: "Change an agent’s access limit", bundle: .module)
         case "setMachineBackups": String(localized: "Change backups of machines", bundle: .module)
         case "startAtLogin": String(localized: "Start the machines set to start at login", bundle: .module)
         case "changeRemoteSettings": String(localized: "Change Remote settings", bundle: .module)

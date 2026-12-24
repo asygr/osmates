@@ -49,14 +49,15 @@ struct AgentWorld {
         access = AgentAccess(
             store: permissions, identities: identities, processes: processes, presenter: presenter, files: files,
             library: library, commandLineIdentifier: FakeCodeIdentity.commandLineIdentifier,
-            loginShells: { ["/opt/homebrew/bin/bash"] },
-            timing: AgentAccess.Timing(appWaiting: .seconds(40), poll: .milliseconds(10)), now: { clock.now })
+            loginShells: { ["/opt/homebrew/bin/bash"] }, home: "/Users/me",
+            timing: AgentAccess.Timing(appWaiting: .seconds(5), poll: .milliseconds(10)), now: { clock.now })
         supervisor = VirtualMachineSupervisor(
             networks: FakeNetworkProvider(), launcher: launcher, library: library, hostNetwork: FakeHostNetwork(),
             processes: processes,
             access: access, processIdentifier: 1, version: "1",
             timing: VirtualMachineSupervisor.Timing(rejoinGrace: .milliseconds(10)), build: build, gate: gate)
         queue = JobQueue(service: supervisor, output: FakeJobOutputStore(), host: files, startTimeout: .seconds(5))
+        files.addFolder("/Users/me")
         files.addFolder("/Users/me/Downloads")
         files.addFolder("/Users/me/Documents")
     }
@@ -137,13 +138,51 @@ struct AgentWorld {
         return question
     }
 
+    // One call: settles its questions and uses up the answers that were for it alone.
+    func call(_ operations: AgentOperation..., by session: AgentSession) async throws {
+        let once = try await access.authorize(operations, for: session)
+        guard await access.use(once) else { throw TestFailure(description: "another call used the answer") }
+    }
+
+    func asked(_ operations: AgentOperation..., by session: AgentSession) async throws -> ApprovalRequest {
+        try await question(ticket { _ = try await access.authorize(operations, for: session) })
+    }
+
+    func isOver(_ question: ApprovalRequest, for session: AgentSession) async throws -> Bool {
+        try await access.waitForApproval(question.id, for: session, waiting: .zero, keepingOpen: true)
+    }
+
+    // `osmates agents allow`, by default of Claude Code.
+    @discardableResult
     func grant(
-        _ scopes: Set<AgentScope>, on target: GrantRequest.Target, to client: String = AgentWorld.claude.executable,
-        for duration: GrantDuration = .day, folders: [FolderAllowance] = []
-    ) async throws {
+        _ target: PermissionTarget, to client: String = AgentWorld.claude.executable, viewOnly: Bool = false,
+        for duration: GrantDuration = .day
+    ) async throws -> PermissionGrant {
         identities.sign(file: AgentWorld.claude.executable, as: AgentWorld.claude)
         identities.sign(file: AgentWorld.codex.executable, as: AgentWorld.codex)
-        _ = try await person.grant(
-            GrantRequest(client: client, target: target, scopes: scopes, folders: folders, duration: duration))
+        return try await person.grant(
+            GrantRequest(client: client, target: target, viewOnly: viewOnly, duration: duration))
+    }
+
+    // The person's yes for a machine.
+    @discardableResult
+    func allowUse(
+        _ machine: String = "dev", to client: String = AgentWorld.claude.executable, for duration: GrantDuration = .day
+    ) async throws -> PermissionGrant {
+        try await grant(.machine(supervisor.facts(of: machine).id), to: client, for: duration)
+    }
+
+    func made(by session: AgentSession, name: String = "made") async throws -> MachineFacts {
+        try await facts(
+            supervisor.createMachine(
+                MachineRequest(
+                    name: name, image: "debian-13", cpuCount: 2, memorySize: 2 << 30, diskSize: 8 << 30,
+                    creator: session.client.key)))
+    }
+}
+
+extension AgentOperation {
+    static func copy(_ folder: String, _ access: FolderAccess, on machine: MachineFacts? = nil) -> AgentOperation {
+        .copy(access, .folder(path: folder, access: access), on: machine)
     }
 }

@@ -1,20 +1,5 @@
 {
   "$defs": {
-    "AgentScope": {
-      "enum": [
-        "observe",
-        "input",
-        "exec_user",
-        "exec_admin",
-        "guest_files",
-        "host_transfer",
-        "snapshots",
-        "lifecycle",
-        "network",
-        "usb"
-      ],
-      "type": "string"
-    },
     "AgentSessionID": {
       "type": "string"
     },
@@ -846,21 +831,6 @@
       "required": [
         "sha256",
         "version"
-      ],
-      "type": "object"
-    },
-    "FolderAllowance": {
-      "properties": {
-        "path": {
-          "type": "string"
-        },
-        "readOnly": {
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "path",
-        "readOnly"
       ],
       "type": "object"
     },
@@ -1716,42 +1686,12 @@
       "type": "string"
     },
     "MachineAccess": {
-      "properties": {
-        "folders": {
-          "items": {
-            "$ref": "#/$defs/FolderAllowance"
-          },
-          "type": "array"
-        },
-        "isCreator": {
-          "type": "boolean"
-        },
-        "machine": {
-          "$ref": "#/$defs/VirtualMachineID"
-        },
-        "needsConfirmation": {
-          "type": "boolean"
-        },
-        "scopes": {
-          "items": {
-            "$ref": "#/$defs/AgentScope"
-          },
-          "type": "array",
-          "uniqueItems": true
-        },
-        "until": {
-          "format": "date-time",
-          "type": "string"
-        }
-      },
-      "required": [
-        "folders",
-        "isCreator",
-        "machine",
-        "needsConfirmation",
-        "scopes"
+      "enum": [
+        "asks",
+        "use",
+        "view-only"
       ],
-      "type": "object"
+      "type": "string"
     },
     "MachineActivity": {
       "properties": {
@@ -2081,16 +2021,13 @@
         "client": {
           "type": "string"
         },
-        "scopes": {
-          "items": {
-            "$ref": "#/$defs/AgentScope"
-          },
-          "type": "array"
+        "viewOnly": {
+          "type": "boolean"
         }
       },
       "required": [
         "client",
-        "scopes"
+        "viewOnly"
       ],
       "type": "object"
     },

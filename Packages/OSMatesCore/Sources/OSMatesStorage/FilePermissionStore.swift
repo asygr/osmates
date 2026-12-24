@@ -21,7 +21,7 @@ public struct FilePermissionStore: PermissionStore {
         } catch CocoaError.fileReadNoSuchFile {
             return PermissionBook()
         }
-        return try PermissionBook.decode(data)
+        return PermissionBook.decode(data)
     }
 
     public func save(_ book: PermissionBook) throws {

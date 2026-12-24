@@ -336,6 +336,16 @@
         }
       }
     },
+    "%@ (read-only)" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (chỉ đọc)"
+          }
+        }
+      }
+    },
     "%@ (unverified)" : {
       "localizations" : {
         "vi" : {
@@ -563,6 +573,32 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@” đang hỏi trên màn hình của máy ảo xem OSMates Agent có được chia sẻ màn hình không."
+          }
+        }
+      }
+    },
+    "%@ asks. Its disk and every snapshot (%lld) are deleted too, and this can’t be undone." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ asks. Its disk and every snapshot (%2$lld) are deleted too, and this can’t be undone."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ yêu cầu. Ổ đĩa và mọi snapshot (%2$lld) của máy ảo cũng bị xóa và không thể hoàn tác việc này."
+          }
+        }
+      }
+    },
+    "%@ asks. Its disk is deleted too, and this can’t be undone." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ yêu cầu. Ổ đĩa của máy ảo cũng bị xóa và không thể hoàn tác việc này."
           }
         }
       }
@@ -4292,22 +4328,6 @@
         }
       }
     },
-    "%@ on %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ on %2$@"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ trên %2$@"
-          }
-        }
-      }
-    },
     "%@ on the Mac, %@ (the guest's %@ and %@ for OSMates). %@" : {
       "comment" : "Memory the machine takes, a fragment such as “over its 6.75 GB budget”, the budget’s two parts, and a sentence of advice",
       "localizations" : {
@@ -6217,6 +6237,16 @@
         }
       }
     },
+    "%@, for every machine it uses." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, cho mọi máy ảo mà chương trình này dùng."
+          }
+        }
+      }
+    },
     "%@, fourth in line" : {
       "localizations" : {
         "vi" : {
@@ -7900,26 +7930,6 @@
         }
       }
     },
-    "24 hours" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "24 giờ"
-          }
-        }
-      }
-    },
-    "24 hours counts from when you save." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "24 giờ được tính từ lúc bạn lưu."
-          }
-        }
-      }
-    },
     "30 Days" : {
       "localizations" : {
         "vi" : {
@@ -8525,12 +8535,12 @@
         }
       }
     },
-    "A connected agent can create machines and use them. The first time it uses a machine, OSMates asks you in a separate window." : {
+    "A connected agent can create machines and use them. The first time it uses a machine, OSMates asks you." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agent đã kết nối có thể tạo và dùng máy ảo. Lần đầu agent dùng một máy ảo, OSMates hỏi bạn trong một cửa sổ riêng."
+            "value" : "Agent đã kết nối có thể tạo và dùng máy ảo. Lần đầu agent dùng một máy ảo, OSMates sẽ hỏi bạn."
           }
         }
       }
@@ -9792,22 +9802,22 @@
         }
       }
     },
+    "Access" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quyền truy cập"
+          }
+        }
+      }
+    },
     "Access Key ID" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "ID khóa truy cập"
-          }
-        }
-      }
-    },
-    "Access Limit" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Giới hạn truy cập"
           }
         }
       }
@@ -10517,22 +10527,6 @@
         }
       }
     },
-    "Allow %@ on %@…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Allow %1$@ on %2$@…"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cho phép %1$@ trên %2$@…"
-          }
-        }
-      }
-    },
     "Allow %@ to %@?" : {
       "localizations" : {
         "en" : {
@@ -10545,138 +10539,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cho phép %1$@ đến %2$@?"
-          }
-        }
-      }
-    },
-    "Allow %@ to copy a file from this Mac to “%@”?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Allow %1$@ to copy a file from this Mac to “%2$@”?"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cho phép %1$@ sao chép một tệp từ máy Mac này vào “%2$@”?"
-          }
-        }
-      }
-    },
-    "Allow %@ to copy a file from “%@” to this Mac?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Allow %1$@ to copy a file from “%2$@” to this Mac?"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cho phép %1$@ sao chép một tệp từ “%2$@” vào máy Mac này?"
-          }
-        }
-      }
-    },
-    "Allow %@ to create machines?" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cho phép %@ tạo máy ảo?"
-          }
-        }
-      }
-    },
-    "Allow %@ to delete “%@”?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Allow %1$@ to delete “%2$@”?"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cho phép %1$@ xóa “%2$@”?"
-          }
-        }
-      }
-    },
-    "Allow %@ to forward this Mac’s ports to “%@”?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Allow %1$@ to forward this Mac’s ports to “%2$@”?"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cho phép %1$@ chuyển tiếp cổng của máy Mac này đến “%2$@”?"
-          }
-        }
-      }
-    },
-    "Allow %@ to let “%@” reach %@?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Allow %1$@ to let “%2$@” reach %3$@?"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cho phép %1$@ mở quyền truy cập của “%2$@” đến %3$@?"
-          }
-        }
-      }
-    },
-    "Allow %@ to read a file on this Mac?" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cho phép %@ đọc một tệp trên máy Mac này?"
-          }
-        }
-      }
-    },
-    "Allow %@ to use “%@” again?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Allow %1$@ to use “%2$@” again?"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cho phép %1$@ dùng lại “%2$@”?"
-          }
-        }
-      }
-    },
-    "Allow %@ to use “%@”?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Allow %1$@ to use “%2$@”?"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cho phép %1$@ dùng “%2$@”?"
           }
         }
       }
@@ -10741,22 +10603,22 @@
         }
       }
     },
+    "Allow This Agent…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép agent này…"
+          }
+        }
+      }
+    },
     "Allow a paired Mac’s key" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cho phép khóa của máy Mac đã ghép đôi"
-          }
-        }
-      }
-    },
-    "Allow adds the destination to the machine’s allowed destinations, which you can remove in its Network settings. The agent can’t add one itself." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cho phép sẽ thêm đích này vào các đích được phép của máy ảo. Bạn có thể xóa đích trong phần cài đặt Mạng của máy ảo. Agent không thể tự thêm đích."
           }
         }
       }
@@ -10811,6 +10673,26 @@
         }
       }
     },
+    "Allow is for this time only." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép chỉ có hiệu lực cho lần này."
+          }
+        }
+      }
+    },
+    "Allow it for 24 hours or always: only an answer to a question is for a session." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép trong 24 giờ hoặc luôn luôn: chỉ câu trả lời cho một câu hỏi mới có hiệu lực trong một phiên."
+          }
+        }
+      }
+    },
     "Allow it once in the machine's window on its own Mac, with the option to remember it on." : {
       "localizations" : {
         "vi" : {
@@ -10821,42 +10703,42 @@
         }
       }
     },
-    "Allow more" : {
+    "Allow lasts for 24 hours." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cho phép thêm"
+            "value" : "Cho phép có hiệu lực trong 24 giờ."
           }
         }
       }
     },
-    "Allow more, %lld on" : {
+    "Allow lasts for this session." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cho phép thêm, %lld mục đang bật"
+            "value" : "Cho phép có hiệu lực trong phiên này."
           }
         }
       }
     },
-    "Allow on Another Machine…" : {
+    "Allow lasts until you remove it in Permissions." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cho phép trên máy ảo khác…"
+            "value" : "Cho phép có hiệu lực cho đến khi bạn xóa trong Quyền."
           }
         }
       }
     },
-    "Allow the selected row’s agent elsewhere, or revoke everything it may do" : {
+    "Allow the selected agent more, or remove everything it may do" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cho phép agent của hàng đã chọn ở nơi khác hoặc thu hồi mọi quyền của agent"
+            "value" : "Cho phép agent đã chọn thêm quyền hoặc xóa mọi quyền của agent"
           }
         }
       }
@@ -11418,22 +11300,6 @@
         }
       }
     },
-    "Answer %@: %@…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Answer %1$@: %2$@…"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trả lời %1$@: %2$@…"
-          }
-        }
-      }
-    },
     "Answer a question" : {
       "localizations" : {
         "vi" : {
@@ -11454,6 +11320,16 @@
         }
       }
     },
+    "Answer: %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trả lời: %@"
+          }
+        }
+      }
+    },
     "Answer…" : {
       "comment" : "A button that opens an agent's question",
       "localizations" : {
@@ -11461,26 +11337,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Trả lời…"
-          }
-        }
-      }
-    },
-    "Any copy from %@" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mọi bản sao từ %@"
-          }
-        }
-      }
-    },
-    "Any copy into %@" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mọi bản sao vào %@"
           }
         }
       }
@@ -11998,16 +11854,6 @@
         }
       }
     },
-    "Asks again first" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sẽ hỏi lại trước"
-          }
-        }
-      }
-    },
     "Asks to Join: %@" : {
       "localizations" : {
         "vi" : {
@@ -12056,22 +11902,28 @@
         }
       }
     },
+    "Attach USB device %@ to “%@”" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Attach USB device %1$@ to “%2$@”"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gắn thiết bị USB %1$@ vào “%2$@”"
+          }
+        }
+      }
+    },
     "Attach a USB device" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gắn thiết bị USB"
-          }
-        }
-      }
-    },
-    "Attach and detach this Mac’s USB devices" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gắn và tháo thiết bị USB của máy Mac này"
           }
         }
       }
@@ -12778,12 +12630,12 @@
         }
       }
     },
-    "Calls itself %@" : {
+    "Calls itself %@." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tự xưng là %@"
+            "value" : "Tự xưng là %@."
           }
         }
       }
@@ -13074,16 +12926,6 @@
         }
       }
     },
-    "Change an agent’s access limit" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thay đổi giới hạn truy cập của agent"
-          }
-        }
-      }
-    },
     "Change backups of machines" : {
       "localizations" : {
         "vi" : {
@@ -13214,12 +13056,12 @@
         }
       }
     },
-    "Change what the agent may do on the machine" : {
+    "Change what the agent may do" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Thay đổi những gì agent được làm trên máy ảo"
+            "value" : "Thay đổi quyền của agent"
           }
         }
       }
@@ -14293,26 +14135,6 @@
         }
       }
     },
-    "Choose what a program may do on %@ before it asks." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chọn những gì một chương trình được làm trên %@ mà không cần hỏi trước."
-          }
-        }
-      }
-    },
-    "Choose what a program may do on a machine before it asks." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chọn những gì một chương trình được làm trên máy ảo mà không cần hỏi trước."
-          }
-        }
-      }
-    },
     "Choose when OSMates takes snapshots by itself" : {
       "localizations" : {
         "vi" : {
@@ -14891,12 +14713,38 @@
         }
       }
     },
+    "Connect to a blocked destination" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kết nối đến một đích bị chặn"
+          }
+        }
+      }
+    },
     "Connect with ssh" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kết nối bằng ssh"
+          }
+        }
+      }
+    },
+    "Connect “%@” to %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Connect “%1$@” to %2$@"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kết nối “%1$@” đến %2$@"
           }
         }
       }
@@ -15177,16 +15025,6 @@
         }
       }
     },
-    "Copies with these folders last 24 hours from when you save." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quyền sao chép với các thư mục này kéo dài 24 giờ kể từ lúc bạn lưu."
-          }
-        }
-      }
-    },
     "Copy" : {
       "comment" : "A button",
       "localizations" : {
@@ -15194,38 +15032,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sao chép"
-          }
-        }
-      }
-    },
-    "Copy %@ from this Mac to “%@”" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Copy %1$@ from this Mac to “%2$@”"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sao chép %1$@ từ máy Mac này vào “%2$@”"
-          }
-        }
-      }
-    },
-    "Copy %@ from “%@” to %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Copy %1$@ from “%2$@” to %3$@"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sao chép %1$@ từ “%2$@” vào %3$@"
           }
         }
       }
@@ -15290,12 +15096,42 @@
         }
       }
     },
-    "Copy files between it and this Mac" : {
+    "Copy files from it" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sao chép tệp giữa máy ảo và máy Mac này"
+            "value" : "Sao chép tệp từ thư mục này"
+          }
+        }
+      }
+    },
+    "Copy files from “%@”" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sao chép tệp từ “%@”"
+          }
+        }
+      }
+    },
+    "Copy files into it" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sao chép tệp vào thư mục này"
+          }
+        }
+      }
+    },
+    "Copy files into “%@”" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sao chép tệp vào “%@”"
           }
         }
       }
@@ -15691,32 +15527,12 @@
         }
       }
     },
-    "Create machines" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tạo máy ảo"
-          }
-        }
-      }
-    },
     "Create “%@”" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tạo “%@”"
-          }
-        }
-      }
-    },
-    "Create, clone and run throwaway machines" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tạo, nhân bản và chạy máy ảo dùng một lần"
           }
         }
       }
@@ -16100,6 +15916,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Xóa các snapshot của máy ảo trong ứng dụng cũ để ổ đĩa chỉ còn một tệp rồi nhập lại."
+          }
+        }
+      }
+    },
+    "Delete the machine" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xóa máy ảo"
           }
         }
       }
@@ -17653,16 +17479,6 @@
         }
       }
     },
-    "Every session of this agent stays within it from its next call, whatever it is allowed on a machine. The Tools choice in Settings > Agents is another thing: it only sets what the app’s own configuration offers." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mọi phiên của agent này tuân theo giới hạn từ lệnh gọi tiếp theo, dù agent được cho phép làm gì trên một máy ảo. Mục Công cụ trong Cài đặt > Agent là chuyện khác: mục đó chỉ quyết định những gì cấu hình của ứng dụng cung cấp."
-          }
-        }
-      }
-    },
     "Everyone" : {
       "comment" : "A filter: actions of people, agents and OSMates",
       "localizations" : {
@@ -18098,33 +17914,12 @@
         }
       }
     },
-    "Folders whose copies don’t ask" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Các thư mục mà việc sao chép không cần hỏi"
-          }
-        }
-      }
-    },
     "Follow a job" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Theo dõi tác vụ"
-          }
-        }
-      }
-    },
-    "For" : {
-      "comment" : "A menu's label: how long a permission holds",
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thời hạn"
           }
         }
       }
@@ -18156,16 +17951,6 @@
         }
       }
     },
-    "For 24 hours" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trong 24 giờ"
-          }
-        }
-      }
-    },
     "For Your Agents" : {
       "localizations" : {
         "vi" : {
@@ -18182,6 +17967,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cho kho lưu trữ mà máy Mac này không kết nối được"
+          }
+        }
+      }
+    },
+    "For every machine it uses." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho mọi máy ảo mà agent dùng."
           }
         }
       }
@@ -18212,26 +18007,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dành cho nhà cung cấp đặt bucket trong đường dẫn."
-          }
-        }
-      }
-    },
-    "For this session" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trong phiên này"
-          }
-        }
-      }
-    },
-    "For what you turn on now. What it may do already keeps its own time." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Áp dụng cho các mục bạn bật bây giờ. Các quyền sẵn có vẫn giữ thời hạn riêng."
           }
         }
       }
@@ -18349,32 +18124,38 @@
         }
       }
     },
+    "Forward %@ to “%@”" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Forward %1$@ to “%2$@”"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chuyển tiếp %1$@ đến “%2$@”"
+          }
+        }
+      }
+    },
+    "Forward a port" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chuyển tiếp một cổng"
+          }
+        }
+      }
+    },
     "Forward ports" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chuyển tiếp cổng"
-          }
-        }
-      }
-    },
-    "Forward this Mac’s ports to it, and change its network" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chuyển tiếp cổng của máy Mac này đến máy ảo và thay đổi mạng của máy ảo"
-          }
-        }
-      }
-    },
-    "Forward this Mac’s ports to “%@”" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chuyển tiếp cổng của máy Mac này đến “%@”"
           }
         }
       }
@@ -18624,26 +18405,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Từ lần khởi động tiếp theo: bật âm thanh, bật micrô"
-          }
-        }
-      }
-    },
-    "From this Mac" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Từ máy Mac này"
-          }
-        }
-      }
-    },
-    "From “%@”" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Từ “%@”"
           }
         }
       }
@@ -20556,22 +20317,42 @@
         }
       }
     },
-    "It asks to" : {
+    "It asks again the next time it uses a machine." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agent xin quyền"
+            "value" : "Chương trình này sẽ hỏi lại khi dùng máy ảo lần tới."
           }
         }
       }
     },
-    "It asks to install a machine from %@. The machine gets what the file holds." : {
+    "It can see the screen, type, run programs, change files inside, and start or stop it." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agent xin cài đặt máy ảo từ %@. Máy ảo sẽ nhận nội dung của tệp này."
+            "value" : "Chương trình này có thể xem màn hình, gõ phím, chạy chương trình, thay đổi các tệp bên trong và khởi động hoặc dừng máy ảo."
+          }
+        }
+      }
+    },
+    "It can see the screen, type, run programs, change files inside, and start or stop it. It also reaches the folders of this Mac the machine shares: %@." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chương trình này có thể xem màn hình, gõ phím, chạy chương trình, thay đổi các tệp bên trong và khởi động hoặc dừng máy ảo. Chương trình này cũng truy cập được các thư mục của máy Mac này mà máy ảo dùng chung: %@."
+          }
+        }
+      }
+    },
+    "It can use the machines it makes without asking again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chương trình này có thể dùng các máy ảo do nó tạo mà không cần hỏi lại."
           }
         }
       }
@@ -20673,26 +20454,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Máy ảo sẽ tiếp tục từ trạng thái trước đó khi bạn cho chạy tiếp."
-          }
-        }
-      }
-    },
-    "It copies any file from %@ without asking again." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agent sao chép mọi tệp từ %@ mà không hỏi lại."
-          }
-        }
-      }
-    },
-    "It copies any file into %@, and from it, without asking again." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agent sao chép mọi tệp vào %@ và từ đó ra mà không hỏi lại."
           }
         }
       }
@@ -21146,69 +20907,6 @@
         }
       }
     },
-    "It may %@ with %@ while it may create machines." : {
-      "comment" : "What the agent may do, as a list such as see the screen and run programs, then the machine",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "It may %1$@ with %2$@ while it may create machines."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ứng dụng này được %1$@ với %2$@ chừng nào còn được tạo máy ảo."
-          }
-        }
-      }
-    },
-    "It may do nothing on any machine until you allow it again. A session that runs asks first." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agent không được làm gì trên bất kỳ máy ảo nào cho đến khi bạn cho phép lại. Phiên đang chạy sẽ hỏi trước."
-          }
-        }
-      }
-    },
-    "It may do nothing with %@ while it may not create machines." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ứng dụng này không được làm gì với %@ khi chưa được tạo máy ảo."
-          }
-        }
-      }
-    },
-    "It may do nothing with %@, as the machine it was cloned from is gone." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ứng dụng này không được làm gì với %@ vì máy ảo gốc của bản sao này không còn nữa."
-          }
-        }
-      }
-    },
-    "It may do with %@ what it may do with %@." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "It may do with %1$@ what it may do with %2$@."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quyền của ứng dụng này với %1$@ giống như với %2$@."
-          }
-        }
-      }
-    },
     "It needs %@ free while it works and takes several minutes." : {
       "localizations" : {
         "vi" : {
@@ -21325,6 +21023,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Agent chạy với tài khoản của bạn và đăng nhập theo cách riêng. OSMates không đưa cho agent khóa hay mật khẩu nào."
+          }
+        }
+      }
+    },
+    "It sees the machine and its files, and changes nothing." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent xem được máy ảo và các tệp trong đó mà không thay đổi gì."
           }
         }
       }
@@ -21451,6 +21159,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Máy ảo nhận các thiết bị đã trao cho OSMates."
+          }
+        }
+      }
+    },
+    "It uses all of the machine, with the folders of this Mac the machine shares." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent dùng toàn bộ máy ảo, cùng các thư mục của máy Mac này mà máy ảo dùng chung."
           }
         }
       }
@@ -22203,6 +21921,16 @@
         }
       }
     },
+    "Its reason: “%@”" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lý do của chương trình: “%@”"
+          }
+        }
+      }
+    },
     "Its saved memory holds the drive: start it, or start it from its disk." : {
       "localizations" : {
         "vi" : {
@@ -22239,22 +21967,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bộ nhớ đã lưu dùng Rosetta, không được máy Mac này hỗ trợ, nên máy ảo chỉ khởi động được từ ổ đĩa."
-          }
-        }
-      }
-    },
-    "Its session on “%@” was ended. It can use “%@” as before once you allow it." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Its session on “%1$@” was ended. It can use “%2$@” as before once you allow it."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Phiên của agent trên “%1$@” đã kết thúc. Agent có thể dùng “%2$@” như trước khi bạn cho phép."
           }
         }
       }
@@ -22419,12 +22131,12 @@
         }
       }
     },
-    "Its signature does not name who made it, so it can be allowed for 24 hours at most." : {
+    "Its signature does not say who made it, so it can be allowed for 24 hours at most." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chữ ký không cho biết ai tạo ra chương trình này nên chỉ có thể cho phép tối đa 24 giờ."
+            "value" : "Chữ ký của chương trình không cho biết ai tạo ra nó nên chỉ có thể cho phép tối đa 24 giờ."
           }
         }
       }
@@ -23217,6 +22929,160 @@
         }
       }
     },
+    "Let %@ attach “%@” to “%@”?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Let %1$@ attach “%2$@” to “%3$@”?"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép %1$@ gắn “%2$@” vào “%3$@”?"
+          }
+        }
+      }
+    },
+    "Let %@ connect “%@” to %@?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Let %1$@ connect “%2$@” to %3$@?"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép %1$@ kết nối “%2$@” đến %3$@?"
+          }
+        }
+      }
+    },
+    "Let %@ copy files from “%@”?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Let %1$@ copy files from “%2$@”?"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép %1$@ sao chép tệp từ “%2$@”?"
+          }
+        }
+      }
+    },
+    "Let %@ copy files into “%@”?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Let %1$@ copy files into “%2$@”?"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép %1$@ sao chép tệp vào “%2$@”?"
+          }
+        }
+      }
+    },
+    "Let %@ copy “%@” from this Mac?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Let %1$@ copy “%2$@” from this Mac?"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép %1$@ sao chép “%2$@” từ máy Mac này?"
+          }
+        }
+      }
+    },
+    "Let %@ forward %lld ports of this Mac to “%@”?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Let %1$@ forward %2$lld ports of this Mac to “%3$@”?"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép %1$@ chuyển tiếp %2$lld cổng của máy Mac này đến “%3$@”?"
+          }
+        }
+      }
+    },
+    "Let %@ forward port %@ of this Mac to “%@”?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Let %1$@ forward port %2$@ of this Mac to “%3$@”?"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép %1$@ chuyển tiếp cổng %2$@ của máy Mac này đến “%3$@”?"
+          }
+        }
+      }
+    },
+    "Let %@ make virtual machines?" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép %@ tạo máy ảo?"
+          }
+        }
+      }
+    },
+    "Let %@ use “%@”?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Let %1$@ use “%2$@”?"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép %1$@ dùng “%2$@”?"
+          }
+        }
+      }
+    },
+    "Let %@ write “%@” on this Mac?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Let %1$@ write “%2$@” on this Mac?"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép %1$@ ghi “%2$@” vào máy Mac này?"
+          }
+        }
+      }
+    },
     "Let a Mac that chooses Connect to a Mac… pair with this one" : {
       "localizations" : {
         "vi" : {
@@ -23266,22 +23132,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cho phép các máy Mac khác của bạn kết nối"
-          }
-        }
-      }
-    },
-    "Let “%@” reach %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Let “%1$@” reach %2$@"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cho phép “%1$@” truy cập %2$@"
           }
         }
       }
@@ -23353,16 +23203,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Thỏa thuận cấp phép"
-          }
-        }
-      }
-    },
-    "Limited by %@" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bị giới hạn bởi %@"
           }
         }
       }
@@ -23850,6 +23690,16 @@
         }
       }
     },
+    "Look at “%@”" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xem “%@”"
+          }
+        }
+      }
+    },
     "Looking for Macs on this network…" : {
       "localizations" : {
         "vi" : {
@@ -24264,16 +24114,6 @@
         }
       }
     },
-    "Made by %@." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Do %@ tạo."
-          }
-        }
-      }
-    },
     "Made from Template" : {
       "localizations" : {
         "vi" : {
@@ -24424,6 +24264,16 @@
         }
       }
     },
+    "Make machines, and use them" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tạo và dùng máy ảo"
+          }
+        }
+      }
+    },
     "Make one for this Mac's machine ID on your TablePro Account, in Devices > Create offline file." : {
       "localizations" : {
         "vi" : {
@@ -24460,6 +24310,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tạo mẫu cho công việc Xcode trong Terminal."
+          }
+        }
+      }
+    },
+    "Make virtual machines" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tạo máy ảo"
           }
         }
       }
@@ -25841,16 +25701,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Không tìm thấy sự cố"
-          }
-        }
-      }
-    },
-    "No Questions Waiting" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Không có câu hỏi nào đang chờ"
           }
         }
       }
@@ -27346,6 +27196,16 @@
         }
       }
     },
+    "OSMates can’t tell which program it is, so it can be allowed for this session only." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSMates không xác định được đây là chương trình nào nên chỉ có thể cho phép trong phiên này."
+          }
+        }
+      }
+    },
     "OSMates can’t use the local network, so it can’t find Macs nearby. Turn on OSMates in System Settings > Privacy & Security > Local Network." : {
       "localizations" : {
         "vi" : {
@@ -27440,16 +27300,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OSMates không lưu được “%1$@” trước nên vi chương trình được giữ nguyên: %2$@"
-          }
-        }
-      }
-    },
-    "OSMates could not tell which program it is, so it can be allowed for this session only." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OSMates không xác định được đây là chương trình nào nên chỉ có thể cho phép trong phiên này."
           }
         }
       }
@@ -28479,16 +28329,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Trên macOS 27.0, dịch vụ chia sẻ mạng ngừng trả lời nếu chế độ chạy ẩn của tường lửa không bật. Trong khi chưa khởi động lại máy Mac, hãy chạy sudo pfctl -E trong Terminal, lệnh này không nạp quy tắc lọc nào, rồi khởi động lại máy ảo. Để sửa hẳn, hãy bật tường lửa trong Cài đặt hệ thống > Mạng > Tường lửa, bật mục “Bật chế độ chạy ẩn” trong Tùy chọn rồi khởi động lại máy Mac."
-          }
-        }
-      }
-    },
-    "On new machines it may only create, clone and run throwaway machines." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trên máy ảo mới, agent chỉ được tạo, nhân bản và chạy máy ảo dùng một lần."
           }
         }
       }
@@ -29744,26 +29584,6 @@
         }
       }
     },
-    "Partly for its session" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Một phần cho phiên này"
-          }
-        }
-      }
-    },
-    "Partly until %@" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Một phần đến %@"
-          }
-        }
-      }
-    },
     "Passkey for %@" : {
       "localizations" : {
         "vi" : {
@@ -29967,6 +29787,16 @@
         }
       }
     },
+    "Permission for %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quyền của %@"
+          }
+        }
+      }
+    },
     "Permissions" : {
       "comment" : "What agents and clients may do",
       "localizations" : {
@@ -30051,6 +29881,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cổng %1$@ của tên tailnet đang phục vụ %2$@"
+          }
+        }
+      }
+    },
+    "Port %@ of this Mac to %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Port %1$@ of this Mac to %2$@"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cổng %1$@ của máy Mac này đến %2$@"
           }
         }
       }
@@ -30397,6 +30243,16 @@
         }
       }
     },
+    "Programs in a machine can be allowed that machine’s snapshots only." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Các chương trình trong máy ảo chỉ có thể được phép dùng snapshot của chính máy ảo đó."
+          }
+        }
+      }
+    },
     "Programs in the machine" : {
       "localizations" : {
         "vi" : {
@@ -30427,12 +30283,12 @@
         }
       }
     },
-    "Programs on this Mac that trust localhost, such as browsers and sign-in redirects, reach what the machine serves there. Only this Mac reaches these ports." : {
+    "Programs on this Mac will reach the machine there: %@." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chương trình trên máy Mac này tin cậy localhost, như trình duyệt và chuyển hướng đăng nhập, truy cập được những gì máy ảo phục vụ ở đó. Chỉ máy Mac này truy cập được các cổng này."
+            "value" : "Các chương trình trên máy Mac này sẽ truy cập máy ảo tại đó: %@."
           }
         }
       }
@@ -30773,16 +30629,6 @@
         }
       }
     },
-    "Read %@ on this Mac" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Đọc %@ trên máy Mac này"
-          }
-        }
-      }
-    },
     "Read Only" : {
       "localizations" : {
         "vi" : {
@@ -30834,16 +30680,6 @@
         }
       }
     },
-    "Read and write its files" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Đọc và ghi tệp trong máy ảo"
-          }
-        }
-      }
-    },
     "Read it again." : {
       "localizations" : {
         "vi" : {
@@ -30880,26 +30716,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Đọc nhật ký"
-          }
-        }
-      }
-    },
-    "Read only" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chỉ đọc"
-          }
-        }
-      }
-    },
-    "Read only, %@" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chỉ đọc, %@"
           }
         }
       }
@@ -31780,22 +31596,32 @@
         }
       }
     },
-    "Remove %@" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Xóa %@"
-          }
-        }
-      }
-    },
     "Remove Destination" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Xóa đích"
+          }
+        }
+      }
+    },
+    "Remove Everything" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xóa tất cả"
+          }
+        }
+      }
+    },
+    "Remove Everything for %@…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xóa mọi quyền của %@…"
           }
         }
       }
@@ -31856,6 +31682,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Xóa nhóm runner"
+          }
+        }
+      }
+    },
+    "Remove everything %@ may do?" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xóa mọi quyền của %@?"
           }
         }
       }
@@ -32843,26 +32679,6 @@
         }
       }
     },
-    "Revoke Everything" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thu hồi tất cả"
-          }
-        }
-      }
-    },
-    "Revoke Everything for %@…" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thu hồi tất cả của %@…"
-          }
-        }
-      }
-    },
     "Revoke a Remote token" : {
       "localizations" : {
         "vi" : {
@@ -32889,16 +32705,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Thu hồi quyền truy cập của agent"
-          }
-        }
-      }
-    },
-    "Revoke everything %@ may do?" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thu hồi mọi quyền của %@?"
           }
         }
       }
@@ -33106,18 +32912,18 @@
         }
       }
     },
-    "Root and administrators in “%@” run osmates-agent host, and so can agents allowed to run programs as an administrator in it. A revert saves “%@” first as its snapshot policy says." : {
+    "Root and administrators in “%@” run osmates-agent host, and so can agents that use it. A revert saves “%@” first as its snapshot policy says." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Root and administrators in “%1$@” run osmates-agent host, and so can agents allowed to run programs as an administrator in it. A revert saves “%2$@” first as its snapshot policy says."
+            "value" : "Root and administrators in “%1$@” run osmates-agent host, and so can agents that use it. A revert saves “%2$@” first as its snapshot policy says."
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Root và quản trị viên trong “%1$@” chạy được osmates-agent host, các agent được phép chạy chương trình với quyền quản trị viên trong đó cũng vậy. Khi khôi phục, “%2$@” được lưu trước theo chính sách snapshot của máy ảo."
+            "value" : "Root và quản trị viên trong “%1$@” chạy được osmates-agent host, các agent dùng máy ảo này cũng vậy. Khi khôi phục, “%2$@” được lưu trước theo chính sách snapshot của máy ảo."
           }
         }
       }
@@ -33264,36 +33070,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chạy trong bản sao dùng một lần"
-          }
-        }
-      }
-    },
-    "Run programs as an account that is not an administrator" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chạy chương trình bằng tài khoản không phải quản trị viên"
-          }
-        }
-      }
-    },
-    "Run programs as an administrator or the system" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chạy chương trình với quyền quản trị viên hoặc hệ thống"
-          }
-        }
-      }
-    },
-    "Run programs as an administrator, “%@” or the system" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chạy chương trình với quyền quản trị viên, “%@” hoặc hệ thống"
           }
         }
       }
@@ -34098,16 +33874,6 @@
         }
       }
     },
-    "See its screen, state and logs" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Xem màn hình, trạng thái và nhật ký của máy ảo"
-          }
-        }
-      }
-    },
     "See what you viewed before" : {
       "localizations" : {
         "vi" : {
@@ -34523,16 +34289,6 @@
         }
       }
     },
-    "Shared folders" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thư mục được chia sẻ"
-          }
-        }
-      }
-    },
     "Shared folders are for machines in the library." : {
       "localizations" : {
         "vi" : {
@@ -34695,16 +34451,6 @@
         }
       }
     },
-    "Show New Machines Permissions" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hiển thị quyền trên máy ảo mới"
-          }
-        }
-      }
-    },
     "Show OSMates in the menu bar" : {
       "comment" : "A setting's label: OSMates' item in the Mac's menu bar",
       "localizations" : {
@@ -34722,16 +34468,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hiển thị quyền trên máy ảo này"
-          }
-        }
-      }
-    },
-    "Show Permissions of %@" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hiển thị quyền của %@"
           }
         }
       }
@@ -35676,16 +35412,6 @@
         }
       }
     },
-    "Signed by %@" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Do %@ ký"
-          }
-        }
-      }
-    },
     "Signed by Apple" : {
       "localizations" : {
         "vi" : {
@@ -36428,16 +36154,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Khởi động “%@” vào chế độ khôi phục macOS từ ổ đĩa?"
-          }
-        }
-      }
-    },
-    "Start, stop, clone, rename and delete it, and grow its disk" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Khởi động, dừng, nhân bản, đổi tên và xóa máy ảo, và tăng kích cỡ ổ đĩa của máy ảo"
           }
         }
       }
@@ -37349,22 +37065,22 @@
         }
       }
     },
-    "Take and revert snapshots" : {
+    "Take and restore its snapshots" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tạo snapshot và khôi phục về snapshot"
+            "value" : "Tạo và khôi phục snapshot của máy ảo"
           }
         }
       }
     },
-    "Take back what the agent may do on the machine" : {
+    "Take back what the agent may do" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Thu hồi những gì agent được làm trên máy ảo"
+            "value" : "Thu hồi quyền của agent"
           }
         }
       }
@@ -37677,6 +37393,16 @@
         }
       }
     },
+    "That is longer than was offered." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thời hạn đó dài hơn mức được đưa ra."
+          }
+        }
+      }
+    },
     "That isn’t a recovery key." : {
       "localizations" : {
         "vi" : {
@@ -37744,16 +37470,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tải về Simulator %@"
-          }
-        }
-      }
-    },
-    "The Access Limit did not change" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Giới hạn truy cập không thay đổi"
           }
         }
       }
@@ -41318,12 +41034,12 @@
         }
       }
     },
-    "The permission was not revoked" : {
+    "The permission was not removed" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chưa thu hồi quyền"
+            "value" : "Không xóa được quyền"
           }
         }
       }
@@ -41562,16 +41278,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Đã bỏ qua thư mục chia sẻ “%@”: máy ảo không nhận được thư mục này."
-          }
-        }
-      }
-    },
-    "The sheet now shows what it may do there, with your changes on it. Check them, then save again." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bảng này hiện đã hiển thị những gì agent được làm ở đó, kèm các thay đổi của bạn. Hãy kiểm tra rồi lưu lại."
           }
         }
       }
@@ -42541,6 +42247,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Máy Mac này không chạy được máy ảo."
+          }
+        }
+      }
+    },
+    "This Mac can’t use the device until it is detached." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac này không thể dùng thiết bị cho đến khi thiết bị được tháo ra."
           }
         }
       }
@@ -43626,6 +43342,26 @@
         }
       }
     },
+    "This Session" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phiên này"
+          }
+        }
+      }
+    },
+    "This Time" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lần này"
+          }
+        }
+      }
+    },
     "This build doesn’t send reports." : {
       "localizations" : {
         "vi" : {
@@ -43652,16 +43388,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bản dựng này không tự cập nhật. Chỉ bản OSMates tải về từ osmates.com mới nhận được bản cập nhật. Thay đổi các mục này trong Cài đặt > Quyền riêng tư và Cài đặt > Cập nhật."
-          }
-        }
-      }
-    },
-    "This copy" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chỉ lần sao chép này"
           }
         }
       }
@@ -44072,16 +43798,6 @@
         }
       }
     },
-    "This session" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Phiên này"
-          }
-        }
-      }
-    },
     "This session is recorded" : {
       "localizations" : {
         "vi" : {
@@ -44304,32 +44020,12 @@
         }
       }
     },
-    "To this Mac" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Đến máy Mac này"
-          }
-        }
-      }
-    },
     "To turn it off, choose OSMates > Settings, then General." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Để tắt, chọn OSMates > Cài đặt, rồi chọn Cài đặt chung."
-          }
-        }
-      }
-    },
-    "To “%@”" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Đến “%@”"
           }
         }
       }
@@ -44916,26 +44612,6 @@
         }
       }
     },
-    "Type and click" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gõ phím và bấm chuột"
-          }
-        }
-      }
-    },
-    "Type and click as “%@”, an administrator" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gõ phím và bấm chuột với tư cách “%@”, một quản trị viên"
-          }
-        }
-      }
-    },
     "Type it in parts, or paste it." : {
       "localizations" : {
         "vi" : {
@@ -45079,6 +44755,22 @@
         }
       }
     },
+    "USB device %@ to %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "USB device %1$@ to %2$@"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thiết bị USB %1$@ vào %2$@"
+          }
+        }
+      }
+    },
     "USB device attached" : {
       "localizations" : {
         "vi" : {
@@ -45151,16 +44843,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hoàn tác phiên của %1$@ trên “%2$@”?"
-          }
-        }
-      }
-    },
-    "Undo Agent Session does not restore what it changes in them." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hoàn tác phiên của agent không khôi phục những gì agent thay đổi trong các thư mục đó."
           }
         }
       }
@@ -46050,22 +45732,22 @@
         }
       }
     },
-    "Use “%@” again" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dùng lại “%@”"
-          }
-        }
-      }
-    },
     "Use “%@”’s recovery key on this Mac?" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dùng khóa khôi phục của “%@” trên máy Mac này?"
+          }
+        }
+      }
+    },
+    "Use, as %@ made it" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dùng, vì %@ đã tạo máy ảo này"
           }
         }
       }
@@ -46148,16 +45830,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sử dụng"
-          }
-        }
-      }
-    },
-    "Uses OSMates’ command line" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dùng dòng lệnh của OSMates"
           }
         }
       }
@@ -46316,6 +45988,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Xem"
+          }
+        }
+      }
+    },
+    "View Only" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ xem"
           }
         }
       }
@@ -46777,22 +46459,6 @@
         }
       }
     },
-    "What %@ may do on %@ changed while you edited it." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "What %1$@ may do on %2$@ changed while you edited it."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quyền của %1$@ trên %2$@ đã thay đổi trong khi bạn chỉnh sửa."
-          }
-        }
-      }
-    },
     "What It Reaches" : {
       "comment" : "A settings section's title: what of the Mac and the network the machine can get at",
       "localizations" : {
@@ -46925,16 +46591,6 @@
         }
       }
     },
-    "What it may do here lasts for its session; Save keeps it for the time chosen." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quyền của agent ở đây có hiệu lực trong phiên này; bấm Lưu để giữ trong thời gian đã chọn."
-          }
-        }
-      }
-    },
     "What the agent may do did not change" : {
       "localizations" : {
         "vi" : {
@@ -47005,16 +46661,6 @@
         }
       }
     },
-    "What you turn off stops at its next call." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Những gì bạn tắt sẽ dừng ở lần gọi tiếp theo của agent."
-          }
-        }
-      }
-    },
     "What “%@” wrote since %@ is lost." : {
       "localizations" : {
         "en" : {
@@ -47051,12 +46697,12 @@
         }
       }
     },
-    "When an agent first uses a machine, OSMates asks you here." : {
+    "When an agent first uses a machine, OSMates asks you." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Khi một agent dùng máy ảo lần đầu, OSMates hỏi bạn ở đây."
+            "value" : "Khi một agent dùng máy ảo lần đầu, OSMates sẽ hỏi bạn."
           }
         }
       }
@@ -47113,12 +46759,12 @@
         }
       }
     },
-    "Which agents may use “%@”, and what each may do, are in the library’s Permissions." : {
+    "Which agents may use “%@” is in the library’s Permissions." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mục Quyền trong thư viện cho biết agent nào được dùng “%@” và mỗi agent được làm gì."
+            "value" : "Các agent được phép dùng “%@” nằm trong mục Quyền của thư viện."
           }
         }
       }
@@ -49259,6 +48905,24 @@
         }
       }
     },
+    "access.use" : {
+      "comment" : "What an agent may do with a virtual machine: use it, the other choice being View Only",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Use"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sử dụng"
+          }
+        }
+      }
+    },
     "activate" : {
       "comment" : "A word that finds a setting in the search, never shown",
       "localizations" : {
@@ -49616,17 +49280,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "gắn"
-          }
-        }
-      }
-    },
-    "attach USB devices" : {
-      "comment" : "What an agent may do: a verb phrase after “It may”, or a row of its own. Joined with others into a list",
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "gắn thiết bị USB"
           }
         }
       }
@@ -50234,17 +49887,6 @@
         }
       }
     },
-    "copy files with this Mac" : {
-      "comment" : "What an agent may do: a verb phrase after “It may”, or a row of its own. Joined with others into a list",
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "sao chép tệp với máy Mac này"
-          }
-        }
-      }
-    },
     "cores" : {
       "comment" : "A word that finds a setting in the search, never shown",
       "localizations" : {
@@ -50657,17 +50299,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "quên"
-          }
-        }
-      }
-    },
-    "forward ports" : {
-      "comment" : "What an agent may do: a verb phrase after “It may”, or a row of its own. Joined with others into a list",
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "chuyển tiếp cổng"
           }
         }
       }
@@ -51977,23 +51608,6 @@
         }
       }
     },
-    "localhost:%@ on this Mac to %@ in the guest" : {
-      "comment" : "A forwarded port: its address on the Mac, then in the machine",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "localhost:%1$@ on this Mac to %2$@ in the guest"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "localhost:%1$@ trên máy Mac này đến %2$@ trong máy ảo"
-          }
-        }
-      }
-    },
     "location" : {
       "comment" : "A word that finds a setting in the search, never shown",
       "localizations" : {
@@ -52752,17 +52366,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "quản lý"
-          }
-        }
-      }
-    },
-    "manage its lifecycle" : {
-      "comment" : "What an agent may do: a verb phrase after “It may”, or a row of its own. Joined with others into a list",
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "quản lý vòng đời của máy ảo"
           }
         }
       }
@@ -53550,6 +53153,24 @@
         }
       }
     },
+    "question.keep" : {
+      "comment" : "The button that answers no to deleting a virtual machine",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Keep"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giữ lại"
+          }
+        }
+      }
+    },
     "quit" : {
       "comment" : "A word that finds a setting in the search, never shown",
       "localizations" : {
@@ -53557,17 +53178,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "thoát"
-          }
-        }
-      }
-    },
-    "read and write files" : {
-      "comment" : "What an agent may do: a verb phrase after “It may”, or a row of its own. Joined with others into a list",
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "đọc và ghi tệp"
           }
         }
       }
@@ -53865,28 +53475,6 @@
         }
       }
     },
-    "run programs" : {
-      "comment" : "What an agent may do: a verb phrase after “It may”, or a row of its own. Joined with others into a list",
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "chạy chương trình"
-          }
-        }
-      }
-    },
-    "run programs as an administrator" : {
-      "comment" : "What an agent may do: a verb phrase after “It may”, or a row of its own. Joined with others into a list",
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "chạy chương trình với quyền quản trị viên"
-          }
-        }
-      }
-    },
     "sandbox" : {
       "comment" : "A word that finds a setting in the search, never shown",
       "localizations" : {
@@ -53982,17 +53570,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "bảo mật"
-          }
-        }
-      }
-    },
-    "see the screen" : {
-      "comment" : "What an agent may do: a verb phrase after “It may”, or a row of its own. Joined with others into a list",
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "xem màn hình"
           }
         }
       }
@@ -54416,17 +53993,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ổ đĩa hệ thống"
-          }
-        }
-      }
-    },
-    "take and revert snapshots" : {
-      "comment" : "What an agent may do: a verb phrase after “It may”, or a row of its own. Joined with others into a list",
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "tạo snapshot và khôi phục về snapshot"
           }
         }
       }
@@ -55767,17 +55333,6 @@
         }
       }
     },
-    "type and click" : {
-      "comment" : "What an agent may do: a verb phrase after “It may”, or a row of its own. Joined with others into a list",
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "gõ phím và bấm chuột"
-          }
-        }
-      }
-    },
     "udp %@ needs its ports" : {
       "comment" : "What is wrong with an allowlist rule, after a colon",
       "localizations" : {
@@ -56141,17 +55696,6 @@
         }
       }
     },
-    "“%@”" : {
-      "comment" : "A program's or an app's name inside a sentence",
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@”"
-          }
-        }
-      }
-    },
     "“%@” (unverified)" : {
       "localizations" : {
         "vi" : {
@@ -56239,16 +55783,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@” đã có mã khóa trên khóa bảo mật này"
-          }
-        }
-      }
-    },
-    "“%@” and its disk are deleted. This cannot be undone." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” và ổ đĩa của máy ảo này sẽ bị xóa. Bạn không thể hoàn tác tác vụ này."
           }
         }
       }
@@ -57483,60 +57017,6 @@
         }
       }
     },
-    "“%@”, its disk and its %lld snapshots are deleted. This cannot be undone." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%1$@”, its disk and %#@snapshots@ are deleted. This cannot be undone."
-          },
-          "substitutions" : {
-            "snapshots" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "its snapshot"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "its %arg snapshots"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%1$@”, ổ đĩa và %#@snapshots@ snapshot của máy ảo này sẽ bị xóa. Bạn không thể hoàn tác tác vụ này."
-          },
-          "substitutions" : {
-            "snapshots" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "“%@”, snapshot “%@”" : {
       "localizations" : {
         "en" : {
@@ -57566,38 +57046,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%1$@”: %2$@"
-          }
-        }
-      }
-    },
-    "“%@”: %@, read and write" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "“%1$@”: %2$@, read and write"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%1$@”: %2$@, đọc và ghi"
-          }
-        }
-      }
-    },
-    "“%@”: %@, read only" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "“%1$@”: %2$@, read only"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%1$@”: %2$@, chỉ đọc"
           }
         }
       }

@@ -64,7 +64,7 @@ import Testing
         let temporary: Set<String> = [
             "macOSMachineLimit", "previousWorkerRunning", "workerNotReady", "machinePaused", "guestAgentBusy",
             "guestAgentSilent", "diskBeingCompacted", "diskBeingGrown", "machineBeingReverted", "updatePending",
-            "otherBuild", "approvalPending", "approvalExpired", "controlHeld", "controlPausedByPerson",
+            "otherBuild", "approvalPending", "controlHeld", "controlPausedByPerson",
             "machineOffline", "machineBeingMoved", "machineIdentifierInUse",
             "accountUnreachable", "accountKeychainUnavailable", "loginScreenKeptKeys", "fragmentedDiskWhileRunning",
         ]

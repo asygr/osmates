@@ -62,20 +62,20 @@ struct IntegrationEnvironment: Sendable {
     static let windowsAgentPublisher = setting("OSMATES_WINDOWS_AGENT_PUBLISHER")
 
     // The test runner starts `osmates mcp`, so it is the agent's client. It is signed ad hoc, by a code that changes with
-    // Xcode, so every run allows it again, for 24 hours (ADR-0077).
+    // Xcode, so every run allows it again, for 24 hours (ADR-0282).
     static var runner: String {
         Bundle.main.executablePath ?? CommandLine.arguments[0]
     }
 
     func allowAgents(
-        on machine: String, scopes: [AgentScope] = AgentScope.allCases, folders: [URL] = [], client: String = runner
+        on machine: String, viewOnly: Bool = false, folders: [URL] = [], client: String = runner
     ) throws {
-        try Self.run(
-            cli,
-            [
-                "agents", "allow", client, "--vm", machine, "--scope", scopes.map(\.rawValue).joined(separator: ","),
-                "--for", "24h",
-            ] + folders.flatMap { ["--folder", $0.path] })
+        let things =
+            [["--vm", machine] + (viewOnly ? ["--view-only"] : [])]
+            + folders.flatMap { [["--copy-from", $0.path], ["--copy-into", $0.path]] }
+        for thing in things {
+            try Self.run(cli, ["agents", "allow", client] + thing + ["--for", "24h"])
+        }
     }
 
     func allowAgentsToMakeMachines(client: String = runner) throws {

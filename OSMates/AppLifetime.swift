@@ -4,35 +4,33 @@ import OSMatesApplication
 import OSMatesDomain
 import OSMatesPresentation
 
-// What follows osmatesd for as long as the app runs, with or without a window: the library's and the questions' models,
-// the update's checks and its call to finish (ADR-0111).
+// What follows osmatesd for as long as the app runs, with or without a window (ADR-0111).
 @MainActor
 final class AppLifetime {
     static var current: AppLifetime?
 
     private let library: LibraryModel
-    private let approvals: ApprovalModel
+    let questions: AgentQuestions
+    private let questionPanel: AgentQuestionPanel
     private let update: UpdateModel
     private let registration: ServiceRegistration
     private let commandLine: CommandLineModel
     private let askToFinishUpdate: @MainActor () -> Void
-    private let showWaitingQuestion: @MainActor () -> Void
     private var isStarted = false
     private var activations: (any NSObjectProtocol)?
     private var menuToolTips: (any NSObjectProtocol)?
 
     init(
-        library: LibraryModel, approvals: ApprovalModel, update: UpdateModel, registration: ServiceRegistration,
-        commandLine: CommandLineModel, askToFinishUpdate: @escaping @MainActor () -> Void,
-        showWaitingQuestion: @escaping @MainActor () -> Void
+        library: LibraryModel, questions: AgentQuestions, update: UpdateModel, registration: ServiceRegistration,
+        commandLine: CommandLineModel, askToFinishUpdate: @escaping @MainActor () -> Void
     ) {
         self.library = library
-        self.approvals = approvals
+        self.questions = questions
+        questionPanel = AgentQuestionPanel(questions: questions)
         self.update = update
         self.registration = registration
         self.commandLine = commandLine
         self.askToFinishUpdate = askToFinishUpdate
-        self.showWaitingQuestion = showWaitingQuestion
     }
 
     // The app delegate starts it once a launch with windows finished, so a command's launch follows nothing
@@ -41,7 +39,8 @@ final class AppLifetime {
         guard !isStarted else { return }
         isStarted = true
         library.follow()
-        approvals.follow()
+        questions.approvals.follow()
+        questionPanel.follow()
         activations = NotificationCenter.default.addObserver(
             forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -72,10 +71,9 @@ final class AppLifetime {
         return Dictionary(machines.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
     }
 
-    // Coming back from System Settings shows here too. A window the person's click brings forward does not wait for the
-    // update's check; a question that waits comes in front of it (ADR-0077 point 7).
+    // Coming back from System Settings shows here too.
     private func becameActive() {
-        showWaitingQuestion()
+        questionPanel.show()
         registration.refresh()
         Task { await library.appBecameActive() }
         Task { await library.refreshRoaming() }

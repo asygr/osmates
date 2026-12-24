@@ -469,3 +469,6 @@ user cannot already do.
 - Point 1 is amended by [ADR-0249](0249-windows-apps-in-mac-windows.md) on 2026-12-09: `com.osmates.OSMates.Daemon.launcher` takes any process and checks each
   message's sender against the code directory hashes of the launchers osmatesd wrote; it serves one request, a
   launcher's connection to its machine's worker.
+- Points 3, 4, 6, 7 and 8, point 5's profile kept for each client, and the amendments that change them, are superseded by
+  [ADR-0282](0282-one-yes-for-each-machine.md) on 2026-12-24: no scopes, one yes for each machine, a yes for a folder on every machine, answers its sessions share,
+  and a call that waits in place of a link. In point 9, End Session makes only the program whose session it was ask again.

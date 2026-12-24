@@ -148,7 +148,7 @@ import Testing
         await supervisor.record(with: recording)
         let machine = try await recorded(try await world.machine())
         try await world.run(machine)
-        try await world.grant([.input], on: .machine("dev"))
+        try await world.allowUse()
         let gate = world.gate(try await world.session())
         recording.holdLeaseStarts()
         let input = Task { try await gate.perform([.press(Keystroke(.shift))], on: machine.id, by: .agent, frame: nil) }

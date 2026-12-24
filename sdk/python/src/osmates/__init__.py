@@ -3,7 +3,6 @@ from .client import Execution, Machine, OSMates
 from .computer import Computer, ComputerError
 from .errors import (
     ERROR_CODES,
-    ApprovalExpiredError,
     ApprovalPendingError,
     ApprovalRefusedError,
     CheckFailedError,
@@ -51,7 +50,6 @@ __version__ = "0.1.0"
 __all__ = [
     "ERROR_CODES",
     "ActionsResult",
-    "ApprovalExpiredError",
     "ApprovalPendingError",
     "ApprovalRefusedError",
     "CheckFailedError",

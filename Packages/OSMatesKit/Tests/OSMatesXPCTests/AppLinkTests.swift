@@ -72,7 +72,7 @@ import Testing
         {
             let link = AppLink(machine: machine, destination: destination)
             #expect(AppLink(link.url) == link)
-            #expect(link.url.scheme == "osmates" && ApprovalID(url: link.url) == nil)
+            #expect(link.url.scheme == "osmates")
         }
     }
 

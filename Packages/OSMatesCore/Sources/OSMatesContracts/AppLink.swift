@@ -17,7 +17,7 @@ public struct AppLink: Hashable, Sendable {
         case authorize(TPMAuthorization)
     }
 
-    public static let scheme = ApprovalID.scheme
+    public static let scheme = CloudConsentID.scheme
     static let host = "machine"
 
     public var machine: VirtualMachineID

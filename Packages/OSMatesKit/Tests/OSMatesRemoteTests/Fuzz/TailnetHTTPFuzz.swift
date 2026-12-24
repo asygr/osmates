@@ -98,12 +98,7 @@ enum TailnetHTTPFuzz {
             questions: [
                 ApprovalRequest(
                     id: question, sequence: 1, client: AgentClient(key: "team:T:agent", kind: .team, name: "agent"),
-                    session: .remote(RemoteSessionID()),
-                    subject: .grant(
-                        GrantQuestion(
-                            target: .machine(VirtualMachineID()), machineName: "dev", needed: [.observe, .input],
-                            offered: [.guestFiles])),
-                    createdAt: .now)
+                    subject: .machine(VirtualMachineID(), name: "dev", shares: []), createdAt: .now)
             ])
         let sessions = WebSessions()
         await sessions.follow([

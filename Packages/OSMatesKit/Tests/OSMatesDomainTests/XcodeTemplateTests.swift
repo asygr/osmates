@@ -152,9 +152,9 @@ import Testing
     @Test func anAgentCannotMakeIt() {
         let job = JobRequest.createMachine(Self.request())
         #expect(throws: AgentOperationError.personOnly("Making a template")) {
-            try AgentOperation.classify(job, by: "agent", media: nil, diffs: "/diffs") { _ in
-                throw AgentOperationError.personOnly("no machine")
-            }
+            try AgentOperation.classify(
+                job, by: "agent", media: nil, place: { .folder(path: $0, access: $1) },
+                machine: { _ in throw AgentOperationError.personOnly("no machine") })
         }
     }
 }

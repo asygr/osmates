@@ -23,7 +23,7 @@ extension ServiceError: EncodedCases {
         case diskGrowthNeedsClones, installationEnded, sshUnavailable, sshHostKeyChanged, sshHostKeysUnreadable
         case settingOutOfRange, settingNeedsStoppedMachine, ambiguousSnapshot, snapshotNameInUse, guestAgentSilent
         case guestAgentStalled, guestProcessLost, displayNotDrawn, frameOutdated, workerNotAnswering, inputNotSent
-        case notPermitted, approvalPending, approvalRefused, approvalExpired, controlHeld, controlPausedByPerson
+        case notPermitted, approvalPending, approvalRefused, controlHeld, controlPausedByPerson
         case controlEnded, notThisSessionsProcess, notThisSessionsJob, invalidForward, forwardUnavailable
         case guestConnectFailed, noSuchGuestTunnel, workspaceRefused, noWorkspace, gitUnavailable, updatePending
         case otherBuild, serviceUnreachable, machineInUse, auditUnavailable, remoteUnavailable, remoteTokenRefused
@@ -151,7 +151,6 @@ extension ServiceError: EncodedCases {
         case .notPermitted: .notPermitted
         case .approvalPending: .approvalPending
         case .approvalRefused: .approvalRefused
-        case .approvalExpired: .approvalExpired
         case .controlHeld: .controlHeld
         case .controlPausedByPerson: .controlPausedByPerson
         case .controlEnded: .controlEnded

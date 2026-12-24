@@ -3,12 +3,19 @@ import OSMatesApplication
 import OSMatesDomain
 import XCTest
 
-// Permissions and the Agent Question window (ADR-0155 point 11).
 extension UITestSupport {
-    // By the scene's identifier: its title is the question.
+    // A nonactivating panel is a dialog to accessibility, not one of the app's windows.
     @MainActor
-    static func questionWindow(of app: XCUIApplication) -> XCUIElement {
-        app.windows["agent-question"]
+    static func questionPanel(of app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any)["question.window"].firstMatch
+    }
+
+    // Buttons take a click a second after the question came.
+    @MainActor
+    static func answer(_ button: String, in question: XCUIElement) {
+        let button = question.buttons[button]
+        XCTAssertTrue(waitUntil(timeout: 10) { button.exists && button.isEnabled })
+        button.click()
     }
 
     // What `osmates agents list --json` says the person sees.

@@ -27,8 +27,7 @@ extension IntegrationTests {
             _ = try? environment.run(environment.cli, "agents", "revoke", IntegrationEnvironment.runner)
         }
 
-        // The Agent Question window, opened by the question's link as the notification's click opens it, names the
-        // runner by its signature; For 24 Hours and Allow, then after a revocation Don't Allow, and the window goes.
+        // The panel names the runner by its signature; its first choice for an ad hoc program is 24 hours.
         @Test(.enabled(if: Accessibility.isTrusted), .timeLimit(.minutes(10)))
         func aNewClientIsAskedOnTheMac() async throws {
             let environment = try #require(environment)
@@ -41,44 +40,41 @@ extension IntegrationTests {
             let signature = try SystemCodeIdentity(processes: SystemProcessMonitor())
                 .signature(ofExecutable: IntegrationEnvironment.runner)
             let runner = AgentClient(signature: signature)
+            let asksForMachine = { @Sendable (subject: ApprovalSubject) in
+                if case .machine(_, name, _) = subject { true } else { false }
+            }
 
-            let asked = try replies.call(session, "screen_capture", ["vm": name, "max_long_edge": 256])
-            #expect(text(asked).contains("asking the person on the Mac"), "\(text(asked))")
-            let window = try #require(
-                try await environment.openQuestion(
-                    session: session, machine: name, replies: replies,
-                    matching: { if case .grant(let grant) = $0 { grant.needed == [.observe] } else { false } }))
-            let title = try #require(try await window.waitForElement("question.title"))
-            let words = try #require(Accessibility.value(of: title))
-            #expect(words.contains(runner.name), "\(words)")
-            let duration = try #require(try await window.waitForElement("question.duration"))
-            #expect(try await Accessibility.choose("For 24 Hours", in: duration))
-            let allow = try #require(try await window.waitForElement("question.allow"))
-            #expect(Accessibility.press(allow))
-            let captured = try replies.call(session, "screen_capture", ["vm": name, "max_long_edge": 256])
-            #expect(captured["isError"] == nil, "\(text(captured))")
+            let capturing = Task {
+                let reply = try replies.call(session, "screen_capture", ["vm": name, "max_long_edge": 256])
+                return (failed: reply["isError"] != nil, text: text(reply))
+            }
+            let window = try #require(try await environment.question(replies: replies, matching: asksForMachine))
+            #expect(window.question.client.name == runner.name)
+            #expect(window.question.durations.first == .day)
+            #expect(try await window.press("question.allow"))
+            let captured = try await capturing.value
+            #expect(!captured.failed, "\(captured.text)")
+            let changed = try replies.call(session, "vm_exec", ["vm": name, "argv": ["true"]])
+            #expect(changed["isError"] == nil, "one yes covers the machine: \(text(changed))")
 
             revoke(environment)
-            let asking = Task { _ = try replies.call(session, "screen_capture", ["vm": name, "max_long_edge": 256]) }
-            let deniedWindow = try #require(
-                try await environment.openQuestion(
-                    session: session, machine: name, replies: replies,
-                    matching: { if case .grant(let grant) = $0 { grant.needed == [.observe] } else { false } }))
-            let deny = try #require(try await deniedWindow.waitForElement("question.deny"))
-            #expect(Accessibility.press(deny))
-            try await asking.value
+            let asking = Task {
+                text(try replies.call(session, "screen_capture", ["vm": name, "max_long_edge": 256]))
+            }
+            let denied = try #require(try await environment.question(replies: replies, matching: asksForMachine))
+            #expect(try await denied.press("question.deny"))
+            #expect(try await asking.value.contains("Don't Allow"))
             let refused = try replies.call(session, "screen_capture", ["vm": name, "max_long_edge": 256])
-            #expect(text(refused).contains("did not allow"), "\(text(refused))")
-            #expect(
-                try await deniedWindow.waitForElement("question.window", timeout: .seconds(3), expectsAbsent: true)
-                    == nil)
+            #expect(text(refused).contains("Don't Allow"), "\(text(refused))")
+            #expect(try await denied.isGone())
         }
 
         @Test(.enabled(if: Accessibility.isTrusted), .timeLimit(.minutes(10)))
-        func aCopyAsksEachTimeUnlessTheFolderIsAllowed() async throws {
+        func copiesAskOnceForAFolder() async throws {
             let environment = try #require(environment)
             let name = try machine("safety-copy", in: environment)
             defer { environment.remove(name) }
+            revoke(environment)
             let folder = environment.workDirectory.appending(path: "safety-copies", directoryHint: .isDirectory)
             try? FileManager.default.removeItem(at: folder)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -86,50 +82,31 @@ extension IntegrationTests {
             let session = try MCPSession(environment: environment, machine: name)
             defer { session.close() }
             let replies = QuestionReplies()
-            // Whether the copy went through.
-            let pull = { @Sendable (file: String) throws -> Bool in
+            let pull = { @Sendable (file: String) throws -> [String: Any] in
                 try replies.call(
                     session,
                     "vm_pull",
                     [
                         "vm": name, "guest_path": "/etc/hostname", "host_path": folder.appending(path: file).path,
                         "wait_seconds": 30,
-                    ])["isError"] == nil
+                    ])
             }
 
-            // This Copy Only is the window's first choice.
-            func copyQuestion(_ file: String) async throws -> QuestionWindow {
-                try #require(
-                    try await environment.openQuestion(
-                        session: session, machine: name, replies: replies,
-                        matching: {
-                            guard case .copy(let copy) = $0 else { return false }
-                            return copy.direction == .toMac && copy.guestPath == "/etc/hostname"
-                                && URL(filePath: copy.hostPath).resolvingSymlinksInPath().standardizedFileURL
-                                    == folder.appending(path: file).resolvingSymlinksInPath().standardizedFileURL
-                        }))
-            }
-            let first = Task { try pull("one.txt") }
-            let firstWindow = try await copyQuestion("one.txt")
-            let thisOnce = try #require(try await firstWindow.waitForElement("question.allow"))
-            #expect(Accessibility.press(thisOnce))
+            let first = Task { try pull("one.txt")["isError"] == nil }
+            let window = try #require(
+                try await environment.question(replies: replies) {
+                    if case .folder(let path, .into, _) = $0 {
+                        path == folder.resolvingSymlinksInPath().path(percentEncoded: false)
+                            || path == folder.resolvingSymlinksInPath().path
+                    } else {
+                        false
+                    }
+                })
+            #expect(try await window.press("question.allow"))
             #expect(try await first.value)
 
-            let second = Task { try pull("two.txt") }
-            let secondWindow = try await copyQuestion("two.txt")
-            let deny = try #require(try await secondWindow.waitForElement("question.deny"))
-            #expect(Accessibility.press(deny))
-            #expect(try await second.value == false, "each copy asks")
-
-            // The window's folder choice gives the same grant as the command line.
-            try environment.allowAgents(on: name, scopes: [.hostTransfer], folders: [folder])
-            #expect(try pull("three.txt"))
-            let outside = environment.workDirectory.appending(path: "safety-outside.txt")
-            defer { try? FileManager.default.removeItem(at: outside) }
-            let asked = try replies.call(
-                session,
-                "vm_pull", ["vm": name, "guest_path": "/etc/hostname", "host_path": outside.path, "wait_seconds": 0])
-            #expect(text(asked).contains("asking the person"), "\(text(asked))")
+            let second = try pull("two.txt")
+            #expect(second["isError"] == nil, "the folder is answered: \(text(second))")
         }
 
         // Runs with the command line alone: the snapshot a session starts with, and Undo Agent Session.
@@ -159,7 +136,7 @@ extension IntegrationTests {
             // ADR-0079: the machine as the agent left it is saved first.
             #expect(undone.contains("The machine as it was is snapshot \"Before undoing "), "\(undone)")
             let next = try session.call("vm_exec", ["vm": name, "argv": ["true"], "wait_seconds": 0])
-            #expect(text(next).contains("asking the person"), "\(text(next))")
+            #expect(text(next).contains("asks the person"), "\(text(next))")
         }
 
         // Two agent inputs, then the person's click in the display: the next input waits for them.
@@ -260,29 +237,27 @@ extension IntegrationTests {
             #expect(ended.contains("ended"), "\(ended)")
 
             let next = try session.call("vm_exec", ["vm": name, "argv": ["true"], "wait_seconds": 0])
-            #expect(text(next).contains("asking the person"), "\(text(next))")
+            #expect(text(next).contains("asks the person"), "\(text(next))")
         }
 
-        // Runs with the command line alone: `--replace` takes the place of the runner's grants on the machine, as the
-        // Agents window's Save does, so what it no longer names asks again and the trail says so (ADR-0107 point 4).
-        @Test(.timeLimit(.minutes(10))) func aReplacingAllowTakesThePlaceOfTheGrants() async throws {
+        // Runs with the command line alone: View Only takes the place of the yes, and the agent gets a refusal, not a
+        // question.
+        @Test(.timeLimit(.minutes(10))) func viewOnlyRefusesChanges() async throws {
             let environment = try #require(environment)
-            let name = try machine("safety-replace", in: environment)
+            let name = try machine("safety-view", in: environment)
             defer { environment.remove(name) }
             let session = try MCPSession(environment: environment, machine: name)
             defer { session.close() }
             let keys: [String: Any] = ["vm": name, "actions": [["action": "key", "text": "shift"]]]
             #expect(try session.call("input_actions", keys)["isError"] == nil)
 
-            try environment.run(
-                environment.cli, "agents", "allow", IntegrationEnvironment.runner, "--vm", name, "--scope", "observe",
-                "--for", "24h", "--replace")
+            try environment.allowAgents(on: name, viewOnly: true)
 
             #expect(try session.call("screen_capture", ["vm": name, "max_long_edge": 256])["isError"] == nil)
-            let asked = try session.call("input_actions", keys)
-            #expect(text(asked).contains("asking the person"), "\(text(asked))")
+            let refused = try session.call("input_actions", keys)
+            #expect(text(refused).contains("lets you look at this machine"), "\(text(refused))")
             let grant = try environment.auditRecords(of: name).last { $0.type == .call && $0.op == "grant" }
-            #expect(grant?.detail["replace"] == true, "\(String(describing: grant))")
+            #expect(grant != nil)
         }
     }
 }

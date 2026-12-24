@@ -2,7 +2,7 @@ import OSMatesDomain
 import OSMatesPresentation
 import SwiftUI
 
-// What the extra's items ask the app for: each runs as the library's or the Agent Question window's.
+// What the extra's items ask the app for: each runs as the library's or the question panel's.
 public struct MenuBarHandlers {
     public var perform: @MainActor (MenuBarContent.Action, LibraryEntry) -> Void
     public var answer: @MainActor (WaitingQuestion) -> Void

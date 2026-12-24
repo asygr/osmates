@@ -71,35 +71,22 @@ enum AppLinksFuzz {
     static let target = FuzzTarget(
         name: "app-links", maximumSize: 1024,
         tokens: [
-            "osmates://", "OSMATES://", "approval/", "apr-", "update", "machine/", "/snapshots", "/settings",
-            "/activity", "/recordings", "/agent", "?pane=", "#", "@", ":80", "%2F", "%00", machine.description, "mac/",
-            "mac-0123456789ab", "/approval/", "?", "&", "=", "~", ".", "%7E", "+", "cloud-client/", "cns-",
+            "osmates://", "OSMATES://", "update", "machine/", "/snapshots", "/settings",
+            "/activity", "/recordings", "/agent", "?pane=", "#", "@", ":80", "%2F", "%00", machine.description, "?",
+            "&", "=", "~", ".", "%7E", "+", "cloud-client/", "cns-",
             "cns-0123456789ab", "account", "/sign-in", "sign-in", "%2D",
         ].map { Array($0.utf8) },
         seeds: seeds
     ) { bytes in
         guard let url = URL(string: String(decoding: bytes, as: UTF8.self)) else { return }
-        let approval = ApprovalID(url: url)
-        let remote = RemoteApprovalLink(url: url)
         let consent = CloudConsentID(url: url)
         let update = UpdateModel.isLink(url)
         let account = AccountLink(url)
         let link = AppLink(url)
         guard
-            [approval != nil, remote != nil, consent != nil, update, account != nil, link != nil].count(
-                where: \.self) <= 1
+            [consent != nil, update, account != nil, link != nil].count(where: \.self) <= 1
         else {
             fatalError("app-links: more than one reader takes \(url.absoluteString)")
-        }
-        if let approval {
-            let digits = approval.rawValue.utf8.dropFirst(4)
-            guard approval.rawValue.hasPrefix("apr-"), digits.count == 12,
-                digits.allSatisfy({ (0x30...0x39).contains($0) || (0x61...0x66).contains($0) })
-            else { fatalError("app-links: a question's id that is not apr- and 12 hex digits") }
-            guard ApprovalID(url: approval.url) == approval else { fatalError("app-links: a question's link changed") }
-        }
-        if let remote, RemoteApprovalLink(url: remote.url) != remote {
-            fatalError("app-links: a paired Mac's question's link that reads back otherwise")
         }
         if let consent {
             let digits = consent.rawValue.utf8.dropFirst(4)

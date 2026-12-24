@@ -51,9 +51,7 @@ APP_PROFILE="OSMates Developer ID"
 APP_ID=com.osmates.OSMates
 APP_ENTITLEMENTS=OSMates/OSMatesOfficial.entitlements
 DOMAINS_ENTITLEMENT=com.apple.developer.associated-domains
-APP_DOMAINS='["webcredentials:account.tablepro.app","applinks:account.tablepro.app","applinks:osmates.com"]'
-# The site's file that names the app for a question's https link, which the official app claims (ADR-0077 point 8).
-ASSOCIATION=https://osmates.com/.well-known/apple-app-site-association
+APP_DOMAINS='["webcredentials:account.tablepro.app","applinks:account.tablepro.app"]'
 # The account service's prices, the plans the official app is sold with (ADR-0212 point 19).
 PRICING=https://api.osmates.com/v2/pricing
 PROFILES="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
@@ -341,7 +339,6 @@ preflight() {
     gate check_edition
     gate check_aggregate_sources
     # A dry run builds without the private package, and checks what the official app needs all the same.
-    EDITION="${DRY_RUN:+official}" gate check_association
     EDITION="${DRY_RUN:+official}" gate check_pricing
     gate check_tree
     unsoaked_beta || gate soak_passed
@@ -362,20 +359,6 @@ official_app() {
     open) return 1 ;;
     esac
     [[ -z "${CHANNEL:-}" || -f "$PRIVATE_EDITION/Package.swift" ]] || ((10#${VERSION%%.*} >= 1))
-}
-
-association() {
-    curl -fsS --max-redirs 0 --max-time 30 "$ASSOCIATION"
-}
-
-# Without it, a question's link from the official app opens a browser at a page the site doesn't serve.
-check_association() {
-    official_app || return 0
-    local file
-    file="$(association)" || die "osmates.com serves no $ASSOCIATION, which the official app's question links need"
-    jq -e --arg id "$TEAM.$APP_ID" '[.applinks.details[]? | select(.appIDs | index($id))
-        | .components[]? | .["/"] | select(startswith("/approval/"))] | length > 0' <<<"$file" >/dev/null 2>&1 ||
-        die "$ASSOCIATION does not name $TEAM.$APP_ID for /approval/, which the official app's question links need"
 }
 
 pricing() {
@@ -1269,7 +1252,6 @@ make_tag() {
     check_version
     check_tree
     check_aggregate_sources
-    check_association
     check_pricing
     unsoaked_beta || soak_passed
     OUT="$(mktemp -d)"

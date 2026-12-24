@@ -83,13 +83,12 @@ class AnthropicToolsetTests(unittest.TestCase):
         pending = failure("approvalPending", kind="temporary")
         fake = (
             FakeTransport()
-            .answer("control_acquire", failure("notPermitted"))
-            .answer("vm_info", {"access": {"scopes": ["observe"]}})
-            .answer("type_text", pending, {"method": "keys", "verification": {"status": "verified", "evidence": "f"}})
+            .answer("control_acquire", pending, LEASE)
+            .answer("type_text", {"method": "keys", "verification": {"status": "verified", "evidence": "f"}})
         )
         result = toolset(fake).tool_result(use("type", text="hello"))
         self.assertFalse(result.get("is_error", False), result)
-        self.assertEqual(fake.tools(), ["control_acquire", "vm_info", "type_text", "type_text"])
+        self.assertEqual(fake.tools(), ["control_acquire", "control_acquire", "type_text"])
 
     def test_osmates_failures_reach_the_model_as_fixed_phrases(self) -> None:
         fake = (

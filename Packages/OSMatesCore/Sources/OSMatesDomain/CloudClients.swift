@@ -160,6 +160,7 @@ public struct CloudGrantID: Hashable, Sendable, Codable, LosslessStringConvertib
 public struct CloudConsentID: Hashable, Sendable, Codable, LosslessStringConvertible {
     public let rawValue: String
     static let prefix = "cns-"
+    public static let scheme = "osmates"
 
     public init() {
         rawValue = Self.prefix + UUID().uuidString.lowercased().filter(\.isHexDigit).prefix(12)
@@ -178,11 +179,11 @@ public struct CloudConsentID: Hashable, Sendable, Codable, LosslessStringConvert
 
     // The link the app's notification opens: the id and nothing else, so it can't answer anything.
     public var url: URL {
-        URL(string: "\(ApprovalID.scheme)://\(Self.host)/\(rawValue)") ?? URL(filePath: "/")
+        URL(string: "\(Self.scheme)://\(Self.host)/\(rawValue)") ?? URL(filePath: "/")
     }
 
     public init?(url: URL) {
-        guard url.scheme == ApprovalID.scheme, url.host() == Self.host, url.user() == nil, url.port == nil,
+        guard url.scheme == Self.scheme, url.host() == Self.host, url.user() == nil, url.port == nil,
             url.query() == nil, url.fragment() == nil
         else { return nil }
         let path = url.path(percentEncoded: true)

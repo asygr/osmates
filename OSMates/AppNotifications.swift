@@ -2,10 +2,7 @@ import AppKit
 import OSMatesDomain
 import UserNotifications
 
-// The app's one delegate of the notification center, which has a single one, and its categories, which it replaces
-// as a set: agents' questions (ADR-0077), workspace diffs taken at a stop (ADR-0082), the update's call to finish and
-// its problems (ADR-0093), osmatesd's notices (ADR-0110), a share's changed files among them (ADR-0168), and cloud
-// clients that wait for the person's approval (ADR-0194). They share one request for permission.
+// The notification center has a single delegate and replaces its categories as a set.
 @MainActor
 final class AppNotifications: NSObject, UNUserNotificationCenterDelegate {
     let authorization = NotificationAuthorization()
@@ -24,9 +21,10 @@ final class AppNotifications: NSObject, UNUserNotificationCenterDelegate {
         let center = UNUserNotificationCenter.current()
         center.setNotificationCategories(
             Set([
-                ApprovalNotifier.category, WorkspaceNotifications.category, UpdateNotifications.category,
-                UpdateNotifications.problemCategory, CloudConsentNotifier.category,
+                WorkspaceNotifications.category, UpdateNotifications.category, UpdateNotifications.problemCategory,
+                CloudConsentNotifier.category,
             ])
+            .union(ApprovalNotifier.categories)
             .union(NoticeNotifications.categories))
         center.delegate = self
     }
@@ -45,7 +43,7 @@ final class AppNotifications: NSObject, UNUserNotificationCenterDelegate {
 
     private func respond(category: String, action: String, info: [String: String]) {
         switch category {
-        case ApprovalNotifier.identifier: approvals.respond(to: action, info: info)
+        case ApprovalNotifier.identifier, ApprovalNotifier.deletionIdentifier: approvals.respond(to: action, info: info)
         case CloudConsentNotifier.identifier: cloudClients.respond(info: info)
         case WorkspaceNotifications.identifier: diffs.respond(info: info)
         case UpdateNotifications.identifier, UpdateNotifications.problemIdentifier: update.respond()
@@ -56,19 +54,15 @@ final class AppNotifications: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    // With OSMates active and the Agent Question window on screen, a question shows there and needs no banner
-    // (ADR-0111 point 5, ADR-0155 point 11); a creation stays in the list, which the library shows; a hang, a diff and
-    // the update show as banners, and the volume with its sound.
+    // A creation stays in the list, which the library shows.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter, willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
         let request = notification.request
         switch request.content.categoryIdentifier {
-        case ApprovalNotifier.identifier:
-            let inFront = await MainActor.run { approvals.isInFront() }
-            return inFront ? [] : [.banner, .list]
-        case WorkspaceNotifications.identifier, Notice.returnPathsCategory, UpdateNotifications.identifier,
-            UpdateNotifications.problemIdentifier, CloudConsentNotifier.identifier:
+        case ApprovalNotifier.identifier, ApprovalNotifier.deletionIdentifier, WorkspaceNotifications.identifier,
+            Notice.returnPathsCategory, UpdateNotifications.identifier, UpdateNotifications.problemIdentifier,
+            CloudConsentNotifier.identifier:
             return [.banner, .list]
         default:
             let id = NoticeID(rawValue: request.identifier)

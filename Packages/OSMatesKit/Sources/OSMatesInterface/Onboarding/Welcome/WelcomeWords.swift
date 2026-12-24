@@ -371,7 +371,7 @@ public enum WelcomeWords {
     static var agentsLead: String {
         String(
             localized:
-                "A connected agent can create machines and use them. The first time it uses a machine, OSMates asks you in a separate window.",
+                "A connected agent can create machines and use them. The first time it uses a machine, OSMates asks you.",
             bundle: .module)
     }
 

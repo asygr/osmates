@@ -94,29 +94,3 @@ extension VirtualMachineToolboxTests {
         #expect(tool.inputSchema["required"] == ["vm"])
     }
 }
-
-extension MCPApprovalTests {
-    // Each request that adds a forward asks the person, after the grant of scope network (ADR-0084).
-    @Test func vmForwardAsksThePersonForEachAddition() async throws {
-        let harness = try await GatedHarness()
-        let arguments: JSONValue = ["vm": "dev", "add": ["18080:80"]]
-
-        let first = try #require(
-            try await harness.call(1, "vm_forward", arguments, meta: GatedHarness.meta(url: true))["result"])
-        #expect(first["resultType"] == "input_required")
-        let grant = try await harness.openQuestion()
-        guard case .grant(let asked) = grant.subject else {
-            Issue.record("It asked to \(grant.subject.summary).")
-            return
-        }
-        #expect(asked.needed == [.network])
-        try await harness.access.answer(grant.id, with: .allow(duration: .session, scopes: [.network]))
-
-        let second = try #require(
-            try await harness.call(2, "vm_forward", arguments, meta: GatedHarness.meta(url: true))["result"])
-        #expect(second["resultType"] == "input_required")
-        let forward = try await harness.openQuestion()
-        #expect(forward.subject.summary == "forward localhost:18080 on this Mac to dev's localhost:80")
-        #expect(forward.durations.isEmpty)
-    }
-}

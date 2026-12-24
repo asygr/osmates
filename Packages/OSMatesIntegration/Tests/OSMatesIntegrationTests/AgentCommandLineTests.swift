@@ -209,20 +209,18 @@ extension IntegrationTests {
             let name = try machine("agcli-lease", in: environment)
             defer { environment.remove(name) }
             let runner = IntegrationEnvironment.runner
-            defer { _ = try? environment.run(environment.cli, "agents", "profile", runner, "full") }
             try environment.allowAgents(on: name)
             let session = try MCPSession(environment: environment, machine: name, allowing: false)
             defer { session.close() }
 
-            try environment.run(environment.cli, "agents", "profile", runner, "read-only")
+            try environment.allowAgents(on: name, viewOnly: true)
             let refused = try agent("click", name, "10", "10", "--json")
             let served = try session.call(
                 "input_actions", ["vm": name, "actions": [["action": "click", "coordinate": [10, 10]]]])
             #expect(
                 refused.status == 1 && Self.error(refused)["code"] as? String == "notPermitted", "\(refused.errors)")
-            #expect(MCPSession.text(of: served).contains("profile, read-only,"), "\(served)")
+            #expect(MCPSession.text(of: served).contains("lets you look at this machine"), "\(served)")
 
-            try environment.run(environment.cli, "agents", "profile", runner, "full")
             try environment.run(environment.cli, "agents", "revoke", runner, "--vm", name)
             let asked = try agent("click", name, "10", "10", "--json")
             #expect(asked.status == 75 && Self.error(asked)["code"] as? String == "approvalPending", "\(asked.errors)")
