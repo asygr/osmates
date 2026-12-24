@@ -170,7 +170,7 @@ extension VirtualMachineRunner {
             await reportNetworkJoin(detail)
         }
         guard !isEgressDetached else { return }
-        linkChanges()
+        linkChanges(onNewNetwork: reasons.contains { $0.takesNewLease || $0.uplink != nil })
         startReadinessCheck()
     }
 
