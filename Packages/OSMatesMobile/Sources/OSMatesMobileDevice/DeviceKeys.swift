@@ -7,12 +7,13 @@ import OSMatesRemoteProtocol
 public struct DeviceKeySet: Sendable {
     public var tls: TLSIdentity
     public var answer: P256.Signing.PublicKey
-    public var sealing: P256.KeyAgreement.PublicKey
+    // A Mac has none: it is asked over the connection alone.
+    public var sealing: P256.KeyAgreement.PublicKey?
     // Nil without a passcode.
     public var confirmation: P256.Signing.PublicKey?
 
     public init(
-        tls: TLSIdentity, answer: P256.Signing.PublicKey, sealing: P256.KeyAgreement.PublicKey,
+        tls: TLSIdentity, answer: P256.Signing.PublicKey, sealing: P256.KeyAgreement.PublicKey?,
         confirmation: P256.Signing.PublicKey?
     ) {
         self.tls = tls

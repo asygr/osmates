@@ -146,6 +146,7 @@ import Testing
         .pairedDevices(after: nil, wait: .zero),
         .openDeviceWindow(.scan), .closeDeviceWindow,
         .answerDevicePairing(UUID(), allow: true), .removePairedDevice(RemoteDeviceID()),
+        .allowArrivals(from: RemoteDeviceID(), as: "ab"), .knownMac(.forget("Studio")),
         .account, .beginBrowserSignIn, .finishBrowserSignIn(flow: flow, callback: callback), .beginDeviceCode,
         .deviceCodeOutcome(flow: flow, wait: .seconds(25)), .cancelSignIn(flow: flow),
         .signOutAccount(removeThisMac: true), .accountMacs, .removeAccountMac(mac), .refreshAccount,
@@ -227,11 +228,12 @@ import Testing
             .revokeCredential, .trustCredentialAuthority, .invitePasskey, .registerPasskey,
             .openRemoteView, .addCIRunner, .removeCIRunner, .requestCloudConsent,
             .answerCloudConsent, .revokeCloudGrant, .changeAuditExportSchedule, .setImageRepositories,
-            .openDeviceWindow, .closeDeviceWindow, .answerDevicePairing, .removePairedDevice,
+            .openDeviceWindow, .closeDeviceWindow, .answerDevicePairing, .removePairedDevice, .allowArrivals,
             .finishBrowserSignIn, .beginDeviceCode, .signOutAccount, .removeAccountMac, .importAccountFile,
             .authorizeTPM, .createRecoveryKey:
             .change
         case .roaming(let request): request.isChange ? .change : .none
+        case .knownMac(let request): request.isChange ? .change : .none
         case .info, .screenshot, .thumbnail, .listSnapshots, .snapshotScreen, .resourceLimits, .log, .usbDevices:
             .read
         case .guest(let guest, _):
@@ -273,7 +275,7 @@ import Testing
 
     @Test func coversEveryRequest() {
         let names = Set(Self.samples.map { Mirror(reflecting: $0).children.first?.label ?? "\($0)" })
-        #expect(names.count == Self.samples.count && Self.samples.count == 190, "every request but guest, once")
+        #expect(names.count == Self.samples.count && Self.samples.count == 192, "every request but guest, once")
         #expect(Set(Self.guests.map(AuditDetail.guestOp)).count == 24)
     }
 

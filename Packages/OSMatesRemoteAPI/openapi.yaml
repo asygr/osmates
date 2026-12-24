@@ -901,6 +901,9 @@ paths:
       x-callers: [device, browser]
       x-problems: [noKeptPassword, guestUnavailable, machineNotRunning]
       parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: false
+        content: { application/json: { schema: { $ref: "#/components/schemas/SignInRequest" } } }
       responses:
         "202": { $ref: "#/components/responses/JobStarted" }
         default: { $ref: "#/components/responses/Problem" }
@@ -1844,6 +1847,15 @@ components:
     Fraction: { type: number, format: double, minimum: 0, maximum: 1 }
     Nonce: { type: string, minLength: 43, maxLength: 43, description: "32 random bytes in base64url." }
     InviteCode: { type: string, minLength: 22, maxLength: 22 }
+    SignInRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        isLocked:
+          type: boolean
+          description: >-
+            The person sees the machine's lock screen. Without it nothing is typed when the machine can't tell, because
+            the password would go to whatever has the keyboard.
     PublicKey:
       type: object
       x-open: true

@@ -1,6 +1,7 @@
 import Foundation
 import OSMatesMobileDevice
 import OSMatesMobileDomain
+import OSMatesMobileKeys
 import OSMatesMobileTesting
 import Testing
 

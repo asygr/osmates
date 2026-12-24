@@ -70,7 +70,7 @@ implement the ports, and executable entry points connect them. Package targets m
 | Presentation | `OSMatesVision` | `OSMatesPresentation`, `OSMatesInterface`, `OSMatesLanguageModel` |
 | App windows and launchers | | `OSMatesSeamlessWire`, `OSMatesSeamlessHost`, `OSMatesLaunchers` |
 | Sound and video | | `OSMatesAudio`, `OSMatesAudioRealtime`, `OSMatesVideo`, `OSMatesScreen` |
-| Remote access and reports | | `OSMatesRemote`, `OSMatesReports` |
+| Remote access and reports | | `OSMatesRemote`, `OSMatesMacClient`, `OSMatesReports` |
 | Notices and build metadata | | `OSMatesSBOM`, `OSMatesThirdParty` |
 | Test support | | `OSMatesTesting`, `OSMatesExpectations`, `OSMatesIntegrationSupport` |
 
@@ -82,8 +82,8 @@ package, `Packages/OSMatesEdition`, holds the official app's edition, which only
 ([OSMatesEdition](#osmatesedition)). A fourth, `Packages/OSMatesIntegration`, holds only the integration suites, which
 depend on OSMatesKit by path, so that no unit test build compiles them. A fifth, `Packages/OSMatesRemoteAPI`, holds
 the contract of the remote API that the iPhone and iPad app shares with the Mac ([OSMatesRemoteAPI](#osmatesremoteapi));
-of the Mac's programs only the remote helper links it. A sixth, `Packages/OSMatesMobile`, holds the iPhone and iPad
-app's modules ([OSMatesMobile](#osmatesmobile)). The main app, daemon, worker, command line and remote helper are Xcode
+of the Mac's programs the app, the command line and the remote helper link it. A sixth, `Packages/OSMatesMobile`,
+holds the iPhone and iPad app's modules, whose client a Mac uses too ([OSMatesMobile](#osmatesmobile)). The main app, daemon, worker, command line and remote helper are Xcode
 targets, each with its own composition root, and so is the launcher template, which links only `OSMatesSeamlessHost` and
 `OSMatesSeamlessWire`.
 
@@ -434,7 +434,7 @@ links it, statically; the release checks that no other program and not the share
 
 The fifth local package builds for macOS, iOS and watchOS, and has no dependency on another local package. It is the
 contract: `OSMatesRemote` has the Mac's server, which only a Debug build turns on ([OSMatesRemote](#osmatesremote)),
-and [OSMatesMobile](#osmatesmobile) has its client. The
+and [OSMatesMobile](#osmatesmobile) has its client, for a Mac too ([OSMatesMacClient](#osmatesmacclient)). The
 [remote protocol](remote-protocol.md) says what goes over the wire
 ([ADR-0262](adr/0262-one-remote-api-from-an-openapi-document.md)).
 
@@ -468,18 +468,20 @@ build plugin. Nothing that ships depends on it.
 
 ### `OSMatesMobile`
 
-The sixth local package has what the iPhone and iPad app is made of below its views, for iOS and watchOS, so that an
-Apple Watch app and extensions can link it too. macOS is there for `swift test` alone. It depends on
-`Packages/OSMatesRemoteAPI` and on nothing of the Mac ([ADR-0264](adr/0264-iphone-and-ipad-app-in-this-repository.md)).
+The sixth local package has what the iPhone and iPad app is made of below its views, for iOS, watchOS and macOS. An
+Apple Watch app and extensions can link it too, and a Mac that is another's client links Domain, Application, Questions,
+Device and Client ([ADR-0279](adr/0279-a-mac-is-a-client-of-another.md)). It depends on `Packages/OSMatesRemoteAPI` and
+on nothing of the Mac ([ADR-0264](adr/0264-iphone-and-ipad-app-in-this-repository.md)).
 
 - `OSMatesMobileDomain` holds a paired Mac, its addresses, machines, an agent's question and why a Mac can't be used. It
   depends on nothing.
 - `OSMatesMobileApplication` holds the ports, `MacLibrary` with the Macs of the device, `MacKeeper`, which keeps one of
   them connected while the app is in front, `MacPairing`, and `QuestionDesk`, which takes an answer to its Mac or to
   iCloud and keeps it until the Mac says how the question ended. It depends on Domain.
-- `OSMatesMobileDevice` keeps the device's keys in the Secure Enclave, makes the TLS certificate with swift-certificates
-  and writes the list of Macs. `BuildFeatures` says whether the build has iCloud. `MemoryKeys` takes the place of the
-  keys in tests.
+- `OSMatesMobileDevice` has the port for the device's keys and writes the list of Macs. `BuildFeatures` says whether the
+  build has iCloud.
+- `OSMatesMobileKeys` keeps the keys in the Secure Enclave and makes the TLS certificate with swift-certificates, which
+  no other module here needs. `MemoryKeys` takes the place of the keys in tests.
 - `OSMatesMobileQuestions` checks and opens the Mac's question tokens, signs answers, carries both through CloudKit
   behind the port `QuestionRecords`, and fills notifications. The notification extension links it
   ([ADR-0274](adr/0274-questions-and-notifications-on-the-phone.md)).
@@ -866,7 +868,7 @@ from private XPC messages ([ADR-0130](adr/0130-api-versioning-and-published-json
 
 Presentation contains observable main-actor models such as `LibraryModel`, `MachineCreatorModel` and
 `MachineWindowModel`, and `RemoteMachineModel`, a paired Mac's machine in the remote window. It depends on
-Application, Domain and SBOM. Models follow service events, expose view state and
+Application, Domain, SBOM and the remote API's screen viewer. Models follow service events, expose view state and
 coordinate user actions through ports. They do not construct concrete XPC or engine adapters. Shared action rules live
 here so library controls, machine windows, menus and the app's App Intents agree on what a machine can do;
 `MachineShortcuts` is what the intents do, by those rules
@@ -944,6 +946,24 @@ connection's start and end, one after the other.
 opens a machine's screen once for the ID of an admitted `openView`, never for a device the helper only names.
 `ScreenSocket` carries a screen's messages between the WebSocket and the worker unread, with the time each came, the
 pings and the limits ([ADR-0267](adr/0267-the-macs-end-of-a-machines-screen.md)).
+
+### `OSMatesMacClient`
+
+This Mac as a client of another's remote API ([ADR-0279](adr/0279-a-mac-is-a-client-of-another.md)). Debug builds use it
+while `osmates-remoted` serves the remote API, which `MacClientSwitch` says. The app, `osmates` and `osmates-remoted`
+link it. It depends on OSMatesCore, the remote API's contract and viewer, and OSMatesMobile's Domain, Application,
+Device, Questions and Client, and on no networking package.
+
+- In `osmates-remoted`, `MacDialing` takes `osmatesd`'s dials and `MacRelay` serves the socket of each: the app's
+  requests, a screen's messages, a pairing, or a program's lines of MCP. One question about a move has no socket, and
+  its answer is the dial's outcome.
+- In the app and `osmates`, `RelayConnector` gives the shared client a transport over such a socket, `RelayedPairing`
+  the six digits, and `AgentLines` the end of `osmates mcp --mac`. `MacEnclaveKeys` signs answers and confirmations.
+  `OtherMacsClient` puts them together, and `LibraryFeed` is Application's port `OtherMacsFeed` over the shared
+  `MacLibrary`, for the models that also show the old protocol's Macs.
+
+`KnownMacs` in Application is the list of those Macs in `osmatesd`, with the names of the keys, and answers
+`MachineMoves` as its port `OtherMacs`. `FileKnownMacStore` writes it.
 
 ### `OSMatesSeamlessWire`
 

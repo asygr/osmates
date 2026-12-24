@@ -48,9 +48,9 @@ import Testing
         #expect(machine.summary.state.known == .running)
     }
 
-    // One restart that finds the guest still on leaves it on too.
+    // One restart that finds the guest still on leaves it on too. It fails after the Mac has answered with the job.
     @Test func restartingNeverCutsThePower() async throws {
-        let mac = try await ContractMac(shutDownTimeout: .milliseconds(300))
+        let mac = try await ContractMac(shutDownTimeout: .seconds(1))
         let id = try await mac.make("Alpha")
         try await mac.start(id)
         mac.launcher.ignoresShutDown.withLock { $0 = true }
@@ -234,6 +234,29 @@ import Testing
         }
     }
 
+    // A Linux machine has no kept password, which its refusal says. The body may be left out.
+    @Test func signingInNeedsAMachineThatRunsAndAKeptPassword() async throws {
+        let mac = try await ContractMac()
+        let id = try await mac.make("Alpha")
+        func signIn(locked: Bool? = nil) async throws -> Components.Schemas.Job {
+            try await RemoteFailure.catching {
+                try await mac.client.signIn(
+                    path: .init(machineId: id.description),
+                    headers: .init(idempotencyKey: Self.key()),
+                    body: locked.map { .json(.init(isLocked: $0)) }
+                ).accepted.body.json
+            }
+        }
+        let off = await #expect(throws: RemoteFailure.self) { try await signIn() }
+        #expect(off?.problem?.code.known == .machineNotRunning)
+        try await mac.start(id)
+        for locked in [nil, true] {
+            let refused = await #expect(throws: RemoteFailure.self) { try await signIn(locked: locked) }
+            #expect(refused?.problem?.code.known == .guestUnavailable)
+            #expect(refused?.problem?.title.contains("no password for a Linux machine") == true)
+        }
+    }
+
     @Test func theCapabilitiesAreWhatThisMacHas() async throws {
         let mac = try await ContractMac()
         let capabilities = try await mac.client.getMac().ok.body.json.capabilities.compactMap(\.known)
@@ -269,6 +292,7 @@ import Testing
             .changeSettings("m", ServedSettingsPatch(), ifMatch: "t"),
             .changeNetwork("m", network: nil, internetAccess: nil, ifMatch: "t"), .growDisk("m", size: 1),
             .move("m", to: "mac", volume: nil), .takeBack("m"), .receive(machine: "m", store: "s", volume: nil),
+            .signIn("m", locked: false),
         ]
         for order in orders { #expect(OperationRule.all[order.operation] != nil, "\(order.operation)") }
         #expect(Set(orders.map(\.operation)).count == orders.count)

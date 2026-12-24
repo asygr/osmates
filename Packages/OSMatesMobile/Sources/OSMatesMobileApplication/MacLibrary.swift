@@ -100,6 +100,28 @@ public actor MacLibrary {
     // Those whose questions and machines are what the Mac has now.
     var current: [MacSnapshot] { snapshots.filter(\.isCurrent) }
 
+    // Nil for a Mac out of reach.
+    public func connected(_ id: String) -> MacSnapshot? { snapshots.first { $0.id == id && $0.state.isConnected } }
+
+    // Another program changed the list.
+    public func reload() async {
+        guard contents != .loading, contents != .unreadable, let kept = try? await store.load() else { return }
+        for gone in snapshots.map(\.mac) where !kept.contains(where: { $0.id == gone.id }) {
+            await keepers.removeValue(forKey: gone.id)?.stop()
+        }
+        let changed = kept.filter { mac in snapshots.first { $0.id == mac.id }?.mac.pin != mac.pin }
+        let shown = snapshots
+        show(
+            .macs(
+                kept.map { mac in
+                    shown.first { $0.id == mac.id && $0.mac.pin == mac.pin } ?? MacSnapshot(mac: mac)
+                }))
+        for mac in changed {
+            await keepers.removeValue(forKey: mac.id)?.stop()
+            await keep(mac)
+        }
+    }
+
     // Nil for a Mac that isn't connected.
     func current(_ id: String) -> MacSnapshot? { current.first { $0.id == id } }
 

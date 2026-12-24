@@ -59,10 +59,10 @@ import Testing
 
         let kept = RemoteMac(name: "Studio", fingerprint: Self.fingerprint, address: "100.64.0.2", pairedAt: .now)
         channel.deliver(DeviceFrames.encode(PairingProgress.kept(kept)))
-        try await eventually(timeout: .seconds(10)) { model.joining == .kept(kept) }
+        try await eventually(timeout: .seconds(10)) { model.joining == .kept(name: "Studio") }
         channel.end()
         try await Task.sleep(for: .milliseconds(20))
-        #expect(model.joining == .kept(kept), "the end after a kept pairing changes nothing")
+        #expect(model.joining == .kept(name: "Studio"), "the end after a kept pairing changes nothing")
     }
 
     @Test func aConnectionThatEndsEarlySaysSo() async throws {

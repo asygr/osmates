@@ -246,6 +246,11 @@ extension RemoteMacLink {
                 path: .init(machineId: id), headers: .init(idempotencyKey: key),
                 body: .json(.init(snapshotId: snapshotID))
             ).accepted
+        case .signIn(let isLocked):
+            started = try await client.signIn(
+                path: .init(machineId: id), headers: .init(idempotencyKey: key),
+                body: .json(.init(isLocked: isLocked))
+            ).accepted
         case .takeSnapshot(let name, let includesMemory, let acceptsStall):
             started = try await client.takeSnapshot(
                 path: .init(machineId: id), headers: .init(idempotencyKey: key),

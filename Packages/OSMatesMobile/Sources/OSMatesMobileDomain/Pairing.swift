@@ -23,7 +23,7 @@ public enum PairingTarget: Hashable, Sendable {
 }
 
 public struct DeviceDescription: Hashable, Sendable {
-    public enum Kind: Sendable { case iPhone, iPad, appleWatch }
+    public enum Kind: Sendable { case iPhone, iPad, appleWatch, mac }
 
     public var name: String
     public var kind: Kind

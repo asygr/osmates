@@ -219,6 +219,7 @@ extension ActionModel.Request {
             case .revert: String(localized: "“\(name)” Wasn’t Reverted")
             case .deleteSnapshot: String(localized: "The Snapshot Wasn’t Deleted")
             case .growDisk: String(localized: "The Disk Wasn’t Changed")
+            case .signIn: String(localized: "“\(name)” Wasn’t Signed In")
             }
         }
     }
@@ -233,6 +234,7 @@ extension MachineOrder {
         case .undoSession:
             String(localized: "Undo the agent’s session on “\(name)”", comment: "Confirmed with Touch ID")
         case .revert: String(localized: "Revert “\(name)”", comment: "Confirmed with Touch ID")
+        case .signIn: String(localized: "Sign in to “\(name)”", comment: "Confirmed with Touch ID")
         case .deleteSnapshot:
             String(localized: "Delete a snapshot of “\(name)”", comment: "Confirmed with Touch ID")
         default: String(localized: "Change “\(name)”", comment: "Confirmed with Touch ID")

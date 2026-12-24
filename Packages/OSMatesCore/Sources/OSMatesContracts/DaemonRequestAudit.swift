@@ -31,11 +31,13 @@ extension DaemonRequest {
             .revokeCredential, .trustCredentialAuthority, .invitePasskey, .registerPasskey, .openRemoteView,
             .addCIRunner, .removeCIRunner, .requestCloudConsent,
             .answerCloudConsent, .revokeCloudGrant, .changeAuditExportSchedule, .setImageRepositories,
-            .openDeviceWindow, .closeDeviceWindow, .answerDevicePairing, .removePairedDevice,
+            .openDeviceWindow, .closeDeviceWindow, .answerDevicePairing, .removePairedDevice, .allowArrivals,
             .finishBrowserSignIn, .beginDeviceCode, .signOutAccount, .removeAccountMac, .importAccountFile,
             .authorizeTPM, .createRecoveryKey:
             .change
         case .roaming(let request):
+            request.isChange ? .change : .none
+        case .knownMac(let request):
             request.isChange ? .change : .none
         case .info, .screenshot, .thumbnail, .listSnapshots, .snapshotScreen, .resourceLimits, .log, .usbDevices:
             .read
@@ -94,6 +96,21 @@ extension DaemonRequest {
         return call
     }
 
+    private static func detail(of request: KnownMacRequest) -> [String: AuditValue] {
+        switch request {
+        case .add(let mac): ["name": AuditValue(mac.name), "fingerprint": AuditValue(mac.fingerprint.hex)]
+        case .forget(let name): ["mac": AuditValue(name)]
+        case .connect(let dial):
+            switch dial {
+            case .pair(let address): ["address": AuditValue(address), "route": AuditValue("pair")]
+            case .requests(let mac): ["mac": AuditValue(mac), "route": AuditValue("requests")]
+            case .screen(let mac, _): ["mac": AuditValue(mac), "route": AuditValue("screen")]
+            case .agent(let mac): ["mac": AuditValue(mac), "route": AuditValue("agent")]
+            }
+        case .list, .update, .keys: [:]
+        }
+    }
+
     // The request by its name and machine, for the first request of an agent's tool call and a refused caller.
     public var auditSummary: AuditCall {
         AuditCall(op: name, machine: auditMachine, keepsErrorText: keepsErrorText)
@@ -106,6 +123,7 @@ extension DaemonRequest {
         if case .roaming(let request) = self {
             return request.operation
         }
+        if case .knownMac(let request) = self { return request.name }
         return caseName
     }
 
@@ -175,7 +193,7 @@ extension DaemonRequest {
             .removeAccountMac, .refreshAccount, .importAccountFile, .teamReport, .createRecoveryKey,
             .dismissRecoveryKeyOffer, .roaming, .deviceCall, .pairedDevices, .openDeviceWindow,
             .closeDeviceWindow,
-            .answerDevicePairing, .removePairedDevice:
+            .answerDevicePairing, .removePairedDevice, .allowArrivals, .knownMac:
             nil
         }
     }
@@ -266,6 +284,9 @@ extension DaemonRequest {
         case .openDeviceWindow(let method): ["method": AuditValue(method.rawValue)]
         case .answerDevicePairing(_, let allow): ["allow": AuditValue(allow)]
         case .removePairedDevice(let id): ["device": AuditValue(id.rawValue)]
+        case .allowArrivals(let id, let mac):
+            ["device": AuditValue(id.rawValue), "allow": AuditValue(mac != nil)]
+        case .knownMac(let request): Self.detail(of: request)
         case .revokeCloudGrant(let id): ["grant": AuditValue(id.rawValue)]
         // Never the link's code.
         case .registerPasskey(let registration):
@@ -443,7 +464,8 @@ extension DaemonReply {
         case .pairingTyped(.paired(let mac)): (.ok, Self.detail(of: mac.reference))
         case .pairingTyped(.wrong(let left)): (.ok, ["triesLeft": AuditValue(left)])
         case .pairingTyped(.ended(let end)): (.ok, ["ended": AuditValue(end.rawValue)])
-        case .deviceReference(let device): (.ok, Self.detail(of: device))
+        case .deviceReference(let device), .knownMac(.forgotten(let device)), .knownMac(.connected(let device?)):
+            (.ok, Self.detail(of: device))
         case .devicePairingAnswered(let answer):
             (
                 .ok,

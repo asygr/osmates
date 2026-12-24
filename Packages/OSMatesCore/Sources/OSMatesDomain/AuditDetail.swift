@@ -446,6 +446,7 @@ public enum AuditDetail {
         case .deleteSnapshot(_, let snapshot, let force):
             ["snapshot": AuditValue(snapshot)].merging(force ? ["force": AuditValue(true)] : [:]) { _, new in new }
         case .undoSession(_, let snapshot): ["snapshot": AuditValue(snapshot.uuidString)]
+        case .signIn(_, let locked): ["assumingLocked": AuditValue(locked)]
         case .execute(_, let process, let input): exec(process, input: input)
         case .run(let request): run(request)
         case .transfer(let request): transfer(request)
@@ -483,7 +484,7 @@ public enum AuditDetail {
         case .cloneMachine, .deleteMachine, .startMachine, .suspend, .snapshot, .revert, .transfer, .compactDisk,
             .growDisk, .workspacePush, .workspaceDiff, .exportDisk, .moveMachine, .updateMacOS, .updateFirmware,
             .moveImageCache, .roam, .sendMachine, .startFromDisk, .shutDown, .restart, .forceStop, .deleteSnapshot,
-            .undoSession:
+            .undoSession, .signIn:
             true
         }
     }
@@ -533,6 +534,7 @@ public enum AuditDetail {
         case .workspace: [:]
         case .workspaceDiff(let diff): ["patch": AuditValue(diff.patchPath), "patchBytes": AuditValue(diff.patchBytes)]
         case .exported(let export): ["written": AuditValue(export.written)]
+        case .signedIn(let verification): ["status": AuditValue(verification.status.rawValue)]
         case .moved(let move): ["to": AuditValue(move.to), "copied": AuditValue(move.copiedBytes)]
         // The snapshot that goes back, and the versions before and after (ADR-0133).
         case .macOSUpdate(let update): macOSUpdate(update)

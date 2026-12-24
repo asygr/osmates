@@ -82,6 +82,7 @@ public final class DaemonListener: Sendable {
         public var pairedDevices: (any PairedDeviceService)?
         public var deviceCalls: (any DeviceCallService)?
         public var deviceTerminals: (any DeviceTerminalOpener)?
+        public var knownMacs: KnownMacs?
 
         public init(
             service: any RemoteService, helper: any RemoteHelperService, devices: any RemoteDeviceService,
@@ -93,7 +94,8 @@ public final class DaemonListener: Sendable {
             passkeyHelper: (any RemotePasskeyHelperService)? = nil, views: (any RemoteViewHosting)? = nil,
             cloud: (any CloudClientService)? = nil, cloudHelper: (any CloudClientHelperService)? = nil,
             pairedDevices: (any PairedDeviceService)? = nil, deviceCalls: (any DeviceCallService)? = nil,
-            deviceTerminals: (any DeviceTerminalOpener)? = nil
+            deviceTerminals: (any DeviceTerminalOpener)? = nil,
+            knownMacs: KnownMacs? = nil
         ) {
             self.service = service
             self.helper = helper
@@ -113,6 +115,7 @@ public final class DaemonListener: Sendable {
             self.pairedDevices = pairedDevices
             self.deviceCalls = deviceCalls
             self.deviceTerminals = deviceTerminals
+            self.knownMacs = knownMacs
         }
     }
 
@@ -1114,6 +1117,12 @@ struct Router: Sendable {
             case .closeDeviceWindow:
                 try await pairedDevices().closeDeviceWindow()
                 return (.done, nil)
+            case .allowArrivals(let id, let mac):
+                try await pairedDevices().allowArrivals(from: id, as: mac)
+                return (.done, nil)
+            case .knownMac(let request):
+                let answer = try await answer(request, client: { process.flatMap(try self.remoted().clientAbove) })
+                return (.knownMac(answer.reply), try answer.socket.map(MessageEnvelope.attachment(for:)))
             case .answerDevicePairing(let id, let allow):
                 return (.devicePairingAnswered(try await pairedDevices().answerDevicePairing(id, allow: allow)), nil)
             case .removePairedDevice(let id):
@@ -1281,6 +1290,28 @@ extension Router {
     private func remoted() throws -> DaemonListener.Remote {
         guard let remote else { throw ServiceError.remoteUnavailable("this osmatesd serves no Remote") }
         return remote
+    }
+
+    private func answer(
+        _ request: KnownMacRequest, client: () throws -> AgentClient?
+    ) async throws -> (reply: KnownMacReply, socket: FileHandle?) {
+        guard let macs = try remoted().knownMacs else {
+            throw ServiceError.remoteUnavailable("this osmatesd connects to no other Mac")
+        }
+        switch request {
+        case .list(let sequence, let wait):
+            return (.list(try await macs.knownMacs(after: sequence, waiting: wait)), nil)
+        case .add(let mac): try await macs.addKnownMac(mac)
+        case .update(let mac): try await macs.updateKnownMac(mac)
+        case .forget(let name): return (.forgotten(try await macs.forgetKnownMac(name)), nil)
+        case .keys: return (.keys(try await macs.macDeviceKeys()), nil)
+        case .connect(let dial):
+            var above: AgentClient?
+            if case .agent = dial { above = try client() }
+            let (mac, socket) = try await macs.connect(dial, client: above)
+            return (.connected(mac), socket)
+        }
+        return (.done, nil)
     }
 
     private func viewHosting() throws -> any RemoteViewHosting {

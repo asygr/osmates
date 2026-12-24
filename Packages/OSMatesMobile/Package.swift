@@ -11,12 +11,13 @@ let fakeMac = Target.Dependency.product(name: "OSMatesFakeMac", package: "OSMate
 
 let package = Package(
     name: "OSMatesMobile",
-    // macOS for `swift test` alone.
+    // macOS for its tests, and for the client that OSMatesKit's OSMatesMacClient shares (ADR-0279).
     platforms: [.macOS("26.4"), .iOS(.v26), .watchOS(.v26)],
     products: [
         .library(name: "OSMatesMobileDomain", targets: ["OSMatesMobileDomain"]),
         .library(name: "OSMatesMobileApplication", targets: ["OSMatesMobileApplication"]),
         .library(name: "OSMatesMobileDevice", targets: ["OSMatesMobileDevice"]),
+        .library(name: "OSMatesMobileKeys", targets: ["OSMatesMobileKeys"]),
         .library(name: "OSMatesMobileQuestions", targets: ["OSMatesMobileQuestions"]),
         .library(name: "OSMatesMobileClient", targets: ["OSMatesMobileClient"]),
         .library(name: "OSMatesMobileTerminal", targets: ["OSMatesMobileTerminal"]),
@@ -38,8 +39,12 @@ let package = Package(
         .target(name: "OSMatesMobileApplication", dependencies: ["OSMatesMobileDomain", screenViewer]),
         .target(
             name: "OSMatesMobileDevice",
+            dependencies: ["OSMatesMobileApplication", "OSMatesMobileDomain", remoteProtocol]),
+        // Makes keys and their certificates. Apart, so that the Mac's app links no swift-certificates (ADR-0151).
+        .target(
+            name: "OSMatesMobileKeys",
             dependencies: [
-                "OSMatesMobileApplication", "OSMatesMobileDomain", remoteProtocol,
+                "OSMatesMobileApplication", "OSMatesMobileDevice", "OSMatesMobileDomain", remoteProtocol,
                 .product(name: "X509", package: "swift-certificates"),
                 .product(name: "SwiftASN1", package: "swift-asn1"),
             ]),
@@ -89,9 +94,9 @@ let package = Package(
         .testTarget(
             name: "OSMatesMobileClientTests",
             dependencies: [
-                "OSMatesMobileClient", "OSMatesMobileDemo", "OSMatesMobileDevice", "OSMatesMobileQuestions",
-                "OSMatesMobileTerminal", "OSMatesMobileTesting", api, fakeMac, remoteProtocol, runtime, httpTypes,
-                screenViewer, screenWire,
+                "OSMatesMobileClient", "OSMatesMobileDemo", "OSMatesMobileDevice", "OSMatesMobileKeys",
+                "OSMatesMobileQuestions", "OSMatesMobileTerminal", "OSMatesMobileTesting", api, fakeMac,
+                remoteProtocol, runtime, httpTypes, screenViewer, screenWire,
             ]),
         .testTarget(
             name: "OSMatesMobilePresentationTests",

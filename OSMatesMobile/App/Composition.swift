@@ -4,6 +4,7 @@ import OSMatesMobileClient
 import OSMatesMobileDemo
 import OSMatesMobileDevice
 import OSMatesMobileDomain
+import OSMatesMobileKeys
 import OSMatesMobilePresentation
 import OSMatesMobileQuestions
 import OSMatesMobileTerminal

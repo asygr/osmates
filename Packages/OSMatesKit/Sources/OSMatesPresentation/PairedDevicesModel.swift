@@ -56,7 +56,7 @@ public final class PairedDevicesModel {
     public private(set) var question: Question?
     public private(set) var adding: Adding?
     public private(set) var answerFailure: AnswerFailure?
-    // Of a removal.
+    // Of a removal, or of a change to what a Mac may send.
     public var failure: (any Error)?
     @ObservationIgnored private let service: any PairedDeviceService
     @ObservationIgnored private let alerts: Alerts
@@ -213,6 +213,16 @@ public final class PairedDevicesModel {
 
     // The window that showed it closed.
     public func forgetAnswerFailure() { answerFailure = nil }
+
+    // `mac` is what that Mac is called in the stores both use. Nil lets it send nothing.
+    public func allowArrivals(from device: PairedDevice, as mac: String?) async {
+        do {
+            try await service.allowArrivals(from: device.id, as: mac)
+            if let index = devices.firstIndex(where: { $0.id == device.id }) { devices[index].sendsAs = mac }
+        } catch {
+            failure = error
+        }
+    }
 
     public func remove(_ device: PairedDevice) async {
         do {

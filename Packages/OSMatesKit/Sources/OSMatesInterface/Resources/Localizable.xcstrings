@@ -8157,6 +8157,16 @@
         }
       }
     },
+    "A Mac of another store" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac của kho lưu trữ khác"
+          }
+        }
+      }
+    },
     "A Mac of the store seals it again to every Mac once it opens it." : {
       "localizations" : {
         "vi" : {
@@ -13923,6 +13933,16 @@
         }
       }
     },
+    "Choose Allow on the other Mac…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn Cho phép trên máy Mac kia…"
+          }
+        }
+      }
+    },
     "Choose Another System" : {
       "localizations" : {
         "vi" : {
@@ -14239,6 +14259,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chọn tối đa %lld bố cục hoặc một bố cục gõ được chữ cái Latin vì bố cục ABC được thêm kèm theo."
+          }
+        }
+      }
+    },
+    "Choose its name in the store both Macs use for roaming." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn tên của máy đó trong kho lưu trữ mà cả hai máy Mac dùng cho Dùng trên nhiều máy Mac."
           }
         }
       }
@@ -14594,12 +14624,32 @@
         }
       }
     },
+    "Click the display to send keys to the machine. Press Control-Option to release the keyboard. While an agent uses the machine, choose Take Control first." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bấm vào màn hình để gửi phím đến máy ảo. Nhấn Control-Option để nhả bàn phím. Khi agent đang dùng máy ảo, hãy chọn Giành quyền điều khiển trước."
+          }
+        }
+      }
+    },
     "Click the display to send keys to the machine. Press Control-Option to release the keyboard. While an agent uses the machine, click, scroll or type in it to take control." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bấm vào màn hình để gửi phím đến máy ảo. Nhấn Control-Option để nhả bàn phím. Khi agent đang dùng máy ảo, hãy bấm, cuộn hoặc gõ phím trong máy ảo để giành quyền điều khiển."
+          }
+        }
+      }
+    },
+    "Click the display to send keys to the machine. Switch to another window to release the keyboard. While an agent uses the machine, choose Take Control first." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bấm vào màn hình để gửi phím đến máy ảo. Chuyển sang cửa sổ khác để nhả bàn phím. Khi agent đang dùng máy ảo, hãy chọn Giành quyền điều khiển trước."
           }
         }
       }
@@ -15057,6 +15107,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kết nối với máy Mac…"
+          }
+        }
+      }
+    },
+    "Connect to a paired Mac" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kết nối với máy Mac đã ghép đôi"
           }
         }
       }
@@ -16838,6 +16898,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Màn hình"
+          }
+        }
+      }
+    },
+    "Display %lld" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Màn hình %lld"
           }
         }
       }
@@ -21891,6 +21961,16 @@
         }
       }
     },
+    "Its connections and its agents’ sessions here end now, with their hold on machines. Pair again to connect." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Các kết nối và phiên agent của máy đó tại đây kết thúc ngay và không còn giữ máy ảo nào. Ghép đôi lại để kết nối."
+          }
+        }
+      }
+    },
     "Its clusters are compressed with zstd, which macOS cannot decode: convert it with qemu-img convert -O qcow2 -c -o compression_type=zlib <file> new.qcow2, or -O raw, first." : {
       "localizations" : {
         "vi" : {
@@ -22333,6 +22413,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Các máy ảo của kho lưu trữ có thể chuyển đến mọi máy Mac bạn thêm vào kho."
+          }
+        }
+      }
+    },
+    "Its machines no longer show in this Mac’s library. It keeps this Mac in its own list until you unpair it there." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo của máy đó không còn hiển thị trong thư viện của máy Mac này. Máy đó vẫn giữ máy Mac này trong danh sách cho đến khi bạn hủy ghép đôi ở đó."
           }
         }
       }
@@ -23537,6 +23627,16 @@
         }
       }
     },
+    "Let a paired Mac send machines" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép máy Mac đã ghép đôi gửi máy ảo"
+          }
+        }
+      }
+    },
     "Let browsers in your tailnet sign in" : {
       "comment" : "A setting's label: access from browsers over Tailscale",
       "localizations" : {
@@ -23592,6 +23692,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cho phép “%1$@” truy cập %2$@"
+          }
+        }
+      }
+    },
+    "Let “%@” send machines here" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép “%@” gửi máy ảo đến đây"
           }
         }
       }
@@ -27326,6 +27436,16 @@
         }
       }
     },
+    "Numbers Match" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Số trùng khớp"
+          }
+        }
+      }
+    },
     "OK" : {
       "comment" : "A button",
       "localizations" : {
@@ -28913,6 +29033,16 @@
         }
       }
     },
+    "On the other Mac, choose Connect to a Mac… in Settings > Remote, then pick this Mac or type an address of it." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trên máy Mac kia, chọn Kết nối với máy Mac… trong Cài đặt > Từ xa, rồi chọn máy Mac này hoặc nhập địa chỉ của máy này."
+          }
+        }
+      }
+    },
     "On this Mac" : {
       "localizations" : {
         "vi" : {
@@ -29972,6 +30102,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ghép đôi lại hai máy Mac trong Cài đặt > Từ xa."
+          }
+        }
+      }
+    },
+    "Pair this Mac with another" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ghép đôi máy Mac này với máy khác"
           }
         }
       }
@@ -36832,6 +36972,16 @@
         }
       }
     },
+    "Start pairing a device" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bắt đầu ghép đôi thiết bị"
+          }
+        }
+      }
+    },
     "Start pairing an iPhone or iPad" : {
       "localizations" : {
         "vi" : {
@@ -38474,6 +38624,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Máy Mac không phát âm thanh từ máy ảo này"
+          }
+        }
+      }
+    },
+    "The Mac wasn’t unpaired." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể hủy ghép đôi máy Mac."
           }
         }
       }
@@ -41768,6 +41928,16 @@
         }
       }
     },
+    "The other Mac asks to allow this one. Continue only if both show this number." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac kia hỏi có cho phép máy này không. Chỉ tiếp tục nếu cả hai máy cùng hiển thị số này."
+          }
+        }
+      }
+    },
     "The newest roster of %@, in place of the ones this Mac verified from %llu on, names a Mac that this Mac removed, or one that Mac let in." : {
       "localizations" : {
         "en" : {
@@ -41830,6 +42000,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Máy Mac đã ghép đôi hiện không liệt kê máy ảo này. Hãy mở lại từ mục Máy Mac từ xa trong thư viện."
+          }
+        }
+      }
+    },
+    "The paired device wasn’t changed." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể thay đổi thiết bị đã ghép đôi."
           }
         }
       }
@@ -43855,6 +44035,16 @@
         }
       }
     },
+    "This Mac uses it at %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac này dùng máy đó tại %@"
+          }
+        }
+      }
+    },
     "This Mac uses “%@”’s recovery key for its machines that don’t roam. A key of its own replaces it." : {
       "localizations" : {
         "vi" : {
@@ -44910,6 +45100,16 @@
         }
       }
     },
+    "To pair, choose Pair a Mac… here. On the other Mac, choose Connect to a Mac… in Settings > Remote and pick this Mac. Both then show a number to compare." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Để ghép đôi, chọn Ghép đôi máy Mac… tại đây. Trên máy Mac kia, chọn Kết nối với máy Mac… trong Cài đặt > Từ xa rồi chọn máy Mac này. Sau đó cả hai máy hiển thị một số để so sánh."
+          }
+        }
+      }
+    },
     "To sign in later, choose OSMates > Settings, then Account. A Mac without internet can be activated there too." : {
       "localizations" : {
         "vi" : {
@@ -45923,6 +46123,16 @@
         }
       }
     },
+    "Unpair this Mac from another" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hủy ghép đôi máy Mac này với máy khác"
+          }
+        }
+      }
+    },
     "Unpair “%@”?" : {
       "localizations" : {
         "vi" : {
@@ -46794,6 +47004,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dùng các máy ảo hiện có, không tạo hoặc xóa máy ảo nào."
+          }
+        }
+      }
+    },
+    "Uses this Mac" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dùng máy Mac này"
           }
         }
       }

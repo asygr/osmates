@@ -6,6 +6,7 @@ import OSMatesFakeMac
 import OSMatesMobileClient
 import OSMatesMobileDevice
 import OSMatesMobileDomain
+import OSMatesMobileKeys
 import OSMatesRemoteAPI
 import OSMatesRemoteProtocol
 import OSMatesScreenViewer

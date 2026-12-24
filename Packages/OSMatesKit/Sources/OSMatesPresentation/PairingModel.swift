@@ -24,7 +24,11 @@ public final class PairingModel {
         case code(String, host: String, fingerprint: DeviceFingerprint)
         // The host said it paired with this Mac as `as`; the person confirms it.
         case confirm(host: String, as: String)
-        case kept(RemoteMac)
+        // Over the remote API: both Macs show the digits, and the person compares them.
+        case compare(digits: String)
+        // The digits are the same here; the other Mac still asks its person.
+        case allowing
+        case kept(name: String)
         case failed(Explanation)
     }
 
@@ -33,6 +37,9 @@ public final class PairingModel {
     public private(set) var failure: (any Error)?
     @ObservationIgnored private let service: any RemoteDeviceService
     @ObservationIgnored private let connect: RemoteMacLines
+    // Over the remote API (ADR-0279), or nil for the device protocol.
+    @ObservationIgnored private let pairing: (any OtherMacPairing)?
+    @ObservationIgnored private var conversation: (any OtherMacConversation)?
     @ObservationIgnored private var hostFollowing: Task<Void, Never>?
     // A close makes an earlier open's window, statuses and typed codes stale.
     @ObservationIgnored private var hosting = 0
@@ -44,7 +51,10 @@ public final class PairingModel {
     // A leave or a later join makes an earlier join's connection and lines stale.
     @ObservationIgnored private var attempt = 0
 
-    public init(service: any RemoteDeviceService, connect: @escaping RemoteMacLines) {
+    public init(
+        service: any RemoteDeviceService, connect: @escaping RemoteMacLines, pairing: (any OtherMacPairing)? = nil
+    ) {
+        self.pairing = pairing
         self.service = service
         self.connect = connect
     }
@@ -153,6 +163,7 @@ public final class PairingModel {
         leave()
         let current = attempt
         joining = .connecting
+        if let pairing { return await ask(address, of: pairing, as: current) }
         let channel: any LineChannel
         do {
             channel = try await connect(RemoteMacRequest(mac: address, route: .pair))
@@ -180,7 +191,7 @@ public final class PairingModel {
         switch progress {
         case .code(let code, let host, let fingerprint): joining = .code(code, host: host, fingerprint: fingerprint)
         case .hostPaired(let host, let name): joining = .confirm(host: host, as: name)
-        case .kept(let mac): joining = .kept(mac)
+        case .kept(let mac): joining = .kept(name: mac.name)
         case .failed(let reason): joining = .failed(Explanation(.reason(.remote(reason))))
         case .refused(let refusal): joining = .failed(Explanation(ServiceError(refusal)))
         case .keep: break
@@ -194,6 +205,32 @@ public final class PairingModel {
             joining = .failed(Explanation(.pairingCutShort))
         }
         channel = nil
+    }
+
+    private func ask(_ address: String, of pairing: any OtherMacPairing, as current: Int) async {
+        do {
+            let conversation = try await pairing.ask(address)
+            guard current == attempt else { return await conversation.cancel() }
+            self.conversation = conversation
+            joining = .compare(digits: conversation.digits)
+        } catch {
+            if current == attempt { joining = .failed(Explanation(error)) }
+        }
+    }
+
+    // The other Mac shows the same digits.
+    public func digitsMatch() async {
+        guard case .compare = joining, let conversation else { return }
+        let current = attempt
+        joining = .allowing
+        do {
+            let mac = try await conversation.finish()
+            guard current == attempt else { return }
+            joining = .kept(name: mac.name)
+        } catch {
+            if current == attempt { joining = .failed(Explanation(error)) }
+        }
+        self.conversation = nil
     }
 
     // The person read on the host that it paired with this Mac.
@@ -212,6 +249,8 @@ public final class PairingModel {
         joinReading = nil
         channel?.close()
         channel = nil
+        if let conversation { Task { await conversation.cancel() } }
+        conversation = nil
         joining = nil
     }
 }

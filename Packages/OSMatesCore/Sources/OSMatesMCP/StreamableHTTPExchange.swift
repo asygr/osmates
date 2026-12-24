@@ -241,6 +241,18 @@ public enum StreamableHTTPExchange {
         ("tasks/update", "taskId"), ("tasks/cancel", "taskId"),
     ]
 
+    // What a request's Mcp-Name has to say, as its client writes it.
+    public static func name(of method: String, _ params: JSONValue?) -> String? {
+        named.first { $0.method == method }.flatMap { params?[$0.member]?.stringValue }
+    }
+
+    public static func encodedName(_ name: String) -> String {
+        let isPlain =
+            name.utf8.allSatisfy { (0x20...0x7E).contains($0) } && !name.hasPrefix(base64Prefix)
+            && name.first != " " && name.last != " "
+        return isPlain ? name : base64Prefix + Data(name.utf8).base64EncodedString() + base64Suffix
+    }
+
     // The 2026-07-28 headers against the body; nil when they agree.
     static func mismatch(_ head: HTTPHead, _ message: JSONRPCMessage, version: String) -> String? {
         guard message.params?["_meta"]?[MCPServer.protocolVersionKey]?.stringValue == version else {

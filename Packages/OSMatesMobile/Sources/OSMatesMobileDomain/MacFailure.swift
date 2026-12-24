@@ -1,7 +1,7 @@
 import Foundation
 
 // A refusal in the Mac's words.
-public struct MacProblem: Hashable, Sendable {
+public struct MacProblem: Hashable, Sendable, Codable {
     public static let noSuchMachine = "noSuchMachine"
     public static let machineNotRunning = "machineNotRunning"
     public static let noDisplay = "noDisplay"
@@ -38,7 +38,7 @@ public struct MacProblem: Hashable, Sendable {
     public static let turnedOff = "turnedOff"
 
     // What in the request is wrong, by a JSON pointer.
-    public struct Field: Hashable, Sendable {
+    public struct Field: Hashable, Sendable, Codable {
         public var pointer: String
         public var detail: String
 
@@ -70,7 +70,7 @@ public struct MacProblem: Hashable, Sendable {
     }
 }
 
-public enum KeyFailure: Error, Hashable, Sendable {
+public enum KeyFailure: Error, Hashable, Sendable, Codable {
     // They were here once and a Mac still knows them.
     case lost
     // Before the first unlock after a restart.
@@ -81,7 +81,7 @@ public enum KeyFailure: Error, Hashable, Sendable {
 }
 
 // Why a Mac can't be used now.
-public enum MacFailure: Error, Hashable, Sendable {
+public enum MacFailure: Error, Hashable, Sendable, Codable {
     case noNetwork
     case localNetworkDenied
     case unreachable
@@ -116,7 +116,7 @@ public enum MacFailure: Error, Hashable, Sendable {
     }
 }
 
-public enum PairingFailure: Error, Hashable, Sendable {
+public enum PairingFailure: Error, Hashable, Sendable, Codable {
     case notAPairingCode
     case notAnAddress
     // No window for this method is open on the Mac.
@@ -132,4 +132,15 @@ public enum PairingFailure: Error, Hashable, Sendable {
     // The list of Macs can't be written.
     case notSaved
     case mac(MacFailure)
+}
+
+extension MacFailure {
+    // Without the person.
+    public var isWorthAnotherTry: Bool {
+        switch self {
+        case .refused(let problem): problem.code == MacProblem.serviceUnavailable
+        case .removed, .macTooOld, .appTooOld, .keys, .cannotConfirm: false
+        case .noNetwork, .localNetworkDenied, .unreachable, .otherComputer, .endedAfterKey, .maybeRemoved: true
+        }
+    }
 }

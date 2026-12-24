@@ -30,13 +30,15 @@ date: 2026-12-24
    store. An arrival is taken when the store's signed pointer says that this Mac parked the machine last. The Mac that
    took it keeps whose order it was, since its own pointer replaces that one: only the same Mac may ask again, until the
    machine is parked here.
-7. **Other Macs are a port, `OtherMacs`.** While this Mac is no client of another's remote API it has none, says nothing
-   of `moves` in its capabilities, and offers no machine the action.
+7. **Other Macs are a port, `OtherMacs`**, which the list of Macs this one is paired with answers
+   ([ADR-0279](0279-a-mac-is-a-client-of-another.md)). A Mac that is paired with none says nothing of `moves` in its
+   capabilities, and offers no machine the action.
 
 ## Consequences
 
 - A move survives a restart on either side. The person sees one job from start to end.
-- Nothing in Settings gives the permission of point 6 yet, so until then no Mac takes an arrival.
+- Settings > Remote gives the permission of point 6, for each Mac by its name in the store. Without it a Mac takes no
+  arrival.
 - While a Mac is away for longer than 10 minutes a move fails, although the Mac might have come back later. Then the
   machine is where it was.
 - `moves.json` holds the machine's name, its ID in the store and the other Mac's name. It is in the folder of Remote's

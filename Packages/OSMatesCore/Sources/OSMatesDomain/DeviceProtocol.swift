@@ -48,6 +48,8 @@ extension RemoteDialRoute {
         case .events: .events
         case .mcp: .mcp
         case .view: .view
+        // The remote API's paths are its document's, and osmates-remoted never dials them here.
+        case .known: .events
         }
     }
 

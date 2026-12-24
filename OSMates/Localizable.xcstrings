@@ -1346,6 +1346,45 @@
         }
       }
     },
+    "allow this on “%@”" : {
+      "comment" : "macOS puts “OSMates is trying to” before",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cho phép việc này trên “%@”"
+          }
+        }
+      }
+    },
+    "change the power of “%@” of “%@”" : {
+      "comment" : "macOS puts “OSMates is trying to” before",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "change the power of “%1$@” of “%2$@”"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "thay đổi trạng thái nguồn của “%1$@” trên “%2$@”"
+          }
+        }
+      }
+    },
+    "confirm this with your other Mac" : {
+      "comment" : "macOS puts “OSMates is trying to” before",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "xác nhận việc này với máy Mac kia của bạn"
+          }
+        }
+      }
+    },
     "macOS" : {
       "comment" : "A system's name: stays as it is",
       "localizations" : {
@@ -1353,6 +1392,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "macOS"
+          }
+        }
+      }
+    },
+    "sign in to “%@” of “%@”" : {
+      "comment" : "macOS puts “OSMates is trying to” before",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "sign in to “%1$@” of “%2$@”"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "đăng nhập vào “%1$@” trên “%2$@”"
+          }
+        }
+      }
+    },
+    "undo the agent’s session on “%@” of “%@”" : {
+      "comment" : "macOS puts “OSMates is trying to” before",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "undo the agent’s session on “%1$@” of “%2$@”"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hoàn tác phiên của agent trong “%1$@” trên “%2$@”"
           }
         }
       }

@@ -39,6 +39,8 @@ public actor MachineMoves {
         (try? store.moves()) ?? []
     }
 
+    public func canSend() async -> Bool { await macs.isAny() }
+
     public func targets() async throws -> [ServedMoveTarget] {
         try await macs.targets()
     }

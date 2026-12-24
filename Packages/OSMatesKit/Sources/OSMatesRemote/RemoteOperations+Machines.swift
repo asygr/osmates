@@ -267,6 +267,11 @@ extension RemoteOperations {
         return .accepted(try await started(.undoSession(input.path.machineId, snapshot: body.snapshotId)))
     }
 
+    func signIn(_ input: Operations.SignIn.Input) async throws -> Operations.SignIn.Output {
+        let isLocked = if case .json(let body)? = input.body { body.isLocked ?? false } else { false }
+        return .accepted(try await started(.signIn(input.path.machineId, locked: isLocked)))
+    }
+
     // MARK: - Snapshots
 
     func listSnapshots(_ input: Operations.ListSnapshots.Input) async throws -> Operations.ListSnapshots.Output {
