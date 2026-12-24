@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		1B0000000000000000000363 /* OSMatesMobileKeys in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000363 /* OSMatesMobileKeys */; };
+		1B000000000000000000036E /* OSMatesMobileKeys in Frameworks */ = {isa = PBXBuildFile; productRef = 1A000000000000000000036E /* OSMatesMobileKeys */; };
 		1B0000000000000000000362 /* OSMatesMacClient in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000362 /* OSMatesMacClient */; };
 		1B0000000000000000000361 /* OSMatesMacClient in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000361 /* OSMatesMacClient */; };
 		1B0000000000000000000360 /* OSMatesMacClient in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000360 /* OSMatesMacClient */; };
@@ -726,6 +727,7 @@
 				1B0000000000000000000316 /* OSMatesMobileClient in Frameworks */,
 				1B0000000000000000000317 /* OSMatesMobileDemo in Frameworks */,
 				1B0000000000000000000318 /* OSMatesMobileDevice in Frameworks */,
+				1B000000000000000000036E /* OSMatesMobileKeys in Frameworks */,
 				1B0000000000000000000319 /* OSMatesMobileDomain in Frameworks */,
 				1B000000000000000000031A /* OSMatesMobilePresentation in Frameworks */,
 				1B000000000000000000031B /* OSMatesMobileQuestions in Frameworks */,
@@ -1239,6 +1241,7 @@
 				1A0000000000000000000316 /* OSMatesMobileClient */,
 				1A0000000000000000000317 /* OSMatesMobileDemo */,
 				1A0000000000000000000318 /* OSMatesMobileDevice */,
+				1A000000000000000000036E /* OSMatesMobileKeys */,
 				1A0000000000000000000319 /* OSMatesMobileDomain */,
 				1A000000000000000000031A /* OSMatesMobilePresentation */,
 				1A000000000000000000031B /* OSMatesMobileQuestions */,
@@ -2797,6 +2800,10 @@
 
 /* Begin XCSwiftPackageProductDependency section */
 		1A0000000000000000000363 /* OSMatesMobileKeys */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OSMatesMobileKeys;
+		};
+		1A000000000000000000036E /* OSMatesMobileKeys */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = OSMatesMobileKeys;
 		};

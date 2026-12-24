@@ -5,6 +5,7 @@ import OSMatesMobileApplication
 import OSMatesMobileClient
 import OSMatesMobileDevice
 import OSMatesMobileDomain
+import OSMatesMobileKeys
 import OSMatesMobileQuestions
 import OSMatesMobileTerminal
 import OSMatesRemoteAPI
