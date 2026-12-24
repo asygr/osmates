@@ -74,12 +74,13 @@ struct AnsweringDevice {
 
     @Test mutating func aDeviceGetsItsOwnTokenOnce() throws {
         let first = try entry(for: phone)
-        #expect(try entry(for: phone) == first && first.digest == QuestionToken.digest(of: first.token))
+        let token = try #require(first.token)
+        #expect(try entry(for: phone) == first && first.digest == QuestionToken.digest(of: token))
         let other = try entry(for: tablet)
         #expect(other.token != first.token && other.question == first.question)
         let claims = try QuestionToken.claims(
             QuestionClaims.self,
-            from: CompactJWS.verify(first.token, type: QuestionToken.question, by: mac.signing.publicKey))
+            from: CompactJWS.verify(token, type: QuestionToken.question, by: mac.signing.publicKey))
         #expect(claims.question == first.question && claims.aud == phone.tls.id.rawValue && claims.iss == mac.macID)
         #expect(claims.exp - claims.iat == Int64(RemoteQuestion.lifetime))
     }
@@ -252,5 +253,84 @@ struct AnsweringDevice {
 
     @Test(arguments: ["", "{}", "[1]", #"["a""#]) func aRecordThatIsNoListIsRefused(_ text: String) {
         #expect(throws: JOSE.Problem.self) { try CloudEnvelope(data: Data(text.utf8)) }
+    }
+
+    // A browser signs nothing: its answer names the digest of the words it was shown.
+    @Test mutating func aBrowsersAnswerIsForTheWordsItWasShown() throws {
+        let passkey = DeviceReference(id: .passkey(), name: "Laptop", fingerprint: DeviceFingerprint(spki: Data([1])))
+        let id = request.id.rawValue
+        let entry = try #require(try ledger.entry(id, for: passkey.id, signedBy: mac.signing))
+        #expect(entry.token == nil && !entry.digest.isEmpty)
+        let quick = try #require(entry.question.quickAllow)
+        let wider = RemoteDecision(isAllowed: true, scopes: [.observe, .input], duration: quick.duration)
+        func judge(_ decision: RemoteDecision, _ digest: String, _ isConfirmed: Bool) throws -> QuestionLedger.Verdict {
+            try ledger.judge(decision, digest: digest, to: id, from: passkey, isConfirmed: isConfirmed, now: start)
+        }
+        #expect(throws: QuestionLedger.Refusal.changed) { try judge(.deny, "other words", false) }
+        #expect(throws: QuestionLedger.Refusal.notOffered) { try judge(wider, entry.digest, false) }
+        for (decision, isConfirmed) in [(RemoteDecision.deny, false), (quick, false), (wider, true)] {
+            guard case .take(let answer) = try judge(decision, entry.digest, isConfirmed) else {
+                Issue.record("not taken")
+                continue
+            }
+            #expect(answer.device == passkey && answer.decision == decision && answer.isConfirmed == isConfirmed)
+        }
+    }
+}
+
+@Suite struct BrowserConfirmationsTests {
+    let start = Date(timeIntervalSince1970: 1_800_000_000)
+    let passkey = RemoteDeviceID.passkey()
+    let session = UUID()
+    let request = Data("force-stop".utf8)
+    var asked = BrowserConfirmations()
+
+    init() { asked.ask("t", passkey: passkey, session: session, about: request, at: start) }
+
+    mutating func take(_ ticket: String, passkey: RemoteDeviceID? = nil, session: UUID? = nil, after: TimeInterval = 0)
+        -> Data?
+    {
+        asked.take(ticket, passkey: passkey ?? self.passkey, session: session ?? self.session, at: start + after)
+    }
+
+    mutating func spend(_ request: Data, session: UUID? = nil, after: TimeInterval = 0) -> Bool {
+        asked.spend(request, passkey: passkey, session: session ?? self.session, at: start + after)
+    }
+
+    mutating func confirm() { asked.confirm(request, passkey: passkey, session: session, at: start) }
+
+    @Test mutating func aTicketIsItsSessionsAndGoodOnce() {
+        let taken = [
+            take("t", session: UUID()), take("t", passkey: .passkey()), take("other"), take("t"), take("t"),
+        ]
+        #expect(taken == [nil, nil, nil, request, nil])
+    }
+
+    @Test mutating func aConfirmationIsForOneRequestOnce() {
+        let unconfirmed = spend(request)
+        #expect(!unconfirmed)
+        confirm()
+        let spent = [spend(Data("delete".utf8)), spend(request, session: UUID()), spend(request), spend(request)]
+        #expect(spent == [false, false, true, false])
+    }
+
+    @Test mutating func bothEndAfter2MinutesWithTheSessionAndWithThePasskey() {
+        let late = take("t", after: 120)
+        #expect(late == nil)
+        confirm()
+        let lateSpent = spend(request, after: 120)
+        confirm()
+        asked.end(session)
+        let afterTheSession = spend(request)
+        confirm()
+        asked.forget(passkey)
+        let afterThePasskey = spend(request)
+        #expect(!lateSpent && !afterTheSession && !afterThePasskey)
+    }
+
+    @Test mutating func aSessionHas16AtOnce() {
+        for number in 0..<16 { asked.ask("t\(number)", passkey: passkey, session: session, about: request, at: start) }
+        let taken = [take("t"), take("t0"), take("t15")]
+        #expect(taken == [nil, request, request])
     }
 }

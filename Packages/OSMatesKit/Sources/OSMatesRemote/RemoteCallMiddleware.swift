@@ -8,8 +8,8 @@ import OSMatesRemoteProtocol
 import OpenAPIRuntime
 
 // What every operation passes before it runs, by its rule in the document: who may call it, how much it reads, and for
-// a paired device osmatesd's word on its key, its confirmation and the trail (docs/remote-protocol.md sections 3, 7, 8,
-// 11 and 13).
+// a paired device or a signed-in browser osmatesd's word on its key, its confirmation and the trail
+// (docs/remote-protocol.md sections 3, 7, 8, 11 and 13).
 struct RemoteCallMiddleware: ServerMiddleware {
     typealias Next =
         @Sendable (HTTPRequest, HTTPBody?, ServerRequestMetadata) async throws -> (HTTPResponse, HTTPBody?)
@@ -27,27 +27,33 @@ struct RemoteCallMiddleware: ServerMiddleware {
         guard let rule = rules[operationID] else {
             throw ProblemError(500, .internalError, "\(operationID) has no rule.")
         }
-        guard let caller = RemoteCaller.current, let device = caller.device else {
+        let caller = RemoteCaller.current
+        if let caller, !caller.reaches(rule) {
+            if caller.isBrowser, caller.session == nil { throw BrowserServices.signInNeeded }
+            throw Self.notAllowed
+        }
+        guard let caller, let device = caller.id else {
             guard rule.allows(.anyone) else {
+                guard caller?.isBrowser != true else { throw BrowserServices.signInNeeded }
                 throw ProblemError(401, .deviceNotPaired, "This Mac isn't paired with the device.")
             }
             return try await next(request, Self.read(request, body, operationID)?.body ?? body, metadata)
         }
         // A long wait is no work, and each answer to one brings the next.
         let waits = request.method == .get && request.path?.contains(#/[?&]wait=/#) ?? false
-        guard waits || rates.enter(device.id) else {
+        guard waits || rates.enter(device) else {
             throw ProblemError(
-                429, .tooManyRequests, "The Mac still works on 16 requests of this device.",
+                429, .tooManyRequests, "The Mac still works on 16 requests of this caller.",
                 fields: [(.retryAfter, "1")])
         }
-        defer { if !waits { rates.leave(device.id) } }
+        defer { if !waits { rates.leave(device) } }
 
         let call = Call(
             rule: rule, caller: caller, id: operationID,
             asked: DeviceRequest(
-                device: device.id, address: caller.address, operation: operationID, method: request.method.rawValue,
-                target: request.path ?? "", machine: metadata.pathParameters["machineId"].map(String.init),
-                isAudited: rule.isAudited))
+                device: device, session: caller.session?.id, address: caller.address, operation: operationID,
+                method: request.method.rawValue, target: request.path ?? "",
+                machine: metadata.pathParameters["machineId"].map(String.init), isAudited: rule.isAudited))
         let ready: (request: DeviceRequest, body: HTTPBody?)
         do {
             ready = try await prepared(call, request, body)
@@ -66,6 +72,8 @@ struct RemoteCallMiddleware: ServerMiddleware {
         }
     }
 
+    private static let notAllowed = ProblemError(404, .callerNotAllowed, "This device can't do that.")
+
     private struct Call {
         var rule: OperationRule
         var caller: RemoteCaller
@@ -77,7 +85,7 @@ struct RemoteCallMiddleware: ServerMiddleware {
         _ call: Call, _ request: HTTPRequest, _ body: HTTPBody?
     ) async throws -> (request: DeviceRequest, body: HTTPBody?) {
         guard call.rule.allows(call.caller.kind) else {
-            throw ProblemError(404, .callerNotAllowed, "This device can't do that.")
+            throw Self.notAllowed
         }
         let isToken = try AnswerToken.isToken(
             request.headerFields[.contentType], for: call.id, by: call.caller.kind)
@@ -123,6 +131,7 @@ struct RemoteCallMiddleware: ServerMiddleware {
                 for: request, hasBody: hasBody, keyID: keyID, nonce: nonce, macID: macID)
             throw ProblemError(
                 401, .confirmationRequired, "Confirm that it's you.", fields: [(.acceptSignature, challenge)])
+        case .confirmWithPasskey(let asked): throw try PasskeySignIn.confirmation(asked)
         case .run(let id):
             return try await RemoteCaller.$run.withValue(id) { try await run(id, isKept: asked.key != nil, work) }
         }
@@ -181,6 +190,8 @@ extension ProblemError {
         case .turnedOff: self.init(409, .turnedOff, "Remote access is off on this Mac.")
         case .confirmationImpossible:
             self.init(409, .confirmationInvalid, "This device has no passcode to confirm with.")
+        case .ticketExpired: self = PasskeySignIn.ticketExpired
+        case .passkeyInvalid(let problem): self.init(passkey: problem)
         case .keyReused: self.init(422, .idempotencyKeyReused, "This Idempotency-Key was for another request.")
         case .keyInUse: self.init(409, .idempotencyKeyInUse, "This request is still under way.")
         case .outcomeUnknown:

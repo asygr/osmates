@@ -327,11 +327,11 @@ public struct DeviceMachines: Sendable {
 
     // MARK: - Orders
 
-    public func perform(_ order: MachineOrder, by device: PairedDevice) async throws -> MachineAnswer {
+    public func perform(_ order: MachineOrder, by device: PairedDevice?) async throws -> MachineAnswer {
         try await saying { try await carryOut(order, by: device) }
     }
 
-    private func carryOut(_ order: MachineOrder, by device: PairedDevice) async throws -> MachineAnswer {
+    private func carryOut(_ order: MachineOrder, by device: PairedDevice?) async throws -> MachineAnswer {
         switch order {
         case .start(let id):
             let machine = try await find(id, for: .start)
@@ -582,7 +582,8 @@ public struct DeviceMachines: Sendable {
 
     // MARK: - Arrivals
 
-    private func receive(_ arrival: MachineArrival, from device: PairedDevice) async throws -> MachineAnswer {
+    private func receive(_ arrival: MachineArrival, from device: PairedDevice?) async throws -> MachineAnswer {
+        guard let device else { throw ServedProblem(.arrivalsOff, "This Mac takes no machines from a browser.") }
         guard let sender = device.sendsAs else {
             throw ServedProblem(.arrivalsOff, "This Mac takes no machines from “\(device.name)”.")
         }

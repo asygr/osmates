@@ -22,6 +22,8 @@ extension DeviceAccess {
         case .disconnected(let id): await disconnected(id)
         case .uses(let device, let app, let system): uses(device, app: app, system: system)
         case .begin(let request): return .admission(try await begin(request))
+        case .confirm(let assertion, let ticket, let passkey, let session):
+            try await confirm(assertion, ticket: ticket, by: passkey, session: session)
         case .end(let id, let end): await self.end(id, end)
         case .refused(let request, let code): await refused(request, code: code)
         case .refusedStrangers(let count): await refusedStrangers(count)
@@ -38,6 +40,8 @@ extension DeviceAccess {
         case .question(let id, let device): return .question(try await question(id, for: device))
         case .answer(let token, let question, let way, let run):
             return .question(try await answerQuestion(question, with: token, by: way, run: run))
+        case .browserAnswer(let decision, let digest, let question, let run):
+            return .question(try await answerQuestion(question, with: decision, digest: digest, run: run))
         case .notifications(let device): return .notifications(notifications(of: try listing(device).device))
         // `DeviceCalls` answers these.
         case .machines, .order, .events: throw DeviceRefusalReason.notAdmitted
@@ -203,14 +207,19 @@ extension DeviceAccess {
         return run
     }
 
-    // The device behind an order about machines, and its line in the trail.
-    func take(_ order: MachineOrder, run id: UUID) throws -> (device: PairedDevice, ticket: AuditTicket?) {
+    // The device behind an order about machines, nil for a browser, and its line in the trail.
+    func take(_ order: MachineOrder, run id: UUID) throws -> (device: PairedDevice?, ticket: AuditTicket?) {
         let run = try take(order.operation, of: order.machine, run: id)
-        guard let device = try book().device(run.device.id) else { throw DeviceRefusalReason.notPaired }
-        return (device, run.ticket)
+        return (try known(run.device.id), run.ticket)
     }
 
-    func paired(_ id: RemoteDeviceID) throws -> PairedDevice {
+    // Throws for a caller this Mac doesn't know. Nil for a browser, which has none of a device's keys and settings.
+    @discardableResult
+    func known(_ id: RemoteDeviceID) throws -> PairedDevice? {
+        guard !id.isPasskey else {
+            guard passkey(id) != nil else { throw DeviceRefusalReason.notPaired }
+            return nil
+        }
         _ = try served()
         guard let device = try book().device(id) else { throw DeviceRefusalReason.notPaired }
         return device
@@ -226,7 +235,7 @@ extension DeviceAccess {
     // MARK: - The Mac
 
     private func description() async throws -> MacDescription {
-        let macID = try served().keys.macID
+        let macID = try macKeys().macID
         return MacDescription(
             id: macID, name: DeviceName.own(surroundings.name()), host: await surroundings.outline(),
             addresses: addresses())

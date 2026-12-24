@@ -448,11 +448,13 @@ and [OSMatesMobile](#osmatesmobile) has its client. The
   `PairingAgreementTests` holds the two against each other.
 - `OSMatesScreenWire` holds the messages of the screen's socket, their limits, and `InputClock`, the age of a late
   input. It depends on no other module, so a process that serves or shows a screen links none of the OpenAPI code, which
-  `SharedModuleImportsTests` checks. `Browser/screen-wire.js` is the same for a page, and `Vectors/screen.txt` what the
+  `SharedModuleImportsTests` checks. `Browser/app/screen-wire.js` is the same for a page, and `Vectors/screen.txt` what the
   tests of both read ([ADR-0265](adr/0265-the-screens-messages-are-a-format-of-our-own.md)).
 - `OSMatesScreenViewer` shows a machine's screen on iOS and macOS and sends input to it: `ScreenViewer` with the state a
   view shows, `ScreenLayer` with the picture, `SoundPlayer`, and `WebSocketChannel`. It depends on `OSMatesScreenWire`
   ([ADR-0268](adr/0268-one-viewer-module-for-ios-and-macos.md)).
+- `OSMatesBrowserPage` is the page at the tailnet name: `Browser/app`, plain ES modules, embedded in the code by SwiftPM,
+  and which path each file has ([ADR-0278](adr/0278-the-browsers-page-is-a-client-of-the-remote-api.md)).
 - `OSMatesFakeMac` answers the generated client in one process by the document's rules and streams its machines' screens,
   for tests and the iPhone and iPad app's demo. No program of the Mac links it, which `SharedModuleImportsTests` checks.
 - `OSMatesRemoteContract` has `MachineContract`, what a Mac does with the operations about machines. `OSMatesFakeMacTests`
@@ -879,26 +881,30 @@ command-line entry point connects the pieces ([ADR-0056](adr/0056-ssh.md),
 
 ### `OSMatesRemote`
 
-Remote implements `RemoteHTTPServer`, `DeviceListener`, `DeviceDialer`, `KeychainIdentities`, `TailnetWebListener`,
-`WebEndpoint`, `TailscaleCommand`, `WebPushSender`, the Funnel's `CloudService`, `CloudWebListener`, `CloudEndpoint` and
-`CloudAuthorizer`, and `ViewRelay`, which carries a view's binary messages between the Device listener's `/v1/view` or
-the Tailnet listener's `/v1/web/view` and the worker's socket osmatesd hands over, each parsed before it goes on. It
-depends on Application, Domain, Platform and Process, OSMatesRemoteAPI's contract, and the declared SwiftNIO, Hummingbird,
+Remote implements `RemoteHTTPServer`, `DeviceListener`, `DeviceDialer`, `KeychainIdentities`, `BrowserListener`,
+`TailscaleCommand`, `WebPushSender`, the Funnel's `CloudService`, `CloudWebListener`, `CloudEndpoint` and
+`CloudAuthorizer`, and `ViewRelay`, which carries a view's binary messages between the Device listener's `/v1/view` and
+the worker's socket osmatesd hands over, each parsed before it goes on. It depends on Application, Domain, Platform and Process, OSMatesRemoteAPI's contract, and the declared SwiftNIO, Hummingbird,
 certificate, ASN.1 and cryptography products. Only the remote helper links this module. It supplies HTTP, WebSocket,
-pairing, authenticated device connections and the tailnet browser's pages through application ports, leaving MCP tool
+pairing, authenticated device connections and the tailnet browser's page through application ports, leaving MCP tool
 dispatch and daemon authorization in their existing layers.
 
 Its listeners share parts that know no protocol. `PeerGate` decides on a connection before any TLS from its remote
 address and scope, its local address and its interface. `DeviceTLS` and `DeviceTrust` hold the mutual TLS of device keys
 and read the key a handshake proved. `DeviceSocket` turns a WebSocket into a `DeviceChannel` within the limits its
-listener gives and closes it with the code and words its protocol gives. `WebGate`, `WebSessions` and `PasskeySignIn`
-hold a browser's Host and Origin checks, cookie sessions and passkeys, and a `TailnetEndpoint` says which requests at
-the tailnet name become a WebSocket. The Macs' own protocol (`DeviceProtocol`, `DeviceMessage`, `DeviceListener`,
-`DeviceHost`, `DeviceClient`, `DeviceDialer`) and the browser's pages (`WebEndpoint`, `WebPages`, `WebScript`) use these
-parts, and none of the parts uses them ([ADR-0150](adr/0150-local-mcp-over-authenticated-http.md),
+listener gives and closes it with the code and words its protocol gives. The Macs' own protocol (`DeviceProtocol`,
+`DeviceMessage`, `DeviceListener`, `DeviceHost`, `DeviceClient`, `DeviceDialer`) uses these parts, and none of the parts
+uses it ([ADR-0150](adr/0150-local-mcp-over-authenticated-http.md),
 [ADR-0151](adr/0151-mac-pairing-and-remote-machine-control.md), [ADR-0174](adr/0174-remote-view-and-control.md)).
 
-`RemoteAPIListener` serves the [remote API](remote-protocol.md) and will take `DeviceListener`'s place
+`BrowserListener` serves the page and the [remote API](remote-protocol.md) at the tailnet name in every build
+([ADR-0278](adr/0278-the-browsers-page-is-a-client-of-the-remote-api.md)). `BrowserSite` is what one name answers:
+`BrowserGate` checks the name and the origin, `BrowserFiles` has the page's addresses, files and headers, and `RemoteAPI`
+answers `/v1` as it does for a device, for a `RemoteCaller` that is a session. `BrowserSessions` holds the sessions with
+their sockets and the challenges of a sign-in, `PasskeySignIn` the passkeys, and `RemoteOperations+Browser.swift` the
+operations only a browser has. `DeviceAccess+Browsers.swift` in Application decides for them.
+
+`RemoteAPIListener` serves the remote API to devices and will take `DeviceListener`'s place
 ([ADR-0263](adr/0263-the-remote-apis-server.md)). Until then only a Debug helper starts it, beside `DeviceListener`, on
 the port `defaults write com.osmates.OSMates.Remote OSMATES_REMOTE_TEST_API_PORT -int <port>` names, without Bonjour. A
 connection passes these in order:

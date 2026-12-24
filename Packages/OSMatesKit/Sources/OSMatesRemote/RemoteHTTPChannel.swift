@@ -29,10 +29,12 @@ struct RemoteHTTPChannel: Sendable {
 
     let requests: HTTP1Channel
     let limits: RemoteAPIListener.Limits
-    let sockets: RemoteSockets?
+    // Of the connection's caller.
+    let sockets: @Sendable (any Channel) -> RemoteSockets?
     // Runs once TLS is up, and closes the connection by its false.
     let identify: @Sendable (any Channel) -> Bool
-    let caller: @Sendable (any Channel) -> RemoteCaller?
+    // With the head of its first request, which holds a browser's cookie.
+    let caller: @Sendable (any Channel, HTTPRequestHead) -> RemoteCaller?
     // False for a connection that was closed meanwhile; else the closure runs when its device is removed.
     let whenRemoved: @Sendable (any Channel, @escaping @Sendable () -> Void) -> Bool
 
@@ -61,8 +63,8 @@ struct RemoteHTTPChannel: Sendable {
         let kind = try pipeline.configureUpgradableHTTPServerPipeline(configuration: configuration)
         try pipeline.addHandler(
             RemoteConnectionHandler(limits: limits.connection, identify: identify) { [self] channel, head in
-                guard Self.isHandshake(head), let device = caller(channel)?.device?.id,
-                    let worker = sockets?.take(head.uri, by: device)
+                guard Self.isHandshake(head), let device = caller(channel, head)?.id,
+                    let worker = sockets(channel)?.take(head.uri, by: device)
                 else { return false }
                 ticket.put(worker)
                 return true
@@ -98,11 +100,13 @@ struct RemoteHTTPChannel: Sendable {
             upgradePipelineHandler: { channel, _ in
                 channel.eventLoop.makeCompletedFuture {
                     guard let worker = ticket.take() else { throw ChannelError.eof }
+                    let sockets = sockets(channel)
                     let socket = ScreenSocket(
                         channel: channel, worker: worker, timing: sockets?.timing ?? ScreenSocket.Timing())
+                    // Removed since its ticket was taken: the viewer hears it, and the worker never opens.
                     guard whenRemoved(channel, { socket.end(.deviceRemoved) }) else {
-                        worker.close()
-                        throw ChannelError.alreadyClosed
+                        socket.end(.deviceRemoved)
+                        return .socket
                     }
                     sockets?.follow(socket)
                     try socket.start()

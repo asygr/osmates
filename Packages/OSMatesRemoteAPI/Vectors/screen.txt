@@ -1,5 +1,5 @@
 # The screen's messages byte for byte, and its numbers (docs/remote-protocol.md section 5). Each reader and writer is
-# tested against this file: OSMatesScreenWireTests in Swift, Browser/screen-wire.test.mjs in JavaScript.
+# tested against this file: OSMatesScreenWireTests in Swift, Browser/Tests/screen-wire.test.mjs in JavaScript.
 #
 # side, name, message. A dash is no bytes. The writer gives exactly these bytes, and the reader takes them.
 host displays 01020001078004b0000000000000000001000a000640fffff60000000028

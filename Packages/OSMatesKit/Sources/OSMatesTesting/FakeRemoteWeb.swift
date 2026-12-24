@@ -4,105 +4,30 @@ import OSMatesApplication
 import OSMatesDomain
 import Synchronization
 
-// osmatesd as the Tailnet listener reaches it, in memory.
-public final class FakePasskeyHelper: RemotePasskeyHelperService, RemoteDeviceRequests, Sendable {
+// osmatesd's passkeys as the tailnet listener reaches them, in memory.
+public final class FakePasskeyHelper: RemotePasskeyHelperService, Sendable {
     private struct State {
         var reports: [TailnetState] = []
         var registrations: [PasskeyRegistration] = []
         var signIns: [(RemoteDeviceID, UInt32)] = []
         var subscriptions: [(RemoteDeviceID, PushSubscription)] = []
         var removed: [(RemoteDeviceID, String)] = []
-        var machines: [RemoteMachine] = []
-        var questions: [ApprovalRequest] = []
-        var answers: [(ApprovalID, ApprovalAnswer, RemoteDeviceID)] = []
-        var reads: [RemoteDeviceID] = []
         var refusal: ServiceError?
-        var machineSignIns: [(String, Bool, RemoteDeviceID)] = []
-        var controls: [(PersonControl, String, RemoteDeviceID)] = []
-        var undoReads: [(String, RemoteDeviceID)] = []
-        var undoTargets: [String: RemoteSessionUndo] = [:]
-        var undos: [(String, UUID, RemoteDeviceID)] = []
-        var powers: [(RemoteMachinePower, String, RemoteDeviceID)] = []
-        var machineRefusal: ServiceError?
-        // Requests of machines that wait for `release()`, nil while each answers at once.
-        var held: [CheckedContinuation<Void, Never>]?
     }
 
     private let state = Mutex(State())
 
-    public init(machines: [RemoteMachine] = [], questions: [ApprovalRequest] = []) {
-        state.withLock {
-            $0.machines = machines
-            $0.questions = questions
-        }
-    }
+    public init() {}
 
     public var reports: [TailnetState] { state.withLock { $0.reports } }
     public var registrations: [PasskeyRegistration] { state.withLock { $0.registrations } }
     public var signIns: [(RemoteDeviceID, UInt32)] { state.withLock { $0.signIns } }
     public var subscriptions: [(RemoteDeviceID, PushSubscription)] { state.withLock { $0.subscriptions } }
     public var removed: [(RemoteDeviceID, String)] { state.withLock { $0.removed } }
-    public var answers: [(ApprovalID, ApprovalAnswer, RemoteDeviceID)] { state.withLock { $0.answers } }
-    // The device each read of the machines or the questions came as.
-    public var reads: [RemoteDeviceID] { state.withLock { $0.reads } }
-    // The Bool is whether the Sign In assumed a lock.
-    public var machineSignIns: [(String, Bool, RemoteDeviceID)] { state.withLock { $0.machineSignIns } }
-    public var controls: [(PersonControl, String, RemoteDeviceID)] { state.withLock { $0.controls } }
-    public var undoReads: [(String, RemoteDeviceID)] { state.withLock { $0.undoReads } }
-    public var undos: [(String, UUID, RemoteDeviceID)] { state.withLock { $0.undos } }
-    public var powers: [(RemoteMachinePower, String, RemoteDeviceID)] { state.withLock { $0.powers } }
-    public var machineRequests: Int {
-        state.withLock { state in
-            state.machineSignIns.count + state.controls.count + state.undoReads.count + state.undos.count
-                + state.powers.count
-        }
-    }
-
-    // An undo that expects another snapshot is refused as osmatesd refuses it.
-    public func setSessionUndo(_ undo: RemoteSessionUndo?, of machine: String) {
-        state.withLock { $0.undoTargets[machine] = undo }
-    }
-
-    // What the next requests of a machine are refused with, as osmatesd would.
-    public func refuseMachines(_ error: ServiceError?) {
-        state.withLock { $0.machineRefusal = error }
-    }
-
-    // From now on a request of a machine answers only at `release()`, as a shutdown that takes its time.
-    public func hold() {
-        state.withLock { $0.held = $0.held ?? [] }
-    }
-
-    public func release() {
-        let waiting = state.withLock { state in
-            defer { state.held = nil }
-            return state.held ?? []
-        }
-        for continuation in waiting {
-            continuation.resume()
-        }
-    }
-
-    private func machineRequest(_ record: @escaping @Sendable (inout State) -> Void) async throws {
-        await withCheckedContinuation { continuation in
-            let waits = state.withLock { state -> Bool in
-                record(&state)
-                guard state.held != nil else { return false }
-                state.held?.append(continuation)
-                return true
-            }
-            if !waits { continuation.resume() }
-        }
-        if let refusal = state.withLock({ $0.machineRefusal }) { throw refusal }
-    }
 
     // What the next registration or sign-in is refused with, as osmatesd would.
     public func refuse(_ error: ServiceError?) {
         state.withLock { $0.refusal = error }
-    }
-
-    public func ask(_ questions: [ApprovalRequest]) {
-        state.withLock { $0.questions = questions }
     }
 
     public func reportTailnet(_ report: TailnetState) async throws {
@@ -131,65 +56,8 @@ public final class FakePasskeyHelper: RemotePasskeyHelperService, RemoteDeviceRe
         state.withLock { $0.subscriptions.append((passkey, subscription)) }
     }
 
-    public func removePushSubscription(_ endpoint: String, for passkey: RemoteDeviceID) async throws {
-        state.withLock { $0.removed.append((passkey, endpoint)) }
-    }
-
-    public func machines(as device: RemoteDeviceID) async throws -> [RemoteMachine] {
-        state.withLock { state in
-            state.reads.append(device)
-            return state.machines
-        }
-    }
-
-    // Every question past `sequence`, at once: a wait for a later one returns what there is when `wait` ends.
-    public func questions(as device: RemoteDeviceID, after sequence: UInt64?, waiting wait: Duration) async throws
-        -> [ApprovalRequest]
-    {
-        state.withLock { $0.reads.append(device) }
-        let deadline = ContinuousClock.now + wait
-        repeat {
-            let found = state.withLock { state in state.questions.filter { $0.sequence > (sequence ?? 0) } }
-            if !found.isEmpty || sequence == nil { return found }
-            try await Task.sleep(for: .milliseconds(5))
-        } while ContinuousClock.now < deadline
-        return []
-    }
-
-    public func answer(_ question: ApprovalID, with answer: ApprovalAnswer, as device: RemoteDeviceID) async throws {
-        state.withLock { $0.answers.append((question, answer, device)) }
-    }
-
-    public func signIn(_ machine: String, assumingLocked: Bool, as device: RemoteDeviceID) async throws
-        -> Verification
-    {
-        try await machineRequest { $0.machineSignIns.append((machine, assumingLocked, device)) }
-        return Verification(.verified, "the login screen went away")
-    }
-
-    public func control(_ change: PersonControl, of machine: String, as device: RemoteDeviceID) async throws {
-        try await machineRequest { $0.controls.append((change, machine, device)) }
-    }
-
-    public func sessionUndo(of machine: String, as device: RemoteDeviceID) async throws -> RemoteSessionUndo? {
-        try await machineRequest { $0.undoReads.append((machine, device)) }
-        return state.withLock { $0.undoTargets[machine] }
-    }
-
-    public func undoAgentSession(of machine: String, expecting snapshot: UUID, as device: RemoteDeviceID)
-        async throws
-    {
-        try await machineRequest { $0.undos.append((machine, snapshot, device)) }
-        guard let latest = state.withLock({ $0.undoTargets[machine] }) else {
-            throw ServiceError.invalidInput("\(machine) has no snapshot of an agent's session to go back to.")
-        }
-        guard latest.snapshot == snapshot else {
-            throw ServiceError.sessionSnapshotChanged(machine: machine, latest: "newer")
-        }
-    }
-
-    public func power(_ action: RemoteMachinePower, of machine: String, as device: RemoteDeviceID) async throws {
-        try await machineRequest { $0.powers.append((action, machine, device)) }
+    public func removePushSubscription(_ subscription: String, for passkey: RemoteDeviceID) async throws {
+        state.withLock { $0.removed.append((passkey, subscription)) }
     }
 }
 

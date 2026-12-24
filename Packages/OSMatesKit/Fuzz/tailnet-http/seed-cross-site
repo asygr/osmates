@@ -1,0 +1,4 @@
+POST /v1/machines/dev/shutdown
+Host: studio.tail1234.ts.net:7332
+Origin: https://attacker.example
+

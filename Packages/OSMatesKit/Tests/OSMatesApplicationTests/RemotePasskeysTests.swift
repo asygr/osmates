@@ -132,7 +132,7 @@ import Testing
         try await remote.addPushSubscription(subscription("9"), for: added.id)
         var kept = try store.loadDevices().passkeys.first?.subscriptions.map(\.endpoint) ?? []
         #expect(kept.count == Passkey.maximumSubscriptions && kept.last == "https://web.push.apple.com/9")
-        try await remote.removePushSubscription("https://web.push.apple.com/9", for: added.id)
+        try await remote.removePushSubscription(subscription("9").id, for: added.id)
         kept = try store.loadDevices().passkeys.first?.subscriptions.map(\.endpoint) ?? []
         #expect(!kept.contains("https://web.push.apple.com/9"))
         #expect(try await remote.remoteDevices().passkeys.first?.notifications == 7)

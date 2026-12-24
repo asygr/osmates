@@ -2,7 +2,7 @@ import Foundation
 import OSMatesDomain
 
 // Everything osmates-remoted asks for the remote API: devices and admissions from `DeviceAccess`, machines and events
-// from their own, each only for a device this Mac still knows.
+// from their own, each only for a device or a passkey this Mac still knows.
 public struct DeviceCalls: DeviceCallService {
     private let access: DeviceAccess
     private let machines: DeviceMachines
@@ -18,7 +18,7 @@ public struct DeviceCalls: DeviceCallService {
         do {
             switch call {
             case .machines(let read, let device):
-                _ = try await access.paired(device)
+                try await access.known(device)
                 return .machines(try await machines.read(read))
             case .order(let order, let run):
                 let (device, ticket) = try await access.take(order, run: run)
@@ -40,7 +40,7 @@ public struct DeviceCalls: DeviceCallService {
 
     private func description(for id: RemoteDeviceID?) async throws -> DeviceReply {
         var device: PairedDevice?
-        if let id { device = try await access.paired(id) }
+        if let id { device = try await access.known(id) }
         let reply = try await access.answer(.mac(id))
         guard case .mac(var mac) = reply else { return reply }
         mac.capabilities = await machines.capabilities(for: device)

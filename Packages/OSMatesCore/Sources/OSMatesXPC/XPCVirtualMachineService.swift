@@ -1026,8 +1026,8 @@ extension XPCVirtualMachineService: RemotePasskeyService, RemotePasskeyHelperSer
         try await perform(.addPushSubscription(passkey, subscription), "addPushSubscription")
     }
 
-    public func removePushSubscription(_ endpoint: String, for passkey: RemoteDeviceID) async throws {
-        try await perform(.removePushSubscription(passkey, endpoint: endpoint), "removePushSubscription")
+    public func removePushSubscription(_ subscription: String, for passkey: RemoteDeviceID) async throws {
+        try await perform(.removePushSubscription(passkey, id: subscription), "removePushSubscription")
     }
 }
 

@@ -282,3 +282,4 @@ and 0137 to 0140 were never used.
 | 0272 | [A move to another Mac is written down step by step, and a machine that doesn't arrive comes back](0272-a-move-is-written-down-and-comes-back.md) | proposed |
 | 0273 | [`osmatesd` signs an agent's questions, judges a device's answers, and owns the iCloud container](0273-questions-on-a-persons-devices.md) | proposed |
 | 0274 | [The phone answers a question by one signed token, over the Mac's connection or iCloud](0274-questions-and-notifications-on-the-phone.md) | proposed |
+| 0278 | [The browser's page is a client of the remote API, in plain modules, and `osmatesd` decides for its session](0278-the-browsers-page-is-a-client-of-the-remote-api.md) | proposed |

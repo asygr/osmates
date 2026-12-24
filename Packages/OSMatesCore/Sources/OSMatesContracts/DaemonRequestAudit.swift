@@ -28,8 +28,8 @@ extension DaemonRequest {
             .changeRemoteSettings, .createRemoteToken, .revokeRemoteToken, .unpairDevice, .openPairingWindow,
             .typePairingCode, .closePairingWindow, .connectRemoteMac, .rememberRemoteMac, .forgetPairedMac,
             .allowDeviceKey, .renewDeviceKey, .addCredential, .changeCredential, .removeCredential, .grantCredential,
-            .revokeCredential, .trustCredentialAuthority, .invitePasskey, .registerPasskey, .addPushSubscription,
-            .removePushSubscription, .openRemoteView, .addCIRunner, .removeCIRunner, .requestCloudConsent,
+            .revokeCredential, .trustCredentialAuthority, .invitePasskey, .registerPasskey, .openRemoteView,
+            .addCIRunner, .removeCIRunner, .requestCloudConsent,
             .answerCloudConsent, .revokeCloudGrant, .changeAuditExportSchedule, .setImageRepositories,
             .openDeviceWindow, .closeDeviceWindow, .answerDevicePairing, .removePairedDevice,
             .finishBrowserSignIn, .beginDeviceCode, .signOutAccount, .removeAccountMac, .importAccountFile,
@@ -68,7 +68,7 @@ extension DaemonRequest {
             .pairedDevices:
             .none
         // osmatesd records each by its device, and of a request what the document says to keep.
-        case .deviceCall, .openDeviceScreen:
+        case .deviceCall, .openDeviceScreen, .addPushSubscription, .removePushSubscription:
             .none
         // The router records a paired Mac's request as its own, by the Mac (ADR-0151 point 7).
         case .asDevice:
@@ -266,16 +266,12 @@ extension DaemonRequest {
         case .answerDevicePairing(_, let allow): ["allow": AuditValue(allow)]
         case .removePairedDevice(let id): ["device": AuditValue(id.rawValue)]
         case .revokeCloudGrant(let id): ["grant": AuditValue(id.rawValue)]
-        // Never the link's code, nor a subscription's keys: the passkey and the push service's host.
+        // Never the link's code.
         case .registerPasskey(let registration):
             [
                 "name": AuditValue(registration.name), "site": AuditValue(registration.site.rawValue),
                 "fingerprint": AuditValue(DeviceFingerprint(spki: registration.publicKey).hex),
             ]
-        case .addPushSubscription(let passkey, let subscription):
-            ["passkey": AuditValue(passkey.rawValue), "service": AuditValue(subscription.url?.host() ?? "")]
-        case .removePushSubscription(let passkey, let endpoint):
-            ["passkey": AuditValue(passkey.rawValue), "service": AuditValue(URL(string: endpoint)?.host() ?? "")]
         case .undoAgentSession(_, let snapshot): ["snapshot": AuditValue(snapshot.uuidString)]
         // Never a code or a nonce: the reply names the Mac that paired (ADR-0151 point 11).
         case .unpairDevice(let name): ["mac": AuditValue(name)]
@@ -343,8 +339,8 @@ extension DaemonRequest {
             .askPairing, .pairingAskEnded, .remoteDialed, .deviceConnection, .asDevice, .remoteDevices,
             .openPairingWindow, .pairingStatus, .typePairingCode, .closePairingWindow, .deviceKeyDone,
             .allowDeviceKey, .renewDeviceKey, .credentials, .edition, .managedPolicy, .reportTailnet, .passkeySignedIn,
-            .invitePasskey,
-            .openRemoteView, .remoteViewEnded, .sessionUndo, .remoteViewers, .ciRunners, .reportCloud,
+            .addPushSubscription, .removePushSubscription, .invitePasskey, .openRemoteView, .remoteViewEnded,
+            .sessionUndo, .remoteViewers, .ciRunners, .reportCloud,
             .recordFunnel, .registerCloudClient, .cloudClient, .cloudToken, .checkCloudToken, .cloudGrants,
             .cloudConsents, .imageRepositories, .organizationImages, .account, .beginBrowserSignIn,
             .finishBrowserSignIn, .beginDeviceCode, .deviceCodeOutcome, .cancelSignIn, .accountMacs, .refreshAccount,

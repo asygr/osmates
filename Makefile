@@ -280,7 +280,7 @@ test-roaming-model: test-build ## Run the roaming model’s random runs over man
 test-remote-api: ## Run the remote API’s tests and check its generated code.
 	scripts/build/remote-api.sh check
 	$(SWIFT_TESTS) remote-api
-	scripts/test/test-screen-wire.sh
+	scripts/test/test-browser-page.sh
 	scripts/test/test-check-breaking.py
 
 ## The iPhone and iPad app's package on the Mac: its client talks TLS to a fake Mac on this Mac's loopback.

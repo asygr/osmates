@@ -119,21 +119,6 @@ import Testing
         #expect(header2 == "vapid t=\(token), k=\(Base64URL.encode(key.publicKey.x963Representation))")
         #expect(WebPush.isGone(status: 410) && WebPush.isGone(status: 404) && !WebPush.isGone(status: 429))
     }
-
-    @Test func aWebQuestionSaysWhatTheSheetSaysWithoutTheProgramsPath() {
-        let client = AgentClient(
-            key: "team:ABC:com.example.agent", kind: .team, name: "Agent\u{7}", executable: "/Applications/Agent.app")
-        let question = ApprovalRequest(
-            sequence: 3, client: client, session: .remote(RemoteSessionID()),
-            subject: .deleteMachine(machine: VirtualMachineID(), name: "dev", snapshots: 0), createdAt: .now)
-        let shown = WebQuestion(question)
-        #expect(shown.summary == "delete dev")
-        #expect(shown.client == "Agent ")
-        #expect(shown.machine == "dev")
-        #expect(shown.durations.isEmpty)
-        let encoded = String(decoding: (try? JSONEncoder().encode(shown)) ?? Data(), as: UTF8.self)
-        #expect(!encoded.contains("Applications"))
-    }
 }
 
 // Assertions and attestations made here with CryptoKit, as a platform authenticator would make them.

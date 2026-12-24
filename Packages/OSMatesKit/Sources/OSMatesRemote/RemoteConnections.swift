@@ -92,7 +92,7 @@ final class RemoteConnections: Sendable {
                 if !crowd.isEmpty {
                     // Not one whose pairing is under way.
                     let oldest = crowd.filter { connection in
-                        !(connection.caller.map { state.admission.isPairing($0.key.fingerprint, at: now) } ?? false)
+                        !(connection.caller?.key.map { state.admission.isPairing($0.fingerprint, at: now) } ?? false)
                     }.min { $0.number < $1.number }
                     guard let oldest else { return (false, nil) }
                     state.connections[ObjectIdentifier(oldest.channel)] = nil
@@ -192,11 +192,11 @@ final class RemoteConnections: Sendable {
             let admission = state.admission
             var closing: [Connection] = []
             for (id, connection) in state.connections {
-                guard let caller = connection.caller else { continue }
-                let device = admission.devices[caller.key.fingerprint]
+                guard let caller = connection.caller, let key = caller.key else { continue }
+                let device = admission.devices[key.fingerprint]
                 state.connections[id]?.caller?.device = device
                 follow(id, in: &state)
-                if device == nil, caller.device != nil || !admission.admits(caller.key.fingerprint, at: now) {
+                if device == nil, caller.device != nil || !admission.admits(key.fingerprint, at: now) {
                     closing.append(connection)
                 }
             }

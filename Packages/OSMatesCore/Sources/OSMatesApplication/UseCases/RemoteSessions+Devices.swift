@@ -36,6 +36,7 @@ extension RemoteSessions: RemoteDeviceService, RemoteDeviceHelperService {
             throw ServiceError.storageFailed("Remote's paired Macs cannot be saved: \(error)")
         }
         devices = changed
+        passkeysChanged()
     }
 
     // MARK: - The person's

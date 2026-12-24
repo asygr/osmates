@@ -1365,6 +1365,9 @@
         }
       }
     },
+    "Answer a cloud client’s sign-in" : {
+
+    },
     "Answer a device that asks to pair" : {
 
     },
@@ -2178,6 +2181,9 @@
 
     },
     "Compare a Number Instead" : {
+
+    },
+    "Confirm with a passkey" : {
 
     },
     "Confirmed through" : {
@@ -5586,6 +5592,9 @@
     "Open “%@”" : {
 
     },
+    "Open the screen on another device" : {
+
+    },
     "OpenGL" : {
 
     },
@@ -7154,6 +7163,9 @@
     "Sign in with the account that has your Pro or Team plan to use it on this Mac." : {
 
     },
+    "Sign out of a browser" : {
+
+    },
     "Sign this Mac out and free its place for another Mac" : {
 
     },
@@ -7258,6 +7270,9 @@
 
     },
     "Start Without Network" : {
+
+    },
+    "Start a cloud client’s sign-in" : {
 
     },
     "Start a new conversation or open an earlier one" : {

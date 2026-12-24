@@ -70,7 +70,7 @@ struct RemoteRequestMiddleware: RouterMiddleware {
         _ request: Request, context: Context, next: (Request, Context) async throws -> Response
     ) async throws -> Response {
         do {
-            guard rates.admit(RemoteCaller.current?.device?.id) else {
+            guard rates.admit(RemoteCaller.current?.id) else {
                 throw ProblemError(
                     429, .tooManyRequests, "These are more requests than the Mac takes.", fields: [(.retryAfter, "1")])
             }
@@ -79,7 +79,7 @@ struct RemoteRequestMiddleware: RouterMiddleware {
             return response
         } catch {
             let problem = Self.problem(of: error)
-            if RemoteCaller.current?.device == nil { RemoteCaller.reports?.refusedStranger() }
+            if RemoteCaller.current?.id == nil { RemoteCaller.reports?.refusedStranger() }
             if problem.status >= 500 {
                 Self.logger.error("A request failed: \(String(describing: error), privacy: .private)")
             }

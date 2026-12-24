@@ -81,8 +81,8 @@ enum RemoteAPIFuzz {
         var limits = RemoteAPIListener.Limits()
         limits.header = header
         let http = RemoteHTTPChannel(
-            requests: RemoteAPIListener.requests(api, caller: { _ in caller }), limits: limits, sockets: nil,
-            identify: { _ in true }, caller: { _ in caller }, whenRemoved: { _, _ in true })
+            requests: RemoteAPIListener.requests(api, caller: { _ in caller }), limits: limits, sockets: { _ in nil },
+            identify: { _ in true }, caller: { _, _ in caller }, whenRemoved: { _, _ in true })
         let channel = NIOAsyncTestingChannel()
         let kind = try await channel.eventLoop.submit { try http.setup(channel: channel) }.get()
         async let served: Void = http.serve(kind)

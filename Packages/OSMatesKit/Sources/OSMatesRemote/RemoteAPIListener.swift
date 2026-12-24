@@ -61,11 +61,11 @@ public final class RemoteAPIListener: DeviceListening, Sendable {
         let listener = try NWListener(using: parameters, on: NWEndpoint.Port(rawValue: port) ?? .any)
         let http = RemoteHTTPChannel(
             requests: Self.requests(api, caller: connections.caller, note: connections.note, reports: reports),
-            limits: limits, sockets: sockets,
+            limits: limits, sockets: { _ in sockets },
             identify: { channel in
                 guard let key = DeviceTLS.peerKey(of: channel).flatMap(DeviceTLSKey.init) else { return false }
                 return connections.identify(channel, as: key)
-            }, caller: connections.caller, whenRemoved: connections.whenRemoved)
+            }, caller: { channel, _ in connections.caller(on: channel) }, whenRemoved: connections.whenRemoved)
         let group = NIOTSEventLoopGroup(loopCount: 1)
         do {
             channel = try await NIOTSListenerBootstrap(group: group)
@@ -99,7 +99,7 @@ public final class RemoteAPIListener: DeviceListening, Sendable {
 
     private struct NoTLSKey: Error {}
 
-    static func parameters(_ tls: NWProtocolTLS.Options) -> NWParameters {
+    static func parameters(_ tls: NWProtocolTLS.Options?) -> NWParameters {
         let tcp = NWProtocolTCP.Options()
         // Without it the end of each picture waits a round trip for the answer to what went before (RFC 896).
         tcp.noDelay = true
@@ -151,7 +151,7 @@ public final class RemoteAPIListener: DeviceListening, Sendable {
 
 extension DevicePeer {
     // One client's address however it connects.
-    fileprivate var source: String {
+    var source: String {
         let address = remote.embeddedIPv4.map(IPAddress.ipv4) ?? remote
         return remoteScope.map { "\(address)%\($0)" } ?? "\(address)"
     }

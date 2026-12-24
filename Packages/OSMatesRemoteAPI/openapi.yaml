@@ -3225,7 +3225,11 @@ components:
         state:
           anyOf: [{ type: string, enum: [asks, waitsForMac, done] }, { type: string }]
         clientName: { type: string }
-        clientHost: { type: string }
+        clientHost: { type: string, description: Where the client gets its code. }
+        documentHost: { type: string, description: "Who published the client's name, when a document on the internet did." }
+        isOnThisComputer:
+          type: boolean
+          description: The client gets its code on the computer of this browser, where any program can say it is the client.
         profiles:
           type: array
           description: What the client may be given.
