@@ -213,11 +213,14 @@ private struct ScreenCoverView: View {
         } description: {
             if let detail = words.detail { Text(verbatim: detail) }
         } actions: {
-            if cover.canRetry {
-                Button("Try Again") { model.retry() }.buttonStyle(.glassProminent)
-            } else if canClose {
-                Button("Close Window") { dismiss() }.buttonStyle(.glassProminent)
+            Group {
+                if cover.canRetry {
+                    Button("Try Again") { model.retry() }.buttonStyle(.glassProminent)
+                } else if canClose {
+                    Button("Close Window") { dismiss() }.buttonStyle(.glassProminent)
+                }
             }
+            .controlSize(.large)
         }
     }
 }

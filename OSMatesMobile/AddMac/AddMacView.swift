@@ -13,7 +13,7 @@ struct AddMacView: View {
             root
                 .toolbar { cancel }
                 .navigationDestination(for: AddMacModel.Entry.self) { entry in
-                    entryView(entry).toolbar { cancel }
+                    entryView(entry).toolbar { if model.step != .start { cancel } }
                 }
         }
         // A swipe would leave the Mac asking about a phone that is gone.
@@ -35,7 +35,7 @@ struct AddMacView: View {
     @ToolbarContentBuilder private var cancel: some ToolbarContent {
         if !isAdded {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel", role: .cancel) { dismiss() }
+                Button("Cancel", systemImage: "xmark", role: .cancel) { dismiss() }
             }
         }
     }
@@ -89,11 +89,13 @@ private struct AddMacStartView: View {
         } description: {
             Text("On your Mac, open OSMates > Settings > Remote, then click Add iPhone or iPad.")
         } actions: {
-            Button("Scan Code") { model.entries = [.code] }
-                .buttonStyle(.borderedProminent)
-            Button("Enter Address Instead") { model.entries = [.address] }
+            Group {
+                Button("Scan Code") { model.entries = [.code] }
+                    .buttonStyle(.borderedProminent)
+                Button("Enter Address Instead") { model.entries = [.address] }
+            }
+            .pageActions()
         }
-        .pageActions()
     }
 }
 
@@ -228,9 +230,11 @@ private struct AddedView: View {
         } description: {
             Text("You can see its machines on this \(Device.name) now.")
         } actions: {
-            Button("Done", action: done).buttonStyle(.borderedProminent)
+            Group {
+                Button("Done", action: done).buttonStyle(.borderedProminent)
+            }
+            .pageActions()
         }
-        .pageActions()
         .navigationTitle("Add a Mac")
     }
 }

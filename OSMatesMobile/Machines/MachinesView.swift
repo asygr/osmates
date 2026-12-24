@@ -79,10 +79,7 @@ struct MachineList<Places: View>: View {
         .overlay {
             if sections.isEmpty { ContentUnavailableView.search(text: navigation.search) }
         }
-        .searchable(
-            text: $navigation.search, isPresented: $navigation.isSearching,
-            placement: .navigationBarDrawer(displayMode: .always), prompt: "Find Machines"
-        )
+        .searchable(text: $navigation.search, isPresented: $navigation.isSearching, prompt: "Find Machines")
         .refreshable { await app.library.retryAll() }
         .navigationTitle("Machines")
         .toolbar {
@@ -236,34 +233,40 @@ private struct NoMachinesView: View {
             } description: {
                 Text("See the virtual machines that OSMates runs on your Mac.")
             } actions: {
-                Button("Add a Mac…") { navigation.adding = app.addMac() }
-                    .buttonStyle(.borderedProminent)
-                Button("Try the Demo") { app.startDemo() }
-                ShareLink("Get OSMates for Mac", item: Links.osmates)
+                Group {
+                    Button("Add a Mac…") { navigation.adding = app.addMac() }
+                        .buttonStyle(.borderedProminent)
+                    Button("Try the Demo") { app.startDemo() }
+                    ShareLink("Get OSMates for Mac", item: Links.osmates)
+                }
+                .pageActions()
             }
-            .pageActions()
         case .localNetworkOff:
             ContentUnavailableView {
                 Label("Local Network Is Off", systemImage: "network.slash")
             } description: {
                 Text("OSMates needs it to reach your Mac at home.")
             } actions: {
-                Button("Open Settings") {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                Group {
+                    Button("Open Settings") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    Button("Try Again") { Task { await app.library.retryAll() } }
                 }
-                .buttonStyle(.borderedProminent)
-                Button("Try Again") { Task { await app.library.retryAll() } }
+                .pageActions()
             }
-            .pageActions()
         case .unreadable:
             ContentUnavailableView {
                 Label("Can’t Read Your Macs", systemImage: "exclamationmark.triangle")
             } description: {
                 Text("The list of your Macs on this \(Device.name) can’t be read.")
             } actions: {
-                Button("Try Again") { Task { await app.library.retryAll() } }
+                Group {
+                    Button("Try Again") { Task { await app.library.retryAll() } }
+                }
+                .pageActions()
             }
-            .pageActions()
         }
     }
 }

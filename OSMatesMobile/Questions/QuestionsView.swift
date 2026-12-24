@@ -50,9 +50,12 @@ struct QuestionsView: View {
             } description: {
                 Text("When an agent on your Mac needs your permission, it asks here.")
             } actions: {
-                if app.library.phase == .empty {
-                    Button("Add a Mac…") { navigation.adding = app.addMac() }
+                Group {
+                    if app.library.phase == .empty {
+                        Button("Add a Mac…") { navigation.adding = app.addMac() }
+                    }
                 }
+                .pageActions()
             }
         }
     }

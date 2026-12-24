@@ -18,7 +18,10 @@ struct NotReadView: View {
                 Text("“\(macName)” didn’t answer.")
             }
         } actions: {
-            Button("Try Again") { Task { await again() } }
+            Group {
+                Button("Try Again") { Task { await again() } }
+            }
+            .pageActions()
         }
     }
 }

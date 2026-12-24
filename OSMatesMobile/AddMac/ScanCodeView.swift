@@ -75,13 +75,15 @@ private struct CameraOffView: View {
         } description: {
             Text("OSMates needs the camera to scan the code on your Mac.")
         } actions: {
-            Button("Open Settings") {
-                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+            Group {
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                }
+                .buttonStyle(.borderedProminent)
+                Button("Enter Address Instead") { model.entries = [.address] }
             }
-            .buttonStyle(.borderedProminent)
-            Button("Enter Address Instead") { model.entries = [.address] }
+            .pageActions()
         }
-        .pageActions()
     }
 }
 
@@ -94,9 +96,11 @@ private struct CameraMissingView: View {
         } description: {
             Text("Enter the address that your Mac shows instead.")
         } actions: {
-            Button("Enter Address Instead") { model.entries = [.address] }.buttonStyle(.borderedProminent)
+            Group {
+                Button("Enter Address Instead") { model.entries = [.address] }.buttonStyle(.borderedProminent)
+            }
+            .pageActions()
         }
-        .pageActions()
     }
 }
 
